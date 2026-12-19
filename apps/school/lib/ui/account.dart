@@ -188,6 +188,12 @@ class _AccountBodyState extends State<AccountBody> {
       session.user.removeSchool(s.id);
       if (mounted) Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
       done('You left ${s.name}.');
+    } on ApiError catch (e) {
+      if (e.code == 'last_owner') {
+        toast('You are the only owner of ${s.name}. Make someone else an owner first.', bad: true);
+      } else {
+        toastError(e);
+      }
     } catch (e) {
       toastError(e);
     }

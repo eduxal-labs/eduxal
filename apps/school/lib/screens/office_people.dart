@@ -193,10 +193,10 @@ class _PeopleAreaState extends State<PeopleArea> {
               );
         const guardNote = Note('Guardians are invited from a student\'s page, with whether they are the main contact, pay fees and may collect.', tint: Tint.muted);
         return SectionPage(
-          bottom: canInvite ? areaBottom(context, 'Invite someone', invite) : null,
+          bottom: canInvite ? areaBottom(context, 'Add someone', invite) : null,
           rail: wide ? narrow([invites, const SizedBox(height: 14), guardNote]) : const [],
           children: [
-            AreaHead('People', subtitle: 'Staff, teachers and guardians of ${s.name}', action: canInvite ? 'Invite someone' : null, onAction: invite),
+            AreaHead('People', subtitle: 'Staff, teachers and guardians of ${s.name}', action: canInvite ? 'Add someone' : null, onAction: invite),
             const SizedBox(height: 18),
             tiles,
             if (!wide) invites,
@@ -260,7 +260,7 @@ class _InviteItem extends StatelessWidget {
 
 Future<void> resendInvite(BuildContext context, InviteRow i) async {
   final s = School.of(context);
-  final ok = await confirm(context, title: 'Resend the invite?', body: '${i.name} (${phoneShort(i.phone)}) gets a new SMS. The invite expires in 7 days.', yes: 'Resend');
+  final ok = await confirm(context, title: 'Resend the invite?', body: '${i.name} (${phoneShort(i.phone)}) gets a new WhatsApp message. The invite expires in 7 days.', yes: 'Resend');
   if (!ok) return;
   s.sync.act(
     'memberships',

@@ -12,7 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../session.dart';
 
-const _fallback = [
+const fallbackCountries = [
   {'code': 'KE', 'name': 'Kenya', 'currency': 'KES', 'timezone': 'Africa/Nairobi', 'prefix': '+254'},
 ];
 
@@ -58,7 +58,7 @@ class _SignInPageState extends State<SignInPage> {
     super.dispose();
   }
 
-  List<Json> get _list => _countries.isEmpty ? _fallback.map((m) => Json.from(m)).toList() : _countries;
+  List<Json> get _list => _countries.isEmpty ? fallbackCountries.map((m) => Json.from(m)).toList() : _countries;
   String get _prefix => _list.where((c) => c['code'] == _country).map((c) => c.str('prefix')).firstOrNull ?? '+254';
   String get _fullPhone => '$_prefix${_local.text.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '')}';
 
@@ -133,7 +133,7 @@ class _SignInPageState extends State<SignInPage> {
       isScrollControlled: true,
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 520),
-      builder: (c) => _CountrySheet(countries: _list, value: _country),
+      builder: (c) => CountrySheet(countries: _list, value: _country),
     );
     if (picked != null) setState(() => _country = picked);
   }
@@ -503,15 +503,15 @@ class CodeBoxesState extends State<CodeBoxes> {
   }
 }
 
-class _CountrySheet extends StatefulWidget {
-  const _CountrySheet({required this.countries, required this.value});
+class CountrySheet extends StatefulWidget {
+  const CountrySheet({required this.countries, required this.value});
   final List<Json> countries;
   final String value;
   @override
-  State<_CountrySheet> createState() => _CountrySheetState();
+  State<CountrySheet> createState() => CountrySheetState();
 }
 
-class _CountrySheetState extends State<_CountrySheet> {
+class CountrySheetState extends State<CountrySheet> {
   String _q = '';
   @override
   Widget build(BuildContext context) {

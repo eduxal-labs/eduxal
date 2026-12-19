@@ -39,7 +39,12 @@ class SchoolApi {
 
   // schools I belong to (status 0 invited, 1 active)
   Future<List<Json>> memberships() => c.items('/account/memberships');
-  Future<Json> leave(String school) => c.post('/account/memberships/$school/leave');
-  Future<Json> accept(String school) => c.post('/account/memberships/$school/accept');
-  Future<Json> decline(String school) => c.post('/account/memberships/$school/decline');
+  // these three are answered by the school itself
+  Future<Json> leave(String school) => c.post('/schools/$school/memberships/leave');
+  Future<Json> accept(String school) => c.post('/schools/$school/memberships/accept');
+  Future<Json> decline(String school) => c.post('/schools/$school/memberships/decline');
+  Future<Uint8List> logo(String school) => c.bytes('/logos/schools/$school');
+
+  /// Who has this phone number, before adding them (limited: see Lookup).
+  Future<Json> lookup(String school, String phone) => c.post('/schools/$school/lookup', {'phone': phone});
 }

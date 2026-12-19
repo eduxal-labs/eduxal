@@ -13,10 +13,13 @@ import 'tokens.dart';
 typedef Json = Map<String, dynamic>;
 
 class ApiError implements Exception {
-  ApiError(this.status, this.code, this.message);
+  ApiError(this.status, this.code, this.message, {this.data = const {}});
   final int status;
   final String code;
   final String message;
+
+  /// The whole error body, for fields beyond error/message (e.g. `retry` on 429).
+  final Map data;
   @override
   String toString() => 'ApiError($status, $code, $message)';
 }
@@ -72,7 +75,7 @@ class ApiClient {
     }
     if (res.statusCode >= 400) {
       final e = data is Map ? data : const {};
-      throw ApiError(res.statusCode, (e['error'] as String?) ?? 'http_${res.statusCode}', (e['message'] as String?) ?? res.reasonPhrase ?? '');
+      throw ApiError(res.statusCode, (e['error'] as String?) ?? 'http_${res.statusCode}', (e['message'] as String?) ?? res.reasonPhrase ?? '', data: e);
     }
     return data as T;
   }

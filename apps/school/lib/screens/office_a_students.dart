@@ -15,11 +15,11 @@ import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../ui/find_person.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'office_a_common.dart';
-import 'office_a_people.dart' show normalPhone;
 import 'office_students.dart';
 
 const genders = {1: 'Girl', 0: 'Boy'};
@@ -57,7 +57,7 @@ void linkGuardian(SchoolCtx s, {required String student, required String student
     'guardians',
     'link',
     GuardiansLink(student: bytesOf(student), phone: phone, name: name, kind: Int64(kind), primary: primary, fees: fees, pickup: pickup),
-    what: 'Invite $name as guardian of $studentName',
+    what: 'Add ${name.isEmpty ? phoneShort(phone) : name} as guardian of $studentName',
   );
 }
 
@@ -71,6 +71,7 @@ class _AdmitPageState extends State<AdmitPage> {
   final _form = GlobalKey<FormState>();
   final _v = <String, Object?>{'gender': '1', 'kind': '0', 'primary': true, 'fees': true, 'pickup': true};
   bool _dirty = false;
+  Found? _g;
 
   void _set(String k, Object? v) => setState(() {
     _v[k] = v;
@@ -104,12 +105,15 @@ class _AdmitPageState extends State<AdmitPage> {
       children: [
         if (!canLink) const Note('You cannot invite guardians. Someone who can will add them from the student\'s page.', tint: Tint.amber),
         if (canLink) ...[
-          f(const FieldSpec('phone', 'Phone number', type: FieldType.tel, required: true, hint: 'They sign in with it and get an SMS now', placeholder: '+254 7')),
-          f(const FieldSpec('gname', 'Their name', required: true)),
-          f(FieldSpec('kind', 'Relationship', type: FieldType.select, required: true, options: [for (final e in guardianKinds.entries) ('${e.key}', e.value)])),
-          f(const FieldSpec('primary', 'Main contact', type: FieldType.checkbox)),
-          f(const FieldSpec('fees', 'Pays fees', type: FieldType.checkbox)),
-          f(const FieldSpec('pickup', 'May collect the student', type: FieldType.checkbox)),
+          FindPerson(label: 'Guardian\'s phone number', autofocus: false, onChanged: (g) => setState(() => _g = g)),
+          if (_g == null) Text('Optional now: you can add guardians later from the student\'s page.', style: Ex.mutedSmall),
+          if (_g != null) ...[
+            if (_g!.needsName) f(const FieldSpec('gname', 'Their name', required: true)),
+            f(FieldSpec('kind', 'Relationship', type: FieldType.select, required: true, options: [for (final e in guardianKinds.entries) ('${e.key}', e.value)])),
+            f(const FieldSpec('primary', 'Main contact', type: FieldType.checkbox)),
+            f(const FieldSpec('fees', 'Pays fees', type: FieldType.checkbox)),
+            f(const FieldSpec('pickup', 'May collect the student', type: FieldType.checkbox)),
+          ],
         ],
       ],
     );
@@ -119,8 +123,8 @@ class _AdmitPageState extends State<AdmitPage> {
       child: DrillPage(
         title: 'Admit a student',
         subtitle: 'Students do not sign in. Their guardians do.',
-        action: canLink ? 'Admit and invite guardian' : 'Admit',
-        onAction: () => _submit(s, canLink),
+        action: canLink && _g != null ? 'Admit and add guardian' : 'Admit',
+        onAction: () => _submit(s, canLink && _g != null),
         rail: wide ? narrow([guardian]) : const [],
         children: [student, if (!wide) guardian],
       ),
@@ -163,8 +167,8 @@ class _AdmitPageState extends State<AdmitPage> {
         s,
         student: hexOf(id),
         studentName: name,
-        phone: normalPhone(_v['phone'] as String),
-        name: (_v['gname'] as String).trim(),
+        phone: _g!.phone,
+        name: _g!.exists ? '' : (_v['gname'] as String).trim(),
         kind: int.parse(_v['kind'] as String),
         primary: _v['primary'] == true,
         fees: _v['fees'] == true,
@@ -173,7 +177,7 @@ class _AdmitPageState extends State<AdmitPage> {
     }
     _dirty = false;
     final her = gender == 1 ? 'Her' : 'His';
-    done('$name admitted.${canLink ? ' $her guardian has been invited.' : ''}', offline: !s.sync.online);
+    done('$name admitted.${canLink ? ' $her guardian has been ${_g!.exists ? 'added' : 'invited'}.' : ''}', offline: !s.sync.online);
     Navigator.of(context).pop(true);
   }
 }
@@ -234,7 +238,7 @@ class StudentPage extends StatelessWidget {
               Item(
                 icon: Icons.person_add_alt,
                 tint: Tint.amber,
-                title: p.name,
+                title: p.name.isEmpty ? (nameFor(context, p.phone) ?? phoneShort(p.phone)) : p.name,
                 waiting: true,
                 meta: '${guardianKinds[p.kind.toInt()] ?? 'Guardian'} · ${phoneShort(p.phone)} · invite goes out when the school confirms',
               ),
@@ -320,37 +324,7 @@ class StudentPage extends StatelessWidget {
     done('$name is now in $where.', offline: !s.sync.online);
   }
 
-  Future<void> _addGuardian(BuildContext context, String name) async {
-    final s = School.of(context);
-    await openForm(
-      context,
-      title: 'Invite a guardian of $name',
-      intro: 'They get an SMS and the school appears in their app.',
-      submit: 'Send invite',
-      fields: [
-        const FieldSpec('phone', 'Phone number', type: FieldType.tel, required: true),
-        const FieldSpec('name', 'Their name', required: true),
-        FieldSpec('kind', 'Relationship', type: FieldType.select, required: true, value: '0', options: [for (final e in guardianKinds.entries) ('${e.key}', e.value)]),
-        const FieldSpec('primary', 'Main contact', type: FieldType.checkbox),
-        const FieldSpec('fees', 'Pays fees', type: FieldType.checkbox, value: true),
-        const FieldSpec('pickup', 'May collect the student', type: FieldType.checkbox, value: true),
-      ],
-      onSubmit: (v) async {
-        linkGuardian(
-          s,
-          student: student,
-          studentName: name,
-          phone: normalPhone(v.text('phone')!),
-          name: v.text('name')!,
-          kind: int.tryParse(v.text('kind') ?? '0') ?? 0,
-          primary: v.flag('primary'),
-          fees: v.flag('fees'),
-          pickup: v.flag('pickup'),
-        );
-        done('Invite sent to ${v.text('name')}.', offline: !s.sync.online);
-      },
-    );
-  }
+  Future<void> _addGuardian(BuildContext context, String name) => go(context, GuardianInvitePage(student: student, studentName: name));
 
   Future<void> _addNumber(BuildContext context, String name) async {
     final s = School.of(context);
@@ -373,3 +347,90 @@ class StudentPage extends StatelessWidget {
     );
   }
 }
+
+/// Adds a guardian to a student: phone first (looked up, limited), then only what is missing.
+class GuardianInvitePage extends StatefulWidget {
+  const GuardianInvitePage({super.key, required this.student, required this.studentName});
+  final String student;
+  final String studentName;
+  @override
+  State<GuardianInvitePage> createState() => _GuardianInvitePageState();
+}
+
+class _GuardianInvitePageState extends State<GuardianInvitePage> {
+  final _form = GlobalKey<FormState>();
+  final _v = <String, Object?>{'kind': '0', 'fees': true, 'pickup': true};
+  Found? _g;
+  bool _dirty = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final g = _g;
+    final already = g?.id != null && s.db.count('SELECT count(*) FROM guardians WHERE student = ? AND user = ?', [bytesOf(widget.student), bytesOf(g!.id!)]) > 0;
+    final ready = g != null && !already;
+    if (s.db.count('SELECT count(*) FROM guardians WHERE student = ? AND "primary" = 1', [bytesOf(widget.student)]) == 0) _v['primary'] ??= true;
+    Widget f(FieldSpec spec) => FieldInput(
+      spec: spec,
+      value: _v[spec.name],
+      onChanged: (v) => setState(() {
+        _v[spec.name] = v;
+        _dirty = true;
+      }),
+    );
+    return FormGuard(
+      form: _form,
+      dirty: _dirty,
+      child: DrillPage(
+        title: 'Add a guardian',
+        subtitle: 'Of ${widget.studentName}',
+        action: g?.exists == true ? 'Add guardian' : 'Send invite',
+        onAction: ready ? () => _submit(s) : null,
+        children: formWidth([
+          FormCard(
+            top: isWide(context) ? 18 : 0,
+            children: [
+              FindPerson(onChanged: (v) => setState(() => _g = v)),
+              if (already) Note('${g.name ?? 'They'} is already a guardian of ${widget.studentName}.', tint: Tint.amber),
+            ],
+          ),
+          if (ready)
+            FormCard(
+              title: 'Guardian of ${widget.studentName}',
+              children: [
+                if (g.needsName) f(const FieldSpec('name', 'Their name', required: true)),
+                f(FieldSpec('kind', 'Relationship', type: FieldType.select, required: true, options: [for (final e in guardianKinds.entries) ('${e.key}', e.value)])),
+                f(const FieldSpec('primary', 'Main contact', type: FieldType.checkbox)),
+                f(const FieldSpec('fees', 'Pays fees', type: FieldType.checkbox)),
+                f(const FieldSpec('pickup', 'May collect the student', type: FieldType.checkbox)),
+              ],
+            ),
+        ]),
+      ),
+    );
+  }
+
+  void _submit(SchoolCtx s) {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    final g = _g!;
+    final name = g.exists ? '' : ((_v['name'] as String?) ?? '').trim();
+    linkGuardian(
+      s,
+      student: widget.student,
+      studentName: widget.studentName,
+      phone: g.phone,
+      name: name,
+      kind: int.tryParse('${_v['kind']}') ?? 0,
+      primary: _v['primary'] == true,
+      fees: _v['fees'] == true,
+      pickup: _v['pickup'] == true,
+    );
+    _dirty = false;
+    final who = g.name ?? (name.isEmpty ? phoneShort(g.phone) : name);
+    done(g.exists ? '$who added as a guardian.' : 'Invite sent to $who.', offline: !s.sync.online);
+    Navigator.of(context).pop(true);
+  }
+}
+
+/// The name this device has for a phone number, if any.
+String? nameFor(BuildContext context, String phone) => School.of(context).db.value('SELECT name FROM users WHERE phone = ?', [phone]) as String?;

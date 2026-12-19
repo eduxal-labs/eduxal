@@ -189,7 +189,7 @@ class _SchoolRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           child: Row(
             children: [
-              SchoolLogo(name: name, size: 52),
+              SchoolLogo(name: name, id: row['id'] as String, size: 52),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -247,7 +247,7 @@ class _SchoolCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    SchoolLogo(name: name, size: 56),
+                    SchoolLogo(name: name, id: row['id'] as String, size: 56),
                     const Spacer(),
                     if (sum.needs > 0) Pill('${sum.needs} need you', tint: Tint.red),
                   ],
@@ -345,7 +345,7 @@ class _InviteState extends State<_Invite> {
           const SizedBox(height: 10),
           Row(
             children: [
-              SchoolLogo(name: name, size: 44),
+              SchoolLogo(name: name, id: widget.row['id'] as String, size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

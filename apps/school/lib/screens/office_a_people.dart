@@ -1,7 +1,10 @@
 // People: the invite form and one person's page.
 //
-// Inviting: staff (teachers or not) go through staff.add (phone, name, title, teaches), anyone
-// else (an owner-to-be, a board member) through memberships.invite. The school gives the new
+// Adding: pick teacher / staff / not staff first, then only a phone number (FindPerson looks it
+// up, limited). Someone who already uses Eduxal is shown and added without retyping (name sent
+// empty); a new number asks for the name. Teachers also give a licence number. Staff go through
+// staff.add, an existing staff member who will now teach through teachers.register, anyone else
+// (an owner-to-be, a board member) through memberships.invite. The school gives the new
 // person their id, so the device shows a placeholder row until the school's row arrives. A role
 // chosen in the form is kept on this device and given (relations.assign) as soon as the school's
 // row for that phone is here; if the phone already belongs to someone the school knows, at once.
@@ -15,6 +18,8 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../sync/school.dart';
+import '../ui/find_person.dart';
 import 'office_a_common.dart';
 import 'office_a_grant.dart';
 import 'office_people.dart';
@@ -52,12 +57,18 @@ void reconcileInvites(SchoolCtx s) {
       s.db.execute('DELETE FROM users WHERE id = ?', [local]);
       s.db.touch({'staff', 'teachers', 'memberships', 'users'});
     });
+    if (m['license'] != null) {
+      s.sync.act('teachers', 'license', TeachersLicense(user: real['id'] as List<int>, license: m['license'] as String, issuer: m['issuer'] as String?), what: 'Save ${m['name']}\'s teaching licence');
+    }
     if (m['role'] != null) {
       giveRole(s, role: m['role'] as String, scope: m['scope'] as int, object: m['object'] as String, kind: 0, holder: hexOf(real['id']), expires: m['expires'] as int?, what: 'Give ${m['roleName']} to ${m['name']}');
     }
   }
   s.sync.store.putJson(_key(s), {'items': keep});
 }
+
+/// Who is being added: picked first, so the form only asks what that kind of person needs.
+enum _Kind { teacher, staff, member }
 
 class InvitePage extends StatefulWidget {
   const InvitePage({super.key});
@@ -67,7 +78,9 @@ class InvitePage extends StatefulWidget {
 
 class _InvitePageState extends State<InvitePage> {
   final _form = GlobalKey<FormState>();
-  final _v = <String, Object?>{'kind': 'teacher', 'title': 'Teacher'};
+  final _v = <String, Object?>{};
+  _Kind? _kind;
+  Found? _found;
   String? _role;
   int _scope = Scope.school;
   String? _object;
@@ -78,128 +91,278 @@ class _InvitePageState extends State<InvitePage> {
     _dirty = true;
   });
 
+  void _pick(_Kind k) => setState(() {
+    _kind = k;
+    _v['title'] = k == _Kind.teacher ? 'Teacher' : null;
+    _dirty = true;
+  });
+
+  /// Why this person cannot be added as the chosen kind, or null.
+  String? _blocked(Found f) {
+    final name = f.name ?? 'They';
+    return switch (_kind!) {
+      _Kind.teacher when f.teacher => '$name is already a teacher here.',
+      _Kind.teacher when f.staff && !School.of(context).access.anywhere('teachers', 'register') => '$name is already staff here. Someone who can register teachers can make them one.',
+      _Kind.staff when f.staff => '$name is already staff here.',
+      _Kind.member when f.member == 1 => '$name already belongs to this school.',
+      _Kind.member when f.member == 0 => '$name is already invited. Resend the invite from People if they lost it.',
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    _object ??= _scope == Scope.school ? s.id : null;
     final wide = isWide(context);
-    final roles = giveableRoles(s);
-    final kind = _v['kind'] as String;
     final canStaff = s.access.anywhere('staff', 'add');
     final canMember = s.access.anywhere('memberships', 'invite');
-    Widget f(FieldSpec spec) => FieldInput(spec: spec, value: _v[spec.name], onChanged: (v) => _set(spec.name, v));
-    final form = FormCard(
-      top: wide ? 18 : 0,
-      children: [
-        f(const FieldSpec('phone', 'Phone number', type: FieldType.tel, required: true, hint: 'This is how they sign in', placeholder: '+254 7')),
-        f(const FieldSpec('name', 'Name', required: true)),
-        f(const FieldSpec('email', 'Email', type: FieldType.email)),
-        f(FieldSpec('kind', 'They are', type: FieldType.select, required: true, options: [
-          if (canStaff) ('teacher', 'A teacher'),
-          if (canStaff) ('staff', 'Staff who do not teach'),
-          if (canMember) ('member', 'Not staff (an owner or board member)'),
-        ])),
-        if (kind != 'member') f(const FieldSpec('title', 'Job title', required: true, placeholder: 'Teacher, Bursar, Cook …')),
-        FieldInput(
-          spec: FieldSpec('role', 'Role to give now', type: FieldType.select, options: [('', 'None yet'), ...roles], hint: kind == 'teacher' ? 'Subject teacher comes by itself from who teaches what' : null),
-          value: _role ?? '',
-          onChanged: (v) => setState(() {
-            final r = v as String?;
-            _role = r == null || r.isEmpty ? null : r;
-            _dirty = true;
-          }),
+    final kinds = [if (canStaff) _Kind.teacher, if (canStaff) _Kind.staff, if (canMember) _Kind.member];
+    if (_kind == null && kinds.length == 1) _kind = kinds.single;
+    final kind = _kind;
+    final f = _found;
+    final blocked = f == null || kind == null ? null : _blocked(f);
+    final ready = f != null && blocked == null;
+    final upgrade = kind == _Kind.teacher && f != null && f.staff && !f.teacher; // staff who will now teach
+    final canLicense = s.access.anywhere('teachers', 'license') || s.access.anywhere('teachers', 'register');
+    Widget field(FieldSpec spec) => FieldInput(spec: spec, value: _v[spec.name], onChanged: (v) => _set(spec.name, v));
+    final roles = giveableRoles(s);
+    _object ??= _scope == Scope.school ? s.id : null;
+
+    final steps = <Widget>[
+      if (kind == null)
+        FormCard(
+          title: 'Who are you adding?',
+          top: wide ? 18 : 0,
+          children: [for (final k in kinds) _KindChoice(kind: k, onTap: () => _pick(k))],
+        )
+      else ...[
+        FormCard(
+          top: wide ? 18 : 0,
+          children: [
+            Row(
+              children: [
+                Icon(_kindIcon(kind), color: Ex.teal),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_kindTitle(kind), style: Ex.text(size: 15.5, weight: FontWeight.w700))),
+                if (kinds.length > 1)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _kind = null;
+                      _found = null;
+                    }),
+                    child: const Text('Change'),
+                  ),
+              ],
+            ),
+            FindPerson(key: ValueKey(kind), onChanged: (v) => setState(() => _found = v)),
+            if (blocked != null) Note(blocked, tint: Tint.amber),
+          ],
         ),
-        if (_role != null) ...[
-          PlacePicker(
-            scope: _scope,
-            object: _object,
-            allowed: allowedPlaces(s, _role),
-            onChanged: (sc, o) => setState(() {
-              _scope = sc;
-              _object = o;
-            }),
+        if (ready)
+          FormCard(
+            title: f.exists ? 'At ${s.name}' : 'About them',
+            children: [
+              if (f.needsName) ...[
+                field(const FieldSpec('name', 'Their name', required: true, hint: 'As it should show in the school')),
+                field(const FieldSpec('email', 'Email', type: FieldType.email, hint: 'Optional')),
+              ],
+              if (kind != _Kind.member && !upgrade) field(FieldSpec('title', 'Job title', required: true, placeholder: kind == _Kind.teacher ? 'Teacher, Head of Science …' : 'Bursar, Nurse, Cook …')),
+              if (kind == _Kind.teacher && canLicense) ...[
+                field(const FieldSpec('license', 'Teaching licence number', required: true, hint: 'As on their teaching certificate')),
+                field(const FieldSpec('issuer', 'Issued by', placeholder: 'The body that registers teachers')),
+              ],
+              if (roles.isNotEmpty)
+                FieldInput(
+                  spec: FieldSpec('role', 'Role to give now', type: FieldType.select, options: [('', 'None yet'), ...roles], hint: kind == _Kind.teacher ? 'Subject teacher comes by itself from who teaches what' : null),
+                  value: _role ?? '',
+                  onChanged: (v) => setState(() {
+                    final r = v as String?;
+                    _role = r == null || r.isEmpty ? null : r;
+                    _dirty = true;
+                  }),
+                ),
+              if (_role != null) ...[
+                PlacePicker(
+                  scope: _scope,
+                  object: _object,
+                  allowed: allowedPlaces(s, _role),
+                  onChanged: (sc, o) => setState(() {
+                    _scope = sc;
+                    _object = o;
+                  }),
+                ),
+                field(const FieldSpec('until', 'Until', type: FieldType.date, hint: 'Leave empty for no end date')),
+              ],
+            ],
           ),
-          f(const FieldSpec('until', 'Until', type: FieldType.date, hint: 'Leave empty for no end date')),
-        ],
       ],
-    );
+    ];
     final notes = [
       const Note('For a guardian, open the student instead: you pick whether they are the main contact, pay fees and may collect.', tint: Tint.muted),
       const SizedBox(height: 12),
-      const Note('If the number already has an Eduxal account, they just get this school added.', tint: Tint.muted),
+      const Note('Only the number is needed for someone who already uses Eduxal. Their name and photo come from their own account.', tint: Tint.muted),
     ];
+    final action = upgrade ? 'Make them a teacher' : (f?.exists == true ? 'Add to ${s.name}' : 'Send invite');
     return FormGuard(
       form: _form,
       dirty: _dirty,
       child: DrillPage(
-        title: 'Invite someone',
-        subtitle: 'They get an SMS and the school appears in their app',
-        action: 'Send invite',
-        onAction: () => _submit(s, roles),
+        title: 'Add someone',
+        subtitle: 'Start with their phone number',
+        action: kind == null ? null : action,
+        onAction: ready ? () => _submit(s, roles, upgrade) : null,
         rail: wide ? notes : const [],
-        children: [
-          form,
-          if (!wide) ...[const SizedBox(height: 14), ...notes],
-        ],
+        children: formWidth([...steps, if (!wide) ...[const SizedBox(height: 14), ...notes]]),
       ),
     );
   }
 
-  void _submit(SchoolCtx s, List<(String, String)> roles) {
+  void _submit(SchoolCtx s, List<(String, String)> roles, bool upgrade) {
     if (!(_form.currentState?.validate() ?? false)) return;
-    final phone = normalPhone(_v['phone'] as String);
-    if (_digits(phone).length < 9) return toast('Check the phone number.', bad: true);
-    final name = (_v['name'] as String).trim();
-    final email = (_v['email'] as String?)?.trim();
-    final kind = _v['kind'] as String;
+    final f = _found!;
+    final kind = _kind!;
+    final phone = f.phone;
+    final typed = ((_v['name'] as String?) ?? '').trim();
+    final name = f.exists ? (f.name ?? '') : typed;
+    final shown = name.isEmpty ? phoneShort(phone) : name;
+    final emailRaw = ((_v['email'] as String?) ?? '').trim();
+    final email = f.exists || emailRaw.isEmpty ? null : emailRaw;
     final title = ((_v['title'] as String?) ?? '').trim();
+    final license = ((_v['license'] as String?) ?? '').trim();
+    final issuer = ((_v['issuer'] as String?) ?? '').trim();
     if (_role != null && _object == null) return toast('Choose where the role applies.', bad: true);
-    final known = s.db.first('SELECT u.id, m.status FROM users u LEFT JOIN memberships m ON m.user = u.id WHERE u.phone = ?', [phone]);
-    if (known != null && known['status'] == 1 && kind == 'member') return toast('$name already belongs to ${s.name}.', bad: true);
     final now = DateTime.now().millisecondsSinceEpoch;
+    // the person's id: theirs when the number has an account (from the lookup, or already on this device)
+    final mine = s.db.first('SELECT id FROM users WHERE phone = ?', [phone]);
+    final knownHex = f.id ?? (mine == null ? null : hexOf(mine['id']));
     final local = newId();
+    final holder = knownHex == null ? local : bytesOf(knownHex);
     final until = _v['until'] as int?;
     final expires = until == null ? null : until + 86400000 - 1;
-    final holder = known == null ? local : known['id'] as List<int>;
-    if (kind == 'member') {
+    void person(Local l) {
+      if (knownHex == null) {
+        l.put('users', {'id': local, 'name': name, 'phone': phone, 'email': email});
+      } else if (s.db.count('SELECT count(*) FROM users WHERE id = ?', [holder]) == 0) {
+        l.put('users', {'id': holder, 'name': shown, 'phone': phone});
+      }
+      if (f.member == null && s.db.count('SELECT count(*) FROM memberships WHERE user = ?', [holder]) == 0) {
+        l.put('memberships', {'user': holder, 'owner': 0, 'status': 0, 'inviter': s.meBytes, 'created': now, 'updated': now});
+      }
+    }
+
+    if (upgrade) {
+      s.sync.act(
+        'teachers',
+        'register',
+        TeachersRegister(user: holder, license: license.isEmpty ? null : license, issuer: issuer.isEmpty ? null : issuer),
+        what: 'Register $shown as a teacher',
+        local: (l) => l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now}),
+      );
+    } else if (kind == _Kind.member) {
       s.sync.act(
         'memberships',
         'invite',
-        MembershipsInvite(phone: phone, name: name, email: email == null || email.isEmpty ? null : email),
-        what: 'Invite $name',
-        local: (l) {
-          if (known == null) l.put('users', {'id': local, 'name': name, 'phone': phone, 'email': email});
-          l.put('memberships', {'user': holder, 'owner': 0, 'status': 0, 'inviter': s.meBytes, 'created': now, 'updated': now});
-        },
+        MembershipsInvite(phone: phone, name: f.exists ? '' : name, email: email),
+        what: 'Invite $shown',
+        local: person,
       );
     } else {
+      final teacher = kind == _Kind.teacher;
       s.sync.act(
         'staff',
         'add',
-        StaffAdd(phone: phone, name: name, email: email == null || email.isEmpty ? null : email, title: title, teacher: kind == 'teacher'),
-        what: 'Invite $name as $title',
+        StaffAdd(phone: phone, name: f.exists ? '' : name, email: email, title: title, teacher: teacher),
+        what: 'Add $shown as $title',
         local: (l) {
-          if (known == null) l.put('users', {'id': local, 'name': name, 'phone': phone, 'email': email});
-          if (known == null || known['status'] == null) l.put('memberships', {'user': holder, 'owner': 0, 'status': 0, 'inviter': s.meBytes, 'created': now, 'updated': now});
+          person(l);
           l.put('staff', {'user': holder, 'title': title, 'status': 0, 'created': now, 'updated': now});
-          if (kind == 'teacher') l.put('teachers', {'user': holder, 'created': now});
+          if (teacher) l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now});
         },
       );
-    }
-    final roleName = _role == null ? null : roles.firstWhere((r) => r.$1 == _role).$2;
-    if (_role != null) {
-      if (known != null) {
-        giveRole(s, role: _role!, scope: _scope, object: _object!, kind: 0, holder: hexOf(known['id']), expires: expires, what: 'Give $roleName to $name');
-      } else {
-        final items = [...((s.sync.store.getJson(_key(s))?['items'] as List?) ?? const [])];
-        items.add({'local': hexOf(local), 'phone': phone, 'name': name, 'role': _role, 'roleName': roleName, 'scope': _scope, 'object': _object, 'expires': expires});
-        s.sync.store.putJson(_key(s), {'items': items});
+      // the licence follows the add; for a new account it waits until the school gives them an id
+      if (teacher && license.isNotEmpty && knownHex != null) {
+        s.sync.act('teachers', 'license', TeachersLicense(user: holder, license: license, issuer: issuer.isEmpty ? null : issuer), what: 'Save $shown\'s teaching licence');
       }
     }
+    final roleName = _role == null ? null : roles.firstWhere((r) => r.$1 == _role).$2;
+    final later = knownHex == null && (_role != null || (kind == _Kind.teacher && license.isNotEmpty));
+    if (_role != null && knownHex != null) {
+      giveRole(s, role: _role!, scope: _scope, object: _object!, kind: 0, holder: knownHex, expires: expires, what: 'Give $roleName to $shown');
+    }
+    if (later) {
+      final items = [...((s.sync.store.getJson(_key(s))?['items'] as List?) ?? const [])];
+      items.add({
+        'local': hexOf(local),
+        'phone': phone,
+        'name': shown,
+        if (_role != null) ...{'role': _role, 'roleName': roleName, 'scope': _scope, 'object': _object, 'expires': expires},
+        if (kind == _Kind.teacher && license.isNotEmpty) ...{'license': license, 'issuer': issuer.isEmpty ? null : issuer},
+      });
+      s.sync.store.putJson(_key(s), {'items': items});
+    }
     _dirty = false;
-    done('Invite sent to $name${roleName == null ? '' : ', with $roleName'}.', offline: !s.sync.online);
+    final what = upgrade ? '$shown is now a teacher' : (f.exists ? '$shown added to ${s.name}' : 'Invite sent to $shown');
+    done('$what${roleName == null ? '' : ', with $roleName'}.', offline: !s.sync.online);
     Navigator.of(context).pop(true);
   }
+}
+
+IconData _kindIcon(_Kind k) => switch (k) {
+  _Kind.teacher => Icons.school_outlined,
+  _Kind.staff => Icons.badge_outlined,
+  _Kind.member => Icons.person_outline,
+};
+
+String _kindTitle(_Kind k) => switch (k) {
+  _Kind.teacher => 'A teacher',
+  _Kind.staff => 'Staff who do not teach',
+  _Kind.member => 'Not staff (an owner or board member)',
+};
+
+String _kindNote(_Kind k) => switch (k) {
+  _Kind.teacher => 'Teaches classes. Their licence number is asked.',
+  _Kind.staff => 'Bursar, nurse, cook, driver … only a job title is asked.',
+  _Kind.member => 'Belongs to the school without a staff record.',
+};
+
+class _KindChoice extends StatelessWidget {
+  const _KindChoice({required this.kind, required this.onTap});
+  final _Kind kind;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Ex.white,
+    shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(12)),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: Tint.teal.bg, borderRadius: BorderRadius.circular(10)),
+              child: Icon(_kindIcon(kind), color: Tint.teal.fg),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_kindTitle(kind), style: Ex.text(size: 15, weight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(_kindNote(kind), style: Ex.mutedSmall),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: kMuted),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// One staff member: contact, title and status, roles held (where, until), what they teach,

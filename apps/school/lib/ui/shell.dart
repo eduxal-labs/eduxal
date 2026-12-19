@@ -206,7 +206,7 @@ class _SchoolShellState extends State<SchoolShell> {
           onTap: () => Navigator.of(context).maybePop(),
           child: Row(
             children: [
-              SchoolLogo(name: ctx.name, size: 30),
+              SchoolLogo(name: ctx.name, id: ctx.id, size: 30),
               const SizedBox(width: 10),
               Expanded(child: Text(ctx.name, style: Ex.heading(size: 16.5), overflow: TextOverflow.ellipsis)),
             ],
@@ -378,7 +378,7 @@ class _SchoolSwitcher extends StatelessWidget {
         for (final s in others)
           PopupMenuItem(
             value: s['id'] as String,
-            child: Row(children: [SchoolLogo(name: s['name'] as String, size: 26), const SizedBox(width: 10), Text(s['name'] as String)]),
+            child: Row(children: [SchoolLogo(name: s['name'] as String, id: s['id'] as String, size: 26), const SizedBox(width: 10), Text(s['name'] as String)]),
           ),
         const PopupMenuItem(value: '*', child: Row(children: [Icon(Icons.apps, size: 20), SizedBox(width: 12), Text('All your schools')])),
       ],
@@ -386,7 +386,7 @@ class _SchoolSwitcher extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 18, 12, 10),
         child: Row(
           children: [
-            SchoolLogo(name: current.name, size: 40),
+            SchoolLogo(name: current.name, id: current.id, size: 40),
             const SizedBox(width: 12),
             Expanded(child: Text(current.name, style: Ex.heading(size: 15.5), maxLines: 2, overflow: TextOverflow.ellipsis)),
             const Icon(Icons.unfold_more, size: 18, color: kMuted),

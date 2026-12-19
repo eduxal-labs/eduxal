@@ -212,6 +212,9 @@ void devStudents(BuildContext c, SchoolCtx s, String key) {
     case 'student':
       final r = s.db.first("SELECT id FROM students WHERE name = 'Amina Achieng'") ?? s.db.first('SELECT id FROM students LIMIT 1');
       if (r != null) devGo(c, s, StudentPage(student: hexOf(r['id'])));
+    case 'guardian':
+      final r = s.db.first("SELECT id, name FROM students WHERE name = 'Amina Achieng'") ?? s.db.first('SELECT id, name FROM students LIMIT 1');
+      if (r != null) devGo(c, s, GuardianInvitePage(student: hexOf(r['id']), studentName: r['name'] as String));
   }
 }
 

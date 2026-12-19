@@ -558,3 +558,9 @@ class Face extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Initials(name: name, size: size);
 }
+
+/// Keeps a form a readable width on wide screens (no effect on phones).
+List<Widget> formWidth(List<Widget> children, {double max = 640}) => [
+  for (final c in children)
+    Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: c)),
+];
