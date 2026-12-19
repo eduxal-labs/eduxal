@@ -3,7 +3,7 @@
 import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
 
 import '../api.dart';
@@ -161,11 +161,7 @@ class _ListFiltersState extends State<ListFilters> {
         else
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
-            child: TextField(
-              controller: _q,
-              onChanged: _onSearch,
-              decoration: InputDecoration(prefixIcon: const Icon(Icons.search, size: 20), hintText: widget.placeholder, isDense: true),
-            ),
+            child: TextField(controller: _q, onChanged: _onSearch, decoration: searchDecoration(widget.placeholder)),
           ),
         const SizedBox(height: 8),
       ],
@@ -265,7 +261,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
                 for (final s in r)
                   ListTile(
                     dense: true,
-                    leading: SchoolMark(name: s.str('name'), size: 28),
+                    leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 28),
                     title: Text(s.str('name'), overflow: TextOverflow.ellipsis),
                     trailing: Text(s.str('slug'), style: Ex.mutedSmall),
                     onTap: () => widget.onChanged((id: s.str('id'), name: s.str('name'))),

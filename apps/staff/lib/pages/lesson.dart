@@ -4,7 +4,7 @@
 // on the lesson's chain (curriculum > grade > subject > topic > lesson); a question adds itself to it.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../route_args.dart';

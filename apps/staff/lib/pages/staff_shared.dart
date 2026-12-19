@@ -4,7 +4,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 
@@ -406,8 +406,9 @@ class RowIcon extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
-    child: Icon(icon, size: size * 0.5, color: tone.fg),
+    // The web's .row-icon: a rounded square (10 px corners; 14 px for the big 56 px one).
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(size >= 50 ? 14 : 10)),
+    child: Icon(icon, size: size >= 50 ? 24 : (size * 0.5).clamp(14, 20).toDouble(), color: tone.fg),
   );
 }
 
@@ -417,7 +418,7 @@ class PanelBody extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) =>
-      ListView(padding: EdgeInsets.fromLTRB(isWide(context) ? 22 : 16, 16, isWide(context) ? 22 : 16, 32), children: children);
+      ListView(padding: EdgeInsets.fromLTRB(isWide(context) ? 22 : 16, isWide(context) ? 22 : 16, isWide(context) ? 22 : 16, 32), children: children);
 }
 
 /// Avatar or icon, name, lines under it and chips: the top of a detail panel.
@@ -428,8 +429,9 @@ class PanelHead extends StatelessWidget {
   final List<Widget> lines;
   final List<Widget> chips;
   @override
+  // Leaves room on the right for the panel's close button, as the web's drawer head does.
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: EdgeInsets.only(bottom: 12, right: isWide(context) ? 48 : 0),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -478,12 +480,8 @@ class DangerButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: onPressed,
-    icon: Icon(icon, size: 18),
-    label: Text(label),
-    style: OutlinedButton.styleFrom(foregroundColor: Ex.redInk),
-  );
+  // Icon only with its name as the tooltip, as the web's red .ib.
+  Widget build(BuildContext context) => Tip(icon: icon, label: label, danger: true, onPressed: onPressed);
 }
 
 // ---------- curriculum cascade ----------

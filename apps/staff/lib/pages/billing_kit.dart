@@ -2,7 +2,7 @@
 // in its place (phones), custom form dialogs/sheets, and building addresses with a changed query.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 /// `path` with `query`, after applying `changes` (null removes a key).
 String withQuery(String path, Map<String, String> query, [Map<String, String?> changes = const {}]) {

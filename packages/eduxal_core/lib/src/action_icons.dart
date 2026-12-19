@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'icon_map.g.dart';
 
-IconData _icon(String symbol) => materialIcons[symbol] ?? materialIcons[fallbackActionSymbol]!;
+IconData _icon(String symbol) => lucideIcons[symbol] ?? lucideIcons[fallbackActionSymbol]!;
 
 /// The icon for an action; resource-specific overrides first (e.g. tickets.close).
 IconData actionIcon(String action, {String? resource}) =>

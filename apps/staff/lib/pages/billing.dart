@@ -6,7 +6,7 @@
 // Address: /billing/<invoices|subscriptions|plans>/<id>?status=&school=&q=&new=1
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
 
 import '../route_args.dart';

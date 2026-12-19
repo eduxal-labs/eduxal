@@ -3,7 +3,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../labels.dart';
@@ -133,7 +133,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
           PageHead(
             title: 'Schools',
             sub: sub,
-            actions: [if (canRegister) FilledButton.icon(onPressed: _register, icon: const Icon(Icons.add, size: 18), label: const Text('Register a school'))],
+            actions: [if (canRegister) Tip(icon: LucideIcons.plus, label: 'Register a school', primary: true, onPressed: _register)],
           ),
           FilterTabs<String>(value: status, options: _statusTabs, onChanged: (v) => _set({'status': v})),
           FilterBar(
@@ -161,7 +161,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
             for (final s in _list.items)
               LineTile(
                 selected: a.p('id') == s.str('id'),
-                leading: SchoolMark(name: s.str('name'), size: 40),
+                leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 40),
                 title: Text(s.str('name')),
                 subtitle: Text('${_place(s)} · ${s.str('slug')}${s.i('kind') == 1 ? ' · online school' : ''}'),
                 trailing: Row(
@@ -405,7 +405,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
         children: [
           Row(
             children: [
-              SchoolMark(name: s.str('name'), size: 56),
+              SchoolMark(name: s.str('name'), id: s.s('id'), size: 56),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

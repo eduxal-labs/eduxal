@@ -3,7 +3,7 @@
 // the rest are greyed. A side sheet on desktop, a bottom sheet on phones.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'api.dart';
 import 'labels.dart';
@@ -51,7 +51,7 @@ class _PermissionsState extends State<_Permissions> {
                       SizedBox(
                         width: wide ? 300 : double.infinity,
                         child: TextField(
-                          decoration: const InputDecoration(hintText: 'Search resources or actions', prefixIcon: Icon(Icons.search), isDense: true),
+                          decoration: searchDecoration('Search resources or actions'),
                           onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
                         ),
                       ),

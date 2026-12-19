@@ -3,7 +3,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../labels.dart';
@@ -131,10 +131,7 @@ class _RolesPageState extends State<RolesPage> {
             PageHead(
               title: 'Roles',
               sub: 'A role is a set of permissions. Open one to change what it allows and who it is assigned to.',
-              actions: [
-                if (session.canAny('roles', 'create'))
-                  FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add, size: 18), label: const Text('New role')),
-              ],
+              actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.plus, label: 'New role', primary: true, onPressed: _create)],
             ),
             if (!_canRoles)
               const EmptyState(icon: Icons.key_off_outlined, title: 'You cannot see roles')
@@ -377,7 +374,7 @@ class _RoleDetailState extends State<RoleDetail> {
     return PanelBody(
       children: [
         PanelHead(
-          leading: const RowIcon(Icons.key_outlined, size: 52),
+          leading: const RowIcon(Icons.key_outlined, size: 56),
           title: r.str('name'),
           lines: [Text(r.s('description') ?? 'No description')],
           chips: [if (_hasChips(r)) _RoleChips(r)],

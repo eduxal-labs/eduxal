@@ -15,7 +15,7 @@ import 'dart:math' as math;
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
 
 import '../api.dart';

@@ -2,7 +2,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../labels.dart';
@@ -143,10 +143,7 @@ class _StaffPageState extends State<StaffPage> {
               PageHead(
                 title: 'Staff',
                 sub: all == null ? 'Loading…' : '${n(current!)} people work at Eduxal',
-                actions: [
-                  if (session.canAny('employments', 'hire'))
-                    FilledButton.icon(onPressed: _hire, icon: const Icon(Icons.person_add_alt, size: 18), label: const Text('Hire staff')),
-                ],
+                actions: [if (session.canAny('employments', 'hire')) Tip(icon: LucideIcons.userPlus, label: 'Hire staff', primary: true, onPressed: _hire)],
               ),
               FilterTabs<String>(
                 value: _show,

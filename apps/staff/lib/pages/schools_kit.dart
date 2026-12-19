@@ -6,7 +6,7 @@ import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 /// `path` with the current query, after applying `changes` (null or '' removes a key).
 String withQuery(String path, Map<String, String> query, [Map<String, String?> changes = const {}]) {
@@ -57,12 +57,9 @@ class _SearchFieldState extends State<SearchField> {
     final field = TextField(
       controller: _c,
       textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: widget.hint,
-        prefixIcon: const Icon(Icons.search, size: 20, color: Ex.muted),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        suffixIcon: _c.text.isEmpty
+      decoration: searchDecoration(
+        widget.hint,
+        suffix: _c.text.isEmpty
             ? null
             : IconButton(
                 tooltip: 'Clear search',

@@ -2,7 +2,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../names.dart';
@@ -128,8 +128,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                 title: 'Departments',
                 sub: all == null ? 'Loading…' : '${n(all.length)} departments',
                 actions: [
-                  if (session.canAny('departments', 'create'))
-                    FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add, size: 18), label: const Text('Add a department')),
+                  if (session.canAny('departments', 'create')) Tip(icon: LucideIcons.plus, label: 'Add a department', primary: true, onPressed: _create),
                 ],
               ),
               FetchedView<List<Json>>(fetched: _list, rows: 4, builder: (c, list) => _rows(list)),
@@ -280,7 +279,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
     return PanelBody(
       children: [
         PanelHead(
-          leading: const RowIcon(Icons.apartment_outlined, size: 52),
+          leading: const RowIcon(Icons.apartment_outlined, size: 56),
           title: d.str('name'),
           lines: [Text(d.s('description') ?? 'No description'), if (d.s('parent') != null) Text('Inside ${parent ?? ''}')],
         ),

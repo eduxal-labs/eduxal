@@ -3,7 +3,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import 'account.dart';
@@ -75,10 +75,7 @@ class _UsersPageState extends State<UsersPage> {
       PageHead(
         title: 'Users',
         sub: 'Everyone with an Eduxal account. Support sees contact details only; learner records stay inside each school.',
-        actions: [
-          if (session.can('users', 'invite'))
-            FilledButton.icon(onPressed: _invite, icon: const Icon(Icons.person_add_alt_1_outlined, size: 18), label: const Text('Invite')),
-        ],
+        actions: [if (session.can('users', 'invite')) Tip(icon: LucideIcons.userPlus, label: 'Invite someone', primary: true, onPressed: _invite)],
       ),
       if (session.canAny('users', 'search') && session.canAny('suspensions', 'list'))
         Padding(

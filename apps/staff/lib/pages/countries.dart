@@ -4,7 +4,7 @@
 import 'package:country_flags/country_flags.dart';
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../route_args.dart';
@@ -130,10 +130,7 @@ class _CountriesPageState extends State<CountriesPage> {
           PageHead(
             title: 'Countries',
             sub: list == null ? 'Loading…' : '${n(list.length)} countries served',
-            actions: [
-              if (session.canAny('countries', 'add'))
-                FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: const Text('Add a country')),
-            ],
+            actions: [if (session.canAny('countries', 'add')) Tip(icon: LucideIcons.plus, label: 'Add a country', primary: true, onPressed: _add)],
           ),
           if (_error != null)
             ErrorState(error: _error, retry: _load)
@@ -356,7 +353,7 @@ class _PickerListState extends State<_PickerList> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
               autofocus: isWide(context),
-              decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search, size: 20), isDense: true),
+              decoration: searchDecoration('Search'),
               onChanged: (v) => setState(() => _q = v),
               onSubmitted: (_) {
                 if (shown.isNotEmpty) Navigator.of(context).pop(shown.first.str('code'));

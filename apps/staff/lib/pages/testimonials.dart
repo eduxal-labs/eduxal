@@ -1,7 +1,7 @@
 // Testimonials from school owners: nothing shows on the website until approved here.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../labels.dart';
@@ -209,7 +209,7 @@ class _Voice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SchoolMark(name: t.str('school_name'), size: 40),
+            SchoolMark(name: t.str('school_name'), id: t.s('school'), size: 40),
             const SizedBox(width: 14),
             Expanded(
               child: wide

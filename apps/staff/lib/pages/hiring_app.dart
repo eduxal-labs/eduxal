@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -798,10 +798,7 @@ class _InterviewFormState extends State<InterviewForm> with SheetForm {
             if (people.length > 6)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: TextField(
-                  onChanged: (v) => setState(() => _q = v),
-                  decoration: const InputDecoration(hintText: 'Find staff by name or title', prefixIcon: Icon(Icons.search, size: 20), isDense: true),
-                ),
+                child: TextField(onChanged: (v) => setState(() => _q = v), decoration: searchDecoration('Find staff by name or title')),
               ),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 280),

@@ -2,7 +2,7 @@
 // one question (?q=<id>) in a side panel on desktop or a page on phones, and the question editor.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../session.dart';

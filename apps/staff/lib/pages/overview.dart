@@ -3,11 +3,9 @@
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
-import '../names.dart';
-import '../permissions.dart';
 import '../route_args.dart';
 import '../session.dart';
 
@@ -238,7 +236,6 @@ class _OverviewPageState extends State<OverviewPage> {
     final acct = session.account;
     final first = (acct?.str('name') ?? '').split(RegExp(r'\s+')).first;
     final roles = session.me?.list('roles') ?? [];
-    final wide = isWide(context);
     return RefreshIndicator(
       onRefresh: _refresh,
       child: SingleChildScrollView(
@@ -249,31 +246,13 @@ class _OverviewPageState extends State<OverviewPage> {
             builder: (context, snap) {
               final d = snap.data;
               final main = _NeedsBlock(data: d);
-              final side = _AccessBlock(roles: roles, roleList: d?.roles);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  PageHead(
-                    title: '${_greeting()}, $first',
-                    sub: '${acct?.obj('staff')?.str('title') ?? 'Eduxal staff'} · ${plural(roles.length, 'role')}',
-                    actions: [if (wide) Tip(icon: Icons.refresh, label: 'Refresh', onPressed: _refresh)],
-                  ),
+                  PageHead(title: '${_greeting()}, $first', sub: '${acct?.obj('staff')?.str('title') ?? 'Eduxal staff'} · ${plural(roles.length, 'role')}'),
                   _Kpis(data: d),
-                  const SizedBox(height: 26),
-                  if (wide)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 3, child: main),
-                        const SizedBox(width: 36),
-                        Expanded(flex: 2, child: side),
-                      ],
-                    )
-                  else ...[
-                    main,
-                    const SizedBox(height: 26),
-                    side,
-                  ],
+                  const SizedBox(height: 18),
+                  main,
                 ],
               );
             },
@@ -315,14 +294,29 @@ class _Kpis extends StatelessWidget {
         _Kpi('Testimonials to review', '/testimonials', d, count('testimonials'), 'submitted by school owners'),
     ];
     if (cards.isEmpty) return const SizedBox.shrink();
+    // As the web: one strip between two lines, cells at least 170 wide, a thin line between cells.
     return LayoutBuilder(
       builder: (context, c) {
-        final cols = c.maxWidth >= 900 ? 3 : 2;
-        final w = (c.maxWidth - (cols - 1) * 12) / cols;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [for (final k in cards) SizedBox(width: w, child: k)],
+        final cols = (c.maxWidth / 170).floor().clamp(1, cards.length);
+        final w = c.maxWidth / cols;
+        return Container(
+          decoration: const BoxDecoration(
+            border: Border.symmetric(horizontal: BorderSide(color: Ex.line)),
+          ),
+          child: Wrap(
+            children: [
+              for (final (i, k) in cards.indexed)
+                Container(
+                  width: w,
+                  constraints: const BoxConstraints(minHeight: 112),
+                  padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 16, 16, 16, 16),
+                  decoration: BoxDecoration(
+                    border: Border(left: i == 0 ? BorderSide.none : const BorderSide(color: Ex.line2)),
+                  ),
+                  child: k,
+                ),
+            ],
+          ),
         );
       },
     );
@@ -342,14 +336,9 @@ class _Kpi extends StatelessWidget {
     final failed = data?.countsFailed ?? false;
     return InkWell(
       onTap: () => context.go(path),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Ex.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Ex.line),
-        ),
+      hoverColor: Colors.transparent,
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -359,7 +348,7 @@ class _Kpi extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             if (loading)
               Container(
                 height: 30,
@@ -367,12 +356,12 @@ class _Kpi extends StatelessWidget {
                 decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
               )
             else
-              Text(failed ? '—' : n(value ?? 0), style: Ex.heading(size: 28, weight: FontWeight.w800)),
-            const SizedBox(height: 4),
+              Text(failed ? '—' : n(value ?? 0), style: Ex.heading(size: 30, weight: FontWeight.w800)),
+            const SizedBox(height: 2),
             Text(
               loading ? ' ' : (failed ? 'Could not load' : sub),
               style: Ex.text(size: 12.5, color: Ex.muted),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ],
@@ -392,7 +381,7 @@ class _NeedsBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionTitle('Needs you', top: 0, trailing: needs == null ? null : Text(n(needs.length), style: Ex.mutedSmall)),
+        SectionTitle('Needs you', top: 22, trailing: needs == null ? null : Text(n(needs.length), style: Ex.mutedSmall)),
         if (needs == null)
           const Skeleton(rows: 2, height: 64)
         else if (needs.isEmpty)
@@ -414,45 +403,6 @@ class _NeedsBlock extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right, color: Ex.muted),
               onTap: () => context.go(x.path),
             ),
-      ],
-    );
-  }
-}
-
-class _AccessBlock extends StatelessWidget {
-  const _AccessBlock({required this.roles, required this.roleList});
-  final List<Json> roles;
-  final List<Json>? roleList;
-
-  String _roleName(String id) => roleList?.where((r) => r['id'] == id).map((r) => r.str('name')).firstOrNull ?? defaultRoles[id] ?? 'Custom role';
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionTitle('Your access', top: 0),
-        if (roles.isEmpty) Text('You hold no roles yet. An Admin can grant you one under Roles.', style: Ex.text(color: Ex.muted)),
-        for (final r in roles)
-          LineTile(
-            dense: true,
-            leading: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(color: Tone.info.bg, borderRadius: BorderRadius.circular(9)),
-              child: Icon(Icons.key_outlined, size: 16, color: Tone.info.fg),
-            ),
-            title: Text(_roleName(r.str('role'))),
-            subtitle: PlaceName(scope: r.i('scope'), object: r.str('object')),
-          ),
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: OutlinedButton.icon(
-            onPressed: () => openPermissions(context),
-            icon: const Icon(Icons.verified_user_outlined, size: 18),
-            label: const Text('Permissions'),
-          ),
-        ),
       ],
     );
   }

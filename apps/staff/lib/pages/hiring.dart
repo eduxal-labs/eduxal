@@ -8,7 +8,7 @@ import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../labels.dart';
@@ -127,10 +127,7 @@ class _OpeningsState extends State<_Openings> {
               PageHead(
                 title: 'Hiring',
                 sub: 'Openings on the careers page and the people applying to them. Screen, interview, set a marking trial, then make an offer.',
-                actions: [
-                  if (creatable.isNotEmpty)
-                    FilledButton.icon(onPressed: () => _create(creatable), icon: const Icon(Icons.add, size: 18), label: const Text('New opening')),
-                ],
+                actions: [if (creatable.isNotEmpty) Tip(icon: LucideIcons.plus, label: 'New opening', primary: true, onPressed: () => _create(creatable))],
               ),
               if (!session.canAny('openings', 'list'))
                 const EmptyState(
@@ -170,7 +167,7 @@ class _OpeningsState extends State<_Openings> {
       controller: _search,
       onChanged: _onSearch,
       textInputAction: TextInputAction.search,
-      decoration: const InputDecoration(hintText: 'Title or subject', prefixIcon: Icon(Icons.search, size: 20), labelText: 'Search openings'),
+      decoration: searchDecoration('Search openings by title or subject'),
     );
     final deptSelect = departments.length > 1 || dept != null
         ? SelectBox<String>(

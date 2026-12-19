@@ -3,7 +3,7 @@
 // four sections plus More (a sheet with the rest, the account and "Your access").
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,18 +77,24 @@ class _ShellState extends State<Shell> {
               child: Column(
                 children: [
                   Padding(
-                    padding: EdgeInsets.fromLTRB(_rail ? 0 : 18, 16, _rail ? 0 : 8, 10),
+                    padding: EdgeInsets.fromLTRB(_rail ? 0 : 16, 14, _rail ? 0 : 8, 6),
                     child: _rail
                         ? Column(
                             children: [
-                              const Image(image: Ex.logo, width: 32, height: 32),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: const Image(image: Ex.logo, width: 32, height: 32),
+                              ),
                               const SizedBox(height: 6),
                               IconButton(tooltip: 'Expand sidebar', onPressed: _toggleRail, icon: const Icon(Icons.view_sidebar_outlined, size: 20)),
                             ],
                           )
                         : Row(
                             children: [
-                              const Image(image: Ex.logo, width: 32, height: 32),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: const Image(image: Ex.logo, width: 32, height: 32),
+                              ),
                               const SizedBox(width: 10),
                               const _Wordmark(),
                               const Spacer(),
@@ -106,10 +112,10 @@ class _ShellState extends State<Shell> {
                               _rail
                                   ? const Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 8), child: Divider())
                                   : Padding(
-                                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
+                                      padding: const EdgeInsets.fromLTRB(10, 14, 10, 4),
                                       child: Text(
                                         g.toUpperCase(),
-                                        style: Ex.text(size: 11, weight: FontWeight.w700, color: Ex.faint).copyWith(letterSpacing: 0.8),
+                                        style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.72),
                                       ),
                                     ),
                             for (final s in visible.where((s) => s.group == g)) _NavItem(section: s, active: current == s.id, rail: _rail),
@@ -117,9 +123,12 @@ class _ShellState extends State<Shell> {
                       ],
                     ),
                   ),
-                  const Divider(),
-                  Padding(
-                    padding: const EdgeInsets.all(10),
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    padding: const EdgeInsets.only(top: 10),
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: Ex.line)),
+                    ),
                     child: _AccountButton(rail: _rail),
                   ),
                 ],
@@ -130,8 +139,8 @@ class _ShellState extends State<Shell> {
             child: Column(
               children: [
                 Container(
-                  height: 60,
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  height: 67,
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
                   decoration: const BoxDecoration(
                     border: Border(bottom: BorderSide(color: Ex.line)),
                   ),
@@ -260,11 +269,11 @@ class _Wordmark extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text('eduxal', style: Ex.heading(size: 20, weight: FontWeight.w800)),
-      const SizedBox(width: 6),
+      Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
+      const SizedBox(width: 10),
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(6)),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(999)),
         child: Text(
           'staff',
           style: Ex.text(size: 11.5, weight: FontWeight.w700, color: Ex.tealInk),
@@ -284,24 +293,26 @@ class _NavItem extends StatelessWidget {
     final item = Material(
       color: active ? Ex.white : Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: active ? Ex.line : Colors.transparent),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
+        hoverColor: Ex.paper3,
         onTap: () => context.go(section.path),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: rail ? 0 : 12, vertical: 10),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: EdgeInsets.symmetric(horizontal: rail ? 0 : 10),
           child: Row(
             mainAxisAlignment: rail ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
-              Icon(section.icon, size: 21, color: active ? Ex.tealInk : Ex.muted),
+              Icon(section.icon, size: 20, color: active ? Ex.tealInk : Ex.muted),
               if (!rail) ...[
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     section.label,
-                    style: Ex.text(size: 14.5, weight: active ? FontWeight.w700 : FontWeight.w500, color: active ? Ex.ink : Ex.ink2),
+                    style: Ex.text(size: 14.5, weight: active ? FontWeight.w600 : FontWeight.w500),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -312,10 +323,10 @@ class _NavItem extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Semantics(
         selected: active,
-        child: rail ? Tooltip(message: section.label, preferBelow: false, child: item) : item,
+        child: rail ? Tooltip(message: section.label, child: item) : item,
       ),
     );
   }
@@ -329,20 +340,20 @@ class _SearchTrigger extends StatelessWidget {
     onTap: onTap,
     borderRadius: BorderRadius.circular(999),
     child: Container(
-      width: 420,
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      width: 480,
+      height: 42,
+      padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
       decoration: BoxDecoration(
         color: Ex.white,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Ex.line3),
+        border: Border.all(color: Ex.line),
       ),
       child: Row(
         children: [
-          const Icon(Icons.search, size: 19, color: Ex.muted),
+          const Icon(Icons.search, size: 18, color: Ex.muted),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('Search or jump to…', style: Ex.text(size: 14, color: Ex.muted)),
+            child: Text('Search or jump to…', style: Ex.text(size: 15, color: Ex.muted)),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),

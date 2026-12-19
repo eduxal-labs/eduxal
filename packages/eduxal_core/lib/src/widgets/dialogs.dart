@@ -1,12 +1,14 @@
 // Toasts, form dialogs, confirmations and side panels. On desktop a form is a centred dialog and a
 // detail is a side panel; on phones both open as full-height sheets/pages (never a squeezed desktop dialog).
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import '../icons.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../api/client.dart';
 import '../theme.dart';
+import 'basics.dart';
 
 /// Set as MaterialApp.scaffoldMessengerKey so toasts work from anywhere.
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -345,40 +347,44 @@ Future<T?> openPanel<T>(
       ),
     );
   }
+  // As the web's drawer: paper, a line on its left edge, no title bar; the close button (and any
+  // actions) float at the top right, level with the panel head.
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close',
     barrierColor: Ex.ink.withValues(alpha: 0.18),
-    transitionDuration: const Duration(milliseconds: 260),
+    transitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (c, _, _) => Align(
       alignment: Alignment.centerRight,
       child: Material(
-        color: Ex.white,
+        color: Ex.paper,
         elevation: 12,
         shadowColor: Ex.ink.withValues(alpha: 0.3),
-        child: SizedBox(
-          width: wide ? 760 : 520,
+        child: Container(
+          width: wide ? 760 : 460,
           height: double.infinity,
+          decoration: const BoxDecoration(
+            border: Border(left: BorderSide(color: Ex.line)),
+          ),
           child: SafeArea(
-            child: Column(
+            child: Stack(
               children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(22, 12, 10, 12),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Ex.line)),
-                  ),
+                Positioned.fill(
+                  child: Semantics(label: title, container: true, child: builder(c)),
+                ),
+                Positioned(
+                  top: 22,
+                  right: 22,
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: Text(title, style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis),
-                      ),
                       ...?actions?.call(c),
-                      IconButton(tooltip: 'Close', onPressed: () => Navigator.of(c).pop(), icon: const Icon(Icons.close)),
+                      const SizedBox(width: 6),
+                      Tip(icon: Icons.close, label: 'Close', onPressed: () => Navigator.of(c).pop()),
                     ],
                   ),
                 ),
-                Expanded(child: builder(c)),
               ],
             ),
           ),

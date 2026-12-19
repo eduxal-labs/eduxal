@@ -2,7 +2,7 @@
 // month, status moves) and subscribing a school.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
 
 import '../api.dart';
@@ -327,7 +327,7 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SchoolMark(name: s.str('school_name'), size: 56),
+            SchoolMark(name: s.str('school_name'), id: s.s('school'), size: 56),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

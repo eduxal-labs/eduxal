@@ -2,7 +2,8 @@
 
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import '../icons.dart';
 
 import '../api/client.dart';
 import '../format.dart';
@@ -39,25 +40,40 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) => ToneChip(label.$1, tone: label.$2);
 }
 
-const _palette = [Color(0xFF141A4A), Color(0xFF00695C), Color(0xFF7A4D00), Color(0xFF6A3D9A), Color(0xFF1F5FA8), Color(0xFFB8302A), Color(0xFF2E7D32)];
+/// School mark colours, as on the web (picked from the school id).
+const _palette = [Color(0xFF141A4A), Color(0xFF00695C), Color(0xFF2A3170), Color(0xFF7A4D00), Color(0xFF00574D), Color(0xFF5A3A8A)];
 
-/// Initials on a colour picked from the name.
+/// A person's initials: teal on soft teal, round (as the web's avatar). [square] gives a school-style mark.
 class Initials extends StatelessWidget {
-  const Initials({super.key, required this.name, this.size = 36, this.square = false});
+  const Initials({super.key, required this.name, this.size = 36, this.square = false, this.seed});
   final String name;
   final double size;
   final bool square;
+
+  /// What picks a square mark's colour (the school id on the web); defaults to the name.
+  final String? seed;
   @override
   Widget build(BuildContext context) {
-    final c = _palette[hashIndex(name, _palette.length)];
+    if (square) {
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: _palette[hashIndex(seed ?? name, _palette.length)], borderRadius: BorderRadius.circular((size / 4).roundToDouble())),
+        child: Text(
+          initials(name),
+          style: Ex.heading(size: (size * 0.36).roundToDouble(), color: Colors.white).copyWith(letterSpacing: -0.01 * size * 0.36),
+        ),
+      );
+    }
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(square ? size * 0.28 : size)),
+      decoration: const BoxDecoration(color: Ex.tealSoft, shape: BoxShape.circle),
       child: Text(
         initials(name),
-        style: Ex.text(size: size * 0.36, weight: FontWeight.w700, color: c),
+        style: Ex.text(size: (size * 0.34).roundToDouble(), weight: FontWeight.w700, color: Ex.tealInk),
       ),
     );
   }
@@ -100,11 +116,12 @@ class Avatar extends StatelessWidget {
 
 /// A school's logo slot: initials on a colour until schools carry logos.
 class SchoolMark extends StatelessWidget {
-  const SchoolMark({super.key, required this.name, this.size = 36});
+  const SchoolMark({super.key, required this.name, this.id, this.size = 40});
   final String name;
+  final String? id;
   final double size;
   @override
-  Widget build(BuildContext context) => Initials(name: name, size: size, square: true);
+  Widget build(BuildContext context) => Initials(name: name, size: size, square: true, seed: id);
 }
 
 class Skeleton extends StatefulWidget {
@@ -151,17 +168,17 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 52,
-            height: 52,
-            decoration: const BoxDecoration(color: Ex.paper3, shape: BoxShape.circle),
-            child: Icon(icon, color: Ex.muted, size: 24),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(14)),
+            child: Icon(icon, color: Ex.muted, size: 22),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
             title,
             style: Ex.text(size: 15, weight: FontWeight.w700),
@@ -212,9 +229,15 @@ class PageHead extends StatelessWidget {
         if (back != null) ...[back!, const SizedBox(height: 6)],
         Text(
           title,
-          style: Ex.heading(size: wide ? 28 : 24, weight: FontWeight.w800),
+          style: Ex.heading(size: wide ? 30 : 26, weight: FontWeight.w800),
         ),
-        if (sub != null) ...[const SizedBox(height: 4), Text(sub!, style: Ex.text(size: 14, color: Ex.muted))],
+        if (sub != null) ...[
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Text(sub!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5)),
+          ),
+        ],
       ],
     );
     return Padding(
@@ -249,7 +272,7 @@ class SectionTitle extends StatelessWidget {
     padding: EdgeInsets.only(top: top, bottom: 8),
     child: Row(
       children: [
-        Expanded(child: Text(text, style: Ex.heading(size: 16))),
+        Expanded(child: Text(text, style: Ex.heading(size: 18))),
         ?trailing,
       ],
     ),
@@ -280,24 +303,47 @@ class Fact extends StatelessWidget {
   );
 }
 
-/// An icon button with a tooltip that is also its accessible label.
+/// An icon button with a tooltip that is also its accessible label: the web's round `.ib`
+/// (40 px, or 32 px when [size] is under 20). [primary] is the filled ink one (e.g. a page's +).
 class Tip extends StatelessWidget {
-  const Tip({super.key, required this.icon, required this.label, this.onPressed, this.danger = false, this.size = 20});
+  const Tip({super.key, required this.icon, required this.label, this.onPressed, this.danger = false, this.size = 20, this.primary = false});
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
   final double size;
+  final bool primary;
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onPressed,
-    icon: Icon(icon, size: size, color: danger ? Ex.redInk : null),
-    style: IconButton.styleFrom(
-      side: const BorderSide(color: Ex.line3),
-      backgroundColor: Ex.white,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final small = size < 20;
+    final d = small ? 32.0 : 40.0;
+    final on = onPressed != null;
+    final fg = primary ? (on ? Colors.white : Ex.faint) : (danger ? Ex.redInk : Ex.ink);
+    final bg = primary ? (on ? Ex.ink : Ex.paper3) : Ex.white;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: SizedBox(
+          width: d,
+          height: d,
+          child: Material(
+            color: bg,
+            shape: CircleBorder(side: BorderSide(color: primary ? (on ? Ex.ink : Ex.line) : Ex.line3)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              hoverColor: primary ? Ex.ink2 : (danger ? Ex.redSoft : Ex.paper3),
+              child: Center(
+                child: Icon(icon, size: small ? 16 : 18, color: on || primary ? fg : fg.withValues(alpha: 0.55)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// One row of a list: lines between rows, no cards.
@@ -312,25 +358,32 @@ class LineTile extends StatelessWidget {
   final bool dense;
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? Ex.tealSoft.withValues(alpha: 0.6) : Colors.transparent,
+    color: selected ? Ex.white : Colors.transparent,
+    borderRadius: BorderRadius.circular(10),
+    clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      hoverColor: Ex.paper2,
+      hoverColor: Ex.white,
       child: Container(
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Ex.line2)),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: const BorderSide(color: Ex.line2),
+            // The web marks the open row with a teal bar on its left edge.
+            left: selected ? const BorderSide(color: Ex.teal, width: 3) : BorderSide.none,
+          ),
         ),
-        padding: EdgeInsets.symmetric(horizontal: 4, vertical: dense ? 9 : 12),
+        constraints: BoxConstraints(minHeight: dense ? 52 : 64),
+        padding: EdgeInsets.fromLTRB(selected ? 5 : 8, dense ? 9 : 12, 8, dense ? 9 : 12),
         child: Row(
           children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            if (leading != null) ...[leading!, const SizedBox(width: 14)],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DefaultTextStyle.merge(
-                    style: Ex.text(size: 15, weight: FontWeight.w600),
+                    style: Ex.text(size: 15, weight: FontWeight.w600, height: 1.38),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     child: title,
@@ -355,23 +408,78 @@ class LineTile extends StatelessWidget {
   );
 }
 
-/// Filter tabs as pill chips, with optional counts; scrolls sideways on phones.
+/// Tabs as on the web: text with a teal underline on the chosen one, a line under the row,
+/// optional counts in muted text; scrolls sideways when it does not fit.
 class FilterTabs<T> extends StatelessWidget {
   const FilterTabs({super.key, required this.value, required this.options, required this.onChanged});
   final T value;
   final List<(T, String, Object?)> options;
   final ValueChanged<T> onChanged;
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (final o in options)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(selected: o.$1 == value, onSelected: (_) => onChanged(o.$1), label: Text(o.$3 == null ? o.$2 : '${o.$2}  ${o.$3}')),
+  Widget build(BuildContext context) => Container(
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: Ex.line)),
+    ),
+    alignment: Alignment.centerLeft,
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final o in options)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: _Tab(label: o.$2, count: o.$3, on: o.$1 == value, onTap: () => onChanged(o.$1)),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Tab extends StatefulWidget {
+  const _Tab({required this.label, required this.count, required this.on, required this.onTap});
+  final String label;
+  final Object? count;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  State<_Tab> createState() => _TabState();
+}
+
+class _TabState extends State<_Tab> {
+  bool _hover = false;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: widget.on,
+    button: true,
+    child: MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 42),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: widget.on ? Ex.teal : Colors.transparent, width: 2)),
           ),
-      ],
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: widget.label),
+                if (widget.count != null)
+                  TextSpan(
+                    text: ' ${widget.count}',
+                    style: Ex.text(size: 14, weight: FontWeight.w500, color: Ex.muted),
+                  ),
+              ],
+            ),
+            style: Ex.text(size: 14, weight: FontWeight.w600, color: widget.on || _hover ? Ex.ink : Ex.muted),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -432,5 +540,28 @@ class Stat extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// A search box as on the web: a white pill with a thin line, a search icon and no label.
+InputDecoration searchDecoration(String hint, {Widget? suffix}) {
+  final pill = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(999),
+    borderSide: const BorderSide(color: Ex.line),
+  );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: Ex.text(size: 15, color: Ex.muted),
+    prefixIcon: const Padding(
+      padding: EdgeInsets.only(left: 14, right: 8),
+      child: Icon(Icons.search, size: 18, color: Ex.muted),
+    ),
+    prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+    suffixIcon: suffix,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    border: pill,
+    enabledBorder: pill,
+    focusedBorder: pill.copyWith(borderSide: const BorderSide(color: Ex.teal, width: 2)),
   );
 }
