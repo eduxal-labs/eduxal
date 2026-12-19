@@ -79,7 +79,8 @@ class _CountriesPageState extends State<CountriesPage> {
   }
 
   /// Pick from every country instead of typing codes; each tap adds one at once.
-  Future<void> _add() => showSheet<void>(context, (_) => _AddCountry(served: [for (final c in _list ?? const <Json>[]) c.str('code')], onAdded: _reload));
+  Future<void> _add() =>
+      showSheet<void>(context, (_) => _AddCountry(served: [for (final c in _list ?? const <Json>[]) c.str('code')], onAdded: _reload), maxWidth: 520);
 
   Future<void> _edit(Json c) => openForm(
     context,
