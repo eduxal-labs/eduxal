@@ -1,0 +1,45 @@
+// The System API calls this app makes (https://api.eduxal.com). School data does not come from
+// here: it syncs with each school's Durable Object (see sync/).
+
+import 'dart:typed_data';
+
+import 'package:eduxal_core/eduxal_core.dart';
+
+late final SchoolApi api;
+
+const _keep = Object();
+
+class SchoolApi {
+  SchoolApi(this.c);
+  final ApiClient c;
+
+  // sign-in
+  Future<Json> login(String phone) async => await c.request<Json>('POST', '/auth/login', auth: false, body: {'phone': phone});
+  Future<Json> verify(String phone, String code, Json device) async =>
+      await c.request<Json>('POST', '/auth/verify', auth: false, body: {'phone': phone, 'code': code, 'device': device});
+  Future<Json> setup(String setupToken, {required String name, String? email, required Json device}) async =>
+      await c.request<Json>('POST', '/auth/setup', bearer: setupToken, body: {'name': name, 'email': ?email, 'terms': true, 'device': device});
+  Future<void> logout() => c.request<Object?>('POST', '/auth/logout');
+  Future<List<Json>> countries() async => listOf((await c.request<Json>('GET', '/public/countries', auth: false))['items']);
+
+  // account
+  Future<Json> account() => c.get('/account');
+  Future<Json> updateAccount({String? name, Object? email = _keep}) => c.patch('/account', {'name': ?name, if (email != _keep) 'email': email});
+  Future<Json> uploadPhoto(Uint8List bytes, String mime) async => await c.request<Json>('PUT', '/account/photo', raw: bytes, rawType: mime);
+  Future<Json> deletePhoto() => c.delete('/account/photo');
+  Future<Json> changePhone(String phone) => c.post('/account/phone', {'phone': phone});
+  Future<Json> verifyPhone(String phone, String code) => c.post('/account/phone/verify', {'phone': phone, 'code': code});
+  Future<List<Json>> sessions() => c.items('/account/sessions');
+  Future<Json> revokeSession(String id) => c.delete('/account/sessions/$id');
+  Future<Json> setPush(String? token) => c.patch('/account/sessions/current', {'push': token});
+  Future<Uint8List> photo(String user) => c.bytes('/users/$user/photo');
+  Future<Json> exportData() => c.get('/account/export');
+  Future<Json> deleteAccount() => c.post('/account/delete');
+  Future<Json> confirmDelete(String code) => c.post('/account/delete/confirm', {'code': code});
+
+  // schools I belong to (status 0 invited, 1 active)
+  Future<List<Json>> memberships() => c.items('/account/memberships');
+  Future<Json> leave(String school) => c.post('/account/memberships/$school/leave');
+  Future<Json> accept(String school) => c.post('/account/memberships/$school/accept');
+  Future<Json> decline(String school) => c.post('/account/memberships/$school/decline');
+}

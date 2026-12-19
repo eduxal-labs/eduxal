@@ -1,0 +1,5348 @@
+{
+ "version": 1,
+ "frames": {
+  "up": {
+   "action": 0,
+   "resume": 1
+  },
+  "down": {
+   "changes": 0,
+   "ack": 1,
+   "reject": 2,
+   "reset": 3,
+   "ready": 4
+  }
+ },
+ "codes": {
+  "bad_args": 1,
+  "forbidden": 2,
+  "not_found": 3,
+  "conflict": 4,
+  "state": 5,
+  "unavailable": 6,
+  "unknown_action": 7,
+  "version": 8
+ },
+ "scopes": {
+  "school": 0,
+  "grade": 1,
+  "stream": 2,
+  "subject": 3,
+  "student": 4,
+  "department": 5
+ },
+ "relations": [
+  {
+   "id": 0,
+   "name": "self",
+   "description": "Their own record"
+  },
+  {
+   "id": 1,
+   "name": "guardian",
+   "description": "Children they are a guardian of, those children's classes and teachers"
+  },
+  {
+   "id": 2,
+   "name": "teaches",
+   "description": "Classes and subjects they are allocated to teach, and the students in them"
+  },
+  {
+   "id": 3,
+   "name": "class",
+   "description": "Classes they hold a role on (class teacher), and the students in them"
+  },
+  {
+   "id": 4,
+   "name": "author",
+   "description": "Things they created or recorded"
+  },
+  {
+   "id": 5,
+   "name": "department",
+   "description": "Departments they head, and the staff in them"
+  },
+  {
+   "id": 6,
+   "name": "teacher",
+   "description": "Every registered teacher, on everything"
+  },
+  {
+   "id": 7,
+   "name": "staff",
+   "description": "Every active staff member, on everything"
+  },
+  {
+   "id": 8,
+   "name": "member",
+   "description": "Every active member of the school, on everything"
+  },
+  {
+   "id": 9,
+   "name": "colleague",
+   "description": "People who work at the school"
+  }
+ ],
+ "resources": [
+  {
+   "n": 0,
+   "name": "users",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "phone",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "email",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "photo",
+      "type": "time",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "contact",
+     "label": "View contact",
+     "kind": "read",
+     "columns": [
+      "id",
+      "name",
+      "phone",
+      "photo"
+     ]
+    },
+    {
+     "n": 1,
+     "key": "email",
+     "label": "View email",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "name": "memberships",
+   "table": {
+    "synced": true,
+    "pk": [
+     "user"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "owner",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "inviter",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "expires",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "invite",
+     "label": "Invite",
+     "kind": "write",
+     "message": "MembershipsInvite"
+    },
+    {
+     "n": 3,
+     "key": "resend",
+     "label": "Resend invite",
+     "kind": "write",
+     "message": "MembershipsResend"
+    },
+    {
+     "n": 4,
+     "key": "cancel",
+     "label": "Cancel invite",
+     "kind": "write",
+     "message": "MembershipsCancel"
+    },
+    {
+     "n": 5,
+     "key": "revoke",
+     "label": "Revoke",
+     "kind": "write",
+     "message": "MembershipsRevoke"
+    },
+    {
+     "n": 6,
+     "key": "own",
+     "label": "Make owner",
+     "kind": "write",
+     "message": "MembershipsOwn",
+     "owner": true
+    },
+    {
+     "n": 7,
+     "key": "disown",
+     "label": "Remove owner",
+     "kind": "write",
+     "message": "MembershipsDisown",
+     "owner": true
+    },
+    {
+     "n": 8,
+     "key": "accept",
+     "label": "Accept invite",
+     "kind": "write",
+     "message": "MembershipsAccept",
+     "own": true
+    },
+    {
+     "n": 9,
+     "key": "decline",
+     "label": "Decline invite",
+     "kind": "write",
+     "message": "MembershipsDecline",
+     "own": true
+    },
+    {
+     "n": 10,
+     "key": "leave",
+     "label": "Leave school",
+     "kind": "write",
+     "message": "MembershipsLeave",
+     "own": true
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "name": "staff",
+   "table": {
+    "synced": true,
+    "pk": [
+     "user"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "title",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "StaffAdd"
+    },
+    {
+     "n": 3,
+     "key": "title",
+     "label": "Edit title",
+     "kind": "write",
+     "message": "StaffTitle"
+    },
+    {
+     "n": 4,
+     "key": "status",
+     "label": "Change status",
+     "kind": "write",
+     "message": "StaffStatus"
+    },
+    {
+     "n": 5,
+     "key": "import",
+     "label": "Import from file",
+     "kind": "write",
+     "message": "StaffImport"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "name": "teachers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "user"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "license",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 2,
+      "name": "issuer",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "register",
+     "label": "Register as teacher",
+     "kind": "write",
+     "message": "TeachersRegister"
+    },
+    {
+     "n": 3,
+     "key": "license",
+     "label": "Edit licence",
+     "kind": "write",
+     "message": "TeachersLicense"
+    },
+    {
+     "n": 4,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "TeachersRemove"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "name": "departments",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "name"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "description",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "parent",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "DepartmentsCreate"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "DepartmentsEdit"
+    },
+    {
+     "n": 4,
+     "key": "move",
+     "label": "Move under another",
+     "kind": "write",
+     "message": "DepartmentsMove"
+    },
+    {
+     "n": 5,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "DepartmentsDelete"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "assignments",
+   "table": {
+    "synced": true,
+    "pk": [
+     "staff",
+     "department"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "department",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "head",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add to department",
+     "kind": "write",
+     "message": "AssignmentsAdd"
+    },
+    {
+     "n": 2,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "AssignmentsRemove"
+    },
+    {
+     "n": 3,
+     "key": "head",
+     "label": "Set or unset head",
+     "kind": "write",
+     "message": "AssignmentsHead"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "name": "roles",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "name"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "description",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "locked",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "enabled",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "parent",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "source",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "RolesCreate"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "RolesEdit"
+    },
+    {
+     "n": 4,
+     "key": "clone",
+     "label": "Clone",
+     "kind": "write",
+     "message": "RolesClone"
+    },
+    {
+     "n": 5,
+     "key": "enable",
+     "label": "Enable or disable",
+     "kind": "write",
+     "message": "RolesEnable"
+    },
+    {
+     "n": 6,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "RolesDelete"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "name": "permissions",
+   "table": {
+    "synced": true,
+    "pk": [
+     "role",
+     "resource",
+     "action"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "role",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "resource",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "action",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "guard",
+      "type": "int",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add to role",
+     "kind": "write",
+     "message": "PermissionsAdd"
+    },
+    {
+     "n": 2,
+     "key": "remove",
+     "label": "Remove from role",
+     "kind": "write",
+     "message": "PermissionsRemove"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "name": "relations",
+   "table": {
+    "synced": true,
+    "pk": [
+     "role",
+     "resource",
+     "object",
+     "kind",
+     "holder"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "kind",
+      "holder"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "role",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "resource",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "object",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "holder",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "grantor",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "expires",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List holders",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "assign",
+     "label": "Assign role",
+     "kind": "write",
+     "message": "RelationsAssign"
+    },
+    {
+     "n": 2,
+     "key": "revoke",
+     "label": "Revoke role",
+     "kind": "write",
+     "message": "RelationsRevoke"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "name": "students",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "number"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "number",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "gender",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "born",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "photo",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View profile",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "admit",
+     "label": "Admit",
+     "kind": "write",
+     "message": "StudentsAdmit"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit details",
+     "kind": "write",
+     "message": "StudentsEdit"
+    },
+    {
+     "n": 4,
+     "key": "status",
+     "label": "Change status",
+     "kind": "write",
+     "message": "StudentsStatus"
+    },
+    {
+     "n": 5,
+     "key": "photo",
+     "label": "Upload photo",
+     "kind": "write",
+     "message": "StudentsPhoto"
+    },
+    {
+     "n": 6,
+     "key": "export",
+     "label": "Export",
+     "kind": "local"
+    },
+    {
+     "n": 7,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "StudentsDelete"
+    },
+    {
+     "n": 8,
+     "key": "import",
+     "label": "Import from file",
+     "kind": "write",
+     "message": "StudentsImport"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "name": "identifiers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "scheme"
+    ],
+    "unique": [
+     [
+      "scheme",
+      "value"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "scheme",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "value",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "IdentifiersAdd"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "IdentifiersEdit"
+    },
+    {
+     "n": 3,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "IdentifiersRemove"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "name": "guardians",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "user"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "primary",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "fees",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "pickup",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "contact",
+     "label": "View contact",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "link",
+     "label": "Link guardian",
+     "kind": "write",
+     "message": "GuardiansLink"
+    },
+    {
+     "n": 3,
+     "key": "flags",
+     "label": "Edit flags",
+     "kind": "write",
+     "message": "GuardiansFlags"
+    },
+    {
+     "n": 4,
+     "key": "unlink",
+     "label": "Unlink",
+     "kind": "write",
+     "message": "GuardiansUnlink"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "name": "placements",
+   "table": {
+    "synced": true,
+    "pk": [
+     "stream",
+     "student"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "stream",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "joined",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "left",
+      "type": "time",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "place",
+     "label": "Place in stream",
+     "kind": "write",
+     "message": "PlacementsPlace"
+    },
+    {
+     "n": 2,
+     "key": "move",
+     "label": "Move to another stream",
+     "kind": "write",
+     "message": "PlacementsMove"
+    },
+    {
+     "n": 3,
+     "key": "end",
+     "label": "End placement",
+     "kind": "write",
+     "message": "PlacementsEnd"
+    },
+    {
+     "n": 4,
+     "key": "promote",
+     "label": "Promote at year end",
+     "kind": "write",
+     "message": "PlacementsPromote"
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "name": "records",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "transfer"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "transfer",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "school",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "joined",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "left",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "history",
+     "label": "View history",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "transcript",
+     "label": "View transcript",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "name": "transfers",
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "later",
+     "message": "TransfersView"
+    },
+    {
+     "n": 1,
+     "key": "release",
+     "label": "Release",
+     "kind": "later",
+     "message": "TransfersRelease"
+    },
+    {
+     "n": 2,
+     "key": "approve",
+     "label": "Approve",
+     "kind": "later",
+     "message": "TransfersApprove"
+    },
+    {
+     "n": 3,
+     "key": "override",
+     "label": "Override fee hold",
+     "kind": "later",
+     "message": "TransfersOverride"
+    },
+    {
+     "n": 4,
+     "key": "cancel",
+     "label": "Cancel",
+     "kind": "later",
+     "message": "TransfersCancel"
+    },
+    {
+     "n": 5,
+     "key": "claim",
+     "label": "Claim with code",
+     "kind": "later",
+     "message": "TransfersClaim"
+    },
+    {
+     "n": 6,
+     "key": "download",
+     "label": "Download package",
+     "kind": "later",
+     "message": "TransfersDownload"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "name": "curriculums",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "ranking",
+      "type": "bool",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "ranking",
+     "label": "Turn ranking on or off",
+     "kind": "write",
+     "message": "CurriculumsRanking"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "name": "grades",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "curriculum",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "name": "subjects",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "grade",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "name": "topics",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "name": "lessons",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "topic",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "minutes",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "content",
+      "type": "id",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "name": "formats",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "code",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "weight",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "name": "bands",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "curriculum",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "subject",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "label",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "min",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "max",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "points",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 22,
+   "name": "terms",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "year",
+      "number"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "year",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "number",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "starts",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "ends",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "TermsCreate"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit dates",
+     "kind": "write",
+     "message": "TermsEdit"
+    },
+    {
+     "n": 3,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "TermsDelete"
+    }
+   ]
+  },
+  {
+   "n": 23,
+   "name": "streams",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "grade",
+      "year",
+      "name"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "grade",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "year",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "schedule",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "closed",
+      "type": "time",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "StreamsCreate"
+    },
+    {
+     "n": 3,
+     "key": "rename",
+     "label": "Rename",
+     "kind": "write",
+     "message": "StreamsRename"
+    },
+    {
+     "n": 4,
+     "key": "schedule",
+     "label": "Change schedule",
+     "kind": "write",
+     "message": "StreamsSchedule"
+    },
+    {
+     "n": 5,
+     "key": "close",
+     "label": "Close",
+     "kind": "write",
+     "message": "StreamsClose"
+    }
+   ]
+  },
+  {
+   "n": 24,
+   "name": "allocations",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "stream",
+      "subject",
+      "teacher"
+     ]
+    ],
+    "index": [
+     [
+      "teacher"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "stream",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "teacher",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "weekly",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "doubles",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "allocate",
+     "label": "Allocate teacher",
+     "kind": "write",
+     "message": "AllocationsAllocate"
+    },
+    {
+     "n": 2,
+     "key": "teacher",
+     "label": "Change teacher",
+     "kind": "write",
+     "message": "AllocationsTeacher"
+    },
+    {
+     "n": 3,
+     "key": "load",
+     "label": "Set weekly load",
+     "kind": "write",
+     "message": "AllocationsLoad"
+    },
+    {
+     "n": 4,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "AllocationsRemove"
+    }
+   ]
+  },
+  {
+   "n": 25,
+   "name": "schedules",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "name"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "SchedulesCreate"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "SchedulesEdit"
+    },
+    {
+     "n": 3,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "SchedulesDelete"
+    }
+   ]
+  },
+  {
+   "n": 26,
+   "name": "periods",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "schedule",
+      "position"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "schedule",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "starts",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "ends",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "PeriodsCreate"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "PeriodsEdit"
+    },
+    {
+     "n": 3,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "PeriodsDelete"
+    }
+   ]
+  },
+  {
+   "n": 27,
+   "name": "timetables",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "term"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "term",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "staff",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "drafts",
+     "label": "View draft",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "generate",
+     "label": "Generate",
+     "kind": "later",
+     "message": "TimetablesGenerate"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit draft",
+     "kind": "write",
+     "message": "TimetablesEdit"
+    },
+    {
+     "n": 4,
+     "key": "publish",
+     "label": "Publish",
+     "kind": "write",
+     "message": "TimetablesPublish"
+    },
+    {
+     "n": 5,
+     "key": "archive",
+     "label": "Archive",
+     "kind": "write",
+     "message": "TimetablesArchive"
+    },
+    {
+     "n": 6,
+     "key": "create",
+     "label": "Create draft",
+     "kind": "write",
+     "message": "TimetablesCreate"
+    },
+    {
+     "n": 7,
+     "key": "delete",
+     "label": "Delete draft",
+     "kind": "write",
+     "message": "TimetablesDelete"
+    }
+   ]
+  },
+  {
+   "n": 28,
+   "name": "slots",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "timetable",
+      "day",
+      "period"
+     ],
+     [
+      "allocation"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "timetable",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "day",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "period",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "span",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "week",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "allocation",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "room",
+      "type": "text",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "SlotsAdd"
+    },
+    {
+     "n": 2,
+     "key": "move",
+     "label": "Move",
+     "kind": "write",
+     "message": "SlotsMove"
+    },
+    {
+     "n": 3,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "SlotsRemove"
+    },
+    {
+     "n": 4,
+     "key": "drafts",
+     "label": "View draft slots",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 29,
+   "name": "progress",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "item"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "item"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "mastery",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 30,
+   "name": "registers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "stream",
+     "day"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "stream",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "day",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "take",
+     "label": "Take register",
+     "kind": "write",
+     "message": "RegistersTake"
+    },
+    {
+     "n": 2,
+     "key": "reopen",
+     "label": "Reopen a taken register",
+     "kind": "write",
+     "message": "RegistersReopen"
+    }
+   ]
+  },
+  {
+   "n": 31,
+   "name": "attendance",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "day"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "day",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "reason",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "mark",
+     "label": "Mark absent or late",
+     "kind": "write",
+     "message": "AttendanceMark"
+    },
+    {
+     "n": 2,
+     "key": "excuse",
+     "label": "Excuse",
+     "kind": "write",
+     "message": "AttendanceExcuse"
+    },
+    {
+     "n": 3,
+     "key": "reason",
+     "label": "Edit reason",
+     "kind": "write",
+     "message": "AttendanceReason"
+    },
+    {
+     "n": 4,
+     "key": "clear",
+     "label": "Clear",
+     "kind": "write",
+     "message": "AttendanceClear"
+    }
+   ]
+  },
+  {
+   "n": 32,
+   "name": "assessments",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "allocation"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "allocation",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "title",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "due",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "content",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "AssessmentsCreate"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "AssessmentsEdit"
+    },
+    {
+     "n": 4,
+     "key": "questions",
+     "label": "Assign questions",
+     "kind": "write",
+     "message": "AssessmentsQuestions"
+    },
+    {
+     "n": 5,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "AssessmentsDelete"
+    }
+   ]
+  },
+  {
+   "n": 33,
+   "name": "homeworks",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "allocation"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "allocation",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "title",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "due",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "content",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "set",
+     "label": "Set",
+     "kind": "write",
+     "message": "HomeworksSet"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "HomeworksEdit"
+    },
+    {
+     "n": 4,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "HomeworksDelete"
+    }
+   ]
+  },
+  {
+   "n": 34,
+   "name": "coverage",
+   "follows": "homeworks",
+   "table": {
+    "synced": true,
+    "pk": [
+     "homework",
+     "item"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "homework",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": []
+  },
+  {
+   "n": 35,
+   "name": "exams",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "term"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "term",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "starts",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "ends",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "ExamsCreate"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "ExamsEdit"
+    },
+    {
+     "n": 4,
+     "key": "schedule",
+     "label": "Schedule",
+     "kind": "write",
+     "message": "ExamsSchedule"
+    },
+    {
+     "n": 5,
+     "key": "mark",
+     "label": "Open marking",
+     "kind": "write",
+     "message": "ExamsMark"
+    },
+    {
+     "n": 6,
+     "key": "publish",
+     "label": "Publish",
+     "kind": "write",
+     "message": "ExamsPublish"
+    },
+    {
+     "n": 7,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "ExamsDelete"
+    }
+   ]
+  },
+  {
+   "n": 36,
+   "name": "papers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "exam"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "grade",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "format",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "date",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "content",
+      "type": "id",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "PapersAdd"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "PapersEdit"
+    },
+    {
+     "n": 3,
+     "key": "content",
+     "label": "Set question paper",
+     "kind": "write",
+     "message": "PapersContent"
+    },
+    {
+     "n": 4,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "PapersRemove"
+    }
+   ]
+  },
+  {
+   "n": 37,
+   "name": "results",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "item"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "item"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "score",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "scan",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "marker",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "released",
+      "type": "time",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "scan",
+     "label": "Upload scan",
+     "kind": "write",
+     "message": "ResultsScan"
+    },
+    {
+     "n": 2,
+     "key": "score",
+     "label": "Enter score",
+     "kind": "write",
+     "message": "ResultsScore"
+    },
+    {
+     "n": 3,
+     "key": "override",
+     "label": "Override AI mark",
+     "kind": "write",
+     "message": "ResultsOverride"
+    },
+    {
+     "n": 4,
+     "key": "review",
+     "label": "Review",
+     "kind": "write",
+     "message": "ResultsReview"
+    },
+    {
+     "n": 5,
+     "key": "export",
+     "label": "Export",
+     "kind": "local"
+    },
+    {
+     "n": 6,
+     "key": "release",
+     "label": "Release to guardians",
+     "kind": "write",
+     "message": "ResultsRelease"
+    }
+   ]
+  },
+  {
+   "n": 38,
+   "name": "answers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "item",
+     "question"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "item"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "question",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "score",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "feedback",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "mark",
+     "label": "Mark question",
+     "kind": "write",
+     "message": "AnswersMark"
+    },
+    {
+     "n": 2,
+     "key": "feedback",
+     "label": "Add feedback",
+     "kind": "write",
+     "message": "AnswersFeedback"
+    }
+   ]
+  },
+  {
+   "n": 39,
+   "name": "attempts",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ],
+     [
+      "item"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "transfer",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "item",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "content",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "title",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "score",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "date",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 40,
+   "name": "reports",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student",
+      "term"
+     ],
+     [
+      "exam"
+     ],
+     [
+      "stream"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "term",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "exam",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "stream",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "mean",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "band",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "rank",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "cohort",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "comment",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "remark",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "published",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "comment",
+     "label": "Comment",
+     "kind": "write",
+     "message": "ReportsComment"
+    },
+    {
+     "n": 2,
+     "key": "remark",
+     "label": "Remark",
+     "kind": "write",
+     "message": "ReportsRemark"
+    },
+    {
+     "n": 3,
+     "key": "publish",
+     "label": "Publish",
+     "kind": "write",
+     "message": "ReportsPublish"
+    },
+    {
+     "n": 4,
+     "key": "unpublish",
+     "label": "Unpublish",
+     "kind": "write",
+     "message": "ReportsUnpublish"
+    },
+    {
+     "n": 5,
+     "key": "print",
+     "label": "Print or export",
+     "kind": "local"
+    },
+    {
+     "n": 6,
+     "key": "publish_all",
+     "label": "Publish for a class",
+     "kind": "write",
+     "message": "ReportsPublishAll"
+    }
+   ]
+  },
+  {
+   "n": 41,
+   "name": "lines",
+   "table": {
+    "synced": true,
+    "pk": [
+     "report",
+     "subject"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "report",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "score",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "band",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "comment",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "teacher",
+      "type": "id",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "comment",
+     "label": "Comment",
+     "kind": "write",
+     "message": "LinesComment"
+    }
+   ]
+  },
+  {
+   "n": 42,
+   "name": "structures",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "term",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "resource",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "object",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "due",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "StructuresCreate"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit draft",
+     "kind": "write",
+     "message": "StructuresEdit"
+    },
+    {
+     "n": 4,
+     "key": "publish",
+     "label": "Publish",
+     "kind": "write",
+     "message": "StructuresPublish"
+    },
+    {
+     "n": 5,
+     "key": "close",
+     "label": "Close",
+     "kind": "write",
+     "message": "StructuresClose"
+    },
+    {
+     "n": 6,
+     "key": "copy",
+     "label": "Copy to next term",
+     "kind": "write",
+     "message": "StructuresCopy"
+    },
+    {
+     "n": 7,
+     "key": "refresh",
+     "label": "Invoice new students",
+     "kind": "write",
+     "message": "StructuresRefresh"
+    }
+   ]
+  },
+  {
+   "n": 43,
+   "name": "fees",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "structure"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "structure",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "optional",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add line",
+     "kind": "write",
+     "message": "FeesAdd"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit line",
+     "kind": "write",
+     "message": "FeesEdit"
+    },
+    {
+     "n": 3,
+     "key": "remove",
+     "label": "Remove line",
+     "kind": "write",
+     "message": "FeesRemove"
+    }
+   ]
+  },
+  {
+   "n": 44,
+   "name": "choices",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "fee"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "fee"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "fee",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "in",
+     "label": "Opt in",
+     "kind": "write",
+     "message": "ChoicesIn"
+    },
+    {
+     "n": 2,
+     "key": "out",
+     "label": "Opt out",
+     "kind": "write",
+     "message": "ChoicesOut"
+    }
+   ]
+  },
+  {
+   "n": 45,
+   "name": "invoices",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "number"
+     ]
+    ],
+    "index": [
+     [
+      "student"
+     ],
+     [
+      "structure"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "structure",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "number",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "total",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "waived",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "due",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "settled",
+      "type": "money",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "charge",
+     "label": "Add one-off charge",
+     "kind": "write",
+     "message": "InvoicesCharge"
+    },
+    {
+     "n": 3,
+     "key": "cancel",
+     "label": "Cancel",
+     "kind": "write",
+     "message": "InvoicesCancel"
+    },
+    {
+     "n": 4,
+     "key": "send",
+     "label": "Send to guardian",
+     "kind": "later",
+     "message": "InvoicesSend"
+    },
+    {
+     "n": 5,
+     "key": "export",
+     "label": "Export",
+     "kind": "local"
+    }
+   ]
+  },
+  {
+   "n": 46,
+   "name": "items",
+   "follows": "invoices",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "invoice"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "invoice",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "fee",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": []
+  },
+  {
+   "n": 47,
+   "name": "waivers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "percent",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "amount",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "line",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "sponsor",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "starts",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "ends",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "reason",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "staff",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "ended",
+      "type": "time",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "WaiversCreate"
+    },
+    {
+     "n": 3,
+     "key": "approve",
+     "label": "Approve",
+     "kind": "write",
+     "message": "WaiversApprove"
+    },
+    {
+     "n": 4,
+     "key": "end",
+     "label": "End",
+     "kind": "write",
+     "message": "WaiversEnd"
+    },
+    {
+     "n": 5,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "WaiversDelete"
+    }
+   ]
+  },
+  {
+   "n": 48,
+   "name": "payments",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "method",
+      "reference"
+     ]
+    ],
+    "index": [
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "channel",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "method",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "reference",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "payer",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "paid",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "staff",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "cash",
+     "label": "Record cash",
+     "kind": "write",
+     "message": "PaymentsCash"
+    },
+    {
+     "n": 3,
+     "key": "bank",
+     "label": "Record bank or cheque",
+     "kind": "write",
+     "message": "PaymentsBank"
+    },
+    {
+     "n": 4,
+     "key": "apply",
+     "label": "Apply credit to invoice",
+     "kind": "write",
+     "message": "PaymentsApply"
+    },
+    {
+     "n": 5,
+     "key": "reverse",
+     "label": "Reverse",
+     "kind": "write",
+     "message": "PaymentsReverse"
+    },
+    {
+     "n": 6,
+     "key": "receipt",
+     "label": "Print receipt",
+     "kind": "local"
+    },
+    {
+     "n": 7,
+     "key": "statement",
+     "label": "Export statement",
+     "kind": "local"
+    }
+   ]
+  },
+  {
+   "n": 49,
+   "name": "settlements",
+   "follows": "payments",
+   "table": {
+    "synced": true,
+    "pk": [
+     "payment",
+     "invoice"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "invoice"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "payment",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "invoice",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": []
+  },
+  {
+   "n": 50,
+   "name": "requests",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "checkout"
+     ]
+    ],
+    "index": [
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "checkout",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "channel",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "invoice",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "phone",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "result",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "payment",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "push",
+     "label": "Send STK push",
+     "kind": "later",
+     "message": "RequestsPush"
+    },
+    {
+     "n": 2,
+     "key": "cancel",
+     "label": "Cancel",
+     "kind": "later",
+     "message": "RequestsCancel"
+    }
+   ]
+  },
+  {
+   "n": 51,
+   "name": "incidents",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ],
+     [
+      "event"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "event",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "description",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "action",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "starts",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "ends",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "notified",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "report",
+     "label": "Report",
+     "kind": "write",
+     "message": "IncidentsReport"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit own",
+     "kind": "write",
+     "message": "IncidentsEdit"
+    },
+    {
+     "n": 4,
+     "key": "decide",
+     "label": "Decide action",
+     "kind": "write",
+     "message": "IncidentsDecide"
+    },
+    {
+     "n": 5,
+     "key": "notify",
+     "label": "Notify guardians",
+     "kind": "write",
+     "message": "IncidentsNotify"
+    },
+    {
+     "n": 6,
+     "key": "close",
+     "label": "Close",
+     "kind": "write",
+     "message": "IncidentsClose"
+    }
+   ]
+  },
+  {
+   "n": 52,
+   "name": "conditions",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "severity",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "notes",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "critical",
+     "label": "View critical only",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View all",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "ConditionsAdd"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "ConditionsEdit"
+    },
+    {
+     "n": 4,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "ConditionsRemove"
+    }
+   ]
+  },
+  {
+   "n": 53,
+   "name": "visits",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "complaint",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "treatment",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "outcome",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "time",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "notified",
+      "type": "time",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "log",
+     "label": "Log visit",
+     "kind": "write",
+     "message": "VisitsLog"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "VisitsEdit"
+    },
+    {
+     "n": 4,
+     "key": "home",
+     "label": "Send home",
+     "kind": "write",
+     "message": "VisitsHome"
+    }
+   ]
+  },
+  {
+   "n": 54,
+   "name": "notices",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "published"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "title",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "body",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "files",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "audience",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "pinned",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "published",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "expires",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "draft",
+     "label": "Draft",
+     "kind": "write",
+     "message": "NoticesDraft"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "NoticesEdit"
+    },
+    {
+     "n": 4,
+     "key": "publish",
+     "label": "Publish",
+     "kind": "write",
+     "message": "NoticesPublish"
+    },
+    {
+     "n": 5,
+     "key": "pin",
+     "label": "Pin",
+     "kind": "write",
+     "message": "NoticesPin"
+    },
+    {
+     "n": 6,
+     "key": "withdraw",
+     "label": "Withdraw",
+     "kind": "write",
+     "message": "NoticesWithdraw"
+    },
+    {
+     "n": 7,
+     "key": "delete",
+     "label": "Delete draft",
+     "kind": "write",
+     "message": "NoticesDelete"
+    }
+   ]
+  },
+  {
+   "n": 55,
+   "name": "targets",
+   "follows": "notices",
+   "table": {
+    "synced": true,
+    "pk": [
+     "notice",
+     "resource",
+     "object"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "notice",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "resource",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "object",
+      "type": "id",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": []
+  },
+  {
+   "n": 56,
+   "name": "reads",
+   "table": {
+    "synced": true,
+    "pk": [
+     "notice",
+     "user"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "notice",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "read",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View who read",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "mark",
+     "label": "Mark read",
+     "kind": "write",
+     "message": "ReadsMark",
+     "own": true
+    }
+   ]
+  },
+  {
+   "n": 57,
+   "name": "audit",
+   "table": {
+    "synced": false,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "resource",
+      "row"
+     ],
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "resource",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "action",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "row",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "before",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "after",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "user",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "session",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "local"
+    },
+    {
+     "n": 1,
+     "key": "export",
+     "label": "Export",
+     "kind": "local"
+    }
+   ]
+  }
+ ],
+ "internal": [],
+ "ddl": [
+  "CREATE TABLE IF NOT EXISTS \"users\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"phone\" TEXT NOT NULL, \"email\" TEXT, \"photo\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"memberships\" (\"user\" BLOB NOT NULL, \"owner\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"inviter\" BLOB, \"expires\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"user\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"staff\" (\"user\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"user\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"teachers\" (\"user\" BLOB NOT NULL, \"license\" TEXT, \"issuer\" TEXT, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"user\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"departments\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"parent\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"assignments\" (\"staff\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"head\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"staff\", \"department\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"roles\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"locked\" INTEGER NOT NULL, \"enabled\" INTEGER NOT NULL, \"parent\" BLOB, \"source\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"permissions\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"guard\" INTEGER, PRIMARY KEY (\"role\", \"resource\", \"action\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"relations\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"holder\" BLOB NOT NULL, \"grantor\" BLOB, \"expires\" INTEGER, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"role\", \"resource\", \"object\", \"kind\", \"holder\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"relations_kind_holder\" ON \"relations\" (\"kind\", \"holder\")",
+  "CREATE TABLE IF NOT EXISTS \"students\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"number\" INTEGER NOT NULL, \"gender\" INTEGER NOT NULL, \"born\" INTEGER, \"photo\" INTEGER, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"identifiers\" (\"student\" BLOB NOT NULL, \"scheme\" TEXT NOT NULL, \"value\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"scheme\"), UNIQUE (\"scheme\", \"value\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"guardians\" (\"student\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"primary\" INTEGER NOT NULL, \"fees\" INTEGER NOT NULL, \"pickup\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"user\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"guardians_user\" ON \"guardians\" (\"user\")",
+  "CREATE TABLE IF NOT EXISTS \"placements\" (\"stream\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"joined\" INTEGER NOT NULL, \"left\" INTEGER, PRIMARY KEY (\"stream\", \"student\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"placements_student\" ON \"placements\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"records\" (\"student\" BLOB NOT NULL, \"transfer\" BLOB NOT NULL, \"school\" TEXT NOT NULL, \"joined\" INTEGER, \"left\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"transfer\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"curriculums\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"ranking\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"grades\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"subjects\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"topics\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"lessons\" (\"id\" BLOB NOT NULL, \"topic\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"minutes\" INTEGER, \"position\" INTEGER NOT NULL, \"content\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"formats\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"weight\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"bands\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"terms\" (\"id\" BLOB NOT NULL, \"year\" INTEGER NOT NULL, \"number\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"year\", \"number\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"allocations\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"weekly\" INTEGER NOT NULL, \"doubles\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"stream\", \"subject\", \"teacher\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"allocations_teacher\" ON \"allocations\" (\"teacher\")",
+  "CREATE TABLE IF NOT EXISTS \"schedules\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"periods\" (\"id\" BLOB NOT NULL, \"schedule\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"schedule\", \"position\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"timetables\" (\"id\" BLOB NOT NULL, \"term\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"timetables_term\" ON \"timetables\" (\"term\")",
+  "CREATE TABLE IF NOT EXISTS \"slots\" (\"id\" BLOB NOT NULL, \"timetable\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"period\" BLOB NOT NULL, \"span\" INTEGER NOT NULL, \"week\" INTEGER NOT NULL, \"allocation\" BLOB NOT NULL, \"room\" TEXT, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"slots_timetable_day_period\" ON \"slots\" (\"timetable\", \"day\", \"period\")",
+  "CREATE INDEX IF NOT EXISTS \"slots_allocation\" ON \"slots\" (\"allocation\")",
+  "CREATE TABLE IF NOT EXISTS \"progress\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"mastery\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"progress_item\" ON \"progress\" (\"item\")",
+  "CREATE TABLE IF NOT EXISTS \"registers\" (\"stream\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"stream\", \"day\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"attendance\" (\"student\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"reason\" TEXT, \"staff\" BLOB NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"day\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"assessments\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"assessments_allocation\" ON \"assessments\" (\"allocation\")",
+  "CREATE TABLE IF NOT EXISTS \"homeworks\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"homeworks_allocation\" ON \"homeworks\" (\"allocation\")",
+  "CREATE TABLE IF NOT EXISTS \"coverage\" (\"homework\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, PRIMARY KEY (\"homework\", \"item\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"exams\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exams_term\" ON \"exams\" (\"term\")",
+  "CREATE TABLE IF NOT EXISTS \"papers\" (\"id\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"format\" BLOB, \"marks\" INTEGER NOT NULL, \"date\" INTEGER, \"content\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"papers_exam\" ON \"papers\" (\"exam\")",
+  "CREATE TABLE IF NOT EXISTS \"results\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"scan\" BLOB, \"marker\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"released\" INTEGER, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"results_item\" ON \"results\" (\"item\")",
+  "CREATE TABLE IF NOT EXISTS \"answers\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"score\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"feedback\" TEXT, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"item\", \"question\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"answers_item\" ON \"answers\" (\"item\")",
+  "CREATE TABLE IF NOT EXISTS \"attempts\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"transfer\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"item\" BLOB, \"subject\" BLOB NOT NULL, \"content\" BLOB, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"date\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"attempts_student\" ON \"attempts\" (\"student\")",
+  "CREATE INDEX IF NOT EXISTS \"attempts_item\" ON \"attempts\" (\"item\")",
+  "CREATE TABLE IF NOT EXISTS \"reports\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"term\" BLOB NOT NULL, \"exam\" BLOB, \"stream\" BLOB NOT NULL, \"mean\" INTEGER, \"band\" BLOB, \"rank\" INTEGER, \"cohort\" INTEGER, \"comment\" TEXT, \"remark\" TEXT, \"status\" INTEGER NOT NULL, \"published\" INTEGER, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"reports_student_term\" ON \"reports\" (\"student\", \"term\")",
+  "CREATE INDEX IF NOT EXISTS \"reports_exam\" ON \"reports\" (\"exam\")",
+  "CREATE INDEX IF NOT EXISTS \"reports_stream\" ON \"reports\" (\"stream\")",
+  "CREATE TABLE IF NOT EXISTS \"lines\" (\"report\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"score\" INTEGER, \"band\" BLOB, \"comment\" TEXT, \"teacher\" BLOB, PRIMARY KEY (\"report\", \"subject\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"structures\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"fees\" (\"id\" BLOB NOT NULL, \"structure\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"optional\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"fees_structure\" ON \"fees\" (\"structure\")",
+  "CREATE TABLE IF NOT EXISTS \"choices\" (\"student\" BLOB NOT NULL, \"fee\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"fee\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"choices_fee\" ON \"choices\" (\"fee\")",
+  "CREATE TABLE IF NOT EXISTS \"invoices\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"structure\" BLOB, \"number\" INTEGER NOT NULL, \"total\" INTEGER NOT NULL, \"waived\" INTEGER NOT NULL, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"settled\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"invoices_student\" ON \"invoices\" (\"student\")",
+  "CREATE INDEX IF NOT EXISTS \"invoices_structure\" ON \"invoices\" (\"structure\")",
+  "CREATE TABLE IF NOT EXISTS \"items\" (\"id\" BLOB NOT NULL, \"invoice\" BLOB NOT NULL, \"fee\" BLOB, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"items_invoice\" ON \"items\" (\"invoice\")",
+  "CREATE TABLE IF NOT EXISTS \"waivers\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"percent\" INTEGER, \"amount\" INTEGER, \"line\" TEXT, \"sponsor\" TEXT, \"starts\" BLOB NOT NULL, \"ends\" BLOB, \"reason\" TEXT NOT NULL, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"ended\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"waivers_student\" ON \"waivers\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"payments\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"channel\" BLOB, \"amount\" INTEGER NOT NULL, \"method\" INTEGER NOT NULL, \"reference\" TEXT, \"payer\" TEXT, \"paid\" INTEGER NOT NULL, \"staff\" BLOB, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"method\", \"reference\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"payments_student\" ON \"payments\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"settlements\" (\"payment\" BLOB NOT NULL, \"invoice\" BLOB NOT NULL, \"amount\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"payment\", \"invoice\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"settlements_invoice\" ON \"settlements\" (\"invoice\")",
+  "CREATE TABLE IF NOT EXISTS \"requests\" (\"id\" BLOB NOT NULL, \"checkout\" TEXT NOT NULL, \"channel\" BLOB, \"student\" BLOB NOT NULL, \"invoice\" BLOB, \"phone\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"result\" TEXT, \"payment\" BLOB, \"user\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"checkout\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"requests_student\" ON \"requests\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"incidents\" (\"id\" BLOB NOT NULL, \"event\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"description\" TEXT NOT NULL, \"action\" INTEGER, \"starts\" INTEGER, \"ends\" INTEGER, \"notified\" INTEGER, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"incidents_student\" ON \"incidents\" (\"student\")",
+  "CREATE INDEX IF NOT EXISTS \"incidents_event\" ON \"incidents\" (\"event\")",
+  "CREATE TABLE IF NOT EXISTS \"conditions\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"severity\" INTEGER NOT NULL, \"notes\" TEXT, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"conditions_student\" ON \"conditions\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"visits\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"complaint\" TEXT NOT NULL, \"treatment\" TEXT, \"outcome\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"time\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"notified\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"visits_student\" ON \"visits\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"notices\" (\"id\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"body\" TEXT NOT NULL, \"files\" TEXT, \"audience\" INTEGER NOT NULL, \"pinned\" INTEGER NOT NULL, \"published\" INTEGER, \"expires\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"notices_published\" ON \"notices\" (\"published\")",
+  "CREATE TABLE IF NOT EXISTS \"targets\" (\"notice\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB NOT NULL, PRIMARY KEY (\"notice\", \"resource\", \"object\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"reads\" (\"notice\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"read\" INTEGER NOT NULL, PRIMARY KEY (\"notice\", \"user\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"reads_user\" ON \"reads\" (\"user\")",
+  "CREATE TABLE IF NOT EXISTS \"audit\" (\"id\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"row\" BLOB, \"before\" TEXT, \"after\" TEXT, \"user\" BLOB, \"session\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"audit_resource_row\" ON \"audit\" (\"resource\", \"row\")",
+  "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")"
+ ]
+}

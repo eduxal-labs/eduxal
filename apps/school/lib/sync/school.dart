@@ -1,0 +1,404 @@
+// One school on this device: its SQLite file (the user's share of the school) and the live
+// connection to the school's Durable Object. Screens read `db`; user operations go through `act`.
+//
+// Offline-first: `act` writes the local effect at once (with an undo record) and queues the action
+// in `changes` (status 0 pending). When connected, pending actions are sent in order; the school
+// answers applied (2) or rejected (3). A rejection rolls the local effect back and shows on Today.
+// Rows from the school are applied as they arrive. The first download is reset, rows, ready; the
+// seq and token are stored (in the user file) at each ready and sent back on reconnect, so the school
+// replays only what is new. A reset (also sent when the user's access changes) clears the school's
+// rows on this device but keeps pending actions.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:protobuf/protobuf.dart' show GeneratedMessage;
+import 'package:web_socket_channel/io.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../data/catalogue.dart';
+import '../data/access.dart';
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../data/schema.dart';
+import '../env.dart';
+import '../data/user_store.dart';
+import '../proto/sync.pb.dart' as pb;
+import 'frames.dart';
+
+enum Link { offline, connecting, syncing, live }
+
+/// Records the rows an action changes locally, so a rejection can put them back.
+class Local {
+  Local._(this._db, this._schema);
+  final Db _db;
+  final Schema _schema;
+  final List<Map<String, Object?>> undo = [];
+  final Set<String> touched = {};
+
+  Map<String, Object?> _pk(String table, Map<String, Object?> row) {
+    final t = _schema.tables[table]!;
+    return {for (final k in t.pk) k: row[k]};
+  }
+
+  Map<String, Object?>? _before(String table, Map<String, Object?> pk) {
+    final where = pk.keys.map((k) => '"$k" = ?').join(' AND ');
+    return _db.first('SELECT * FROM "$table" WHERE $where', pk.values.toList());
+  }
+
+  /// Inserts or updates one row (only the given columns change on update).
+  void put(String table, Map<String, Object?> row) {
+    final pk = _pk(table, row);
+    undo.add({'t': table, 'pk': _enc(pk), 'before': _enc(_before(table, pk))});
+    final cols = row.keys.map((k) => '"$k"').join(', ');
+    final qs = List.filled(row.length, '?').join(', ');
+    final upd = row.keys.where((k) => !pk.containsKey(k)).map((k) => '"$k" = excluded."$k"').join(', ');
+    _db.execute(
+      'INSERT INTO "$table" ($cols) VALUES ($qs) ON CONFLICT (${pk.keys.map((k) => '"$k"').join(', ')}) DO ${upd.isEmpty ? 'NOTHING' : 'UPDATE SET $upd'}',
+      row.values.toList(),
+    );
+    touched.add(table);
+  }
+
+  void remove(String table, Map<String, Object?> pk) {
+    undo.add({'t': table, 'pk': _enc(pk), 'before': _enc(_before(table, pk))});
+    final where = pk.keys.map((k) => '"$k" = ?').join(' AND ');
+    _db.execute('DELETE FROM "$table" WHERE $where', pk.values.toList());
+    touched.add(table);
+  }
+}
+
+Object? _enc(Map<String, Object?>? m) => m == null ? null : {for (final e in m.entries) e.key: e.value is Uint8List ? {'b': base64.encode(e.value as Uint8List)} : e.value};
+Map<String, Object?>? _dec(Object? m) => m == null
+    ? null
+    : {for (final e in (m as Map).entries) e.key as String: e.value is Map ? base64.decode((e.value as Map)['b'] as String) : e.value};
+
+class SchoolSync extends ChangeNotifier {
+  SchoolSync._(this.id, this.db, this.tokens, this.schema, this.store);
+
+  static SchoolSync open(String id, String dir, TokenStore tokens, UserStore store) {
+    final db = Db.open(p.join(dir, 'school_$id.db'));
+    final schema = Schema.current!;
+    schema.apply(db);
+    return SchoolSync._(id, db, tokens, schema, store);
+  }
+
+  static Future<void> deleteFiles(String id, String dir) async {
+    for (final s in ['', '-wal', '-shm']) {
+      final f = File(p.join(dir, 'school_$id.db$s'));
+      if (await f.exists()) await f.delete();
+    }
+  }
+
+  final String id;
+  final Db db;
+  final TokenStore tokens;
+  final Schema schema;
+  final UserStore store;
+
+  Link link = demoMode ? Link.live : Link.offline;
+  WebSocketChannel? _ch;
+  StreamSubscription? _sub;
+  Timer? _retry;
+  int _backoff = 1;
+  bool _closed = false;
+  bool _wanted = false;
+
+  /// Between a reset and its ready: rows are a fresh download, the seq is not stored yet.
+  bool _snapshot = false;
+
+  Catalogue get _cat => Catalogue.current!;
+
+  /// Actions on this device the school has not confirmed yet.
+  int get waiting => db.count('SELECT count(*) FROM changes WHERE status IN (0, 1)');
+
+  /// Where this device is: {seq, token}; null until the first download finished.
+  Json? get _cursor => store.getJson('sync:$id');
+
+  /// The school's last Ready: {owner, user, can: [grants]}; drives what the app shows.
+  Json? get ready => store.getJson('ready:$id');
+
+  /// True until the first full download of this school's share has arrived.
+  bool get downloading => _cursor == null && !demoMode;
+
+  // ---------- connection ----------
+
+  void connect() {
+    _wanted = true;
+    if (_closed || _ch != null || tokens.value == null || syncBase.isEmpty || demoMode) return;
+    link = Link.connecting;
+    notifyListeners();
+    try {
+      final ch = IOWebSocketChannel.connect(
+        Uri.parse('$syncBase/schools/$id/sync'),
+        headers: {'authorization': 'Bearer ${tokens.value!.access}'},
+        connectTimeout: const Duration(seconds: 20),
+      );
+      _ch = ch;
+      ch.ready.then((_) {
+        _backoff = 1;
+        link = Link.syncing;
+        notifyListeners();
+        final c = _cursor;
+        ch.sink.add(upFrame(Up.resume, (c?['seq'] as int?) ?? 0, 0, 0, pb.Resume(token: (c?['token'] as String?) ?? '').writeToBuffer()));
+        _sendPending();
+      }, onError: (Object e) => _lost());
+      _sub = ch.stream.listen((m) {
+        if (m is List<int>) _onFrame(m is Uint8List ? m : Uint8List.fromList(m));
+      }, onDone: _lost, onError: (_) => _lost());
+    } catch (_) {
+      _lost();
+    }
+  }
+
+  void _lost() {
+    _sub?.cancel();
+    _sub = null;
+    _ch = null;
+    _snapshot = false;
+    link = Link.offline;
+    // anything sent but not answered goes again on reconnect (the school ignores repeats)
+    if (!_closed) db.execute('UPDATE changes SET status = 0 WHERE status = 1');
+    notifyListeners();
+    if (_closed || !_wanted) return;
+    // a 401 on upgrade usually means an expired access token: refresh before the next try
+    if (tokens.value != null && tokens.value!.expires > 0 && tokens.value!.expires < DateTime.now().millisecondsSinceEpoch + 30000) {
+      onTokenExpired?.call();
+    }
+    _retry?.cancel();
+    _retry = Timer(Duration(seconds: _backoff), connect);
+    _backoff = (_backoff * 2).clamp(1, 60);
+  }
+
+  /// Set by the session: refreshes the access token.
+  Future<bool> Function()? onTokenExpired;
+
+  /// Tries to reconnect now (sync button).
+  void syncNow() {
+    _retry?.cancel();
+    _backoff = 1;
+    if (_ch == null) connect();
+  }
+
+  void _sendPending() {
+    final ch = _ch;
+    if (ch == null) return;
+    for (final c in db.select('SELECT id, "table", action, "values" FROM changes WHERE status = 0 AND "table" >= 0 AND action >= 0 ORDER BY created, rowid')) {
+      final v = jsonDecode((c['values'] as String?) ?? '{}') as Map;
+      final args = base64.decode((v['args'] as String?) ?? '');
+      ch.sink.add(upFrame(Up.action, changeNo(c['id']), c['table'] as int, c['action'] as int, args));
+      db.execute('UPDATE changes SET status = 1 WHERE id = ?', [c['id']]);
+    }
+    db.touch({'changes'});
+    notifyListeners();
+  }
+
+  /// The u64 on the wire for a change id: the last 8 bytes of its 12-byte id.
+  static int changeNo(Object? id) => ByteData.sublistView(id as Uint8List, 4).getUint64(0);
+
+  // ---------- incoming ----------
+
+  void _onFrame(Uint8List b) {
+    final f = DownFrame.parse(b);
+    if (f == null) return;
+    try {
+      switch (f.kind) {
+        case Down.changes:
+          _applyBatch(pb.Batch.fromBuffer(f.body), f.seq);
+        case Down.ack:
+          _answer(pb.Result.fromBuffer(f.body), ok: true);
+        case Down.reject:
+          _answer(pb.Result.fromBuffer(f.body), ok: false);
+        case Down.reset:
+          _snapshot = true;
+          schema.wipe(db);
+        case Down.ready:
+          _ready(pb.Ready.fromBuffer(f.body), f.seq);
+      }
+    } catch (e) {
+      debugPrint('sync frame ${f.kind} failed: $e');
+    }
+    notifyListeners();
+  }
+
+  void _applyBatch(pb.Batch batch, int seq) {
+    final touched = <String>{};
+    db.tx(() {
+      for (final r in batch.rows) {
+        final table = _cat.id(r.resource)?.table;
+        final def = table == null ? null : schema.tables[table];
+        if (def == null) continue;
+        final row = <String, Object?>{};
+        for (final f in r.fields) {
+          final col = def.columns[f.column];
+          if (col == null) continue;
+          row[col.$1] = switch (f.whichValue()) {
+            pb.Field_Value.int_2 => f.int_2.toInt(),
+            pb.Field_Value.text => f.text,
+            pb.Field_Value.blob => Uint8List.fromList(f.blob),
+            _ => null,
+          };
+        }
+        if (def.pk.any((k) => row[k] == null)) continue;
+        if (r.deleted) {
+          db.execute('DELETE FROM "$table" WHERE ${def.pk.map((k) => '"$k" = ?').join(' AND ')}', [for (final k in def.pk) row[k]]);
+        } else {
+          // upserts carry every visible column; absent means null
+          final cols = def.columns.values.map((c) => c.$1).toList();
+          db.execute(
+            'INSERT OR REPLACE INTO "$table" (${cols.map((c) => '"$c"').join(', ')}) VALUES (${List.filled(cols.length, '?').join(', ')})',
+            [for (final c in cols) row[c]],
+          );
+        }
+        touched.add(table!);
+      }
+      db.touch(touched);
+    });
+    if (!_snapshot && _cursor != null) store.putJson('sync:$id', {..._cursor!, 'seq': seq});
+  }
+
+  void _ready(pb.Ready r, int seq) {
+    _snapshot = false;
+    store.putJson('sync:$id', {'seq': seq, 'token': r.token});
+    store.putJson('ready:$id', {
+      'owner': r.owner,
+      'user': hexOf(r.user),
+      'time': r.time.toInt(),
+      'can': [
+        for (final g in r.can)
+          Grant(g.resource.toInt(), g.action.toInt(), g.scope.toInt(), g.hasObject() ? hexOf(g.object) : null, g.hasGuard() ? g.guard.toInt() : null, g.hasRule() ? g.rule.toInt() : null).toJson(),
+      ],
+    });
+    link = Link.live;
+    db.touch({'_ready'});
+  }
+
+  void _answer(pb.Result r, {required bool ok}) {
+    final change = r.change.toInt();
+    for (final c in db.select('SELECT id, "values" FROM changes WHERE status IN (0, 1)')) {
+      if (changeNo(c['id']) != change) continue;
+      if (ok) {
+        db.execute('UPDATE changes SET status = 2, "values" = NULL WHERE id = ?', [c['id']]);
+      } else {
+        _rollback(c);
+        db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [
+          r.error,
+          r.message.isNotEmpty ? r.message : _plain(r.error),
+          c['id'],
+        ]);
+      }
+      db.touch({'changes'});
+    }
+    // applied rows are history; keep the last day for "waiting to sync" tags to settle
+    db.execute('DELETE FROM changes WHERE status = 2 AND created < ?', [DateTime.now().millisecondsSinceEpoch - 86400000]);
+  }
+
+  String _plain(String code) => code.isEmpty ? 'The school refused this change.' : '${code[0].toUpperCase()}${code.substring(1).replaceAll('_', ' ')}.';
+
+  void _rollback(Map<String, Object?> change) {
+    final v = jsonDecode((change['values'] as String?) ?? '{}') as Map;
+    final undo = (v['undo'] as List?) ?? const [];
+    db.tx(() {
+      final touched = <String>{};
+      for (final u in undo.reversed) {
+        final t = u['t'] as String;
+        final pk = _dec(u['pk'])!;
+        final before = _dec(u['before']);
+        db.execute('DELETE FROM "$t" WHERE ${pk.keys.map((k) => '"$k" = ?').join(' AND ')}', pk.values.toList());
+        if (before != null) {
+          db.execute('INSERT INTO "$t" (${before.keys.map((k) => '"$k"').join(', ')}) VALUES (${List.filled(before.length, '?').join(', ')})', before.values.toList());
+        }
+        touched.add(t);
+      }
+      db.touch(touched);
+    });
+  }
+
+  // ---------- outgoing ----------
+
+  /// Does one user operation: writes its local effect now and queues it for the school.
+  /// `what` is how the user would say it ("Took the 7 Blue register"), shown if the school refuses.
+  /// Returns true when it went out at once, false when it waits for the connection.
+  bool act(String table, String action, GeneratedMessage? args, {required String what, void Function(Local l)? local}) {
+    final res = _cat.table(table);
+    final act = res?.action(action);
+    assert(res != null && act != null, 'unknown action $table.$action');
+    final l = Local._(db, schema);
+    db.tx(() {
+      local?.call(l);
+      db.execute('INSERT INTO changes (id, "table", action, "values", status, created) VALUES (?, ?, ?, ?, 0, ?)', [
+        newId(),
+        res?.id ?? -1,
+        act?.id ?? -1,
+        jsonEncode({'what': what, 'resource': table, 'name': action, 'args': base64.encode(args?.writeToBuffer() ?? const []), 'undo': l.undo}),
+        DateTime.now().millisecondsSinceEpoch,
+      ]);
+      db.touch({...l.touched, 'changes'});
+    });
+    notifyListeners();
+    if (_ch != null && link != Link.offline) {
+      _sendPending();
+      return true;
+    }
+    return false;
+  }
+
+  bool get online => _ch != null && link != Link.offline;
+
+  /// A refused change: what the user did, why, and how much was undone.
+  Map<String, Object?>? rejected(String changeHex) {
+    final c = db.first('SELECT id, "values", error, created FROM changes WHERE id = ?', [bytesOf(changeHex)]);
+    if (c == null) return null;
+    final v = jsonDecode((c['values'] as String?) ?? '{}') as Map;
+    return {'what': v['what'], 'why': c['error'], 'created': c['created'], 'undone': ((v['undo'] as List?) ?? const []).length};
+  }
+
+  /// Sends a refused change again as a new change (without its local effect).
+  void retry(String changeHex) {
+    db.tx(() {
+      final c = db.first('SELECT "table", action, "values" FROM changes WHERE id = ?', [bytesOf(changeHex)]);
+      if (c == null) return;
+      final v = jsonDecode((c['values'] as String?) ?? '{}') as Map;
+      v['undo'] = const [];
+      db.execute('DELETE FROM changes WHERE id = ?', [bytesOf(changeHex)]);
+      db.execute('INSERT INTO changes (id, "table", action, "values", status, created) VALUES (?, ?, ?, ?, 0, ?)', [
+        newId(),
+        c['table'],
+        c['action'],
+        jsonEncode(v),
+        DateTime.now().millisecondsSinceEpoch,
+      ]);
+      db.touch({'changes'});
+    });
+    _sendPending();
+    notifyListeners();
+  }
+
+  void discard(String changeHex) {
+    db.execute('DELETE FROM changes WHERE id = ?', [bytesOf(changeHex)]);
+    db.touch({'changes'});
+    notifyListeners();
+  }
+
+  /// Waits until nothing is waiting, or `max` passes (used before signing out).
+  Future<void> flush(Duration max) async {
+    if (waiting == 0 || _ch == null) return;
+    final end = DateTime.now().add(max);
+    while (waiting > 0 && DateTime.now().isBefore(end) && _ch != null) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+
+  Future<void> close() async {
+    _closed = true;
+    _retry?.cancel();
+    await _sub?.cancel();
+    await _ch?.sink.close();
+    db.close();
+  }
+}

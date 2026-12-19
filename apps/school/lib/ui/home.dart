@@ -1,0 +1,380 @@
+// Home: the schools this user belongs to, read from the device so it opens offline.
+// Invites on top (Accept / Decline), then schools (logo, roles in plain words, one badge, a
+// note when changes wait to sync), then a hint for a missing school. A user with exactly one
+// active school opens straight into it; the school name in its header comes back here.
+
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../api.dart';
+import '../data/db.dart';
+import '../data/demo.dart';
+import '../env.dart';
+import '../session.dart';
+import '../sync/school.dart';
+import 'account.dart';
+import 'kit.dart';
+import 'logo.dart';
+import 'shell.dart';
+import 'summary.dart';
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  bool _autoOpened = false;
+
+  void _open(Rec s) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SchoolShell(schoolId: s['id'] as String)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Watch<List<Rec>>(
+      db: session.user.db,
+      tables: const {'schools', 'kv'},
+      query: (_) => session.user.schools(),
+      builder: (context, schools) {
+        final active = schools.where((s) => s['membership'] == 1).toList();
+        final invites = schools.where((s) => s['membership'] == 0).toList();
+        if (!_autoOpened && startAt.isNotEmpty) {
+          _autoOpened = true;
+          final parts = startAt.split('/');
+          final id = parts[0] == 'hillside' ? demoHillside : parts[0] == 'sunrise' ? demoSunrise : parts[0];
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => SchoolShell(schoolId: id, initialSection: parts.length > 1 ? parts[1] : null, initialScreen: parts.length > 2 ? parts.sublist(2).join('/') : null),
+            ));
+          });
+        }
+        if (!_autoOpened && active.length == 1 && invites.isEmpty) {
+          _autoOpened = true;
+          final only = active.first;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !session.school(only['id'] as String).downloading) _open(only);
+          });
+        }
+        final wide = isWide(context);
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 16,
+            title: Row(
+              children: [
+                ClipRRect(borderRadius: BorderRadius.circular(8), child: const Image(image: Ex.logo, width: 30, height: 30)),
+                const SizedBox(width: 10),
+                Text('eduxal', style: Ex.heading(size: 22, weight: FontWeight.w800)),
+              ],
+            ),
+            actions: [
+              ListenableBuilder(
+                listenable: session,
+                builder: (context, _) => IconButton(
+                  tooltip: session.offline ? 'Offline. Open your account to see what waits to sync.' : 'Sync and account',
+                  onPressed: () => openAccount(context),
+                  icon: Badge(isLabelVisible: session.offline, backgroundColor: Ex.amberInk, smallSize: 8, child: const Icon(Icons.sync)),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
+          body: RefreshIndicator(
+            onRefresh: session.refresh,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + MediaQuery.paddingOf(context).bottom),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1100),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ListenableBuilder(
+                          listenable: session,
+                          builder: (context, _) => session.offline
+                              ? const Padding(
+                                  padding: EdgeInsets.only(bottom: 12),
+                                  child: Note('Offline. Your work is saved on this device and sends later.', tint: Tint.amber, icon: Icons.cloud_off),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        Text('Your schools', style: Ex.heading(size: 28, weight: FontWeight.w800)),
+                        const SizedBox(height: 14),
+                        for (final i in invites) _Invite(row: i),
+                        if (active.isEmpty && invites.isEmpty) _NoSchools(),
+                        if (wide)
+                          Wrap(
+                            spacing: 14,
+                            runSpacing: 14,
+                            children: [for (final s in active) SizedBox(width: 340, child: _SchoolCard(row: s, onOpen: () => _open(s)))],
+                          )
+                        else
+                          CardList([for (final s in active) _SchoolRow(row: s, onOpen: () => _open(s))]),
+                        const SizedBox(height: 22),
+                        Text(
+                          'Missing a school? Ask them to add ${session.account.str('phone').isEmpty ? 'your phone number' : session.account.str('phone')}. It shows here as an invitation.',
+                          style: Ex.text(size: 13.5, color: kMuted, height: 1.45),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _NoSchools extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: CardList([
+      Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('No schools yet', style: Ex.heading(size: 18)),
+            const SizedBox(height: 6),
+            Text(
+              'When a school adds your phone number, the invitation appears here. Pull down to check again.',
+              style: Ex.text(size: 14.5, color: kMuted, height: 1.45),
+            ),
+          ],
+        ),
+      ),
+    ]),
+  );
+}
+
+/// One school's live summary: roles line, Needs-you count, waiting changes, first download.
+class _Live extends StatelessWidget {
+  const _Live({required this.id, required this.builder});
+  final String id;
+  final Widget Function(BuildContext, SchoolSync, SchoolSummary) builder;
+  @override
+  Widget build(BuildContext context) {
+    final sync = session.school(id);
+    return ListenableBuilder(
+      listenable: sync,
+      builder: (context, _) => Watch<SchoolSummary>(
+        db: sync.db,
+        tables: const {},
+        query: (db) => SchoolSummary.of(sync, session.myId),
+        builder: (context, sum) => builder(context, sync, sum),
+      ),
+    );
+  }
+}
+
+class _SchoolRow extends StatelessWidget {
+  const _SchoolRow({required this.row, required this.onOpen});
+  final Rec row;
+  final VoidCallback onOpen;
+  @override
+  Widget build(BuildContext context) {
+    final name = row['name'] as String;
+    return _Live(
+      id: row['id'] as String,
+      builder: (context, sync, sum) => InkWell(
+        onTap: sync.downloading ? null : onOpen,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          child: Row(
+            children: [
+              SchoolLogo(name: name, size: 52),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: Ex.text(size: 16.5, weight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(sum.roles, style: Ex.text(size: 13.5, color: kMuted, height: 1.35)),
+                    if (sync.downloading) ...[
+                      const SizedBox(height: 8),
+                      Text('Getting your school ready on this device…', style: Ex.text(size: 12.5, color: kMuted)),
+                      const SizedBox(height: 6),
+                      ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(minHeight: 5)),
+                    ] else if (sum.waiting > 0 || sum.needs > 0) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          if (sum.needs > 0) Pill('${sum.needs} need you', tint: Tint.red),
+                          if (sum.waiting > 0) Pill('${sum.waiting} waiting to sync', tint: Tint.amber),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Ex.faint),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SchoolCard extends StatelessWidget {
+  const _SchoolCard({required this.row, required this.onOpen});
+  final Rec row;
+  final VoidCallback onOpen;
+  @override
+  Widget build(BuildContext context) {
+    final name = row['name'] as String;
+    return _Live(
+      id: row['id'] as String,
+      builder: (context, sync, sum) => Material(
+        color: Ex.white,
+        shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(16)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: sync.downloading ? null : onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    SchoolLogo(name: name, size: 56),
+                    const Spacer(),
+                    if (sum.needs > 0) Pill('${sum.needs} need you', tint: Tint.red),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(name, style: Ex.heading(size: 18)),
+                const SizedBox(height: 4),
+                Text(sum.roles, style: Ex.text(size: 13.5, color: kMuted, height: 1.4), maxLines: 2, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 12),
+                if (sync.downloading)
+                  ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(minHeight: 5))
+                else
+                  Text(
+                    sum.waiting > 0 ? '${sum.waiting} waiting to sync' : 'Up to date',
+                    style: Ex.text(size: 12.5, weight: FontWeight.w600, color: sum.waiting > 0 ? Tint.amber.fg : Tint.teal.fg),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Invite extends StatefulWidget {
+  const _Invite({required this.row});
+  final Rec row;
+  @override
+  State<_Invite> createState() => _InviteState();
+}
+
+class _InviteState extends State<_Invite> {
+  bool _busy = false;
+
+  Future<void> _accept() async {
+    setState(() => _busy = true);
+    final id = widget.row['id'] as String;
+    try {
+      await api.accept(id);
+      session.user.setMembership(id, 1);
+      session.school(id).connect();
+      done('You joined ${widget.row['name']}.');
+    } catch (e) {
+      if (e is ApiError) {
+        if (e.status == 409) {
+          await session.refresh();
+          done('This invitation is no longer pending.');
+        } else {
+          toastError(e);
+        }
+      } else {
+        // offline: queued, joins when online
+        session.user.put('accept:$id', '1');
+        done('Joining as soon as you are online.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _decline() async {
+    final ok = await confirm(
+      context,
+      title: 'Decline the invitation?',
+      body: '${widget.row['name']} will see that you declined. They can invite you again later.',
+      yes: 'Decline',
+      danger: true,
+    );
+    if (!ok) return;
+    setState(() => _busy = true);
+    try {
+      await api.decline(widget.row['id'] as String);
+      session.user.removeSchool(widget.row['id'] as String);
+      done('Invitation declined.');
+    } catch (e) {
+      toastError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.row['name'] as String;
+    final queued = session.user.get('accept:${widget.row['id']}') != null;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Ex.white, border: Border.all(color: Ex.teal, width: 1.5), borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('NEW INVITATION', style: Ex.text(size: 12, weight: FontWeight.w700, color: Tint.teal.fg).copyWith(letterSpacing: 0.9)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              SchoolLogo(name: name, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$name invited you', style: Ex.text(size: 15.5, weight: FontWeight.w700)),
+                    Text(
+                      queued ? 'Joining as soon as you are online' : 'Nothing from the school reaches this device until you accept.',
+                      style: Ex.text(size: 13, color: kMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(onPressed: _busy || queued ? null : _decline, child: const Text('Decline')),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(onPressed: _busy || queued ? null : _accept, child: Text(queued ? 'Waiting…' : 'Accept')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,122 @@
+// Search: runs on the device (works offline), finds only what this user's data holds (students,
+// staff, streams, notices) plus actions they can take. Desktop opens it with Ctrl K.
+
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/ids.dart';
+import '../screens/children.dart' as children;
+import '../screens/classes.dart' as classes;
+import '../screens/office.dart' as office;
+import '../screens/school_tab.dart' as school;
+import 'kit.dart';
+import 'scope.dart';
+
+class Hit {
+  Hit(this.icon, this.title, this.meta, this.open);
+  final IconData icon;
+  final String title;
+  final String meta;
+  final void Function(BuildContext) open;
+}
+
+List<Hit> search(SchoolCtx s, String q) {
+  final like = '%${q.trim()}%';
+  if (q.trim().length < 2) return const [];
+  final db = s.db;
+  final out = <Hit>[];
+  for (final r in db.select('SELECT id, name, number FROM students WHERE name LIKE ? OR number LIKE ? ORDER BY name LIMIT 20', [like, like])) {
+    final id = hexOf(r['id']);
+    final mine = s.access.children.contains(id);
+    out.add(Hit(Icons.person_outline, r['name'] as String, mine ? 'Your child' : 'Student · ${r['number'] ?? ''}', (c) => mine ? children.openChild(c, id) : office.openStudent(c, id)));
+  }
+  for (final r in db.select('SELECT u.id, u.name, st.title FROM users u JOIN staff st ON st.user = u.id WHERE u.name LIKE ? ORDER BY u.name LIMIT 10', [like])) {
+    out.add(Hit(Icons.badge_outlined, r['name'] as String, (r['title'] as String?) ?? 'Staff', (c) => office.openPerson(c, hexOf(r['id']))));
+  }
+  for (final r in db.select("SELECT s.id, s.name, g.name AS grade FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE (coalesce(g.name, '') || ' ' || s.name) LIKE ? LIMIT 10", [like])) {
+    out.add(Hit(Icons.menu_book_outlined, '${r['grade'] ?? ''} ${r['name']}'.trim(), 'Class', (c) => classes.openStream(c, hexOf(r['id']))));
+  }
+  for (final r in db.select('SELECT id, title FROM notices WHERE published IS NOT NULL AND (title LIKE ? OR body LIKE ?) ORDER BY published DESC LIMIT 10', [like, like])) {
+    out.add(Hit(Icons.campaign_outlined, r['title'] as String? ?? 'Notice', 'Notice', (c) => school.openNotice(c, hexOf(r['id']))));
+  }
+  final ql = q.toLowerCase();
+  final acts = <(String, IconData, void Function(BuildContext))>[
+    if (s.access.hasChildren) ('Pay fees', Icons.account_balance_wallet_outlined, (c) => children.openPay(c)),
+    for (final a in s.access.officeAreas) ('Open ${a.title}', Icons.grid_view_outlined, (c) => s.openSection(a.key)),
+    ('School notices', Icons.campaign_outlined, (c) => s.openSection('school')),
+  ];
+  for (final a in acts) {
+    if (a.$1.toLowerCase().contains(ql)) out.add(Hit(a.$2, a.$1, 'Action', a.$3));
+  }
+  return out;
+}
+
+Future<void> openSearch(BuildContext context, SchoolCtx s) {
+  final wide = isWide(context);
+  Widget body(BuildContext c) => _SearchBody(ctx: s, outer: context);
+  if (wide) {
+    return showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        alignment: const Alignment(0, -0.6),
+        child: SizedBox(width: 620, height: 520, child: body(c)),
+      ),
+    );
+  }
+  return Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (c) => Scaffold(body: SafeArea(child: body(c)))));
+}
+
+class _SearchBody extends StatefulWidget {
+  const _SearchBody({required this.ctx, required this.outer});
+  final SchoolCtx ctx;
+  final BuildContext outer;
+  @override
+  State<_SearchBody> createState() => _SearchBodyState();
+}
+
+class _SearchBodyState extends State<_SearchBody> {
+  String _q = '';
+  @override
+  Widget build(BuildContext context) {
+    final hits = search(widget.ctx, _q);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: TextField(
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'Search students, staff, classes, notices…',
+              prefixIcon: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Close', onPressed: () => Navigator.of(context).pop()),
+            ),
+            onChanged: (v) => setState(() => _q = v),
+          ),
+        ),
+        Expanded(
+          child: _q.trim().length < 2
+              ? Padding(padding: const EdgeInsets.all(20), child: Text('Search works without internet and finds only what you can see.', style: Ex.text(size: 14, color: kMuted)))
+              : hits.isEmpty
+              ? Padding(padding: const EdgeInsets.all(20), child: Text('Nothing found for "$_q".', style: Ex.text(size: 14, color: kMuted)))
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  children: [
+                    CardList([
+                      for (final h in hits)
+                        Item(
+                          icon: h.icon,
+                          title: h.title,
+                          meta: h.meta,
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            h.open(widget.outer);
+                          },
+                        ),
+                    ]),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}

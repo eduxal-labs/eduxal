@@ -1,0 +1,131 @@
+// Who is signed in, their account and their schools. Starts from the files on the device, so
+// nothing waits on the network; refreshes from the System API when online.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'api.dart';
+import 'data/user_store.dart';
+import 'env.dart';
+import 'sync/school.dart';
+
+enum Status { signedOut, ready }
+
+late final Session session;
+
+class Session extends ChangeNotifier {
+  Session._(this.tokens, this.dir, this.user);
+
+  static Future<Session> open(TokenStore tokens) async {
+    final base = await getApplicationSupportDirectory();
+    final dir = Directory('${base.path}/eduxal');
+    await dir.create(recursive: true);
+    final s = Session._(tokens, dir.path, UserStore.open(dir.path));
+    tokens.addListener(s._onTokens);
+    s._onTokens();
+    return s;
+  }
+
+  final TokenStore tokens;
+  final String dir;
+  final UserStore user;
+  final Map<String, SchoolSync> _schools = {};
+  String? _loadedFor;
+
+  /// True while the last call to the System API failed to connect.
+  bool offline = false;
+
+  Status get status => tokens.value == null ? Status.signedOut : Status.ready;
+
+  Json get account => user.getJson('account') ?? const {};
+  String get myId => account.str('id');
+
+  void _onTokens() {
+    final t = tokens.value;
+    if (t == null) {
+      _loadedFor = null;
+      notifyListeners();
+      return;
+    }
+    if (t.session != _loadedFor) {
+      _loadedFor = t.session;
+      refresh();
+    }
+    notifyListeners();
+  }
+
+  /// Account and memberships from the System API; keeps the cached copies when offline.
+  Future<void> refresh() async {
+    if (demoMode) {
+      offline = true;
+      notifyListeners();
+      return;
+    }
+    try {
+      final r = await Future.wait([api.account(), api.memberships()]);
+      user.putJson('account', r[0] as Json);
+      final gone = user.setSchools(r[1] as List<Json>);
+      for (final g in gone) {
+        await dropSchool(g);
+      }
+      offline = false;
+    } catch (e) {
+      offline = e is! ApiError;
+      if (e is ApiError && e.status == 401) await tokens.set(null);
+    }
+    for (final s in user.schools()) {
+      if (s['membership'] == 1) school(s['id'] as String).connect();
+    }
+    notifyListeners();
+  }
+
+  /// The sync engine for one school (opened on first use).
+  SchoolSync school(String id) => _schools.putIfAbsent(id, () => SchoolSync.open(id, dir, tokens, user)..onTokenExpired = api.c.refresh);
+
+  Iterable<SchoolSync> get openSchools => _schools.values;
+
+  int get waiting => _schools.values.fold(0, (n, s) => n + s.waiting);
+
+  Future<void> dropSchool(String id) async {
+    final s = _schools.remove(id);
+    await s?.close();
+    await SchoolSync.deleteFiles(id, dir);
+  }
+
+  void setAccount(Json a) {
+    user.putJson('account', {...account, ...a});
+    notifyListeners();
+  }
+
+  /// Sends what is waiting (best effort, a few seconds), then ends the session and wipes the device.
+  Future<void> signOut() async {
+    await Future.wait(_schools.values.map((s) => s.flush(const Duration(seconds: 8))));
+    try {
+      await api.logout();
+    } catch (_) {}
+    for (final id in _schools.keys.toList()) {
+      await dropSchool(id);
+    }
+    user.clear();
+    await tokens.set(null);
+  }
+}
+
+/// The device as the API records it on the session: platform 0 android, 1 ios, 2 other, 3 windows.
+Json deviceInfo() {
+  if (kIsWeb) return {'name': 'Eduxal (web)', 'platform': 2};
+  final (name, platform) = Platform.isAndroid
+      ? ('Android', 0)
+      : Platform.isIOS
+      ? ('iPhone', 1)
+      : Platform.isWindows
+      ? ('Windows', 3)
+      : Platform.isMacOS
+      ? ('Mac', 2)
+      : ('Linux', 2);
+  return {'name': 'Eduxal on $name', 'platform': platform};
+}

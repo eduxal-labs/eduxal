@@ -1,0 +1,232 @@
+// Today, computed from the school's tables on this device (no table of its own). Each item names
+// its context (child, stream or area), opens what resolves it, and disappears when the fact behind
+// it changes. Order: changes the school refused, Now (lesson), Needs you (soonest deadline first),
+// Updates (last 7 days, newest first).
+
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/access.dart';
+import '../data/db.dart';
+import '../data/ids.dart';
+import 'kit.dart';
+
+enum Go { pay, register, review, scan, comments, transfer, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, none }
+
+class TodayItem {
+  TodayItem({
+    required this.icon,
+    required this.tint,
+    required this.title,
+    this.meta = '',
+    this.tag,
+    this.action,
+    this.primary = false,
+    this.go = Go.none,
+    this.target,
+    this.when = 0,
+    this.waiting = false,
+  });
+  final IconData icon;
+  final Tint tint;
+  final String title;
+  final String meta;
+  final String? tag;
+  final String? action;
+  final bool primary;
+  final Go go;
+
+  /// The row the item is about (invoice, stream, notice, change …), hex.
+  final String? target;
+
+  /// Deadline (Needs you) or event time (Updates), ms.
+  final int when;
+  final bool waiting;
+}
+
+class TodayData {
+  TodayData(this.rejected, this.needs, this.updates);
+  final List<TodayItem> rejected;
+  final List<TodayItem> needs;
+  final List<TodayItem> updates;
+  bool get empty => rejected.isEmpty && needs.isEmpty && updates.isEmpty;
+}
+
+const todayTables = {
+  'changes', 'invoices', 'settlements', 'payments', 'requests', 'attendance', 'registers', 'visits', 'incidents',
+  'reports', 'results', 'notices', 'reads', 'waivers', 'memberships', 'terms', 'timetables', 'structures', 'assessments', 'homeworks',
+};
+
+int dayStart([DateTime? d]) {
+  final x = (d ?? DateTime.now()).toUtc();
+  return DateTime.utc(x.year, x.month, x.day).millisecondsSinceEpoch;
+}
+
+String firstName(String? n) => (n ?? '').split(' ').first;
+
+int needsCount(Db db, Access a) => computeToday(db, a).needs.length;
+
+TodayData computeToday(Db db, Access a) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final week = now - 7 * 86400000;
+  final today = dayStart();
+  final rejected = <TodayItem>[];
+  final needs = <TodayItem>[];
+  final updates = <TodayItem>[];
+  final me = bytesOf(a.me);
+
+  // 1. changes the school refused
+  if (db.hasTable('changes')) {
+    for (final c in db.select('SELECT id, "values", error, created FROM changes WHERE status = 3 ORDER BY created DESC')) {
+      final what = RegExp(r'"what":"((?:[^"\\]|\\.)*)"').firstMatch((c['values'] as String?) ?? '')?.group(1);
+      rejected.add(TodayItem(
+        icon: Icons.error_outline,
+        tint: Tint.red,
+        title: what == null ? 'A change was not applied' : 'Not applied: $what',
+        meta: 'The school refused this change. Tap to see why.',
+        action: 'See why',
+        go: Go.rejected,
+        target: hexOf(c['id']),
+        when: (c['created'] as int?) ?? 0,
+      ));
+    }
+  }
+
+  // Guardian: per child
+  final kids = {for (final c in a.children) c: firstName(db.value('SELECT name FROM students WHERE id = ?', [bytesOf(c)]) as String?)};
+  for (final e in kids.entries) {
+    final kid = bytesOf(e.key);
+    for (final inv in db.select(
+      '''SELECT i.id, i.total, i.waived, i.due, coalesce((SELECT sum(amount) FROM settlements WHERE invoice = i.id), 0) AS paid, s.name AS sname
+         FROM invoices i LEFT JOIN structures s ON s.id = i.structure WHERE i.student = ? AND i.status IN (0, 1)''',
+      [kid],
+    )) {
+      final bal = ((inv['total'] as int?) ?? 0) - ((inv['waived'] as int?) ?? 0) - (inv['paid'] as int);
+      if (bal <= 0) continue;
+      final due = (inv['due'] as int?) ?? now;
+      needs.add(TodayItem(
+        icon: Icons.account_balance_wallet_outlined,
+        tint: due < now ? Tint.red : Tint.amber,
+        title: (inv['sname'] as String?) ?? 'School fees',
+        meta: '${n(bal / 100)} ${due < now ? 'overdue since' : 'due'} ${date(due)}',
+        tag: e.value,
+        action: 'Pay',
+        primary: true,
+        go: Go.pay,
+        target: hexOf(inv['id']),
+        when: due,
+      ));
+    }
+    for (final at in db.select('SELECT status, reason FROM attendance WHERE student = ? AND day = ?', [kid, today])) {
+      const words = ['Absent today', 'Late today', 'Excused today', 'Off sick today', 'Left early today'];
+      updates.add(TodayItem(icon: Icons.event_busy_outlined, tint: Tint.amber, title: words[(at['status'] as int?)?.clamp(0, 4) ?? 0], meta: (at['reason'] as String?) ?? '', tag: e.value, go: Go.child, target: e.key, when: now));
+    }
+    for (final v in db.select('SELECT id, complaint, outcome, time FROM visits WHERE student = ? AND time > ? ORDER BY time DESC', [kid, week])) {
+      final out = switch (v['outcome']) { 1 => 'Sent home', 2 => 'Taken to hospital', 0 => 'Back in class', _ => 'In the sick bay' };
+      updates.add(TodayItem(icon: Icons.medical_services_outlined, tint: Tint.red, title: '${e.value} visited the sick bay', meta: '${v['complaint'] ?? ''} · $out · ${time(v['time'] as int?)}', tag: e.value, go: Go.child, target: e.key, when: (v['time'] as int?) ?? 0));
+    }
+    for (final r in db.select('SELECT id, mean, rank, cohort, published, updated FROM reports WHERE student = ? AND status = 1 AND coalesce(updated, published) > ?', [kid, week])) {
+      final mean = r['mean'] == null ? '' : 'Mean ${((r['mean'] as int) / 100).toStringAsFixed(0)}';
+      final pos = r['rank'] == null ? '' : ' · ${r['rank']} of ${r['cohort']}';
+      updates.add(TodayItem(icon: Icons.description_outlined, tint: Tint.teal, title: 'Report is out', meta: '$mean$pos', tag: e.value, go: Go.child, target: e.key, when: (r['updated'] as int?) ?? 0));
+    }
+    for (final p in db.select('SELECT amount, paid, method FROM payments WHERE student = ? AND status != 2 AND paid > ? ORDER BY paid DESC', [kid, week])) {
+      updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Payment received', meta: n(((p['amount'] as int?) ?? 0) / 100), tag: e.value, go: Go.child, target: e.key, when: (p['paid'] as int?) ?? 0));
+    }
+    for (final i in db.select('SELECT description, notified FROM incidents WHERE student = ? AND notified > ?', [kid, week])) {
+      updates.add(TodayItem(icon: Icons.flag_outlined, tint: Tint.red, title: 'Incident reported', meta: (i['description'] as String?) ?? '', tag: e.value, go: Go.child, target: e.key, when: (i['notified'] as int?) ?? 0));
+    }
+  }
+
+  // Class teacher / cover: today's register
+  final wd = DateTime.now().weekday;
+  if (wd <= 5) {
+    for (final s in a.classStreams.keys) {
+      final taken = db.count('SELECT count(*) FROM registers WHERE stream = ? AND day = ?', [bytesOf(s), today]) > 0;
+      if (taken) continue;
+      final name = _stream(db, s);
+      final size = db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(s)]);
+      needs.add(TodayItem(icon: Icons.fact_check_outlined, tint: Tint.red, title: 'Take register', meta: plural(size, 'student'), tag: name, action: 'Take', primary: true, go: Go.register, target: s, when: today + 9 * 3600000));
+    }
+  }
+
+  // Subject teacher: AI marks to review, scans to upload
+  for (final t in a.teaching) {
+    final alloc = bytesOf(t.allocation);
+    for (final w in db.select(
+      '''SELECT x.id, x.title, x.due, (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status = 0) AS unsure,
+                (SELECT count(*) FROM results r WHERE r.item = x.id) AS got
+         FROM (SELECT id, title, due FROM assessments WHERE allocation = ? UNION ALL SELECT id, title, due FROM homeworks WHERE allocation = ?) x''',
+      [alloc, alloc],
+    )) {
+      final name = _stream(db, t.stream);
+      if ((w['unsure'] as int) > 0) {
+        needs.add(TodayItem(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${w['unsure']} AI marks', meta: '${w['title']} · answers the AI was unsure about', tag: name, action: 'Review', go: Go.review, target: hexOf(w['id']), when: (w['due'] as int?) ?? now));
+      } else if ((w['got'] as int) == 0 && w['due'] != null && (w['due'] as int) <= now + 86400000 && (w['due'] as int) > now - 14 * 86400000) {
+        needs.add(TodayItem(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w['title']} · due ${date(w['due'] as int)}', tag: name, action: 'Scan', go: Go.scan, target: hexOf(w['id']), when: w['due'] as int));
+      }
+    }
+  }
+
+  // Office areas
+  final areaKeys = {for (final x in a.officeAreas) x.key};
+  if (areaKeys.contains('fees')) {
+    final credit = db.count('SELECT count(*) FROM payments WHERE status = 1');
+    if (credit > 0) needs.add(TodayItem(icon: Icons.link, tint: Tint.amber, title: 'Match ${plural(credit, 'payment')}', meta: 'Kept as credit until matched to a student', tag: 'Fees', action: 'Match', go: Go.payments, when: now));
+    final drafts = db.count('SELECT count(*) FROM structures WHERE status = 0');
+    if (drafts > 0) needs.add(TodayItem(icon: Icons.receipt_long_outlined, tint: Tint.ink, title: 'Publish ${plural(drafts, 'fee structure')}', meta: 'Drafts are not billed yet', tag: 'Fees', action: 'Open', go: Go.payments, when: now + 86400000));
+    final failed = db.count('SELECT count(*) FROM requests WHERE status IN (3, 4) AND updated > ?', [now - 86400000]);
+    if (failed > 0) needs.add(TodayItem(icon: Icons.sms_failed_outlined, tint: Tint.amber, title: '${plural(failed, 'M-Pesa request')} did not go through', meta: 'Resend or share the paybill', tag: 'Fees', action: 'Resend', go: Go.payments, when: now));
+    final sum = (db.value('SELECT sum(amount) FROM payments WHERE status != 2 AND paid >= ?', [today]) as int?) ?? 0;
+    final cnt = db.count('SELECT count(*) FROM payments WHERE status != 2 AND paid >= ?', [today]);
+    if (cnt > 0) updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: '${n(sum / 100)} collected today', meta: plural(cnt, 'payment'), tag: 'Fees', go: Go.payments, when: now));
+  }
+  if (areaKeys.contains('people')) {
+    final old = db.count('SELECT count(*) FROM memberships WHERE status = 0 AND created < ?', [now - 3 * 86400000]);
+    if (old > 0) needs.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.amber, title: '${plural(old, 'invite')} not accepted', meta: 'Sent more than 3 days ago', tag: 'People', action: 'Resend', go: Go.invites, when: now));
+  }
+  if (areaKeys.contains('discipline')) {
+    final open = db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NULL');
+    if (open > 0) needs.add(TodayItem(icon: Icons.flag_outlined, tint: Tint.red, title: 'Decide on ${plural(open, 'incident')}', meta: 'Reported and waiting for an action', tag: 'Discipline', action: 'Decide', go: Go.incident, when: now));
+  }
+  if (areaKeys.contains('exams')) {
+    final ready = db.count('SELECT count(*) FROM reports WHERE status = 0');
+    if (ready > 0) needs.add(TodayItem(icon: Icons.description_outlined, tint: Tint.amber, title: 'Publish reports', meta: '${plural(ready, 'report')} in draft', tag: 'Reports', action: 'Publish', primary: true, go: Go.reports, when: now));
+  }
+  if (areaKeys.contains('terms')) {
+    final next = db.count('SELECT count(*) FROM terms WHERE starts > ?', [now]);
+    final current = db.count('SELECT count(*) FROM terms WHERE starts <= ? AND ends >= ?', [now, now]);
+    if (next == 0 && current > 0) needs.add(TodayItem(icon: Icons.event_outlined, tint: Tint.amber, title: 'Create next term', meta: 'Fee structures and the timetable need it', tag: 'Terms', action: 'Create', go: Go.term, when: now + 7 * 86400000));
+    final drafts = db.count('SELECT count(*) FROM timetables WHERE status = 0');
+    if (drafts > 0) needs.add(TodayItem(icon: Icons.calendar_view_week_outlined, tint: Tint.ink, title: 'Timetable draft waiting', meta: 'Publish it so teachers and guardians see it', tag: 'Timetable', action: 'Open', go: Go.timetable, when: now + 86400000));
+  }
+  if (areaKeys.contains('health')) {
+    final inBay = db.count('SELECT count(*) FROM visits WHERE outcome IS NULL AND time >= ?', [today]);
+    if (inBay > 0) needs.add(TodayItem(icon: Icons.medical_services_outlined, tint: Tint.red, title: '${plural(inBay, 'student')} in the sick bay', meta: 'Record an outcome for each', tag: 'Health', action: 'Open', go: Go.visit, when: now));
+  }
+  if (areaKeys.contains('students')) {
+    final adm = db.count('SELECT count(*) FROM students WHERE created > ?', [week]);
+    if (adm > 0) updates.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.ink, title: '${plural(adm, 'new admission')}', meta: 'In the last 7 days', tag: 'Students', when: now));
+  }
+
+  // Everyone: pinned notices not read; new notices
+  for (final nt in db.select(
+    'SELECT id, title, pinned, published FROM notices n WHERE published IS NOT NULL AND (expires IS NULL OR expires > ?) AND (published > ? OR pinned = 1) AND NOT EXISTS (SELECT 1 FROM reads r WHERE r.notice = n.id AND r.user = ?) ORDER BY published DESC',
+    [now, week, me],
+  )) {
+    final item = TodayItem(icon: Icons.campaign_outlined, tint: Tint.ink, title: nt['title'] as String? ?? 'Notice', meta: 'New notice · ${ago(nt['published'] as int?)}', tag: 'Notice', action: 'Read', go: Go.notice, target: hexOf(nt['id']), when: (nt['published'] as int?) ?? 0);
+    (nt['pinned'] == 1 ? needs : updates).add(item);
+  }
+
+  needs.sort((x, y) => x.when.compareTo(y.when));
+  updates.sort((x, y) => y.when.compareTo(x.when));
+  return TodayData(rejected, needs, updates);
+}
+
+String _stream(Db db, String hex) {
+  final r = db.first('SELECT s.name, g.name AS grade FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE s.id = ?', [bytesOf(hex)]);
+  if (r == null) return 'Class';
+  final g = (r['grade'] as String?) ?? '';
+  final digits = RegExp(r'\d+').firstMatch(g)?.group(0);
+  return '${digits ?? g} ${r['name']}'.trim();
+}

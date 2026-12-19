@@ -1,0 +1,21 @@
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'session.dart';
+import 'ui/home.dart';
+import 'ui/sign_in.dart';
+
+class EduxalApp extends StatelessWidget {
+  const EduxalApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Eduxal',
+    debugShowCheckedModeBanner: false,
+    theme: eduxalTheme(),
+    scaffoldMessengerKey: messengerKey,
+    home: ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => session.status == Status.signedOut ? const SignInPage() : const HomePage(),
+    ),
+  );
+}

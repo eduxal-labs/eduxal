@@ -1,0 +1,231 @@
+// Today: what needs the user now, from all their roles. Never blank: with nothing to do it says
+// "You are all caught up". Phone: Now card, then stacked groups. Desktop: main list plus a right
+// rail (your day, notices). Single page (guardians, staff with no role): child chips on top, the
+// Needs you strip, then notices, with no bar.
+
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../ui/kit.dart';
+import '../ui/scope.dart';
+import '../ui/shell.dart';
+import '../ui/today_items.dart';
+import 'children.dart' as children;
+import 'routes.dart';
+import 'school_tab.dart' as school;
+
+class TodayScreen extends StatelessWidget {
+  const TodayScreen({super.key, this.single = false});
+
+  /// Guardian-only or no-role staff: one page with everything.
+  final bool single;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return Ticker(
+      builder: (context) => SchoolWatch<(TodayData, Lesson?, Lesson?, List<Lesson>)>(
+        tables: {...todayTables, 'slots', 'periods', 'timetables'},
+        query: (db, s) {
+          final day = myDay(db, s.access.teaching.map((t) => t.allocation).toSet());
+          final now = DateTime.now();
+          final mins = now.hour * 60 + now.minute;
+          final cur = day.where((l) => l.starts <= mins && mins < l.ends).firstOrNull;
+          final next = day.where((l) => l.starts > mins).firstOrNull;
+          return (computeToday(db, s.access), cur, next, day);
+        },
+        builder: (context, v) {
+          final (data, cur, next, day) = v;
+          final wide = isWide(context);
+          final hello = _greeting(s);
+          List<Widget> rows(List<TodayItem> items) => [
+            for (final it in items)
+              Item(
+                icon: it.icon,
+                tint: it.tint,
+                title: it.title,
+                meta: it.meta,
+                tag: it.tag,
+                waiting: it.waiting,
+                action: it.action,
+                primary: it.primary,
+                onTap: () => openItem(context, it),
+              ),
+          ];
+          final main = <Widget>[
+            Heading(single ? s.name : 'Today', subtitle: hello),
+            if (single && s.access.hasChildren) ...[const SizedBox(height: 14), const children.ChildChips()],
+            if (cur != null || next != null) ...[const SizedBox(height: 16), NowCard(current: cur, next: next)],
+            Group(title: 'Not applied', children: rows(data.rejected)),
+            Group(title: 'Needs you', children: rows(data.needs)),
+            Group(title: 'Updates', children: rows(data.updates)),
+            if (data.empty) ...[
+              const SizedBox(height: 22),
+              CardList([
+                Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: Tint.teal.bg, borderRadius: BorderRadius.circular(12)),
+                        child: Icon(Icons.check, color: Tint.teal.fg),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('You are all caught up', style: Ex.heading(size: 17)),
+                            const SizedBox(height: 2),
+                            Text('New things from your school show here.', style: Ex.text(size: 13.5, color: kMuted)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ]),
+            ],
+            if (single && s.access.hasChildren) const children.ChildSummary(),
+          ];
+          final rail = <Widget>[
+            if (day.isNotEmpty)
+              Group(
+                title: 'Your day',
+                top: wide ? 0 : 22,
+                children: [
+                  for (final l in day)
+                    Item(
+                      icon: Icons.schedule,
+                      tint: identical(l, cur) ? Tint.teal : Tint.muted,
+                      title: l.title,
+                      meta: '${hm(l.starts)} to ${hm(l.ends)}${l.room == null ? '' : ' · ${l.room}'}',
+                      right: identical(l, cur) ? 'Now' : identical(l, next) ? 'Next' : null,
+                      rightTint: identical(l, cur) ? Tint.teal : Tint.ink,
+                      onTap: () => _openStream(context, l),
+                    ),
+                ],
+              ),
+            school.NoticesGroup(top: wide && day.isEmpty ? 0 : 22, limit: 4),
+          ];
+          return SectionPage(rail: wide || single ? rail : const [], children: wide || single ? main : [...main, ...rail.skip(day.isNotEmpty ? 1 : 0)]);
+        },
+      ),
+    );
+  }
+
+  void _openStream(BuildContext context, Lesson l) {
+    if (l.stream != null) {
+      openItem(context, TodayItem(icon: Icons.class_, tint: Tint.ink, title: '', go: Go.stream, target: l.stream));
+    }
+  }
+}
+
+String _greeting(SchoolCtx s) {
+  final now = DateTime.now();
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return '${days[now.weekday - 1]} ${now.day} ${months[now.month - 1]}';
+}
+
+String hm(int minutes) => '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
+
+/// One lesson in the user's day, from the published timetable.
+class Lesson {
+  Lesson(this.title, this.starts, this.ends, this.room, this.stream);
+  final String title;
+  final int starts;
+  final int ends;
+  final String? room;
+  final String? stream;
+}
+
+/// Today's lessons for the allocations this user teaches, from the published timetable.
+List<Lesson> myDay(Db db, Set<String> allocations) {
+  if (allocations.isEmpty) return const [];
+  final wd = DateTime.now().weekday;
+  final out = <Lesson>[];
+  final rows = db.select('''
+    SELECT sl.allocation, sl.span, sl.room, p.starts, p.ends, p.position, p.schedule, sub.name AS subject, st.id AS stream, st.name AS sname, g.name AS grade
+    FROM slots sl
+    JOIN timetables t ON t.id = sl.timetable AND t.status = 1
+    JOIN periods p ON p.id = sl.period
+    JOIN allocations a ON a.id = sl.allocation
+    LEFT JOIN subjects sub ON sub.id = a.subject
+    LEFT JOIN streams st ON st.id = a.stream
+    LEFT JOIN grades g ON g.id = st.grade
+    WHERE sl.day = ?
+    ORDER BY p.starts''', [wd]);
+  for (final r in rows) {
+    if (!allocations.contains(hexOf(r['allocation']))) continue;
+    var ends = (r['ends'] as int?) ?? 0;
+    final span = (r['span'] as int?) ?? 1;
+    if (span > 1) {
+      final last = db.first('SELECT ends FROM periods WHERE schedule = ? AND kind = 0 AND position >= ? ORDER BY position LIMIT 1 OFFSET ?', [r['schedule'], r['position'], span - 1]);
+      if (last != null) ends = last['ends'] as int;
+    }
+    final g = (r['grade'] as String?) ?? '';
+    final stream = '${RegExp(r'\d+').firstMatch(g)?.group(0) ?? g} ${r['sname'] ?? ''}'.trim();
+    out.add(Lesson('${r['subject'] ?? 'Lesson'} · $stream', (r['starts'] as int?) ?? 0, ends, r['room'] as String?, hexOf(r['stream'])));
+  }
+  return out;
+}
+
+class NowCard extends StatelessWidget {
+  const NowCard({super.key, this.current, this.next});
+  final Lesson? current;
+  final Lesson? next;
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final mins = now.hour * 60 + now.minute;
+    final c = current;
+    final pct = c == null ? 0.0 : ((mins - c.starts) / (c.ends - c.starts)).clamp(0.0, 1.0);
+    final left = c != null ? '${c.ends - mins} min left' : next != null ? 'Starts in ${_dur(next!.starts - mins)}' : '';
+    final title = c?.title ?? next!.title;
+    final meta = c != null
+        ? '${c.room ?? ''}${c.room == null ? '' : ' · '}until ${hm(c.ends)}'
+        : '${next!.room ?? ''}${next!.room == null ? '' : ' · '}${hm(next!.starts)} to ${hm(next!.ends)}';
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: Ex.ink, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: Ex.teal, borderRadius: BorderRadius.circular(999)),
+                child: Text(c != null ? 'NOW' : 'NEXT', style: Ex.text(size: 11.5, weight: FontWeight.w800, color: Ex.ink)),
+              ),
+              const Spacer(),
+              Text(left, style: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white70)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(title, style: Ex.heading(size: 22, weight: FontWeight.w800, color: Colors.white)),
+          const SizedBox(height: 2),
+          Text(meta, style: Ex.text(size: 13.5, color: Colors.white70)),
+          if (c != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: pct, minHeight: 5, backgroundColor: Colors.white24, color: Ex.teal),
+            ),
+          ],
+          if (c != null && next != null) ...[
+            const SizedBox(height: 10),
+            Text('Next: ${next!.title} · ${hm(next!.starts)}${next!.room == null ? '' : ' · ${next!.room}'}', style: Ex.text(size: 13, color: Colors.white70)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _dur(int m) => m >= 60 ? '${m ~/ 60} h ${m % 60} min' : '$m min';
