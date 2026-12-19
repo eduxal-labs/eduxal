@@ -272,6 +272,7 @@ message PermissionsAdd {
   sint64 resource = 2;
   sint64 action = 3;
   optional sint64 guard = 4;
+  optional sint64 relation = 5;
 }
 message PermissionsRemove {
   bytes role = 1; // 12-byte id
@@ -442,23 +443,24 @@ enum RecordsAction {
 
 // ---- transfers (14) ----
 enum TransfersAction {
-  TRANSFERS_VIEW = 0; // View (later)
-  TRANSFERS_RELEASE = 1; // Release (later)
-  TRANSFERS_APPROVE = 2; // Approve (later)
-  TRANSFERS_OVERRIDE = 3; // Override fee hold (later)
-  TRANSFERS_CANCEL = 4; // Cancel (later)
-  TRANSFERS_CLAIM = 5; // Claim with code (later)
-  TRANSFERS_DOWNLOAD = 6; // Download package (later)
-}
-message TransfersView {
+  TRANSFERS_VIEW = 0; // View (read)
+  TRANSFERS_RELEASE = 1; // Release
+  TRANSFERS_APPROVE = 2; // Approve
+  TRANSFERS_OVERRIDE = 3; // Override fee hold
+  TRANSFERS_CANCEL = 4; // Cancel
+  TRANSFERS_CLAIM = 5; // Claim with code
+  TRANSFERS_DOWNLOAD = 6; // Download package (local)
 }
 message TransfersRelease {
   bytes student = 1; // 12-byte id
   bool health = 2;
   bool incidents = 3;
+  optional bytes id = 4; // 12-byte id
 }
 message TransfersApprove {
   bytes transfer = 1; // 12-byte id
+  optional bool health = 2;
+  optional bool incidents = 3;
 }
 message TransfersOverride {
   bytes transfer = 1; // 12-byte id
@@ -469,9 +471,6 @@ message TransfersCancel {
 message TransfersClaim {
   string code = 1;
   optional bytes stream = 2; // 12-byte id
-}
-message TransfersDownload {
-  bytes student = 1; // 12-byte id
 }
 
 // ---- curriculums (15) ----
@@ -649,7 +648,7 @@ message PeriodsDelete {
 enum TimetablesAction {
   TIMETABLES_LIST = 0; // List (read)
   TIMETABLES_DRAFTS = 1; // View draft (read)
-  TIMETABLES_GENERATE = 2; // Generate (later)
+  TIMETABLES_GENERATE = 2; // Generate
   TIMETABLES_EDIT = 3; // Edit draft
   TIMETABLES_PUBLISH = 4; // Publish
   TIMETABLES_ARCHIVE = 5; // Archive
@@ -660,6 +659,16 @@ message TimetablesGenerate {
   bytes id = 1; // 12-byte id
   bytes term = 2; // 12-byte id
   string name = 3;
+  message SlotsItem {
+    sint64 day = 1;
+    bytes period = 2; // 12-byte id
+    sint64 span = 3;
+    sint64 week = 4;
+    bytes allocation = 5; // 12-byte id
+    optional string room = 6;
+    optional bytes id = 7; // 12-byte id
+  }
+  repeated SlotsItem slots = 4;
 }
 message TimetablesEdit {
   bytes id = 1; // 12-byte id

@@ -1,5 +1,5 @@
 // Terms and timetable: create and edit a term, timetable drafts (new, publish; generating one
-// automatically answers that it is not available yet), one timetable (a week grid on desktop, one
+// automatically is in lib/timetable/generate_page.dart), one timetable (a week grid on desktop, one
 // day at a time on phones), classes (add, rename, bell times) and one bell schedule with its periods.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
@@ -10,6 +10,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../timetable/generate_page.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
@@ -152,20 +153,8 @@ Future<void> publishTimetable(BuildContext context, String id, String name) asyn
   done('$name published.', offline: !s.sync.online);
 }
 
-/// Making a timetable automatically runs at Eduxal and is not available yet.
-Future<void> generateTimetable(BuildContext context) => showDialog<void>(
-  context: context,
-  builder: (c) => AlertDialog(
-    title: const Text('Not available yet'),
-    content: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: const Text(
-        'Eduxal cannot make a timetable automatically yet. Start an empty draft with + and fill it, or keep the published one. Nothing was changed.',
-      ),
-    ),
-    actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
-  ),
-);
+/// Makes a draft automatically on this device (solver in lib/timetable), then reviews and saves it.
+Future<void> generateTimetable(BuildContext context) => startGenerate(context);
 
 // ---------- classes ----------
 
@@ -450,7 +439,7 @@ class _TimetablePageState extends State<TimetablePage> {
           slots: stream == null
               ? const <Map<String, Object?>>[]
               : db.select(
-                  'SELECT sl.day, sl.period, sl.room, su.name AS subject, u.name AS teacher FROM slots sl JOIN allocations a ON a.id = sl.allocation '
+                  'SELECT sl.day, sl.period, sl.span, sl.room, su.name AS subject, u.name AS teacher FROM slots sl JOIN allocations a ON a.id = sl.allocation '
                   'LEFT JOIN subjects su ON su.id = a.subject LEFT JOIN users u ON u.id = a.teacher WHERE sl.timetable = ? AND a.stream = ?',
                   [tid, bytesOf(stream)],
                 ),
@@ -463,6 +452,15 @@ class _TimetablePageState extends State<TimetablePage> {
         final draft = tt['status'] == 0;
         final canPublish = draft && s.access.anywhere('timetables', 'publish');
         final at = <String, Map<String, Object?>>{for (final sl in d.slots) '${sl['day']}:${hexOf(sl['period'])}': sl};
+        // a double lesson also fills the next period
+        for (final sl in d.slots) {
+          final i = d.periods.indexWhere((p) => sameId(p['id'], sl['period']));
+          if (((sl['span'] as int?) ?? 1) > 1 && i >= 0 && i + 1 < d.periods.length) at['${sl['day']}:${hexOf(d.periods[i + 1]['id'])}'] ??= sl;
+        }
+        String who(Map<String, Object?> sl, {bool first = false}) {
+          final t = (sl['teacher'] as String?) ?? '';
+          return [if (t.isNotEmpty) first ? t.split(' ').first : t, if (sl['room'] != null) sl['room']].join(' · ');
+        }
         final chips = Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -476,7 +474,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(sl['subject'] as String? ?? 'Lesson', style: Ex.text(size: 13, weight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text('${(sl['teacher'] as String? ?? '').split(' ').first} · ${sl['room'] ?? ''}', style: Ex.text(size: 12, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(who(sl, first: true), style: Ex.text(size: 12, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               );
         final Widget body;
@@ -540,7 +538,7 @@ class _TimetablePageState extends State<TimetablePage> {
                             title: (at['${_day + 1}:${hexOf(p['id'])}']?['subject'] as String?) ?? 'Free',
                             tint: at['${_day + 1}:${hexOf(p['id'])}'] == null ? Tint.muted : Tint.ink,
                             meta:
-                                '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}${at['${_day + 1}:${hexOf(p['id'])}'] == null ? '' : ' · ${at['${_day + 1}:${hexOf(p['id'])}']!['teacher'] ?? ''} · ${at['${_day + 1}:${hexOf(p['id'])}']!['room'] ?? ''}'}',
+                                '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}${at['${_day + 1}:${hexOf(p['id'])}'] == null ? '' : ' · ${who(at['${_day + 1}:${hexOf(p['id'])}']!)}'}',
                           )
                         : Item(icon: Icons.free_breakfast_outlined, tint: Tint.muted, title: p['name'] as String, meta: '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}'),
                 ],

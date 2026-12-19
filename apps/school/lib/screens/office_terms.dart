@@ -1,6 +1,6 @@
 // Office > Terms and timetable: the school calendar (terms, create the next one), timetables
-// (drafts to publish, the published one to view, a new empty draft; making one automatically is
-// not available yet), and on the side the classes with their bell times and the bell schedules
+// (drafts to publish, the published one to view, a new empty draft, or one made automatically on
+// this device), and on the side the classes with their bell times and the bell schedules
 // with their periods. Bell schedules, one timetable and the term dialogs are in office_a_terms.dart.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
@@ -15,6 +15,7 @@ import '../ui/summary.dart';
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_terms.dart';
+import '../timetable/generate_page.dart' show GeneratePage;
 
 const termTables = {'terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'placements', 'grades', 'changes'};
 
@@ -178,7 +179,7 @@ AreaSummary termsSummary(SchoolCtx s) {
   return AreaSummary('${cur?['name'] ?? 'No term now'} · ${plural(streams, 'class', 'classes')}', next + drafts);
 }
 
-/// START screens for this area.
+/// START screens for this area: term, bells, tt (a timetable), generate (make a draft automatically).
 void devTerms(BuildContext c, SchoolCtx s, String key) {
   switch (key) {
     case 'term':
@@ -189,5 +190,8 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
     case 'tt':
       final r = s.db.first('SELECT id FROM timetables ORDER BY status DESC LIMIT 1');
       if (r != null) devGo(c, s, TimetablePage(id: hexOf(r['id'])));
+    case 'generate':
+      final t = s.db.first('SELECT id, name FROM terms WHERE ends > ? ORDER BY starts LIMIT 1', [DateTime.now().millisecondsSinceEpoch]);
+      if (t != null) devGo(c, s, GeneratePage(term: hexOf(t['id']), termName: t['name'] as String, name: '${t['name']} (generated)'));
   }
 }

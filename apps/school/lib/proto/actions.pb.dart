@@ -2138,12 +2138,14 @@ class PermissionsAdd extends $pb.GeneratedMessage {
     $fixnum.Int64? resource,
     $fixnum.Int64? action,
     $fixnum.Int64? guard,
+    $fixnum.Int64? relation,
   }) {
     final result = PermissionsAdd._();
     if (role != null) result.role = role;
     if (resource != null) result.resource = resource;
     if (action != null) result.action = action;
     if (guard != null) result.guard = guard;
+    if (relation != null) result.relation = relation;
     return result;
   }
 
@@ -2169,6 +2171,9 @@ class PermissionsAdd extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'action', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'guard', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'relation', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
@@ -2229,6 +2234,15 @@ class PermissionsAdd extends $pb.GeneratedMessage {
   $core.bool hasGuard() => $_has(3);
   @$pb.TagNumber(4)
   void clearGuard() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get relation => $_getI64(4);
+  @$pb.TagNumber(5)
+  set relation($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRelation() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRelation() => $_clearField(5);
 }
 
 class PermissionsRemove extends $pb.GeneratedMessage {
@@ -4082,58 +4096,18 @@ class PlacementsPromote extends $pb.GeneratedMessage {
   $pb.PbList<$core.List<$core.int>> get students => $_getList(2);
 }
 
-class TransfersView extends $pb.GeneratedMessage {
-  factory TransfersView() => TransfersView._();
-
-  TransfersView._();
-
-  factory TransfersView.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TransfersView()..mergeFromBuffer(data, registry);
-  factory TransfersView.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TransfersView()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'TransfersView',
-      package:
-          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
-      createEmptyInstance: TransfersView.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  TransfersView clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  TransfersView copyWith(void Function(TransfersView) updates) =>
-      super.copyWith((message) => updates(message as TransfersView))
-          as TransfersView;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TransfersView() / TransfersView.new instead')
-  static TransfersView create() => TransfersView._();
-  static $pb.GeneratedMessage $_createMessage() => TransfersView._();
-  @$core.override
-  TransfersView createEmptyInstance() => TransfersView._();
-  @$core.pragma('dart2js:noInline')
-  static TransfersView getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TransfersView>(
-          TransfersView.$_createMessage);
-  static TransfersView? _defaultInstance;
-}
-
 class TransfersRelease extends $pb.GeneratedMessage {
   factory TransfersRelease({
     $core.List<$core.int>? student,
     $core.bool? health,
     $core.bool? incidents,
+    $core.List<$core.int>? id,
   }) {
     final result = TransfersRelease._();
     if (student != null) result.student = student;
     if (health != null) result.health = health;
     if (incidents != null) result.incidents = incidents;
+    if (id != null) result.id = id;
     return result;
   }
 
@@ -4155,6 +4129,8 @@ class TransfersRelease extends $pb.GeneratedMessage {
         1, _omitFieldNames ? '' : 'student', $pb.PbFieldType.OY)
     ..aOB(2, _omitFieldNames ? '' : 'health')
     ..aOB(3, _omitFieldNames ? '' : 'incidents')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4205,14 +4181,27 @@ class TransfersRelease extends $pb.GeneratedMessage {
   $core.bool hasIncidents() => $_has(2);
   @$pb.TagNumber(3)
   void clearIncidents() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get id => $_getN(3);
+  @$pb.TagNumber(4)
+  set id($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearId() => $_clearField(4);
 }
 
 class TransfersApprove extends $pb.GeneratedMessage {
   factory TransfersApprove({
     $core.List<$core.int>? transfer,
+    $core.bool? health,
+    $core.bool? incidents,
   }) {
     final result = TransfersApprove._();
     if (transfer != null) result.transfer = transfer;
+    if (health != null) result.health = health;
+    if (incidents != null) result.incidents = incidents;
     return result;
   }
 
@@ -4232,6 +4221,8 @@ class TransfersApprove extends $pb.GeneratedMessage {
       createEmptyInstance: TransfersApprove.$_createMessage)
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'transfer', $pb.PbFieldType.OY)
+    ..aOB(2, _omitFieldNames ? '' : 'health')
+    ..aOB(3, _omitFieldNames ? '' : 'incidents')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4264,6 +4255,24 @@ class TransfersApprove extends $pb.GeneratedMessage {
   $core.bool hasTransfer() => $_has(0);
   @$pb.TagNumber(1)
   void clearTransfer() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get health => $_getBF(1);
+  @$pb.TagNumber(2)
+  set health($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHealth() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHealth() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get incidents => $_getBF(2);
+  @$pb.TagNumber(3)
+  set incidents($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIncidents() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIncidents() => $_clearField(3);
 }
 
 class TransfersOverride extends $pb.GeneratedMessage {
@@ -4453,65 +4462,6 @@ class TransfersClaim extends $pb.GeneratedMessage {
   $core.bool hasStream() => $_has(1);
   @$pb.TagNumber(2)
   void clearStream() => $_clearField(2);
-}
-
-class TransfersDownload extends $pb.GeneratedMessage {
-  factory TransfersDownload({
-    $core.List<$core.int>? student,
-  }) {
-    final result = TransfersDownload._();
-    if (student != null) result.student = student;
-    return result;
-  }
-
-  TransfersDownload._();
-
-  factory TransfersDownload.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TransfersDownload()..mergeFromBuffer(data, registry);
-  factory TransfersDownload.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TransfersDownload()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'TransfersDownload',
-      package:
-          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
-      createEmptyInstance: TransfersDownload.$_createMessage)
-    ..a<$core.List<$core.int>>(
-        1, _omitFieldNames ? '' : 'student', $pb.PbFieldType.OY)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  TransfersDownload clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  TransfersDownload copyWith(void Function(TransfersDownload) updates) =>
-      super.copyWith((message) => updates(message as TransfersDownload))
-          as TransfersDownload;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TransfersDownload() / TransfersDownload.new instead')
-  static TransfersDownload create() => TransfersDownload._();
-  static $pb.GeneratedMessage $_createMessage() => TransfersDownload._();
-  @$core.override
-  TransfersDownload createEmptyInstance() => TransfersDownload._();
-  @$core.pragma('dart2js:noInline')
-  static TransfersDownload getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TransfersDownload>(
-          TransfersDownload.$_createMessage);
-  static TransfersDownload? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.List<$core.int> get student => $_getN(0);
-  @$pb.TagNumber(1)
-  set student($core.List<$core.int> value) => $_setBytes(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasStudent() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearStudent() => $_clearField(1);
 }
 
 class CurriculumsRanking extends $pb.GeneratedMessage {
@@ -6048,16 +5998,160 @@ class PeriodsDelete extends $pb.GeneratedMessage {
   void clearId() => $_clearField(1);
 }
 
+class TimetablesGenerate_SlotsItem extends $pb.GeneratedMessage {
+  factory TimetablesGenerate_SlotsItem({
+    $fixnum.Int64? day,
+    $core.List<$core.int>? period,
+    $fixnum.Int64? span,
+    $fixnum.Int64? week,
+    $core.List<$core.int>? allocation,
+    $core.String? room,
+    $core.List<$core.int>? id,
+  }) {
+    final result = TimetablesGenerate_SlotsItem._();
+    if (day != null) result.day = day;
+    if (period != null) result.period = period;
+    if (span != null) result.span = span;
+    if (week != null) result.week = week;
+    if (allocation != null) result.allocation = allocation;
+    if (room != null) result.room = room;
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  TimetablesGenerate_SlotsItem._();
+
+  factory TimetablesGenerate_SlotsItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TimetablesGenerate_SlotsItem()..mergeFromBuffer(data, registry);
+  factory TimetablesGenerate_SlotsItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TimetablesGenerate_SlotsItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TimetablesGenerate.SlotsItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: TimetablesGenerate_SlotsItem.$_createMessage)
+    ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'day', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'period', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'span', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'week', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'allocation', $pb.PbFieldType.OY)
+    ..aOS(6, _omitFieldNames ? '' : 'room')
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TimetablesGenerate_SlotsItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TimetablesGenerate_SlotsItem copyWith(
+          void Function(TimetablesGenerate_SlotsItem) updates) =>
+      super.copyWith(
+              (message) => updates(message as TimetablesGenerate_SlotsItem))
+          as TimetablesGenerate_SlotsItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use TimetablesGenerate_SlotsItem() / TimetablesGenerate_SlotsItem.new instead')
+  static TimetablesGenerate_SlotsItem create() =>
+      TimetablesGenerate_SlotsItem._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      TimetablesGenerate_SlotsItem._();
+  @$core.override
+  TimetablesGenerate_SlotsItem createEmptyInstance() =>
+      TimetablesGenerate_SlotsItem._();
+  @$core.pragma('dart2js:noInline')
+  static TimetablesGenerate_SlotsItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TimetablesGenerate_SlotsItem>(
+          TimetablesGenerate_SlotsItem.$_createMessage);
+  static TimetablesGenerate_SlotsItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get day => $_getI64(0);
+  @$pb.TagNumber(1)
+  set day($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDay() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDay() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get period => $_getN(1);
+  @$pb.TagNumber(2)
+  set period($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPeriod() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPeriod() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get span => $_getI64(2);
+  @$pb.TagNumber(3)
+  set span($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSpan() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSpan() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get week => $_getI64(3);
+  @$pb.TagNumber(4)
+  set week($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasWeek() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearWeek() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get allocation => $_getN(4);
+  @$pb.TagNumber(5)
+  set allocation($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAllocation() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAllocation() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get room => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set room($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRoom() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRoom() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get id => $_getN(6);
+  @$pb.TagNumber(7)
+  set id($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearId() => $_clearField(7);
+}
+
 class TimetablesGenerate extends $pb.GeneratedMessage {
   factory TimetablesGenerate({
     $core.List<$core.int>? id,
     $core.List<$core.int>? term,
     $core.String? name,
+    $core.Iterable<TimetablesGenerate_SlotsItem>? slots,
   }) {
     final result = TimetablesGenerate._();
     if (id != null) result.id = id;
     if (term != null) result.term = term;
     if (name != null) result.name = name;
+    if (slots != null) result.slots.addAll(slots);
     return result;
   }
 
@@ -6080,6 +6174,8 @@ class TimetablesGenerate extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'term', $pb.PbFieldType.OY)
     ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..pPM<TimetablesGenerate_SlotsItem>(4, _omitFieldNames ? '' : 'slots',
+        subBuilder: TimetablesGenerate_SlotsItem.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6130,6 +6226,9 @@ class TimetablesGenerate extends $pb.GeneratedMessage {
   $core.bool hasName() => $_has(2);
   @$pb.TagNumber(3)
   void clearName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<TimetablesGenerate_SlotsItem> get slots => $_getList(3);
 }
 
 class TimetablesEdit extends $pb.GeneratedMessage {

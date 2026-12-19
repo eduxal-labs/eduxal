@@ -83,6 +83,48 @@
    "description": "People who work at the school"
   }
  ],
+ "conditions": [
+  {
+   "relation": 1,
+   "anchor": 4,
+   "label": "only for students they are a guardian of"
+  },
+  {
+   "relation": 2,
+   "anchor": 2,
+   "label": "only in classes and subjects they teach"
+  },
+  {
+   "relation": 3,
+   "anchor": 2,
+   "label": "only in classes they are class teacher of"
+  },
+  {
+   "relation": 5,
+   "anchor": 5,
+   "label": "only in departments they head"
+  },
+  {
+   "relation": 6,
+   "anchor": 0,
+   "label": "only while they are a teacher here"
+  },
+  {
+   "relation": 7,
+   "anchor": 0,
+   "label": "only while they are on the staff"
+  }
+ ],
+ "guards": [
+  0,
+  4,
+  9
+ ],
+ "holders": {
+  "user": 0,
+  "department": 1,
+  "everyone": 2
+ },
  "resources": [
   {
    "n": 0,
@@ -760,6 +802,18 @@
       "name": "guard",
       "type": "int",
       "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "anchor",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "relation",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -1335,55 +1389,139 @@
   {
    "n": 14,
    "name": "transfers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "way",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "school",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "code",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "health",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "incidents",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "expires",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
    "actions": [
     {
      "n": 0,
      "key": "view",
      "label": "View",
-     "kind": "later",
-     "message": "TransfersView"
+     "kind": "read"
     },
     {
      "n": 1,
      "key": "release",
      "label": "Release",
-     "kind": "later",
+     "kind": "write",
      "message": "TransfersRelease"
     },
     {
      "n": 2,
      "key": "approve",
      "label": "Approve",
-     "kind": "later",
+     "kind": "write",
      "message": "TransfersApprove"
     },
     {
      "n": 3,
      "key": "override",
      "label": "Override fee hold",
-     "kind": "later",
+     "kind": "write",
      "message": "TransfersOverride"
     },
     {
      "n": 4,
      "key": "cancel",
      "label": "Cancel",
-     "kind": "later",
+     "kind": "write",
      "message": "TransfersCancel"
     },
     {
      "n": 5,
      "key": "claim",
      "label": "Claim with code",
-     "kind": "later",
+     "kind": "write",
      "message": "TransfersClaim"
     },
     {
      "n": 6,
      "key": "download",
      "label": "Download package",
-     "kind": "later",
-     "message": "TransfersDownload"
+     "kind": "local"
     }
    ]
   },
@@ -2292,7 +2430,7 @@
      "n": 2,
      "key": "generate",
      "label": "Generate",
-     "kind": "later",
+     "kind": "write",
      "message": "TimetablesGenerate"
     },
     {
@@ -3150,6 +3288,9 @@
     "index": [
      [
       "item"
+     ],
+     [
+      "scan"
      ]
     ],
     "columns": [
@@ -5328,7 +5469,7 @@
   "CREATE TABLE IF NOT EXISTS \"departments\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"parent\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"assignments\" (\"staff\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"head\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"staff\", \"department\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"roles\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"locked\" INTEGER NOT NULL, \"enabled\" INTEGER NOT NULL, \"parent\" BLOB, \"source\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"permissions\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"guard\" INTEGER, PRIMARY KEY (\"role\", \"resource\", \"action\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"permissions\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"guard\" INTEGER, \"anchor\" INTEGER, \"relation\" INTEGER, PRIMARY KEY (\"role\", \"resource\", \"action\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"relations\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"holder\" BLOB NOT NULL, \"grantor\" BLOB, \"expires\" INTEGER, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"role\", \"resource\", \"object\", \"kind\", \"holder\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"relations_kind_holder\" ON \"relations\" (\"kind\", \"holder\")",
   "CREATE TABLE IF NOT EXISTS \"students\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"number\" INTEGER NOT NULL, \"gender\" INTEGER NOT NULL, \"born\" INTEGER, \"photo\" INTEGER, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
@@ -5338,6 +5479,8 @@
   "CREATE TABLE IF NOT EXISTS \"placements\" (\"stream\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"joined\" INTEGER NOT NULL, \"left\" INTEGER, PRIMARY KEY (\"stream\", \"student\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"placements_student\" ON \"placements\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"records\" (\"student\" BLOB NOT NULL, \"transfer\" BLOB NOT NULL, \"school\" TEXT NOT NULL, \"joined\" INTEGER, \"left\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"transfer\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"transfers\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"way\" INTEGER NOT NULL, \"school\" TEXT, \"code\" TEXT, \"health\" INTEGER NOT NULL, \"incidents\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"user\" BLOB NOT NULL, \"expires\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"transfers_student\" ON \"transfers\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"curriculums\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"ranking\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"grades\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"subjects\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
@@ -5371,6 +5514,7 @@
   "CREATE INDEX IF NOT EXISTS \"papers_exam\" ON \"papers\" (\"exam\")",
   "CREATE TABLE IF NOT EXISTS \"results\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"scan\" BLOB, \"marker\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"released\" INTEGER, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"results_item\" ON \"results\" (\"item\")",
+  "CREATE INDEX IF NOT EXISTS \"results_scan\" ON \"results\" (\"scan\")",
   "CREATE TABLE IF NOT EXISTS \"answers\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"score\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"feedback\" TEXT, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"item\", \"question\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"answers_item\" ON \"answers\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"attempts\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"transfer\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"item\" BLOB, \"subject\" BLOB NOT NULL, \"content\" BLOB, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"date\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",

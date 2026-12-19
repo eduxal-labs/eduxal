@@ -1,0 +1,187 @@
+import 'package:eduxal_school/timetable/solver.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// P1 P2 break P3 P4 break P5 P6 lunch P7 P8 P9: nine lessons a day.
+List<TtPeriod> bells(String prefix) {
+  const plan = [(480, 520, 0), (520, 560, 0), (560, 580, 1), (580, 620, 0), (620, 660, 0), (660, 680, 1), (680, 720, 0), (720, 760, 0), (760, 820, 2), (820, 860, 0), (860, 900, 0), (900, 940, 0)];
+  return [for (var i = 0; i < plan.length; i++) TtPeriod('$prefix$i', kind: plan[i].$3, position: i, starts: plan[i].$1, ends: plan[i].$2)];
+}
+
+/// (subject, weekly, doubles, classes one teacher takes)
+const subjects = [
+  ('Maths', 6, 1, 4),
+  ('English', 6, 1, 4),
+  ('Kiswahili', 5, 0, 5),
+  ('Science', 6, 2, 4),
+  ('Social', 4, 0, 6),
+  ('CRE', 3, 0, 8),
+  ('Agriculture', 4, 1, 6),
+  ('PE', 3, 0, 8),
+  ('Arts', 3, 0, 8),
+  ('Computer', 3, 0, 8),
+];
+
+TtInput school(int streams, {int seed = 1, int budgetMs = 60000, List<TtPlacement> keep = const [], int restarts = 6, int steps = 0}) {
+  final p = bells('p');
+  return TtInput(
+    streams: [for (var s = 0; s < streams; s++) TtStream('s$s', p)],
+    allocations: [
+      for (var s = 0; s < streams; s++)
+        for (final sub in subjects)
+          TtAllocation(id: 's$s-${sub.$1}', stream: 's$s', subject: sub.$1, teacher: '${sub.$1}-${s ~/ sub.$4}', weekly: sub.$2, doubles: sub.$3, heavy: sub.$1 == 'Maths' || sub.$1 == 'Science'),
+    ],
+    keep: keep,
+    seed: seed,
+    budgetMs: budgetMs,
+    restarts: restarts,
+    steps: steps,
+  );
+}
+
+/// Checks every hard rule; returns the problems found.
+List<String> problems(TtInput input, TtResult r) {
+  final out = <String>[];
+  final alloc = {for (final a in input.allocations) a.id: a};
+  final periodsOf = {for (final s in input.streams) s.id: ([...s.periods]..sort((a, b) => a.position.compareTo(b.position)))};
+  final streamAt = <String, String>{};
+  final teacherAt = <String, List<(int, int)>>{};
+  final count = <String, int>{};
+  final doubles = <String, int>{};
+  for (final pl in r.placements) {
+    final a = alloc[pl.allocation]!;
+    if (a.stream != pl.stream) out.add('wrong class');
+    final ps = periodsOf[pl.stream]!;
+    final i = ps.indexWhere((p) => p.id == pl.period);
+    for (var k = 0; k < pl.span; k++) {
+      if (i + k >= ps.length || ps[i + k].kind != 0) {
+        out.add('${pl.allocation} on day ${pl.day} is not in lesson periods');
+        continue;
+      }
+      final p = ps[i + k];
+      final key = '${pl.stream}:${pl.day}:${p.id}';
+      if (streamAt.containsKey(key)) out.add('class clash $key');
+      streamAt[key] = pl.allocation;
+      final tk = '${a.teacher}:${pl.day}';
+      for (final (st, en) in teacherAt[tk] ?? const <(int, int)>[]) {
+        if (st < p.ends && p.starts < en) out.add('teacher clash ${a.teacher} day ${pl.day} at ${p.starts}');
+      }
+      (teacherAt[tk] ??= []).add((p.starts, p.ends));
+    }
+    count[pl.allocation] = (count[pl.allocation] ?? 0) + pl.span;
+    if (pl.span == 2) doubles[pl.allocation] = (doubles[pl.allocation] ?? 0) + 1;
+  }
+  for (final a in input.allocations) {
+    if ((count[a.id] ?? 0) > a.weekly) out.add('${a.id} has ${count[a.id]} of ${a.weekly}');
+    if ((doubles[a.id] ?? 0) > a.doubles) out.add('${a.id} has too many doubles');
+  }
+  return out;
+}
+
+void main() {
+  test('a small school: everything placed, no clashes, weekly counts and doubles kept', () {
+    final input = school(6);
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    expect(r.unplaced, isEmpty);
+    expect(r.placed, r.lessons);
+    expect(r.lessons, 6 * 43);
+    final doubles = r.placements.where((p) => p.span == 2).length;
+    expect(doubles, 6 * 5);
+    for (final a in input.allocations) {
+      final ps = r.placements.where((p) => p.allocation == a.id);
+      expect(ps.fold<int>(0, (n, p) => n + p.span), a.weekly, reason: a.id);
+      expect(ps.where((p) => p.span == 2).length, a.doubles, reason: a.id);
+    }
+  });
+
+  test('doubles are two lesson periods in a row, never across a break or lunch', () {
+    final input = school(4);
+    final r = solve(input);
+    final ps = input.streams.first.periods;
+    for (final p in r.placements.where((p) => p.span == 2)) {
+      final i = ps.indexWhere((x) => x.id == p.period);
+      expect(ps[i].kind, 0);
+      expect(ps[i + 1].kind, 0, reason: 'double at ${p.period} runs into a break');
+      expect(ps[i + 1].position, ps[i].position + 1);
+    }
+  });
+
+  test('a teacher with more lessons than periods: lessons left out with a reason, no crash', () {
+    final p = bells('p');
+    final input = TtInput(
+      streams: [for (var s = 0; s < 3; s++) TtStream('s$s', p)],
+      allocations: [for (var s = 0; s < 3; s++) TtAllocation(id: 'a$s', stream: 's$s', subject: 'Maths', teacher: 'busy', weekly: 20, doubles: 2)],
+      budgetMs: 3000,
+    );
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    expect(r.placed, 45);
+    expect(r.lessons, 60);
+    expect(r.unplaced, isNotEmpty);
+    expect(r.unplaced.every((u) => u.reason == TtReason.teacherFull), isTrue);
+    expect(r.unplaced.first.words, contains('60 lessons'));
+  });
+
+  test('a class with no bell times and a double that cannot fit are reported', () {
+    final noDouble = [const TtPeriod('a', position: 0, starts: 480, ends: 520), const TtPeriod('b', kind: 1, position: 1, starts: 520, ends: 540), const TtPeriod('c', position: 2, starts: 540, ends: 580)];
+    final input = TtInput(
+      streams: [TtStream('x', noDouble), const TtStream('empty', [])],
+      allocations: const [
+        TtAllocation(id: 'd', stream: 'x', subject: 'Maths', teacher: 't', weekly: 4, doubles: 1),
+        TtAllocation(id: 'e', stream: 'empty', subject: 'Maths', teacher: 't2', weekly: 2),
+      ],
+    );
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    expect(r.unplaced.map((u) => u.reason).toSet(), {TtReason.noDoubleRoom, TtReason.noBellTimes});
+    expect(r.placed, 2);
+  });
+
+  test('different bell schedules: a teacher is not put in overlapping periods', () {
+    final a = bells('a');
+    final b = [for (final p in bells('b')) TtPeriod(p.id, kind: p.kind, position: p.position, starts: p.starts + 10, ends: p.ends + 10)];
+    final input = TtInput(
+      streams: [TtStream('s0', a), TtStream('s1', b)],
+      allocations: const [
+        TtAllocation(id: 'x', stream: 's0', subject: 'Maths', teacher: 't', weekly: 25, doubles: 3),
+        TtAllocation(id: 'y', stream: 's1', subject: 'Maths', teacher: 't', weekly: 25, doubles: 3),
+      ],
+      budgetMs: 3000,
+    );
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    expect(r.placed, 45);
+    expect(r.unplaced.first.reason, TtReason.teacherFull);
+  });
+
+  test('kept lessons stay where they were', () {
+    final first = solve(school(3, seed: 4, steps: 2000));
+    final keep = [for (final p in first.placements.where((p) => p.stream == 's0')) p];
+    final input = school(3, seed: 9, keep: keep, steps: 2000);
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    for (final k in keep) {
+      expect(r.placements.any((p) => p.allocation == k.allocation && p.day == k.day && p.period == k.period && p.span == k.span && p.kept), isTrue);
+    }
+  });
+
+  test('the same seed gives the same timetable', () {
+    String key(TtResult r) => [for (final p in r.placements) '${p.allocation}@${p.day}/${p.period}/${p.span}'].join(',');
+    final a = solve(school(8, seed: 42, steps: 20000));
+    final b = solve(school(8, seed: 42, steps: 20000));
+    final c = solve(school(8, seed: 43, steps: 20000));
+    expect(key(a), key(b));
+    expect(a.score, b.score);
+    expect(key(a), isNot(key(c)));
+  });
+
+  test('40 classes of 43 lessons fit in about two seconds', () {
+    final input = school(40, budgetMs: 2000);
+    final r = solve(input);
+    // ignore: avoid_print
+    print('40 classes: placed ${r.placed} of ${r.lessons} in ${r.millis} ms, score ${r.score}, repeats ${r.repeats}');
+    expect(problems(input, r), isEmpty);
+    expect(r.millis, lessThan(4000));
+    expect(r.placed / r.lessons, greaterThan(0.98));
+  });
+}

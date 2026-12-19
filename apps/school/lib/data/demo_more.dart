@@ -13,6 +13,7 @@ void seedMore(Seed s, Uint8List me) {
   seedClasses(s, me);
   seedOfficeA(s, me);
   seedOfficeB(s, me);
+  seedTimetable(s, me);
   // the school's paybill (copied from System)
   s.ins('channels', {'id': newId(), 'provider': 0, 'kind': 0, 'number': '522533', 'name': 'Sunrise Academy', 'account': 'Invoice or admission number', 'primary': 1, 'status': 2});
 }
@@ -797,4 +798,35 @@ void seedOfficeB(Seed s, Uint8List me) {
     'created': ms - 12 * day,
     'updated': ms,
   });
+}
+
+/// Enough teaching for "Make a draft automatically" to give a realistic week: every class has five
+/// subjects (32 of its 40 lesson periods), two more teachers take Kiswahili and Social Studies, and
+/// Ruth Chebet (Science everywhere, Maths in 8 Red) is busy, so the solver has real work to do.
+void seedTimetable(Seed s, Uint8List me) {
+  final db = s.db;
+  final ms = s.ms;
+  // more lessons for the subjects demo.dart allocates: (weekly, doubles)
+  const plan = {'Mathematics': (7, 1), 'English': (7, 1), 'Integrated Science': (7, 2)};
+  plan.forEach((name, v) {
+    db.execute('UPDATE allocations SET weekly = ?, doubles = ? WHERE subject IN (SELECT id FROM subjects WHERE name = ?)', [v.$1, v.$2, name]);
+  });
+  Uint8List teacher(String name, String phone) {
+    final id = s.id();
+    s.ins('users', {'id': id, 'name': name, 'phone': phone});
+    s.ins('memberships', {'user': id, 'owner': 0, 'status': 1, 'created': ms - 250 * 86400000, 'updated': ms});
+    s.ins('staff', {'user': id, 'title': 'Teacher', 'status': 0, 'created': ms, 'updated': ms});
+    s.ins('teachers', {'user': id, 'created': ms});
+    return id;
+  }
+
+  final samuel = teacher('Samuel Kiptoo', '+254700000203');
+  final naomi = teacher('Naomi Wanjiru', '+254700000204');
+  for (final r in db.select('SELECT s.id, s.grade FROM streams s JOIN grades g ON g.id = s.grade WHERE g.name IN (?, ?)', ['Grade 7', 'Grade 8'])) {
+    for (final (subject, who, weekly, doubles) in [('Kiswahili', samuel, 6, 1), ('Social Studies', naomi, 5, 0)]) {
+      final sub = db.value('SELECT id FROM subjects WHERE grade = ? AND name = ?', [r['grade'], subject]);
+      if (sub == null) continue;
+      s.ins('allocations', {'id': s.id(), 'stream': r['id'], 'subject': sub, 'teacher': who, 'weekly': weekly, 'doubles': doubles, 'created': ms});
+    }
+  }
 }

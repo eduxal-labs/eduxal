@@ -1570,9 +1570,19 @@ const PermissionsAdd$json = {
     {'1': 'resource', '3': 2, '4': 1, '5': 18, '10': 'resource'},
     {'1': 'action', '3': 3, '4': 1, '5': 18, '10': 'action'},
     {'1': 'guard', '3': 4, '4': 1, '5': 18, '9': 0, '10': 'guard', '17': true},
+    {
+      '1': 'relation',
+      '3': 5,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'relation',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_guard'},
+    {'1': '_relation'},
   ],
 };
 
@@ -1580,7 +1590,8 @@ const PermissionsAdd$json = {
 final $typed_data.Uint8List permissionsAddDescriptor = $convert.base64Decode(
     'Cg5QZXJtaXNzaW9uc0FkZBISCgRyb2xlGAEgASgMUgRyb2xlEhoKCHJlc291cmNlGAIgASgSUg'
     'hyZXNvdXJjZRIWCgZhY3Rpb24YAyABKBJSBmFjdGlvbhIZCgVndWFyZBgEIAEoEkgAUgVndWFy'
-    'ZIgBAUIICgZfZ3VhcmQ=');
+    'ZIgBARIfCghyZWxhdGlvbhgFIAEoEkgBUghyZWxhdGlvbogBAUIICgZfZ3VhcmRCCwoJX3JlbG'
+    'F0aW9u');
 
 @$core.Deprecated('Use permissionsRemoveDescriptor instead')
 const PermissionsRemove$json = {
@@ -2050,15 +2061,6 @@ final $typed_data.Uint8List placementsPromoteDescriptor = $convert.base64Decode(
     'ChFQbGFjZW1lbnRzUHJvbW90ZRISCgRmcm9tGAEgASgMUgRmcm9tEhMKAnRvGAIgASgMSABSAn'
     'RviAEBEhoKCHN0dWRlbnRzGAMgAygMUghzdHVkZW50c0IFCgNfdG8=');
 
-@$core.Deprecated('Use transfersViewDescriptor instead')
-const TransfersView$json = {
-  '1': 'TransfersView',
-};
-
-/// Descriptor for `TransfersView`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List transfersViewDescriptor =
-    $convert.base64Decode('Cg1UcmFuc2ZlcnNWaWV3');
-
 @$core.Deprecated('Use transfersReleaseDescriptor instead')
 const TransfersRelease$json = {
   '1': 'TransfersRelease',
@@ -2066,25 +2068,46 @@ const TransfersRelease$json = {
     {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
     {'1': 'health', '3': 2, '4': 1, '5': 8, '10': 'health'},
     {'1': 'incidents', '3': 3, '4': 1, '5': 8, '10': 'incidents'},
+    {'1': 'id', '3': 4, '4': 1, '5': 12, '9': 0, '10': 'id', '17': true},
+  ],
+  '8': [
+    {'1': '_id'},
   ],
 };
 
 /// Descriptor for `TransfersRelease`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List transfersReleaseDescriptor = $convert.base64Decode(
     'ChBUcmFuc2ZlcnNSZWxlYXNlEhgKB3N0dWRlbnQYASABKAxSB3N0dWRlbnQSFgoGaGVhbHRoGA'
-    'IgASgIUgZoZWFsdGgSHAoJaW5jaWRlbnRzGAMgASgIUglpbmNpZGVudHM=');
+    'IgASgIUgZoZWFsdGgSHAoJaW5jaWRlbnRzGAMgASgIUglpbmNpZGVudHMSEwoCaWQYBCABKAxI'
+    'AFICaWSIAQFCBQoDX2lk');
 
 @$core.Deprecated('Use transfersApproveDescriptor instead')
 const TransfersApprove$json = {
   '1': 'TransfersApprove',
   '2': [
     {'1': 'transfer', '3': 1, '4': 1, '5': 12, '10': 'transfer'},
+    {'1': 'health', '3': 2, '4': 1, '5': 8, '9': 0, '10': 'health', '17': true},
+    {
+      '1': 'incidents',
+      '3': 3,
+      '4': 1,
+      '5': 8,
+      '9': 1,
+      '10': 'incidents',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_health'},
+    {'1': '_incidents'},
   ],
 };
 
 /// Descriptor for `TransfersApprove`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List transfersApproveDescriptor = $convert.base64Decode(
-    'ChBUcmFuc2ZlcnNBcHByb3ZlEhoKCHRyYW5zZmVyGAEgASgMUgh0cmFuc2Zlcg==');
+    'ChBUcmFuc2ZlcnNBcHByb3ZlEhoKCHRyYW5zZmVyGAEgASgMUgh0cmFuc2ZlchIbCgZoZWFsdG'
+    'gYAiABKAhIAFIGaGVhbHRoiAEBEiEKCWluY2lkZW50cxgDIAEoCEgBUglpbmNpZGVudHOIAQFC'
+    'CQoHX2hlYWx0aEIMCgpfaW5jaWRlbnRz');
 
 @$core.Deprecated('Use transfersOverrideDescriptor instead')
 const TransfersOverride$json = {
@@ -2134,18 +2157,6 @@ const TransfersClaim$json = {
 final $typed_data.Uint8List transfersClaimDescriptor = $convert.base64Decode(
     'Cg5UcmFuc2ZlcnNDbGFpbRISCgRjb2RlGAEgASgJUgRjb2RlEhsKBnN0cmVhbRgCIAEoDEgAUg'
     'ZzdHJlYW2IAQFCCQoHX3N0cmVhbQ==');
-
-@$core.Deprecated('Use transfersDownloadDescriptor instead')
-const TransfersDownload$json = {
-  '1': 'TransfersDownload',
-  '2': [
-    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
-  ],
-};
-
-/// Descriptor for `TransfersDownload`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List transfersDownloadDescriptor = $convert.base64Decode(
-    'ChFUcmFuc2ZlcnNEb3dubG9hZBIYCgdzdHVkZW50GAEgASgMUgdzdHVkZW50');
 
 @$core.Deprecated('Use curriculumsRankingDescriptor instead')
 const CurriculumsRanking$json = {
@@ -2485,13 +2496,45 @@ const TimetablesGenerate$json = {
     {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
     {'1': 'term', '3': 2, '4': 1, '5': 12, '10': 'term'},
     {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'slots',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.TimetablesGenerate.SlotsItem',
+      '10': 'slots'
+    },
+  ],
+  '3': [TimetablesGenerate_SlotsItem$json],
+};
+
+@$core.Deprecated('Use timetablesGenerateDescriptor instead')
+const TimetablesGenerate_SlotsItem$json = {
+  '1': 'SlotsItem',
+  '2': [
+    {'1': 'day', '3': 1, '4': 1, '5': 18, '10': 'day'},
+    {'1': 'period', '3': 2, '4': 1, '5': 12, '10': 'period'},
+    {'1': 'span', '3': 3, '4': 1, '5': 18, '10': 'span'},
+    {'1': 'week', '3': 4, '4': 1, '5': 18, '10': 'week'},
+    {'1': 'allocation', '3': 5, '4': 1, '5': 12, '10': 'allocation'},
+    {'1': 'room', '3': 6, '4': 1, '5': 9, '9': 0, '10': 'room', '17': true},
+    {'1': 'id', '3': 7, '4': 1, '5': 12, '9': 1, '10': 'id', '17': true},
+  ],
+  '8': [
+    {'1': '_room'},
+    {'1': '_id'},
   ],
 };
 
 /// Descriptor for `TimetablesGenerate`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List timetablesGenerateDescriptor = $convert.base64Decode(
     'ChJUaW1ldGFibGVzR2VuZXJhdGUSDgoCaWQYASABKAxSAmlkEhIKBHRlcm0YAiABKAxSBHRlcm'
-    '0SEgoEbmFtZRgDIAEoCVIEbmFtZQ==');
+    '0SEgoEbmFtZRgDIAEoCVIEbmFtZRJECgVzbG90cxgEIAMoCzIuLmVkdXhhbC5zY2hvb2wudjEu'
+    'VGltZXRhYmxlc0dlbmVyYXRlLlNsb3RzSXRlbVIFc2xvdHMauwEKCVNsb3RzSXRlbRIQCgNkYX'
+    'kYASABKBJSA2RheRIWCgZwZXJpb2QYAiABKAxSBnBlcmlvZBISCgRzcGFuGAMgASgSUgRzcGFu'
+    'EhIKBHdlZWsYBCABKBJSBHdlZWsSHgoKYWxsb2NhdGlvbhgFIAEoDFIKYWxsb2NhdGlvbhIXCg'
+    'Ryb29tGAYgASgJSABSBHJvb22IAQESEwoCaWQYByABKAxIAVICaWSIAQFCBwoFX3Jvb21CBQoD'
+    'X2lk');
 
 @$core.Deprecated('Use timetablesEditDescriptor instead')
 const TimetablesEdit$json = {
