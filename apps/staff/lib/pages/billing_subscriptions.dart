@@ -118,9 +118,11 @@ class _SubscriptionsSectionState extends State<SubscriptionsSection> {
           body: can('subscriptions', 'subscribe') && q.isEmpty ? 'Put a school on a plan with the Subscribe a school button.' : null,
         )
       else ...[
+        const Divider(),
         for (final s in shown)
           BillRow(
             name: s.str('school_name'),
+            school: s.s('school'),
             sub:
                 '${s.str('plan_name')} · ${s.i('unit') == 0 ? '${n(s.i('seats'))} seats' : 'whole school'}${s.i('discount') != 0 ? ' · ${s.i('discount')}% off' : ''}',
             amount: Text.rich(

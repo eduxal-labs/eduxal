@@ -24,35 +24,33 @@ class Crumbs extends StatelessWidget {
         children: [
           if (!isWide(context) && parent != null)
             IconButton(tooltip: 'Back to ${items[items.length - 2].$1}', onPressed: () => context.go(parent), icon: const Icon(Icons.arrow_back, size: 20)),
+          // As the web: left aligned, wrapping; parents are links, the current page is muted.
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              reverse: true, // the current page stays in view
-              child: Row(
-                children: [
-                  for (final (i, c) in items.indexed) ...[
-                    if (i > 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text('/', style: Ex.text(size: 13.5, color: Ex.faint)),
-                      ),
-                    if (c.$2 == null)
-                      Text(c.$1, style: Ex.text(size: 13.5, weight: FontWeight.w600))
-                    else
-                      InkWell(
-                        onTap: () => context.go(c.$2!),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                          child: Text(
-                            c.$1,
-                            style: Ex.text(size: 13.5, color: Ex.tealInk, weight: FontWeight.w500),
-                          ),
+            child: Wrap(
+              spacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final (i, c) in items.indexed) ...[
+                  if (i > 0) Text('/', style: Ex.text(size: 13.5, color: Ex.faint)),
+                  if (c.$2 == null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                      child: Text(c.$1, style: Ex.text(size: 13.5, color: Ex.muted)),
+                    )
+                  else
+                    InkWell(
+                      onTap: () => context.go(c.$2!),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        child: Text(
+                          c.$1,
+                          style: Ex.text(size: 13.5, color: Ex.tealInk, weight: FontWeight.w600),
                         ),
                       ),
-                  ],
+                    ),
                 ],
-              ),
+              ],
             ),
           ),
         ],

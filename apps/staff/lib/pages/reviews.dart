@@ -152,35 +152,61 @@ class _ReviewQueueState extends State<ReviewQueue> {
     final wide = isWide(context);
     final open = widget.id != null && widget.kind != null;
     if (!wide && open) return _pane();
-    final list = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // As the web: a kind switch and Refresh above one bordered box holding the queue and the pane.
+    final filters = Row(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: FilterTabs<String>(
-                value: _kind,
-                options: const [('', 'All', null), ('lessons', 'Lessons', null), ('questions', 'Questions', null)],
-                onChanged: (v) => setState(() => _kind = v),
-              ),
-            ),
-            Tip(icon: Icons.refresh, label: 'Refresh', onPressed: _load),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Expanded(child: _list()),
+        _SegSwitch(value: _kind, options: const [('', 'All'), ('lessons', 'Lessons'), ('questions', 'Questions')], onChanged: (v) => setState(() => _kind = v)),
+        const Spacer(),
+        Tip(icon: Icons.refresh, label: 'Refresh', onPressed: _load),
       ],
     );
-    if (!wide) return Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: list);
+    if (!wide) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            filters,
+            const SizedBox(height: 12),
+            const Divider(),
+            Expanded(child: _list()),
+          ],
+        ),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 0, 0, 0),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(32, 0, 32, 24),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(width: 400, child: list),
-          const SizedBox(width: 16),
-          const VerticalDivider(width: 1),
-          Expanded(child: _pane()),
+          filters,
+          const SizedBox(height: 18),
+          Expanded(
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Ex.paper,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Ex.line),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: 420,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    decoration: const BoxDecoration(
+                      border: Border(right: BorderSide(color: Ex.line)),
+                    ),
+                    child: _list(),
+                  ),
+                  Expanded(
+                    child: ColoredBox(color: Ex.white, child: _pane()),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -192,10 +218,13 @@ class _ReviewQueueState extends State<ReviewQueue> {
     if (items == null) return const Skeleton(rows: 5, height: 76);
     final shown = _shown;
     if (shown.isEmpty) {
-      return const EmptyState(
-        icon: Icons.rate_review_outlined,
-        title: 'Nothing waiting for you',
-        body: 'Lessons and questions submitted on the curriculums you review show here. Your own work goes to other reviewers.',
+      // At the top of the list, as on the web (a scroll view lets EmptyState take only its own height).
+      return const SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.rate_review_outlined,
+          title: 'Nothing waiting for you',
+          body: 'Lessons and questions submitted on the curriculums you review show here. Your own work goes to other reviewers.',
+        ),
       );
     }
     return RefreshIndicator(
@@ -254,4 +283,48 @@ class _ReviewQueueState extends State<ReviewQueue> {
     }
     return ReviewPane(key: ValueKey('${x.str('kind')}:${x.str('id')}:${x.str('version')}'), item: x, onBack: _back, onDone: () => _done(x));
   }
+}
+
+/// The web's .seg-switch: a grey pill with the chosen option as a white pill.
+class _SegSwitch extends StatelessWidget {
+  const _SegSwitch({required this.value, required this.options, required this.onChanged});
+  final String value;
+  final List<(String, String)> options;
+  final ValueChanged<String> onChanged;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(999)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2,
+      children: [
+        for (final (v, l) in options)
+          Semantics(
+            selected: v == value,
+            button: true,
+            child: GestureDetector(
+              onTap: () => onChanged(v),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: v == value ? Ex.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: v == value ? [BoxShadow(color: Ex.ink.withValues(alpha: 0.14), blurRadius: 3, offset: const Offset(0, 1))] : null,
+                  ),
+                  child: Text(
+                    l,
+                    style: Ex.text(size: 13.5, weight: FontWeight.w600, color: v == value ? Ex.ink : Ex.muted),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
