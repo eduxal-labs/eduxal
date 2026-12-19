@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:eduxal_core/eduxal_core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -16,6 +17,7 @@ import '../labels.dart';
 import '../names.dart';
 import '../session.dart';
 import 'hiring_trial.dart';
+import 'blocks.dart';
 import 'staff_shared.dart';
 
 class ApplicationPanel extends StatefulWidget {
@@ -155,11 +157,11 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
     final canOffer = (stage == 1 || stage == 2) && session.can('offers', 'make', chain) && (offer == null || offer.i('status') >= 3);
     // The next step of the pipeline, as the labelled button.
     final (String, IconData, VoidCallback)? main = stage == 0 && session.can('applications', 'shortlist', chain)
-        ? ('Shortlist', Icons.check, () => _act(() => api.shortlist(a.str('id')), '${a.str('user_name')} shortlisted'))
+        ? ('Shortlist', LucideIcons.check, () => _act(() => api.shortlist(a.str('id')), '${a.str('user_name')} shortlisted'))
         : stage == 1 && canSchedule
-        ? ('Schedule interview', Icons.event_outlined, () => _interview(a))
+        ? ('Schedule interview', LucideIcons.calendar, () => _interview(a))
         : stage == 2 && canOffer
-        ? ('Make offer', Icons.send_outlined, () => _offer(a, o))
+        ? ('Make offer', LucideIcons.send, () => _offer(a, o))
         : null;
     final interviews = a.list('interviews');
     final trials = a.list('trials');
@@ -173,10 +175,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
               children: [
                 InkWell(
                   onTap: () => launchUrl(Uri(scheme: 'tel', path: a.str('phone'))),
-                  child: Text(
-                    a.str('phone'),
-                    style: Ex.text(size: 13, color: Ex.tealInk, weight: FontWeight.w600),
-                  ),
+                  child: Text(a.str('phone'), style: Ex.mutedSmall),
                 ),
                 Text(' · applied ${date(a.n('created'))}'),
               ],
@@ -187,61 +186,101 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
             if (a.s('license') != null) ToneChip('Licence ${a.str('license')}${a.s('issuer') != null ? ' · ${a.str('issuer')}' : ''}'),
           ],
         ),
-        Toolbar(
-          children: [
-            Tip(
-              icon: Icons.description_outlined,
-              label: 'View CV',
-              onPressed: () => showSheet<void>(context, (c) => CvView(app: a), maxWidth: 760),
-            ),
-            if (canSchedule && main?.$1 != 'Schedule interview')
-              Tip(icon: Icons.event_outlined, label: 'Schedule an interview', onPressed: _busy ? null : () => _interview(a)),
-            if (canTrial) Tip(icon: Icons.track_changes, label: 'Set a marking trial', onPressed: _busy ? null : () => _trial(a, o)),
-            if (canOffer && main?.$1 != 'Make offer') Tip(icon: Icons.send_outlined, label: 'Make an offer', onPressed: _busy ? null : () => _offer(a, o)),
-            if (canReject) DangerButton(icon: Icons.block, label: 'Reject', onPressed: _busy ? null : () => _reject(a, o)),
-            if (main != null) FilledButton.icon(onPressed: _busy ? null : main.$3, icon: Icon(main.$2, size: 18), label: Text(main.$1)),
-          ],
-        ),
-        if (stage == 3) Hint('Waiting for ${a.str('user_name')} to accept or decline the offer in the app.', icon: Icons.schedule),
-        if (stage == 4)
-          Row(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
             children: [
-              Expanded(child: Hint('Hired: ${a.str('user_name')} is staff in ${o.str('department_name')}.', icon: Icons.check_circle_outline)),
-              if (session.canAny('staff', 'view'))
-                TextButton(
-                  onPressed: () {
-                    widget.onLeave();
-                    context.go('/staff/${a.str('user')}');
-                  },
-                  child: const Text('Open their staff record'),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Tip(
+                      icon: LucideIcons.file,
+                      label: 'View CV',
+                      onPressed: () => showSheet<void>(context, (c) => CvView(app: a), maxWidth: 760),
+                    ),
+                    if (canSchedule && main?.$1 != 'Schedule interview')
+                      Tip(icon: LucideIcons.calendar, label: 'Schedule an interview', onPressed: _busy ? null : () => _interview(a)),
+                    if (canTrial) Tip(icon: LucideIcons.target, label: 'Set a marking trial', onPressed: _busy ? null : () => _trial(a, o)),
+                    if (canOffer && main?.$1 != 'Make offer') Tip(icon: LucideIcons.send, label: 'Make an offer', onPressed: _busy ? null : () => _offer(a, o)),
+                    if (canReject) Tip(icon: LucideIcons.ban, label: 'Reject', danger: true, onPressed: _busy ? null : () => _reject(a, o)),
+                  ],
                 ),
+              ),
+              if (main != null) FilledButton.icon(onPressed: _busy ? null : main.$3, icon: Icon(main.$2, size: 16), label: Text(main.$1)),
             ],
           ),
+        ),
+        if (stage == 3) Hint('Waiting for ${a.str('user_name')} to accept or decline the offer in the app.', icon: LucideIcons.clock),
+        if (stage == 4)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(LucideIcons.check, size: 14, color: Ex.muted),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      style: Ex.mutedSmall,
+                      children: [
+                        TextSpan(text: 'Hired: ${a.str('user_name')} is staff in ${o.str('department_name')}.'),
+                        if (session.canAny('staff', 'view')) ...[
+                          const TextSpan(text: ' '),
+                          TextSpan(
+                            text: 'Open their staff record',
+                            style: const TextStyle(color: Ex.tealInk, decoration: TextDecoration.underline, decorationColor: Ex.tealInk),
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () {
+                                widget.onLeave();
+                                context.go('/staff/${a.str('user')}');
+                              },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (offer != null)
-          DetailBlock(
+          DrawerBlock(
             title: 'Offer',
             children: [
-              LineTile(
-                leading: RowIcon(Icons.payments_outlined, tone: offer.i('status') == 2 ? Tone.ok : (offer.i('status') == 1 ? Tone.wait : Tone.off), size: 32),
-                title: Text(offer.str('title')),
-                subtitle: Text(
-                  '${money(offer.i('pay'), offer.str('currency'))} per ${payUnit[offer.i('unit')] ?? 'unit'} · starts ${date(offer.n('starts'))}\n'
-                  '${offer.s('staff_name') != null ? 'By ${offer.str('staff_name')} · ' : ''}${offer.i('status') == 1 ? 'sent' : 'updated'} ${ago(offer.n('updated'))}',
-                ),
+              LineItem(
+                last: true,
+                leading: RowIcon(LucideIcons.banknote, tone: offer.i('status') == 2 ? Tone.ok : (offer.i('status') == 1 ? Tone.wait : Tone.off), size: 36),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     StatusChip(label(offerStatus, offer.n('status'))),
                     if (offer.i('status') == 1 && session.can('offers', 'withdraw', chain)) ...[
-                      const SizedBox(width: 6),
-                      Tip(icon: Icons.undo, label: 'Withdraw offer', size: 18, onPressed: _busy ? null : () => _withdrawOffer(a)),
+                      const SizedBox(width: 10),
+                      Tip(icon: LucideIcons.undo2, label: 'Withdraw offer', size: 16, onPressed: _busy ? null : () => _withdrawOffer(a)),
                     ],
                   ],
                 ),
+                children: [
+                  Text(offer.str('title'), style: Ex.text(size: 15, weight: FontWeight.w600)),
+                  Text(
+                    '${money(offer.i('pay'), offer.str('currency'))} per ${payUnit[offer.i('unit')] ?? 'unit'} · starts ${date(offer.n('starts'))}',
+                    style: Ex.mutedSmall,
+                  ),
+                  Text(
+                    '${offer.s('staff_name') != null ? 'By ${offer.str('staff_name')} · ' : ''}${offer.i('status') == 1 ? 'sent' : 'updated'} ${ago(offer.n('updated'))}',
+                    style: Ex.mutedSmall,
+                  ),
+                ],
               ),
             ],
           ),
-        DetailBlock(
+        DrawerBlock(
           title: 'Interviews',
           count: interviews.isEmpty ? null : interviews.length,
           empty: canSchedule ? 'None yet. Schedule one with the calendar button.' : 'None.',
@@ -268,11 +307,14 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
               ),
           ],
         ),
-        DetailBlock(
+        DrawerBlock(
           title: 'Marking trials',
           count: trials.isEmpty ? null : trials.length,
+          sub: Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('A real question with errors planted in it; the candidate marks it and lists what is wrong.', style: Ex.mutedSmall),
+          ),
           children: [
-            const Hint('A real question with errors planted in it; the candidate marks it and lists what is wrong.'),
             if (trials.isEmpty) Text(canTrial ? 'None yet. Set one with the target button.' : 'None.', style: Ex.mutedSmall),
             for (final (k, t) in trials.indexed) TrialCard(t: t, n: k + 1, chain: chain, onChanged: _changed),
           ],
@@ -421,13 +463,34 @@ class InterviewCard extends StatelessWidget {
     final soon = status == 0 && i.i('starts') + i.i('minutes') * 60000 > now;
     final submitted = panel.where((p) => p.i('submitted') > 0).length;
     final open = status == 0 && !done;
-    return Opacity(
-      opacity: status == 3 ? 0.6 : 1,
-      child: Container(
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Ex.line2)),
+    final actions = [
+      if (open)
+        Tip(
+          icon: LucideIcons.link,
+          label: 'Join the meeting',
+          size: 16,
+          onPressed: () => launchUrl(Uri.parse(i.str('link')), mode: LaunchMode.externalApplication),
         ),
-        padding: const EdgeInsets.only(bottom: 10),
+      if (open && session.can('interviews', 'reschedule', chain)) ...[
+        Tip(icon: LucideIcons.pencil, label: 'Reschedule or change panel', size: 16, onPressed: busy ? null : onEdit),
+        if (!soon || i.i('starts') < now) ...[
+          Tip(icon: LucideIcons.check, label: 'Mark held', size: 16, onPressed: busy ? null : () => onStatus(1, 'Marked held')),
+          Tip(icon: LucideIcons.eyeOff, label: 'Mark no-show', size: 16, onPressed: busy ? null : () => onStatus(2, 'Marked no-show')),
+        ],
+      ],
+      if (open && session.can('interviews', 'cancel', chain))
+        Tip(icon: LucideIcons.x, label: 'Cancel interview', danger: true, size: 16, onPressed: busy ? null : onCancel),
+    ];
+    return Opacity(
+      opacity: status == 3 ? 0.7 : 1,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        decoration: BoxDecoration(
+          color: Ex.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Ex.line2),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -435,71 +498,55 @@ class InterviewCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
                 children: [
-                  RowIcon(Icons.event_outlined, tone: status == 0 ? Tone.info : (status == 1 ? Tone.ok : (status == 2 ? Tone.bad : Tone.off)), size: 32),
-                  const SizedBox(width: 12),
+                  RowIcon(LucideIcons.calendar, tone: status == 0 ? Tone.info : (status == 1 ? Tone.ok : (status == 2 ? Tone.bad : Tone.off)), size: 36),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(interviewKind[i.i('kind')] ?? 'Interview', style: Ex.text(size: 14.5, weight: FontWeight.w600)),
+                        Text(interviewKind[i.i('kind')] ?? 'Interview', style: Ex.text(size: 15, weight: FontWeight.w600)),
                         Text('${dateTime(i.n('starts'))} · ${n(i.i('minutes'))} min${status == 0 ? ' · ${ago(i.n('starts'))}' : ''}', style: Ex.mutedSmall),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 10),
                   StatusChip(label(interviewStatus, status)),
+                  if (actions.isNotEmpty && isWide(context)) ...[const SizedBox(width: 10), Wrap(spacing: 6, runSpacing: 6, children: actions)],
                 ],
               ),
             ),
-            if (open)
+            if (actions.isNotEmpty && !isWide(context))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    Tip(
-                      icon: Icons.link,
-                      label: 'Join the meeting',
-                      size: 18,
-                      onPressed: () => launchUrl(Uri.parse(i.str('link')), mode: LaunchMode.externalApplication),
-                    ),
-                    if (session.can('interviews', 'reschedule', chain)) ...[
-                      Tip(icon: Icons.edit_calendar_outlined, label: 'Reschedule or change panel', size: 18, onPressed: busy ? null : onEdit),
-                      if (!soon || i.i('starts') < now) ...[
-                        Tip(icon: Icons.check, label: 'Mark held', size: 18, onPressed: busy ? null : () => onStatus(1, 'Marked held')),
-                        Tip(icon: Icons.person_off_outlined, label: 'Mark no-show', size: 18, onPressed: busy ? null : () => onStatus(2, 'Marked no-show')),
-                      ],
-                    ],
-                    if (session.can('interviews', 'cancel', chain))
-                      Tip(icon: Icons.close, label: 'Cancel interview', danger: true, size: 18, onPressed: busy ? null : onCancel),
-                  ],
-                ),
+                child: Wrap(spacing: 6, runSpacing: 6, children: actions),
               ),
             Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              decoration: BoxDecoration(color: Ex.paper2, borderRadius: BorderRadius.circular(12)),
+              padding: const EdgeInsets.only(top: 10),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Ex.line2)),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     'Panel · ${n(submitted)} of ${n(panel.length)} scorecards in',
-                    style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.muted),
+                    style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted),
                   ),
                   for (final p in panel) _PanelMember(p: p, me: p.str('staff') == me),
                   if (mine != null && !done && session.can('interviews', 'score', chain) && status != 3)
                     Padding(
-                      padding: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.only(top: 4),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: mine.i('submitted') > 0
                             ? OutlinedButton.icon(
                                 onPressed: () => onScore(mine),
-                                icon: const Icon(Icons.star_outline, size: 18),
+                                icon: const Icon(LucideIcons.star, size: 16),
                                 label: const Text('Edit my scorecard'),
                               )
                             : FilledButton.icon(
                                 onPressed: () => onScore(mine),
-                                icon: const Icon(Icons.star_outline, size: 18),
+                                icon: const Icon(LucideIcons.star, size: 16),
                                 label: const Text('Fill my scorecard'),
                               ),
                       ),

@@ -16,6 +16,7 @@ import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'hiring_app.dart';
+import 'blocks.dart';
 import 'staff_shared.dart';
 
 /// The stages shown as the pipeline; rejected (5) and withdrawn (6) are listed apart.
@@ -167,10 +168,10 @@ class _OpeningsState extends State<_Openings> {
       controller: _search,
       onChanged: _onSearch,
       textInputAction: TextInputAction.search,
-      decoration: searchDecoration('Search openings by title or subject'),
+      decoration: searchDecoration('Title or subject'),
     );
     final deptSelect = departments.length > 1 || dept != null
-        ? SelectBox<String>(
+        ? PlainSelect<String>(
             label: 'Department',
             value: dept ?? '',
             options: [('', 'Every department'), ...departments],
@@ -183,19 +184,24 @@ class _OpeningsState extends State<_Openings> {
         options: [('', 'All', null), ('1', 'Open', count(1)), ('0', 'Draft', count(0)), ('2', 'Paused', null), ('3', 'Closed', null)],
         onChanged: (v) => _set('status', v.isEmpty ? null : v),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 18),
       if (wide)
         Row(
           children: [
-            SizedBox(width: 340, child: search),
-            if (deptSelect != null) ...[const SizedBox(width: 10), SizedBox(width: 280, child: deptSelect)],
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: search),
+              ),
+            ),
+            if (deptSelect != null) ...[const SizedBox(width: 10), deptSelect],
           ],
         )
       else ...[
         search,
         if (deptSelect != null) ...[const SizedBox(height: 10), deptSelect],
       ],
-      const SizedBox(height: 8),
+      const SizedBox(height: 18),
       FetchedView<List<Json>>(
         fetched: _items,
         rows: 5,
@@ -205,9 +211,7 @@ class _OpeningsState extends State<_Openings> {
             return EmptyState(
               icon: Icons.person_search_outlined,
               title: filtered ? 'No openings match' : 'No openings yet',
-              body: filtered
-                  ? 'Try other filters.'
-                  : (creatable.isNotEmpty ? 'Draft one with the New opening button, then publish it to the careers page.' : null),
+              body: filtered ? 'Try other filters.' : (creatable.isNotEmpty ? 'Draft one with the + button, then publish it to the careers page.' : null),
             );
           }
           return Column(children: [for (final o in shown) _row(o, wide)]);
@@ -227,7 +231,7 @@ class _OpeningsState extends State<_Openings> {
     final nums = '${plural(o.i('applicants'), 'applicant')} · ${n(o.i('hired'))}/${n(o.i('seats'))} hired';
     return LineTile(
       onTap: () => context.go('/hiring/${o.str('id')}'),
-      leading: RowIcon(Icons.person_search_outlined, tone: st == 1 ? Tone.ok : (st == 2 ? Tone.wait : Tone.info)),
+      leading: RowIcon(LucideIcons.userPlus, tone: st == 1 ? Tone.ok : (st == 2 ? Tone.wait : Tone.info)),
       title: Text(o.str('title')),
       subtitle: Text(wide ? sub : '$sub\n$nums'),
       trailing: Row(
@@ -553,17 +557,32 @@ class _OpeningPageState extends State<OpeningPage> {
     if (r != null) _opening.set({...o, ...r});
   }
 
+  Widget get _back => Align(
+    alignment: Alignment.centerLeft,
+    child: InkWell(
+      onTap: () => context.go('/hiring'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(LucideIcons.chevronLeft, size: 16, color: Ex.muted),
+          const SizedBox(width: 4),
+          Text(
+            'Openings',
+            style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
+          ),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     child: PageBody(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(onPressed: () => context.go('/hiring'), icon: const Icon(Icons.chevron_left, size: 18), label: const Text('Openings')),
-          ),
-          const SizedBox(height: 6),
+          _back,
+          const SizedBox(height: 10),
           FetchedView<Json>(
             fetched: _opening,
             rows: 4,
@@ -580,60 +599,80 @@ class _OpeningPageState extends State<OpeningPage> {
     final st = o.i('status');
     final wide = isWide(context);
     final closes = o.n('closes');
+    final actions = [
+      if (st < 3 && session.can('openings', 'edit', chain)) Tip(icon: LucideIcons.pencil, label: 'Edit opening', onPressed: _busy ? null : () => _edit(o)),
+      if (st == 1 && session.can('openings', 'publish', chain))
+        Tip(icon: LucideIcons.pause, label: 'Pause: stop taking applications for now', onPressed: _busy ? null : () => _move(o, 'pause', 'Opening paused')),
+      if (st < 3 && session.can('openings', 'close', chain))
+        Tip(icon: LucideIcons.archive, label: 'Close opening', danger: true, onPressed: _busy ? null : () => _close(o)),
+      if ((st == 0 || st == 2) && session.can('openings', 'publish', chain))
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _move(o, 'publish', st == 0 ? 'Published to the careers page' : 'Taking applications again'),
+          icon: const Icon(LucideIcons.send, size: 16),
+          label: Text(st == 0 ? 'Publish' : 'Resume'),
+        ),
+    ];
+    final head = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          o.str('title'),
+          style: Ex.heading(size: wide ? 30 : 26, weight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              '${[o.str('department_name'), if (subjectLine(o).isNotEmpty) subjectLine(o)].join(' · ')} · ',
+              style: Ex.text(size: 15, color: Ex.muted, height: 1.5),
+            ),
+            StatusChip(label(openingStatus, st)),
+          ],
+        ),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PageHead(
-          title: o.str('title'),
-          sub: [o.str('department_name'), if (subjectLine(o).isNotEmpty) subjectLine(o)].join(' · '),
-          actions: [
-            if (st < 3 && session.can('openings', 'edit', chain))
-              Tip(icon: Icons.edit_outlined, label: 'Edit opening', onPressed: _busy ? null : () => _edit(o)),
-            if (st == 1 && session.can('openings', 'publish', chain))
-              Tip(
-                icon: Icons.pause_outlined,
-                label: 'Pause: stop taking applications for now',
-                onPressed: _busy ? null : () => _move(o, 'pause', 'Opening paused'),
-              ),
-            if (st < 3 && session.can('openings', 'close', chain))
-              Tip(icon: Icons.archive_outlined, label: 'Close opening', danger: true, onPressed: _busy ? null : () => _close(o)),
-            if ((st == 0 || st == 2) && session.can('openings', 'publish', chain))
-              FilledButton.icon(
-                onPressed: _busy ? null : () => _move(o, 'publish', st == 0 ? 'Published to the careers page' : 'Taking applications again'),
-                icon: const Icon(Icons.send_outlined, size: 18),
-                label: Text(st == 0 ? 'Publish' : 'Resume'),
-              ),
-          ],
-        ),
-        Align(alignment: Alignment.centerLeft, child: StatusChip(label(openingStatus, st))),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 24,
-          children: [
-            for (final f in [
-              Fact.text('Seats', '${n(o.i('hired'))} of ${n(o.i('seats'))} filled'),
-              Fact.text('In the running', n(o.i('applicants'))),
-              Fact.text('Closes', closes != null && closes > 0 ? date(closes) : 'When filled'),
-              Fact.text('Recruiter', o.s('staff_name') ?? '—'),
-            ])
-              SizedBox(width: wide ? 300 : double.infinity, child: f),
-          ],
-        ),
-        Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 12),
-            expandedAlignment: Alignment.topLeft,
-            title: Text('Description', style: Ex.text(size: 14.5, weight: FontWeight.w600)),
-            children: [SelectableText(o.str('description'), style: Ex.text(size: 14.5, height: 1.5))],
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: head),
+              if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
+            ],
+          )
+        else ...[
+          head,
+          if (actions.isNotEmpty) ...[const SizedBox(height: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
+        ],
+        const SizedBox(height: 14),
+        FactGrid(wide: true, [
+          ('Seats', Text('${n(o.i('hired'))} of ${n(o.i('seats'))} filled')),
+          ('In the running', Text(n(o.i('applicants')))),
+          ('Closes', Text(closes != null && closes > 0 ? date(closes) : 'When filled')),
+          ('Recruiter', Text(o.s('staff_name') ?? '—')),
+        ]),
+        const SizedBox(height: 18),
+        _Details(
+          title: 'Description',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
+              child: SelectableText(o.str('description'), style: Ex.text(size: 14.5, color: Ex.ink2, height: 1.5)),
+            ),
           ),
         ),
-        if (st == 0) const Hint('A draft. Publish it to show it on the careers page and take applications.', icon: Icons.info_outline),
-        const SizedBox(height: 8),
+        if (st == 0) ...[
+          const SizedBox(height: 10),
+          const Hint('A draft. Publish it to show it on the careers page and take applications.', icon: LucideIcons.info),
+        ],
+        const SizedBox(height: 18),
         if (!session.canAny('applications', 'list'))
           EmptyState(
-            icon: Icons.groups_outlined,
+            icon: LucideIcons.users,
             title: 'You cannot see applications',
             body: 'Ask for the applications list permission on ${o.str('department_name')}.',
           )
@@ -659,33 +698,88 @@ class _OpeningPageState extends State<OpeningPage> {
             options: [for (final s in pipeline) (s, stageStatus[s]!.$1, n(_stageCount(o, s)))],
             onChanged: (s) => setState(() => _stageTab = s),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 18),
           if (byStage(_stageTab!).isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text('Nobody at this stage.', style: Ex.mutedSmall),
+              child: Text('Nobody at this stage.', style: Ex.text(size: 15, color: Ex.muted)),
             )
           else
-            for (final a in byStage(_stageTab!)) AppTile(a: a, current: widget.app == a.str('id'), onOpen: () => _openApp(a.str('id'))),
+            for (final a in byStage(_stageTab!))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppTile(a: a, current: widget.app == a.str('id'), onOpen: () => _openApp(a.str('id'))),
+              ),
         ],
-        if (_stageCount(o, 5) + _stageCount(o, 6) > 0)
-          Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: Text('Rejected ${n(_stageCount(o, 5))} · Withdrawn ${n(_stageCount(o, 6))}', style: Ex.text(size: 14.5, weight: FontWeight.w600)),
-              children: [for (final a in out) AppTile(a: a, current: widget.app == a.str('id'), showStage: true, onOpen: () => _openApp(a.str('id')))],
+        if (_stageCount(o, 5) + _stageCount(o, 6) > 0) ...[
+          const SizedBox(height: 22),
+          _Details(
+            title: 'Rejected ${n(_stageCount(o, 5))} · Withdrawn ${n(_stageCount(o, 6))}',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final a in out)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: AppTile(a: a, current: widget.app == a.str('id'), showStage: true, onOpen: () => _openApp(a.str('id'))),
+                  ),
+              ],
             ),
           ),
-        if (apps.isEmpty)
+        ],
+        if (apps.isEmpty) ...[
+          const SizedBox(height: 18),
           EmptyState(
-            icon: Icons.groups_outlined,
+            icon: LucideIcons.users,
             title: 'No applications yet',
             body: o.i('status') == 1 ? 'People apply from the careers page and the Eduxal app.' : 'Publish the opening to take applications.',
           ),
+        ],
       ],
     );
   }
+}
+
+/// The web's `details` element: a hairline, then a summary line with a disclosure triangle; the body shows when open.
+class _Details extends StatefulWidget {
+  const _Details({required this.title, required this.child});
+  final String title;
+  final Widget child;
+  @override
+  State<_Details> createState() => _DetailsState();
+}
+
+class _DetailsState extends State<_Details> {
+  bool _open = false;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.only(top: 8),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: Ex.line2)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 14,
+                  child: Text(_open ? '▼' : '▶', style: Ex.text(size: 9, color: Ex.ink)),
+                ),
+                const SizedBox(width: 4),
+                Text(widget.title, style: Ex.text(size: 14, weight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+        if (_open) widget.child,
+      ],
+    ),
+  );
 }
 
 /// The pipeline as columns, one per stage (desktop).
@@ -698,73 +792,120 @@ class _Board extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      const minCol = 180.0;
-      final fits = box.maxWidth >= minCol * columns.length;
+      const minCol = 190.0;
+      const gap = 12.0;
+      final fits = box.maxWidth >= minCol * columns.length + gap * (columns.length - 1);
       Widget column((String, int, List<Json>) c) => Container(
-        margin: const EdgeInsets.only(right: 10),
-        decoration: BoxDecoration(color: Ex.paper2, borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+        constraints: const BoxConstraints(minHeight: 180),
+        decoration: BoxDecoration(
+          color: Ex.paper2,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Ex.line2),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(c.$1, style: Ex.text(size: 13.5, weight: FontWeight.w700)),
                   ),
-                  Text(n(c.$2), style: Ex.mutedSmall),
+                  Text(
+                    n(c.$2),
+                    style: Ex.text(size: 13.5, weight: FontWeight.w700, color: Ex.muted),
+                  ),
                 ],
               ),
             ),
-            if (c.$3.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Center(child: Text('—', style: Ex.mutedSmall)),
-              )
-            else
-              for (final a in c.$3) AppTile(a: a, current: current == a.str('id'), compact: true, onOpen: () => onOpen(a.str('id'))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+              child: c.$3.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      child: Center(
+                        child: Text('—', style: Ex.text(size: 15, color: Ex.faint)),
+                      ),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, a) in c.$3.indexed) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          AppTile(a: a, current: current == a.str('id'), onOpen: () => onOpen(a.str('id'))),
+                        ],
+                      ],
+                    ),
+            ),
           ],
         ),
       );
-      if (fits) {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (final c in columns) Expanded(child: column(c))],
-        );
-      }
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (final c in columns) SizedBox(width: 210, child: column(c))],
-        ),
+      final cols = [
+        for (final (i, c) in columns.indexed) ...[
+          if (i > 0) const SizedBox(width: gap),
+          fits ? Expanded(child: column(c)) : SizedBox(width: minCol, child: column(c)),
+        ],
+      ];
+      final row = IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cols),
       );
+      return fits ? row : SingleChildScrollView(scrollDirection: Axis.horizontal, child: row);
     },
   );
 }
 
-/// One application in the pipeline.
+/// One application in the pipeline: a white card with the avatar, name, phone and when they applied.
 class AppTile extends StatelessWidget {
-  const AppTile({super.key, required this.a, required this.current, required this.onOpen, this.showStage = false, this.compact = false});
+  const AppTile({super.key, required this.a, required this.current, required this.onOpen, this.showStage = false});
   final Json a;
   final bool current;
   final bool showStage;
-  final bool compact;
   final VoidCallback onOpen;
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: 'Applied ${dateTime(a.n('created'))}',
-    waitDuration: const Duration(milliseconds: 800),
-    child: LineTile(
-      dense: compact,
-      selected: current,
+  Widget build(BuildContext context) => Material(
+    color: Ex.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: current ? Ex.line3 : Ex.line2),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
       onTap: onOpen,
-      leading: PersonAvatar(name: a.str('user_name'), id: a.s('user'), photo: a.n('photo'), size: compact ? 30 : 36),
-      title: Text(a.str('user_name'), maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text('${a.str('phone')}\nApplied ${ago(a.n('created'))}'),
-      trailing: showStage ? StatusChip(label(stageStatus, a.n('stage'))) : null,
+      child: Container(
+        decoration: current
+            ? const BoxDecoration(
+                border: Border(left: BorderSide(color: Ex.teal, width: 3)),
+              )
+            : null,
+        padding: EdgeInsets.fromLTRB(current ? 7 : 10, 10, 10, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PersonAvatar(name: a.str('user_name'), id: a.s('user'), photo: a.n('photo'), size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    a.str('user_name'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Ex.text(size: 15, weight: FontWeight.w600, height: 1.3),
+                  ),
+                  Text(a.str('phone'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.mutedSmall.copyWith(height: 1.35)),
+                  Tooltip(
+                    message: dateTime(a.n('created')),
+                    child: Text('Applied ${ago(a.n('created'))}', style: Ex.mutedSmall.copyWith(height: 1.35)),
+                  ),
+                ],
+              ),
+            ),
+            if (showStage) ...[const SizedBox(width: 8), StatusChip(label(stageStatus, a.n('stage')))],
+          ],
+        ),
+      ),
     ),
   );
 }
