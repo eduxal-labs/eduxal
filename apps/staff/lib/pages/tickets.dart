@@ -19,6 +19,7 @@ import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
+import 'staff_shared.dart' show compactActions;
 
 const _tabs = ['open', 'waiting', 'resolved', 'closed', 'all'];
 const _tabStatus = {'open': 0, 'waiting': 1, 'resolved': 2, 'closed': 3, 'all': null};
@@ -745,7 +746,7 @@ class _ConversationState extends State<Conversation> {
                 Expanded(child: title),
                 const SizedBox(width: 10),
                 Flexible(
-                  child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+                  child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: compactActions(context, actions)),
                 ),
               ],
             )
@@ -755,7 +756,7 @@ class _ConversationState extends State<Conversation> {
                 title,
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+                  Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: compactActions(context, actions)),
                 ],
               ],
             ),

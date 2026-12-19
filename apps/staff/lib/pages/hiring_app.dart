@@ -191,11 +191,10 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
           child: Row(
             children: [
               Expanded(
-                child: Wrap(
-                  alignment: isWide(context) ? WrapAlignment.start : WrapAlignment.end,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
+                child: Align(
+                  alignment: isWide(context) ? Alignment.centerLeft : Alignment.centerRight,
+                  child: TipGroup(
+                  tips: [
                     Tip(
                       icon: LucideIcons.file,
                       label: 'View CV',
@@ -207,6 +206,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
                     if (canOffer && main?.$1 != 'Make offer') Tip(icon: LucideIcons.send, label: 'Make an offer', onPressed: _busy ? null : () => _offer(a, o)),
                     if (canReject) Tip(icon: LucideIcons.ban, label: 'Reject', danger: true, onPressed: _busy ? null : () => _reject(a, o)),
                   ],
+                  ),
                 ),
               ),
               if (main != null) FilledButton.icon(onPressed: _busy ? null : main.$3, icon: Icon(main.$2, size: 16), label: Text(main.$1)),
@@ -464,7 +464,7 @@ class InterviewCard extends StatelessWidget {
     final soon = status == 0 && i.i('starts') + i.i('minutes') * 60000 > now;
     final submitted = panel.where((p) => p.i('submitted') > 0).length;
     final open = status == 0 && !done;
-    final actions = [
+    final actions = <Tip>[
       if (open)
         Tip(
           icon: LucideIcons.link,
@@ -519,7 +519,7 @@ class InterviewCard extends StatelessWidget {
             if (actions.isNotEmpty && !isWide(context))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Wrap(spacing: 6, runSpacing: 6, children: actions),
+                child: TipGroup(tips: actions, spacing: 6),
               ),
             Container(
               padding: const EdgeInsets.only(top: 10),

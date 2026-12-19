@@ -174,8 +174,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
                         child: Text('since ${date(s.n('created'))}', style: Ex.mutedSmall),
                       ),
                     StatusChip(label(schoolStatus, s.n('status'))),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+                    if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
                   ],
                 ),
                 onTap: () => context.go(withQuery('/schools/${s.str('id')}', a.query)),
@@ -573,7 +572,7 @@ class _SchoolBillingState extends State<SchoolBilling> {
       sub: Text(sub),
       trailing: [
         StatusChip(status),
-        const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
+        if (isWide(context)) const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
       ],
     ),
   );

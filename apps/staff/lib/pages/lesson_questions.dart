@@ -150,7 +150,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   StatusChip(label(contentStatus, q.i('status'))),
-                  const Icon(Icons.chevron_right, color: Ex.faint),
+                  if (isWide(context)) const Icon(Icons.chevron_right, color: Ex.faint),
                 ],
               ),
             ),
@@ -374,6 +374,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
       Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
+        showTrailingIcon: false,
           tilePadding: EdgeInsets.zero,
           title: Text('Versions (${n(it.items.length)})', style: Ex.heading(size: 15)),
           children: [
