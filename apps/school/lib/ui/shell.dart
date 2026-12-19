@@ -81,6 +81,7 @@ class _SchoolShellState extends State<SchoolShell> {
   String _section = 'today';
   String? _openArea;
   var _content = GlobalKey<NavigatorState>();
+  final _pageKey = GlobalKey();
 
   late SchoolSync _sync = session.school(widget.schoolId);
   bool _started = false;
@@ -157,7 +158,7 @@ class _SchoolShellState extends State<SchoolShell> {
         if (!_started && widget.initialScreen != null) {
           _started = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            final c = isWide(context) ? _content.currentContext : context;
+            final c = isWide(context) ? _content.currentContext : _pageKey.currentContext;
             if (c != null && mounted) devOpen(c, ctx, widget.initialScreen!);
           });
         }
@@ -221,7 +222,7 @@ class _SchoolShellState extends State<SchoolShell> {
       body: Column(
         children: [
           _OfflineBar(sync: _sync),
-          Expanded(child: page),
+          Expanded(child: KeyedSubtree(key: _pageKey, child: page)),
         ],
       ),
       bottomNavigationBar: single || sections.length < 2

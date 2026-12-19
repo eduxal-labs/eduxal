@@ -7,6 +7,8 @@
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'scope.dart';
+
 /// Tints from the mockups: background, foreground.
 enum Tint {
   red(Color(0xFFFDECEA), Color(0xFFB42318)),
@@ -361,7 +363,14 @@ class SectionPage extends StatelessWidget {
                   children: [
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
                     const SizedBox(width: 28),
-                    SizedBox(width: 360, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rail)),
+                    SizedBox(
+                      width: 360,
+                      // rail rows lay out like phone rows: the desktop row has no room at 360 px
+                      child: MediaQuery(
+                        data: MediaQuery.of(context).copyWith(size: Size(Ex.wide - 1, MediaQuery.sizeOf(context).height)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rail),
+                      ),
+                    ),
                   ],
                 ),
         ),
@@ -453,7 +462,11 @@ Future<T?> openSheet<T>(BuildContext context, {required String title, required W
         ),
     ],
   );
-  if (isWide(context)) return openPanel<T>(context, title: title, builder: body);
+  // Sheets open on the root navigator, above the school: hand the school down to them.
+  final school = School.maybeOf(context);
+  final inner = body;
+  Widget body2(BuildContext c) => school == null ? inner(c) : School(ctx: school, child: Builder(builder: inner));
+  if (isWide(context)) return openPanel<T>(context, title: title, builder: body2);
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: true,
@@ -469,7 +482,7 @@ Future<T?> openSheet<T>(BuildContext context, {required String title, required W
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(title, style: Ex.heading(size: 19))),
-            Flexible(child: body(c)),
+            Flexible(child: body2(c)),
           ],
         ),
       ),

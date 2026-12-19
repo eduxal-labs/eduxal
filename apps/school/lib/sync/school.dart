@@ -52,9 +52,12 @@ class Local {
   }
 
   /// Inserts or updates one row (only the given columns change on update).
-  void put(String table, Map<String, Object?> row) {
-    final pk = _pk(table, row);
-    undo.add({'t': table, 'pk': _enc(pk), 'before': _enc(_before(table, pk))});
+  void put(String table, Map<String, Object?> row0) {
+    final pk = _pk(table, row0);
+    final before = _before(table, pk);
+    undo.add({'t': table, 'pk': _enc(pk), 'before': _enc(before)});
+    // partial rows update an existing row: merge so NOT NULL columns keep their values
+    final row = before == null ? row0 : {...before, ...row0};
     final cols = row.keys.map((k) => '"$k"').join(', ');
     final qs = List.filled(row.length, '?').join(', ');
     final upd = row.keys.where((k) => !pk.containsKey(k)).map((k) => '"$k" = excluded."$k"').join(', ');

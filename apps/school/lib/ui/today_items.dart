@@ -201,7 +201,7 @@ TodayData computeToday(Db db, Access a) {
     if (drafts > 0) needs.add(TodayItem(icon: Icons.calendar_view_week_outlined, tint: Tint.ink, title: 'Timetable draft waiting', meta: 'Publish it so teachers and guardians see it', tag: 'Timetable', action: 'Open', go: Go.timetable, when: now + 86400000));
   }
   if (areaKeys.contains('health')) {
-    final inBay = db.count('SELECT count(*) FROM visits WHERE outcome IS NULL AND time >= ?', [today]);
+    final inBay = db.count('SELECT count(*) FROM visits WHERE (outcome IS NULL OR outcome = 3) AND time >= ?', [today]);
     if (inBay > 0) needs.add(TodayItem(icon: Icons.medical_services_outlined, tint: Tint.red, title: '${plural(inBay, 'student')} in the sick bay', meta: 'Record an outcome for each', tag: 'Health', action: 'Open', go: Go.visit, when: now));
   }
   if (areaKeys.contains('students')) {
