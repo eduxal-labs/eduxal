@@ -191,19 +191,16 @@ class _ShellState extends State<Shell> {
         ],
       ),
       body: widget.child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: idx >= 0 ? idx : bottom.length,
-        onDestinationSelected: (i) {
+      bottomNavigationBar: WaterBar(
+        selected: idx >= 0 ? idx : bottom.length,
+        onSelected: (i) {
           if (i < bottom.length) {
             context.go(bottom[i].path);
           } else {
             _moreSheet(context, rest, current);
           }
         },
-        destinations: [
-          for (final s in bottom) NavigationDestination(icon: Icon(s.icon), label: s.short),
-          const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
-        ],
+        items: [for (final s in bottom) (s.icon, s.short), (Icons.more_horiz, 'More')],
       ),
     );
   }
