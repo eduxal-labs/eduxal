@@ -1,0 +1,352 @@
+// Toasts, form dialogs, confirmations and side panels. On desktop a form is a centred dialog and a
+// detail is a side panel; on phones both open as full-height sheets/pages (never a squeezed desktop dialog).
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+
+import '../api/client.dart';
+import '../theme.dart';
+
+/// Set as MaterialApp.scaffoldMessengerKey so toasts work from anywhere.
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+void toast(String text, {bool bad = false}) {
+  final m = messengerKey.currentState;
+  if (m == null) return;
+  m.hideCurrentSnackBar();
+  m.showSnackBar(SnackBar(
+    backgroundColor: bad ? Ex.redInk : Ex.ink,
+    duration: Duration(milliseconds: bad ? 6000 : 3500),
+    content: Row(children: [
+      Icon(bad ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 18),
+      const SizedBox(width: 10),
+      Expanded(child: Text(text)),
+    ]),
+  ));
+}
+
+void toastError(Object? e) => toast(errorText(e), bad: true);
+
+// ---------- form dialogs ----------
+
+enum FieldType { text, tel, email, textarea, select, number, date, dateTime, checkbox, money }
+
+class FieldSpec {
+  const FieldSpec(this.name, this.label,
+      {this.type = FieldType.text, this.options = const [], this.value, this.required = false, this.hint, this.placeholder, this.max});
+  final String name;
+  final String label;
+  final FieldType type;
+
+  /// (value, label) pairs for a select.
+  final List<(String, String)> options;
+
+  /// Initial value: String for text-like fields, bool for checkbox, int (Unix ms) for date/dateTime.
+  final Object? value;
+  final bool required;
+  final String? hint;
+  final String? placeholder;
+  final int? max;
+}
+
+/// The values of a submitted form: String, bool (checkbox) or int? (date, Unix ms).
+typedef Values = Map<String, Object?>;
+
+extension ValuesRead on Values {
+  /// Trimmed text, or null when empty.
+  String? text(String k) {
+    final v = this[k];
+    if (v is! String) return null;
+    final t = v.trim();
+    return t.isEmpty ? null : t;
+  }
+
+  bool flag(String k) => this[k] == true;
+  int? ms(String k) => this[k] is int ? this[k] as int : null;
+}
+
+/// Opens a form; resolves true once onSubmit succeeds, false when cancelled.
+/// onSubmit throws to show the error in the form and keep it open.
+Future<bool> openForm(
+  BuildContext context, {
+  required String title,
+  String? intro,
+  List<FieldSpec> fields = const [],
+  required String submit,
+  bool danger = false,
+  required Future<void> Function(Values v) onSubmit,
+}) async {
+  final body = _FormBody(title: title, intro: intro, fields: fields, submit: submit, danger: danger, onSubmit: onSubmit);
+  final ok = isWide(context)
+      ? await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => Dialog(
+            insetPadding: const EdgeInsets.all(24),
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: body),
+          ),
+        )
+      : await showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          isDismissible: false,
+          enableDrag: false,
+          builder: (_) => Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom), child: body),
+        );
+  return ok ?? false;
+}
+
+/// Asks before a destructive or important change.
+Future<bool> confirmAction(BuildContext context, {required String title, String? body, required String action, bool danger = true, required Future<void> Function() run}) =>
+    openForm(context, title: title, intro: body, submit: action, danger: danger, onSubmit: (_) => run());
+
+class _FormBody extends StatefulWidget {
+  const _FormBody({required this.title, required this.intro, required this.fields, required this.submit, required this.danger, required this.onSubmit});
+  final String title;
+  final String? intro;
+  final List<FieldSpec> fields;
+  final String submit;
+  final bool danger;
+  final Future<void> Function(Values v) onSubmit;
+  @override
+  State<_FormBody> createState() => _FormBodyState();
+}
+
+class _FormBodyState extends State<_FormBody> {
+  final _key = GlobalKey<FormState>();
+  late final Values _values = {for (final f in widget.fields) f.name: f.value ?? (f.type == FieldType.checkbox ? false : (f.type == FieldType.date || f.type == FieldType.dateTime ? null : ''))};
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _go() async {
+    if (_busy || !(_key.currentState?.validate() ?? true)) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onSubmit(_values);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = errorText(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _key,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
+            IconButton(tooltip: 'Close', onPressed: _busy ? null : () => Navigator.of(context).pop(false), icon: const Icon(Icons.close)),
+          ]),
+          if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
+          const SizedBox(height: 10),
+          for (final (i, f) in widget.fields.indexed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: FieldInput(spec: f, value: _values[f.name], autofocus: i == 0, onChanged: (v) => setState(() => _values[f.name] = v), onSubmit: _go),
+            ),
+          if (_error != null)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Ex.redSoft, borderRadius: BorderRadius.circular(10)),
+              child: Row(children: [
+                const Icon(Icons.error_outline, size: 18, color: Ex.redInk),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_error!, style: Ex.text(size: 13.5, color: Ex.redInk))),
+              ]),
+            ),
+          const SizedBox(height: 16),
+          Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 10, children: [
+            OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: _busy ? null : _go,
+              style: widget.danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
+              child: Text(_busy ? 'Working…' : widget.submit),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+final _dayFmt = DateFormat('d MMM y');
+final _dayTimeFmt = DateFormat('d MMM y, HH:mm');
+
+/// One field of a form, also usable on its own.
+class FieldInput extends StatelessWidget {
+  const FieldInput({super.key, required this.spec, required this.value, required this.onChanged, this.autofocus = false, this.onSubmit});
+  final FieldSpec spec;
+  final Object? value;
+  final ValueChanged<Object?> onChanged;
+  final bool autofocus;
+  final VoidCallback? onSubmit;
+
+  String? _check(String? v) => spec.required && (v == null || v.trim().isEmpty) ? 'Enter ${spec.label.toLowerCase()}.' : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = spec;
+    final deco = InputDecoration(labelText: f.label + (f.required ? '' : ' (optional)'), helperText: f.hint, hintText: f.placeholder);
+    switch (f.type) {
+      case FieldType.checkbox:
+        return CheckboxListTile(
+          value: value == true,
+          onChanged: (v) => onChanged(v ?? false),
+          title: Text(f.label, style: Ex.text(size: 14.5)),
+          subtitle: f.hint == null ? null : Text(f.hint!, style: Ex.mutedSmall),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        );
+      case FieldType.select:
+        final v = value is String && f.options.any((o) => o.$1 == value) ? value as String : null;
+        return DropdownButtonFormField<String>(
+          initialValue: v,
+          isExpanded: true,
+          decoration: deco,
+          validator: (x) => f.required && (x == null || x.isEmpty) ? 'Choose ${f.label.toLowerCase()}.' : null,
+          items: [for (final o in f.options) DropdownMenuItem(value: o.$1, child: Text(o.$2, overflow: TextOverflow.ellipsis))],
+          onChanged: (x) => onChanged(x ?? ''),
+        );
+      case FieldType.date:
+      case FieldType.dateTime:
+        final ms = value is int ? value as int : null;
+        final withTime = f.type == FieldType.dateTime;
+        return FormField<int>(
+          initialValue: ms,
+          validator: (_) => f.required && value == null ? 'Choose ${f.label.toLowerCase()}.' : null,
+          builder: (state) => InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () async {
+              final now = DateTime.now();
+              final cur = ms == null ? now : DateTime.fromMillisecondsSinceEpoch(ms);
+              final d = await showDatePicker(context: context, initialDate: cur, firstDate: DateTime(now.year - 10), lastDate: DateTime(now.year + 10));
+              if (d == null || !context.mounted) return;
+              var out = DateTime(d.year, d.month, d.day);
+              if (withTime) {
+                final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(cur));
+                if (t == null) return;
+                out = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+              }
+              onChanged(out.millisecondsSinceEpoch);
+              state.didChange(out.millisecondsSinceEpoch);
+            },
+            child: InputDecorator(
+              decoration: deco.copyWith(errorText: state.errorText, suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18)),
+              isEmpty: ms == null,
+              child: Text(ms == null ? '' : (withTime ? _dayTimeFmt : _dayFmt).format(DateTime.fromMillisecondsSinceEpoch(ms)), style: Ex.text(size: 15)),
+            ),
+          ),
+        );
+      default:
+        final multi = f.type == FieldType.textarea;
+        return TextFormField(
+          initialValue: value is String ? value as String : '',
+          autofocus: autofocus && isWide(context),
+          decoration: deco,
+          maxLength: f.max,
+          minLines: multi ? 3 : 1,
+          maxLines: multi ? 8 : 1,
+          validator: _check,
+          textInputAction: multi ? TextInputAction.newline : TextInputAction.done,
+          onFieldSubmitted: multi ? null : (_) => onSubmit?.call(),
+          keyboardType: switch (f.type) {
+            FieldType.tel => TextInputType.phone,
+            FieldType.email => TextInputType.emailAddress,
+            FieldType.number => TextInputType.number,
+            FieldType.money => const TextInputType.numberWithOptions(decimal: true),
+            FieldType.textarea => TextInputType.multiline,
+            _ => TextInputType.text,
+          },
+          inputFormatters: f.type == FieldType.number ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9-]'))] : null,
+          onChanged: onChanged,
+        );
+    }
+  }
+}
+
+// ---------- side panels ----------
+
+/// Opens a detail: a side panel on desktop, a full page on phones. Resolves when it closes.
+Future<T?> openPanel<T>(BuildContext context, {required String title, required WidgetBuilder builder, bool wide = false, List<Widget> Function(BuildContext)? actions}) {
+  if (!isWide(context)) {
+    return Navigator.of(context).push<T>(MaterialPageRoute(
+      builder: (c) => Scaffold(
+        appBar: AppBar(title: Text(title), actions: actions?.call(c)),
+        body: SafeArea(top: false, child: builder(c)),
+      ),
+    ));
+  }
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close',
+    barrierColor: Ex.ink.withValues(alpha: 0.18),
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (c, _, _) => Align(
+      alignment: Alignment.centerRight,
+      child: Material(
+        color: Ex.white,
+        elevation: 12,
+        shadowColor: Ex.ink.withValues(alpha: 0.3),
+        child: SizedBox(
+          width: wide ? 760 : 520,
+          height: double.infinity,
+          child: SafeArea(
+            child: Column(children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(22, 12, 10, 12),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Ex.line))),
+                child: Row(children: [
+                  Expanded(child: Text(title, style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis)),
+                  ...?actions?.call(c),
+                  IconButton(tooltip: 'Close', onPressed: () => Navigator.of(c).pop(), icon: const Icon(Icons.close)),
+                ]),
+              ),
+              Expanded(child: builder(c)),
+            ]),
+          ),
+        ),
+      ),
+    ),
+    transitionBuilder: (c, a, _, child) => SlideTransition(
+      position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+  );
+}
+
+/// Picks one of a few options: a menu sheet on phones, a dialog on desktop.
+Future<T?> pickOne<T>(BuildContext context, {required String title, required List<(T, String, String?)> options}) {
+  Widget list(BuildContext c) => ListView(shrinkWrap: true, children: [
+        for (final o in options)
+          ListTile(title: Text(o.$2), subtitle: o.$3 == null ? null : Text(o.$3!), onTap: () => Navigator.of(c).pop(o.$1)),
+      ]);
+  if (isWide(context)) {
+    return showDialog<T>(
+      context: context,
+      builder: (c) => SimpleDialog(title: Text(title), children: [SizedBox(width: 420, child: list(c))]),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    useSafeArea: true,
+    builder: (c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(title, style: Ex.heading(size: 17))),
+      Flexible(child: list(c)),
+    ]),
+  );
+}

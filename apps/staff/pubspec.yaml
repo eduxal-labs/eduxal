@@ -1,0 +1,48 @@
+name: eduxal_staff
+description: "Eduxal staff - the staff dashboard as a desktop and mobile app."
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  eduxal_core:
+    path: ../../packages/eduxal_core
+  go_router: ^17.0.0
+  intl: ^0.20.2
+  shared_preferences: ^2.3.3
+  url_launcher: ^6.3.1
+  file_picker: ^10.3.3
+  path_provider: ^2.1.5
+  country_flags: ^4.1.0
+  package_info_plus: ^9.0.0
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "../../packages/eduxal_core/assets/logo.png"
+  adaptive_icon_background: "#FBFAF6"
+  adaptive_icon_foreground: "../../packages/eduxal_core/assets/logo.png"
+  remove_alpha_ios: true
+  windows:
+    generate: true
+    image_path: "../../packages/eduxal_core/assets/logo.png"
+  linux:
+    generate: true
+    image_path: "../../packages/eduxal_core/assets/logo.png"
+  macos:
+    generate: true
+    image_path: "../../packages/eduxal_core/assets/logo.png"
