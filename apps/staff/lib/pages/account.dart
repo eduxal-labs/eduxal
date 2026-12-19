@@ -19,18 +19,40 @@ import 'staff_shared.dart';
 const _types = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp'};
 
 /// Profile is a page (/profile): the person at the top, their details, then Sessions, Permissions and Sign out.
-void openProfile(BuildContext context) => context.go('/profile');
+/// Phones: a page. Wide screens: a side sheet (profile, then Sign out), opened from the account menu.
+void openProfile(BuildContext context) {
+  if (isWide(context)) {
+    openModalSheet(context, title: 'Profile', builder: (c) => const _Profile(signOut: true));
+  } else {
+    context.go('/profile');
+  }
+}
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
   @override
-  Widget build(BuildContext context) => const _Profile(page: true);
+  Widget build(BuildContext context) {
+    if (isWide(context)) {
+      // The page is for phones; on a wide screen go home and open the sheet instead.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final router = GoRouter.of(context);
+        openProfile(context);
+        router.go('/');
+      });
+      return const SizedBox.shrink();
+    }
+    return const _Profile(page: true);
+  }
 }
 Future<void> openSessions(BuildContext context) => openModalSheet(context, title: 'Sessions', builder: (c) => const _Sessions());
 
 class _Profile extends StatefulWidget {
-  const _Profile({this.page = false});
+  const _Profile({this.page = false, this.signOut = false});
   final bool page;
+
+  /// The desktop sheet ends with a Sign out button.
+  final bool signOut;
   @override
   State<_Profile> createState() => _ProfileState();
 }
@@ -205,6 +227,10 @@ class _ProfileState extends State<_Profile> {
             alignment: Alignment.centerRight,
             child: FilledButton(onPressed: _saving || !_dirty || _name.text.trim().isEmpty ? null : _save, child: Text(_saving ? 'Updating…' : 'Update')),
           ),
+          if (widget.signOut) ...[
+            const SizedBox(height: 22),
+            _signOut(),
+          ],
           if (widget.page) ...[
             const SizedBox(height: 26),
             Container(
@@ -226,22 +252,24 @@ class _ProfileState extends State<_Profile> {
               ),
             ),
             const SizedBox(height: 18),
-            OutlinedButton.icon(
-              onPressed: () => session.signOut(),
-              icon: const Icon(LucideIcons.logOut, size: 18),
-              label: const Text('Sign out'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Ex.redInk,
-                side: const BorderSide(color: Ex.redSoft, width: 1.5),
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(46),
-              ),
-            ),
+            _signOut(),
           ],
         ],
       );
       return widget.page ? Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: list)) : list;
     },
+  );
+
+  Widget _signOut() => OutlinedButton.icon(
+    onPressed: () => session.signOut(),
+    icon: const Icon(LucideIcons.logOut, size: 18),
+    label: const Text('Sign out'),
+    style: OutlinedButton.styleFrom(
+      foregroundColor: Ex.redInk,
+      side: const BorderSide(color: Ex.redSoft, width: 1.5),
+      shape: const StadiumBorder(),
+      minimumSize: const Size.fromHeight(46),
+    ),
   );
 
   Widget _link(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(

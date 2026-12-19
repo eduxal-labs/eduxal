@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'labels.dart';
 import 'names.dart';
 import 'nav.dart';
 import 'notify.dart';
@@ -398,49 +397,19 @@ class _AccountButton extends StatelessWidget {
             side: const BorderSide(color: Ex.line),
           ),
         ),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(12)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
       ),
+      // As the web: a small menu with exactly three rows, each opening its side sheet.
       menuChildren: [
-        SizedBox(
-          width: 300,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: Ex.strong),
-              Text(
-                [
-                  a?.str('phone'),
-                  if (a?.obj('staff') != null) a!.obj('staff')!.str('title'),
-                  if (a?.obj('staff') != null) label(staffStatus, a!.obj('staff')!.n('status')).$1,
-                ].whereType<String>().join(' · '),
-                style: Ex.mutedSmall,
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1, color: Ex.line2),
-              const SizedBox(height: 8),
-            ],
+        for (final (icon, text, run) in <(IconData, String, VoidCallback)>[
+          (LucideIcons.user, 'Profile', () => openProfile(context)),
+          (LucideIcons.smartphone, 'Sessions', () => openSessions(context)),
+          (LucideIcons.shield, 'Permissions', () => openPermissions(context)),
+        ])
+          SizedBox(
+            width: 196,
+            child: MenuItemButton(leadingIcon: Icon(icon, size: 18), onPressed: run, child: Text(text)),
           ),
-        ),
-        MenuItemButton(leadingIcon: const Icon(LucideIcons.user, size: 18), onPressed: () => context.go('/profile'), child: const Text('Profile')),
-        MenuItemButton(leadingIcon: const Icon(LucideIcons.smartphone, size: 18), onPressed: () => openSessions(context), child: const Text('Sessions')),
-        MenuItemButton(leadingIcon: const Icon(LucideIcons.shield, size: 18), onPressed: () => openPermissions(context), child: const Text('Permissions')),
-        MenuItemButton(
-          leadingIcon: const Icon(LucideIcons.download, size: 18),
-          onPressed: () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication),
-          child: const Text('Get the app'),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: SizedBox(
-            width: 300,
-            child: OutlinedButton.icon(
-              onPressed: () => session.signOut(),
-              icon: const Icon(LucideIcons.logOut, size: 18),
-              label: const Text('Sign out'),
-              style: OutlinedButton.styleFrom(shape: const StadiumBorder(), minimumSize: const Size.fromHeight(40)),
-            ),
-          ),
-        ),
       ],
       builder: (context, ctl, _) => Tooltip(
         message: rail ? name : '',
