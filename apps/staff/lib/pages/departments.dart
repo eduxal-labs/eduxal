@@ -8,6 +8,7 @@ import '../api.dart';
 import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
+import 'blocks.dart';
 import 'staff_shared.dart';
 
 class DepartmentsPage extends StatefulWidget {
@@ -202,7 +203,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
     final ok = await openForm(
       context,
       title: 'Edit department',
-      submit: 'Save',
+      submit: 'Update',
       fields: [
         FieldSpec('name', 'Name', required: true, max: 80, value: d.str('name')),
         FieldSpec('description', 'What it does', type: FieldType.textarea, max: 500, value: d.s('description') ?? ''),
@@ -217,7 +218,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
       onSubmit: (v) => api.updateDepartment(d.str('id'), {'name': v.text('name'), 'description': v.text('description'), 'parent': v.text('parent')}),
     );
     if (!ok) return;
-    toast('Department saved');
+    toast('Department updated');
     await _changed();
   }
 
@@ -258,9 +259,11 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
       run: () => api.removeMember(d.str('id'), m.str('id')),
     );
     if (!ok) return;
-    toast('Removed');
+    toast('${m.str('name')} removed from ${d.str('name')}');
     await _changed();
   }
+
+  bool _canAdd(List<Place> chain) => session.can('departments', 'add member', chain) && session.staffList.value.isNotEmpty;
 
   @override
   Widget build(BuildContext context) => FetchedView<Json>(
@@ -279,67 +282,67 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
     return PanelBody(
       children: [
         PanelHead(
-          leading: const RowIcon(Icons.apartment_outlined, size: 56),
+          leading: const RowIcon(LucideIcons.building, size: 56),
           title: d.str('name'),
           lines: [Text(d.s('description') ?? 'No description'), if (d.s('parent') != null) Text('Inside ${parent ?? ''}')],
         ),
         Toolbar(
           children: [
-            if (session.can('departments', 'edit', chain)) Tip(icon: Icons.edit_outlined, label: 'Edit department', onPressed: () => _edit(d)),
+            if (session.can('departments', 'edit', chain)) Tip(icon: LucideIcons.pencil, label: 'Edit department', onPressed: () => _edit(d)),
             if (session.canAny('relations', 'assign role'))
-              OutlinedButton.icon(
+              Tip(
+                icon: LucideIcons.key,
+                label: 'Grant a role to this department',
                 onPressed: () {
                   widget.onLeave();
                   context.go('/roles?grant=1&department=${d.str('id')}');
                 },
-                icon: const Icon(Icons.key_outlined, size: 18),
-                label: const Text('Grant a role to this department'),
               ),
           ],
         ),
-        DetailBlock(
+        DrawerBlock(
           title: 'Members',
           count: members.length,
           empty: 'Nobody yet.',
           children: [
-            for (final m in members)
-              LineTile(
-                dense: true,
+            for (final (i, m) in members.indexed)
+              LineItem(
+                last: i == members.length - 1 && !_canAdd(chain),
                 leading: PersonAvatar(name: m.str('name'), id: m.s('id'), size: 32),
-                title: Row(
-                  children: [
-                    Flexible(child: Text(m.str('name'), overflow: TextOverflow.ellipsis)),
-                    if (m.b('head')) ...[const SizedBox(width: 8), const ToneChip('Head', tone: Tone.info)],
-                  ],
-                ),
-                subtitle: Text(m.str('title')),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (canHead)
-                      IconButton(
-                        tooltip: m.b('head') ? 'Stop heading' : 'Make head',
+                      Tip(
+                        icon: LucideIcons.crown,
+                        label: m.b('head') ? 'Stop heading' : 'Make head',
+                        size: 16,
+                        primary: m.b('head'),
                         onPressed: _busy ? null : () => _toggleHead(d, m),
-                        isSelected: m.b('head'),
-                        icon: const Icon(Icons.workspace_premium_outlined, size: 18),
-                        selectedIcon: const Icon(Icons.workspace_premium, size: 18, color: Ex.tealInk),
-                        style: IconButton.styleFrom(
-                          side: const BorderSide(color: Ex.line3),
-                          backgroundColor: m.b('head') ? Ex.tealSoft : Ex.white,
-                        ),
                       ),
                     if (canHead && canRemove) const SizedBox(width: 6),
-                    if (canRemove) Tip(icon: Icons.close, label: 'Remove from department', size: 18, onPressed: () => _remove(d, m)),
+                    if (canRemove) Tip(icon: LucideIcons.x, label: 'Remove from department', size: 16, onPressed: () => _remove(d, m)),
                   ],
                 ),
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(m.str('name'), style: Ex.text(size: 15)),
+                      if (m.b('head')) const ToneChip('Head', tone: Tone.info),
+                    ],
+                  ),
+                  Text(m.str('title'), style: Ex.mutedSmall),
+                ],
               ),
-            if (session.can('departments', 'add member', chain) && session.staffList.value.isNotEmpty)
+            if (_canAdd(chain))
               Padding(
-                padding: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.only(top: 8),
                 child: Row(
                   children: [
                     Expanded(
-                      child: SelectBox<String>(
+                      child: PlainSelect<String>(
                         label: 'Staff member to add',
                         value: _adding,
                         options: [('', 'Add a staff member…'), for (final s in addable) (s.str('id'), '${s.str('name')} · ${s.str('title')}')],
@@ -347,11 +350,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: _adding.isEmpty || _busy ? null : () => _add(d),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add'),
-                    ),
+                    Tip(icon: LucideIcons.plus, label: 'Add member', onPressed: _adding.isEmpty || _busy ? null : () => _add(d)),
                   ],
                 ),
               ),

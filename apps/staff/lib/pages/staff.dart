@@ -9,6 +9,7 @@ import '../labels.dart';
 import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
+import 'blocks.dart';
 import 'staff_shared.dart';
 
 class StaffPage extends StatefulWidget {
@@ -118,10 +119,10 @@ class _StaffPageState extends State<StaffPage> {
           'department': ?v.text('department'),
         });
         id = r.s('id');
+        toast('${v.text('name') ?? v.text('phone')} hired as ${v.text('title')}');
       },
     );
     if (!ok || !mounted) return;
-    toast('Hired');
     _reload();
     if (id != null) context.go(withQuery('/staff/$id', args.query));
   }
@@ -152,17 +153,14 @@ class _StaffPageState extends State<StaffPage> {
               ),
               if (deps.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.only(top: 18),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 340),
-                      child: SelectBox<String>(
-                        label: 'Department',
-                        value: _department ?? '',
-                        options: [('', 'All departments'), for (final d in deps) (d.str('id'), d.str('name'))],
-                        onChanged: (v) => _filter('department', v.isEmpty ? null : v),
-                      ),
+                    child: PlainSelect<String>(
+                      label: 'Department',
+                      value: _department ?? '',
+                      options: [('', 'All departments'), for (final d in deps) (d.str('id'), d.str('name'))],
+                      onChanged: (v) => _filter('department', v.isEmpty ? null : v),
                     ),
                   ),
                 ),
@@ -245,12 +243,12 @@ class _StaffDetailState extends State<StaffDetail> {
     final ok = await openForm(
       context,
       title: 'Edit job title',
-      submit: 'Save',
+      submit: 'Update',
       fields: [FieldSpec('title', 'Job title', required: true, max: 100, value: s.str('title'))],
       onSubmit: (v) => api.updateStaff(s.str('id'), {'title': v.text('title')}),
     );
     if (!ok) return;
-    toast('Title saved');
+    toast('Job title updated');
     await _changed();
   }
 
@@ -302,7 +300,7 @@ class _StaffDetailState extends State<StaffDetail> {
       run: () => api.revoke(role: r.str('role'), scope: r.i('scope'), object: r.str('object'), kind: 0, holder: s.str('id')),
     );
     if (!ok) return;
-    toast('Role revoked');
+    toast('${r.str('name')} taken from ${s.str('name')}');
     await _changed();
   }
 
@@ -328,74 +326,76 @@ class _StaffDetailState extends State<StaffDetail> {
         if (status < 3)
           Toolbar(
             children: [
-              if (session.canAny('staff', 'edit title')) Tip(icon: Icons.edit_outlined, label: 'Edit job title', onPressed: () => _editTitle(s)),
+              if (session.canAny('staff', 'edit title')) Tip(icon: LucideIcons.pencil, label: 'Edit job title', onPressed: () => _editTitle(s)),
               if (session.canAny('relations', 'assign role'))
-                OutlinedButton.icon(
-                  onPressed: () => _goTo('/roles?grant=1&holder=${s.str('id')}'),
-                  icon: const Icon(Icons.key_outlined, size: 18),
-                  label: const Text('Grant a role'),
-                ),
+                Tip(icon: LucideIcons.key, label: 'Grant a role', onPressed: () => _goTo('/roles?grant=1&holder=${s.str('id')}')),
               if (!self && session.can('staff', 'change status'))
-                OutlinedButton.icon(
-                  onPressed: () => _pause(s),
-                  icon: Icon(status == 2 ? Icons.play_arrow_outlined : Icons.pause_outlined, size: 18),
-                  label: Text(status == 2 ? 'Resume' : 'Pause'),
-                ),
+                Tip(icon: status == 2 ? LucideIcons.play : LucideIcons.pause, label: status == 2 ? 'Resume' : 'Pause', onPressed: () => _pause(s)),
               if (!self && (session.can('employments', 'fire') || session.can('employments', 'record quit')))
-                DangerButton(icon: Icons.logout, label: 'Record leaving', onPressed: () => _leave(s)),
+                Tip(icon: LucideIcons.doorOpen, label: 'Record leaving', danger: true, onPressed: () => _leave(s)),
             ],
           ),
-        Fact.text('Phone', s.str('phone')),
-        Fact.text('Email', s.s('email') ?? '—'),
-        Fact.text('Licence', s.s('license') == null ? '—' : '${s.str('license')}${s.s('issuer') != null ? ' · ${s.str('issuer')}' : ''}'),
-        Fact.text('Staff since', date(s.n('created'))),
-        DetailBlock(
+        const SizedBox(height: 10),
+        FactGrid([
+          ('Phone', SelectableText(s.str('phone'))),
+          ('Email', Text(s.s('email') ?? '—')),
+          ('Licence', Text(s.s('license') == null ? '—' : '${s.str('license')}${s.s('issuer') != null ? ' · ${s.str('issuer')}' : ''}')),
+          ('Staff since', Text(date(s.n('created')))),
+        ]),
+        DrawerBlock(
           title: 'Departments',
           empty: 'In no department.',
           children: [
-            for (final d in s.list('departments'))
-              LineTile(
-                dense: true,
-                leading: const RowIcon(Icons.apartment_outlined, size: 32),
-                title: Text(d.str('name')),
-                onTap: session.canAny('departments', 'view') ? () => _goTo('/departments/${d.str('id')}') : null,
+            for (final (i, d) in s.list('departments').indexed)
+              LineItem(
+                last: i == s.list('departments').length - 1,
                 trailing: d.b('head') ? const ToneChip('Head', tone: Tone.info) : null,
+                children: [
+                  session.canAny('departments', 'view')
+                      ? LinkText(d.str('name'), onTap: () => _goTo('/departments/${d.str('id')}'))
+                      : Text(d.str('name'), style: Ex.text(size: 15)),
+                ],
               ),
           ],
         ),
-        DetailBlock(
+        DrawerBlock(
           title: 'Roles held directly',
           empty: 'No roles. Department roles and head roles apply on top.',
           children: [
-            for (final r in s.list('roles'))
-              LineTile(
-                dense: true,
-                leading: const RowIcon(Icons.key_outlined, size: 32),
-                title: Text(r.str('name')),
-                subtitle: Row(
-                  children: [
-                    Flexible(
-                      child: PlaceName(scope: r.i('scope'), object: r.str('object'), style: Ex.mutedSmall),
-                    ),
-                    if (r.n('expires') != null && r.i('expires') > 0) Text(' · until ${date(r.n('expires'))}', style: Ex.mutedSmall),
-                  ],
-                ),
+            for (final (i, r) in s.list('roles').indexed)
+              LineItem(
+                last: i == s.list('roles').length - 1,
+                leading: const RowIcon(LucideIcons.key, size: 36),
                 trailing: session.canAny('relations', 'revoke role')
-                    ? Tip(icon: Icons.close, label: 'Revoke role', size: 18, onPressed: () => _revoke(s, r))
+                    ? Tip(icon: LucideIcons.x, label: 'Revoke role', size: 16, onPressed: () => _revoke(s, r))
                     : null,
+                children: [
+                  Text(r.str('name'), style: Ex.text(size: 15, weight: FontWeight.w600)),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: PlaceName(scope: r.i('scope'), object: r.str('object'), style: Ex.mutedSmall),
+                      ),
+                      if (r.n('expires') != null && r.i('expires') > 0) Text(' · until ${date(r.n('expires'))}', style: Ex.mutedSmall),
+                    ],
+                  ),
+                ],
               ),
           ],
         ),
-        DetailBlock(
+        DrawerBlock(
           title: 'Employment',
           empty: 'No records.',
           children: [
-            for (final e in s.list('employments'))
-              LineTile(
-                dense: true,
-                leading: SizedBox(width: 92, child: Text(date(e.n('effective')), style: Ex.mutedSmall)),
-                title: Text(employmentKind[e.n('kind')] ?? '${e.n('kind')}', style: Ex.text(size: 14.5)),
-                subtitle: e.s('reason') == null ? null : Text(e.str('reason')),
+            for (final (i, e) in s.list('employments').indexed)
+              LineItem(
+                top: true,
+                last: i == s.list('employments').length - 1,
+                leading: SizedBox(width: 96, child: Text(date(e.n('effective')), style: Ex.mutedSmall)),
+                children: [
+                  Text(employmentKind[e.n('kind')] ?? '${e.n('kind')}', style: Ex.text(size: 15)),
+                  if (e.s('reason') != null) Text(e.str('reason'), style: Ex.mutedSmall),
+                ],
               ),
           ],
         ),

@@ -128,7 +128,6 @@ class TrialCard extends StatelessWidget {
         ? ToneChip('${score.toString()}/100', tone: score >= 50 ? Tone.ok : Tone.bad)
         : ToneChip(submitted ? 'To grade' : 'Not submitted', tone: submitted ? Tone.wait : Tone.off);
     final canGrade = submitted && session.can('trials', 'grade', chain);
-    final wide = isWide(context);
     final planted = _list('Planted', [for (final p in t.list('planted')) _err(p.str('where'), p.str('error'))]);
     final listed = _hasFound && _found.isNotEmpty;
     final found = _list('Found by the candidate', numbered: listed, [
@@ -143,10 +142,13 @@ class TrialCard extends StatelessWidget {
               : Text(f is String ? f : jsonEncode(f), style: Ex.text(size: 13.5)),
     ]);
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Ex.line2)),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      decoration: BoxDecoration(
+        color: Ex.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Ex.line2),
       ),
-      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -154,13 +156,13 @@ class TrialCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                RowIcon(Icons.track_changes, tone: score != null ? Tone.ok : (submitted ? Tone.wait : Tone.info), size: 32),
-                const SizedBox(width: 12),
+                RowIcon(LucideIcons.target, tone: score != null ? Tone.ok : (submitted ? Tone.wait : Tone.off), size: 36),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Trial $n', style: Ex.text(size: 14.5, weight: FontWeight.w600)),
+                      Text('Trial $n', style: Ex.text(size: 15, weight: FontWeight.w600)),
                       Text(
                         'Set ${date(t.n('created'))} · ${submitted ? 'submitted ${ago(t.n('submitted'))}' : 'waiting for the candidate'}',
                         style: Ex.mutedSmall,
@@ -168,30 +170,31 @@ class TrialCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 10),
                 chip,
                 if (canGrade) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   score == null
                       ? FilledButton(onPressed: () => _grade(context), child: const Text('Grade'))
-                      : Tip(icon: Icons.edit_outlined, label: 'Change the score', size: 18, onPressed: () => _grade(context)),
+                      : Tip(icon: LucideIcons.pencil, label: 'Change the score', size: 16, onPressed: () => _grade(context)),
                 ],
               ],
             ),
           ),
-          if (wide)
-            Row(
+          Container(
+            padding: const EdgeInsets.only(top: 10),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: Ex.line2)),
+            ),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: planted),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(child: found),
               ],
-            )
-          else ...[
-            planted,
-            const SizedBox(height: 10),
-            found,
-          ],
+            ),
+          ),
         ],
       ),
     );
@@ -202,7 +205,7 @@ class TrialCard extends StatelessWidget {
     children: [
       Text(
         title,
-        style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.muted),
+        style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted),
       ),
       const SizedBox(height: 4),
       for (final (k, w) in items.indexed)
