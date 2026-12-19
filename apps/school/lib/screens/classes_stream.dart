@@ -306,7 +306,7 @@ class StudentPage extends StatelessWidget {
       query: (db, s) => _load(s, student, stream),
       builder: (context, d) {
         final wide = isWide(context);
-        final away = d.absences.where((r) => r['status'] != Att.late).length;
+        final away = d.absences.where((r) => r['status'] != Att.late && r['status'] != Att.leftEarly).length;
         final subName = d.subject == null ? null : shortSubject(d.subject!.subjectName);
         final r = d.report;
         final tiles = [
@@ -336,11 +336,11 @@ class StudentPage extends StatelessWidget {
             for (final (w, x) in d.results)
               Item(
                 icon: Icons.description_outlined,
-                tint: x['status'] == 0 ? Tint.amber : Tint.teal,
+                tint: x['status'] == 1 && x['marker'] == 0 ? Tint.amber : Tint.teal,
                 title: w.title,
-                meta: '${x['score']} of ${w.marks}${bandFor(s.db, w.marks == 0 ? null : (x['score'] as int) * 100 / w.marks) == null ? '' : ' · ${bandFor(s.db, (x['score'] as int) * 100 / w.marks)}'}${x['status'] == 0 ? ' · to review' : ''}',
+                meta: '${x['score']} of ${w.marks}${bandFor(s.db, w.marks == 0 ? null : (x['score'] as int) * 100 / w.marks) == null ? '' : ' · ${bandFor(s.db, (x['score'] as int) * 100 / w.marks)}'}${x['status'] == 1 && x['marker'] == 0 ? ' · to review' : ''}',
                 right: shortDay(w.due ?? w.created),
-                onTap: () => x['status'] == 0 && x['marker'] == 0 ? openReview(context, w.id) : openScores(context, w.id),
+                onTap: () => x['status'] == 1 && x['marker'] == 0 ? openReview(context, w.id) : openScores(context, w.id),
               ),
           ],
         );
@@ -349,10 +349,10 @@ class StudentPage extends StatelessWidget {
           children: [
             for (final a in d.absences)
               Item(
-                icon: a['status'] == Att.late ? Icons.schedule : Icons.event_busy_outlined,
-                tint: a['status'] == Att.late ? Tint.amber : Tint.red,
-                title: '${longDay(a['day'] as int)} · ${a['status'] == Att.late ? 'late' : 'absent'}',
-                meta: (a['reason'] as String?) ?? (a['status'] == Att.late ? 'Reason not given' : 'Reason not known yet'),
+                icon: a['status'] == Att.late || a['status'] == Att.leftEarly ? Icons.schedule : Icons.event_busy_outlined,
+                tint: a['status'] == Att.late || a['status'] == Att.leftEarly ? Tint.amber : Tint.red,
+                title: '${longDay(a['day'] as int)} · ${a['status'] == Att.late ? 'late' : a['status'] == Att.leftEarly ? 'left early' : 'absent'}',
+                meta: (a['reason'] as String?) ?? (a['status'] == Att.late || a['status'] == Att.leftEarly ? 'Reason not given' : 'Reason not known yet'),
               ),
           ],
         );

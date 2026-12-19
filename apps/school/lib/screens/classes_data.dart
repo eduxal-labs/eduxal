@@ -184,7 +184,7 @@ List<Work> works(Db db, Access a, {String? stream, String? only}) {
     for (final w in db.select(
       '''SELECT x.id, x.hw, x.title, x.marks, x.due, x.created,
                 (SELECT count(*) FROM results r WHERE r.item = x.id) AS got,
-                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status = 0) AS unsure,
+                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status = 1) AS unsure,
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0) AS ai,
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.released IS NOT NULL) AS released,
                 (SELECT avg(score) FROM results r WHERE r.item = x.id) AS mean

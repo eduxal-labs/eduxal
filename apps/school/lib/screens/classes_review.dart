@@ -1,4 +1,4 @@
-// AI mark review: only results the AI was unsure about (results.marker = 0, status = 0), one at a
+// AI mark review: AI marks not reviewed yet (results.marker = 0, status 1 marked), one at a
 // time, with the scanned answer, why the AI was unsure, the marking scheme and a stepper to change
 // the mark before confirming. Confirming an unchanged mark is results.review; a changed one is
 // results.override with the new total. Each confirm is its own action, so leaving keeps what was
@@ -67,7 +67,7 @@ class _ReviewPageState extends State<ReviewPage> {
     _aiMarked = db.count('SELECT count(*) FROM results WHERE item = ? AND marker = 0', [id]);
     _list = [
       for (final r in db.select(
-        'SELECT r.student, r.score, st.name FROM results r JOIN students st ON st.id = r.student WHERE r.item = ? AND r.marker = 0 AND r.status = 0 ORDER BY st.name',
+        'SELECT r.student, r.score, st.name FROM results r JOIN students st ON st.id = r.student WHERE r.item = ? AND r.marker = 0 AND r.status = 1 ORDER BY st.name',
         [id],
       ))
         () {
@@ -111,12 +111,12 @@ class _ReviewPageState extends State<ReviewPage> {
     final item = bytesOf(widget.item);
     if (score == u.ai) {
       s.sync.act('results', 'review', ResultsReview(student: st, item: item), what: 'Confirmed the AI mark for ${u.name} in $_title', local: (l) {
-        patch(l, s.db, 'results', {'student': st, 'item': item}, {'status': 1, 'updated': now});
+        patch(l, s.db, 'results', {'student': st, 'item': item}, {'status': 2, 'updated': now});
       });
     } else {
       final total = (u.total + score - u.ai).clamp(0, 1 << 30);
       s.sync.act('results', 'override', ResultsOverride(student: st, item: item, score: Int64(total)), what: 'Changed ${u.name}\'s mark in $_title to $total', local: (l) {
-        patch(l, s.db, 'results', {'student': st, 'item': item}, {'score': total, 'marker': 1, 'status': 1, 'updated': now});
+        patch(l, s.db, 'results', {'student': st, 'item': item}, {'score': total, 'marker': 1, 'status': 2, 'updated': now});
         if (u.question != null) patch(l, s.db, 'answers', {'student': st, 'item': item, 'question': bytesOf(u.question!)}, {'score': score, 'updated': now});
       });
     }

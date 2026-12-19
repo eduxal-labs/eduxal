@@ -1,6 +1,7 @@
-// Fees: the data and the sheets behind Office > Fees. Matching a payment that came in without a
-// student (status 1, kept as credit) to a student ranked by evidence; recording cash or bank
-// payments; one payment with Reverse; approving waivers; one fee structure with its lines.
+// Fees: the data and the sheets behind Office > Fees. Applying a payment's unused credit
+// (payments.status 1) to one of its student's open invoices (every payment has a student);
+// recording cash or bank payments; one payment with Reverse; approving waivers; one fee
+// structure with its lines.
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:fixnum/fixnum.dart';
@@ -54,8 +55,11 @@ void settleLocal(Local l, Db db, OpenInvoice inv, Object? payment, int amount) {
   upd(l, db, 'invoices', {'id': inv.id, 'status': put >= inv.balance ? 2 : 1, 'settled': inv.settled + put, 'updated': DateTime.now().millisecondsSinceEpoch});
 }
 
-/// Payments that came in without a known student.
-const unmatchedSql = 'SELECT * FROM payments p WHERE p.status = 1 AND NOT EXISTS (SELECT 1 FROM students st WHERE st.id = p.student) ORDER BY p.paid DESC';
+/// Payments with unused credit (status 1) whose student owes on an open invoice. Every payment
+/// has a student; credit is applied to one of that student's invoices.
+const toApplySql = '''SELECT p.*, st.name AS sname, p.amount - coalesce((SELECT sum(amount) FROM settlements WHERE payment = p.id), 0) AS free
+  FROM payments p JOIN students st ON st.id = p.student
+  WHERE p.status = 1 AND EXISTS (SELECT 1 FROM invoices i WHERE i.student = p.student AND i.status IN (0, 1)) ORDER BY p.paid DESC''';
 
 String paymentTitle(SchoolCtx s, Map<String, Object?> p) => '${cash(s, p['amount'] as int?)} · ${methodName(p['method'])}';
 String paymentMeta(Map<String, Object?> p) => [
@@ -64,176 +68,77 @@ String paymentMeta(Map<String, Object?> p) => [
   when(p['paid'] as int?),
 ].join(' · ');
 
-/// A student proposed for an unmatched payment, with the evidence for it.
-class Candidate {
-  Candidate(this.id, this.name, this.number, this.cls);
-  final Object? id;
-  final String name;
-  final int number;
-  final String cls;
-  int score = 0;
-  final why = <String>[];
-  int owes = 0;
-}
-
-/// Ranks students by evidence: invoice or admission numbers in the reference or payer text,
-/// the payer's phone against guardian phones, and the student's name (a lone surname only adds to
-/// other evidence).
-List<Candidate> rankCandidates(Db db, Map<String, Object?> p, {int limit = 4}) {
-  final text = '${p['reference'] ?? ''} ${p['payer'] ?? ''}'.toUpperCase();
-  final tokens = {for (final m in RegExp(r'\d+').allMatches(text)) m.group(0)!};
-  final words = {for (final m in RegExp(r'[A-Z]{3,}').allMatches(text)) m.group(0)!};
-  final payerDigits = ((p['payer'] as String?) ?? '').replaceAll(RegExp(r'\D'), '');
-  final phone = payerDigits.length >= 9 ? payerDigits.substring(payerDigits.length - 9) : null;
-  final out = <Candidate>[];
-  for (final r in db.select('''SELECT st.id, st.name, st.number,
-              (SELECT group_concat(number, ' ') FROM invoices i WHERE i.student = st.id) AS invs,
-              (SELECT group_concat(u.phone, ' ') FROM guardians g JOIN users u ON u.id = g.user WHERE g.student = st.id) AS phones,
-              (SELECT stream FROM placements pl WHERE pl.student = st.id AND pl."left" IS NULL LIMIT 1) AS stream
-       FROM students st WHERE st.status = 0''')) {
-    final c = Candidate(r['id'], (r['name'] as String?) ?? '', (r['number'] as int?) ?? 0, '');
-    final invs = ((r['invs'] as String?) ?? '').split(' ').where((x) => x.isNotEmpty);
-    final hit = invs.where(tokens.contains).firstOrNull;
-    if (hit != null) {
-      c.score += 5;
-      c.why.add('invoice $hit matches');
-    }
-    if (tokens.contains('${c.number}')) {
-      c.score += 4;
-      c.why.add('admission number matches');
-    }
-    if (phone != null) {
-      final phones = ((r['phones'] as String?) ?? '').split(' ').map((x) => x.replaceAll(RegExp(r'\D'), ''));
-      if (phones.any((x) => x.length >= 9 && x.substring(x.length - 9) == phone)) {
-        c.score += 4;
-        c.why.add('guardian phone matches');
-      }
-    }
-    final parts = c.name.toUpperCase().split(' ').where((x) => x.length >= 3).toList();
-    if (parts.length > 1 && parts.every(words.contains)) {
-      c.score += 2;
-      c.why.add('name matches');
-    } else if (c.score > 0 && parts.any(words.contains)) {
-      c.score += 1;
-      c.why.add('part of the name matches');
-    }
-    if (c.score == 0) continue;
-    out.add(
-      Candidate(c.id, c.name, c.number, streamLabel(db, r['stream']))
-        ..score = c.score
-        ..why.addAll(c.why)
-        ..owes = openInvoices(db, c.id).fold(0, (a, i) => a + i.balance),
-    );
-  }
-  out.sort((a, b) => b.score != a.score ? b.score.compareTo(a.score) : b.owes.compareTo(a.owes));
-  return out.take(limit).toList();
-}
-
-/// Match an unmatched payment to a student, or keep it as credit.
-Future<void> openMatch(BuildContext context, String payment) {
+/// Apply a payment's unused credit to one of its student's open invoices.
+Future<void> openApply(BuildContext context, String payment) {
   final s = School.of(context);
-  final p = s.db.first('SELECT * FROM payments WHERE id = ?', [bytesOf(payment)]);
+  final p = s.db.first('''SELECT p.*, st.name AS sname, p.amount - coalesce((SELECT sum(amount) FROM settlements WHERE payment = p.id), 0) AS free
+      FROM payments p LEFT JOIN students st ON st.id = p.student WHERE p.id = ?''', [bytesOf(payment)]);
   if (p == null) return Future.value();
   return sheet<void>(
     context,
-    title: 'Match ${cash(s, p['amount'] as int?)}',
-    builder: (c) => _MatchSheet(payment: p),
+    title: 'Apply ${cash(s, p['free'] as int?)} credit',
+    builder: (c) => _ApplySheet(payment: p),
   );
 }
 
-class _MatchSheet extends StatefulWidget {
-  const _MatchSheet({required this.payment});
+class _ApplySheet extends StatefulWidget {
+  const _ApplySheet({required this.payment});
   final Map<String, Object?> payment;
   @override
-  State<_MatchSheet> createState() => _MatchSheetState();
+  State<_ApplySheet> createState() => _ApplySheetState();
 }
 
-class _MatchSheetState extends State<_MatchSheet> {
-  late List<Candidate> list;
+class _ApplySheetState extends State<_ApplySheet> {
   int pick = 0;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    list = rankCandidates(School.of(context).db, widget.payment);
-  }
-
-  Future<void> _search() async {
-    final h = await pickStudent(context, title: 'Search for another student');
-    if (h == null || !mounted) return;
-    final db = School.of(context).db;
-    final c = Candidate(bytesOf(h.id), h.name, h.number, h.cls)..owes = openInvoices(db, bytesOf(h.id)).fold(0, (a, i) => a + i.balance);
-    setState(() {
-      list = [c, ...list.where((x) => !sameId(x.id, c.id))];
-      pick = 0;
-    });
-  }
-
-  void _save() {
+  void _save(OpenInvoice inv) {
     final s = School.of(context);
     final p = widget.payment;
-    final nav = Navigator.of(context);
-    if (pick >= list.length) {
-      nav.pop();
-      done('Kept as credit. It stays in the list until a student is chosen.');
-      return;
-    }
-    final c = list[pick];
-    final inv = openInvoices(s.db, c.id).firstOrNull;
-    if (inv == null) return;
-    final amount = (p['amount'] as int?) ?? 0;
+    final name = (p['sname'] as String?) ?? 'the student';
+    final free = (p['free'] as int?) ?? 0;
     s.sync.act(
       'payments',
       'apply',
       PaymentsApply(id: p['id'] as List<int>, invoice: inv.id as List<int>),
-      what: 'Matched ${cash(s, amount)} to ${c.name}',
+      what: 'Applied ${cash(s, free)} credit to invoice ${inv.number} for $name',
       local: (l) {
-        upd(l, s.db, 'payments', {'id': p['id'], 'student': c.id, 'status': amount <= inv.balance ? 0 : 1});
-        settleLocal(l, s.db, inv, p['id'], amount);
+        upd(l, s.db, 'payments', {'id': p['id'], 'status': free <= inv.balance ? 0 : 1});
+        settleLocal(l, s.db, inv, p['id'], free);
       },
     );
-    nav.pop();
-    final left = inv.balance - amount;
-    done('Matched to ${c.name}. ${left > 0 ? 'Balance now ${cash(s, left)}.' : 'Invoice ${inv.number} is paid.'} Their guardian gets the receipt.', offline: !s.sync.online);
+    Navigator.of(context).pop();
+    final left = inv.balance - free;
+    done('Applied to invoice ${inv.number}. ${left > 0 ? 'Balance now ${cash(s, left)}.' : 'It is paid.'}', offline: !s.sync.online);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
     final p = widget.payment;
+    final list = openInvoices(s.db, p['student']);
     final chosen = pick < list.length ? list[pick] : null;
-    final nothingOwed = chosen != null && chosen.owes == 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if ((p['reference'] as String?)?.isNotEmpty == true) Line('Reference typed', '"${p['reference']}"'),
-        if ((p['payer'] as String?)?.isNotEmpty == true) Line('From', '${p['payer']}'),
+        Line('For', (p['sname'] as String?) ?? ''),
+        if ((p['reference'] as String?)?.isNotEmpty == true) Line('Reference', '${p['reference']}'),
         Line('Received', '${when(p['paid'] as int?)} · ${methodName(p['method'])}'),
-        const SubTitle('Who is it for?'),
+        const SubTitle('Which invoice?'),
         if (list.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Nothing in the reference points to a student. Search for one, or keep it as credit.', style: Ex.text(size: 13.5, color: kMuted)),
+            child: Text('Nothing is owed right now. The credit goes to their next invoice.', style: Ex.text(size: 13.5, color: kMuted)),
           ),
         for (var i = 0; i < list.length; i++)
           Choice(
-            title: list[i].name,
-            meta: [
-              'Adm ${list[i].number}',
-              if (list[i].cls.isNotEmpty) list[i].cls,
-              list[i].owes > 0 ? 'owes ${cash(s, list[i].owes)}' : 'owes nothing',
-              ...list[i].why,
-            ].join(' · '),
+            title: 'Invoice ${list[i].number} · ${list[i].name}',
+            meta: 'owes ${cash(s, list[i].balance)} · due ${longDate(list[i].due)}',
             selected: pick == i,
             onTap: () => setState(() => pick = i),
           ),
-        Choice(title: 'Keep as credit', meta: 'Hold it until you find the student', selected: pick >= list.length, onTap: () => setState(() => pick = list.length)),
-        if (nothingOwed) Note('${chosen.name} owes nothing right now. Keep it as credit, or pick another student.', tint: Tint.amber),
         SheetButtons(
-          primary: chosen == null ? 'Keep as credit' : 'Match to ${chosen.name}',
-          onPrimary: nothingOwed ? null : _save,
-          secondary: 'Search for another student',
-          onSecondary: _search,
+          primary: chosen == null ? 'Keep as credit' : 'Apply to invoice ${chosen.number}',
+          onPrimary: chosen == null ? () => Navigator.of(context).pop() : () => _save(chosen),
         ),
       ],
     );
@@ -388,12 +293,12 @@ class _RecordSheetState extends State<_RecordSheet> {
   }
 }
 
-/// One payment: details, match (if it has no student) and reverse.
+/// One payment: details, apply unused credit and reverse.
 Future<void> openPayment(BuildContext context, String payment) {
   final s = School.of(context);
   final p = s.db.first('SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student WHERE p.id = ?', [bytesOf(payment)]);
   if (p == null) return Future.value();
-  final unmatched = p['status'] == 1 && p['sname'] == null;
+  final canApply = p['status'] == 1 && openInvoices(s.db, p['student']).isNotEmpty && s.access.anywhere('payments', 'apply');
   final canReverse = p['status'] != 2 && s.access.anywhere('payments', 'reverse');
   return sheet<void>(
     context,
@@ -401,7 +306,7 @@ Future<void> openPayment(BuildContext context, String payment) {
     builder: (c) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Line('For', (p['sname'] as String?) ?? 'Not matched to a student yet'),
+        Line('For', (p['sname'] as String?) ?? ''),
         if ((p['reference'] as String?)?.isNotEmpty == true) Line('Reference', '${p['reference']}'),
         if ((p['payer'] as String?)?.isNotEmpty == true) Line('Paid by', '${p['payer']}'),
         Line('Received', '${when(p['paid'] as int?)} · ${methodName(p['method'])}'),
@@ -411,12 +316,12 @@ Future<void> openPayment(BuildContext context, String payment) {
           1 => 'Held as credit',
           _ => 'Reversed',
         }),
-        if (unmatched)
+        if (canApply)
           SheetButtons(
-            primary: 'Match to a student',
+            primary: 'Apply credit to an invoice',
             onPrimary: () {
               Navigator.of(c).pop();
-              openMatch(context, payment);
+              openApply(context, payment);
             },
           ),
         if (canReverse)
@@ -439,7 +344,7 @@ Future<void> openPayment(BuildContext context, String payment) {
 
 Future<bool> reversePayment(BuildContext context, Map<String, Object?> p) async {
   final s = School.of(context);
-  final who = (p['sname'] as String?) ?? 'the school\'s credit';
+  final who = (p['sname'] as String?) ?? 'the student';
   final ok = await confirm(
     context,
     title: 'Reverse ${cash(s, p['amount'] as int?)}?',
@@ -458,7 +363,8 @@ Future<bool> reversePayment(BuildContext context, Map<String, Object?> p) async 
       for (final st in s.db.select('SELECT invoice, amount FROM settlements WHERE payment = ?', [p['id']])) {
         final inv = s.db.first('SELECT settled FROM invoices WHERE id = ?', [st['invoice']]);
         l.remove('settlements', {'payment': p['id'], 'invoice': st['invoice']});
-        upd(l, s.db, 'invoices', {'id': st['invoice'], 'status': 1, 'settled': (((inv?['settled'] as int?) ?? 0) - ((st['amount'] as int?) ?? 0)).clamp(0, 1 << 62)});
+        final left = (((inv?['settled'] as int?) ?? 0) - ((st['amount'] as int?) ?? 0)).clamp(0, 1 << 62);
+        upd(l, s.db, 'invoices', {'id': st['invoice'], 'status': left > 0 ? 1 : 0, 'settled': left});
       }
     },
   );

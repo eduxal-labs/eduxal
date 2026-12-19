@@ -1,4 +1,4 @@
-// Office > Fees: collected and outstanding, payments to match, fee structures (published ones are
+// Office > Fees: collected and outstanding, credit to apply, fee structures (published ones are
 // locked; copy to next term), waivers to approve, M-Pesa requests that did not go through, and
 // the latest payments (each can be reversed). The sheets and the structure page are in
 // office_b_fees.dart.
@@ -25,9 +25,10 @@ class FeesData {
   late final outstanding = _owing['total'] as int;
   late final owingStudents = _owing['n'] as int;
   late final collected = (db.value('SELECT sum(amount) FROM payments WHERE status != 2') as int?) ?? 0;
-  late final unmatched = db.select(unmatchedSql);
+  late final toApply = db.select(toApplySql);
   late final credit = db.select('''SELECT p.*, st.name AS sname, p.amount - coalesce((SELECT sum(amount) FROM settlements WHERE payment = p.id), 0) AS free
-      FROM payments p JOIN students st ON st.id = p.student WHERE p.status = 1 ORDER BY p.paid DESC''');
+      FROM payments p JOIN students st ON st.id = p.student WHERE p.status = 1
+      AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.student = p.student AND i.status IN (0, 1)) ORDER BY p.paid DESC''');
   late final failed = db.select(
     '''SELECT r.*, st.name AS sname FROM requests r LEFT JOIN students st ON st.id = r.student
       WHERE r.status IN (3, 4) AND r.updated > ? ORDER BY r.updated DESC''',
@@ -36,7 +37,7 @@ class FeesData {
   late final structures = db.select('SELECT st.*, t.name AS tname FROM structures st LEFT JOIN terms t ON t.id = st.term ORDER BY t.starts DESC, st.status, st.name');
   late final waivers = db.select(pendingWaiversSql);
   late final recent = db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
-      WHERE NOT (p.status = 1 AND st.id IS NULL) ORDER BY p.paid DESC LIMIT 8''');
+      ORDER BY p.paid DESC LIMIT 8''');
 }
 
 class FeesArea extends StatelessWidget {
@@ -50,7 +51,7 @@ class FeesArea extends StatelessWidget {
       query: (db, s) => FeesData(db),
       builder: (context, d) {
         final wide = isWide(context);
-        final unmatchedSum = d.unmatched.fold<int>(0, (a, p) => a + ((p['amount'] as int?) ?? 0));
+        final toApplySum = d.toApply.fold<int>(0, (a, p) => a + ((p['free'] as int?) ?? 0));
         final pct = d.billed == 0 ? 0 : (d.collected * 100 / d.billed).round();
         final canRecord = s.access.anywhere('payments', 'cash') || s.access.anywhere('payments', 'bank');
         final waivers = Narrow(
@@ -82,10 +83,10 @@ class FeesArea extends StatelessWidget {
               TileData('Collected', cashShort(s, d.collected), note: d.billed == 0 ? null : '$pct% of ${cashShort(s, d.billed)}', tint: Tint.teal),
               TileData('Outstanding', cashShort(s, d.outstanding), note: plural(d.owingStudents, 'student'), tint: d.outstanding > 0 ? Tint.amber : Tint.muted),
               TileData(
-                'To match',
-                '${d.unmatched.length}',
-                note: d.unmatched.isEmpty ? 'All matched' : cashShort(s, unmatchedSum),
-                tint: d.unmatched.isEmpty ? Tint.teal : Tint.amber,
+                'Credit to apply',
+                '${d.toApply.length}',
+                note: d.toApply.isEmpty ? 'All applied' : cashShort(s, toApplySum),
+                tint: d.toApply.isEmpty ? Tint.teal : Tint.amber,
               ),
               TileData(
                 'Waivers to approve',
@@ -96,17 +97,17 @@ class FeesArea extends StatelessWidget {
               ),
             ]),
             Group(
-              title: 'Payments to match',
+              title: 'Credit to apply',
               children: [
-                for (final p in d.unmatched)
+                for (final p in d.toApply)
                   Item(
                     icon: Icons.link,
                     tint: Tint.amber,
-                    title: paymentTitle(s, p),
-                    meta: paymentMeta(p),
-                    action: 'Match',
+                    title: '${cash(s, p['free'] as int?)} · ${p['sname']}',
+                    meta: 'Unused credit and an invoice is open · ${paymentMeta(p)}',
+                    action: 'Apply',
                     primary: true,
-                    onTap: () => openMatch(context, hexOf(p['id'])),
+                    onTap: () => openApply(context, hexOf(p['id'])),
                   ),
               ],
             ),
@@ -193,16 +194,16 @@ class FeesArea extends StatelessWidget {
 
 AreaSummary feesSummary(SchoolCtx s) {
   final d = FeesData(s.db);
-  final count = d.unmatched.length + d.waivers.length + d.structures.where((x) => x['status'] == 0).length + d.failed.length;
+  final count = d.toApply.length + d.waivers.length + d.structures.where((x) => x['status'] == 0).length + d.failed.length;
   final parts = [
-    if (d.unmatched.isNotEmpty) '${d.unmatched.length} to match',
+    if (d.toApply.isNotEmpty) '${plural(d.toApply.length, 'credit')} to apply',
     if (d.waivers.isNotEmpty) '${plural(d.waivers.length, 'waiver')} to approve',
-    if (d.unmatched.isEmpty && d.waivers.isEmpty) '${cashShort(s, d.collected)} collected',
+    if (d.toApply.isEmpty && d.waivers.isEmpty) '${cashShort(s, d.collected)} collected',
   ];
   return AreaSummary(parts.join(' · '), count);
 }
 
-/// START screens for this area: fees (record a payment), structure, match, waivers, payment.
+/// START screens for this area: fees (record a payment), structure, match (apply credit), waivers, payment.
 void devFees(BuildContext c0, SchoolCtx s, String key) {
   final c = devCtx(c0);
   switch (key) {
@@ -212,9 +213,8 @@ void devFees(BuildContext c0, SchoolCtx s, String key) {
       final st = s.db.first('SELECT id FROM structures ORDER BY (SELECT count(*) FROM invoices i WHERE i.structure = structures.id) DESC LIMIT 1');
       if (st != null) go(c, StructurePage(id: hexOf(st['id'])));
     case 'match':
-      final all = s.db.select(unmatchedSql);
-      final p = all.where((p) => rankCandidates(s.db, p).isNotEmpty).firstOrNull ?? all.firstOrNull;
-      if (p != null) openMatch(c, hexOf(p['id']));
+      final p = s.db.first(toApplySql);
+      if (p != null) openApply(c, hexOf(p['id']));
     case 'waivers':
       openWaivers(c);
     case 'payment':

@@ -427,6 +427,7 @@ String methodName(int m) => switch (m) {
   1 => 'M-Pesa',
   2 => 'Bank',
   3 => 'Cheque',
+  4 => 'Sponsor',
   _ => 'Payment',
 };
 
@@ -486,7 +487,7 @@ class Period {
   final int starts;
   final int ends;
 
-  /// 0 lesson, 1 break, 2 lunch.
+  /// 0 lesson, 1 break, 2 lunch, 3 other.
   final int kind;
 }
 
@@ -607,8 +608,8 @@ class Visit {
   final int time;
   final int? notified;
 
-  /// Still in the sick bay (no outcome yet).
-  bool get open => outcome < 0 || outcome > 2;
+  /// Still resting in the sick bay (outcome 3).
+  bool get open => outcome == 3;
 }
 
 String outcomeWords(int o) => switch (o) {

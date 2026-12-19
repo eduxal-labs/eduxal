@@ -207,7 +207,7 @@ void _sunrise(Db db) {
     s.ins('homeworks', {'id': hw, 'allocation': alloc['7 Blue Mathematics'], 'title': 'Homework 3: Fractions', 'marks': 20, 'due': s.ms + 3600000, 'created': s.ms - 3 * 86400000, 'updated': s.ms});
     var k = 0;
     for (final stu in students.sublist(24, 48)) {
-      s.ins('results', {'student': stu, 'item': cat2, 'kind': 0, 'score': 12 + r.nextInt(18), 'marker': 0, 'status': k++ < 6 ? 0 : 1, 'updated': s.ms});
+      s.ins('results', {'student': stu, 'item': cat2, 'kind': 0, 'score': 12 + r.nextInt(18), 'marker': 0, 'status': k++ < 6 ? 1 : 2, 'updated': s.ms});
     }
 
     // register: 7 Blue not taken today; absent yesterday
@@ -238,7 +238,7 @@ void _sunrise(Db db) {
         s.ins('settlements', {'payment': pid, 'invoice': iid, 'amount': amt, 'created': s.ms});
       }
     }
-    s.ins('payments', {'id': s.id(), 'amount': 500000, 'method': 1, 'reference': 'SLK550210', 'payer': 'MARY W 0722…', 'paid': s.ms - 7200000, 'status': 1, 'created': s.ms});
+    s.ins('payments', {'id': s.id(), 'student': students[1], 'amount': 500000, 'method': 1, 'reference': 'SLK550210', 'payer': 'MARY W 0722…', 'paid': s.ms - 7200000, 'status': 1, 'created': s.ms});
     s.ins('waivers', {'id': s.id(), 'student': students[3], 'kind': 2, 'percent': 50, 'line': 'Tuition', 'sponsor': 'Rotary', 'starts': term, 'reason': 'Bursary', 'created': s.ms});
 
     // reports: draft opener reports
@@ -247,7 +247,7 @@ void _sunrise(Db db) {
     }
 
     // health, discipline
-    s.ins('visits', {'id': s.id(), 'student': students[30], 'complaint': 'Headache, fever 38.4', 'staff': staff['Halima Yusuf'], 'time': s.ms - 3600000, 'updated': s.ms});
+    s.ins('visits', {'id': s.id(), 'student': students[30], 'complaint': 'Headache, fever 38.4', 'outcome': 3, 'staff': staff['Halima Yusuf'], 'time': s.ms - 3600000, 'updated': s.ms});
     s.ins('visits', {'id': s.id(), 'student': amina, 'complaint': 'Grazed knee at games', 'treatment': 'Cleaned and dressed', 'outcome': 0, 'staff': staff['Halima Yusuf'], 'time': s.ms - 26 * 3600000, 'updated': s.ms});
     final ev = s.id();
     for (final stu in [students[60], students[61], students[62]]) {

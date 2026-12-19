@@ -20,6 +20,7 @@ import 'office_b_common.dart';
 abstract final class Aud {
   static const staff = 1;
   static const guardians = 2;
+  static const students = 4;
 }
 
 typedef Target = ({int scope, String object});
@@ -38,7 +39,7 @@ String targetName(Db db, Target t) => switch (t.scope) {
 /// "Whole school · guardians", "Grade 8, 7 Blue · guardians and staff".
 String audienceLine(Db db, List<Target> targets, int audience) {
   final where = targets.isEmpty || targets.any((t) => t.scope == Scope.school) ? 'Whole school' : targets.map((t) => targetName(db, t)).join(', ');
-  final who = [if (audience & Aud.guardians != 0) 'guardians', if (audience & Aud.staff != 0) 'staff'];
+  final who = [if (audience & Aud.guardians != 0) 'guardians', if (audience & Aud.staff != 0) 'staff', if (audience & Aud.students != 0) 'students'];
   return who.isEmpty ? where : '$where · ${who.join(' and ')}';
 }
 

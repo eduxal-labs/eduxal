@@ -194,7 +194,7 @@ class RecentActivity extends StatelessWidget {
     query: (db, s) {
       final out = <(int, String, String)>[];
       for (final p in db.select('SELECT p.amount, p.paid, st.name FROM payments p LEFT JOIN students st ON st.id = p.student WHERE p.status != 2 ORDER BY p.paid DESC LIMIT ?', [limit])) {
-        out.add(((p['paid'] as int?) ?? 0, 'Payment received', '${s.cash(p['amount'] as int?)} · ${(p['name'] as String?) ?? 'not matched yet'}'));
+        out.add(((p['paid'] as int?) ?? 0, 'Payment received', '${s.cash(p['amount'] as int?)} · ${(p['name'] as String?) ?? 'a student'}'));
       }
       for (final v in db.select('SELECT v.time, v.complaint, st.name FROM visits v JOIN students st ON st.id = v.student ORDER BY v.time DESC LIMIT ?', [limit])) {
         out.add(((v['time'] as int?) ?? 0, 'Sick-bay visit', '${v['name']} · ${v['complaint'] ?? ''}'));

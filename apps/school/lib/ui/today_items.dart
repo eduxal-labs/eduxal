@@ -154,7 +154,7 @@ TodayData computeToday(Db db, Access a) {
   for (final t in a.teaching) {
     final alloc = bytesOf(t.allocation);
     for (final w in db.select(
-      '''SELECT x.id, x.title, x.due, (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status = 0) AS unsure,
+      '''SELECT x.id, x.title, x.due, (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status = 1) AS unsure,
                 (SELECT count(*) FROM results r WHERE r.item = x.id) AS got
          FROM (SELECT id, title, due FROM assessments WHERE allocation = ? UNION ALL SELECT id, title, due FROM homeworks WHERE allocation = ?) x''',
       [alloc, alloc],
@@ -171,8 +171,8 @@ TodayData computeToday(Db db, Access a) {
   // Office areas
   final areaKeys = {for (final x in a.officeAreas) x.key};
   if (areaKeys.contains('fees')) {
-    final credit = db.count('SELECT count(*) FROM payments WHERE status = 1');
-    if (credit > 0) needs.add(TodayItem(icon: Icons.link, tint: Tint.amber, title: 'Match ${plural(credit, 'payment')}', meta: 'Kept as credit until matched to a student', tag: 'Fees', action: 'Match', go: Go.payments, when: now));
+    final credit = db.count('SELECT count(*) FROM payments p WHERE p.status = 1 AND EXISTS (SELECT 1 FROM invoices i WHERE i.student = p.student AND i.status IN (0, 1))');
+    if (credit > 0) needs.add(TodayItem(icon: Icons.link, tint: Tint.amber, title: 'Apply ${plural(credit, 'credit')}', meta: 'Unused credit for students who owe on an invoice', tag: 'Fees', action: 'Apply', go: Go.payments, when: now));
     final drafts = db.count('SELECT count(*) FROM structures WHERE status = 0');
     if (drafts > 0) needs.add(TodayItem(icon: Icons.receipt_long_outlined, tint: Tint.ink, title: 'Publish ${plural(drafts, 'fee structure')}', meta: 'Drafts are not billed yet', tag: 'Fees', action: 'Open', go: Go.payments, when: now + 86400000));
     final failed = db.count('SELECT count(*) FROM requests WHERE status IN (3, 4) AND updated > ?', [now - 86400000]);
@@ -201,7 +201,7 @@ TodayData computeToday(Db db, Access a) {
     if (drafts > 0) needs.add(TodayItem(icon: Icons.calendar_view_week_outlined, tint: Tint.ink, title: 'Timetable draft waiting', meta: 'Publish it so teachers and guardians see it', tag: 'Timetable', action: 'Open', go: Go.timetable, when: now + 86400000));
   }
   if (areaKeys.contains('health')) {
-    final inBay = db.count('SELECT count(*) FROM visits WHERE (outcome IS NULL OR outcome = 3) AND time >= ?', [today]);
+    final inBay = db.count('SELECT count(*) FROM visits WHERE outcome = 3');
     if (inBay > 0) needs.add(TodayItem(icon: Icons.medical_services_outlined, tint: Tint.red, title: '${plural(inBay, 'student')} in the sick bay', meta: 'Record an outcome for each', tag: 'Health', action: 'Open', go: Go.visit, when: now));
   }
   if (areaKeys.contains('students')) {

@@ -260,7 +260,7 @@ Future<void> addSchedule(BuildContext context) async {
 
 void openSchedule(BuildContext context, String id) => go(context, SchedulePage(id: id));
 
-const periodKinds = {0: 'Lesson', 1: 'Break', 2: 'Lunch'};
+const periodKinds = {0: 'Lesson', 1: 'Break', 2: 'Lunch', 3: 'Other'};
 
 int? _minutes(String? t) {
   final m = RegExp(r'^(\d{1,2})[:.](\d{2})$').firstMatch((t ?? '').trim());
@@ -317,6 +317,7 @@ class SchedulePage extends StatelessWidget {
                     icon: switch (p['kind']) {
                       1 => Icons.free_breakfast_outlined,
                       2 => Icons.restaurant_outlined,
+                      3 => Icons.event_note_outlined,
                       _ => Icons.menu_book_outlined,
                     },
                     tint: p['kind'] == 0 ? Tint.ink : Tint.muted,

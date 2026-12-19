@@ -67,7 +67,7 @@ void seedChildren(Seed s, Uint8List me) {
     final item = s.id();
     final when = s.ms - w.$5 * day;
     s.ins('assessments', {'id': item, 'allocation': a, 'kind': 0, 'title': w.$1, 'marks': w.$3, 'due': when, 'created': when - 3 * day, 'updated': when});
-    s.ins('results', {'student': amina, 'item': item, 'kind': 0, 'score': w.$4, 'marker': 0, 'status': 1, 'updated': when, 'released': when + 3600000});
+    s.ins('results', {'student': amina, 'item': item, 'kind': 0, 'score': w.$4, 'marker': 0, 'status': 2, 'updated': when, 'released': when + 3600000});
     if (w.$1 == 'Maths CAT 2') cat2 = item;
   }
   if (cat2 != null) {
@@ -92,7 +92,7 @@ void seedChildren(Seed s, Uint8List me) {
     'term': term,
     'starts': s.ms - 20 * day,
     'ends': s.ms - 17 * day,
-    'status': 2,
+    'status': 4,
     'staff': head,
     'created': s.ms,
     'updated': s.ms,
@@ -143,7 +143,7 @@ void seedChildren(Seed s, Uint8List me) {
   s.ins('conditions', {
     'id': s.id(),
     'student': amina,
-    'kind': 0,
+    'kind': 1,
     'name': 'Mild asthma',
     'severity': 0,
     'notes': 'Inhaler in her bag',
@@ -312,7 +312,7 @@ void seedClasses(Seed s, Uint8List me) {
       s.ins('assessments', {'id': id, 'allocation': allocBlue, 'item': topicIds[c.$2 > 10 ? 0 : 1], 'kind': 0, 'title': c.$1, 'marks': 20, 'due': s.ms - c.$2 * day, 'created': s.ms - (c.$2 + 5) * day, 'updated': s.ms - c.$2 * day});
       for (final k in blueKids) {
         final score = ((strength[hexOf(k)] ?? 60) / 100 * 20 + r.nextInt(5) - 2).round().clamp(2, 20);
-        s.ins('results', {'student': k, 'item': id, 'kind': 0, 'score': score, 'marker': 0, 'status': 1, 'updated': s.ms - (c.$2 - 1) * day, 'released': c.$3 ? s.ms - (c.$2 - 2) * day : null});
+        s.ins('results', {'student': k, 'item': id, 'kind': 0, 'score': score, 'marker': 0, 'status': 2, 'updated': s.ms - (c.$2 - 1) * day, 'released': c.$3 ? s.ms - (c.$2 - 2) * day : null});
       }
     }
   }
@@ -328,7 +328,7 @@ void seedClasses(Seed s, Uint8List me) {
       (4, 4, 'Looks fully correct, but the 6 in 680 is hard to read.'),
       (1, 3, 'Used base × height without the half. Unit is correct.'),
     ];
-    final open = db.select('SELECT student FROM results WHERE item = ? AND status = 0 ORDER BY student', [cat2]);
+    final open = db.select('SELECT student FROM results WHERE item = ? AND marker = 0 AND status = 1 ORDER BY student', [cat2]);
     for (var i = 0; i < open.length && i < unsure.length; i++) {
       s.ins('answers', {'student': open[i]['student'], 'item': cat2, 'question': s.id(), 'score': unsure[i].$1, 'marks': unsure[i].$2, 'feedback': unsure[i].$3, 'updated': s.ms});
     }
@@ -374,7 +374,7 @@ void seedClasses(Seed s, Uint8List me) {
   final agnes = s.id();
   s.ins('users', {'id': agnes, 'name': 'Agnes Mutua', 'phone': '+254733000212'});
   s.ins('guardians', {'student': blueKids[1], 'user': agnes, 'kind': 0, 'primary': 1, 'fees': 1, 'pickup': 1, 'created': s.ms, 'updated': s.ms});
-  s.ins('conditions', {'id': s.id(), 'student': blueKids[1], 'kind': 0, 'name': 'Peanut allergy', 'severity': 3, 'notes': 'EpiPen in the office', 'staff': user['Halima Yusuf'], 'created': s.ms, 'updated': s.ms});
+  s.ins('conditions', {'id': s.id(), 'student': blueKids[1], 'kind': 0, 'name': 'Peanut allergy', 'severity': 2, 'notes': 'EpiPen in the office', 'staff': user['Halima Yusuf'], 'created': s.ms, 'updated': s.ms});
 }
 
 /// People, roles and access, students, terms: what each role allows (with relation guards), a
@@ -505,7 +505,7 @@ void seedOfficeA(Seed s, Uint8List me) {
 
 
 /// Office > Exams, Fees, Notices, Health, Discipline: exams with papers, report comments, more
-/// structures and unmatched payments, a draft notice with targets and reads, sick-bay visits and
+/// structures and payments held as credit, a draft notice with targets and reads, sick-bay visits and
 /// conditions, and decided and closed incidents.
 void seedOfficeB(Seed s, Uint8List me) {
   final db = s.db;
@@ -586,7 +586,7 @@ void seedOfficeB(Seed s, Uint8List me) {
     }
   }
 
-  // fees: more structures (one draft), unmatched payments, a failed M-Pesa request, a second waiver
+  // fees: more structures (one draft), payments held as credit (every payment has a student), a failed M-Pesa request, a second waiver
   final g8 = streams['8 Red']!.$2, g7 = streams['7 Blue']!.$2;
   final str8 = s.id(), boarding = s.id();
   s.ins('structures', {
@@ -626,10 +626,9 @@ void seedOfficeB(Seed s, Uint8List me) {
   final local = myPhone.startsWith('+254') ? '0${myPhone.substring(4)}' : myPhone;
   final blue7 = kids('7 Blue');
   final adm = db.value('SELECT number FROM students WHERE id = ?', [blue7[5]]);
-  final zero = Uint8List(12);
   s.ins('payments', {
     'id': s.id(),
-    'student': zero,
+    'student': amina,
     'amount': 1200000,
     'method': 1,
     'reference': 'SAK7X2Q9LM',
@@ -640,7 +639,7 @@ void seedOfficeB(Seed s, Uint8List me) {
   });
   s.ins('payments', {
     'id': s.id(),
-    'student': zero,
+    'student': blue7[5],
     'amount': 350000,
     'method': 2,
     'reference': 'EQ448120 $adm FEES',

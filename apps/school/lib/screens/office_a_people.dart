@@ -512,7 +512,7 @@ class PersonPage extends StatelessWidget {
     final s = School.of(context);
     final ok = await confirm(context, title: 'Remove $name from ${s.name}?', body: 'They lose access at once and the school leaves their app. Work they recorded stays.', yes: 'Remove', danger: true);
     if (!ok || !context.mounted) return;
-    s.sync.act('memberships', 'revoke', MembershipsRevoke(user: bytesOf(user)), what: 'Remove $name from the school', local: (l) => l.put('memberships', {'user': bytesOf(user), 'status': 2, 'updated': DateTime.now().millisecondsSinceEpoch}));
+    s.sync.act('memberships', 'revoke', MembershipsRevoke(user: bytesOf(user)), what: 'Remove $name from the school', local: (l) => l.put('memberships', {'user': bytesOf(user), 'status': 3, 'updated': DateTime.now().millisecondsSinceEpoch}));
     done('$name removed.', offline: !s.sync.online);
     Navigator.of(context).maybePop();
   }

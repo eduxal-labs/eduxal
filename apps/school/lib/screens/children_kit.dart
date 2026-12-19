@@ -455,7 +455,7 @@ class WeekGrid extends StatelessWidget {
             children: [
               time,
               const SizedBox(width: 6),
-              Expanded(child: _cell(p.kind == 2 ? 'Lunch' : 'Break', '', _cOff, minHeight: 34)),
+              Expanded(child: _cell(p.kind == 2 ? 'Lunch' : p.kind == 1 ? 'Break' : p.name, '', _cOff, minHeight: 34)),
             ],
           ),
         );

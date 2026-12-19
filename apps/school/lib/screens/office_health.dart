@@ -2,8 +2,8 @@
 // send home), visits this week, and standing conditions (critical ones first). Logging a visit is a
 // form page. Guardians see visits for their own child.
 //
-// visits.outcome: 0 back to class · 1 sent home · 2 hospital; this app also uses 3 = still resting
-// in the sick bay (the schema has no value for it yet, see the report).
+// visits.outcome: 0 back to class · 1 sent home · 2 hospital · 3 resting in the sick bay (still
+// open). Never null.
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:fixnum/fixnum.dart';

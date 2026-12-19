@@ -70,6 +70,7 @@ class _RegisterPageState extends State<RegisterPage> {
       )) {
         final id = hexOf(r['student']);
         final st = r['status'] as int? ?? 0;
+        if (st == Att.leftEarly) continue; // was present when the register was taken
         _status[id] = st == 1 ? 1 : 2;
         if (st != 1) _reason[id] = st == 3 ? 0 : st == 2 ? 1 : 2;
       }
