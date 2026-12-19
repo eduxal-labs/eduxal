@@ -411,7 +411,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SelectableText(s.str('name'), style: Ex.heading(size: 20)),
+                    SelectableText(s.str('name'), style: Ex.heading(size: 21)),
                     const SizedBox(height: 2),
                     Text('${_place(s)} · since ${date(s.n('created'))}', style: Ex.mutedSmall),
                     const SizedBox(height: 6),
@@ -431,21 +431,18 @@ class _SchoolDetailState extends State<SchoolDetail> {
               if (session.can('settings', 'set residency') || session.can('settings', 'set replica'))
                 Tip(icon: Icons.public, label: 'Data residency', onPressed: () => _settings(s)),
               if (session.can('schools', 'change status') || session.can('schools', 'close'))
-                OutlinedButton.icon(
-                  onPressed: () => _setStatus(s),
-                  style: OutlinedButton.styleFrom(foregroundColor: Ex.redInk),
-                  icon: const Icon(Icons.block, size: 18),
-                  label: const Text('Change status'),
-                ),
+                Tip(icon: Icons.block, label: 'Change status', danger: true, onPressed: () => _setStatus(s)),
             ],
           ),
-          const SizedBox(height: 10),
-          Fact.text('Short name', s.str('slug')),
-          Fact.text('Kind', schoolKind[s.i('kind')] ?? '${s.i('kind')}'),
-          Fact.text('Members', n(s.i('members'))),
-          Fact.text('Data agreement', s.i('agreed') > 0 ? 'Accepted ${date(s.n('agreed'))}' : 'Not yet accepted'),
-          Fact.text('Residency', residencyName[settings?.i('residency') ?? 0] ?? '—'),
-          Fact.text('Serving copy', settings?.s('replica') ?? 'None'),
+          const SizedBox(height: 18),
+          FactGrid([
+            ('Short name', s.str('slug')),
+            ('Kind', schoolKind[s.i('kind')] ?? '${s.i('kind')}'),
+            ('Members', n(s.i('members'))),
+            ('Data agreement', s.i('agreed') > 0 ? 'Accepted ${date(s.n('agreed'))}' : 'Not yet accepted'),
+            ('Residency', residencyName[settings?.i('residency') ?? 0] ?? '—'),
+            ('Serving copy', settings?.s('replica') ?? 'None'),
+          ]),
 
           // Curriculums
           DetailBlock(

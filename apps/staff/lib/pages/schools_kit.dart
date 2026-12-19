@@ -367,3 +367,44 @@ class ItemLine extends StatelessWidget {
     ),
   );
 }
+
+/// The web's `.facts`: label over value in two columns, a line above and between rows.
+class FactGrid extends StatelessWidget {
+  const FactGrid(this.facts, {super.key});
+  final List<(String, String)> facts;
+  @override
+  Widget build(BuildContext context) {
+    Widget cell((String, String) f) => Container(
+      padding: const EdgeInsets.fromLTRB(0, 12, 8, 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Ex.line2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
+          SelectableText(f.$2, style: Ex.text(size: 15, weight: FontWeight.w600)),
+        ],
+      ),
+    );
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Ex.line)),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < facts.length; i += 2)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cell(facts[i])),
+                  Expanded(child: i + 1 < facts.length ? cell(facts[i + 1]) : const SizedBox.shrink()),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

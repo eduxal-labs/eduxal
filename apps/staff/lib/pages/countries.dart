@@ -143,8 +143,7 @@ class _CountriesPageState extends State<CountriesPage> {
           else
             for (final c in list)
               LineTile(
-                leading: Flag(c.str('code')),
-                title: Text(c.str('name')),
+                title: Text(c.str('name'), style: Ex.text(weight: FontWeight.w600)),
                 subtitle: Text(
                   [
                     '${c.str('code')} · ${c.str('prefix')} · ${c.str('currency')}',
@@ -169,14 +168,14 @@ class _CountryTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget th(String s, {bool right = false}) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Text(
         s,
         textAlign: right ? TextAlign.right : TextAlign.left,
         style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted),
       ),
     );
-    Widget td(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), child: w);
+    Widget td(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), child: w);
     Widget tx(String s, {bool right = false, bool muted = false, bool strong = false}) => td(
       Text(
         s,
@@ -217,17 +216,7 @@ class _CountryTable extends StatelessWidget {
           TableRow(
             decoration: line,
             children: [
-              td(
-                Row(
-                  children: [
-                    Flag(c.str('code')),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(c.str('name'), style: Ex.text(size: 14, weight: FontWeight.w600)),
-                    ),
-                  ],
-                ),
-              ),
+              td(Text(c.str('name'), style: Ex.text(size: 14, weight: FontWeight.w600))),
               tx(c.str('code')),
               tx(c.str('prefix')),
               tx(c.str('currency')),
@@ -235,9 +224,7 @@ class _CountryTable extends StatelessWidget {
               if (counted) ...[tx(n(c.i('schools')), right: true), tx(n(c.i('curriculums')), right: true)],
               Align(
                 alignment: Alignment.centerRight,
-                child: onEdit == null
-                    ? const SizedBox.shrink()
-                    : Tip(icon: Icons.edit_outlined, size: 18, label: 'Edit ${c.str('name')}', onPressed: () => onEdit!(c)),
+                child: onEdit == null ? const SizedBox.shrink() : Tip(icon: Icons.edit_outlined, label: 'Edit ${c.str('name')}', onPressed: () => onEdit!(c)),
               ),
             ],
           ),
