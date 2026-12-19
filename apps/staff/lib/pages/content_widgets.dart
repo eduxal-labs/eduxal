@@ -276,6 +276,7 @@ class _Extra extends StatelessWidget {
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
+        showTrailingIcon: false,
         tilePadding: EdgeInsets.zero,
         title: Text(
           'Also in this version: ${extra.keys.join(', ')}',
@@ -740,10 +741,10 @@ class VersionList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return empty ?? const SizedBox.shrink();
-    return Column(children: [for (final (i, v) in items.indexed) _versionRow(v, i)]);
+    return Column(children: [for (final (i, v) in items.indexed) _versionRow(context, v, i)]);
   }
 
-  Widget _versionRow(Json v, int i) {
+  Widget _versionRow(BuildContext context, Json v, int i) {
     final ai = v.s('source') == 'ai';
     final size = v.i('size');
     final reviewed = v.b('in_review') || v.i('approvals') > 0 || v.i('changes') > 0 || v.i('rejections') > 0;
@@ -783,7 +784,7 @@ class VersionList extends StatelessWidget {
             ),
         ],
       ),
-      trailing: const Icon(Icons.chevron_right, color: Ex.faint),
+      trailing: isWide(context) ? const Icon(Icons.chevron_right, color: Ex.faint) : null,
     );
   }
 }

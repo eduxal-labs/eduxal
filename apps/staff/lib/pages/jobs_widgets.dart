@@ -1010,12 +1010,6 @@ class _JsonBlockState extends State<_JsonBlock> {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               children: [
-                AnimatedRotation(
-                  turns: _open ? 0.25 : 0,
-                  duration: const Duration(milliseconds: 150),
-                  child: Text('▶', style: Ex.text(size: 9, color: Ex.ink)),
-                ),
-                const SizedBox(width: 6),
                 Expanded(
                   child: Text.rich(
                     TextSpan(

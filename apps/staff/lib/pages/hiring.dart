@@ -766,11 +766,6 @@ class _DetailsState extends State<_Details> {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               children: [
-                SizedBox(
-                  width: 14,
-                  child: Text(_open ? '▼' : '▶', style: Ex.text(size: 9, color: Ex.ink)),
-                ),
-                const SizedBox(width: 4),
                 Text(widget.title, style: Ex.text(size: 14, weight: FontWeight.w600)),
               ],
             ),

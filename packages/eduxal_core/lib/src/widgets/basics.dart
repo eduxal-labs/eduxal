@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart' hide Icons;
 import '../icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api/client.dart';
 import '../format.dart';
@@ -337,6 +338,54 @@ class Tip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A row of icon buttons that stays short on phones: on wide screens every [Tip] shows; on phones the
+/// first [keep] show and the rest move into a ⋯ menu (icon + label, danger items in red).
+/// Only enabled tips go into the menu; with [keep] + 1 or fewer tips everything shows as is.
+class TipGroup extends StatelessWidget {
+  const TipGroup({super.key, required this.tips, this.keep = 2, this.spacing = 8});
+  final List<Tip> tips;
+  final int keep;
+  final double spacing;
+  @override
+  Widget build(BuildContext context) {
+    final shown = isWide(context) || tips.length <= keep + 1 ? tips : tips.take(keep).toList();
+    final rest = shown.length == tips.length ? const <Tip>[] : tips.skip(keep).toList();
+    return Wrap(
+      spacing: spacing,
+      runSpacing: spacing,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [...shown, if (rest.isNotEmpty) MoreTips(tips: rest, small: tips.first.size < 20)],
+    );
+  }
+}
+
+/// A ⋯ button whose menu lists the given tips by icon and label.
+class MoreTips extends StatelessWidget {
+  const MoreTips({super.key, required this.tips, this.small = false});
+  final List<Tip> tips;
+  final bool small;
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    alignmentOffset: const Offset(0, 6),
+    style: MenuStyle(
+      backgroundColor: const WidgetStatePropertyAll(Ex.white),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Ex.line)),
+      ),
+      padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+    ),
+    menuChildren: [
+      for (final t in tips)
+        MenuItemButton(
+          leadingIcon: Icon(t.icon, size: 18, color: t.danger ? Ex.redInk : Ex.ink),
+          onPressed: t.onPressed,
+          child: Text(t.label, style: Ex.text(size: 14.5, color: t.danger ? Ex.redInk : Ex.ink)),
+        ),
+    ],
+    builder: (context, ctl, _) => Tip(icon: LucideIcons.ellipsis, label: 'More actions', size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
+  );
 }
 
 /// One row of a list: lines between rows, no cards.

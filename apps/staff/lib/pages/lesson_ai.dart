@@ -197,7 +197,7 @@ class _JobRow extends StatelessWidget {
         children: [
           if (isWide(context) && j['cost'] != null) ...[Text(usd(j.i('cost')), style: Ex.mutedSmall), const SizedBox(width: 10)],
           StatusChip(_statusOf(j)),
-          const Icon(Icons.chevron_right, color: Ex.faint),
+          if (isWide(context)) const Icon(Icons.chevron_right, color: Ex.faint),
         ],
       ),
     );

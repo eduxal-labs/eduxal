@@ -465,22 +465,41 @@ class Toolbar extends StatelessWidget {
   const Toolbar({super.key, required this.children});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => children.isEmpty
-      ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          // Phones keep the actions on the right, clear of the text; wider screens line them up as the web does.
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: isWide(context) ? WrapAlignment.start : WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: children,
-            ),
-          ),
-        );
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    final wide = isWide(context);
+    final items = compactActions(context, children);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      // Phones keep the actions on the right, clear of the text; wider screens line them up as the web does.
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: wide ? WrapAlignment.start : WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: items,
+        ),
+      ),
+    );
+  }
+}
+
+/// Phones: labelled buttons stay; when there are more than three icon buttons only the first two show
+/// and the rest go into a ⋯ menu. Wide screens get [children] unchanged.
+List<Widget> compactActions(BuildContext context, List<Widget> children) {
+  if (isWide(context)) return children;
+  final tips = [
+    for (final c in children)
+      if (c is Tip) c else if (c is DangerButton) Tip(icon: c.icon, label: c.label, danger: true, onPressed: c.onPressed),
+  ];
+  if (tips.length <= 3) return children;
+  return [
+    TipGroup(tips: tips, spacing: 6),
+    for (final c in children)
+      if (c is! Tip && c is! DangerButton) c,
+  ];
 }
 
 /// An outlined button in the danger colour.
