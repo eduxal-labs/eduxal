@@ -1,6 +1,5 @@
 // Formatting of numbers, dates and money, and helpers for status labels.
 
-import 'dart:ui' show Color;
 
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';

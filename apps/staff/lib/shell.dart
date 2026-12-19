@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'labels.dart';
 import 'names.dart';
 import 'nav.dart';
+import 'notify.dart';
 import 'palette.dart';
 import 'pages/account.dart';
 import 'permissions.dart';
@@ -34,6 +35,8 @@ class _ShellState extends State<Shell> {
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _rail = p.getBool('eduxal.staff.rail') ?? false);
     });
+    // Ask for notifications once, after the first frame of the signed-in app.
+    WidgetsBinding.instance.addPostFrameCallback((_) => askNotifications());
   }
 
   void _toggleRail() {
@@ -161,116 +164,124 @@ class _ShellState extends State<Shell> {
     final visible = visibleSections();
     final bottom = visible.take(4).toList();
     final rest = visible.skip(4).toList();
-    final idx = bottom.indexWhere((s) => s.id == current);
     final account = session.account;
+    final path = widget.location;
+    // As the web: Profile and sections reached from More open with a back button and no bottom bar.
+    final inRest = rest.where((s) => s.id == current).firstOrNull;
+    final sub = path == '/profile'
+        ? ('Profile', '/')
+        : inRest != null
+        ? (inRest.label, '/more')
+        : null;
+    final idx = path == '/more' ? bottom.length : bottom.indexWhere((s) => s.id == current);
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            const Image(image: Ex.logo, width: 30, height: 30),
-            const SizedBox(width: 8),
-            // Phones show the wordmark alone, as the web's top bar.
-            Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
-          ],
-        ),
+        titleSpacing: sub == null ? 16 : 4,
+        automaticallyImplyLeading: false,
+        title: sub == null
+            ? Row(
+                children: [
+                  const Image(image: Ex.logo, width: 30, height: 30),
+                  const SizedBox(width: 8),
+                  Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
+                ],
+              )
+            : Row(
+                children: [
+                  IconButton(tooltip: 'Back', onPressed: () => context.go(sub.$2), icon: const Icon(LucideIcons.chevronLeft, size: 24)),
+                  const SizedBox(width: 2),
+                  Expanded(child: Text(sub.$1, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis)),
+                ],
+              ),
         actions: [
-          Tip(icon: Icons.search, label: 'Search or jump to', onPressed: () => openPalette(context)),
-          const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: InkResponse(
-              onTap: () => _moreSheet(context, rest, current),
-              child: Semantics(
-                label: 'Account and more',
-                button: true,
-                child: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 34),
+          if (path != '/profile')
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: InkResponse(
+                onTap: () => context.go('/profile'),
+                child: Semantics(
+                  label: 'Profile',
+                  button: true,
+                  child: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 36),
+                ),
               ),
             ),
-          ),
         ],
       ),
       body: widget.child,
-      bottomNavigationBar: WaterBar(
-        selected: idx >= 0 ? idx : bottom.length,
-        onSelected: (i) {
-          if (i < bottom.length) {
-            context.go(bottom[i].path);
-          } else {
-            _moreSheet(context, rest, current);
-          }
-        },
-        items: [for (final s in bottom) (s.icon, s.short), (Icons.more_horiz, 'More')],
-      ),
+      bottomNavigationBar: sub != null
+          ? null
+          : WaterBar(
+              selected: idx >= 0 ? idx : bottom.length,
+              onSelected: (i) => context.go(i < bottom.length ? bottom[i].path : '/more'),
+              items: [for (final s in bottom) (s.icon, s.short), (Icons.more_horiz, 'More')],
+            ),
     );
   }
+}
 
-  void _moreSheet(BuildContext context, List<Section> rest, String? current) {
-    final account = session.account;
-    // As the web's More sheet: compact 48px rows, muted icons, the open section on white;
-    // then the account row with a sign-out button, and the account items.
-    Widget item(BuildContext c, IconData icon, String text, VoidCallback run, {bool active = false}) => Material(
-      color: active ? Ex.white : Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
+/// Phones: every section not in the bottom bar, grouped as in the sidebar, each opening its page.
+class MorePage extends StatelessWidget {
+  const MorePage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final visible = visibleSections();
+    final rest = visible.skip(4).toList();
+    Widget item(IconData icon, String label, VoidCallback onTap) => Material(
+      color: Ex.white,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          Navigator.of(c).pop();
-          run();
-        },
+        onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: Ex.muted),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(10)),
+                child: Icon(icon, size: 20, color: Ex.ink2),
+              ),
               const SizedBox(width: 14),
-              Expanded(child: Text(text, style: Ex.text(size: 15, weight: active ? FontWeight.w600 : FontWeight.w500))),
+              Expanded(child: Text(label, style: Ex.text(size: 15.5, weight: FontWeight.w500))),
+              const Icon(LucideIcons.chevronRight, size: 18, color: Ex.faint),
             ],
           ),
         ),
       ),
     );
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: Ex.paper,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
-      builder: (c) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+    Widget group(String title, List<Widget> items) => Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final s in rest) item(c, s.icon, s.label, () => context.go(s.path), active: current == s.id),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(title.toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.72)),
+          ),
           Container(
-            margin: const EdgeInsets.only(top: 6, bottom: 2),
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: Ex.line))),
-            child: Row(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: Ex.line)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
               children: [
-                PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 38),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(account?.str('name') ?? '', style: Ex.text(size: 14.5, weight: FontWeight.w600)),
-                      Text(account?.obj('staff')?.str('title') ?? 'Staff', style: Ex.mutedSmall),
-                    ],
-                  ),
-                ),
-                Tip(icon: LucideIcons.logOut, label: 'Sign out', onPressed: () => session.signOut()),
+                for (final (i, w) in items.indexed) ...[if (i > 0) const Divider(height: 1, indent: 64, color: Ex.line2), w],
               ],
             ),
           ),
-          item(c, LucideIcons.user, 'Profile', () => openProfile(context)),
-          item(c, LucideIcons.smartphone, 'Sessions', () => openSessions(context)),
-          item(c, LucideIcons.shield, 'Permissions', () => openPermissions(context)),
-          item(c, LucideIcons.download, 'Get the app', () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication)),
         ],
       ),
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 18),
+          child: Text('More', style: Ex.heading(size: 26, weight: FontWeight.w800)),
+        ),
+        for (final g in groups)
+          if (rest.any((s) => s.group == g)) group(g, [for (final s in rest.where((s) => s.group == g)) item(s.icon, s.label, () => context.go(s.path))]),
+        group('App', [item(LucideIcons.download, 'Get the app', () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication))]),
+      ],
     );
   }
 }
@@ -278,21 +289,7 @@ class _ShellState extends State<Shell> {
 class _Wordmark extends StatelessWidget {
   const _Wordmark();
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
-      const SizedBox(width: 10),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(999)),
-        child: Text(
-          'staff',
-          style: Ex.text(size: 11.5, weight: FontWeight.w700, color: Ex.tealInk),
-        ),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) => Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800));
 }
 
 class _NavItem extends StatelessWidget {
@@ -424,7 +421,7 @@ class _AccountButton extends StatelessWidget {
             ],
           ),
         ),
-        MenuItemButton(leadingIcon: const Icon(LucideIcons.user, size: 18), onPressed: () => openProfile(context), child: const Text('Profile')),
+        MenuItemButton(leadingIcon: const Icon(LucideIcons.user, size: 18), onPressed: () => context.go('/profile'), child: const Text('Profile')),
         MenuItemButton(leadingIcon: const Icon(LucideIcons.smartphone, size: 18), onPressed: () => openSessions(context), child: const Text('Sessions')),
         MenuItemButton(leadingIcon: const Icon(LucideIcons.shield, size: 18), onPressed: () => openPermissions(context), child: const Text('Permissions')),
         MenuItemButton(

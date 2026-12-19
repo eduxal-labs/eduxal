@@ -1,23 +1,36 @@
-// The signed-in person's own account, opened from the account menu as sheets (never a page):
-// Profile (photo, name, email) and Sessions (devices signed in), as the web's AccountSheets.tsx. Permissions lives in permissions.dart.
+// The signed-in person's own account: the Profile page (photo, name, email, then Sessions, Permissions
+// and Sign out) and the Sessions sheet, as the web's AccountSheets.tsx. Permissions lives in permissions.dart.
 
 import 'package:eduxal_core/eduxal_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../labels.dart';
 import '../names.dart';
+import '../permissions.dart';
+import '../read_path.dart';
 import '../session.dart';
 import 'staff_shared.dart';
 
 const _types = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp'};
 
-Future<void> openProfile(BuildContext context) => openModalSheet(context, title: 'Profile', builder: (c) => const _Profile());
+/// Profile is a page (/profile): the person at the top, their details, then Sessions, Permissions and Sign out.
+void openProfile(BuildContext context) => context.go('/profile');
+
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key});
+  @override
+  Widget build(BuildContext context) => const _Profile(page: true);
+}
 Future<void> openSessions(BuildContext context) => openModalSheet(context, title: 'Sessions', builder: (c) => const _Sessions());
 
 class _Profile extends StatefulWidget {
-  const _Profile();
+  const _Profile({this.page = false});
+  final bool page;
   @override
   State<_Profile> createState() => _ProfileState();
 }
@@ -60,15 +73,27 @@ class _ProfileState extends State<_Profile> {
   }
 
   Future<void> _upload() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: _types.keys.toList(), withData: true);
+    // Phones use the system photo picker (no storage permission needed); desktops a file dialog.
+    // The type is read from the file's first bytes, since picked files often have no usable extension.
+    FilePickerResult? r;
+    try {
+      final phone = !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+      r = phone
+          ? await FilePicker.platform.pickFiles(type: FileType.image, withData: true)
+          : await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: _types.keys.toList(), withData: true);
+    } catch (e) {
+      return toast('Could not open the file picker: $e', bad: true);
+    }
     final f = r?.files.firstOrNull;
-    if (f == null || f.bytes == null) return;
-    final mime = _types[(f.extension ?? '').toLowerCase()];
+    if (f == null) return;
+    final bytes = f.bytes ?? (f.path != null && !kIsWeb ? await readPath(f.path!) : null);
+    if (bytes == null) return toast('Could not read that file.', bad: true);
+    final mime = _sniff(bytes) ?? _types[(f.extension ?? '').toLowerCase()];
     if (mime == null) return toast('Choose a JPEG, PNG or WebP image.', bad: true);
-    if (f.size > 2 * 1024 * 1024) return toast('A photo can be at most 2 MB.', bad: true);
+    if (bytes.length > 2 * 1024 * 1024) return toast('A photo can be at most 2 MB.', bad: true);
     setState(() => _uploading = true);
     try {
-      final res = await api.uploadPhoto(f.bytes!, mime);
+      final res = await api.uploadPhoto(bytes, mime);
       forgetPhoto(session.account!.str('id'));
       session.setAccount({'photo': res['photo']});
       toast('Photo updated');
@@ -77,6 +102,13 @@ class _ProfileState extends State<_Profile> {
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
+  }
+
+  static String? _sniff(Uint8List b) {
+    if (b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return 'image/jpeg';
+    if (b.length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return 'image/png';
+    if (b.length > 12 && String.fromCharCodes(b.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(b.sublist(8, 12)) == 'WEBP') return 'image/webp';
+    return null;
   }
 
   void _removePhoto() => confirmAction(
@@ -110,9 +142,11 @@ class _ProfileState extends State<_Profile> {
           if (hint != null) ...[const SizedBox(height: 6), Text(hint, style: Ex.mutedSmall)],
         ],
       );
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+      final wide = isWide(context);
+      final list = ListView(
+        padding: widget.page ? EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 12, wide ? 32 : 16, 28) : const EdgeInsets.fromLTRB(22, 0, 22, 22),
         children: [
+          if (widget.page && wide) const PageHead(title: 'Profile'),
           // Photo row: avatar, name, title, and small photo buttons, with a line under it.
           Container(
             padding: const EdgeInsets.only(bottom: 16),
@@ -171,9 +205,63 @@ class _ProfileState extends State<_Profile> {
             alignment: Alignment.centerRight,
             child: FilledButton(onPressed: _saving || !_dirty || _name.text.trim().isEmpty ? null : _save, child: Text(_saving ? 'Updating…' : 'Update')),
           ),
+          if (widget.page) ...[
+            const SizedBox(height: 26),
+            Container(
+              decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Ex.line)),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  _link(LucideIcons.smartphone, 'Sessions', 'Devices signed in to your account', () => openSessions(context)),
+                  const Divider(height: 1, indent: 64, color: Ex.line2),
+                  _link(LucideIcons.shield, 'Permissions', 'What your roles let you do', () => openPermissions(context)),
+                  const Divider(height: 1, indent: 64, color: Ex.line2),
+                  _link(
+                    LucideIcons.download,
+                    'Get the app',
+                    'Console for Android, Windows and Linux',
+                    () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: () => session.signOut(),
+              icon: const Icon(LucideIcons.logOut, size: 18),
+              label: const Text('Sign out'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Ex.redInk,
+                side: const BorderSide(color: Ex.redSoft, width: 1.5),
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(46),
+              ),
+            ),
+          ],
         ],
       );
+      return widget.page ? Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: list)) : list;
     },
+  );
+
+  Widget _link(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          RowIcon(icon, size: 36),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Text(title, style: Ex.strong), const SizedBox(height: 2), Text(sub, style: Ex.mutedSmall)],
+            ),
+          ),
+          const Icon(LucideIcons.chevronRight, size: 18, color: Ex.faint),
+        ],
+      ),
+    ),
   );
 }
 

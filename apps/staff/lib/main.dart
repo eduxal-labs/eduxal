@@ -1,4 +1,4 @@
-// Eduxal Staff: the staff dashboard (app.eduxal.com) as a desktop and mobile app.
+// Console (Eduxal Console): the staff dashboard (app.eduxal.com) as a desktop and mobile app.
 // API base can be changed at build time: --dart-define=API=https://...
 
 import 'package:eduxal_core/eduxal_core.dart';

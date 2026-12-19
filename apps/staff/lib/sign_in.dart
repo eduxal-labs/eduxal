@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:country_flags/country_flags.dart';
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'session.dart';

@@ -23,11 +23,11 @@ Version: ${VERSION}
 Section: education
 Priority: optional
 Architecture: amd64
-Depends: libgtk-3-0
+Depends: libgtk-3-0, zenity | kdialog
 Maintainer: Eduxal <support@eduxal.com>
 Homepage: https://eduxal.com
-Description: Eduxal Staff
- The Eduxal staff dashboard for desktop.
+Description: Eduxal Console
+ Console, the Eduxal staff dashboard for desktop.
 CTL
 dpkg-deb --root-owner-group --build "$D" eduxal-staff-linux-x64.deb
 

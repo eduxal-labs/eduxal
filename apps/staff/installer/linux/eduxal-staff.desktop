@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Eduxal Staff
-Comment=Eduxal staff dashboard
+Name=Console
+Comment=Eduxal Console, the staff dashboard
 Exec=eduxal-staff
 Icon=eduxal-staff
 Categories=Office;Education;
