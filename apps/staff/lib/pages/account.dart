@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../labels.dart';
 import '../names.dart';
+import '../permissions.dart';
 import '../route_args.dart';
 import '../session.dart';
 
@@ -220,7 +221,18 @@ class _AccountPageState extends State<AccountPage> {
               ),
             ),
             const SizedBox(height: 26),
-            OutlinedButton.icon(onPressed: session.signOut, icon: const Icon(Icons.logout, size: 18), label: const Text('Sign out')),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => openPermissions(context),
+                  icon: const Icon(Icons.verified_user_outlined, size: 18),
+                  label: const Text('Permissions'),
+                ),
+                OutlinedButton.icon(onPressed: session.signOut, icon: const Icon(Icons.logout, size: 18), label: const Text('Sign out')),
+              ],
+            ),
           ],
         ),
       ),

@@ -6,8 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
-import '../labels.dart';
 import '../names.dart';
+import '../permissions.dart';
 import '../route_args.dart';
 import '../session.dart';
 
@@ -428,9 +428,6 @@ class _AccessBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final summary = session.accessSummary();
-    final can = session.me?.obj('can') ?? {};
-    final total = summary.fold<int>(0, (a, x) => a + x.$2.length);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -448,52 +445,12 @@ class _AccessBlock extends StatelessWidget {
             title: Text(_roleName(r.str('role'))),
             subtitle: PlaceName(scope: r.i('scope'), object: r.str('object')),
           ),
-        Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'What you can do ',
-                    style: Ex.text(size: 14, weight: FontWeight.w600),
-                  ),
-                  TextSpan(
-                    text: '(${n(total)} actions)',
-                    style: Ex.text(size: 14, color: Ex.muted),
-                  ),
-                ],
-              ),
-            ),
-            expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final l in summary)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${l.$1}  ',
-                          style: Ex.text(size: 13, weight: FontWeight.w600),
-                        ),
-                        TextSpan(
-                          text: l.$2
-                              .map((a) {
-                                final places = listOf((can[l.$1] as Map?)?[a]);
-                                if (places.any((p) => p.i('scope') == 5)) return a;
-                                final kinds = {for (final p in places) (scopeName[p.i('scope')] ?? 'scope').toLowerCase()};
-                                return '$a (${kinds.join(', ')})';
-                              })
-                              .join(', '),
-                          style: Ex.text(size: 13, color: Ex.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: OutlinedButton.icon(
+            onPressed: () => openPermissions(context),
+            icon: const Icon(Icons.verified_user_outlined, size: 18),
+            label: const Text('Permissions'),
           ),
         ),
       ],

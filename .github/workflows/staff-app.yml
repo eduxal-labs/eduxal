@@ -1,6 +1,6 @@
 # Builds the Eduxal Staff app (apps/staff) for Android, Windows and Linux, and puts the files on a
 # pre-release named "Eduxal Staff preview" (tag staff-preview), replaced on every run.
-# Separate from build.yml/release.yml: it never uploads to R2 or touches the live downloads.
+# Also publishes to files.eduxal.com/staff/builds/ (never the main app's builds/). Separate from build.yml/release.yml.
 
 name: Staff app
 
@@ -82,3 +82,68 @@ jobs:
           gh release create staff-preview out/* --prerelease --target "${{ github.sha }}" \
             --title "Eduxal Staff preview" \
             --notes "Eduxal Staff app built from ${GITHUB_SHA::7} on ${{ github.ref_name }}. Android APK (allow installs from this source), Windows zip (unzip, run eduxal_staff.exe), Linux tar.gz (extract, run eduxal_staff). Talks to https://api.eduxal.com."
+
+  # Puts the builds on files.eduxal.com under staff/builds/ only (the main app's builds/ is never touched),
+  # with staff/builds/latest.json and index.json in the same format as the main app's.
+  publish:
+    needs: [android, linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: apps/staff/pubspec.yaml, sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Install rclone
+        run: curl -fsSL https://rclone.org/install.sh | sudo bash
+      - name: Configure rclone for R2
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+        run: |
+          mkdir -p ~/.config/rclone
+          cat > ~/.config/rclone/rclone.conf << EOC
+          [r2]
+          type = s3
+          provider = Cloudflare
+          access_key_id = ${R2_ACCESS_KEY_ID}
+          secret_access_key = ${R2_SECRET_ACCESS_KEY}
+          endpoint = https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
+          acl = private
+          no_check_bucket = true
+          EOC
+      - name: Upload to staff/builds/
+        env:
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          BUILD=$(date -u +"%Y%m%d-%H%M%S")
+          SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          TS=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          VERSION="$(grep -m1 '^version:' apps/staff/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)+${GITHUB_RUN_NUMBER}"
+          P="staff/builds/${BUILD}"
+          mkdir -p up/android up/windows up/linux
+          cp out/eduxal-staff-android.apk up/android/
+          cp out/eduxal-staff-windows-x64.zip up/windows/
+          cp out/eduxal-staff-linux-x64.tar.gz up/linux/
+          size() { stat -c %s "$1"; }
+          jq -n --arg build "$BUILD" --arg commit "$SHA" --arg branch "${GITHUB_REF_NAME}" --arg version "$VERSION" --arg timestamp "$TS" \
+            --arg android "$P/android/eduxal-staff-android.apk" --arg windows "$P/windows/eduxal-staff-windows-x64.zip" --arg linux "$P/linux/eduxal-staff-linux-x64.tar.gz" \
+            --argjson sa "$(size up/android/eduxal-staff-android.apk)" --argjson sw "$(size up/windows/eduxal-staff-windows-x64.zip)" --argjson sl "$(size up/linux/eduxal-staff-linux-x64.tar.gz)" \
+            '{build:$build, commit:$commit, branch:$branch, version:$version, timestamp:$timestamp,
+              artifacts:{android:$android, windows:$windows, linux:$linux}, sizes:{android:$sa, windows:$sw, linux:$sl}}' > latest.json
+          rclone copyto "r2:${R2_BUCKET}/staff/builds/index.json" old.json 2>/dev/null || echo '[]' > old.json
+          jq empty old.json 2>/dev/null || echo '[]' > old.json
+          jq --slurpfile e latest.json '($e + .)[:50]' old.json > index.json
+          rclone copy up/ "r2:${R2_BUCKET}/${P}/"
+          rclone copyto latest.json "r2:${R2_BUCKET}/staff/builds/latest.json"
+          rclone copyto index.json "r2:${R2_BUCKET}/staff/builds/index.json"
+          cat latest.json
+      - name: Purge the cached staff latest.json and index.json
+        env:
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          curl -sf -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
+            --data '{"files":["https://files.eduxal.com/staff/builds/latest.json","https://files.eduxal.com/staff/builds/index.json"]}' || echo "Cache purge failed (files still update within the cache time)"

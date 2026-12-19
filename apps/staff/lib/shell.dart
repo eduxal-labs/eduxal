@@ -12,6 +12,7 @@ import 'labels.dart';
 import 'names.dart';
 import 'nav.dart';
 import 'palette.dart';
+import 'permissions.dart';
 import 'session.dart';
 
 class Shell extends StatefulWidget {
@@ -224,22 +225,27 @@ class _ShellState extends State<Shell> {
               leading: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 38),
               title: Text(account?.str('name') ?? ''),
               subtitle: Text(account?.obj('staff')?.str('title') ?? 'Staff'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  OutlinedButton(
-                    onPressed: () {
-                      Navigator.of(c).pop();
-                      context.go('/account');
-                    },
-                    child: const Text('Profile'),
-                  ),
-                  const SizedBox(width: 6),
-                  Tip(icon: Icons.logout, label: 'Sign out', onPressed: () => session.signOut()),
-                ],
-              ),
             ),
-            const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: AccessLines()),
+            for (final (icon, text, run) in <(IconData, String, VoidCallback)>[
+              (Icons.person_outline, 'Profile', () => context.go('/account')),
+              (Icons.devices_outlined, 'My sessions', () => context.go('/account?sessions=1')),
+              (Icons.verified_user_outlined, 'Permissions', () => openPermissions(context)),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(text),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                onTap: () {
+                  Navigator.of(c).pop();
+                  run();
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Sign out'),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              onTap: () => session.signOut(),
+            ),
           ],
         ),
       ),
@@ -398,10 +404,12 @@ class _AccountButton extends StatelessWidget {
           onPressed: () => context.go('/account?sessions=1'),
           child: const Text('My sessions'),
         ),
-        const SizedBox(
-          width: 300,
-          child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: AccessLines(maxHeight: 180)),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.verified_user_outlined, size: 18),
+          onPressed: () => openPermissions(context),
+          child: const Text('Permissions'),
         ),
+        const Divider(height: 12),
         MenuItemButton(leadingIcon: const Icon(Icons.logout, size: 18), onPressed: () => session.signOut(), child: const Text('Sign out')),
       ],
       builder: (context, ctl, _) => Tooltip(
@@ -441,67 +449,6 @@ class _AccountButton extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// "Your access": every resource and the actions held on it.
-class AccessLines extends StatelessWidget {
-  const AccessLines({super.key, this.maxHeight});
-  final double? maxHeight;
-  @override
-  Widget build(BuildContext context) {
-    final lines = session.accessSummary();
-    final list = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (lines.isEmpty) Text('No permissions yet. Ask an Admin for a role.', style: Ex.mutedSmall),
-        for (final l in lines)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '${l.$1}  ',
-                    style: Ex.text(size: 12.5, weight: FontWeight.w600),
-                  ),
-                  TextSpan(
-                    text: l.$2.join(', '),
-                    style: Ex.text(size: 12.5, color: Ex.muted),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: 'Your access',
-                style: Ex.text(size: 13, weight: FontWeight.w700),
-              ),
-              TextSpan(
-                text: ' · ${session.roleLine}',
-                style: Ex.text(size: 13, color: Ex.muted),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        if (maxHeight != null)
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight!),
-            child: SingleChildScrollView(child: list),
-          )
-        else
-          list,
-      ],
     );
   }
 }
