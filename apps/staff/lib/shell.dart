@@ -211,7 +211,7 @@ class _ShellState extends State<Shell> {
       body: widget.child,
       bottomNavigationBar: sub != null
           ? null
-          : WaterBar(
+          : CurveBar(
               selected: idx >= 0 ? idx : bottom.length,
               onSelected: (i) => context.go(i < bottom.length ? bottom[i].path : '/more'),
               items: [for (final s in bottom) (s.icon, s.short), (Icons.more_horiz, 'More')],

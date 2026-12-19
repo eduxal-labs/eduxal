@@ -14,4 +14,4 @@ export 'src/widgets/basics.dart';
 export 'src/widgets/code_boxes.dart';
 export 'src/widgets/dialogs.dart';
 export 'src/widgets/loads.dart';
-export 'src/widgets/water_bar.dart';
+export 'src/widgets/curve_bar.dart';
