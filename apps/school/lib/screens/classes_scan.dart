@@ -7,7 +7,7 @@
 
 import 'dart:io';
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;

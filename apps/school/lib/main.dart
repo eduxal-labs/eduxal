@@ -1,7 +1,7 @@
 // Eduxal: the app for everyone who belongs to a school (owners, staff, guardians), on phones and
 // desktops. Offline-first: each school's share lives on the device and syncs with the school.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';

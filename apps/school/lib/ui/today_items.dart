@@ -3,7 +3,7 @@
 // it changes. Order: changes the school refused, Now (lesson), Needs you (soonest deadline first),
 // Updates (last 7 days, newest first).
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';

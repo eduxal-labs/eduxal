@@ -9,7 +9,7 @@
 // Also who holds it (where, until; remove), give this role, edit, copy, turn off/on, delete.
 // Nothing is locked: defaults are edited like any other role.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 

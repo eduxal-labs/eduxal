@@ -1,4 +1,4 @@
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import 'session.dart';

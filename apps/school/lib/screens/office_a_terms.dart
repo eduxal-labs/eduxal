@@ -2,7 +2,7 @@
 // automatically answers that it is not available yet), one timetable (a week grid on desktop, one
 // day at a time on phones), classes (add, rename, bell times) and one bell schedule with its periods.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 

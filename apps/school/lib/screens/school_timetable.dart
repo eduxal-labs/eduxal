@@ -1,7 +1,7 @@
 // A published timetable, one class at a time. Phone: one day as a list (today first). Desktop:
 // the week as a grid of bell periods by weekdays.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db.dart';

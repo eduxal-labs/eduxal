@@ -3,7 +3,7 @@
 
 import 'dart:typed_data';
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 
 late final SchoolApi api;
 

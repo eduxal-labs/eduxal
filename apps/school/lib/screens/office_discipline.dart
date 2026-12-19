@@ -2,7 +2,7 @@
 // reported together share an event id), decisions guardians have not been told about, open ones
 // to close, and this term's list. Reporting an incident takes several students at once.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 

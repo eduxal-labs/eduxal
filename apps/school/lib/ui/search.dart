@@ -1,7 +1,7 @@
 // Search: runs on the device (works offline), finds only what this user's data holds (students,
 // staff, streams, notices) plus actions they can take. Desktop opens it with Ctrl K.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ids.dart';

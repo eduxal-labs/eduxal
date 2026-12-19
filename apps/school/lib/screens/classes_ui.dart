@@ -1,7 +1,7 @@
 // Small pieces the Classes screens share: a desktop table with column headings (phones get
 // stacked rows instead), a scanned-paper placeholder and a labelled form field.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/kit.dart';

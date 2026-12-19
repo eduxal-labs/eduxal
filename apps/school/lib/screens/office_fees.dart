@@ -3,7 +3,7 @@
 // the latest payments (each can be reversed). The sheets and the structure page are in
 // office_b_fees.dart.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db.dart';

@@ -6,7 +6,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 
 import '../session.dart';
 import 'db.dart';

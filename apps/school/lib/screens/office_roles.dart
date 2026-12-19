@@ -4,7 +4,7 @@
 // rail. "Give a role" is the main action; "New role" makes an empty one. One role's page is in
 // office_a_role.dart, giving a role in office_a_grant.dart.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';

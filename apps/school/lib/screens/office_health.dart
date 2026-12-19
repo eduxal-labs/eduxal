@@ -5,7 +5,7 @@
 // visits.outcome: 0 back to class · 1 sent home · 2 hospital · 3 resting in the sick bay (still
 // open). Never null.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 

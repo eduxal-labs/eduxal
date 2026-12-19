@@ -5,7 +5,7 @@
 // (3) title, due date and print. Actions: assessments.create (AssessmentsCreate) or homeworks.set
 // (HomeworksSet), with the row written locally at once.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 

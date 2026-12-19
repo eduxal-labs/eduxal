@@ -3,7 +3,7 @@
 // settings, and the account actions (change phone, leave a school, copy of your data, delete,
 // sign out). Phone: full screen. Desktop: side panel.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 

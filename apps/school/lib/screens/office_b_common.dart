@@ -2,7 +2,7 @@
 // an area page (main action at the thumb on phones, top right on desktop), tables that become
 // stacked rows on phones, a student picker, option lists for sheets, form fields and lookups.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db.dart';

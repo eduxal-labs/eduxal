@@ -4,7 +4,7 @@
 // on desktop) and small confirm dialogs. Phones and desktops get different layouts, not a
 // wrapped desktop: check `isWide(context)` and build each.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import 'scope.dart';

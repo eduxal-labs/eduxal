@@ -7,7 +7,7 @@
 
 import 'dart:async';
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -227,10 +227,10 @@ class _SchoolShellState extends State<SchoolShell> {
       ),
       bottomNavigationBar: single || sections.length < 2
           ? null
-          : NavigationBar(
-              selectedIndex: idx,
-              onDestinationSelected: (i) => _select(sections[i].key),
-              destinations: [for (final s in sections) NavigationDestination(icon: Icon(s.icon), selectedIcon: Icon(s.selectedIcon), label: s.label)],
+          : CurveBar(
+              items: [for (final s in sections) (s.selectedIcon, s.label)],
+              selected: idx,
+              onSelected: (i) => _select(sections[i].key),
             ),
     );
   }

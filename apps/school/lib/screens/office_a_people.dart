@@ -9,7 +9,7 @@
 // chosen in the form is kept on this device and given (relations.assign) as soon as the school's
 // row for that phone is here; if the phone already belongs to someone the school knows, at once.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 

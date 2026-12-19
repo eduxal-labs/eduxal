@@ -1,7 +1,7 @@
 // School > Students or Staff: the directory, for those allowed to list them. Searches on the
 // device. Students are grouped by class; staff show their job title.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ids.dart';

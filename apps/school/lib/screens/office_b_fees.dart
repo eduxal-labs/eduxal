@@ -3,7 +3,7 @@
 // recording cash or bank payments; one payment with Reverse; approving waivers; one fee
 // structure with its lines.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 

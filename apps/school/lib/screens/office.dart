@@ -3,7 +3,7 @@
 // the rail; areas also appear under Office in the sidebar. A user holding exactly one area gets that
 // area directly as the tab (Fees, Health, Discipline …).
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';

@@ -2,7 +2,7 @@
 // department or student) and until when. You can only give what you hold yourself; owners can
 // give any role. When the date passes the role ends by itself on every device.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 

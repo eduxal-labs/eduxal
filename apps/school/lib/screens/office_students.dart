@@ -3,7 +3,7 @@
 // Desktop: tiles, a real table, recent admissions and notes in the rail. The admit form and one
 // student's staff page are in office_a_students.dart.
 
-import 'package:eduxal_core/eduxal_core.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db.dart';
