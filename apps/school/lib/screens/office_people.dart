@@ -260,7 +260,7 @@ class _InviteItem extends StatelessWidget {
 
 Future<void> resendInvite(BuildContext context, InviteRow i) async {
   final s = School.of(context);
-  final ok = await confirm(context, title: 'Resend the invite?', body: '${i.name} (${phoneShort(i.phone)}) gets a new WhatsApp message. The invite expires in 7 days.', yes: 'Resend');
+  final ok = await confirm(context, title: 'Resend the invite?', body: '${i.name} (${phoneShort(i.phone)}) will see it again in their app when they sign in with this number. The invite expires in 7 days.', yes: 'Resend');
   if (!ok) return;
   s.sync.act(
     'memberships',

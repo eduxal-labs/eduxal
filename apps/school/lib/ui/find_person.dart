@@ -294,7 +294,7 @@ class _FindPersonState extends State<FindPerson> {
         ],
       ),
     ),
-    FindState.missing => const Note('Nobody uses Eduxal with this number yet. Add their name and they get an invite on WhatsApp.', tint: Tint.muted),
+    FindState.missing => const Note('Nobody uses Eduxal with this number yet. Add their name. When they sign in to Eduxal with this number, the school is there to accept.', tint: Tint.muted),
     _ => const Note('You are offline, so the number cannot be checked. Add their name; if they already use Eduxal, their own details are kept.', tint: Tint.amber),
   };
 }
