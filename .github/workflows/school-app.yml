@@ -48,8 +48,8 @@ jobs:
           if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/upload.jks" 2>/dev/null; then
             echo "::error::SCHOOL_KEYSTORE is not valid base64 (${#CLEAN} characters; it should start with MII and be only the one keystore line from the note)"; exit 1
           fi
-          # passwords and alias are plain letters and digits: drop whitespace a paste may add
-          STORE_PASSWORD=$(printf '%s' "$STORE_PASSWORD" | tr -d ' \r\n\t'); KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -d ' \r\n\t'); KEY_PASSWORD=$(printf '%s' "$KEY_PASSWORD" | tr -d ' \r\n\t')
+          # passwords and alias are only letters and digits (make-android-keys.sh): drop anything a paste added
+          STORE_PASSWORD=$(printf '%s' "$STORE_PASSWORD" | tr -cd 'A-Za-z0-9'); KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -cd 'A-Za-z0-9'); KEY_PASSWORD=$(printf '%s' "$KEY_PASSWORD" | tr -cd 'A-Za-z0-9')
           keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASSWORD" >/dev/null || { echo "::error::SCHOOL_KEYSTORE_PASSWORD (${#STORE_PASSWORD} characters, expected 32) does not open the keystore"; exit 1; }
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "${KEY_PASSWORD:-$STORE_PASSWORD}" > android/key.properties
       - run: flutter build apk --release
