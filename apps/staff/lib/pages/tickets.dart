@@ -750,12 +750,12 @@ class _ConversationState extends State<Conversation> {
               ],
             )
           : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 title,
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+                  Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
                 ],
               ],
             ),

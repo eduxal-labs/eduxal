@@ -849,6 +849,14 @@ class _JobDetailViewState extends State<JobDetailView> {
     final result = j.obj('result');
     final enc = const JsonEncoder.withIndent('  ');
 
+    // As the web's small ghost buttons in the drawer head; on phones they sit on the right under the head.
+    final wide = isWide(context);
+    final Widget? headAction = active && _may('cancel')
+        ? _SmallButton(icon: Icons.close, label: 'Cancel', onPressed: _busy ? null : _cancel)
+        : !active && _may('retry')
+        ? _SmallButton(icon: Icons.refresh, label: j.i('status') == 2 ? 'Run again' : 'Retry', onPressed: _busy ? null : _retry)
+        : null;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
       children: [
@@ -895,13 +903,16 @@ class _JobDetailViewState extends State<JobDetailView> {
                 ],
               ),
             ),
-            // As the web's small ghost buttons in the drawer head.
-            if (active && _may('cancel'))
-              _SmallButton(icon: Icons.close, label: 'Cancel', onPressed: _busy ? null : _cancel)
-            else if (!active && _may('retry'))
-              _SmallButton(icon: Icons.refresh, label: j.i('status') == 2 ? 'Run again' : 'Retry', onPressed: _busy ? null : _retry),
+            if (wide && headAction != null) headAction,
+            // Room for the panel's close button.
+            const SizedBox(width: 48),
           ],
         ),
+        if (!wide && headAction != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Align(alignment: Alignment.centerRight, child: headAction),
+          ),
         const SizedBox(height: 14),
         Ticking(
           on: active,

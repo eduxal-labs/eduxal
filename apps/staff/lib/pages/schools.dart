@@ -10,6 +10,7 @@ import '../labels.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
+import 'staff_shared.dart' show Toolbar;
 
 const _statusTabs = [('', 'All', null), ('1', 'Active', null), ('0', 'Trial', null), ('2', 'Suspended', null), ('3', 'Closed', null)];
 const _kinds = [('0', 'School'), ('1', 'Eduxal online school')];
@@ -422,9 +423,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
             ],
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Toolbar(
             children: [
               if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit school', onPressed: () => _edit(s)),
               if (canEdit) Tip(icon: Icons.person_add_alt, label: 'Add an owner', onPressed: () => _addOwner(s)),

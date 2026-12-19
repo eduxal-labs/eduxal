@@ -12,6 +12,7 @@ import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
+import 'staff_shared.dart' show Toolbar;
 
 class UsersPage extends StatefulWidget {
   const UsersPage({super.key, this.args = const RouteArgs()});
@@ -542,9 +543,7 @@ class _UserDetailState extends State<UserDetail> {
               ],
             )
           else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Toolbar(
               children: [
                 if (session.can('users', 'support edit')) Tip(icon: Icons.edit_outlined, label: 'Edit contact details', onPressed: () => _edit(u)),
                 if (canRevoke) Tip(icon: Icons.logout, label: 'Sign out everywhere', onPressed: () => _signOutAll(u)),
