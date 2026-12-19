@@ -12,6 +12,7 @@ const apiBase = String.fromEnvironment('API', defaultValue: 'https://api.eduxal.
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await useDeviceLocale();
   final tokens = await TokenStore.open('eduxal.staff.tokens');
   api = StaffApi(ApiClient(base: apiBase.replaceAll(RegExp(r'/+$'), ''), tokens: tokens));
   session = Session(tokens);

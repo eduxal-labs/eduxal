@@ -431,7 +431,7 @@ class PanelHead extends StatelessWidget {
   @override
   // Leaves room on the right for the panel's close button, as the web's drawer head does.
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: 12, right: isWide(context) ? 48 : 0),
+    padding: const EdgeInsets.only(bottom: 12, right: 48),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

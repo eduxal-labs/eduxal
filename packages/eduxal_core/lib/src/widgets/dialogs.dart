@@ -338,11 +338,30 @@ Future<T?> openPanel<T>(
   List<Widget> Function(BuildContext)? actions,
 }) {
   if (!isWide(context)) {
+    // Full screen like the web's drawer on a phone: no title bar, a round close button at the top right.
     return Navigator.of(context, rootNavigator: true).push<T>(
       MaterialPageRoute(
         builder: (c) => Scaffold(
-          appBar: AppBar(title: Text(title), actions: actions?.call(c)),
-          body: SafeArea(top: false, child: builder(c)),
+          backgroundColor: Ex.paper,
+          body: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(child: Semantics(label: title, container: true, child: builder(c))),
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ...?actions?.call(c),
+                      const SizedBox(width: 6),
+                      Tip(icon: Icons.close, label: 'Close', onPressed: () => Navigator.of(c).pop()),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

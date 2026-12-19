@@ -188,7 +188,7 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(body!, style: Ex.mutedSmall, textAlign: TextAlign.center),
+              child: Text(body!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5), textAlign: TextAlign.center),
             ),
           ],
           if (action != null) ...[const SizedBox(height: 14), action!],
@@ -240,23 +240,16 @@ class PageHead extends StatelessWidget {
         ],
       ],
     );
+    // As the web: the actions stay to the right of the title on every screen size.
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
-      child: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(child: head),
-                if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                head,
-                if (actions.isNotEmpty) ...[const SizedBox(height: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
-              ],
-            ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(child: head),
+          if (actions.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
+        ],
+      ),
     );
   }
 }
