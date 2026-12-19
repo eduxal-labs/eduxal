@@ -459,6 +459,7 @@ class RoleDetail extends StatefulWidget {
 }
 
 class _RoleDetailState extends State<RoleDetail> {
+  final _open = <int>{};
   late final _role = Fetched(() async {
     final r = await Future.wait([api.role(widget.id), catalogue()]);
     return (role: r[0], catalogue: r[1]);
@@ -607,7 +608,7 @@ class _RoleDetailState extends State<RoleDetail> {
         ),
         if (editable)
           const Hint(
-            'Add a resource with +, then its actions or a guard. Tap an action to change its guard or remove it. You can only give what you hold yourself.',
+            'Tap a resource to see all its actions. Tap an action to add it, change its guard or remove it. + adds a resource, actions or a guard. You can only give what you hold yourself.',
           ),
         if (r.list('resources').isEmpty)
           EmptyState(icon: Icons.key_off_outlined, title: 'No permissions yet', body: editable ? 'Add a resource with the + button.' : null)
@@ -769,41 +770,10 @@ class _RoleDetailState extends State<RoleDetail> {
 
   /// One resource: its granted actions as icons (guarded ones marked); + and remove on the right.
   Widget _resource(Json r, Json res, Json cat, bool editable) {
-    final actions = res.list('actions');
-    final total = _catRes(cat, res.i('resource')).list('actions').length;
-    final name = Row(
-      children: [
-        Icon(resourceIcon(res.str('name')), size: 20, color: Ex.muted),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: _cap(res.str('name')),
-                  style: Ex.text(size: 15, weight: FontWeight.w700),
-                ),
-                TextSpan(text: '\n${actions.length} of $total', style: Ex.mutedSmall),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-    final icons = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final a in actions)
-          ActionBadge(
-            action: a.str('name'),
-            resource: res.str('name'),
-            guarded: a.n('guard') != null,
-            tooltip: '${a.str('name')} · ${_guardText(cat, a.n('guard'))}',
-            onTap: editable && !_busy ? () => _action(r, res, a, cat) : null,
-          ),
-      ],
-    );
+    final id = res.i('resource');
+    final held = {for (final a in res.list('actions')) a.i('action'): a};
+    final all = _catRes(cat, id).list('actions');
+    final open = _open.contains(id);
     final buttons = [
       if (editable) ...[
         Tip(icon: Icons.add, label: 'Add actions or a guard', size: 18, onPressed: _busy ? null : () => _plus(r, res, cat)),
@@ -818,39 +788,102 @@ class _RoleDetailState extends State<RoleDetail> {
               : () => confirmAction(
                   context,
                   title: 'Remove ${res.str('name')} from ${r.str('name')}?',
-                  body: 'Everyone holding the role loses these ${plural(actions.length, 'action')}.',
+                  body: 'Everyone holding the role loses these ${plural(held.length, 'action')}.',
                   action: 'Remove',
-                  run: () async => _change(() => api.removeRoleResource(r.str('id'), res.i('resource')), '${_cap(res.str('name'))} removed'),
+                  run: () async => _change(() => api.removeRoleResource(r.str('id'), id), '${_cap(res.str('name'))} removed'),
                 ),
         ),
+        const SizedBox(width: 4),
       ],
+      AnimatedRotation(
+        turns: open ? 0.5 : 0,
+        duration: const Duration(milliseconds: 180),
+        child: const Icon(Icons.expand_more, color: Ex.muted),
+      ),
+    ];
+    // The whole row toggles; actions show only when it is open.
+    final head = InkWell(
+      onTap: () => setState(() => open ? _open.remove(id) : _open.add(id)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(resourceIcon(res.str('name')), size: 20, color: Ex.tealInk),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: _cap(res.str('name')),
+                      style: Ex.text(size: 15, weight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text: '\n${held.length} of ${all.length}${held.values.any((a) => a.n('guard') != null) ? ' · guarded' : ''}',
+                      style: Ex.mutedSmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            ...buttons,
+          ],
+        ),
+      ),
+    );
+    final rows = [
+      for (final c in all)
+        () {
+          final aid = c.i('id');
+          final a = held[aid];
+          final on = a != null;
+          return InkWell(
+            onTap: !editable || _busy
+                ? null
+                : on
+                ? () => _action(r, res, a, cat)
+                : () => _change(() => api.setRoleAction(r.str('id'), id, aid, null), '${_cap(c.str('name'))} added'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  ActionBadge(action: c.str('name'), resource: res.str('name'), on: on, guarded: on && a.n('guard') != null, size: 32),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: _cap(c.str('name')),
+                            style: Ex.text(size: 14, weight: FontWeight.w600, color: on ? Ex.ink : Ex.faint),
+                          ),
+                          TextSpan(text: '\n${on ? _guardText(cat, a.n('guard')) : 'not granted'}', style: Ex.mutedSmall),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (editable) Icon(on ? Icons.tune : Icons.add, size: 18, color: Ex.muted),
+                ],
+              ),
+            ),
+          );
+        }(),
     ];
     return Container(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: Ex.line2)),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: isWide(context)
-          ? Row(
-              children: [
-                SizedBox(width: 170, child: name),
-                Expanded(child: icons),
-                ...buttons,
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: name),
-                    ...buttons,
-                  ],
-                ),
-                const SizedBox(height: 8),
-                icons,
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          head,
+          if (open)
+            Padding(
+              padding: const EdgeInsets.only(left: 30, bottom: 10),
+              child: Column(children: rows),
             ),
+        ],
+      ),
     );
   }
 }
