@@ -105,18 +105,21 @@ class Session extends ChangeNotifier {
 
   // ---------- permissions (mirrors services/system/src/access.ts) ----------
 
-  List<Place> _places(String resource, String action) {
-    final can = me?.obj('can');
-    final acts = can?.obj(resource);
-    return listOf(acts?[action]).map((p) => (scope: p.i('scope'), object: p.str('object'))).toList();
-  }
+  List<Json> _held(String resource, String action) => listOf(me?.obj('can')?.obj(resource)?[action]);
 
   /// Held anywhere at all: decides whether a section or a list shows.
-  bool canAny(String resource, String action) => _places(resource, action).isNotEmpty;
+  bool canAny(String resource, String action) => _held(resource, action).isNotEmpty;
 
-  /// Held on the platform, or on any place of `chain` (the target and its ancestors).
-  bool can(String resource, String action, [List<Place> chain = const []]) =>
-      _places(resource, action).any((p) => p.scope == 5 || chain.any((c) => c.scope == p.scope && c.object == p.object));
+  /// Held on the platform, or on any place of `chain` (the target and its ancestors). A grant with an
+  /// "only where" path condition also needs the chain to reach one of its `where` nodes; with no chain
+  /// known (a page-level check) it counts, and the server decides.
+  bool can(String resource, String action, [List<Place> chain = const []]) => _held(resource, action).any((p) {
+    final scope = p.i('scope'), object = p.str('object');
+    if (!(scope == 5 || chain.any((c) => c.scope == scope && c.object == object))) return false;
+    final where = p['where'];
+    if (where is! List || p['path'] != true || chain.isEmpty) return true;
+    return chain.any((c) => where.any((w) => w is Map && w['scope'] == c.scope && w['object'] == c.object));
+  });
 
   /// Every resource -> actions held, for the "Your access" summary.
   List<(String, List<String>)> accessSummary() {

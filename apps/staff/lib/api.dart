@@ -67,21 +67,23 @@ class StaffApi {
   Future<Json> rolePermissions(String id, {List<Json> add = const [], List<Json> remove = const []}) =>
       c.patch('/system/roles/$id/permissions', {if (add.isNotEmpty) 'add': add, if (remove.isNotEmpty) 'remove': remove});
 
-  /// Add a resource to a role or replace its actions: actions [{action, guard?}] (guard null = whole scope).
-  /// These four answer { permissions, resources } like GET /system/roles/{id}.
-  Future<Json> setRoleResource(String id, int resource, List<Json> actions) => c.put('/system/roles/$id/permissions/$resource', {'actions': actions});
+  /// Add a resource to a role or replace its line: actions [{action, guard?, where?}] (guard null = whole scope);
+  /// [where] {anchor, relation} is the line's "only where" condition (an action's own where overrides it).
+  /// These answer { permissions, resources } like GET /system/roles/{id}.
+  Future<Json> setRoleResource(String id, int resource, List<Json> actions, {Json? where}) =>
+      c.put('/system/roles/$id/permissions/$resource', {'actions': actions, 'where': where});
 
-  /// Add one action, or change its guard (null removes the guard).
-  Future<Json> setRoleAction(String id, int resource, int action, int? guard) => c.put('/system/roles/$id/permissions/$resource/$action', {'guard': guard});
+  /// Add one action, or change its guard and condition. Both are always sent: null removes them.
+  Future<Json> setRoleAction(String id, int resource, int action, {int? guard, Json? where}) =>
+      c.put('/system/roles/$id/permissions/$resource/$action', {'guard': guard, 'where': where});
   Future<Json> removeRoleAction(String id, int resource, int action) => c.delete('/system/roles/$id/permissions/$resource/$action');
 
-  /// { holders: [relations rows], rules: [{ id, relationship:{id,name}, scope, object|null, object_name|null, label, grantor, expires, created }] }
+  /// { everyone: bool, holders: [relations rows; kind 2 = all staff, holder null, holder_name "All staff"] }
   Future<Json> roleAssignments(String id) => c.get('/system/roles/$id/assignments');
 
-  /// A rule: every person with [relationship] to a node of [scope] (or to [object] only) holds the role there.
-  Future<Json> addRoleRule(String id, {required int relationship, required int scope, String? object, int? expires}) =>
-      c.post('/system/roles/$id/rules', {'relationship': relationship, 'scope': scope, 'object': ?object, 'expires': ?expires});
-  Future<void> removeRoleRule(String id, String rule) => c.delete('/system/roles/$id/rules/$rule');
+  /// Gives the role to every staff member (on the platform), or takes that away.
+  Future<Json> grantEveryone(String role) => c.post('/system/relations', {'role': role, 'scope': 5, 'kind': 2});
+  Future<Json> revokeEveryone(String role) => c.delete('/system/relations', {'role': role, 'scope': 5, 'kind': 2});
 
   /// People on a curriculum node ([level]: curriculums, grades, subjects, topics):
   /// [{ user, name, photo, title, relation, relationship, grantor_name, expires, created }].
@@ -98,7 +100,7 @@ class StaffApi {
 
   Future<Json> removeRoleResource(String id, int resource) => c.delete('/system/roles/$id/permissions/$resource');
 
-  /// Relation: { role, role_name, scope, object, kind (0 user, 1 department), holder, holder_name, grantor, expires, created, object_name }
+  /// Relation: { role, role_name, scope, object, kind (0 user, 1 department, 2 all staff), holder, holder_name, grantor, expires, created, object_name }
   Future<List<Json>> relations({String? role, String? holder, int? scope, String? object}) =>
       c.items('/system/relations', {'role': role, 'holder': holder, 'scope': scope, 'object': object});
   Future<Json> grant({required String role, required int scope, String? object, required int kind, required String holder, int? expires}) =>
