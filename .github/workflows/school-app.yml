@@ -41,8 +41,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.SCHOOL_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE" ]; then echo "::warning::SCHOOL_KEYSTORE not set: APK signed with a debug key"; exit 0; fi
-          # tolerate line breaks or spaces from pasting
-          CLEAN=$(printf '%s' "$KEYSTORE" | tr -d ' \r\n\t')
+          # keep only base64 characters: pasting can add line breaks, spaces or a shell's end-of-line mark
+          CLEAN=$(printf '%s' "$KEYSTORE" | tr -cd 'A-Za-z0-9+/=')
+          DROPPED=$(( ${#KEYSTORE} - ${#CLEAN} ))
+          [ "$DROPPED" -gt 0 ] && echo "::notice::ignored $DROPPED characters in SCHOOL_KEYSTORE that are not base64 (spaces, line breaks or a stray mark from copying)"
           if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/upload.jks" 2>/dev/null; then
             echo "::error::SCHOOL_KEYSTORE is not valid base64 (${#CLEAN} characters; it should start with MII and be only the one keystore line from the note)"; exit 1
           fi
