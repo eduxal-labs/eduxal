@@ -5,7 +5,8 @@
 // office_a_role.dart, giving a role in office_a_grant.dart.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart';
 import '../data/db.dart';

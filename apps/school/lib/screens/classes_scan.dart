@@ -9,9 +9,10 @@ import 'dart:io';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart' show Watch;
 import '../ui/kit.dart';

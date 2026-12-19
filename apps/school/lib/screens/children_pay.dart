@@ -13,7 +13,8 @@ import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
 import '../data/ids.dart';

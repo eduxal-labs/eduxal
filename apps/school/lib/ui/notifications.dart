@@ -2,7 +2,8 @@
 // are on. The bell shows a dot when something new arrived since it was last opened.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:eduxal_school/ui/icons.dart';
 
 import '../screens/routes.dart';
 import '../session.dart';

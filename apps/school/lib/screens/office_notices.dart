@@ -2,7 +2,8 @@
 // next page), drafts to finish, and writing a new one. Pages are in office_b_notices.dart.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
 import '../ui/kit.dart';
