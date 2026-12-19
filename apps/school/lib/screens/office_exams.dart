@@ -1,18 +1,369 @@
-// Office > Exams and reports. (to build: see app-design/mock-src screens 'o.exams' and requirements.md section 8)
+// Office > Exams and reports: this term's exams with their papers, and reports by class (draft,
+// waiting for comments, ready, published). Publishing tells guardians, so it always asks first.
+// Reports stay live after publishing: a corrected mark updates the mean and position.
 
+import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office.dart';
+import 'office_b_common.dart';
+
+const _examStates = ['Draft', 'Scheduled', 'Running', 'Marking', 'Published'];
+
+/// Reports of one class for one exam (or the term report when exam is null).
+class ReportSet {
+  ReportSet({
+    required this.term,
+    required this.exam,
+    required this.examName,
+    required this.stream,
+    required this.cls,
+    required this.students,
+    required this.reports,
+    required this.results,
+    required this.comments,
+    required this.published,
+  });
+  final Object? term;
+  final Object? exam;
+  final String examName;
+  final Object? stream;
+  final String cls;
+  final int students;
+  final int reports;
+  final int results;
+  final int comments;
+  final int published;
+
+  bool get allPublished => reports > 0 && published >= reports;
+  int get missingComments => reports - comments;
+  bool get marking => results < students;
+  bool get ready => !allPublished && !marking && missingComments == 0 && reports > 0;
+  String get state => allPublished
+      ? 'Published'
+      : marking
+      ? 'Marking'
+      : missingComments > 0
+      ? 'Waiting for ${plural(missingComments, 'comment')}'
+      : 'Ready';
+  Tint get tint => allPublished
+      ? Tint.teal
+      : ready
+      ? Tint.ink
+      : Tint.amber;
+  int get toPublish => reports - published;
+}
+
+List<ReportSet> reportSets(Db db, Object? term) {
+  final out = <ReportSet>[];
+  for (final r in db.select(
+    '''SELECT r.exam, r.stream, e.name AS ename, count(*) AS n, sum(r.mean IS NOT NULL) AS res,
+              sum(r.comment IS NOT NULL AND r.comment != '') AS com, sum(r.status = 1) AS pub,
+              (SELECT count(*) FROM placements p WHERE p.stream = r.stream AND p."left" IS NULL) AS size
+       FROM reports r LEFT JOIN exams e ON e.id = r.exam
+       WHERE r.term = ? GROUP BY r.exam, r.stream ORDER BY e.starts, r.exam''',
+    [term],
+  )) {
+    final size = (r['size'] as int?) ?? 0;
+    out.add(
+      ReportSet(
+        term: term,
+        exam: r['exam'],
+        examName: (r['ename'] as String?) ?? 'Term report',
+        stream: r['stream'],
+        cls: streamLabel(db, r['stream']),
+        students: size == 0 ? (r['n'] as int) : size,
+        reports: r['n'] as int,
+        results: (r['res'] as int?) ?? 0,
+        comments: (r['com'] as int?) ?? 0,
+        published: (r['pub'] as int?) ?? 0,
+      ),
+    );
+  }
+  out.sort((a, b) => a.examName == b.examName ? a.cls.compareTo(b.cls) : 0);
+  return out;
+}
 
 class ExamsArea extends StatelessWidget {
   const ExamsArea({super.key});
+
   @override
-  Widget build(BuildContext context) => const SectionPage(children: [Heading('Exams and reports')]);
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return SchoolWatch<(String, List<Map<String, Object?>>, List<ReportSet>)>(
+      tables: const {'exams', 'papers', 'reports', 'terms', 'placements'},
+      query: (db, s) {
+        final t = currentTerm(db);
+        final exams = db.select(
+          'SELECT e.id, e.name, e.starts, e.ends, e.status, (SELECT count(*) FROM papers p WHERE p.exam = e.id) AS papers FROM exams e WHERE e.term = ? ORDER BY e.starts',
+          [t?.id],
+        );
+        return (t?.name ?? '', exams, reportSets(db, t?.id));
+      },
+      builder: (context, v) {
+        final (term, exams, sets) = v;
+        final ready = sets.where((x) => x.ready).toList();
+        final canPublish = s.access.anywhere('reports', 'publish_all');
+        final byExam = <String, List<ReportSet>>{};
+        for (final x in sets) {
+          byExam.putIfAbsent(x.examName, () => []).add(x);
+        }
+        final note = const Note('Publishing tells guardians. Reports stay live after that: a corrected mark updates the mean and position.', tint: Tint.muted);
+        return AreaPage(
+          title: 'Exams and reports',
+          subtitle: term,
+          action: canPublish && ready.isNotEmpty ? 'Publish the ready reports' : null,
+          onAction: () => publishSets(context, ready),
+          icon: Icons.campaign_outlined,
+          rail: [note],
+          children: [
+            Group(
+              title: 'Exams',
+              empty: 'No exams this term yet.',
+              children: [
+                for (final e in exams)
+                  Item(
+                    icon: Icons.description_outlined,
+                    tint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.ink,
+                    title: (e['name'] as String?) ?? 'Exam',
+                    meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}',
+                    right: _examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
+                    rightTint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.muted,
+                    onTap: () => openPapers(context, hexOf(e['id'])),
+                  ),
+              ],
+            ),
+            for (final ex in byExam.entries)
+              TableGroup(
+                title: '${ex.key} reports by class',
+                cols: const [Col('Class', 2), Col('Results in', 2), Col('Comments', 2), Col('State', 3)],
+                rows: [
+                  for (final x in ex.value)
+                    Row4(
+                      [x.cls, '${x.results} of ${x.students}', '${x.comments} of ${x.reports}', x.state],
+                      title: x.cls,
+                      meta: '${x.results}/${x.students} results · ${x.comments}/${x.reports} comments',
+                      right: x.state,
+                      rightTint: x.tint,
+                      icon: Icons.groups_outlined,
+                      tint: x.tint,
+                      onTap: () => go(context, ClassReportsPage(set: x)),
+                    ),
+                ],
+              ),
+            if (byExam.isEmpty) const Group(title: 'Reports by class', empty: 'No reports have been made this term yet.', children: []),
+            if (!isWide(context)) ...[const SizedBox(height: 22), note],
+          ],
+        );
+      },
+    );
+  }
 }
 
-AreaSummary examsSummary(SchoolCtx s) => const AreaSummary('');
+/// Publish a list of ready class report sets after a confirm that says guardians are told.
+Future<void> publishSets(BuildContext context, List<ReportSet> sets) async {
+  if (sets.isEmpty) return;
+  final s = School.of(context);
+  final count = sets.fold<int>(0, (a, x) => a + x.toPublish);
+  final names = joinNames([for (final x in sets) x.cls]);
+  final kind = sets.first.examName;
+  final ok = await confirm(
+    context,
+    title: 'Publish ${kind.toLowerCase()} reports?',
+    body: 'Who: $names · ${plural(count, 'student')}.\n\nGuardians are told and can see marks, rank and comments. You can unpublish later.',
+    yes: 'Publish ${plural(count, 'report')}',
+  );
+  if (!ok) return;
+  final now = DateTime.now().millisecondsSinceEpoch;
+  for (final x in sets) {
+    s.sync.act(
+      'reports',
+      'publish_all',
+      ReportsPublishAll(term: x.term as List<int>?, exam: x.exam as List<int>?, stream: x.stream as List<int>?),
+      what: 'Published ${x.cls} ${x.examName.toLowerCase()} reports',
+      local: (l) {
+        for (final r in s.db.select('SELECT id FROM reports WHERE term = ? AND stream = ? AND exam IS ? AND status = 0', [x.term, x.stream, x.exam])) {
+          upd(l, s.db, 'reports', {'id': r['id'], 'status': 1, 'published': now, 'updated': now});
+        }
+      },
+    );
+  }
+  done('${plural(count, 'report')} published. Guardians are being told.', offline: !s.sync.online);
+}
 
-/// START screens for this area.
-void devExams(BuildContext c, SchoolCtx s, String key) {}
+/// Exam papers (bottom sheet / side panel).
+void openPapers(BuildContext context, String exam) {
+  final s = School.of(context);
+  final e = s.db.first('SELECT name, starts, ends, status FROM exams WHERE id = ?', [bytesOf(exam)]);
+  if (e == null) return;
+  final papers = s.db.select(
+    '''SELECT p.marks, p.date, g.name AS grade, sub.name AS subject FROM papers p
+       LEFT JOIN grades g ON g.id = p.grade LEFT JOIN subjects sub ON sub.id = p.subject
+       WHERE p.exam = ? ORDER BY g.position, sub.position''',
+    [bytesOf(exam)],
+  );
+  sheet<void>(
+    context,
+    title: (e['name'] as String?) ?? 'Exam',
+    builder: (c) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Line('Dates', dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)),
+        Line('State', _examStates[((e['status'] as int?) ?? 0).clamp(0, 4)]),
+        SubTitle(plural(papers.length, 'paper')),
+        if (papers.isEmpty) Text('No papers scheduled yet.', style: Ex.text(size: 14, color: kMuted)),
+        if (papers.isNotEmpty)
+          CardList([
+            for (final p in papers)
+              Item(
+                icon: Icons.article_outlined,
+                tint: Tint.muted,
+                title: '${p['grade'] ?? ''} · ${p['subject'] ?? ''}',
+                meta: '${p['marks']} marks${p['date'] == null ? '' : ' · ${longDate(p['date'] as int)}'}',
+              ),
+          ]),
+      ],
+    ),
+  );
+}
+
+/// One class's reports: each student with mean, position and whether the comment is in.
+class ClassReportsPage extends StatelessWidget {
+  const ClassReportsPage({super.key, required this.set});
+  final ReportSet set;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return SchoolWatch<(List<Map<String, Object?>>, ReportSet?)>(
+      tables: const {'reports', 'students', 'bands'},
+      query: (db, s) {
+        final rows = db.select(
+          '''SELECT r.id, r.mean, r.rank, r.cohort, r.comment, r.status, r.published, st.name, st.number, b.label AS band
+             FROM reports r JOIN students st ON st.id = r.student LEFT JOIN bands b ON b.id = r.band
+             WHERE r.term = ? AND r.stream = ? AND r.exam IS ? ORDER BY r.rank IS NULL, r.rank, st.name''',
+          [set.term, set.stream, set.exam],
+        );
+        final now = reportSets(db, set.term).where((x) => sameId(x.stream, set.stream) && hexOf(x.exam) == hexOf(set.exam)).firstOrNull;
+        return (rows, now);
+      },
+      builder: (context, v) {
+        final (rows, cur) = v;
+        final x = cur ?? set;
+        final missing = rows.where((r) => (r['comment'] as String?)?.isNotEmpty != true).toList();
+        final canAll = s.access.anywhere('reports', 'publish_all') && x.ready;
+        final canOne = s.access.anywhere('reports', 'publish');
+        String mean(Object? m) => m == null ? 'No marks yet' : 'Mean ${((m as int) / 100).toStringAsFixed(0)}%';
+        String pos(Map<String, Object?> r) => r['rank'] == null ? '' : '${r['rank']} of ${r['cohort']}';
+        return DrillPage(
+          title: '${x.cls} ${x.examName.toLowerCase()} reports',
+          subtitle: '${x.state} · ${x.published} of ${x.reports} published',
+          action: canAll ? 'Publish ${plural(x.toPublish, 'report')}' : null,
+          onAction: () => publishSets(context, [x]),
+          rail: [
+            if (missing.isNotEmpty)
+              Narrow(
+                child: Group(
+                  title: 'Comments missing',
+                  top: isWide(context) ? 0 : 22,
+                  children: [for (final r in missing) Item(icon: Icons.edit_note, tint: Tint.amber, title: (r['name'] as String?) ?? '', meta: 'The class teacher writes this')],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Note(
+                missing.isEmpty ? 'Every comment is in. Publishing tells guardians.' : 'Reports can be published for the whole class once every comment is in.',
+                tint: Tint.muted,
+              ),
+            ),
+          ],
+          children: [
+            const SizedBox(height: 6),
+            Tiles([
+              TileData('Results in', '${x.results} of ${x.students}', tint: x.marking ? Tint.amber : Tint.teal),
+              TileData('Comments', '${x.comments} of ${x.reports}', tint: x.missingComments > 0 ? Tint.amber : Tint.teal),
+              TileData('Published', '${x.published}', note: x.allPublished ? 'Guardians can see them' : null),
+            ]),
+            TableGroup(
+              title: 'Students',
+              cols: const [Col('Student', 3), Col('Mean', 2), Col('Position', 2), Col('Comment', 2), Col('State', 2)],
+              rows: [
+                for (final r in rows)
+                  Row4(
+                    [
+                      (r['name'] as String?) ?? '',
+                      r['mean'] == null ? '—' : '${((r['mean'] as int) / 100).toStringAsFixed(0)}%${r['band'] == null ? '' : ' · ${r['band']}'}',
+                      pos(r).isEmpty ? '—' : pos(r),
+                      (r['comment'] as String?)?.isNotEmpty == true ? 'Written' : 'Missing',
+                      r['status'] == 1 ? 'Published' : 'Draft',
+                    ],
+                    title: (r['name'] as String?) ?? '',
+                    meta: [mean(r['mean']), if (pos(r).isNotEmpty) pos(r), if ((r['comment'] as String?)?.isNotEmpty != true) 'comment missing'].join(' · '),
+                    right: r['status'] == 1 ? 'Published' : null,
+                    rightTint: Tint.teal,
+                    icon: Icons.person_outline,
+                    tint: r['status'] == 1 ? Tint.teal : Tint.muted,
+                    action: r['status'] != 1 && canOne && (r['comment'] as String?)?.isNotEmpty == true ? 'Publish' : null,
+                    onAction: () => _publishOne(context, r),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _publishOne(BuildContext context, Map<String, Object?> r) async {
+    final s = School.of(context);
+    final name = (r['name'] as String?) ?? 'this student';
+    final ok = await confirm(
+      context,
+      title: 'Publish $name\'s report?',
+      body: 'Their guardians are told and can see marks, rank and comments. You can unpublish later.',
+      yes: 'Publish',
+    );
+    if (!ok) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    s.sync.act(
+      'reports',
+      'publish',
+      ReportsPublish(id: r['id'] as List<int>),
+      what: 'Published $name\'s report',
+      local: (l) => upd(l, s.db, 'reports', {'id': r['id'], 'status': 1, 'published': now, 'updated': now}),
+    );
+    done('Report published. Guardians are being told.', offline: !s.sync.online);
+  }
+}
+
+AreaSummary examsSummary(SchoolCtx s) {
+  final t = currentTerm(s.db);
+  final sets = reportSets(s.db, t?.id);
+  final ready = sets.where((x) => x.ready).length;
+  final waiting = sets.where((x) => !x.allPublished && x.missingComments > 0).length;
+  final exams = s.db.count('SELECT count(*) FROM exams WHERE term = ?', [t?.id]);
+  final parts = [
+    plural(exams, 'exam'),
+    if (ready > 0) '${plural(ready, 'class', 'classes')} ready to publish',
+    if (ready == 0 && waiting > 0) '${plural(waiting, 'class', 'classes')} waiting for comments',
+  ];
+  return AreaSummary(parts.join(' · '), ready);
+}
+
+/// START screens for this area: exams (one class's reports), papers.
+void devExams(BuildContext c0, SchoolCtx s, String key) {
+  final c = devCtx(c0);
+  switch (key) {
+    case 'exams':
+      final sets = reportSets(s.db, currentTerm(s.db)?.id);
+      if (sets.isNotEmpty) go(c, ClassReportsPage(set: sets.first));
+    case 'papers':
+      final e = s.db.first('SELECT id FROM exams ORDER BY starts LIMIT 1');
+      if (e != null) openPapers(c, hexOf(e['id']));
+  }
+}

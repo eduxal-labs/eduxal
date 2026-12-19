@@ -1,0 +1,654 @@
+// Notices: who a notice reaches (targets plus audience), writing one (title, plain-text body,
+// guardians and/or staff, whole school, grades or classes, pin, remove after), and who has read it.
+
+import 'dart:typed_data';
+
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/access.dart';
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../proto/actions.pb.dart';
+import '../sync/school.dart';
+import '../ui/kit.dart';
+import '../ui/scope.dart';
+import 'office_b_common.dart';
+
+/// Audience bits (notices.audience).
+abstract final class Aud {
+  static const staff = 1;
+  static const guardians = 2;
+}
+
+typedef Target = ({int scope, String object});
+
+List<Target> targetsOf(Db db, Object? notice) => [
+  for (final r in db.select('SELECT resource, object FROM targets WHERE notice = ?', [notice])) (scope: (r['resource'] as int?) ?? 0, object: hexOf(r['object'])),
+];
+
+String targetName(Db db, Target t) => switch (t.scope) {
+  Scope.grade => (db.value('SELECT name FROM grades WHERE id = ?', [bytesOf(t.object)]) as String?) ?? 'A grade',
+  Scope.stream => streamLabel(db, t.object),
+  Scope.student => (db.value('SELECT name FROM students WHERE id = ?', [bytesOf(t.object)]) as String?) ?? 'A student',
+  _ => 'Whole school',
+};
+
+/// "Whole school · guardians", "Grade 8, 7 Blue · guardians and staff".
+String audienceLine(Db db, List<Target> targets, int audience) {
+  final where = targets.isEmpty || targets.any((t) => t.scope == Scope.school) ? 'Whole school' : targets.map((t) => targetName(db, t)).join(', ');
+  final who = [if (audience & Aud.guardians != 0) 'guardians', if (audience & Aud.staff != 0) 'staff'];
+  return who.isEmpty ? where : '$where · ${who.join(' and ')}';
+}
+
+/// The people a notice reaches: guardians of the targeted students, and staff (school-wide: all
+/// staff; a grade or class: those who teach there).
+({Set<String> guardians, Set<String> staff}) recipients(Db db, List<Target> targets, int audience) {
+  final g = <String>{}, st = <String>{};
+  final all = targets.isEmpty ? [(scope: Scope.school, object: '')] : targets;
+  for (final t in all) {
+    final o = t.object.isEmpty ? null : bytesOf(t.object);
+    if (audience & Aud.guardians != 0) {
+      final sql = switch (t.scope) {
+        Scope.grade =>
+          'SELECT DISTINCT g.user FROM guardians g JOIN placements p ON p.student = g.student AND p."left" IS NULL JOIN streams s ON s.id = p.stream WHERE s.grade = ?',
+        Scope.stream => 'SELECT DISTINCT g.user FROM guardians g JOIN placements p ON p.student = g.student AND p."left" IS NULL WHERE p.stream = ?',
+        Scope.student => 'SELECT DISTINCT g.user FROM guardians g WHERE g.student = ?',
+        _ => 'SELECT DISTINCT g.user FROM guardians g JOIN students st ON st.id = g.student WHERE st.status = 0',
+      };
+      g.addAll(hexes(db, sql, t.scope == Scope.school ? const [] : [o]));
+    }
+    if (audience & Aud.staff != 0) {
+      final sql = switch (t.scope) {
+        Scope.grade => 'SELECT DISTINCT a.teacher FROM allocations a JOIN streams s ON s.id = a.stream WHERE s.grade = ?',
+        Scope.stream => 'SELECT DISTINCT teacher FROM allocations WHERE stream = ?',
+        Scope.student => 'SELECT DISTINCT a.teacher FROM allocations a JOIN placements p ON p.stream = a.stream AND p."left" IS NULL WHERE p.student = ?',
+        _ => 'SELECT user FROM staff WHERE status = 0',
+      };
+      st.addAll(hexes(db, sql, t.scope == Scope.school ? const [] : [o]));
+    }
+  }
+  return (guardians: g, staff: st);
+}
+
+String recipientsLine(({Set<String> guardians, Set<String> staff}) r) {
+  final parts = [if (r.guardians.isNotEmpty) plural(r.guardians.length, 'guardian'), if (r.staff.isNotEmpty) '${r.staff.length} staff'];
+  return parts.isEmpty ? 'nobody yet' : parts.join(' and ');
+}
+
+// ---------- write a notice ----------
+
+class WriteNoticePage extends StatefulWidget {
+  const WriteNoticePage({super.key, this.draft});
+
+  /// An existing draft to edit (hex), or null for a new notice.
+  final String? draft;
+  @override
+  State<WriteNoticePage> createState() => _WriteNoticePageState();
+}
+
+class _WriteNoticePageState extends State<WriteNoticePage> {
+  final title = TextEditingController();
+  final body = TextEditingController();
+  int audience = Aud.guardians;
+  List<Target> targets = [];
+  bool pinned = false;
+  int? expires;
+  bool dirty = false;
+  bool loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (loaded) return;
+    loaded = true;
+    final s = School.of(context);
+    targets = [(scope: Scope.school, object: s.id)];
+    if (widget.draft != null) {
+      final n = s.db.first('SELECT * FROM notices WHERE id = ?', [bytesOf(widget.draft!)]);
+      if (n != null) {
+        title.text = (n['title'] as String?) ?? '';
+        body.text = (n['body'] as String?) ?? '';
+        audience = (n['audience'] as int?) ?? Aud.guardians;
+        pinned = n['pinned'] == 1;
+        expires = n['expires'] as int?;
+        final t = targetsOf(s.db, n['id']);
+        if (t.isNotEmpty) targets = t;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    title.dispose();
+    body.dispose();
+    super.dispose();
+  }
+
+  void _touch() => setState(() => dirty = true);
+  bool get ok => title.text.trim().isNotEmpty && body.text.trim().isNotEmpty && audience != 0 && targets.isNotEmpty;
+
+  /// Writes the draft (new or edited); returns its id.
+  Uint8List _saveDraft(SchoolCtx s) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final isNew = widget.draft == null;
+    final id = isNew ? newId() : bytesOf(widget.draft!);
+    final school = targets.any((t) => t.scope == Scope.school);
+    final ts = school ? [(scope: Scope.school, object: s.id)] : targets;
+    void local(Local l) {
+      if (!isNew) {
+        for (final t in targetsOf(s.db, id)) {
+          l.remove('targets', {'notice': id, 'resource': t.scope, 'object': bytesOf(t.object)});
+        }
+      }
+      (isNew ? l.put : (String t, Map<String, Object?> r) => upd(l, s.db, t, r))('notices', {
+        'id': id,
+        'title': title.text.trim(),
+        'body': body.text.trim(),
+        'audience': audience,
+        'pinned': 0,
+        'expires': expires,
+        'staff': s.meBytes,
+        if (isNew) 'created': now,
+        'updated': now,
+      });
+      for (final t in ts) {
+        l.put('targets', {'notice': id, 'resource': t.scope, 'object': bytesOf(t.object)});
+      }
+    }
+
+    if (isNew) {
+      s.sync.act(
+        'notices',
+        'draft',
+        NoticesDraft(
+          id: id,
+          title: title.text.trim(),
+          body: body.text.trim(),
+          audience: Int64(audience),
+          expires: expires == null ? null : Int64(expires!),
+          targets: [for (final t in ts) NoticesDraft_TargetsItem(scope: Int64(t.scope), object: t.scope == Scope.school ? null : bytesOf(t.object))],
+        ),
+        what: 'Saved the notice "${title.text.trim()}"',
+        local: local,
+      );
+    } else {
+      s.sync.act(
+        'notices',
+        'edit',
+        NoticesEdit(
+          id: id,
+          title: title.text.trim(),
+          body: body.text.trim(),
+          audience: Int64(audience),
+          expires: expires == null ? null : Int64(expires!),
+          retarget: true,
+          targets: [for (final t in ts) NoticesEdit_TargetsItem(scope: Int64(t.scope), object: t.scope == Scope.school ? null : bytesOf(t.object))],
+        ),
+        what: 'Edited the notice "${title.text.trim()}"',
+        local: local,
+      );
+    }
+    return id;
+  }
+
+  void _draft() {
+    final s = School.of(context);
+    _saveDraft(s);
+    setState(() => dirty = false);
+    done('Saved as a draft. Nobody is told until you publish.', offline: !s.sync.online);
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
+  }
+
+  Future<void> _publish() async {
+    final s = School.of(context);
+    final r = recipients(s.db, targets, audience);
+    final count = r.guardians.length + r.staff.length;
+    final ok = await confirm(
+      context,
+      title: 'Publish to ${recipientsLine(r)}?',
+      body: 'They are told straight away. You can withdraw a notice later, but not unsend the alert.',
+      yes: 'Publish',
+    );
+    if (!ok || !mounted) return;
+    final id = _saveDraft(s);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    s.sync.act(
+      'notices',
+      'publish',
+      NoticesPublish(id: id),
+      what: 'Published the notice "${title.text.trim()}"',
+      local: (l) => upd(l, s.db, 'notices', {'id': id, 'published': now, 'updated': now}),
+    );
+    if (pinned) {
+      s.sync.act(
+        'notices',
+        'pin',
+        NoticesPin(id: id, pinned: true),
+        what: 'Pinned the notice "${title.text.trim()}"',
+        local: (l) => upd(l, s.db, 'notices', {'id': id, 'pinned': 1}),
+      );
+    }
+    setState(() => dirty = false);
+    done('Notice published to ${plural(count, 'person', 'people')}.', offline: !s.sync.online);
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
+  }
+
+  Future<void> _delete() async {
+    final s = School.of(context);
+    final ok = await confirm(context, title: 'Delete this draft?', body: 'It was never published, so nobody has seen it.', yes: 'Delete', danger: true);
+    if (!ok || !mounted) return;
+    final id = bytesOf(widget.draft!);
+    s.sync.act(
+      'notices',
+      'delete',
+      NoticesDelete(id: id),
+      what: 'Deleted the draft "${title.text.trim()}"',
+      local: (l) {
+        for (final t in targetsOf(s.db, id)) {
+          l.remove('targets', {'notice': id, 'resource': t.scope, 'object': bytesOf(t.object)});
+        }
+        l.remove('notices', {'id': id});
+      },
+    );
+    setState(() => dirty = false);
+    done('Draft deleted.', offline: !s.sync.online);
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
+  }
+
+  Future<void> _pickTargets() async {
+    final s = School.of(context);
+    final grades = s.db.select('SELECT id, name FROM grades ORDER BY position');
+    final streams = s.db.select('SELECT s.id FROM streams s JOIN grades g ON g.id = s.grade WHERE s.closed IS NULL ORDER BY g.position, s.name');
+    final picked = await sheet<List<Target>>(
+      context,
+      title: 'Send to',
+      builder: (c) => _TargetPicker(
+        initial: targets,
+        school: s.id,
+        options: [
+          (scope: Scope.school, object: s.id, name: 'Whole school'),
+          for (final g in grades) (scope: Scope.grade, object: hexOf(g['id']), name: (g['name'] as String?) ?? ''),
+          for (final st in streams) (scope: Scope.stream, object: hexOf(st['id']), name: streamLabel(s.db, st['id'])),
+        ],
+      ),
+    );
+    if (picked != null && picked.isNotEmpty) {
+      setState(() {
+        targets = picked;
+        dirty = true;
+      });
+    }
+  }
+
+  Future<void> _pickExpiry() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+      initialDate: expires == null ? now.add(const Duration(days: 14)) : DateTime.fromMillisecondsSinceEpoch(expires!),
+    );
+    if (d != null) {
+      setState(() {
+        expires = DateTime(d.year, d.month, d.day, 23, 59).millisecondsSinceEpoch;
+        dirty = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final wide = isWide(context);
+    final r = recipients(s.db, targets, audience);
+    final where = targets.any((t) => t.scope == Scope.school) ? 'Whole school' : targets.map((t) => targetName(s.db, t)).join(', ');
+    return LeaveGuard(
+      dirty: dirty,
+      what: 'The notice you are writing will be lost. Save it as a draft to keep it.',
+      child: DrillPage(
+        title: widget.draft == null ? 'Write a notice' : 'Edit draft',
+        subtitle: 'Plain text. People are told as soon as you publish.',
+        action: 'Publish notice',
+        onAction: ok ? _publish : null,
+        actions: [
+          if (widget.draft != null) IconButton(tooltip: 'Delete draft', onPressed: _delete, icon: Icon(actionIcon('delete'))),
+          TextButton(onPressed: ok && (dirty || widget.draft == null) ? _draft : null, child: const Text('Save draft')),
+        ],
+        rail: [
+          Padding(
+            padding: EdgeInsets.only(top: wide ? 0 : 6),
+            child: Note(
+              '${recipientsLine(r)[0].toUpperCase()}${recipientsLine(r).substring(1)} will get this. Those without the app see it the next time they open Eduxal.',
+              tint: Tint.muted,
+            ),
+          ),
+        ],
+        children: [
+          const SizedBox(height: 14),
+          Field(
+            label: 'Title',
+            child: TextField(
+              controller: title,
+              decoration: box(hint: 'For example: Closing day moved'),
+              onChanged: (_) => _touch(),
+            ),
+          ),
+          Field(
+            label: 'Message',
+            hint: 'Plain text, no formatting.',
+            child: TextField(
+              controller: body,
+              minLines: 5,
+              maxLines: 12,
+              decoration: box(hint: 'What do people need to know?'),
+              onChanged: (_) => _touch(),
+            ),
+          ),
+          Field(
+            label: 'Who gets it',
+            child: Wrap(
+              spacing: 8,
+              children: [
+                Toggle(
+                  'Guardians',
+                  on: audience & Aud.guardians != 0,
+                  onTap: () => setState(() {
+                    audience ^= Aud.guardians;
+                    dirty = true;
+                  }),
+                ),
+                Toggle(
+                  'Staff',
+                  on: audience & Aud.staff != 0,
+                  onTap: () => setState(() {
+                    audience ^= Aud.staff;
+                    dirty = true;
+                  }),
+                ),
+              ],
+            ),
+          ),
+          Field(
+            label: 'Send to',
+            hint: 'Whole school, grades or classes',
+            child: PickField(value: where, onTap: _pickTargets),
+          ),
+          Field(
+            label: 'Remove after',
+            hint: expires == null ? 'Stays until you withdraw it' : null,
+            child: Row(
+              children: [
+                Expanded(
+                  child: PickField(value: expires == null ? null : longDate(expires), placeholder: 'Never', icon: Icons.event, onTap: _pickExpiry),
+                ),
+                if (expires != null) IconButton(tooltip: 'No end date', onPressed: () => setState(() => expires = null), icon: const Icon(Icons.close)),
+              ],
+            ),
+          ),
+          Material(
+            color: Ex.white,
+            shape: RoundedRectangleBorder(
+              side: const BorderSide(color: kCardBorder),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: SwitchListTile(
+              value: pinned,
+              onChanged: (v) => setState(() {
+                pinned = v;
+                dirty = true;
+              }),
+              title: Text('Pin to the top', style: Ex.text(size: 15, weight: FontWeight.w600)),
+              subtitle: Text('Stays first on everyone\'s Today until they read it', style: Ex.text(size: 13, color: kMuted)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TargetPicker extends StatefulWidget {
+  const _TargetPicker({required this.initial, required this.options, required this.school});
+  final List<Target> initial;
+  final List<({int scope, String object, String name})> options;
+  final String school;
+  @override
+  State<_TargetPicker> createState() => _TargetPickerState();
+}
+
+class _TargetPickerState extends State<_TargetPicker> {
+  late final Set<String> on = {for (final t in widget.initial) '${t.scope}:${t.object}'};
+
+  void _toggle(({int scope, String object, String name}) o) {
+    final k = '${o.scope}:${o.object}';
+    setState(() {
+      if (o.scope == Scope.school) {
+        on
+          ..clear()
+          ..add(k);
+      } else {
+        on.removeWhere((x) => x.startsWith('${Scope.school}:'));
+        on.contains(k) ? on.remove(k) : on.add(k);
+        if (on.isEmpty) on.add('${Scope.school}:${widget.school}');
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = [
+      for (final o in widget.options)
+        if (on.contains('${o.scope}:${o.object}')) (scope: o.scope, object: o.object),
+    ];
+    Widget opt(({int scope, String object, String name}) o) => Choice(check: true, title: o.name, selected: on.contains('${o.scope}:${o.object}'), onTap: () => _toggle(o));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final o in widget.options.where((o) => o.scope == Scope.school)) opt(o),
+        const SubTitle('Grades'),
+        for (final o in widget.options.where((o) => o.scope == Scope.grade)) opt(o),
+        const SubTitle('Classes'),
+        for (final o in widget.options.where((o) => o.scope == Scope.stream)) opt(o),
+        SheetButtons(primary: 'Done', onPrimary: () => Navigator.of(context).pop(picked)),
+      ],
+    );
+  }
+}
+
+// ---------- who has read it ----------
+
+class ReadsPage extends StatelessWidget {
+  const ReadsPage({super.key, required this.notice});
+  final String notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return SchoolWatch<Map<String, Object?>?>(
+      tables: const {'notices', 'targets', 'reads', 'guardians', 'staff', 'users'},
+      query: (db, s) {
+        final n = db.first('SELECT * FROM notices WHERE id = ?', [bytesOf(notice)]);
+        if (n == null) return null;
+        final ts = targetsOf(db, n['id']);
+        final r = recipients(db, ts, (n['audience'] as int?) ?? 0);
+        final reads = {
+          for (final x in db.select('SELECT user, read FROM reads WHERE notice = ?', [n['id']])) hexOf(x['user']): (x['read'] as int?) ?? 0,
+        };
+        final everyone = {...r.guardians, ...r.staff};
+        final readers = [for (final u in everyone.where(reads.containsKey)) (name: userName(db, bytesOf(u)), at: reads[u]!)]..sort((a, b) => b.at.compareTo(a.at));
+        final notRead = <List<String>>[];
+        for (final u in r.guardians.where((u) => !reads.containsKey(u))) {
+          final kid = db.first('SELECT st.id, st.name FROM guardians g JOIN students st ON st.id = g.student WHERE g.user = ? LIMIT 1', [bytesOf(u)]);
+          notRead.add([userName(db, bytesOf(u)), (kid?['name'] as String?) ?? '', studentClass(db, kid?['id'])]);
+        }
+        for (final u in r.staff.where((u) => !reads.containsKey(u) && !r.guardians.contains(u))) {
+          notRead.add([
+            userName(db, bytesOf(u)),
+            'Staff',
+            (db.value('SELECT title FROM staff WHERE user = ?', [bytesOf(u)]) as String?) ?? '',
+          ]);
+        }
+        var noGuardian = 0;
+        if ((n['audience'] as int? ?? 0) & Aud.guardians != 0) {
+          final school = ts.isEmpty || ts.any((t) => t.scope == Scope.school);
+          for (final st in db.select('''SELECT st.id, st.name FROM students st WHERE st.status = 0 AND NOT EXISTS (SELECT 1 FROM guardians g WHERE g.student = st.id)
+               ${school ? '' : 'AND EXISTS (SELECT 1 FROM placements p JOIN streams s ON s.id = p.stream WHERE p.student = st.id AND p."left" IS NULL AND (p.stream IN (${ts.map((_) => '?').join(',')}) OR s.grade IN (${ts.map((_) => '?').join(',')})))'}
+               ORDER BY st.name''', school ? const [] : [...ts.map((t) => bytesOf(t.object)), ...ts.map((t) => bytesOf(t.object))])) {
+            if (noGuardian++ < 8) notRead.add(['No guardian in the app', (st['name'] as String?) ?? '', studentClass(db, st['id'])]);
+          }
+        }
+        return {...n, 'line': audienceLine(db, ts, (n['audience'] as int?) ?? 0), 'total': everyone.length, 'readers': readers, 'notRead': notRead, 'noGuardian': noGuardian};
+      },
+      builder: (context, n) {
+        if (n == null) return const DrillPage(title: 'Who has read it', children: [Note('This notice is no longer on this device.')]);
+        final readers = n['readers'] as List<({String name, int at})>;
+        final notRead = n['notRead'] as List<List<String>>;
+        final total = n['total'] as int;
+        final pinned = n['pinned'] == 1;
+        final ended = n['expires'] != null && (n['expires'] as int) < DateTime.now().millisecondsSinceEpoch;
+        final waiting = total - readers.length;
+        return DrillPage(
+          title: 'Who has read it',
+          subtitle: '${n['title']} · ${readers.length} of $total',
+          action: waiting > 0 && !ended ? 'Remind those who have not read' : null,
+          onAction: () => _remind(context, n, waiting),
+          actions: [
+            if (!ended && s.access.anywhere('notices', 'pin'))
+              IconButton(tooltip: pinned ? 'Unpin' : 'Pin to the top', onPressed: () => pin(context, n, !pinned), icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined)),
+            if (!ended && s.access.anywhere('notices', 'withdraw'))
+              IconButton(
+                tooltip: 'Withdraw',
+                onPressed: () => _withdraw(context, n),
+                icon: Icon(actionIcon('withdraw', resource: 'notices')),
+              ),
+          ],
+          rail: [
+            Narrow(
+              child: Group(
+                title: 'The notice',
+                top: isWide(context) ? 0 : 22,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          children: [
+                            Pill(n['line'] as String),
+                            if (pinned) const Pill('Pinned', tint: Tint.teal),
+                            if (ended) const Pill('Ended', tint: Tint.muted),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text('${n['body']}', style: Ex.text(size: 14, color: kBody, height: 1.5)),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Published ${when(n['published'] as int?)}${n['expires'] == null ? '' : ' · ${ended ? 'ended' : 'removed after'} ${longDate(n['expires'] as int)}'}',
+                          style: Ex.text(size: 12.5, color: kMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (waiting > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Note('${plural(waiting, 'person', 'people')} have not opened this notice.', tint: Tint.amber),
+              ),
+            if ((n['noGuardian'] as int) > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Note('${plural(n['noGuardian'] as int, 'student')} in it have no guardian in the app yet. Invite one from the student\'s page.', tint: Tint.muted),
+              ),
+          ],
+          children: [
+            const SizedBox(height: 10),
+            Tiles([
+              TileData('Read', '${readers.length}', note: total == 0 ? null : '${(readers.length * 100 / total).round()}% of $total', tint: Tint.teal),
+              TileData('Not read yet', '$waiting', tint: waiting > 0 ? Tint.amber : Tint.muted),
+            ]),
+            TableGroup(
+              title: 'Not read yet',
+              cols: const [Col('Guardian', 3), Col('Student', 3), Col('Class', 2)],
+              empty: 'Everyone has read it.',
+              rows: [
+                for (final r in notRead)
+                  Row4(
+                    r,
+                    title: r[0],
+                    meta: [r[1], r[2]].where((x) => x.isNotEmpty).join(' · '),
+                    icon: Icons.mark_email_unread_outlined,
+                    tint: r[0] == 'No guardian in the app' ? Tint.muted : Tint.amber,
+                  ),
+              ],
+            ),
+            Group(
+              title: 'Read',
+              children: [for (final r in readers) Item(icon: Icons.done_all, tint: Tint.teal, title: r.name, meta: when(r.at))],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _remind(BuildContext context, Map<String, Object?> n, int waiting) async {
+    final pinned = n['pinned'] == 1;
+    if (pinned) {
+      await inform(
+        context,
+        title: 'Reminders are not available yet',
+        body: 'Sending a reminder from here is not ready yet. The notice is pinned, so it stays first on their Today until they read it.',
+      );
+      return;
+    }
+    final ok = await confirm(
+      context,
+      title: 'Reminders are not available yet',
+      body:
+          'Sending a reminder from here is not ready yet. You can pin the notice instead: it then stays first on the Today of the ${plural(waiting, 'person', 'people')} who have not read it.',
+      yes: 'Pin it',
+      no: 'Not now',
+    );
+    if (ok && context.mounted) pin(context, n, true);
+  }
+
+  Future<void> _withdraw(BuildContext context, Map<String, Object?> n) async {
+    final s = School.of(context);
+    final ok = await confirm(
+      context,
+      title: 'Withdraw "${n['title']}"?',
+      body: 'It disappears from everyone\'s app. The alert they already got cannot be unsent.',
+      yes: 'Withdraw',
+      danger: true,
+    );
+    if (!ok) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    s.sync.act(
+      'notices',
+      'withdraw',
+      NoticesWithdraw(id: n['id'] as List<int>),
+      what: 'Withdrew the notice "${n['title']}"',
+      local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'expires': now, 'pinned': 0, 'updated': now}),
+    );
+    done('Notice withdrawn.', offline: !s.sync.online);
+  }
+}
+
+void pin(BuildContext context, Map<String, Object?> n, bool on) {
+  final s = School.of(context);
+  s.sync.act(
+    'notices',
+    'pin',
+    NoticesPin(id: n['id'] as List<int>, pinned: on),
+    what: '${on ? 'Pinned' : 'Unpinned'} the notice "${n['title']}"',
+    local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'pinned': on ? 1 : 0}),
+  );
+  done(on ? 'Pinned. It stays first until people read it.' : 'Unpinned.', offline: !s.sync.online);
+}
