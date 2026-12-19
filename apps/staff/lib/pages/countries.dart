@@ -1,30 +1,26 @@
 // Countries Eduxal serves: their currency, time zone and phone prefix (used to check phone numbers).
+// Add picks from every country (assets/world.json, made by tool/world.py from the web's data/world.ts).
 // Also the flag widget and a calling-code picker (from ui/CountryPicker.tsx) for any page that needs one.
+
+import 'dart:convert';
 
 import 'package:country_flags/country_flags.dart';
 import 'package:eduxal_core/eduxal_core.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
+import 'staff_shared.dart' show showSheet;
 
-List<FieldSpec> _fields([Json? c]) => [
-  if (c == null) const FieldSpec('code', 'Country code', required: true, max: 2, placeholder: 'KE', hint: 'ISO 3166 two letters.'),
-  FieldSpec('name', 'Name', required: true, max: 80, value: c?.str('name') ?? '', placeholder: 'Kenya'),
-  FieldSpec('currency', 'Currency', required: true, max: 3, value: c?.str('currency') ?? '', placeholder: 'KES', hint: 'ISO 4217 three letters.'),
-  FieldSpec('timezone', 'Time zone', required: true, max: 60, value: c?.str('timezone') ?? '', placeholder: 'Africa/Nairobi'),
-  FieldSpec(
-    'prefix',
-    'Calling code',
-    required: true,
-    max: 5,
-    value: c?.str('prefix') ?? '',
-    placeholder: '+254',
-    hint: 'Phone numbers starting with it can sign in.',
-  ),
+List<FieldSpec> _fields(Json c) => [
+  FieldSpec('name', 'Name', required: true, max: 80, value: c.str('name'), placeholder: 'Kenya'),
+  FieldSpec('currency', 'Currency', required: true, max: 3, value: c.str('currency'), placeholder: 'KES', hint: 'ISO 4217 three letters.'),
+  FieldSpec('timezone', 'Time zone', required: true, max: 60, value: c.str('timezone'), placeholder: 'Africa/Nairobi'),
+  FieldSpec('prefix', 'Calling code', required: true, max: 5, value: c.str('prefix'), placeholder: '+254', hint: 'Phone numbers starting with it can sign in.'),
 ];
 
 class CountriesPage extends StatefulWidget {
@@ -82,29 +78,14 @@ class _CountriesPageState extends State<CountriesPage> {
     });
   }
 
-  Future<void> _add() => openForm(
-    context,
-    title: 'Add a country',
-    intro: 'People with phone numbers from it can then sign in, and curriculums can be offered there.',
-    submit: 'Add country',
-    fields: _fields(),
-    onSubmit: (v) async {
-      final c = await api.addCountry({
-        'code': v.text('code')!.toUpperCase(),
-        'name': v.text('name'),
-        'currency': v.text('currency')!.toUpperCase(),
-        'timezone': v.text('timezone'),
-        'prefix': v.text('prefix'),
-      });
-      toast('${c.str('name')} added');
-      _reload();
-    },
-  );
+  /// Pick from every country instead of typing codes; each tap adds one at once.
+  Future<void> _add() =>
+      showSheet<void>(context, (_) => _AddCountry(served: [for (final c in _list ?? const <Json>[]) c.str('code')], onAdded: _reload), maxWidth: 520);
 
   Future<void> _edit(Json c) => openForm(
     context,
     title: 'Edit ${c.str('name')}',
-    submit: 'Save',
+    submit: 'Update',
     fields: _fields(c),
     onSubmit: (v) async {
       await api.updateCountry(c.str('code'), {
@@ -113,7 +94,7 @@ class _CountriesPageState extends State<CountriesPage> {
         'timezone': v.text('timezone'),
         'prefix': v.text('prefix'),
       });
-      toast('Country saved');
+      toast('Country updated');
       _reload();
     },
   );
@@ -130,10 +111,7 @@ class _CountriesPageState extends State<CountriesPage> {
           PageHead(
             title: 'Countries',
             sub: list == null ? 'Loading…' : '${n(list.length)} countries served',
-            actions: [
-              if (session.canAny('countries', 'add'))
-                FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: const Text('Add a country')),
-            ],
+            actions: [if (session.canAny('countries', 'add')) Tip(icon: LucideIcons.plus, label: 'Add a country', primary: true, onPressed: _add)],
           ),
           if (_error != null)
             ErrorState(error: _error, retry: _load)
@@ -141,130 +119,274 @@ class _CountriesPageState extends State<CountriesPage> {
             const Skeleton(rows: 6, height: 44)
           else if (list.isEmpty)
             const EmptyState(icon: Icons.public, title: 'No countries')
-          else if (isWide(context))
-            _CountryTable(list: list, counted: _counted, onEdit: canEdit ? _edit : null)
           else
-            for (final c in list)
-              LineTile(
-                leading: Flag(c.str('code')),
-                title: Text(c.str('name')),
-                subtitle: Text(
-                  [
-                    '${c.str('code')} · ${c.str('prefix')} · ${c.str('currency')}',
-                    c.str('timezone'),
-                    if (_counted) '${plural(c.i('schools'), 'school')} · ${plural(c.i('curriculums'), 'curriculum')}',
-                  ].join('\n'),
-                ),
-                trailing: canEdit ? Tip(icon: Icons.edit_outlined, size: 18, label: 'Edit ${c.str('name')}', onPressed: () => _edit(c)) : null,
+            Container(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Ex.line)),
               ),
+              child: Column(
+                children: [for (final c in list) _CountryRow(c: c, counted: _counted, onEdit: canEdit ? _edit : null)],
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _CountryTable extends StatelessWidget {
-  const _CountryTable({required this.list, required this.counted, required this.onEdit});
-  final List<Json> list;
+/// One country, as the web's row: flag, name and code, "+254 · KES · Africa/Nairobi", counts, edit.
+class _CountryRow extends StatelessWidget {
+  const _CountryRow({required this.c, required this.counted, required this.onEdit});
+  final Json c;
   final bool counted;
   final void Function(Json c)? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    Widget th(String s, {bool right = false}) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: Text(
-        s,
-        textAlign: right ? TextAlign.right : TextAlign.left,
-        style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted),
+    // The web hides the counts under 760 px.
+    final showCounts = counted && MediaQuery.sizeOf(context).width >= 760;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Ex.line2)),
       ),
-    );
-    Widget td(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), child: w);
-    Widget tx(String s, {bool right = false, bool muted = false, bool strong = false}) => td(
-      Text(
-        s,
-        textAlign: right ? TextAlign.right : TextAlign.left,
-        style: Ex.text(size: 14, color: muted ? Ex.muted : Ex.ink, weight: strong ? FontWeight.w600 : FontWeight.w400),
-      ),
-    );
-    const line = BoxDecoration(
-      border: Border(bottom: BorderSide(color: Ex.line2)),
-    );
-
-    return Table(
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      columnWidths: {
-        0: const FlexColumnWidth(2.2),
-        1: const IntrinsicColumnWidth(),
-        2: const IntrinsicColumnWidth(),
-        3: const IntrinsicColumnWidth(),
-        4: const FlexColumnWidth(1.6),
-        if (counted) ...{5: const IntrinsicColumnWidth(), 6: const IntrinsicColumnWidth()},
-      },
-      children: [
-        TableRow(
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Ex.line)),
+      child: Row(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: Ex.line),
+            ),
+            child: Flag(c.str('code'), width: 32, height: 24, radius: 4),
           ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  style: const TextStyle(height: 1.3),
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: c.str('name'),
+                        style: Ex.text(size: 15, weight: FontWeight.w600),
+                      ),
+                      TextSpan(
+                        text: ' ${c.str('code')}',
+                        style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text('${c.str('prefix')} · ${c.str('currency')} · ${c.str('timezone')}', style: Ex.text(size: 13, color: Ex.muted, height: 1.3)),
+              ],
+            ),
+          ),
+          if (showCounts) ...[
+            const SizedBox(width: 14),
+            Text(
+              '${n(c.i('schools'))} ${c.i('schools') == 1 ? 'school' : 'schools'} · ${n(c.i('curriculums'))} ${c.i('curriculums') == 1 ? 'curriculum' : 'curriculums'}',
+              style: Ex.text(size: 13, color: Ex.muted),
+            ),
+          ],
+          if (onEdit != null) ...[
+            const SizedBox(width: 14),
+            Tip(icon: Icons.edit_outlined, size: 16, label: 'Edit ${c.str('name')}', onPressed: () => onEdit!(c)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------- Add a country ----------
+
+/// Every country and territory (ISO 3166-1, plus Kosovo) and partly recognised states: {code, name, currency, timezone, prefix, partial?}.
+Future<List<Json>>? _world;
+Future<List<Json>> _loadWorld() =>
+    _world ??= rootBundle.loadString('assets/world.json').then((t) => [for (final c in jsonDecode(t) as List) (c as Map).cast<String, dynamic>()]);
+
+/// Pick from every country (and partly recognised state) not served yet. One tap adds it with its
+/// calling code, currency and capital's time zone; Edit changes any of them later.
+class _AddCountry extends StatefulWidget {
+  const _AddCountry({required this.served, required this.onAdded});
+  final List<String> served;
+  final VoidCallback onAdded;
+  @override
+  State<_AddCountry> createState() => _AddCountryState();
+}
+
+class _AddCountryState extends State<_AddCountry> {
+  final _world = _loadWorld();
+  String _q = '';
+  String? _busy;
+  final _added = <String>[];
+
+  List<Json> _shown(List<Json> world) {
+    final t = _q.trim().toLowerCase();
+    final taken = {...widget.served, ..._added};
+    final prefix = t.replaceFirst(RegExp(r'^\+?'), '+');
+    return world
+        .where((c) => !taken.contains(c.str('code')))
+        .where((c) => t.isEmpty || c.str('name').toLowerCase().contains(t) || c.str('code').toLowerCase() == t || c.str('prefix').contains(prefix))
+        .toList();
+  }
+
+  Future<void> _pick(Json c) async {
+    if (_busy != null) return;
+    setState(() => _busy = c.str('code'));
+    try {
+      await api.addCountry({
+        'code': c.str('code'),
+        'name': c.str('name'),
+        'currency': c.str('currency'),
+        'timezone': c.str('timezone'),
+        'prefix': c.str('prefix'),
+      });
+      _added.add(c.str('code'));
+      toast('${c.str('name')} added');
+      widget.onAdded();
+    } catch (e) {
+      toastError(e);
+    }
+    if (mounted) setState(() => _busy = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = (MediaQuery.sizeOf(context).height - 48).clamp(200.0, 640.0);
+    return SizedBox(
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            th('Country'),
-            th('Code'),
-            th('Calling code'),
-            th('Currency'),
-            th('Time zone'),
-            if (counted) ...[th('Schools', right: true), th('Curriculums', right: true)],
-            const SizedBox(width: 56),
+            Row(
+              children: [
+                Expanded(child: Text('Add a country', style: Ex.heading(size: 19))),
+                IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'People with phone numbers from it can then sign in, and curriculums can be offered there.',
+              style: Ex.text(size: 14, color: Ex.muted, height: 1.45),
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              label: 'Find a country',
+              child: TextField(
+                autofocus: isWide(context),
+                decoration: searchDecoration('Find a country or calling code'),
+                onChanged: (v) => setState(() => _q = v),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: FutureBuilder<List<Json>>(
+                future: _world,
+                builder: (c, s) {
+                  if (s.hasError) return ErrorState(error: s.error);
+                  final world = s.data;
+                  if (world == null) return const Skeleton(rows: 6, height: 44);
+                  final shown = _shown(world);
+                  if (shown.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                      child: Text('No country matches.', style: Ex.mutedSmall),
+                    );
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    itemCount: shown.length,
+                    itemBuilder: (c, i) => _PickRow(c: shown[i], busy: _busy, onTap: _pick),
+                  );
+                },
+              ),
+            ),
           ],
         ),
-        for (final c in list)
-          TableRow(
-            decoration: line,
+      ),
+    );
+  }
+}
+
+/// A country to add: flag, name (and "partly recognised"), "+254 · KES · Africa/Nairobi", a plus.
+class _PickRow extends StatelessWidget {
+  const _PickRow({required this.c, required this.busy, required this.onTap});
+  final Json c;
+  final String? busy;
+  final ValueChanged<Json> onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Add ${c.str('name')}',
+    excludeSemantics: true,
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        hoverColor: Ex.paper2,
+        onTap: busy != null ? null : () => onTap(c),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
             children: [
-              td(
-                Row(
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(color: Ex.line),
+                ),
+                child: Flag(c.str('code'), width: 27, height: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flag(c.str('code')),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(c.str('name'), style: Ex.text(size: 14, weight: FontWeight.w600)),
+                    Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(c.str('name'), style: Ex.text(size: 15, weight: FontWeight.w600)),
+                        if (c.b('partial')) const ToneChip('partly recognised'),
+                      ],
                     ),
+                    Text('${c.str('prefix')} · ${c.str('currency')} · ${c.str('timezone')}', style: Ex.mutedSmall),
                   ],
                 ),
               ),
-              tx(c.str('code')),
-              tx(c.str('prefix')),
-              tx(c.str('currency')),
-              tx(c.str('timezone'), muted: true),
-              if (counted) ...[tx(n(c.i('schools')), right: true), tx(n(c.i('curriculums')), right: true)],
-              Align(
-                alignment: Alignment.centerRight,
-                child: onEdit == null
-                    ? const SizedBox.shrink()
-                    : Tip(icon: Icons.edit_outlined, size: 18, label: 'Edit ${c.str('name')}', onPressed: () => onEdit!(c)),
-              ),
+              const SizedBox(width: 12),
+              if (busy == c.str('code')) Text('Adding…', style: Ex.mutedSmall) else const Icon(LucideIcons.plus, size: 18),
             ],
           ),
-      ],
-    );
-  }
+        ),
+      ),
+    ),
+  );
 }
 
 // ---------- flags and the calling-code picker ----------
 
 /// A country's flag (an image, so it looks the same on every platform); a grey box when unknown.
 class Flag extends StatelessWidget {
-  const Flag(this.code, {super.key, this.width = 26, this.height = 18});
+  const Flag(this.code, {super.key, this.width = 26, this.height = 18, this.radius = 3});
   final String code;
   final double width;
   final double height;
+  final double radius;
   @override
   Widget build(BuildContext context) => CountryFlag.fromCountryCode(
     code,
-    theme: ImageTheme(width: width, height: height, shape: const RoundedRectangle(3)),
+    theme: ImageTheme(width: width, height: height, shape: RoundedRectangle(radius)),
     fallback: Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(3)),
+      decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(radius)),
     ),
   );
 }
@@ -356,7 +478,7 @@ class _PickerListState extends State<_PickerList> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
               autofocus: isWide(context),
-              decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search, size: 20), isDense: true),
+              decoration: searchDecoration('Search'),
               onChanged: (v) => setState(() => _q = v),
               onSubmitted: (_) {
                 if (shown.isNotEmpty) Navigator.of(context).pop(shown.first.str('code'));

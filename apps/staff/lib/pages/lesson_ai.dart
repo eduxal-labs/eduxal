@@ -8,7 +8,7 @@ import 'dart:convert';
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../session.dart';
@@ -197,7 +197,7 @@ class _JobRow extends StatelessWidget {
         children: [
           if (isWide(context) && j['cost'] != null) ...[Text(usd(j.i('cost')), style: Ex.mutedSmall), const SizedBox(width: 10)],
           StatusChip(_statusOf(j)),
-          const Icon(Icons.chevron_right, color: Ex.faint),
+          if (isWide(context)) const Icon(Icons.chevron_right, color: Ex.faint),
         ],
       ),
     );

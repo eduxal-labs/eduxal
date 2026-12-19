@@ -4,7 +4,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 
@@ -406,8 +406,9 @@ class RowIcon extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
-    child: Icon(icon, size: size * 0.5, color: tone.fg),
+    // The web's .row-icon: a rounded square (10 px corners; 14 px for the big 56 px one).
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(size >= 50 ? 14 : 10)),
+    child: Icon(icon, size: size >= 50 ? 24 : (size * 0.5).clamp(14, 20).toDouble(), color: tone.fg),
   );
 }
 
@@ -417,7 +418,7 @@ class PanelBody extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) =>
-      ListView(padding: EdgeInsets.fromLTRB(isWide(context) ? 22 : 16, 16, isWide(context) ? 22 : 16, 32), children: children);
+      ListView(padding: EdgeInsets.fromLTRB(isWide(context) ? 22 : 16, isWide(context) ? 22 : 16, isWide(context) ? 22 : 16, 32), children: children);
 }
 
 /// Avatar or icon, name, lines under it and chips: the top of a detail panel.
@@ -428,8 +429,9 @@ class PanelHead extends StatelessWidget {
   final List<Widget> lines;
   final List<Widget> chips;
   @override
+  // Leaves room on the right for the panel's close button, as the web's drawer head does.
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.only(bottom: 12, right: 48),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -463,12 +465,41 @@ class Toolbar extends StatelessWidget {
   const Toolbar({super.key, required this.children});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => children.isEmpty
-      ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: children),
-        );
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    final wide = isWide(context);
+    final items = compactActions(context, children);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      // Phones keep the actions on the right, clear of the text; wider screens line them up as the web does.
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: wide ? WrapAlignment.start : WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: items,
+        ),
+      ),
+    );
+  }
+}
+
+/// Phones: labelled buttons stay; when there are more than three icon buttons only the first two show
+/// and the rest go into a ⋯ menu. Wide screens get [children] unchanged.
+List<Widget> compactActions(BuildContext context, List<Widget> children) {
+  if (isWide(context)) return children;
+  final tips = [
+    for (final c in children)
+      if (c is Tip) c else if (c is DangerButton) Tip(icon: c.icon, label: c.label, danger: true, onPressed: c.onPressed),
+  ];
+  if (tips.length <= 3) return children;
+  return [
+    TipGroup(tips: tips, spacing: 6),
+    for (final c in children)
+      if (c is! Tip && c is! DangerButton) c,
+  ];
 }
 
 /// An outlined button in the danger colour.
@@ -478,12 +509,8 @@ class DangerButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: onPressed,
-    icon: Icon(icon, size: 18),
-    label: Text(label),
-    style: OutlinedButton.styleFrom(foregroundColor: Ex.redInk),
-  );
+  // Icon only with its name as the tooltip, as the web's red .ib.
+  Widget build(BuildContext context) => Tip(icon: icon, label: label, danger: true, onPressed: onPressed);
 }
 
 // ---------- curriculum cascade ----------

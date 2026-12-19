@@ -3,7 +3,7 @@
 import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
 
 import '../api.dart';
@@ -160,12 +160,8 @@ class _ListFiltersState extends State<ListFilters> {
           )
         else
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: TextField(
-              controller: _q,
-              onChanged: _onSearch,
-              decoration: InputDecoration(prefixIcon: const Icon(Icons.search, size: 20), hintText: widget.placeholder, isDense: true),
-            ),
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: TextField(controller: _q, onChanged: _onSearch, decoration: searchDecoration(widget.placeholder)),
           ),
         const SizedBox(height: 8),
       ],
@@ -265,7 +261,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
                 for (final s in r)
                   ListTile(
                     dense: true,
-                    leading: SchoolMark(name: s.str('name'), size: 28),
+                    leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 28),
                     title: Text(s.str('name'), overflow: TextOverflow.ellipsis),
                     trailing: Text(s.str('slug'), style: Ex.mutedSmall),
                     onTap: () => widget.onChanged((id: s.str('id'), name: s.str('name'))),
@@ -356,6 +352,7 @@ class BillRow extends StatelessWidget {
   const BillRow({
     super.key,
     required this.name,
+    this.school,
     required this.sub,
     this.subBad = false,
     required this.amount,
@@ -366,6 +363,9 @@ class BillRow extends StatelessWidget {
     required this.onTap,
   });
   final String name;
+
+  /// The school id: picks the mark's colour, as on the web.
+  final String? school;
   final String sub;
   final bool subBad;
   final Widget amount;
@@ -377,8 +377,8 @@ class BillRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final amt = Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    Widget amt(CrossAxisAlignment align) => Column(
+      crossAxisAlignment: align,
       mainAxisSize: MainAxisSize.min,
       children: [
         DefaultTextStyle.merge(
@@ -386,20 +386,36 @@ class BillRow extends StatelessWidget {
           child: amount,
         ),
         if (amountSub != null) Text(amountSub!, style: Ex.mutedSmall),
-        if (!wide) ...[const SizedBox(height: 4), StatusChip(status)],
       ],
     );
+    final subText = Text(sub, style: subBad ? Ex.text(size: 13, color: Ex.redInk) : null);
     return LineTile(
       selected: selected,
       onTap: onTap,
-      leading: SchoolMark(name: name),
+      leading: SchoolMark(name: name, id: school),
       title: Text(name),
-      subtitle: Text(sub, style: subBad ? Ex.text(size: 13, color: Ex.redInk) : null),
+      // Phones, as the web: the amount on its own line under the name, the status at its right.
+      subtitle: wide
+          ? subText
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                subText,
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: amt(CrossAxisAlignment.start)),
+                    StatusChip(status),
+                  ],
+                ),
+              ],
+            ),
       trailing: wide
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                amt,
+                amt(CrossAxisAlignment.end),
                 const SizedBox(width: 14),
                 SizedBox(
                   width: 96,
@@ -408,7 +424,7 @@ class BillRow extends StatelessWidget {
                 const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
               ],
             )
-          : amt,
+          : null,
     );
   }
 }

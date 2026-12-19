@@ -2,7 +2,7 @@
 // in its place (phones), custom form dialogs/sheets, and building addresses with a changed query.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 /// `path` with `query`, after applying `changes` (null removes a key).
 String withQuery(String path, Map<String, String> query, [Map<String, String?> changes = const {}]) {
@@ -26,77 +26,55 @@ class DetailSplit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
+    // The open item looks like the web's drawer: paper, no title bar, a round close button at the
+    // top right. Full screen on phones; on desktop it slides over the list with a light scrim.
+    Widget drawer() => Material(
+      color: Ex.paper,
+      child: Stack(
+        children: [
+          Positioned.fill(child: Semantics(label: detailTitle, container: true, child: detail!)),
+          Positioned(
+            top: wide ? 22 : 12,
+            right: wide ? 22 : 12,
+            child: Tip(icon: Icons.close, label: 'Close', onPressed: onClose),
+          ),
+        ],
+      ),
+    );
     if (!wide && detail != null) {
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) onClose();
         },
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: Ex.line)),
-              ),
-              child: Row(
-                children: [
-                  IconButton(tooltip: 'Back', onPressed: onClose, icon: const Icon(Icons.arrow_back)),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(detailTitle, style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(child: detail!),
-          ],
-        ),
+        child: drawer(),
       );
     }
     final listView = ListView(padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 16, wide ? 32 : 16, 40), children: list);
-    if (detail == null) {
-      return Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1180), child: listView),
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, box) {
-        final w = (box.maxWidth * 0.46).clamp(380.0, 600.0);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: listView),
-            Container(
-              width: w,
-              decoration: const BoxDecoration(
-                color: Ex.white,
-                border: Border(left: BorderSide(color: Ex.line)),
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(22, 8, 10, 8),
-                    decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: Ex.line)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(detailTitle, style: Ex.heading(size: 16), overflow: TextOverflow.ellipsis),
-                        ),
-                        IconButton(tooltip: 'Close', onPressed: onClose, icon: const Icon(Icons.close)),
-                      ],
-                    ),
-                  ),
-                  Expanded(child: detail!),
-                ],
-              ),
+    final page = Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1180), child: listView),
+    );
+    if (detail == null) return page;
+    return Stack(
+      children: [
+        Positioned.fill(child: page),
+        Positioned.fill(
+          child: GestureDetector(onTap: onClose, child: ColoredBox(color: Ex.ink.withValues(alpha: 0.18))),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            width: 460,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              border: const Border(left: BorderSide(color: Ex.line)),
+              boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.18), blurRadius: 24)],
             ),
-          ],
-        );
-      },
+            child: drawer(),
+          ),
+        ),
+      ],
     );
   }
 }

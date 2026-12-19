@@ -2,9 +2,10 @@
 // Routes mirror the web dashboard's addresses, so a link copied from one works in the other.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
 
+import 'pages/account.dart';
 import 'pages/billing.dart';
 import 'pages/countries.dart';
 import 'pages/curriculum.dart';
@@ -59,6 +60,8 @@ final router = GoRouter(
         ..._opt('/reviews', ['kind', 'id'], (a) => ReviewsPage(args: a)),
         ..._opt('/hiring', ['opening', 'app'], (a) => HiringPage(args: a)),
         ..._opt('/ai', ['id'], (a) => JobsPage(args: a)),
+        ..._opt('/profile', [], (a) => const ProfilePage()),
+        ..._opt('/more', [], (a) => const MorePage()),
       ],
     ),
   ],
@@ -81,7 +84,7 @@ class StaffApp extends StatelessWidget {
         final theme = eduxalTheme();
         if (session.status == Status.ready) {
           return MaterialApp.router(
-            title: 'Eduxal Staff',
+            title: 'Console',
             debugShowCheckedModeBanner: false,
             theme: theme,
             scaffoldMessengerKey: messengerKey,
@@ -89,7 +92,7 @@ class StaffApp extends StatelessWidget {
           );
         }
         return MaterialApp(
-          title: 'Eduxal Staff',
+          title: 'Console',
           debugShowCheckedModeBanner: false,
           theme: theme,
           scaffoldMessengerKey: messengerKey,

@@ -30,8 +30,26 @@ jobs:
       - run: dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      # The upload key comes from repository secrets (STAFF_KEYSTORE is the .jks in base64). Until they
+      # exist the APK is signed with a throwaway debug key, and the step says so.
+      - name: Release signing key
+        env:
+          KEYSTORE: ${{ secrets.STAFF_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.STAFF_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.STAFF_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.STAFF_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "::warning::STAFF_KEYSTORE not set: APK signed with a debug key"; exit 0; fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "${KEY_PASSWORD:-$STORE_PASSWORD}" > android/key.properties
       - run: flutter build apk --release
-      - run: cp build/app/outputs/flutter-apk/app-release.apk eduxal-staff-android.apk
+      - run: flutter build appbundle --release
+      - run: |
+          cp build/app/outputs/flutter-apk/app-release.apk eduxal-staff-android.apk
+          cp build/app/outputs/bundle/release/app-release.aab eduxal-console-android.aab
+      # The Play Store bundle is kept as a run artifact only (not on the public release).
+      - uses: actions/upload-artifact@v4
+        with: { name: android-bundle, path: apps/staff/eduxal-console-android.aab, retention-days: 30 }
       - uses: actions/upload-artifact@v4
         with: { name: android, path: apps/staff/eduxal-staff-android.apk, retention-days: 14 }
 
@@ -88,8 +106,8 @@ jobs:
         run: |
           gh release delete staff-preview --yes --cleanup-tag || true
           gh release create staff-preview out/* --prerelease --target "${{ github.sha }}" \
-            --title "Eduxal Staff preview" \
-            --notes "Eduxal Staff app built from ${GITHUB_SHA::7} on ${{ github.ref_name }}. Android APK (allow installs from this source), Windows installer (run eduxal-staff-setup.exe), Linux .deb (double-click to install on Ubuntu/Debian) or AppImage (any distro: make it executable, then open it). Talks to https://api.eduxal.com."
+            --title "Eduxal Console preview" \
+            --notes "Eduxal Console (Console) built from ${GITHUB_SHA::7} on ${{ github.ref_name }}. Android APK (allow installs from this source), Windows installer (run eduxal-staff-setup.exe), Linux .deb (double-click to install on Ubuntu/Debian) or AppImage (any distro: make it executable, then open it). Talks to https://api.eduxal.com."
 
   # Puts the builds on files.eduxal.com under staff/builds/ only (the main app's builds/ is never touched),
   # with staff/builds/latest.json and index.json in the same format as the main app's.

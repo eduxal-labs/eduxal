@@ -1,16 +1,19 @@
 // Formatting of numbers, dates and money, and helpers for status labels.
 
-import 'dart:ui' show Color;
 
+import 'package:flutter/widgets.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 import 'theme.dart';
 
 final _num = NumberFormat.decimalPattern();
-final _day = DateFormat('d MMM y');
-final _dayTime = DateFormat('d MMM y, HH:mm');
-final _time = DateFormat('HH:mm');
-final _monthYear = DateFormat('MMM y');
+// The device's locale decides the order, as on the web (Intl with navigator.language):
+// "Dec 19, 2026, 9:02 AM" in the US, "19 Dec 2026, 09:02" in Kenya. Call [useDeviceLocale] at start-up.
+final _day = DateFormat.yMMMd();
+final _dayTime = DateFormat.yMMMd().add_jm();
+final _time = DateFormat.jm();
+final _monthYear = DateFormat.yMMM();
 
 String n(num v) => _num.format(v);
 
@@ -112,3 +115,11 @@ typedef Label = (String, Tone);
 
 /// The label for a status number, falling back to the number itself.
 Label label(Map<int, Label> map, int? v) => map[v] ?? ('${v ?? '—'}', Tone.off);
+
+/// Formats dates and numbers in the device's locale (falls back to en_KE, as the web does).
+Future<void> useDeviceLocale() async {
+  final tag = WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag().replaceAll('-', '_');
+  final loc = Intl.verifiedLocale(tag, DateFormat.localeExists, onFailure: (_) => 'en_KE');
+  Intl.defaultLocale = loc;
+  await initializeDateFormatting(loc);
+}

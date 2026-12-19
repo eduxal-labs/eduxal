@@ -1,12 +1,14 @@
 // Toasts, form dialogs, confirmations and side panels. On desktop a form is a centred dialog and a
 // detail is a side panel; on phones both open as full-height sheets/pages (never a squeezed desktop dialog).
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import '../icons.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../api/client.dart';
 import '../theme.dart';
+import 'basics.dart';
 
 /// Set as MaterialApp.scaffoldMessengerKey so toasts work from anywhere.
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -238,10 +240,34 @@ class FieldInput extends StatelessWidget {
 
   String? _check(String? v) => spec.required && (v == null || v.trim().isEmpty) ? 'Enter ${spec.label.toLowerCase()}.' : null;
 
+  // As the web's .field: the label sits above the input (bold, "(optional)" muted), not inside it.
   @override
   Widget build(BuildContext context) {
     final f = spec;
-    final deco = InputDecoration(labelText: f.label + (f.required ? '' : ' (optional)'), helperText: f.hint, hintText: f.placeholder);
+    final input = _input(context);
+    if (f.type == FieldType.checkbox) return input;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: f.label),
+              if (!f.required) TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted)),
+            ],
+          ),
+          style: Ex.text(size: 14, weight: FontWeight.w600),
+        ),
+        const SizedBox(height: 6),
+        input,
+      ],
+    );
+  }
+
+  Widget _input(BuildContext context) {
+    final f = spec;
+    final deco = InputDecoration(helperText: f.hint, hintText: f.placeholder);
     switch (f.type) {
       case FieldType.checkbox:
         return CheckboxListTile(
@@ -336,49 +362,72 @@ Future<T?> openPanel<T>(
   List<Widget> Function(BuildContext)? actions,
 }) {
   if (!isWide(context)) {
+    // Full screen like the web's drawer on a phone: no title bar, a round close button at the top right.
     return Navigator.of(context, rootNavigator: true).push<T>(
       MaterialPageRoute(
         builder: (c) => Scaffold(
-          appBar: AppBar(title: Text(title), actions: actions?.call(c)),
-          body: SafeArea(top: false, child: builder(c)),
+          backgroundColor: Ex.paper,
+          body: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(child: Semantics(label: title, container: true, child: builder(c))),
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ...?actions?.call(c),
+                      const SizedBox(width: 6),
+                      Tip(icon: Icons.close, label: 'Close', onPressed: () => Navigator.of(c).pop()),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+  // As the web's drawer: paper, a line on its left edge, no title bar; the close button (and any
+  // actions) float at the top right, level with the panel head.
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close',
     barrierColor: Ex.ink.withValues(alpha: 0.18),
-    transitionDuration: const Duration(milliseconds: 260),
+    transitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (c, _, _) => Align(
       alignment: Alignment.centerRight,
       child: Material(
-        color: Ex.white,
+        color: Ex.paper,
         elevation: 12,
         shadowColor: Ex.ink.withValues(alpha: 0.3),
-        child: SizedBox(
-          width: wide ? 760 : 520,
+        child: Container(
+          width: wide ? 760 : 460,
           height: double.infinity,
+          decoration: const BoxDecoration(
+            border: Border(left: BorderSide(color: Ex.line)),
+          ),
           child: SafeArea(
-            child: Column(
+            child: Stack(
               children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(22, 12, 10, 12),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Ex.line)),
-                  ),
+                Positioned.fill(
+                  child: Semantics(label: title, container: true, child: builder(c)),
+                ),
+                Positioned(
+                  top: 22,
+                  right: 22,
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: Text(title, style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis),
-                      ),
                       ...?actions?.call(c),
-                      IconButton(tooltip: 'Close', onPressed: () => Navigator.of(c).pop(), icon: const Icon(Icons.close)),
+                      const SizedBox(width: 6),
+                      Tip(icon: Icons.close, label: 'Close', onPressed: () => Navigator.of(c).pop()),
                     ],
                   ),
                 ),
-                Expanded(child: builder(c)),
               ],
             ),
           ),
@@ -393,38 +442,71 @@ Future<T?> openPanel<T>(
 }
 
 /// A modal sheet: slides in from the right on desktop, up from the bottom on phones.
-/// Used for the account menu (Profile, My sessions, Permissions) so none of them leaves the page.
-Future<T?> openModalSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, List<Widget> Function(BuildContext)? actions}) {
-  if (isWide(context)) return openPanel<T>(context, title: title, builder: builder, actions: actions);
-  return showModalBottomSheet<T>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (c) => SizedBox(
-      height: MediaQuery.sizeOf(c).height * 0.9,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 10, 6),
-            child: Row(
-              children: [
-                Expanded(child: Text(title, style: Ex.heading(size: 18))),
-                ...?actions?.call(c),
-                IconButton(tooltip: 'Close', onPressed: () => Navigator.of(c).pop(), icon: const Icon(Icons.close)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-              child: builder(c),
-            ),
-          ),
-        ],
+/// Used for the account menu (Profile, Sessions, Permissions) so none of them leaves the page.
+Future<T?> openModalSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, List<Widget> Function(BuildContext)? actions, double width = 480}) {
+  // As the web's .msheet: a head with the title (20px) and a round close button, then the body.
+  Widget sheet(BuildContext c, EdgeInsets pad) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: pad,
+        child: Row(
+          children: [
+            Expanded(child: Text(title, style: Ex.heading(size: 20))),
+            ...?actions?.call(c),
+            const SizedBox(width: 6),
+            Tip(icon: Icons.close, label: 'Close', onPressed: () => Navigator.of(c).pop()),
+          ],
+        ),
       ),
+      Expanded(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+          child: builder(c),
+        ),
+      ),
+    ],
+  );
+  if (!isWide(context)) {
+    return showModalBottomSheet<T>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Ex.paper,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => SizedBox(height: MediaQuery.sizeOf(c).height * 0.92, child: sheet(c, const EdgeInsets.fromLTRB(16, 0, 10, 8))),
+    );
+  }
+  // Wider screens: a side sheet from the right, rounded on its left edge.
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close',
+    barrierColor: Ex.ink.withValues(alpha: 0.18),
+    transitionDuration: const Duration(milliseconds: 350),
+    pageBuilder: (c, _, _) => Align(
+      alignment: Alignment.centerRight,
+      child: Material(
+        color: Ex.paper,
+        elevation: 12,
+        shadowColor: Ex.ink.withValues(alpha: 0.3),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.horizontal(left: Radius.circular(20)),
+          side: BorderSide(color: Ex.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: width.clamp(0, MediaQuery.sizeOf(c).width).toDouble(),
+          height: double.infinity,
+          child: SafeArea(child: Padding(padding: const EdgeInsets.only(top: 20), child: sheet(c, const EdgeInsets.fromLTRB(22, 0, 16, 12)))),
+        ),
+      ),
+    ),
+    transitionBuilder: (c, a, _, child) => SlideTransition(
+      position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+      child: child,
     ),
   );
 }

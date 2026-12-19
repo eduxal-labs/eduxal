@@ -10,7 +10,7 @@ import 'package:eduxal_core/eduxal_core.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
@@ -19,6 +19,7 @@ import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
+import 'staff_shared.dart' show compactActions;
 
 const _tabs = ['open', 'waiting', 'resolved', 'closed', 'all'];
 const _tabStatus = {'open': 0, 'waiting': 1, 'resolved': 2, 'closed': 3, 'all': null};
@@ -276,7 +277,7 @@ class _TicketsPageState extends State<TicketsPage> {
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: Ex.white,
+                color: Ex.paper,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Ex.line),
               ),
@@ -288,21 +289,24 @@ class _TicketsPageState extends State<TicketsPage> {
                     width: 420,
                     child: RefreshIndicator(
                       onRefresh: _load,
-                      child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), children: _rows(context)),
+                      child: ListView(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), children: _rows(context)),
                     ),
                   ),
                   const VerticalDivider(width: 1),
                   Expanded(
-                    child: id == null
-                        ? const EmptyState(icon: Icons.inbox_outlined, title: 'Pick a ticket', body: 'Its conversation shows here, with a box to reply.')
-                        : Conversation(
-                            key: ValueKey(id),
-                            id: id,
-                            assignee: _assigneeOf(id),
-                            onBack: () => context.go(withQuery('/tickets', a.query)),
-                            onChanged: () => _load(quiet: true),
-                            leave: (p) => context.go(p),
-                          ),
+                    child: ColoredBox(
+                      color: Ex.white,
+                      child: id == null
+                          ? const EmptyState(icon: Icons.inbox_outlined, title: 'Pick a ticket', body: 'Its conversation shows here, with a box to reply.')
+                          : Conversation(
+                              key: ValueKey(id),
+                              id: id,
+                              assignee: _assigneeOf(id),
+                              onBack: () => context.go(withQuery('/tickets', a.query)),
+                              onChanged: () => _load(quiet: true),
+                              leave: (p) => context.go(p),
+                            ),
+                    ),
                   ),
                 ],
               ),
@@ -323,7 +327,6 @@ class _TicketRow extends StatelessWidget {
   final VoidCallback onOpen;
   @override
   Widget build(BuildContext context) {
-    final unread = t.i('status') == 0;
     final who = t.s('user_name') ?? 'Unknown person';
     return LineTile(
       selected: current,
@@ -331,26 +334,19 @@ class _TicketRow extends StatelessWidget {
       leading: PersonAvatar(id: t.s('user'), name: t.s('user_name') ?? t.str('phone'), size: 38),
       title: Row(
         children: [
-          if (unread) ...[
-            Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(color: Ex.teal, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-          ],
           Flexible(
+            flex: 0,
             child: Text(
               who,
               overflow: TextOverflow.ellipsis,
-              style: Ex.text(size: 15, weight: unread ? FontWeight.w700 : FontWeight.w600),
+              style: Ex.text(size: 15, weight: FontWeight.w600),
             ),
           ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(t.str('phone'), overflow: TextOverflow.ellipsis, style: Ex.mutedSmall),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(t.str('phone'), overflow: TextOverflow.ellipsis, maxLines: 1, style: Ex.mutedSmall),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           Tooltip(
             message: dateTime(t.n('updated')),
             child: Text(ago(t.n('updated')), style: Ex.mutedSmall),
@@ -710,17 +706,25 @@ class _ConversationState extends State<Conversation> {
         user != null && session.canAny('users', 'view')
             ? Tooltip(
                 message: 'Open their account',
-                child: LinkText(who, style: Ex.heading(size: 18), onTap: () => widget.leave('/users/$user')),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: () => widget.leave('/users/$user'),
+                    child: Text(who, style: Ex.heading(size: 19), overflow: TextOverflow.ellipsis),
+                  ),
+                ),
               )
-            : Text(who, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis),
+            : Text(who, style: Ex.heading(size: 19), overflow: TextOverflow.ellipsis),
         const SizedBox(height: 3),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            LinkText(
-              t.str('phone'),
-              style: Ex.text(size: 13),
-              onTap: () => launchUrl(Uri(scheme: 'tel', path: t.str('phone'))),
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => launchUrl(Uri(scheme: 'tel', path: t.str('phone'))),
+                child: Text(t.str('phone'), style: Ex.mutedSmall),
+              ),
             ),
             if (school != null) ...[
               Text(' · ', style: Ex.mutedSmall),
@@ -742,17 +746,17 @@ class _ConversationState extends State<Conversation> {
                 Expanded(child: title),
                 const SizedBox(width: 10),
                 Flexible(
-                  child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+                  child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: compactActions(context, actions)),
                 ),
               ],
             )
           : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 title,
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+                  Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: compactActions(context, actions)),
                 ],
               ],
             ),
@@ -894,13 +898,25 @@ class _ConversationState extends State<Conversation> {
               children: [
                 Expanded(
                   child: wide
-                      ? Text(
-                          '${mac ? '⌘' : 'Ctrl'} Enter to send · the ticket then waits on the user${t.s('staff') != null ? '' : ' and is assigned to you'}',
+                      ? Text.rich(
+                          TextSpan(
+                            children: [
+                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: _Kbd(mac ? '⌘' : 'Ctrl')),
+                              const TextSpan(text: ' '),
+                              const WidgetSpan(alignment: PlaceholderAlignment.middle, child: _Kbd('Enter')),
+                              TextSpan(text: ' to send · the ticket then waits on the user${t.s('staff') != null ? '' : ' and is assigned to you'}'),
+                            ],
+                          ),
                           style: Ex.mutedSmall,
                         )
                       : const SizedBox.shrink(),
                 ),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    textStyle: Ex.text(size: 13, weight: FontWeight.w600),
+                  ),
                   onPressed: _draft.text.trim().isEmpty || _sending ? null : _send,
                   icon: const Icon(Icons.send, size: 16),
                   label: Text(_sending ? 'Sending…' : 'Send'),
@@ -919,19 +935,16 @@ class _DayLine extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    child: Row(
-      children: [
-        const Expanded(child: Divider()),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text(
-            text,
-            style: Ex.text(size: 12, weight: FontWeight.w600, color: Ex.muted),
-          ),
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(999)),
+        child: Text(
+          text,
+          style: Ex.text(size: 12, weight: FontWeight.w600, color: Ex.muted),
         ),
-        const Expanded(child: Divider()),
-      ],
+      ),
     ),
   );
 }
@@ -992,4 +1005,28 @@ class _Bubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A key cap, as the web's <kbd>.
+class _Kbd extends StatelessWidget {
+  const _Kbd(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+    decoration: BoxDecoration(
+      color: Ex.white,
+      borderRadius: BorderRadius.circular(6),
+      border: const Border(
+        top: BorderSide(color: Ex.line3),
+        left: BorderSide(color: Ex.line3),
+        right: BorderSide(color: Ex.line3),
+        bottom: BorderSide(color: Ex.line3, width: 2),
+      ),
+    ),
+    child: Text(
+      text,
+      style: Ex.text(size: 11.5, weight: FontWeight.w600, color: Ex.muted),
+    ),
+  );
 }

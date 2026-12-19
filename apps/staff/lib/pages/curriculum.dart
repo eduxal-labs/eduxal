@@ -4,7 +4,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../names.dart';
@@ -14,6 +14,7 @@ import 'content_doc.dart';
 import 'content_widgets.dart';
 import 'curriculum_parts.dart';
 import 'lesson.dart';
+import 'staff_shared.dart' show showSheet;
 
 const curriculumLevels = ['curriculums', 'grades', 'subjects', 'topics', 'lessons'];
 const levelSingular = {'curriculums': 'curriculum', 'grades': 'grade', 'subjects': 'subject', 'topics': 'topic', 'lessons': 'lesson'};
@@ -71,6 +72,9 @@ class _CurriculumPageState extends State<CurriculumPage> {
   Object? _rowsError;
   Json? _current;
   Object? _currentError;
+
+  /// Countries each curriculum is used in, from the list (GET of one curriculum has none). Read fresh, never cached on the node.
+  Map<String, List<String>>? _offered;
   int _seq = 0;
 
   List<String> get _segs => [
@@ -121,6 +125,40 @@ class _CurriculumPageState extends State<CurriculumPage> {
   void _load() {
     _loadRows();
     _loadCurrent();
+    _loadOffered();
+  }
+
+  Future<void> _loadOffered() async {
+    if (_depth > 1) return;
+    try {
+      final all = await api.curriculums();
+      if (mounted) setState(() => _offered = {for (final c in all) c.str('id'): c.strings('countries')});
+    } catch (_) {}
+  }
+
+  Future<List<String>> _offeredIn(String id) async =>
+      (await api.curriculums()).where((c) => c.str('id') == id).firstOrNull?.strings('countries') ?? const <String>[];
+
+  /// Curriculums have their own form, with the countries they are used in.
+  Future<void> _curriculumForm([Json? row, VoidCallback? after]) async {
+    List<String> before = const [];
+    if (row != null) {
+      try {
+        before = await _offeredIn(row.str('id'));
+      } catch (e) {
+        toastError(e);
+        return;
+      }
+    }
+    if (!mounted) return;
+    final out = await showSheet<({String id, String name})>(context, (_) => CurriculumForm(row: row, before: before), maxWidth: 520);
+    if (out == null) return;
+    rememberPlace(levelScopes[0], out.id, out.name);
+    _known[out.id] = out.name;
+    toast(row == null ? '${out.name} added' : 'Saved');
+    _loadRows();
+    _loadOffered();
+    after?.call();
   }
 
   Future<void> _loadRows() async {
@@ -154,8 +192,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
       }
       if (mounted && _segs.join('/') == key) {
         setState(() {
-          // GET of a curriculum has no countries; keep the ones known from the list.
-          _current = {if (_current?['countries'] != null) 'countries': _current!['countries'], ...node};
+          _current = node;
           _currentError = null;
         });
       }
@@ -181,6 +218,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
   Future<void> _add() async {
     final l = _childLevel!;
     final segs = _segs, d = segs.length;
+    if (l == 'curriculums') return _curriculumForm();
     await openForm(
       context,
       title: 'Add a ${levelSingular[l]}',
@@ -196,19 +234,21 @@ class _CurriculumPageState extends State<CurriculumPage> {
     );
   }
 
-  Future<void> _edit(String l, Json r, VoidCallback after) => openForm(
-    context,
-    title: 'Edit ${levelSingular[l]}',
-    submit: 'Save',
-    fields: _fieldsFor(l, r),
-    onSubmit: (v) async {
-      await api.updateNode(l, r.str('id'), _bodyOf(l, v, edit: true));
-      rememberPlace(levelScopes[curriculumLevels.indexOf(l)], r.str('id'), v.text('name') ?? '');
-      _known[r.str('id')] = v.text('name') ?? '';
-      toast('Saved');
-      after();
-    },
-  );
+  Future<void> _edit(String l, Json r, VoidCallback after) => l == 'curriculums'
+      ? _curriculumForm(r, after)
+      : openForm(
+          context,
+          title: 'Edit ${levelSingular[l]}',
+          submit: 'Update',
+          fields: _fieldsFor(l, r),
+          onSubmit: (v) async {
+            await api.updateNode(l, r.str('id'), _bodyOf(l, v, edit: true));
+            rememberPlace(levelScopes[curriculumLevels.indexOf(l)], r.str('id'), v.text('name') ?? '');
+            _known[r.str('id')] = v.text('name') ?? '';
+            toast('Saved');
+            after();
+          },
+        );
 
   Future<void> _remove(String l, Json r, VoidCallback after) {
     final lesson = l == 'lessons';
@@ -258,7 +298,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
             Tip(icon: Icons.edit_outlined, label: 'Edit ${levelSingular[curLevel]}', onPressed: () => _edit(curLevel, cur, _loadCurrent)),
           if (cur != null && d == 5 && session.can('lessons', 'retire', _chain) && cur.i('status') != 3)
             Tip(icon: Icons.delete_outline, label: 'Retire lesson', danger: true, onPressed: () => _remove('lessons', cur, _loadCurrent)),
-          if (_canCreate) FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: Text('Add a ${levelSingular[_childLevel]}')),
+          if (_canCreate) Tip(icon: Icons.add, label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
         ];
         return RefreshIndicator(
           onRefresh: () async => _load(),
@@ -274,16 +314,11 @@ class _CurriculumPageState extends State<CurriculumPage> {
                       for (var i = 0; i < d; i++) (i == d - 1 ? _title : _names?[i] ?? '…', i < d - 1 ? _href(i + 1) : null),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 4),
                   PageHead(title: _title, sub: _sub.isEmpty ? null : _sub, actions: actions),
                   if (d == 0) const YourPlaces(),
-                  if (d == 1 && cur != null)
-                    Offerings(
-                      key: ValueKey(cur.str('id')),
-                      curriculum: cur,
-                      chain: _chain,
-                      onChange: (c) => setState(() => _current = {...?_current, 'countries': c}),
-                    ),
+                  if (d == 1 && cur != null) Offerings(codes: _offered?[cur.str('id')]),
+                  if (d >= 1 && d <= 4 && cur != null) PeopleHere(scope: levelScopes[d - 1], object: cur.str('id'), path: _segs.take(d).toList(), name: cur.str('name')),
                   if (d == 5) _lessonDetail() else _list(),
                 ],
               ),
@@ -311,13 +346,13 @@ class _CurriculumPageState extends State<CurriculumPage> {
         icon: Icons.menu_book_outlined,
         title: 'No ${curriculumLevels[_depth]} yet',
         body: _canCreate
-            ? 'Add the first ${levelSingular[l]} with the add button.'
+            ? 'Add the first ${levelSingular[l]} with the + button.'
             : _depth == 0
             ? 'You hold no curriculum roles that let you see one.'
             : null,
       );
     }
-    return Column(children: [for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
+    return Column(children: [const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
   }
 
   Widget _row(String l, List<Json> rows, int i, Json r) {
@@ -342,36 +377,19 @@ class _CurriculumPageState extends State<CurriculumPage> {
     void edit() => _edit(l, r, _loadRows);
     void remove() => _remove(l, r, _loadRows);
 
-    final wide = isWide(context);
     final trailing = Row(
       mainAxisSize: MainAxisSize.min,
+      spacing: 6,
       children: [
-        if (l == 'lessons') ...[StatusChip(label(contentStatus, r.i('status'))), const SizedBox(width: 6)],
-        if (wide) ...[
-          if (reorder) ...[
-            _SmallTip(icon: Icons.keyboard_arrow_up, label: 'Move up', onPressed: i == 0 ? null : up),
-            _SmallTip(icon: Icons.keyboard_arrow_down, label: 'Move down', onPressed: i == rows.length - 1 ? null : down),
-          ],
-          if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
-          if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
-        ] else if (reorder || canEdit || canRemove)
-          // Phones: the row's minor actions in one menu.
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'More for ${r.str('name')}',
-            icon: const Icon(Icons.more_vert, color: Ex.muted),
-            onSelected: (f) => f(),
-            itemBuilder: (_) => [
-              if (reorder) PopupMenuItem(value: up, enabled: i > 0, child: const Text('Move up')),
-              if (reorder) PopupMenuItem(value: down, enabled: i < rows.length - 1, child: const Text('Move down')),
-              if (canEdit) PopupMenuItem(value: edit, child: const Text('Edit')),
-              if (canRemove)
-                PopupMenuItem(
-                  value: remove,
-                  child: Text(removeLabel, style: Ex.text(size: 14, color: Ex.redInk)),
-                ),
-            ],
-          ),
-        const Icon(Icons.chevron_right, color: Ex.faint),
+        if (l == 'lessons') StatusChip(label(contentStatus, r.i('status'))),
+        // As the web, phones too: the row's actions as small round buttons.
+        if (reorder) ...[
+          _SmallTip(icon: Icons.keyboard_arrow_up, label: 'Move up', onPressed: i == 0 ? null : up),
+          _SmallTip(icon: Icons.keyboard_arrow_down, label: 'Move down', onPressed: i == rows.length - 1 ? null : down),
+        ],
+        if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
+        if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
+        const SizedBox(width: 22, child: Icon(Icons.chevron_right, size: 18, color: Ex.faint)),
       ],
     );
     return LineTile(onTap: () => context.go('${_href(_depth)}/$id'), title: Text(r.str('name')), subtitle: Text(sub), trailing: trailing);
@@ -384,10 +402,6 @@ class _SmallTip extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onPressed,
-    visualDensity: VisualDensity.compact,
-    icon: Icon(icon, size: 19, color: onPressed == null ? Ex.faint : Ex.ink2),
-  );
+  // The web's small round .ib.
+  Widget build(BuildContext context) => Tip(icon: icon, label: label, size: 18, onPressed: onPressed);
 }

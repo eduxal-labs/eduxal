@@ -3,7 +3,8 @@
 // four sections plus More (a sheet with the rest, the account and "Your access").
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'labels.dart';
 import 'names.dart';
 import 'nav.dart';
+import 'notify.dart';
 import 'palette.dart';
 import 'pages/account.dart';
 import 'permissions.dart';
@@ -33,6 +35,8 @@ class _ShellState extends State<Shell> {
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _rail = p.getBool('eduxal.staff.rail') ?? false);
     });
+    // Ask for notifications once, after the first frame of the signed-in app.
+    WidgetsBinding.instance.addPostFrameCallback((_) => askNotifications());
   }
 
   void _toggleRail() {
@@ -77,18 +81,24 @@ class _ShellState extends State<Shell> {
               child: Column(
                 children: [
                   Padding(
-                    padding: EdgeInsets.fromLTRB(_rail ? 0 : 18, 16, _rail ? 0 : 8, 10),
+                    padding: EdgeInsets.fromLTRB(_rail ? 0 : 16, 14, _rail ? 0 : 8, 6),
                     child: _rail
                         ? Column(
                             children: [
-                              const Image(image: Ex.logo, width: 32, height: 32),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: const Image(image: Ex.logo, width: 32, height: 32),
+                              ),
                               const SizedBox(height: 6),
                               IconButton(tooltip: 'Expand sidebar', onPressed: _toggleRail, icon: const Icon(Icons.view_sidebar_outlined, size: 20)),
                             ],
                           )
                         : Row(
                             children: [
-                              const Image(image: Ex.logo, width: 32, height: 32),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: const Image(image: Ex.logo, width: 32, height: 32),
+                              ),
                               const SizedBox(width: 10),
                               const _Wordmark(),
                               const Spacer(),
@@ -106,10 +116,10 @@ class _ShellState extends State<Shell> {
                               _rail
                                   ? const Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 8), child: Divider())
                                   : Padding(
-                                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
+                                      padding: const EdgeInsets.fromLTRB(10, 14, 10, 4),
                                       child: Text(
                                         g.toUpperCase(),
-                                        style: Ex.text(size: 11, weight: FontWeight.w700, color: Ex.faint).copyWith(letterSpacing: 0.8),
+                                        style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.72),
                                       ),
                                     ),
                             for (final s in visible.where((s) => s.group == g)) _NavItem(section: s, active: current == s.id, rail: _rail),
@@ -117,9 +127,12 @@ class _ShellState extends State<Shell> {
                       ],
                     ),
                   ),
-                  const Divider(),
-                  Padding(
-                    padding: const EdgeInsets.all(10),
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    padding: const EdgeInsets.only(top: 10),
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: Ex.line)),
+                    ),
                     child: _AccountButton(rail: _rail),
                   ),
                 ],
@@ -130,8 +143,8 @@ class _ShellState extends State<Shell> {
             child: Column(
               children: [
                 Container(
-                  height: 60,
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  height: 67,
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
                   decoration: const BoxDecoration(
                     border: Border(bottom: BorderSide(color: Ex.line)),
                   ),
@@ -151,105 +164,124 @@ class _ShellState extends State<Shell> {
     final visible = visibleSections();
     final bottom = visible.take(4).toList();
     final rest = visible.skip(4).toList();
-    final idx = bottom.indexWhere((s) => s.id == current);
     final account = session.account;
+    final path = widget.location;
+    // As the web: Profile and sections reached from More open with a back button and no bottom bar.
+    final inRest = rest.where((s) => s.id == current).firstOrNull;
+    final sub = path == '/profile'
+        ? ('Profile', '/')
+        : inRest != null
+        ? (inRest.label, '/more')
+        : null;
+    final idx = path == '/more' ? bottom.length : bottom.indexWhere((s) => s.id == current);
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 16,
-        title: const Row(
-          children: [
-            Image(image: Ex.logo, width: 30, height: 30),
-            SizedBox(width: 8),
-            _Wordmark(),
-          ],
-        ),
-        actions: [
-          IconButton(tooltip: 'Search or jump to', onPressed: () => openPalette(context), icon: const Icon(Icons.search)),
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: InkResponse(
-              onTap: () => _moreSheet(context, rest, current),
-              child: Semantics(
-                label: 'Account and more',
-                button: true,
-                child: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 34),
+        titleSpacing: sub == null ? 16 : 4,
+        automaticallyImplyLeading: false,
+        title: sub == null
+            ? Row(
+                children: [
+                  const Image(image: Ex.logo, width: 30, height: 30),
+                  const SizedBox(width: 8),
+                  Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
+                ],
+              )
+            : Row(
+                children: [
+                  IconButton(tooltip: 'Back', onPressed: () => context.go(sub.$2), icon: const Icon(LucideIcons.chevronLeft, size: 24)),
+                  const SizedBox(width: 2),
+                  Expanded(child: Text(sub.$1, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis)),
+                ],
               ),
+        actions: [
+          if (path != '/profile')
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: InkResponse(
+                onTap: () => context.go('/profile'),
+                child: Semantics(
+                  label: 'Profile',
+                  button: true,
+                  child: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 36),
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: widget.child,
+      bottomNavigationBar: sub != null
+          ? null
+          : CurveBar(
+              selected: idx >= 0 ? idx : bottom.length,
+              onSelected: (i) => context.go(i < bottom.length ? bottom[i].path : '/more'),
+              items: [for (final s in bottom) (s.icon, s.short), (Icons.more_horiz, 'More')],
+            ),
+    );
+  }
+}
+
+/// Phones: every section not in the bottom bar, grouped as in the sidebar, each opening its page.
+class MorePage extends StatelessWidget {
+  const MorePage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final visible = visibleSections();
+    final rest = visible.skip(4).toList();
+    Widget item(IconData icon, String label, VoidCallback onTap) => Material(
+      color: Ex.white,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(10)),
+                child: Icon(icon, size: 20, color: Ex.ink2),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Text(label, style: Ex.text(size: 15.5, weight: FontWeight.w500))),
+              const Icon(LucideIcons.chevronRight, size: 18, color: Ex.faint),
+            ],
+          ),
+        ),
+      ),
+    );
+    Widget group(String title, List<Widget> items) => Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(title.toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.72)),
+          ),
+          Container(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: Ex.line)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, w) in items.indexed) ...[if (i > 0) const Divider(height: 1, indent: 64, color: Ex.line2), w],
+              ],
             ),
           ),
         ],
       ),
-      body: widget.child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: idx >= 0 ? idx : bottom.length,
-        onDestinationSelected: (i) {
-          if (i < bottom.length) {
-            context.go(bottom[i].path);
-          } else {
-            _moreSheet(context, rest, current);
-          }
-        },
-        destinations: [
-          for (final s in bottom) NavigationDestination(icon: Icon(s.icon), label: s.short),
-          const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
-        ],
-      ),
     );
-  }
-
-  void _moreSheet(BuildContext context, List<Section> rest, String? current) {
-    final account = session.account;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (c) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.7,
-        maxChildSize: 0.95,
-        builder: (c, scroll) => ListView(
-          controller: scroll,
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-          children: [
-            for (final s in rest)
-              ListTile(
-                leading: Icon(s.icon, color: current == s.id ? Ex.tealInk : null),
-                title: Text(s.label),
-                selected: current == s.id,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                onTap: () {
-                  Navigator.of(c).pop();
-                  context.go(s.path);
-                },
-              ),
-            const Divider(height: 24),
-            ListTile(
-              leading: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 38),
-              title: Text(account?.str('name') ?? ''),
-              subtitle: Text(account?.obj('staff')?.str('title') ?? 'Staff'),
-            ),
-            for (final (icon, text, run) in <(IconData, String, VoidCallback)>[
-              (Icons.person_outline, 'Profile', () => openProfile(context)),
-              (Icons.devices_outlined, 'My sessions', () => openSessions(context)),
-              (Icons.verified_user_outlined, 'Permissions', () => openPermissions(context)),
-            ])
-              ListTile(
-                leading: Icon(icon),
-                title: Text(text),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                onTap: () {
-                  Navigator.of(c).pop();
-                  run();
-                },
-              ),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: const Text('Sign out'),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              onTap: () => session.signOut(),
-            ),
-          ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 18),
+          child: Text('More', style: Ex.heading(size: 26, weight: FontWeight.w800)),
         ),
-      ),
+        for (final g in groups)
+          if (rest.any((s) => s.group == g)) group(g, [for (final s in rest.where((s) => s.group == g)) item(s.icon, s.label, () => context.go(s.path))]),
+        group('App', [item(LucideIcons.download, 'Get the app', () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication))]),
+      ],
     );
   }
 }
@@ -257,21 +289,7 @@ class _ShellState extends State<Shell> {
 class _Wordmark extends StatelessWidget {
   const _Wordmark();
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text('eduxal', style: Ex.heading(size: 20, weight: FontWeight.w800)),
-      const SizedBox(width: 6),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(6)),
-        child: Text(
-          'staff',
-          style: Ex.text(size: 11.5, weight: FontWeight.w700, color: Ex.tealInk),
-        ),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) => Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800));
 }
 
 class _NavItem extends StatelessWidget {
@@ -284,24 +302,26 @@ class _NavItem extends StatelessWidget {
     final item = Material(
       color: active ? Ex.white : Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: active ? Ex.line : Colors.transparent),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
+        hoverColor: Ex.paper3,
         onTap: () => context.go(section.path),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: rail ? 0 : 12, vertical: 10),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: EdgeInsets.symmetric(horizontal: rail ? 0 : 10),
           child: Row(
             mainAxisAlignment: rail ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
-              Icon(section.icon, size: 21, color: active ? Ex.tealInk : Ex.muted),
+              Icon(section.icon, size: 20, color: active ? Ex.tealInk : Ex.muted),
               if (!rail) ...[
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     section.label,
-                    style: Ex.text(size: 14.5, weight: active ? FontWeight.w700 : FontWeight.w500, color: active ? Ex.ink : Ex.ink2),
+                    style: Ex.text(size: 14.5, weight: active ? FontWeight.w600 : FontWeight.w500),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -312,10 +332,10 @@ class _NavItem extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Semantics(
         selected: active,
-        child: rail ? Tooltip(message: section.label, preferBelow: false, child: item) : item,
+        child: rail ? Tooltip(message: section.label, child: item) : item,
       ),
     );
   }
@@ -329,20 +349,20 @@ class _SearchTrigger extends StatelessWidget {
     onTap: onTap,
     borderRadius: BorderRadius.circular(999),
     child: Container(
-      width: 420,
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      width: 480,
+      height: 42,
+      padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
       decoration: BoxDecoration(
         color: Ex.white,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Ex.line3),
+        border: Border.all(color: Ex.line),
       ),
       child: Row(
         children: [
-          const Icon(Icons.search, size: 19, color: Ex.muted),
+          const Icon(Icons.search, size: 18, color: Ex.muted),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('Search or jump to…', style: Ex.text(size: 14, color: Ex.muted)),
+            child: Text('Search or jump to…', style: Ex.text(size: 15, color: Ex.muted)),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -395,19 +415,32 @@ class _AccountButton extends StatelessWidget {
                 ].whereType<String>().join(' · '),
                 style: Ex.mutedSmall,
               ),
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: Ex.line2),
               const SizedBox(height: 8),
             ],
           ),
         ),
-        MenuItemButton(leadingIcon: const Icon(Icons.person_outline, size: 18), onPressed: () => openProfile(context), child: const Text('Profile')),
-        MenuItemButton(leadingIcon: const Icon(Icons.devices_outlined, size: 18), onPressed: () => openSessions(context), child: const Text('My sessions')),
+        MenuItemButton(leadingIcon: const Icon(LucideIcons.user, size: 18), onPressed: () => context.go('/profile'), child: const Text('Profile')),
+        MenuItemButton(leadingIcon: const Icon(LucideIcons.smartphone, size: 18), onPressed: () => openSessions(context), child: const Text('Sessions')),
+        MenuItemButton(leadingIcon: const Icon(LucideIcons.shield, size: 18), onPressed: () => openPermissions(context), child: const Text('Permissions')),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.verified_user_outlined, size: 18),
-          onPressed: () => openPermissions(context),
-          child: const Text('Permissions'),
+          leadingIcon: const Icon(LucideIcons.download, size: 18),
+          onPressed: () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication),
+          child: const Text('Get the app'),
         ),
-        const Divider(height: 12),
-        MenuItemButton(leadingIcon: const Icon(Icons.logout, size: 18), onPressed: () => session.signOut(), child: const Text('Sign out')),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: SizedBox(
+            width: 300,
+            child: OutlinedButton.icon(
+              onPressed: () => session.signOut(),
+              icon: const Icon(LucideIcons.logOut, size: 18),
+              label: const Text('Sign out'),
+              style: OutlinedButton.styleFrom(shape: const StadiumBorder(), minimumSize: const Size.fromHeight(40)),
+            ),
+          ),
+        ),
       ],
       builder: (context, ctl, _) => Tooltip(
         message: rail ? name : '',
@@ -439,7 +472,7 @@ class _AccountButton extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.unfold_more, size: 18, color: Ex.muted),
+                  const Icon(LucideIcons.chevronUp, size: 18, color: Ex.muted),
                 ],
               ],
             ),

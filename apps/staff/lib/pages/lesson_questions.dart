@@ -2,7 +2,7 @@
 // one question (?q=<id>) in a side panel on desktop or a page on phones, and the question editor.
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../session.dart';
@@ -150,7 +150,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   StatusChip(label(contentStatus, q.i('status'))),
-                  const Icon(Icons.chevron_right, color: Ex.faint),
+                  if (isWide(context)) const Icon(Icons.chevron_right, color: Ex.faint),
                 ],
               ),
             ),
@@ -349,15 +349,20 @@ class _QuestionPanelState extends State<QuestionPanel> {
       if (showPublish || showSubmit)
         Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (showSubmit)
-                FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 18), label: const Text('Submit for review')),
-              if (showPublish)
-                OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 18), label: const Text('Publish now')),
-            ],
+          // On the right, as the web's state bar actions.
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (showSubmit)
+                  FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 18), label: const Text('Submit for review')),
+                if (showPublish)
+                  OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 18), label: const Text('Publish now')),
+              ],
+            ),
           ),
         ),
       if (it.verdicts.isNotEmpty) ...[const SizedBox(height: 10), VerdictList(reviews: it.verdicts)],
@@ -369,6 +374,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
       Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
+        showTrailingIcon: false,
           tilePadding: EdgeInsets.zero,
           title: Text('Versions (${n(it.items.length)})', style: Ex.heading(size: 15)),
           children: [

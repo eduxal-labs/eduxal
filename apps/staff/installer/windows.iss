@@ -11,12 +11,12 @@
 
 [Setup]
 AppId={{6C1F3E7A-4B7E-4D5B-9F0A-2E8D3C4B5A61}
-AppName=Eduxal Staff
+AppName=Eduxal Console
 AppVersion={#AppVersion}
 AppPublisher=Eduxal
 AppPublisherURL=https://eduxal.com
 DefaultDirName={localappdata}\Programs\Eduxal Staff
-DefaultGroupName=Eduxal Staff
+DefaultGroupName=Eduxal Console
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 PrivilegesRequired=lowest
@@ -26,7 +26,7 @@ OutputDir=..
 OutputBaseFilename=eduxal-staff-setup
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\eduxal_staff.exe
-UninstallDisplayName=Eduxal Staff
+UninstallDisplayName=Eduxal Console
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -39,8 +39,8 @@ Name: "desktopicon"; Description: "Add a desktop shortcut"; GroupDescription: "S
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Eduxal Staff"; Filename: "{app}\eduxal_staff.exe"
-Name: "{autodesktop}\Eduxal Staff"; Filename: "{app}\eduxal_staff.exe"; Tasks: desktopicon
+Name: "{group}\Console"; Filename: "{app}\eduxal_staff.exe"
+Name: "{autodesktop}\Console"; Filename: "{app}\eduxal_staff.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\eduxal_staff.exe"; Description: "Open Eduxal Staff"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\eduxal_staff.exe"; Description: "Open Console"; Flags: nowait postinstall skipifsilent

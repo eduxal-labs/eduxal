@@ -32,7 +32,7 @@ const ticketKind = <int, Label>{
 };
 const channelName = <int, String>{0: 'App', 1: 'WhatsApp', 2: 'Email'};
 const employmentKind = <int, String>{0: 'Hired', 1: 'Let go', 2: 'Quit'};
-const platformName = <int, String>{0: 'Android', 1: 'iPhone', 2: 'Web or desktop', 3: 'Windows'};
+const platformName = <int, String>{0: 'Android', 1: 'iPhone', 2: 'Web', 3: 'Windows'};
 const residencyName = <int, String>{0: 'Default', 1: 'European Union', 2: 'United States'};
 
 /// relations scope names (catalogue.Scope).

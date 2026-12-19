@@ -6,7 +6,7 @@
 import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
 
 import '../api.dart';
@@ -157,12 +157,12 @@ class _JobsPageState extends State<JobsPage> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           SizedBox(
-            width: 220,
+            width: 160,
             child: DropdownButtonFormField<String>(
               key: ValueKey('kind-$_kind'),
               initialValue: _kind == null ? '' : '$_kind',
               isDense: true,
-              decoration: const InputDecoration(labelText: 'Kind', isDense: true),
+              decoration: const InputDecoration(isDense: true, hintText: 'Kind'),
               items: [
                 const DropdownMenuItem(value: '', child: Text('Every kind')),
                 for (final k in [0, 1, 2]) DropdownMenuItem(value: '$k', child: Text(jobKind[k]!.$1)),
@@ -181,7 +181,7 @@ class _JobsPageState extends State<JobsPage> {
             Text('Open a run to filter by its lesson.', style: Ex.mutedSmall),
         ],
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 16),
       if (_error != null)
         ErrorState(error: _error, retry: _load)
       else if (_loading)
@@ -197,6 +197,7 @@ class _JobsPageState extends State<JobsPage> {
               : null,
         )
       else ...[
+        const Divider(),
         for (final j in _items) JobRow(job: j, selected: id == j.str('id'), onTap: () => _open(j.str('id'))),
         if (_next != null)
           Padding(
@@ -253,54 +254,52 @@ class _Totals extends StatelessWidget {
       ('Input tokens', t == null ? null : n(t.i('input')), 'output is free'),
       ('Cost', t == null ? null : usd(t.i('cost')), 'USD, matching filters'),
     ];
+    // As the web's .kpis.ai-kpis: three cells in one strip between two lines, a thin line between cells.
     return LayoutBuilder(
       builder: (context, box) {
-        final cols = box.maxWidth >= 560 ? 3 : 1;
-        final w = (box.maxWidth - (cols - 1) * 12) / cols;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final k in kpis)
-              Container(
-                width: w,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Ex.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Ex.line),
-                ),
-                child: cols == 1
-                    ? Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              k.$1,
-                              style: Ex.text(size: 13, color: Ex.muted, weight: FontWeight.w500),
-                            ),
-                          ),
-                          k.$2 == null
-                              ? const SizedBox(width: 80, child: Skeleton(rows: 1, height: 30))
-                              : Text(k.$2!, style: Ex.heading(size: 20, weight: FontWeight.w800)),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            k.$1,
-                            style: Ex.text(size: 13, color: Ex.muted, weight: FontWeight.w500),
-                          ),
-                          const SizedBox(height: 6),
-                          k.$2 == null
-                              ? const SizedBox(width: 120, child: Skeleton(rows: 1, height: 40))
-                              : Text(k.$2!, style: Ex.heading(size: 26, weight: FontWeight.w800)),
-                          const SizedBox(height: 2),
-                          Text(k.$3, style: Ex.mutedSmall),
-                        ],
-                      ),
-              ),
-          ],
+        final phone = box.maxWidth < 560;
+        final w = box.maxWidth / 3;
+        return Container(
+          decoration: const BoxDecoration(
+            border: Border.symmetric(horizontal: BorderSide(color: Ex.line)),
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, k) in kpis.indexed)
+                  Container(
+                    width: w,
+                    constraints: BoxConstraints(minHeight: phone ? 88 : 96),
+                    padding: EdgeInsets.fromLTRB(i == 0 ? 0 : (phone ? 12 : 16), phone ? 14 : 16, phone ? 12 : 16, phone ? 14 : 16),
+                    decoration: BoxDecoration(
+                      border: Border(left: i == 0 ? BorderSide.none : const BorderSide(color: Ex.line2)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          k.$1,
+                          style: Ex.text(size: 13, color: Ex.muted, weight: FontWeight.w500),
+                        ),
+                        k.$2 == null
+                            ? const SizedBox(width: 90, child: Skeleton(rows: 1, height: 34))
+                            : FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  k.$2!,
+                                  style: Ex.heading(size: phone ? 24 : 30, weight: FontWeight.w800),
+                                ),
+                              ),
+                        Text(k.$3, style: Ex.text(size: 12.5, color: Ex.muted)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         );
       },
     );

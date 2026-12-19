@@ -3,7 +3,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import 'account.dart';
@@ -12,6 +12,7 @@ import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
+import 'staff_shared.dart' show Toolbar;
 
 class UsersPage extends StatefulWidget {
   const UsersPage({super.key, this.args = const RouteArgs()});
@@ -74,11 +75,8 @@ class _UsersPageState extends State<UsersPage> {
     final head = [
       PageHead(
         title: 'Users',
-        sub: 'Everyone with an Eduxal account. Support sees contact details only; learner records stay inside each school.',
-        actions: [
-          if (session.can('users', 'invite'))
-            FilledButton.icon(onPressed: _invite, icon: const Icon(Icons.person_add_alt_1_outlined, size: 18), label: const Text('Invite')),
-        ],
+        sub: 'Everyone with an Eduxal account. Staff see contact details only; learner records stay inside each school.',
+        actions: [if (session.can('users', 'invite')) Tip(icon: LucideIcons.userPlus, label: 'Invite someone', primary: true, onPressed: _invite)],
       ),
       if (session.canAny('users', 'search') && session.canAny('suspensions', 'list'))
         Padding(
@@ -184,8 +182,7 @@ class _PeopleListState extends State<_PeopleList> {
                         child: Text('joined ${date(u.n('created'))}', style: Ex.mutedSmall),
                       ),
                     StatusChip(label(userStatus, u.n('status'))),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+                    if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
                   ],
                 ),
                 onTap: () => widget.open(u.str('id')),
@@ -394,12 +391,9 @@ List<Widget> resolveButtons(BuildContext context, Json s, VoidCallback onDone) {
       onDone();
     },
   );
-  final small = OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 14));
   return [
-    if (session.can('suspensions', 'review') && status != 2)
-      OutlinedButton.icon(style: small, onPressed: review, icon: const Icon(Icons.rate_review_outlined, size: 16), label: const Text('Move to review')),
-    if (session.can('suspensions', 'lift'))
-      OutlinedButton.icon(style: small, onPressed: lift, icon: const Icon(Icons.check, size: 16), label: const Text('Lift suspension')),
+    if (session.can('suspensions', 'review') && status != 2) Tip(icon: LucideIcons.squareCheckBig, size: 16, label: 'Move to review', onPressed: review),
+    if (session.can('suspensions', 'lift')) Tip(icon: Icons.check, size: 16, label: 'Lift suspension', onPressed: lift),
   ];
 }
 
@@ -548,27 +542,21 @@ class _UserDetailState extends State<UserDetail> {
               ],
             )
           else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Toolbar(
               children: [
                 if (session.can('users', 'support edit')) Tip(icon: Icons.edit_outlined, label: 'Edit contact details', onPressed: () => _edit(u)),
-                if (canRevoke)
-                  OutlinedButton.icon(onPressed: () => _signOutAll(u), icon: const Icon(Icons.logout, size: 18), label: const Text('Sign out everywhere')),
+                if (canRevoke) Tip(icon: Icons.logout, label: 'Sign out everywhere', onPressed: () => _signOutAll(u)),
                 if (session.can('suspensions', 'suspend') && u.i('status') != 3)
-                  OutlinedButton.icon(
-                    onPressed: () => _suspend(u),
-                    style: OutlinedButton.styleFrom(foregroundColor: Ex.redInk),
-                    icon: const Icon(Icons.block, size: 18),
-                    label: const Text('Suspend'),
-                  ),
+                  Tip(icon: Icons.block, label: 'Suspend', danger: true, onPressed: () => _suspend(u)),
               ],
             ),
-          const SizedBox(height: 10),
-          Fact.text('Joined', date(u.n('created'))),
-          Fact.text('Last code', u.i('verified') > 0 ? ago(u.n('verified')) : 'Never signed in'),
-          Fact.text('Terms', u.i('terms') > 0 ? 'Accepted ${date(u.n('terms'))}' : 'Not accepted'),
-          Fact.text('Eduxal staff', staff == null ? 'No' : '${staff.str('title')} · ${staffStatus[staff.n('status')]?.$1 ?? ''}'),
+          const SizedBox(height: 18),
+          FactGrid([
+            ('Joined', date(u.n('created'))),
+            ('Last code', u.i('verified') > 0 ? ago(u.n('verified')) : 'Never signed in'),
+            ('Terms', u.i('terms') > 0 ? 'Accepted ${date(u.n('terms'))}' : 'Not accepted'),
+            ('Eduxal staff', staff == null ? 'No' : '${staff.str('title')} · ${staffStatus[staff.n('status')]?.$1 ?? ''}'),
+          ]),
 
           DetailBlock(
             title: 'Schools',
@@ -598,10 +586,10 @@ class _UserDetailState extends State<UserDetail> {
               for (final s in u.list('sessions'))
                 ItemLine(
                   leading: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: const BoxDecoration(color: Ex.paper3, shape: BoxShape.circle),
-                    child: const Icon(Icons.devices_outlined, size: 16, color: Ex.muted),
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.smartphone_outlined, size: 16, color: Ex.muted),
                   ),
                   title: Text(s.str('name')),
                   sub: Text('${platformName[s.i('platform')] ?? 'Device'} · since ${dateTime(s.n('created'))}'),

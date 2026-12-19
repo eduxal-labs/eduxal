@@ -181,7 +181,7 @@ class Session extends ChangeNotifier {
 
 /// The device as the API records it on the session: platform 0 android, 1 ios, 2 web/other, 3 windows.
 Json deviceInfo() {
-  if (kIsWeb) return {'name': 'Eduxal Staff (web)', 'platform': 2};
+  if (kIsWeb) return {'name': 'Console (web)', 'platform': 2};
   final (name, platform) = Platform.isAndroid
       ? ('Android', 0)
       : Platform.isIOS
@@ -191,7 +191,7 @@ Json deviceInfo() {
       : Platform.isMacOS
       ? ('macOS', 2)
       : ('Linux', 2);
-  return {'name': 'Eduxal Staff app on $name', 'platform': platform};
+  return {'name': 'Console on $name', 'platform': platform};
 }
 
 /// Turns "Grade 7 Maths" into "grade-7-maths".

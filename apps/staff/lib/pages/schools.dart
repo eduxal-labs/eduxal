@@ -3,13 +3,14 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../labels.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
+import 'staff_shared.dart' show Toolbar;
 
 const _statusTabs = [('', 'All', null), ('1', 'Active', null), ('0', 'Trial', null), ('2', 'Suspended', null), ('3', 'Closed', null)];
 const _kinds = [('0', 'School'), ('1', 'Eduxal online school')];
@@ -133,7 +134,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
           PageHead(
             title: 'Schools',
             sub: sub,
-            actions: [if (canRegister) FilledButton.icon(onPressed: _register, icon: const Icon(Icons.add, size: 18), label: const Text('Register a school'))],
+            actions: [if (canRegister) Tip(icon: LucideIcons.plus, label: 'Register a school', primary: true, onPressed: _register)],
           ),
           FilterTabs<String>(value: status, options: _statusTabs, onChanged: (v) => _set({'status': v})),
           FilterBar(
@@ -161,7 +162,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
             for (final s in _list.items)
               LineTile(
                 selected: a.p('id') == s.str('id'),
-                leading: SchoolMark(name: s.str('name'), size: 40),
+                leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 40),
                 title: Text(s.str('name')),
                 subtitle: Text('${_place(s)} · ${s.str('slug')}${s.i('kind') == 1 ? ' · online school' : ''}'),
                 trailing: Row(
@@ -173,8 +174,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
                         child: Text('since ${date(s.n('created'))}', style: Ex.mutedSmall),
                       ),
                     StatusChip(label(schoolStatus, s.n('status'))),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+                    if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
                   ],
                 ),
                 onTap: () => context.go(withQuery('/schools/${s.str('id')}', a.query)),
@@ -405,13 +405,13 @@ class _SchoolDetailState extends State<SchoolDetail> {
         children: [
           Row(
             children: [
-              SchoolMark(name: s.str('name'), size: 56),
+              SchoolMark(name: s.str('name'), id: s.s('id'), size: 56),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SelectableText(s.str('name'), style: Ex.heading(size: 20)),
+                    SelectableText(s.str('name'), style: Ex.heading(size: 21)),
                     const SizedBox(height: 2),
                     Text('${_place(s)} · since ${date(s.n('created'))}', style: Ex.mutedSmall),
                     const SizedBox(height: 6),
@@ -422,30 +422,25 @@ class _SchoolDetailState extends State<SchoolDetail> {
             ],
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Toolbar(
             children: [
               if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit school', onPressed: () => _edit(s)),
               if (canEdit) Tip(icon: Icons.person_add_alt, label: 'Add an owner', onPressed: () => _addOwner(s)),
               if (session.can('settings', 'set residency') || session.can('settings', 'set replica'))
                 Tip(icon: Icons.public, label: 'Data residency', onPressed: () => _settings(s)),
               if (session.can('schools', 'change status') || session.can('schools', 'close'))
-                OutlinedButton.icon(
-                  onPressed: () => _setStatus(s),
-                  style: OutlinedButton.styleFrom(foregroundColor: Ex.redInk),
-                  icon: const Icon(Icons.block, size: 18),
-                  label: const Text('Change status'),
-                ),
+                Tip(icon: Icons.block, label: 'Change status', danger: true, onPressed: () => _setStatus(s)),
             ],
           ),
-          const SizedBox(height: 10),
-          Fact.text('Short name', s.str('slug')),
-          Fact.text('Kind', schoolKind[s.i('kind')] ?? '${s.i('kind')}'),
-          Fact.text('Members', n(s.i('members'))),
-          Fact.text('Data agreement', s.i('agreed') > 0 ? 'Accepted ${date(s.n('agreed'))}' : 'Not yet accepted'),
-          Fact.text('Residency', residencyName[settings?.i('residency') ?? 0] ?? '—'),
-          Fact.text('Serving copy', settings?.s('replica') ?? 'None'),
+          const SizedBox(height: 18),
+          FactGrid([
+            ('Short name', s.str('slug')),
+            ('Kind', schoolKind[s.i('kind')] ?? '${s.i('kind')}'),
+            ('Members', n(s.i('members'))),
+            ('Data agreement', s.i('agreed') > 0 ? 'Accepted ${date(s.n('agreed'))}' : 'Not yet accepted'),
+            ('Residency', residencyName[settings?.i('residency') ?? 0] ?? '—'),
+            ('Serving copy', settings?.s('replica') ?? 'None'),
+          ]),
 
           // Curriculums
           DetailBlock(
@@ -577,7 +572,7 @@ class _SchoolBillingState extends State<SchoolBilling> {
       sub: Text(sub),
       trailing: [
         StatusChip(status),
-        const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
+        if (isWide(context)) const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
       ],
     ),
   );
