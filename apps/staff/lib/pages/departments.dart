@@ -291,7 +291,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
               OutlinedButton.icon(
                 onPressed: () {
                   widget.onLeave();
-                  context.go('/roles?tab=holders&grant=1&department=${d.str('id')}');
+                  context.go('/roles?grant=1&department=${d.str('id')}');
                 },
                 icon: const Icon(Icons.key_outlined, size: 18),
                 label: const Text('Grant a role to this department'),

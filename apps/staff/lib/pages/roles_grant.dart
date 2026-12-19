@@ -10,15 +10,16 @@ import '../session.dart';
 import 'staff_shared.dart';
 
 /// Resolves true once a role was granted.
-Future<bool> showGrant(BuildContext context, {required List<Json> roles, String? holder, String? department}) async =>
-    await showSheet<bool>(context, (c) => _GrantForm(roles: roles, holder: holder, department: department)) ?? false;
+Future<bool> showGrant(BuildContext context, {required List<Json> roles, String? role, String? holder, String? department}) async =>
+    await showSheet<bool>(context, (c) => _GrantForm(roles: roles, role: role, holder: holder, department: department)) ?? false;
 
 /// The levels a role can be held on, with their relation scopes.
 const _levels = [('curriculums', 0), ('grades', 1), ('subjects', 2), ('topics', 6)];
 
 class _GrantForm extends StatefulWidget {
-  const _GrantForm({required this.roles, this.holder, this.department});
+  const _GrantForm({required this.roles, this.role, this.holder, this.department});
   final List<Json> roles;
+  final String? role;
   final String? holder;
   final String? department;
   @override
@@ -28,7 +29,7 @@ class _GrantForm extends StatefulWidget {
 class _GrantFormState extends State<_GrantForm> with SheetForm {
   /// Only roles granted by hand, and only enabled ones.
   late final _manual = widget.roles.where((r) => r.i('source') == 0 && r.b('enabled')).toList();
-  late String _role = _manual.firstOrNull?.str('id') ?? '';
+  late String _role = widget.role ?? _manual.firstOrNull?.str('id') ?? '';
   late int _kind = widget.department != null ? 1 : 0;
   late String _holder = widget.department ?? widget.holder ?? '';
   late String _where = widget.department != null ? 'department' : 'platform';

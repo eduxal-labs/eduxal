@@ -392,6 +392,43 @@ Future<T?> openPanel<T>(
   );
 }
 
+/// A modal sheet: slides in from the right on desktop, up from the bottom on phones.
+/// Used for the account menu (Profile, My sessions, Permissions) so none of them leaves the page.
+Future<T?> openModalSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, List<Widget> Function(BuildContext)? actions}) {
+  if (isWide(context)) return openPanel<T>(context, title: title, builder: builder, actions: actions);
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (c) => SizedBox(
+      height: MediaQuery.sizeOf(c).height * 0.9,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 10, 6),
+            child: Row(
+              children: [
+                Expanded(child: Text(title, style: Ex.heading(size: 18))),
+                ...?actions?.call(c),
+                IconButton(tooltip: 'Close', onPressed: () => Navigator.of(c).pop(), icon: const Icon(Icons.close)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+              child: builder(c),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Picks one of a few options: a menu sheet on phones, a dialog on desktop.
 Future<T?> pickOne<T>(BuildContext context, {required String title, required List<(T, String, String?)> options}) {
   Widget list(BuildContext c) => ListView(

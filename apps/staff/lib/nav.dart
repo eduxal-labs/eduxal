@@ -22,15 +22,7 @@ bool Function() _any(List<(String, String)> pairs) =>
 final sections = <Section>[
   Section('home', 'Overview', 'Home', Icons.home_outlined, '/', 'Overview', () => true),
   Section('schools', 'Schools', 'Schools', Icons.school_outlined, '/schools', 'Operations', _any([('schools', 'list')])),
-  Section(
-    'support',
-    'Users and support',
-    'Support',
-    Icons.support_agent_outlined,
-    '/users',
-    'Operations',
-    _any([('users', 'search'), ('suspensions', 'list')]),
-  ),
+  Section('support', 'Users', 'Users', Icons.people_outline, '/users', 'Operations', _any([('users', 'search'), ('suspensions', 'list')])),
   Section('tickets', 'Tickets', 'Tickets', Icons.confirmation_number_outlined, '/tickets', 'Operations', _any([('tickets', 'list')])),
   Section(
     'billing',
@@ -56,7 +48,7 @@ final sections = <Section>[
   ),
   Section('staff', 'Staff', 'Staff', Icons.badge_outlined, '/staff', 'Company', _any([('staff', 'list')])),
   Section('departments', 'Departments', 'Teams', Icons.apartment_outlined, '/departments', 'Company', _any([('departments', 'view')])),
-  Section('roles', 'Roles and access', 'Access', Icons.key_outlined, '/roles', 'Company', _any([('roles', 'list'), ('relations', 'list holders')])),
+  Section('roles', 'Roles', 'Roles', Icons.key_outlined, '/roles', 'Company', _any([('roles', 'list'), ('relations', 'list holders')])),
   Section('hiring', 'Hiring', 'Hiring', Icons.person_search_outlined, '/hiring', 'Company', _any([('openings', 'list'), ('applications', 'list')])),
 ];
 

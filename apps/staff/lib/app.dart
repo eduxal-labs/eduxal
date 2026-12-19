@@ -5,7 +5,6 @@ import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import 'pages/account.dart';
 import 'pages/billing.dart';
 import 'pages/countries.dart';
 import 'pages/curriculum.dart';
@@ -56,7 +55,6 @@ final router = GoRouter(
         ..._opt('/countries', [], (a) => CountriesPage(args: a)),
         ..._opt('/testimonials', [], (a) => TestimonialsPage(args: a)),
         ..._opt('/tickets', ['id'], (a) => TicketsPage(args: a)),
-        ..._opt('/account', [], (a) => AccountPage(args: a)),
         ..._opt('/billing', ['tab', 'id'], (a) => BillingPage(args: a)),
         ..._opt('/reviews', ['kind', 'id'], (a) => ReviewsPage(args: a)),
         ..._opt('/hiring', ['opening', 'app'], (a) => HiringPage(args: a)),

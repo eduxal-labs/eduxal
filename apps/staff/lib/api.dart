@@ -74,6 +74,19 @@ class StaffApi {
   /// Add one action, or change its guard (null removes the guard).
   Future<Json> setRoleAction(String id, int resource, int action, int? guard) => c.put('/system/roles/$id/permissions/$resource/$action', {'guard': guard});
   Future<Json> removeRoleAction(String id, int resource, int action) => c.delete('/system/roles/$id/permissions/$resource/$action');
+
+  /// { holders: [relations rows], rules: [{ id, relation:{id,name,description}, scope, object, object_name, grantor_name, expires, created, applies:[{resource, action}] }] }
+  Future<Json> roleAssignments(String id) => c.get('/system/roles/$id/assignments');
+
+  /// A rule: every active staff member gets the role's applicable permissions on objects they have [relation] to.
+  Future<Json> addRoleRule(String id, int relation, {int? scope, String? object, int? expires}) =>
+      c.post('/system/roles/$id/rules', {'relation': relation, 'scope': ?scope, 'object': ?object, 'expires': ?expires});
+  Future<void> removeRoleRule(String id, String rule) => c.delete('/system/roles/$id/rules/$rule');
+
+  /// Invites someone by phone; resolves the user row (status 0 invited) plus notified.
+  Future<Json> inviteUser({required String phone, required String name, String? email}) =>
+      c.post('/system/users/invite', {'phone': phone, 'name': name, 'email': ?email});
+
   Future<Json> removeRoleResource(String id, int resource) => c.delete('/system/roles/$id/permissions/$resource');
 
   /// Relation: { role, role_name, scope, object, kind (0 user, 1 department), holder, holder_name, grantor, expires, created, object_name }

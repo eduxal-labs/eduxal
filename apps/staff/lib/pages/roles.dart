@@ -1,5 +1,5 @@
-// Roles and access: roles and their permissions (from /system/catalogue), a role x resource matrix,
-// and relations: who holds which role where, with grant and revoke.
+// Roles: a plain list of roles. Opening one shows a sheet with two tabs: Permissions (resources with
+// access set, their actions and relation guards) and Assignments (who holds it where, + to assign).
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../labels.dart';
+import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'roles_grant.dart';
@@ -35,19 +36,8 @@ class _RolesPageState extends State<RolesPage> {
   bool _newPending = false;
   bool _grantPending = false;
 
-  /// Bumped after a grant so the holders list reloads.
-  int _relVersion = 0;
-
   RouteArgs get args => widget.args;
   bool get _canRoles => session.canAny('roles', 'list');
-  bool get _canHolders => session.canAny('relations', 'list holders');
-
-  String get _tab {
-    final t = args.q('tab');
-    if (!_canRoles) return 'holders';
-    if (t == 'holders' && _canHolders) return 'holders';
-    return t == 'matrix' ? 'matrix' : 'roles';
-  }
 
   String get _path => args.p('id') == null ? '/roles' : '/roles/${args.p('id')}';
 
@@ -127,58 +117,37 @@ class _RolesPageState extends State<RolesPage> {
   Future<void> _grant({String? holder, String? department}) async {
     final ok = await showGrant(context, roles: _roles.data ?? const [], holder: holder, department: department);
     if (!ok || !mounted) return;
-    setState(() => _relVersion++);
     session.refreshMe();
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([session, _roles]),
-    builder: (context, _) {
-      final tab = _tab;
-      return SingleChildScrollView(
-        child: PageBody(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PageHead(
-                title: 'Roles and access',
-                sub: 'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
-                actions: [
-                  if (tab == 'roles' && session.canAny('roles', 'create'))
-                    FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add, size: 18), label: const Text('New role')),
-                  if (tab == 'holders' && session.canAny('relations', 'assign role'))
-                    FilledButton.icon(onPressed: () => _grant(), icon: const Icon(Icons.shield_outlined, size: 18), label: const Text('Grant a role')),
-                ],
+    builder: (context, _) => SingleChildScrollView(
+      child: PageBody(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHead(
+              title: 'Roles',
+              sub: 'A role is a set of permissions. Open one to change what it allows and who it is assigned to.',
+              actions: [
+                if (session.canAny('roles', 'create'))
+                  FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add, size: 18), label: const Text('New role')),
+              ],
+            ),
+            if (!_canRoles)
+              const EmptyState(icon: Icons.key_off_outlined, title: 'You cannot see roles')
+            else
+              FetchedView<List<Json>>(
+                fetched: _roles,
+                rows: 6,
+                builder: (c, roles) => _RoleList(roles: roles, selected: args.p('id'), onOpen: _openRole, onChanged: () => _roles.load(quiet: true)),
               ),
-              FilterTabs<String>(
-                value: tab,
-                options: [
-                  if (_canRoles) ...[('roles', 'Roles', _roles.data?.length), ('matrix', 'Permission matrix', null)],
-                  if (_canHolders) ('holders', 'Who holds what', null),
-                ],
-                onChanged: (v) => context.go(withQuery(_path, {...args.query, 'tab': v == 'roles' ? null : v})),
-              ),
-              const SizedBox(height: 12),
-              switch (tab) {
-                'matrix' => FetchedView<List<Json>>(
-                  fetched: _roles,
-                  rows: 8,
-                  height: 36,
-                  builder: (c, roles) => Matrix(roles: roles),
-                ),
-                'holders' => Holders(roles: _roles.data ?? const [], version: _relVersion),
-                _ => FetchedView<List<Json>>(
-                  fetched: _roles,
-                  rows: 6,
-                  builder: (c, roles) => _RoleList(roles: roles, selected: args.p('id'), onOpen: _openRole, onChanged: () => _roles.load(quiet: true)),
-                ),
-              },
-            ],
-          ),
+          ],
         ),
-      );
-    },
+      ),
+    ),
   );
 }
 
@@ -299,154 +268,6 @@ class _RoleList extends StatelessWidget {
   }
 }
 
-// ---------- matrix ----------
-
-/// Resource rows x role columns: a full dot when the role holds every action, a ring for some.
-class Matrix extends StatefulWidget {
-  const Matrix({super.key, required this.roles});
-  final List<Json> roles;
-  @override
-  State<Matrix> createState() => _MatrixState();
-}
-
-class _MatrixState extends State<Matrix> {
-  late Future<(List<Json>, Json)> _f = _load();
-
-  Future<(List<Json>, Json)> _load() async {
-    final r = await Future.wait([Future.wait(widget.roles.map((r) => api.role(r.str('id')))), catalogue()]);
-    return (r[0] as List<Json>, r[1] as Json);
-  }
-
-  @override
-  void didUpdateWidget(covariant Matrix old) {
-    super.didUpdateWidget(old);
-    if (old.roles.map((r) => r['id']).join() != widget.roles.map((r) => r['id']).join()) _f = _load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!session.canAny('roles', 'view')) return const EmptyState(icon: Icons.key_outlined, title: 'You can list roles but not open them');
-    return FutureBuilder<(List<Json>, Json)>(
-      future: _f,
-      builder: (c, s) {
-        if (s.hasError) return ErrorState(error: s.error, retry: () => setState(() => _f = _load()));
-        if (!s.hasData) return const Skeleton(rows: 8, height: 36);
-        final (details, cat) = s.data!;
-        return _table(details, cat.list('resources'));
-      },
-    );
-  }
-
-  Widget _table(List<Json> details, List<Json> resources) {
-    Widget head(String text, {bool off = false}) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: Ex.text(size: 12.5, weight: FontWeight.w700, color: off ? Ex.faint : Ex.ink),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          children: [
-            const _Dot(full: true),
-            Text('every action ·', style: Ex.mutedSmall),
-            const _Dot(full: false),
-            Text('some actions · blank none. Hover or long-press a cell for the actions.', style: Ex.mutedSmall),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Scrollbar(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Table(
-              defaultColumnWidth: const IntrinsicColumnWidth(),
-              columnWidths: const {0: IntrinsicColumnWidth()},
-              border: const TableBorder(horizontalInside: BorderSide(color: Ex.line2)),
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              children: [
-                TableRow(
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Ex.line)),
-                  ),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Text('Resource', style: Ex.text(size: 12.5, weight: FontWeight.w700)),
-                    ),
-                    for (final d in details)
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 84, maxWidth: 130),
-                        child: head(d.str('name'), off: !d.b('enabled')),
-                      ),
-                  ],
-                ),
-                for (final res in resources)
-                  TableRow(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(0, 10, 16, 10),
-                        child: Text(res.str('name'), style: Ex.text(size: 14, weight: FontWeight.w600)),
-                      ),
-                      for (final d in details) _cell(d, res),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _cell(Json d, Json res) {
-    final actions = res.list('actions');
-    final held = d.list('permissions').where((p) => p.i('resource') == res.i('id')).toList();
-    final names = held.map((p) => actionName(actions, p.i('action'))).join(', ');
-    final kind = held.isEmpty ? null : held.length == actions.length;
-    return Tooltip(
-      message: kind == null ? '${d.str('name')} · ${res.str('name')}: none' : '${d.str('name')} · ${res.str('name')}: $names',
-      child: SizedBox(
-        height: 40,
-        child: Center(
-          child: kind == null
-              ? const SizedBox.shrink()
-              : Semantics(
-                  label: kind ? 'every action' : 'some actions: $names',
-                  child: _Dot(full: kind),
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-/// An action's name by its id (ids are positions in the catalogue).
-String actionName(List<Json> actions, int id) =>
-    actions.where((a) => a.i('id') == id).map((a) => a.str('name')).firstOrNull ?? (id >= 0 && id < actions.length ? actions[id].str('name') : '$id');
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.full});
-  final bool full;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 12,
-    height: 12,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: full ? Ex.teal : Ex.tealSoft,
-      border: Border.all(color: Ex.teal, width: 2),
-    ),
-  );
-}
-
-// ---------- one role ----------
-
 class RoleDetail extends StatefulWidget {
   const RoleDetail({super.key, required this.id, required this.roles, required this.onChanged, required this.onOpen, required this.onClose});
   final String id;
@@ -460,11 +281,12 @@ class RoleDetail extends StatefulWidget {
 
 class _RoleDetailState extends State<RoleDetail> {
   final _open = <int>{};
+  String _tab = 'permissions';
   late final _role = Fetched(() async {
     final r = await Future.wait([api.role(widget.id), catalogue()]);
     return (role: r[0], catalogue: r[1]);
   });
-  late final _holders = Fetched(() => api.relations(role: widget.id), start: session.canAny('relations', 'list holders'));
+  late final _holders = Fetched(() => api.roleAssignments(widget.id), start: session.canAny('relations', 'list holders'));
   bool _busy = false;
 
   @override
@@ -585,36 +407,148 @@ class _RoleDetailState extends State<RoleDetail> {
             if (session.can('roles', 'delete')) DangerButton(icon: Icons.delete_outline, label: 'Delete role', onPressed: () => _remove(r)),
           ],
         ),
-        if (_holders.data != null)
-          DetailBlock(
-            title: 'Held by',
-            count: _holders.data!.length,
-            empty: r.i('source') == 3 ? 'Held automatically by every department head on their department.' : 'Nobody holds this role.',
-            children: [
-              for (final h in _holders.data!)
-                LineTile(
-                  dense: true,
-                  leading: RowIcon(h.i('kind') == 1 ? Icons.apartment_outlined : Icons.person_outline, tone: Tone.off, size: 32),
-                  title: Text(h.s('holder_name') ?? h.str('holder'), style: Ex.text(size: 14.5)),
-                  subtitle: Text('${relationPlace(h)}${h.i('expires') > 0 ? ' · until ${date(h.n('expires'))}' : ''}'),
-                  trailing: session.canAny('relations', 'revoke role') ? Tip(icon: Icons.close, label: 'Revoke', size: 18, onPressed: () => _revoke(h)) : null,
-                ),
-            ],
-          ),
-        SectionTitle(
-          'Permissions  ${n(r.list('permissions').length)}',
-          trailing: editable ? Tip(icon: Icons.add, label: 'Add a resource', onPressed: _busy ? null : () => _addResource(r, cat)) : null,
+        FilterTabs<String>(
+          value: _tab,
+          options: [
+            ('permissions', 'Permissions', r.list('permissions').length),
+            if (_canHolders)
+              ('assignments', 'Assignments', _holders.data == null ? null : _holders.data!.list('holders').length + _holders.data!.list('rules').length),
+          ],
+          onChanged: (v) => setState(() => _tab = v),
         ),
-        if (editable)
-          const Hint(
-            'Tap a resource to see all its actions. Tap an action to add it, change its guard or remove it. + adds a resource, actions or a guard. You can only give what you hold yourself.',
-          ),
-        if (r.list('resources').isEmpty)
-          EmptyState(icon: Icons.key_off_outlined, title: 'No permissions yet', body: editable ? 'Add a resource with the + button.' : null)
-        else
-          for (final res in r.list('resources')) _resource(r, res, cat, editable),
+        const SizedBox(height: 4),
+        if (_tab == 'assignments' && _canHolders) ..._assignments(r, cat) else ..._permissions(r, cat, editable),
       ],
     );
+  }
+
+  bool get _canHolders => session.canAny('relations', 'list holders');
+
+  /// Who holds the role and where, and the rules that give it by relation. + assigns it.
+  List<Widget> _assignments(Json r, Json cat) {
+    final d = _holders.data;
+    final canAssign = session.canAny('relations', 'assign role') && r.i('source') == 0 && r.b('enabled');
+    final canRevoke = session.canAny('relations', 'revoke role');
+    final holders = d?.list('holders') ?? const <Json>[];
+    final rules = d?.list('rules') ?? const <Json>[];
+    return [
+      SectionTitle(
+        'Assigned to',
+        trailing: canAssign ? Tip(icon: Icons.add, label: 'Assign to a person or by a rule', onPressed: () => _assign(r, cat)) : null,
+      ),
+      if (d == null)
+        const Skeleton(rows: 3)
+      else if (holders.isEmpty && rules.isEmpty)
+        EmptyState(
+          icon: Icons.person_off_outlined,
+          title: r.i('source') == 3 ? 'Held automatically' : 'Not assigned yet',
+          body: r.i('source') == 3
+              ? 'Every department head holds it on their own department.'
+              : (canAssign ? 'Use + to assign it to a person, a department, or by a rule.' : null),
+        )
+      else ...[
+        for (final rule in rules)
+          LineTile(
+            dense: true,
+            leading: RowIcon(guardIcon, tone: Tone.info, size: 32),
+            title: Text(_who(rule.obj('relation')?.str('name') ?? ''), style: Ex.text(size: 14.5)),
+            subtitle: Text(
+              '${_appliesText(cat, rule.list('applies'))} · ${relationPlace(rule)}${rule.i('expires') > 0 ? ' · until ${date(rule.n('expires'))}' : ''}',
+            ),
+            trailing: canRevoke ? Tip(icon: Icons.close, label: 'Remove rule', size: 18, onPressed: () => _removeRule(r, rule)) : null,
+          ),
+        for (final h in holders)
+          LineTile(
+            dense: true,
+            leading: h.i('kind') == 1
+                ? const RowIcon(Icons.apartment_outlined, tone: Tone.off, size: 32)
+                : PersonAvatar(name: h.s('holder_name') ?? '?', id: h.s('holder'), photo: h.n('holder_photo'), size: 32),
+            title: Text(h.s('holder_name') ?? h.str('holder'), style: Ex.text(size: 14.5)),
+            subtitle: Text(
+              '${h.i('kind') == 1 ? 'Everyone in the department · ' : ''}${relationPlace(h)}${h.i('expires') > 0 ? ' · until ${date(h.n('expires'))}' : ''}',
+            ),
+            trailing: canRevoke ? Tip(icon: Icons.close, label: 'Revoke', size: 18, onPressed: () => _revoke(h)) : null,
+          ),
+      ],
+    ];
+  }
+
+  /// "Lessons: view, publish · Questions: view"
+  String _appliesText(Json cat, List<Json> applies) {
+    final by = <int, List<String>>{};
+    for (final a in applies) {
+      by.putIfAbsent(a.i('resource'), () => []).add(_actionName(cat, a.i('resource'), a.i('action')));
+    }
+    return by.entries.map((e) => '${_cap(_catRes(cat, e.key).str('name'))}: ${e.value.join(', ')}').join(' · ');
+  }
+
+  Future<void> _assign(Json r, Json cat) async {
+    final how = await pickOne<String>(
+      context,
+      title: 'Assign ${r.str('name')}',
+      options: const [
+        ('person', 'To a person or department', 'A staff member, or everyone in a department, on a place you pick'),
+        ('rule', 'By a rule', 'Anyone with a relationship to an item can act on that item, e.g. tickets assigned to them'),
+      ],
+    );
+    if (how == null || !mounted) return;
+    if (how == 'person') {
+      final ok = await showGrant(context, roles: widget.roles(), role: r.str('id'));
+      if (!ok || !mounted) return;
+    } else {
+      // Only relations that fit at least one of the role's actions make a useful rule.
+      final fit = {
+        for (final res in r.list('resources'))
+          for (final a in res.list('actions')) ..._ids(a['guards']),
+      };
+      final options = [
+        for (final g in cat.list('guards'))
+          if (fit.contains(g.i('id'))) (g.i('id'), _who(g.str('name')), g.s('description')),
+      ];
+      if (options.isEmpty) {
+        toast('None of this role\'s permissions can be limited by a relationship. Add one that can first.', bad: true);
+        return;
+      }
+      final g = await pickOne<int>(context, title: 'Who gets ${r.str('name')}?', options: options);
+      if (g == null || !mounted) return;
+      try {
+        await api.addRoleRule(r.str('id'), g);
+        toast('Rule added');
+      } catch (e) {
+        toastError(e);
+        return;
+      }
+    }
+    _holders.load(quiet: true);
+    session.refreshMe();
+  }
+
+  Future<void> _removeRule(Json r, Json rule) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Remove this rule?',
+      body: 'Anyone who held ${r.str('name')} only through it loses it at once.',
+      action: 'Remove rule',
+      run: () => api.removeRoleRule(r.str('id'), rule.str('id')),
+    );
+    if (!ok) return;
+    toast('Rule removed');
+    _holders.load(quiet: true);
+    session.refreshMe();
+  }
+
+  List<Widget> _permissions(Json r, Json cat, bool editable) {
+    return [
+      SectionTitle(
+        'Resources  ${n(r.list('resources').length)}',
+        trailing: editable ? Tip(icon: Icons.add, label: 'Add a resource', onPressed: _busy ? null : () => _addResource(r, cat)) : null,
+      ),
+      if (editable) const Hint('Tap a resource to see its actions. You can only give what you hold yourself.'),
+      if (r.list('resources').isEmpty)
+        EmptyState(icon: Icons.key_off_outlined, title: 'No permissions yet', body: editable ? 'Add a resource with the + button.' : null)
+      else
+        for (final res in r.list('resources')) _resource(r, res, cat, editable),
+    ];
   }
 
   Json _catRes(Json cat, int id) => cat.list('resources').firstWhere((x) => x.i('id') == id, orElse: () => <String, dynamic>{});
@@ -889,184 +823,22 @@ class _RoleDetailState extends State<RoleDetail> {
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-// ---------- who holds what ----------
-
-class Holders extends StatefulWidget {
-  const Holders({super.key, required this.roles, required this.version});
-  final List<Json> roles;
-  final int version;
-  @override
-  State<Holders> createState() => _HoldersState();
-}
-
-class _HoldersState extends State<Holders> {
-  String _role = '';
-  int _scope = -1; // -1: anywhere
-  late Fetched<List<Json>> _list = _fetch();
-
-  Fetched<List<Json>> _fetch() => Fetched(() => api.relations(role: _role.isEmpty ? null : _role, scope: _scope < 0 ? null : _scope));
-
-  void _refetch() {
-    final old = _list;
-    _list = _fetch();
-    old.dispose();
-  }
-
-  @override
-  void didUpdateWidget(covariant Holders old) {
-    super.didUpdateWidget(old);
-    if (old.version != widget.version) _list.load(quiet: true);
-  }
-
-  @override
-  void dispose() {
-    _list.dispose();
-    super.dispose();
-  }
-
-  Future<void> _revoke(Json h) async {
-    final ok = await confirmAction(
-      context,
-      title: 'Take ${h.str('role_name')} from ${h.s('holder_name') ?? 'this holder'}?',
-      body: 'They lose what this role allows there at once.',
-      action: 'Revoke role',
-      run: () => api.revoke(role: h.str('role'), scope: h.i('scope'), object: h.str('object'), kind: h.i('kind'), holder: h.str('holder')),
-    );
-    if (!ok) return;
-    toast('Role revoked');
-    _list.load(quiet: true);
-    session.refreshMe();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final wide = isWide(context);
-    final filters = [
-      if (widget.roles.isNotEmpty)
-        SelectBox<String>(
-          label: 'Role',
-          value: _role,
-          options: [('', 'Every role'), for (final r in widget.roles) (r.str('id'), r.str('name'))],
-          onChanged: (v) => setState(() {
-            _role = v;
-            _refetch();
-          }),
-        ),
-      SelectBox<int>(
-        label: 'Where',
-        value: _scope,
-        options: [
-          (-1, 'Anywhere'),
-          for (final s in [5, 3, 0, 1, 2, 6, 7]) (s, scopeName[s]!),
-        ],
-        onChanged: (v) => setState(() {
-          _scope = v;
-          _refetch();
-        }),
-      ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (wide)
-          Row(
-            children: [
-              for (final f in filters)
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: SizedBox(width: 260, child: f),
-                ),
-            ],
-          )
-        else
-          for (final f in filters) Padding(padding: const EdgeInsets.only(bottom: 10), child: f),
-        const SizedBox(height: 8),
-        FetchedView<List<Json>>(
-          fetched: _list,
-          rows: 6,
-          builder: (c, list) {
-            if (list.isEmpty) return const EmptyState(icon: Icons.shield_outlined, title: 'Nobody holds a role here');
-            final canRevoke = session.canAny('relations', 'revoke role');
-            return wide ? _table(list, canRevoke) : _tiles(list, canRevoke);
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _tiles(List<Json> list, bool canRevoke) => Column(
-    children: [
-      for (final h in list)
-        LineTile(
-          leading: RowIcon(h.i('kind') == 1 ? Icons.apartment_outlined : Icons.person_outline, tone: Tone.off),
-          title: Text(h.s('holder_name') ?? h.str('holder')),
-          subtitle: Text('${h.str('role_name')} · ${relationPlace(h)}${h.i('expires') > 0 ? ' · until ${date(h.n('expires'))}' : ''}'),
-          trailing: canRevoke ? Tip(icon: Icons.close, label: 'Revoke', size: 18, onPressed: () => _revoke(h)) : null,
-        ),
-    ],
-  );
-
-  Widget _table(List<Json> list, bool canRevoke) {
-    Widget row(List<Widget> cells, {bool header = false}) => Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: header ? Ex.line : Ex.line2)),
-      ),
-      padding: EdgeInsets.symmetric(horizontal: 4, vertical: header ? 10 : 8),
-      child: Row(
-        children: [
-          Expanded(flex: 3, child: cells[0]),
-          Expanded(flex: 2, child: cells[1]),
-          Expanded(flex: 3, child: cells[2]),
-          Expanded(flex: 1, child: cells[3]),
-          SizedBox(
-            width: 48,
-            child: Align(alignment: Alignment.centerRight, child: cells[4]),
-          ),
-        ],
-      ),
-    );
-    Text th(String s) => Text(
-      s,
-      style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.muted),
-    );
-    return Column(
-      children: [
-        row([th('Holder'), th('Role'), th('Where'), th('Since'), const SizedBox.shrink()], header: true),
-        for (final h in list)
-          row([
-            Row(
-              children: [
-                Icon(h.i('kind') == 1 ? Icons.apartment_outlined : Icons.person_outline, size: 16, color: Ex.muted),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    h.s('holder_name') ?? h.str('holder'),
-                    style: Ex.text(size: 14, weight: FontWeight.w600),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            Text(h.str('role_name'), style: Ex.text(size: 14)),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: relationPlace(h), style: Ex.text(size: 14)),
-                  if (h.i('expires') > 0) TextSpan(text: ' · until ${date(h.n('expires'))}', style: Ex.mutedSmall),
-                ],
-              ),
-            ),
-            Text(date(h.n('created')), style: Ex.mutedSmall),
-            canRevoke ? Tip(icon: Icons.close, label: 'Revoke', size: 18, onPressed: () => _revoke(h)) : const SizedBox.shrink(),
-          ]),
-      ],
-    );
-  }
-}
-
 List<int> _ids(Object? v) => v is List
     ? [
         for (final x in v)
           if (x is num) x.toInt() else if (x is Map && x['id'] is num) (x['id'] as num).toInt(),
       ]
     : <int>[];
+
+String actionName(List<Json> actions, int id) =>
+    actions.where((a) => a.i('id') == id).map((a) => a.str('name')).firstOrNull ?? (id >= 0 && id < actions.length ? actions[id].str('name') : '$id');
+
+/// A rule's relation in plain words: who gets the role, on which items.
+String _who(String relation) => switch (relation) {
+  'assigned' => 'Anyone assigned to the item',
+  'author' => 'The author of the item',
+  'owner' => 'The owner of the item',
+  'panel' => 'Anyone on the item\'s panel',
+  'starter' => 'Whoever started the item',
+  _ => 'Anyone who is the $relation of the item',
+};

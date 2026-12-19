@@ -9,6 +9,8 @@ import 'package:go_router/go_router.dart';
 
 import 'api.dart';
 import 'nav.dart';
+import 'pages/account.dart';
+import 'permissions.dart';
 import 'session.dart';
 
 class _Item {
@@ -28,7 +30,7 @@ List<_Item> _actions() {
     if (c('employments', 'hire')) const _Item('Actions', 'Hire staff', Icons.person_add_alt, '/staff?new=1'),
     if (c('departments', 'create')) const _Item('Actions', 'Add a department', Icons.apartment_outlined, '/departments?new=1'),
     if (c('roles', 'create')) const _Item('Actions', 'New role', Icons.key_outlined, '/roles?new=1'),
-    if (c('relations', 'assign role')) const _Item('Actions', 'Grant a role', Icons.shield_outlined, '/roles?tab=holders&grant=1'),
+    if (c('relations', 'assign role')) const _Item('Actions', 'Grant a role', Icons.shield_outlined, '/roles?grant=1'),
     if (c('curriculums', 'create')) const _Item('Actions', 'Add a curriculum', Icons.menu_book_outlined, '/curriculum?new=1'),
     if (c('countries', 'add')) const _Item('Actions', 'Add a country', Icons.public, '/countries?new=1'),
     if (c('tickets', 'list')) const _Item('Actions', 'My tickets', Icons.inbox_outlined, '/tickets?mine=1'),
@@ -43,7 +45,9 @@ List<_Item> _actions() {
     if (c('plans', 'create')) const _Item('Actions', 'New plan', Icons.layers_outlined, '/billing/plans?new=1'),
     if (c('openings', 'create')) const _Item('Actions', 'New opening', Icons.person_search_outlined, '/hiring?new=1'),
     if (c('jobs', 'view')) const _Item('Actions', 'Failed AI runs', Icons.auto_awesome_outlined, '/ai?status=failed'),
-    const _Item('Account', 'Profile', Icons.person_outline, '/account'),
+    const _Item('Account', 'Profile', Icons.person_outline, '#profile'),
+    const _Item('Account', 'My sessions', Icons.devices_outlined, '#sessions'),
+    const _Item('Account', 'Permissions', Icons.verified_user_outlined, '#permissions'),
   ];
 }
 
@@ -52,6 +56,19 @@ Future<void> openPalette(BuildContext context) {
   final body = _Palette(
     onGo: (p) {
       Navigator.of(context, rootNavigator: true).pop();
+      // Account items open sheets, not pages.
+      if (p == '#profile') {
+        openProfile(context);
+        return;
+      }
+      if (p == '#sessions') {
+        openSessions(context);
+        return;
+      }
+      if (p == '#permissions') {
+        openPermissions(context);
+        return;
+      }
       GoRouter.of(context).go(p);
     },
   );

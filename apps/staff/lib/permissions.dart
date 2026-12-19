@@ -1,6 +1,6 @@
 // "Your permissions": every resource in the System catalogue as a row; tapping one expands it to show
 // all its actions. Actions the caller holds are shown clearly (with where, when not platform-wide);
-// the rest are greyed. A dialog on desktop, a bottom sheet on phones.
+// the rest are greyed. A side sheet on desktop, a bottom sheet on phones.
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,26 +10,7 @@ import 'labels.dart';
 import 'names.dart';
 import 'session.dart';
 
-Future<void> openPermissions(BuildContext context) {
-  if (isWide(context)) {
-    return showDialog(
-      context: context,
-      useRootNavigator: true,
-      builder: (c) => Dialog(
-        insetPadding: const EdgeInsets.all(24),
-        clipBehavior: Clip.antiAlias,
-        child: const SizedBox(width: 620, height: 640, child: _Permissions()),
-      ),
-    );
-  }
-  return showModalBottomSheet(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (c) => SizedBox(height: MediaQuery.sizeOf(c).height * 0.88, child: const _Permissions()),
-  );
-}
+Future<void> openPermissions(BuildContext context) => openModalSheet(context, title: 'Your permissions', builder: (c) => const _Permissions());
 
 Json? _catalogue;
 
@@ -49,15 +30,6 @@ class _PermissionsState extends State<_Permissions> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(22, wide ? 18 : 0, 10, 4),
-          child: Row(
-            children: [
-              Expanded(child: Text('Your permissions', style: Ex.heading(size: 19))),
-              IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
-            ],
-          ),
-        ),
         Expanded(
           child: Loads<(Json, List<Json>)>(
             load: () async {
@@ -147,7 +119,7 @@ class _Roles extends StatelessWidget {
             style: Ex.text(size: 13, weight: FontWeight.w700, color: Ex.muted),
           ),
           const SizedBox(height: 6),
-          if (mine.isEmpty) Text('None yet. An Admin can grant you one under Roles and access.', style: Ex.mutedSmall),
+          if (mine.isEmpty) Text('None yet. An Admin can grant you one under Roles.', style: Ex.mutedSmall),
           Wrap(
             spacing: 8,
             runSpacing: 8,

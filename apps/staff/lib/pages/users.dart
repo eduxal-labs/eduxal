@@ -1,4 +1,4 @@
-// Users and support: find anyone by name, phone or email; see their schools and devices; sign them
+// Users: find anyone by name, phone or email; see their schools and devices; sign them
 // out everywhere; suspend them and resolve suspensions (?tab=suspensions).
 
 import 'package:eduxal_core/eduxal_core.dart';
@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import 'account.dart';
 import '../labels.dart';
 import '../names.dart';
 import '../route_args.dart';
@@ -42,13 +43,42 @@ class _UsersPageState extends State<UsersPage> {
   void _open(String id) => context.go(withQuery('/users/$id', a.query));
   void _set(Map<String, String?> changes) => context.go(withQuery('/users', a.query, changes));
 
+  /// Creates an invited account; signing in with that phone activates it.
+  Future<void> _invite() async {
+    Json? user;
+    final ok = await openForm(
+      context,
+      title: 'Invite someone',
+      intro: 'They get an Eduxal account that becomes active the first time they sign in with this phone number.',
+      submit: 'Invite',
+      fields: const [
+        FieldSpec('name', 'Name', required: true, max: 100),
+        FieldSpec('phone', 'Phone', type: FieldType.tel, required: true, hint: 'With the country code, e.g. +254 712 345 678'),
+        FieldSpec('email', 'Email (optional)', type: FieldType.email, max: 200),
+      ],
+      onSubmit: (v) async {
+        final phone = v.text('phone')!.replaceAll(RegExp(r'[\s()-]'), '');
+        if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phone)) throw ApiError(400, 'bad_phone', 'Enter the phone number with its country code, starting with +.');
+        user = await api.inviteUser(phone: phone, name: v.text('name')!, email: v.text('email'));
+      },
+    );
+    if (!ok || !mounted || user == null) return;
+    toast(user!.b('notified') ? 'Invited. They got a WhatsApp message.' : 'Invited. Tell them to sign in with this number.');
+    setState(() => _version++);
+    if (user!.s('id') != null) _open(user!.str('id'));
+  }
+
   @override
   Widget build(BuildContext context) {
     _panel.sync(session.canAny('users', 'view') ? a.p('id') : null);
     final head = [
-      const PageHead(
-        title: 'Users and support',
+      PageHead(
+        title: 'Users',
         sub: 'Everyone with an Eduxal account. Support sees contact details only; learner records stay inside each school.',
+        actions: [
+          if (session.can('users', 'invite'))
+            FilledButton.icon(onPressed: _invite, icon: const Icon(Icons.person_add_alt_1_outlined, size: 18), label: const Text('Invite')),
+        ],
       ),
       if (session.canAny('users', 'search') && session.canAny('suspensions', 'list'))
         Padding(
@@ -513,7 +543,7 @@ class _UserDetailState extends State<UserDetail> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text('This is you. Change your own details under ', style: Ex.mutedSmall),
-                LinkText('Profile', style: Ex.text(size: 13), onTap: () => widget.leave('/account')),
+                LinkText('Profile', style: Ex.text(size: 13), onTap: () => openProfile(context)),
                 Text('.', style: Ex.mutedSmall),
               ],
             )

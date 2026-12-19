@@ -432,7 +432,7 @@ class _AccessBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionTitle('Your access', top: 0),
-        if (roles.isEmpty) Text('You hold no roles yet. An Admin can grant you one under Roles and access.', style: Ex.text(color: Ex.muted)),
+        if (roles.isEmpty) Text('You hold no roles yet. An Admin can grant you one under Roles.', style: Ex.text(color: Ex.muted)),
         for (final r in roles)
           LineTile(
             dense: true,

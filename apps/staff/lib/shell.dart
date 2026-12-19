@@ -12,6 +12,7 @@ import 'labels.dart';
 import 'names.dart';
 import 'nav.dart';
 import 'palette.dart';
+import 'pages/account.dart';
 import 'permissions.dart';
 import 'session.dart';
 
@@ -227,8 +228,8 @@ class _ShellState extends State<Shell> {
               subtitle: Text(account?.obj('staff')?.str('title') ?? 'Staff'),
             ),
             for (final (icon, text, run) in <(IconData, String, VoidCallback)>[
-              (Icons.person_outline, 'Profile', () => context.go('/account')),
-              (Icons.devices_outlined, 'My sessions', () => context.go('/account?sessions=1')),
+              (Icons.person_outline, 'Profile', () => openProfile(context)),
+              (Icons.devices_outlined, 'My sessions', () => openSessions(context)),
               (Icons.verified_user_outlined, 'Permissions', () => openPermissions(context)),
             ])
               ListTile(
@@ -398,12 +399,8 @@ class _AccountButton extends StatelessWidget {
             ],
           ),
         ),
-        MenuItemButton(leadingIcon: const Icon(Icons.person_outline, size: 18), onPressed: () => context.go('/account'), child: const Text('Profile')),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.devices_outlined, size: 18),
-          onPressed: () => context.go('/account?sessions=1'),
-          child: const Text('My sessions'),
-        ),
+        MenuItemButton(leadingIcon: const Icon(Icons.person_outline, size: 18), onPressed: () => openProfile(context), child: const Text('Profile')),
+        MenuItemButton(leadingIcon: const Icon(Icons.devices_outlined, size: 18), onPressed: () => openSessions(context), child: const Text('My sessions')),
         MenuItemButton(
           leadingIcon: const Icon(Icons.verified_user_outlined, size: 18),
           onPressed: () => openPermissions(context),

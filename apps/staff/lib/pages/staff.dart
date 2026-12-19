@@ -334,7 +334,7 @@ class _StaffDetailState extends State<StaffDetail> {
               if (session.canAny('staff', 'edit title')) Tip(icon: Icons.edit_outlined, label: 'Edit job title', onPressed: () => _editTitle(s)),
               if (session.canAny('relations', 'assign role'))
                 OutlinedButton.icon(
-                  onPressed: () => _goTo('/roles?tab=holders&grant=1&holder=${s.str('id')}'),
+                  onPressed: () => _goTo('/roles?grant=1&holder=${s.str('id')}'),
                   icon: const Icon(Icons.key_outlined, size: 18),
                   label: const Text('Grant a role'),
                 ),
