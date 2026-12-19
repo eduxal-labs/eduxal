@@ -1187,8 +1187,8 @@ message PaymentsReverse {
 // ---- requests (50) ----
 enum RequestsAction {
   REQUESTS_VIEW = 0; // View (read)
-  REQUESTS_PUSH = 1; // Send STK push (later)
-  REQUESTS_CANCEL = 2; // Cancel (later)
+  REQUESTS_PUSH = 1; // Send STK push
+  REQUESTS_CANCEL = 2; // Cancel
 }
 message RequestsPush {
   bytes id = 1; // 12-byte id
@@ -1360,4 +1360,5 @@ enum AuditAction {
 // ---- channels (58) ----
 enum ChannelsAction {
   CHANNELS_VIEW = 0; // View (read)
+  CHANNELS_MANAGE = 1; // Manage (local)
 }

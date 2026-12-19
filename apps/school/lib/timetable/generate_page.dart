@@ -2,7 +2,7 @@
 // the lessons of the published timetable), the solver (solver.dart) runs off the UI isolate, then a
 // review page shows how many lessons found a place, the ones that did not and why, each teacher's
 // week, and the week grid by class or by teacher. "Try again" runs it with a new seed; "Save as
-// draft" sends it to the school as a draft (saveGenerated) and opens it like any other draft.
+// draft" sends it to the school in one timetables.generate action (saveGenerated) and opens it like any other draft.
 
 import 'dart:math';
 
@@ -133,28 +133,37 @@ TtInput _withSeed(TtInput i, int seed) => TtInput(streams: i.streams, allocation
 /// Sends the generated week to the school as a new draft and writes it on this device now.
 /// Returns the new timetable's id (hex).
 String saveGenerated(SchoolCtx s, {required String term, required String name, required TtResult result}) {
-  // TODO: switch to timetables.generate (one action) when the contract has it
+  // One action: the school creates the draft with all its slots, or rejects the whole thing naming
+  // the first clash (and the device rolls the local rows back).
   final id = newId();
   final now = DateTime.now().millisecondsSinceEpoch;
-  s.db.tx(() {
-    s.sync.act(
-      'timetables',
-      'create',
-      TimetablesCreate(id: id, term: bytesOf(term), name: name),
-      what: 'Start the timetable draft $name',
-      local: (l) => l.put('timetables', {'id': id, 'term': bytesOf(term), 'name': name, 'status': 0, 'staff': s.meBytes, 'created': now, 'updated': now}),
-    );
-    for (final p in result.placements) {
-      final sid = newId();
-      s.sync.act(
-        'slots',
-        'add',
-        SlotsAdd(id: sid, timetable: id, day: Int64(p.day), period: bytesOf(p.period), span: Int64(p.span), week: Int64.ZERO, allocation: bytesOf(p.allocation)),
-        what: 'Place a lesson in the draft $name',
-        local: (l) => l.put('slots', {'id': sid, 'timetable': id, 'day': p.day, 'period': bytesOf(p.period), 'span': p.span, 'week': 0, 'allocation': bytesOf(p.allocation)}),
-      );
-    }
-  });
+  final items = [
+    for (final p in result.placements)
+      (
+        id: newId(),
+        p: p,
+      ),
+  ];
+  s.sync.act(
+    'timetables',
+    'generate',
+    TimetablesGenerate(
+      id: id,
+      term: bytesOf(term),
+      name: name,
+      slots: [
+        for (final i in items)
+          TimetablesGenerate_SlotsItem(id: i.id, day: Int64(i.p.day), period: bytesOf(i.p.period), span: Int64(i.p.span), week: Int64.ZERO, allocation: bytesOf(i.p.allocation)),
+      ],
+    ),
+    what: 'Save the timetable draft $name (${items.length} lessons)',
+    local: (l) {
+      l.put('timetables', {'id': id, 'term': bytesOf(term), 'name': name, 'status': 0, 'staff': s.meBytes, 'created': now, 'updated': now});
+      for (final i in items) {
+        l.put('slots', {'id': i.id, 'timetable': id, 'day': i.p.day, 'period': bytesOf(i.p.period), 'span': i.p.span, 'week': 0, 'allocation': bytesOf(i.p.allocation)});
+      }
+    },
+  );
   return hexOf(id);
 }
 

@@ -1693,13 +1693,16 @@ class AuditAction extends $pb.ProtobufEnum {
 class ChannelsAction extends $pb.ProtobufEnum {
   static const ChannelsAction CHANNELS_VIEW =
       ChannelsAction._(0, _omitEnumNames ? '' : 'CHANNELS_VIEW');
+  static const ChannelsAction CHANNELS_MANAGE =
+      ChannelsAction._(1, _omitEnumNames ? '' : 'CHANNELS_MANAGE');
 
   static const $core.List<ChannelsAction> values = <ChannelsAction>[
     CHANNELS_VIEW,
+    CHANNELS_MANAGE,
   ];
 
   static final $core.List<ChannelsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 0);
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
   static ChannelsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

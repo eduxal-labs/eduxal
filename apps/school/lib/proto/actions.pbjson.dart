@@ -1026,12 +1026,14 @@ const ChannelsAction$json = {
   '1': 'ChannelsAction',
   '2': [
     {'1': 'CHANNELS_VIEW', '2': 0},
+    {'1': 'CHANNELS_MANAGE', '2': 1},
   ],
 };
 
 /// Descriptor for `ChannelsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
-final $typed_data.Uint8List channelsActionDescriptor =
-    $convert.base64Decode('Cg5DaGFubmVsc0FjdGlvbhIRCg1DSEFOTkVMU19WSUVXEAA=');
+final $typed_data.Uint8List channelsActionDescriptor = $convert.base64Decode(
+    'Cg5DaGFubmVsc0FjdGlvbhIRCg1DSEFOTkVMU19WSUVXEAASEwoPQ0hBTk5FTFNfTUFOQUdFEA'
+    'E=');
 
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {

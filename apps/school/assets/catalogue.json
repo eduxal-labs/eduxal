@@ -1521,7 +1521,8 @@
      "n": 6,
      "key": "download",
      "label": "Download package",
-     "kind": "local"
+     "kind": "local",
+     "http": "GET /schools/{school}/files/transfers/{transfer}/package"
     }
    ]
   },
@@ -4694,14 +4695,14 @@
      "n": 1,
      "key": "push",
      "label": "Send STK push",
-     "kind": "later",
+     "kind": "write",
      "message": "RequestsPush"
     },
     {
      "n": 2,
      "key": "cancel",
      "label": "Cancel",
-     "kind": "later",
+     "kind": "write",
      "message": "RequestsCancel"
     }
    ]
@@ -5456,6 +5457,13 @@
      "key": "view",
      "label": "View",
      "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "manage",
+     "label": "Manage",
+     "kind": "local",
+     "http": "/schools/{school}/channels"
     }
    ]
   }

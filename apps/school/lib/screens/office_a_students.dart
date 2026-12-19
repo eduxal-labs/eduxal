@@ -18,12 +18,14 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/find_person.dart';
 import '../ui/kit.dart';
+import '../ui/photo.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'office_a_common.dart';
 import 'office_students.dart';
 
 const genders = {1: 'Girl', 0: 'Boy'};
+const studentStatus = {0: 'Active', 1: 'Transferred', 2: 'Graduated', 3: 'Left'};
 const guardianKinds = {0: 'Mother', 1: 'Father', 2: 'Guardian', 3: 'Other relative'};
 
 /// The official learner number's scheme for the school's country.
@@ -219,6 +221,48 @@ class StudentPage extends StatelessWidget {
         final canMove = a.can('placements', current == null ? 'place' : 'move', chain);
         final canLink = a.can('guardians', 'link', chain);
         final inApp = d.guardians.where((g) => g['member'] == 1).length;
+        final canPhoto = a.can('students', 'photo', chain);
+        final canEdit = a.can('students', 'edit', chain);
+        final canStatus = a.can('students', 'status', chain);
+        final status = (st['status'] as int?) ?? 0;
+        final profile = Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+          child: Row(
+            children: [
+              StudentPhoto(student: student, name: name, size: 64, stamp: st['photo'] as int?),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: Ex.text(size: 17, weight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(status == 0 ? 'Admission ${st['number']} · $klass' : '${studentStatus[status] ?? 'Not active'} · admission ${st['number']}', style: Ex.mutedSmall),
+                  ],
+                ),
+              ),
+              if (canPhoto || canEdit || canStatus)
+                PopupMenuButton<String>(
+                  tooltip: 'Change',
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (k) => switch (k) {
+                    'photo' => changeStudentPhoto(context, student: student, name: name),
+                    'nophoto' => removeStudentPhoto(context, student: student, name: name),
+                    'edit' => _edit(context, st),
+                    _ => _status(context, name, status),
+                  },
+                  itemBuilder: (c) => [
+                    if (canPhoto) PopupMenuItem(value: 'photo', child: Text(st['photo'] == null ? 'Add a photo' : 'Change photo')),
+                    if (canPhoto && st['photo'] != null) const PopupMenuItem(value: 'nophoto', child: Text('Remove photo')),
+                    if (canEdit) const PopupMenuItem(value: 'edit', child: Text('Edit details')),
+                    if (canStatus) const PopupMenuItem(value: 'status', child: Text('Change status')),
+                  ],
+                ),
+            ],
+          ),
+        );
 
         String flags(Map<String, Object?> g) => [if (g['primary'] == 1) 'main contact', if (g['fees'] == 1) 'pays fees', if (g['pickup'] == 1) 'may collect'].join(', ');
         final guardians = Group(
@@ -277,6 +321,7 @@ class StudentPage extends StatelessWidget {
           onAction: () => _move(context, name, current == null ? null : hexOf(current['stream'])),
           rail: wide ? narrow([details]) : const [],
           children: [
+            profile,
             Tiles([
               TileData('Class', klass, note: current == null ? null : 'Since ${date(current['joined'] as int?)}'),
               TileData('Balance', s.cash(balance), note: balance > 0 ? 'Owed to the school' : 'Nothing owed', tint: balance > 0 ? Tint.red : Tint.teal),
@@ -289,6 +334,73 @@ class StudentPage extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _edit(BuildContext context, Map<String, Object?> st) async {
+    final s = School.of(context);
+    final name0 = st['name'] as String;
+    await openForm(
+      context,
+      title: 'Edit $name0',
+      submit: 'Save',
+      fields: [
+        FieldSpec('name', 'Full name', required: true, value: name0, max: 80),
+        FieldSpec('number', 'Admission number', type: FieldType.number, required: true, value: '${st['number']}'),
+        FieldSpec('gender', 'Gender', type: FieldType.select, required: true, value: '${st['gender']}', options: [for (final e in genders.entries) ('${e.key}', e.value)]),
+        FieldSpec('born', 'Date of birth', type: FieldType.date, value: st['born']),
+      ],
+      onSubmit: (v) async {
+        final name = v.text('name')!.trim();
+        final number = int.tryParse('${v.text('number')}'.trim());
+        if (number == null) throw ApiError(400, 'number', 'The admission number must be a number.');
+        if (number != st['number'] && s.db.count('SELECT count(*) FROM students WHERE number = ?', [number]) > 0) {
+          throw ApiError(409, 'number_taken', 'Admission number $number is taken.');
+        }
+        final gender = int.parse(v.text('gender')!);
+        final born = v.ms('born');
+        s.sync.act(
+          'students',
+          'edit',
+          StudentsEdit(
+            id: bytesOf(student),
+            name: name == name0 ? null : name,
+            number: number == st['number'] ? null : Int64(number),
+            gender: gender == st['gender'] ? null : Int64(gender),
+            born: born == null || born == st['born'] ? null : Int64(born),
+            clear_6: [if (born == null && st['born'] != null) Int64(5)],
+          ),
+          what: 'Edit $name0\'s details',
+          local: (l) => l.put('students', {'id': bytesOf(student), 'name': name, 'number': number, 'gender': gender, 'born': born, 'updated': DateTime.now().millisecondsSinceEpoch}),
+        );
+        done('Details saved.', offline: !s.sync.online);
+      },
+    );
+  }
+
+  Future<void> _status(BuildContext context, String name, int now) async {
+    final s = School.of(context);
+    final to = await pickOne<int>(
+      context,
+      title: 'Status of $name',
+      options: [
+        if (now != 0) (0, 'Active', 'Back at the school'),
+        if (now != 2) (2, 'Graduated', 'Finished their last grade here'),
+        if (now != 3) (3, 'Left', 'No longer at the school'),
+      ],
+    );
+    if (to == null || !context.mounted) return;
+    if (to != 0) {
+      final ok = await confirm(context, title: 'Mark $name as ${studentStatus[to]!.toLowerCase()}?', body: 'Their records stay. They leave class lists and new invoices. To move them to another school, use a transfer instead.', yes: 'Mark ${studentStatus[to]!.toLowerCase()}');
+      if (!ok) return;
+    }
+    s.sync.act(
+      'students',
+      'status',
+      StudentsStatus(id: bytesOf(student), status: Int64(to)),
+      what: 'Mark $name as ${studentStatus[to]!.toLowerCase()}',
+      local: (l) => l.put('students', {'id': bytesOf(student), 'status': to, 'updated': DateTime.now().millisecondsSinceEpoch}),
+    );
+    done('$name is now ${studentStatus[to]!.toLowerCase()}.', offline: !s.sync.online);
   }
 
   Future<void> _move(BuildContext context, String name, String? from) async {

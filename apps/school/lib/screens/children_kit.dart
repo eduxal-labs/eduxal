@@ -10,6 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../ui/kit.dart';
+import '../data/ids.dart';
+import '../ui/scope.dart';
+import '../ui/photo.dart';
 import 'children_data.dart';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -91,11 +94,13 @@ class _Avatar extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: on ? Ex.ink : Colors.transparent, width: 2),
               ),
-              child: Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: on ? const Color(0xFFCFF3EC) : const Color(0xFFEEF0F6)),
-                child: Text(kid.first.isEmpty ? '?' : kid.first[0].toUpperCase(), style: Ex.heading(size: 20, weight: FontWeight.w800)),
-              ),
+              child: School.of(context).db.value('SELECT photo FROM students WHERE id = ?', [bytesOf(kid.id)]) != null
+                  ? StudentPhoto(student: kid.id, name: kid.name, size: 52)
+                  : Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: on ? const Color(0xFFCFF3EC) : const Color(0xFFEEF0F6)),
+                      child: Text(kid.first.isEmpty ? '?' : kid.first[0].toUpperCase(), style: Ex.heading(size: 20, weight: FontWeight.w800)),
+                    ),
             ),
             const SizedBox(height: 6),
             Text(

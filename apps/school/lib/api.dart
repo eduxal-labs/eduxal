@@ -45,6 +45,13 @@ class SchoolApi {
   Future<Json> decline(String school) => c.post('/schools/$school/memberships/decline');
   Future<Uint8List> logo(String school) => c.bytes('/logos/schools/$school');
 
+  // school files (HTTP, not the socket): photos, scans, notice files
+  Future<Uint8List> studentPhoto(String school, String student) => c.bytes('/schools/$school/files/students/$student/photo');
+  Future<void> putStudentPhoto(String school, String student, Uint8List bytes, String mime) =>
+      c.request<Object?>('PUT', '/schools/$school/files/students/$student/photo', raw: bytes, rawType: mime);
+  Future<void> deleteStudentPhoto(String school, String student) => c.request<Object?>('DELETE', '/schools/$school/files/students/$student/photo');
+  Future<void> putScan(String school, String scan, Uint8List bytes, String mime) => c.request<Object?>('PUT', '/schools/$school/files/scans/$scan', raw: bytes, rawType: mime);
+
   /// Who has this phone number, before adding them (limited: see Lookup).
   Future<Json> lookup(String school, String phone) => c.post('/schools/$school/lookup', {'phone': phone});
 }
