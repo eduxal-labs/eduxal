@@ -48,7 +48,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     _panel.show(
       args.p('id'),
       title: 'Department details',
-      body: (id) => DepartmentDetail(id: id, all: () => _list.data ?? const [], onChanged: _reload, onLeave: _panel.close),
+      body: (id) => DepartmentDetail(id: id, all: () => _list.data ?? const [], onChanged: _reload, onLeave: _panel.close, onAdd: _create),
       closeTo: () => '/departments',
     );
     if (args.q('new') == null) {
@@ -68,7 +68,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     session.refreshDepartments();
   }
 
-  Future<void> _create() async {
+  Future<void> _create([String parent = '']) async {
     String? id;
     final ok = await openForm(
       context,
@@ -81,7 +81,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
           'parent',
           'Inside',
           type: FieldType.select,
-          value: '',
+          value: parent,
           options: [('', 'Nothing (top level)'), for (final d in _list.data ?? const <Json>[]) (d.str('id'), d.str('name'))],
         ),
       ],
@@ -94,25 +94,6 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     toast('Department added');
     _reload();
     if (id != null) context.go('/departments/$id');
-  }
-
-  /// Parents first, children indented under them.
-  List<(Json, int)> _ordered(List<Json> all) {
-    final out = <(Json, int)>[];
-    final seen = <String>{};
-    void walk(String? parent, int depth) {
-      for (final d in all.where((x) => x.s('parent') == parent)) {
-        out.add((d, depth));
-        seen.add(d.str('id'));
-        if (depth < 6) walk(d.str('id'), depth + 1);
-      }
-    }
-
-    walk(null, 0);
-    for (final d in all) {
-      if (!seen.contains(d.str('id'))) out.add((d, 0));
-    }
-    return out;
   }
 
   @override
@@ -129,7 +110,8 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                 title: 'Departments',
                 sub: all == null ? 'Loading…' : '${n(all.length)} departments',
                 actions: [
-                  if (session.canAny('departments', 'create')) Tip(icon: LucideIcons.plus, label: 'Add a department', primary: true, onPressed: _create),
+                  if (session.canAny('departments', 'create'))
+                    Tip(icon: LucideIcons.plus, label: 'Add a department', primary: true, onPressed: () => _create()),
                 ],
               ),
               FetchedView<List<Json>>(fetched: _list, rows: 4, builder: (c, list) => _rows(list)),
@@ -141,39 +123,66 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
   );
 
   Widget _rows(List<Json> all) {
-    if (all.isEmpty) return const EmptyState(icon: Icons.apartment_outlined, title: 'No departments yet');
+    // Only top-level departments here; the ones inside open from their parent's sheet.
+    final tops = all.where((d) => d.s('parent') == null || !all.any((x) => x.str('id') == d.str('parent'))).toList();
+    if (tops.isEmpty) return const EmptyState(icon: Icons.apartment_outlined, title: 'No departments yet');
     String nameOf(String id) => all.where((d) => d.str('id') == id).map((d) => d.str('name')).firstOrNull ?? '—';
-    final indent = isWide(context) ? 28.0 : 16.0;
     return Column(
       children: [
-        for (final (d, depth) in _ordered(all))
-          LineTile(
+        for (final d in tops)
+          DepartmentRow(
+            d: d,
+            all: all,
             selected: args.p('id') == d.str('id'),
-            onTap: () => context.go('/departments/${d.str('id')}'),
-            leading: Padding(
-              padding: EdgeInsets.only(left: depth * indent),
-              child: const RowIcon(Icons.apartment_outlined),
-            ),
-            title: Text(d.str('name')),
-            subtitle: Text(d.s('description') ?? (d.s('parent') != null ? 'Inside ${nameOf(d.str('parent'))}' : 'Top level')),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(plural(d.i('members'), 'member'), style: Ex.mutedSmall),
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
-              ],
-            ),
+            sub: d.s('description') ?? (d.s('parent') != null ? 'Inside ${nameOf(d.str('parent'))}' : 'No description'),
           ),
       ],
     );
   }
 }
 
+int _inside(List<Json> all, String id) => all.where((x) => x.s('parent') == id).length;
+
+/// A department in a list: icon, name, a line under it, how many are inside and its member count.
+class DepartmentRow extends StatelessWidget {
+  const DepartmentRow({super.key, required this.d, required this.all, required this.sub, this.selected = false, this.counts = true});
+  final Json d;
+  final List<Json> all;
+  final String sub;
+  final bool selected;
+
+  /// Counts on the right (the page list) rather than in the line under the name (the sheet).
+  final bool counts;
+  @override
+  Widget build(BuildContext context) {
+    final inside = _inside(all, d.str('id'));
+    return LineTile(
+      selected: selected,
+      onTap: () => context.go('/departments/${d.str('id')}'),
+      leading: const RowIcon(Icons.apartment_outlined),
+      title: Text(d.str('name')),
+      subtitle: Text(sub),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (counts) ...[
+            if (inside > 0) Text('${n(inside)} inside ·', style: Ex.mutedSmall),
+            if (inside > 0) const SizedBox(width: 4),
+            Text(plural(d.i('members'), 'member'), style: Ex.mutedSmall),
+            const SizedBox(width: 4),
+          ],
+          const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+        ],
+      ),
+    );
+  }
+}
+
 /// One department: its members and heads, with edit, add, remove and head changes gated on the department chain.
 class DepartmentDetail extends StatefulWidget {
-  const DepartmentDetail({super.key, required this.id, required this.all, required this.onChanged, required this.onLeave});
+  const DepartmentDetail({super.key, required this.id, required this.all, required this.onChanged, required this.onLeave, required this.onAdd});
   final String id;
+  final void Function(String parent) onAdd;
   final List<Json> Function() all;
   final VoidCallback onChanged;
   final VoidCallback onLeave;
@@ -269,23 +278,48 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
   Widget build(BuildContext context) => FetchedView<Json>(
     fetched: _d,
     height: 44,
-    builder: (context, d) => ListenableBuilder(listenable: Listenable.merge([session, session.staffList]), builder: (context, _) => _body(d)),
+    builder: (context, d) =>
+        ListenableBuilder(listenable: Listenable.merge([session, session.staffList, session.departmentList]), builder: (context, _) => _body(d)),
   );
 
   Widget _body(Json d) {
     final chain = _chain;
     final members = d.list('members');
-    final parent = d.s('parent') == null ? null : widget.all().where((x) => x.str('id') == d.str('parent')).map((x) => x.str('name')).firstOrNull;
+    final all = widget.all();
+    final parent = d.s('parent') == null ? null : all.where((x) => x.str('id') == d.str('parent')).firstOrNull;
+    final children = all.where((x) => x.s('parent') == d.str('id')).toList();
+    final canCreate = session.canAny('departments', 'create');
     final addable = session.staffList.value.where((s) => s.i('status') < 3 && !members.any((m) => m.str('id') == s.str('id'))).toList();
     final canHead = session.can('departments', 'set head', chain);
     final canRemove = session.can('departments', 'remove member', chain);
     return PanelBody(
       children: [
-        PanelHead(
-          leading: const RowIcon(LucideIcons.building, size: 56),
-          title: d.str('name'),
-          lines: [Text(d.s('description') ?? 'No description'), if (d.s('parent') != null) Text('Inside ${parent ?? ''}')],
-        ),
+        if (parent != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => context.go('/departments/${parent.str('id')}'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.chevronLeft, size: 16, color: Ex.tealInk),
+                      const SizedBox(width: 4),
+                      Text(
+                        parent.str('name'),
+                        style: Ex.text(size: 15, weight: FontWeight.w600, color: Ex.tealInk),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        PanelHead(leading: const RowIcon(LucideIcons.building, size: 56), title: d.str('name'), lines: [Text(d.s('description') ?? 'No description')]),
         Toolbar(
           children: [
             if (session.can('departments', 'edit', chain)) Tip(icon: LucideIcons.pencil, label: 'Edit department', onPressed: () => _edit(d)),
@@ -300,11 +334,28 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
               ),
           ],
         ),
+        if (children.isNotEmpty || canCreate)
+          DrawerBlock(
+            title: 'Departments inside',
+            count: children.length,
+            empty: 'None yet.',
+            trailing: canCreate ? Tip(icon: LucideIcons.plus, label: 'Add a department inside', size: 16, onPressed: () => widget.onAdd(d.str('id'))) : null,
+            children: [
+              for (final c in children)
+                DepartmentRow(
+                  d: c,
+                  all: all,
+                  counts: false,
+                  sub: [plural(c.i('members'), 'member'), if (_inside(all, c.str('id')) > 0) '${n(_inside(all, c.str('id')))} inside'].join(' · '),
+                ),
+            ],
+          ),
         DrawerBlock(
           title: 'Members',
           count: members.length,
           empty: 'Nobody yet.',
           children: [
+            if (members.isEmpty && _canAdd(chain)) Text('Nobody yet.', style: Ex.mutedSmall),
             for (final (i, m) in members.indexed)
               LineItem(
                 last: i == members.length - 1 && !_canAdd(chain),

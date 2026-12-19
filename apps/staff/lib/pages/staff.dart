@@ -10,6 +10,7 @@ import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'blocks.dart';
+import 'hire_dialog.dart';
 import 'staff_shared.dart';
 
 class StaffPage extends StatefulWidget {
@@ -87,44 +88,10 @@ class _StaffPageState extends State<StaffPage> {
   void _filter(String key, String? value) => context.go(withQuery(_path, {...args.query, key: value}));
 
   Future<void> _hire() async {
-    final deps = session.departmentList.value;
-    String? id;
-    final ok = await openForm(
-      context,
-      title: 'Hire staff',
-      intro: 'Adds someone to Eduxal staff now. They hold no roles until you grant one.',
-      submit: 'Hire',
-      fields: [
-        const FieldSpec('phone', 'Phone', type: FieldType.tel, required: true, placeholder: '+254712345678'),
-        const FieldSpec('name', 'Name', max: 100, hint: 'Needed when they have no Eduxal account yet.'),
-        const FieldSpec('title', 'Job title', required: true, max: 100, placeholder: 'Mathematics reviewer'),
-        if (deps.isNotEmpty)
-          FieldSpec(
-            'department',
-            'Department',
-            type: FieldType.select,
-            value: _department ?? '',
-            options: [('', 'None'), for (final d in deps) (d.str('id'), d.str('name'))],
-          ),
-        const FieldSpec('license', 'Teaching licence number', max: 60),
-        const FieldSpec('issuer', 'Licence issued by', max: 60, placeholder: 'TSC-KE'),
-      ],
-      onSubmit: (v) async {
-        final r = await api.hire({
-          'phone': v.text('phone'),
-          'title': v.text('title'),
-          'name': ?v.text('name'),
-          'license': ?v.text('license'),
-          'issuer': ?v.text('issuer'),
-          'department': ?v.text('department'),
-        });
-        id = r.s('id');
-        toast('${v.text('name') ?? v.text('phone')} hired as ${v.text('title')}');
-      },
-    );
-    if (!ok || !mounted) return;
+    final id = await showHire(context, department: _department);
+    if (id == null || !mounted) return;
     _reload();
-    if (id != null) context.go(withQuery('/staff/$id', args.query));
+    context.go(withQuery('/staff/$id', args.query));
   }
 
   @override
@@ -144,7 +111,9 @@ class _StaffPageState extends State<StaffPage> {
               PageHead(
                 title: 'Staff',
                 sub: all == null ? 'Loading…' : '${n(current!)} people work at Eduxal',
-                actions: [if (session.canAny('employments', 'hire')) Tip(icon: LucideIcons.userPlus, label: 'Hire staff', primary: true, onPressed: _hire)],
+                actions: [
+                  if (session.canAny('employments', 'hire')) Tip(icon: LucideIcons.userPlus, label: 'Add a teacher or staff', primary: true, onPressed: _hire),
+                ],
               ),
               FilterTabs<String>(
                 value: _show,

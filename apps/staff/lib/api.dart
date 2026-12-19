@@ -360,3 +360,11 @@ const Object _keep = _Keep();
 class _Keep {
   const _Keep();
 }
+
+// ---------- add staff by phone (hire dialog) ----------
+
+/// Looks a phone up before adding staff: { phone (E.164), found, user, staff, remaining, resets }.
+/// Rate limited per caller (429 lookup_limit); call it on Continue only.
+extension StaffLookup on StaffApi {
+  Future<Json> lookupStaff(String phone) => c.post('/system/staff/lookup', {'phone': phone});
+}
