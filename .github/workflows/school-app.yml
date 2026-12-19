@@ -31,10 +31,28 @@ jobs:
       - run: dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      # The upload key comes from repository secrets (SCHOOL_KEYSTORE is the .jks in base64). Until they
+      # exist the APK is signed with a throwaway debug key, and the step says so.
+      - name: Release signing key
+        env:
+          KEYSTORE: ${{ secrets.SCHOOL_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.SCHOOL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SCHOOL_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SCHOOL_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "::warning::SCHOOL_KEYSTORE not set: APK signed with a debug key"; exit 0; fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "${KEY_PASSWORD:-$STORE_PASSWORD}" > android/key.properties
       - run: flutter build apk --release
-      - run: cp build/app/outputs/flutter-apk/app-release.apk eduxal-android.apk
+      - run: flutter build appbundle --release
+      - run: |
+          cp build/app/outputs/flutter-apk/app-release.apk eduxal-android.apk
+          cp build/app/outputs/bundle/release/app-release.aab eduxal-android.aab
       - uses: actions/upload-artifact@v4
         with: { name: android, path: apps/school/eduxal-android.apk, retention-days: 14 }
+      # The Play Store bundle is kept as a run artifact only (not on the public release).
+      - uses: actions/upload-artifact@v4
+        with: { name: android-bundle, path: apps/school/eduxal-android.aab, retention-days: 30 }
 
   linux:
     runs-on: ubuntu-22.04
@@ -117,6 +135,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          rm -f out/*.aab
           gh release delete app-preview --yes --cleanup-tag || true
           gh release create app-preview out/* --prerelease --target "${{ github.sha }}" \
             --title "Eduxal app preview" \
