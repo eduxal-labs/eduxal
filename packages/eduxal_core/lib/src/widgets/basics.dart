@@ -1,7 +1,8 @@
 // Small building blocks shared by every page: chips, avatars, empty and error states, headings, facts.
 
-import 'dart:typed_data';
+import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import '../icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -606,4 +607,126 @@ InputDecoration searchDecoration(String hint, {Widget? suffix}) {
     enabledBorder: pill,
     focusedBorder: pill.copyWith(borderSide: const BorderSide(color: Ex.teal, width: 2)),
   );
+}
+
+/// One + button for several "add" actions, as the web's SpeedDial. With one action the + runs it;
+/// with more, the + turns into × and small round buttons drop below it (staggered), each with its
+/// tooltip on the left. A tap outside or Escape closes it. With none it shows nothing.
+class SpeedDial extends StatefulWidget {
+  const SpeedDial({super.key, required this.actions, this.label = 'Add'});
+  final List<(IconData, String, VoidCallback)> actions;
+  final String label;
+  @override
+  State<SpeedDial> createState() => _SpeedDialState();
+}
+
+class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMixin {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_portal.isShowing) {
+      _close();
+    } else {
+      _portal.show();
+      _c.forward(from: 0);
+      setState(() {});
+    }
+  }
+
+  Future<void> _close() async {
+    await _c.reverse();
+    if (mounted && _portal.isShowing) _portal.hide();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.actions;
+    if (a.isEmpty) return const SizedBox.shrink();
+    if (a.length == 1) return Tip(icon: Icons.add, label: a.first.$2, primary: true, onPressed: a.first.$3);
+    final open = _portal.isShowing;
+    return CompositedTransformTarget(
+      link: _link,
+      child: OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (context) => Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _close),
+            ),
+            CompositedTransformFollower(
+              link: _link,
+              targetAnchor: Alignment.bottomCenter,
+              followerAnchor: Alignment.topCenter,
+              offset: const Offset(0, 8),
+              child: CallbackShortcuts(
+                bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
+                child: Focus(
+                  autofocus: true,
+                  child: AnimatedBuilder(
+                    animation: _c,
+                    builder: (context, _) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final (i, (icon, label, run)) in a.indexed)
+                          Builder(
+                            builder: (context) {
+                              // Each button follows the one above it by 40 ms.
+                              final start = (i * 0.18).clamp(0.0, 0.8);
+                              final t = Curves.easeOutBack.transform(((_c.value - start) / (1 - start)).clamp(0.0, 1.0));
+                              return Opacity(
+                                opacity: t.clamp(0.0, 1.0),
+                                child: Transform.translate(
+                                  offset: Offset(0, (1 - t) * -12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Tooltip(
+                                      message: label,
+                                      preferBelow: false,
+                                      verticalOffset: 0,
+                                      margin: const EdgeInsets.only(right: 56),
+                                      child: Material(
+                                        color: Ex.white,
+                                        shape: const CircleBorder(side: BorderSide(color: Ex.line)),
+                                        elevation: 3,
+                                        shadowColor: Ex.ink.withValues(alpha: 0.25),
+                                        child: InkWell(
+                                          customBorder: const CircleBorder(),
+                                          onTap: () {
+                                            _close();
+                                            run();
+                                          },
+                                          child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 18, color: Ex.ink)),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, child) => Transform.rotate(angle: _c.value * math.pi / 4, child: child),
+          child: Tip(icon: Icons.add, label: open ? 'Close' : widget.label, primary: true, onPressed: _toggle),
+        ),
+      ),
+    );
+  }
 }

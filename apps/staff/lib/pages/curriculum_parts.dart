@@ -360,16 +360,18 @@ const _memberLevel = {0: 'curriculums', 1: 'grades', 2: 'subjects', 6: 'topics'}
 /// web's PeopleHere. Roles follow from rules on the role ("every head of a curriculum holds Curriculum head"), so
 /// here you only say who is what. path: the node's ids from the curriculum down.
 class PeopleHere extends StatefulWidget {
-  const PeopleHere({super.key, required this.scope, required this.object, required this.path, required this.name});
+  const PeopleHere({super.key, required this.scope, required this.object, required this.path, required this.name, this.onCount});
   final int scope;
+  /// Called with the number of people once loaded (the page's Staff tab shows it).
+  final ValueChanged<int>? onCount;
   final String object;
   final List<String> path;
   final String name;
   @override
-  State<PeopleHere> createState() => _PeopleHereState();
+  State<PeopleHere> createState() => PeopleHereState();
 }
 
-class _PeopleHereState extends State<PeopleHere> {
+class PeopleHereState extends State<PeopleHere> {
   /// null while loading.
   List<Json>? _rows;
   bool _failed = false;
@@ -388,9 +390,9 @@ class _PeopleHereState extends State<PeopleHere> {
   }
 
   @override
-  void didUpdateWidget(covariant PeopleHere old) {
-    super.didUpdateWidget(old);
-    if (old.object != widget.object || old.scope != widget.scope) {
+  void didUpdateWidget(covariant PeopleHere oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.object != widget.object || oldWidget.scope != widget.scope) {
       setState(() {
         _rows = null;
         _failed = false;
@@ -403,7 +405,10 @@ class _PeopleHereState extends State<PeopleHere> {
     final object = widget.object;
     try {
       final rows = await api.nodeMembers(_level, object);
-      if (mounted && object == widget.object) setState(() => _rows = rows);
+      if (mounted && object == widget.object) {
+        setState(() => _rows = rows);
+        widget.onCount?.call(rows.length);
+      }
     } catch (_) {
       if (mounted && object == widget.object) setState(() => _failed = true);
     }
@@ -437,7 +442,8 @@ class _PeopleHereState extends State<PeopleHere> {
     _changed();
   }
 
-  Future<void> _add() async {
+  /// Opens the add-a-person flow (the page's + calls it).
+  Future<void> add() async {
     final rows = _rows ?? const <Json>[];
     final ok = await showSheet<bool>(
       context,
@@ -465,32 +471,15 @@ class _PeopleHereState extends State<PeopleHere> {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.only(top: 10),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Ex.line))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: 'People', style: Ex.text(size: 16, weight: FontWeight.w700)),
-                      if (rows != null) TextSpan(text: '  ${n(rows.length)}', style: Ex.mutedSmall),
-                    ],
-                  ),
-                ),
-              ),
-              if (canAdd) Tip(icon: LucideIcons.userPlus, label: 'Add someone or set the head', size: 16, onPressed: _add),
-            ],
-          ),
           if (rows == null)
             const Skeleton(rows: 2)
           else if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(canAdd ? 'Nobody yet. Add a head with the + button.' : 'Nobody yet.', style: Ex.mutedSmall),
+              child: Text(canAdd ? 'No staff here yet. Add a head with the + button.' : 'No staff here yet.', style: Ex.mutedSmall),
             )
           else
             for (final (i, m) in rows.indexed)

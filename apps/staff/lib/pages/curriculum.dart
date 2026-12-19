@@ -77,6 +77,12 @@ class _CurriculumPageState extends State<CurriculumPage> {
   Map<String, List<String>>? _offered;
   int _seq = 0;
 
+  /// Inside a node: which tab shows, the child items or the node's staff (as the web).
+  bool _staffTab = false;
+  int? _people;
+  String? _peopleOf;
+  final _peopleKey = GlobalKey<PeopleHereState>();
+
   List<String> get _segs => [
     for (final k in ['p1', 'p2', 'p3', 'p4', 'p5']) widget.args.p(k),
   ].whereType<String>().where((s) => s.isNotEmpty).toList();
@@ -298,7 +304,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
             Tip(icon: Icons.edit_outlined, label: 'Edit ${levelSingular[curLevel]}', onPressed: () => _edit(curLevel, cur, _loadCurrent)),
           if (cur != null && d == 5 && session.can('lessons', 'retire', _chain) && cur.i('status') != 3)
             Tip(icon: Icons.delete_outline, label: 'Retire lesson', danger: true, onPressed: () => _remove('lessons', cur, _loadCurrent)),
-          if (_canCreate) Tip(icon: Icons.add, label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
+          if (_canCreate && !(d >= 1 && d <= 4)) Tip(icon: Icons.add, label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
         ];
         return RefreshIndicator(
           onRefresh: () async => _load(),
@@ -318,8 +324,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                   PageHead(title: _title, sub: _sub.isEmpty ? null : _sub, actions: actions),
                   if (d == 0) const YourPlaces(),
                   if (d == 1 && cur != null) Offerings(codes: _offered?[cur.str('id')]),
-                  if (d >= 1 && d <= 4 && cur != null) PeopleHere(scope: levelScopes[d - 1], object: cur.str('id'), path: _segs.take(d).toList(), name: cur.str('name')),
-                  if (d == 5) _lessonDetail() else _list(),
+                  if (d >= 1 && d <= 4 && cur != null) ..._nodeTabs(d, cur) else if (d == 5) _lessonDetail() else _list(),
                 ],
               ),
             ),
@@ -327,6 +332,68 @@ class _CurriculumPageState extends State<CurriculumPage> {
         );
       },
     );
+  }
+
+  /// Inside a curriculum, grade, subject or topic: tabs "{Children} | Staff" with one + at the right
+  /// that adds a person or a child item (a speed dial when both are allowed), as the web.
+  List<Widget> _nodeTabs(int d, Json cur) {
+    final id = cur.str('id');
+    if (_peopleOf != id) {
+      _peopleOf = id;
+      _people = null;
+    }
+    final chain = _segs.take(d).toList();
+    final places = [for (final (i, x) in chain.indexed) (scope: levelScopes[i], object: x)];
+    final canPerson = session.can('members', 'add', places);
+    final child = curriculumLevels[d];
+    final childLabel = child[0].toUpperCase() + child.substring(1);
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: FilterTabs<bool>(
+              value: _staffTab,
+              options: [(false, childLabel, _rows?.length), (true, 'Staff', _people)],
+              onChanged: (v) => setState(() => _staffTab = v),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: SpeedDial(
+              actions: [
+                if (canPerson)
+                  (LucideIcons.userPlus, 'Add a person', () {
+                    setState(() => _staffTab = true);
+                    _peopleKey.currentState?.add();
+                  }),
+                if (_canCreate)
+                  (LucideIcons.book, 'Add a ${levelSingular[_childLevel]}', () {
+                    setState(() => _staffTab = false);
+                    _add();
+                  }),
+              ],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Offstage(
+        offstage: !_staffTab,
+        child: PeopleHere(
+          key: _peopleKey,
+          scope: levelScopes[d - 1],
+          object: id,
+          path: chain,
+          name: cur.str('name'),
+          onCount: (n) {
+            if (mounted && n != _people) setState(() => _people = n);
+          },
+        ),
+      ),
+      if (!_staffTab) _list(),
+    ];
   }
 
   Widget _lessonDetail() {
@@ -352,7 +419,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
             : null,
       );
     }
-    return Column(children: [const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
+    return Column(children: [if (_depth == 0 || _depth > 4) const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
   }
 
   Widget _row(String l, List<Json> rows, int i, Json r) {
