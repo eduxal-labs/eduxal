@@ -8,6 +8,8 @@ import '../api.dart';
 import '../names.dart';
 import '../session.dart';
 import 'content_doc.dart';
+import 'countries.dart' show Flag;
+import 'staff_shared.dart' show SheetForm, FormFrame;
 import 'curriculum.dart' show curriculumLevels, levelSingular;
 
 /// Breadcrumbs that scroll sideways; on phones a back arrow to the parent leads them.
@@ -132,117 +134,218 @@ class _YourPlacesState extends State<YourPlaces> {
   );
 }
 
-/// The countries a curriculum is offered in, with add and remove for those allowed.
-class Offerings extends StatefulWidget {
-  const Offerings({super.key, required this.curriculum, required this.chain, required this.onChange});
-  final Json curriculum;
-  final List<Place> chain;
-  final ValueChanged<List<String>> onChange;
+/// Where a curriculum is used, with flags. Countries are changed in the curriculum's create and edit form.
+/// codes is null while loading.
+class Offerings extends StatelessWidget {
+  const Offerings({super.key, required this.codes});
+  final List<String>? codes;
+
   @override
-  State<Offerings> createState() => _OfferingsState();
+  Widget build(BuildContext context) {
+    final codes = this.codes;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Ex.line)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('Used in', style: Ex.mutedSmall),
+          if (codes == null)
+            Text('…', style: Ex.mutedSmall)
+          else if (codes.isEmpty)
+            Text('no country yet. Edit the curriculum to add some.', style: Ex.mutedSmall)
+          else
+            for (final code in codes) CountryChip(code),
+        ],
+      ),
+    );
+  }
 }
 
-class _OfferingsState extends State<Offerings> {
-  String? _adding;
-
-  List<String> get _list => widget.curriculum.strings('countries');
-
+/// A teal chip with a small flag and the country's name.
+class CountryChip extends StatelessWidget {
+  const CountryChip(this.code, {super.key});
+  final String code;
   @override
-  void initState() {
-    super.initState();
-    // GET /system/curriculums/{id} has no countries; load them from the list once.
-    if (widget.curriculum['countries'] == null) {
-      final id = widget.curriculum.str('id');
-      api.curriculums().then((all) {
-        final c = all.where((x) => x.str('id') == id).firstOrNull?.strings('countries') ?? const <String>[];
-        if (mounted && widget.curriculum['countries'] == null) widget.onChange(c);
-      }, onError: (_) {});
-    }
-  }
-
-  Future<void> _add() async {
-    final code = _adding;
-    if (code == null) return;
-    try {
-      await api.offer(widget.curriculum.str('id'), code);
-      widget.onChange([..._list, code]);
-      setState(() => _adding = null);
-      toast('Offered in ${session.countryName(code)}');
-    } catch (e) {
-      toastError(e);
-    }
-  }
-
-  void _remove(String code) => confirmAction(
-    context,
-    title: 'Stop offering in ${session.countryName(code)}?',
-    body: 'New schools there will not see it. Schools that adopted it keep it.',
-    action: 'Stop offering',
-    run: () async {
-      await api.withdraw(widget.curriculum.str('id'), code);
-      widget.onChange(_list.where((c) => c != code).toList());
-      toast('Offering removed');
-    },
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(999)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flag(code, width: 16, height: 12, radius: 2),
+        const SizedBox(width: 6),
+        Text(
+          session.countryName(code),
+          style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.tealInk),
+        ),
+      ],
+    ),
   );
+}
+
+/// Adds or edits a curriculum: name, description and, for those who may add offerings, the countries it is used in.
+/// Countries are saved through offerings (PUT and DELETE per country), not on the node. Pops the saved name.
+class CurriculumForm extends StatefulWidget {
+  const CurriculumForm({super.key, this.row, this.before = const []});
+  final Json? row;
+
+  /// The countries it is used in now, read fresh from the list.
+  final List<String> before;
+  @override
+  State<CurriculumForm> createState() => _CurriculumFormState();
+}
+
+class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
+  late final _name = TextEditingController(text: widget.row?.str('name') ?? '');
+  late final _description = TextEditingController(text: widget.row?.str('description') ?? '');
+  late final Set<String> _picked = {...widget.before};
+  final _form = GlobalKey<FormState>();
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: session.countries,
-    builder: (context, countries, _) {
-      final list = _list;
-      final canEdit = session.can('offerings', 'edit', widget.chain);
-      final options = countries.where((c) => !list.contains(c.str('code'))).toList();
-      return Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(
-          border: Border.symmetric(horizontal: BorderSide(color: Ex.line2)),
-        ),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text('Offered in', style: Ex.mutedSmall),
-            if (list.isEmpty) Text('no country yet', style: Ex.mutedSmall),
-            for (final code in list)
-              InputChip(
-                label: Text(session.countryName(code)),
-                backgroundColor: Ex.tealSoft,
-                side: BorderSide.none,
-                labelStyle: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.tealInk),
-                onDeleted: canEdit ? () => _remove(code) : null,
-                deleteIcon: const Icon(Icons.close, size: 15, color: Ex.tealInk),
-                deleteButtonTooltipMessage: 'Stop offering',
-              ),
-            if (session.can('offerings', 'add', widget.chain))
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 220),
-                    child: DropdownButton<String>(
-                      value: options.any((c) => c.str('code') == _adding) ? _adding : null,
-                      hint: Text('Offer in…', style: Ex.text(size: 14, color: Ex.muted)),
-                      isExpanded: true,
-                      underline: const SizedBox.shrink(),
-                      items: [
-                        for (final c in options)
-                          DropdownMenuItem(
-                            value: c.str('code'),
-                            child: Text(c.str('name'), overflow: TextOverflow.ellipsis),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _adding = v),
-                    ),
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    final row = widget.row;
+    final name = _name.text.trim(), description = _description.text.trim();
+    await run(() async {
+      final body = <String, dynamic>{'name': name};
+      if (description.isNotEmpty) {
+        body['description'] = description;
+      } else if (row != null) {
+        body['description'] = null;
+      }
+      final String id;
+      if (row != null) {
+        id = row.str('id');
+        await api.updateNode('curriculums', id, body);
+      } else {
+        id = (await api.createNode('curriculums', null, body)).str('id');
+      }
+      final before = widget.before;
+      for (final code in _picked.where((c) => !before.contains(c))) {
+        await api.offer(id, code);
+      }
+      for (final code in before.where((c) => !_picked.contains(c))) {
+        await api.withdraw(id, code);
+      }
+      if (mounted) Navigator.of(context).pop((id: id, name: name));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final edit = widget.row != null;
+    final countries = session.countries.value;
+    return Form(
+      key: _form,
+      child: FormFrame(
+        title: edit ? 'Edit curriculum' : 'Add a curriculum',
+        submit: edit ? 'Update' : 'Add curriculum',
+        busy: busy,
+        error: error,
+        onSubmit: _submit,
+        children: [
+          TextFormField(
+            controller: _name,
+            autofocus: isWide(context),
+            maxLength: 80,
+            decoration: const InputDecoration(labelText: 'Name', hintText: 'CBC'),
+            validator: (v) => (v ?? '').trim().isEmpty ? 'Enter name.' : null,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _submit(),
+          ),
+          TextFormField(
+            controller: _description,
+            maxLength: 2000,
+            minLines: 3,
+            maxLines: 8,
+            keyboardType: TextInputType.multiline,
+            decoration: const InputDecoration(labelText: 'Description (optional)'),
+          ),
+          if (session.canAny('offerings', 'add') && countries.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    text: 'Used in',
+                    children: [
+                      TextSpan(
+                        text: ' (optional)',
+                        style: Ex.text(size: 14, color: Ex.muted),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  Tip(icon: Icons.add, label: 'Offer in this country', size: 18, onPressed: _adding == null ? null : _add),
-                ],
+                  style: Ex.text(size: 14, weight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in countries)
+                      _Pill(
+                        code: c.str('code'),
+                        label: c.str('name'),
+                        on: _picked.contains(c.str('code')),
+                        onTap: busy ? null : () => setState(() => _picked.contains(c.str('code')) ? _picked.remove(c.str('code')) : _picked.add(c.str('code'))),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text('Schools in these countries can adopt it. Schools that already adopted it keep it.', style: Ex.mutedSmall),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A toggle pill with a flag, as the web's multi field.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.code, required this.label, required this.on, this.onTap});
+  final String code;
+  final String label;
+  final bool on;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: on,
+    button: true,
+    child: Material(
+      color: on ? Ex.tealSoft : Colors.white,
+      shape: StadiumBorder(side: BorderSide(color: on ? Ex.teal : Ex.line)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flag(code, width: 19, height: 14, radius: 2),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: Ex.text(size: 13.5, weight: on ? FontWeight.w600 : FontWeight.w400, color: on ? Ex.tealInk : Ex.ink),
               ),
-          ],
+            ],
+          ),
         ),
-      );
-    },
+      ),
+    ),
   );
 }

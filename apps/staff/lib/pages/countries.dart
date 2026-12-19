@@ -104,7 +104,7 @@ class _CountriesPageState extends State<CountriesPage> {
   Future<void> _edit(Json c) => openForm(
     context,
     title: 'Edit ${c.str('name')}',
-    submit: 'Save',
+    submit: 'Update',
     fields: _fields(c),
     onSubmit: (v) async {
       await api.updateCountry(c.str('code'), {
@@ -113,7 +113,7 @@ class _CountriesPageState extends State<CountriesPage> {
         'timezone': v.text('timezone'),
         'prefix': v.text('prefix'),
       });
-      toast('Country saved');
+      toast('Country updated');
       _reload();
     },
   );
@@ -138,97 +138,85 @@ class _CountriesPageState extends State<CountriesPage> {
             const Skeleton(rows: 6, height: 44)
           else if (list.isEmpty)
             const EmptyState(icon: Icons.public, title: 'No countries')
-          else if (isWide(context))
-            _CountryTable(list: list, counted: _counted, onEdit: canEdit ? _edit : null)
           else
-            for (final c in list)
-              LineTile(
-                title: Text(c.str('name'), style: Ex.text(weight: FontWeight.w600)),
-                subtitle: Text(
-                  [
-                    '${c.str('code')} · ${c.str('prefix')} · ${c.str('currency')}',
-                    c.str('timezone'),
-                    if (_counted) '${plural(c.i('schools'), 'school')} · ${plural(c.i('curriculums'), 'curriculum')}',
-                  ].join('\n'),
-                ),
-                trailing: canEdit ? Tip(icon: Icons.edit_outlined, size: 18, label: 'Edit ${c.str('name')}', onPressed: () => _edit(c)) : null,
+            Container(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Ex.line)),
               ),
+              child: Column(
+                children: [for (final c in list) _CountryRow(c: c, counted: _counted, onEdit: canEdit ? _edit : null)],
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _CountryTable extends StatelessWidget {
-  const _CountryTable({required this.list, required this.counted, required this.onEdit});
-  final List<Json> list;
+/// One country, as the web's row: flag, name and code, "+254 · KES · Africa/Nairobi", counts, edit.
+class _CountryRow extends StatelessWidget {
+  const _CountryRow({required this.c, required this.counted, required this.onEdit});
+  final Json c;
   final bool counted;
   final void Function(Json c)? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    Widget th(String s, {bool right = false}) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Text(
-        s,
-        textAlign: right ? TextAlign.right : TextAlign.left,
-        style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted),
+    // The web hides the counts under 760 px.
+    final showCounts = counted && MediaQuery.sizeOf(context).width >= 760;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Ex.line2)),
       ),
-    );
-    Widget td(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), child: w);
-    Widget tx(String s, {bool right = false, bool muted = false, bool strong = false}) => td(
-      Text(
-        s,
-        textAlign: right ? TextAlign.right : TextAlign.left,
-        style: Ex.text(size: 14, color: muted ? Ex.muted : Ex.ink, weight: strong ? FontWeight.w600 : FontWeight.w400),
-      ),
-    );
-    const line = BoxDecoration(
-      border: Border(bottom: BorderSide(color: Ex.line2)),
-    );
-
-    return Table(
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      columnWidths: {
-        0: const FlexColumnWidth(2.2),
-        1: const IntrinsicColumnWidth(),
-        2: const IntrinsicColumnWidth(),
-        3: const IntrinsicColumnWidth(),
-        4: const FlexColumnWidth(1.6),
-        if (counted) ...{5: const IntrinsicColumnWidth(), 6: const IntrinsicColumnWidth()},
-      },
-      children: [
-        TableRow(
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Ex.line)),
+      child: Row(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: Ex.line),
+            ),
+            child: Flag(c.str('code'), width: 32, height: 24, radius: 4),
           ),
-          children: [
-            th('Country'),
-            th('Code'),
-            th('Calling code'),
-            th('Currency'),
-            th('Time zone'),
-            if (counted) ...[th('Schools', right: true), th('Curriculums', right: true)],
-            const SizedBox(width: 56),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  style: const TextStyle(height: 1.3),
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: c.str('name'),
+                        style: Ex.text(size: 15, weight: FontWeight.w600),
+                      ),
+                      TextSpan(
+                        text: ' ${c.str('code')}',
+                        style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text('${c.str('prefix')} · ${c.str('currency')} · ${c.str('timezone')}', style: Ex.text(size: 13, color: Ex.muted, height: 1.3)),
+              ],
+            ),
+          ),
+          if (showCounts) ...[
+            const SizedBox(width: 14),
+            Text(
+              '${n(c.i('schools'))} ${c.i('schools') == 1 ? 'school' : 'schools'} · ${n(c.i('curriculums'))} ${c.i('curriculums') == 1 ? 'curriculum' : 'curriculums'}',
+              style: Ex.text(size: 13, color: Ex.muted),
+            ),
           ],
-        ),
-        for (final c in list)
-          TableRow(
-            decoration: line,
-            children: [
-              td(Text(c.str('name'), style: Ex.text(size: 14, weight: FontWeight.w600))),
-              tx(c.str('code')),
-              tx(c.str('prefix')),
-              tx(c.str('currency')),
-              tx(c.str('timezone'), muted: true),
-              if (counted) ...[tx(n(c.i('schools')), right: true), tx(n(c.i('curriculums')), right: true)],
-              Align(
-                alignment: Alignment.centerRight,
-                child: onEdit == null ? const SizedBox.shrink() : Tip(icon: Icons.edit_outlined, label: 'Edit ${c.str('name')}', onPressed: () => onEdit!(c)),
-              ),
-            ],
-          ),
-      ],
+          if (onEdit != null) ...[
+            const SizedBox(width: 14),
+            Tip(icon: Icons.edit_outlined, size: 16, label: 'Edit ${c.str('name')}', onPressed: () => onEdit!(c)),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -237,18 +225,19 @@ class _CountryTable extends StatelessWidget {
 
 /// A country's flag (an image, so it looks the same on every platform); a grey box when unknown.
 class Flag extends StatelessWidget {
-  const Flag(this.code, {super.key, this.width = 26, this.height = 18});
+  const Flag(this.code, {super.key, this.width = 26, this.height = 18, this.radius = 3});
   final String code;
   final double width;
   final double height;
+  final double radius;
   @override
   Widget build(BuildContext context) => CountryFlag.fromCountryCode(
     code,
-    theme: ImageTheme(width: width, height: height, shape: const RoundedRectangle(3)),
+    theme: ImageTheme(width: width, height: height, shape: RoundedRectangle(radius)),
     fallback: Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(3)),
+      decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(radius)),
     ),
   );
 }
