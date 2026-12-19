@@ -1,4 +1,4 @@
-// Pieces of the Curriculum page: breadcrumbs, "Where you work" and a curriculum's countries.
+// Pieces of the Curriculum page: breadcrumbs, "Where you work", a curriculum's countries and who holds a role on a node.
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
@@ -348,4 +348,89 @@ class _Pill extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Who holds a role on this curriculum node (e.g. its Curriculum head), with a + that opens Grant a role with this place set.
+/// path: the node's ids from the curriculum down; head: on a curriculum, where the role is preset to Curriculum head.
+class PeopleHere extends StatefulWidget {
+  const PeopleHere({super.key, required this.scope, required this.object, required this.path, required this.head});
+  final int scope;
+  final String object;
+  final List<String> path;
+  final bool head;
+  @override
+  State<PeopleHere> createState() => _PeopleHereState();
+}
+
+class _PeopleHereState extends State<PeopleHere> {
+  /// null while loading; failed: the caller may not list relations here.
+  List<Json>? _rows;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant PeopleHere old) {
+    super.didUpdateWidget(old);
+    if (old.object != widget.object || old.scope != widget.scope) {
+      setState(() {
+        _rows = null;
+        _failed = false;
+      });
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final object = widget.object;
+    try {
+      final rows = await api.relations(scope: widget.scope, object: object);
+      if (mounted && object == widget.object) setState(() => _rows = rows);
+    } catch (_) {
+      if (mounted && object == widget.object) setState(() => _failed = true);
+    }
+  }
+
+  void _grant() =>
+      context.go(Uri(path: '/roles', queryParameters: {'grant': '1', 'place': widget.path.join(','), if (widget.head) 'role': 'Curriculum head'}).toString());
+
+  @override
+  Widget build(BuildContext context) {
+    final canGrant = session.canAny('relations', 'assign role');
+    if (_failed && !canGrant) return const SizedBox.shrink();
+    final rows = _rows;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Ex.line)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('People here', style: Ex.mutedSmall),
+          if (rows == null && !_failed)
+            Text('…', style: Ex.mutedSmall)
+          else if (rows != null && rows.isEmpty)
+            Text(widget.head ? 'No curriculum head yet.' : 'Nobody has a role here yet.', style: Ex.mutedSmall)
+          else if (rows != null)
+            for (final r in rows) ToneChip('${r.s('holder_name') ?? 'Someone'} · ${r.str('role_name')}', tone: Tone.info),
+          if (canGrant)
+            Tip(
+              icon: LucideIcons.userPlus,
+              label: widget.head ? 'Make someone head or give a role here' : 'Give someone a role here',
+              size: 18,
+              onPressed: _grant,
+            ),
+        ],
+      ),
+    );
+  }
 }

@@ -318,6 +318,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                   PageHead(title: _title, sub: _sub.isEmpty ? null : _sub, actions: actions),
                   if (d == 0) const YourPlaces(),
                   if (d == 1 && cur != null) Offerings(codes: _offered?[cur.str('id')]),
+                  if (d >= 1 && d <= 4 && cur != null) PeopleHere(scope: levelScopes[d - 1], object: cur.str('id'), path: _segs.take(d).toList(), head: d == 1),
                   if (d == 5) _lessonDetail() else _list(),
                 ],
               ),

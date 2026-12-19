@@ -11,8 +11,19 @@ import '../session.dart';
 import 'staff_shared.dart';
 
 /// Resolves true once a role was granted. `role` given: "Give {role}", with no role picker.
-Future<bool> showGrant(BuildContext context, {required List<Json> roles, String? role, String? holder, String? department}) async =>
-    await showSheet<bool>(context, (c) => _GrantForm(roles: roles, role: role, holder: holder, department: department)) ?? false;
+/// `place` presets "Where it applies" to a curriculum node (its ids from the curriculum down);
+/// `roleName` preselects the role with that name (as "Curriculum head" from a curriculum's People here).
+Future<bool> showGrant(
+  BuildContext context, {
+  required List<Json> roles,
+  String? role,
+  String? holder,
+  String? department,
+  List<String>? place,
+  String? roleName,
+}) async =>
+    await showSheet<bool>(context, (c) => _GrantForm(roles: roles, role: role, holder: holder, department: department, place: place, roleName: roleName)) ??
+    false;
 
 /// Resolves true once a rule was added to the role.
 Future<bool> showRule(BuildContext context, {required Json role, required Json catalogue}) async =>
@@ -26,18 +37,33 @@ typedef PlaceTarget = ({int scope, String? object, String? name});
 
 /// Platform, a department or a curriculum node; answers null until one is picked.
 class PlacePicker extends StatefulWidget {
-  const PlacePicker({super.key, required this.legend, this.department, required this.onChanged});
+  const PlacePicker({super.key, required this.legend, this.department, this.path, required this.onChanged});
   final String legend;
   final String? department;
+
+  /// A curriculum node to start on: ids from the curriculum down.
+  final List<String>? path;
   final ValueChanged<PlaceTarget?> onChanged;
   @override
   State<PlacePicker> createState() => _PlacePickerState();
 }
 
 class _PlacePickerState extends State<PlacePicker> {
-  late String _where = widget.department != null ? 'department' : 'platform';
+  late String _where = (widget.path?.isNotEmpty ?? false)
+      ? 'curriculum'
+      : widget.department != null
+      ? 'department'
+      : 'platform';
   late String _dept = widget.department ?? '';
-  List<Json?> _path = const [];
+  late List<Json?> _path = [
+    for (final id in (widget.path ?? const <String>[]).take(_levels.length)) <String, dynamic>{'id': id},
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (_where == 'curriculum') WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _emit() : null);
+  }
 
   void _emit() {
     PlaceTarget? t;
@@ -80,19 +106,91 @@ class _PlacePickerState extends State<PlacePicker> {
         ],
         if (_where == 'curriculum') ...[
           const SizedBox(height: 10),
-          NodeCascade(
-            levels: [for (final l in _levels) l.$1],
+          _PresetCascade(
+            preset: [for (final p in _path) p?.str('id') ?? ''],
             onChanged: (p) {
               setState(() => _path = p);
               _emit();
             },
-            placeholder: (i, rows, failed) =>
-                i == 0 ? 'Pick a curriculum…' : 'Whole ${levelLabel[_levels[i - 1].$1]!.toLowerCase()}, or pick a ${levelLabel[_levels[i].$1]!.toLowerCase()}…',
           ),
         ],
       ],
     );
   }
+}
+
+/// The curriculum > grade > subject > topic selects, starting on a preset path (NodeCascade has no preset).
+class _PresetCascade extends StatefulWidget {
+  const _PresetCascade({required this.preset, required this.onChanged});
+  final List<String> preset;
+  final ValueChanged<List<Json?>> onChanged;
+  @override
+  State<_PresetCascade> createState() => _PresetCascadeState();
+}
+
+class _PresetCascadeState extends State<_PresetCascade> {
+  late List<String> _ids = [for (var i = 0; i < _levels.length; i++) i < widget.preset.length ? widget.preset[i] : ''];
+  final _rows = <String, Future<List<Json>>>{};
+  final _named = <String, Json>{};
+
+  Future<List<Json>> _load(int i) {
+    final key = i == 0 ? '' : _ids[i - 1];
+    return _rows.putIfAbsent('$i:$key', () {
+      final f = i == 0 ? api.curriculums() : api.children(_levels[i - 1].$1, key, _levels[i].$1);
+      f.then(
+        (rows) {
+          for (final r in rows) {
+            _named[r.str('id')] = r;
+          }
+        },
+        onError: (Object _) {
+          _rows.remove('$i:$key');
+        },
+      );
+      return f;
+    });
+  }
+
+  void _pick(int i, String id) {
+    setState(() => _ids = [for (var k = 0; k < _ids.length; k++) k < i ? _ids[k] : (k == i ? id : '')]);
+    widget.onChanged([
+      for (final id in _ids) id.isEmpty ? null : _named[id] ?? <String, dynamic>{'id': id},
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < _levels.length; i++)
+        if (i == 0 || _ids[i - 1].isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+            child: FutureBuilder<List<Json>>(
+              key: ValueKey('$i:${i == 0 ? '' : _ids[i - 1]}'),
+              future: _load(i),
+              builder: (c, s) {
+                final rows = s.data ?? const <Json>[];
+                final known = rows.any((r) => r.str('id') == _ids[i]);
+                return SelectBox<String>(
+                  label: levelLabel[_levels[i].$1],
+                  value: known ? _ids[i] : '',
+                  options: [
+                    (
+                      '',
+                      i == 0
+                          ? 'Pick a curriculum…'
+                          : 'Whole ${levelLabel[_levels[i - 1].$1]!.toLowerCase()}, or pick a ${levelLabel[_levels[i].$1]!.toLowerCase()}…',
+                    ),
+                    for (final r in rows) (r.str('id'), r.str('name')),
+                  ],
+                  onChanged: (v) => _pick(i, v),
+                );
+              },
+            ),
+          ),
+    ],
+  );
 }
 
 /// "Until (optional)" with its hint.
@@ -103,11 +201,13 @@ Widget _until(int? value, String hint, ValueChanged<int?> onChanged) => FieldInp
 );
 
 class _GrantForm extends StatefulWidget {
-  const _GrantForm({required this.roles, this.role, this.holder, this.department});
+  const _GrantForm({required this.roles, this.role, this.holder, this.department, this.place, this.roleName});
   final List<Json> roles;
   final String? role;
   final String? holder;
   final String? department;
+  final List<String>? place;
+  final String? roleName;
   @override
   State<_GrantForm> createState() => _GrantFormState();
 }
@@ -115,7 +215,11 @@ class _GrantForm extends StatefulWidget {
 class _GrantFormState extends State<_GrantForm> with SheetForm {
   /// Only roles granted by hand, and only enabled ones.
   late final _manual = widget.roles.where((r) => r.i('source') == 0 && r.b('enabled')).toList();
-  late String _role = widget.role ?? _manual.firstOrNull?.str('id') ?? '';
+  late String _role =
+      widget.role ??
+      _manual.where((r) => r.str('name').toLowerCase() == widget.roleName?.toLowerCase()).firstOrNull?.str('id') ??
+      _manual.firstOrNull?.str('id') ??
+      '';
   late int _kind = widget.department != null ? 1 : 0;
   late String _holder = widget.department ?? widget.holder ?? '';
   late PlaceTarget? _target = widget.department != null ? (scope: 3, object: widget.department, name: null) : (scope: 5, object: null, name: null);
@@ -186,7 +290,7 @@ class _GrantFormState extends State<_GrantForm> with SheetForm {
               ),
           ],
         ),
-        PlacePicker(legend: 'Where it applies', department: widget.department, onChanged: (t) => setState(() => _target = t)),
+        PlacePicker(legend: 'Where it applies', department: widget.department, path: widget.place, onChanged: (t) => setState(() => _target = t)),
         _until(_expires, 'Leave empty to keep it until revoked.', (v) => setState(() => _expires = v)),
       ],
     );

@@ -83,11 +83,12 @@ class _RolesPageState extends State<RolesPage> {
       _grantPending = false;
     } else if (!_grantPending && session.canAny('relations', 'assign role')) {
       _grantPending = true;
-      final preset = (holder: args.q('holder'), department: args.q('department'));
+      final place = args.q('place');
+      final preset = (holder: args.q('holder'), department: args.q('department'), place: place?.split(',').take(4).toList(), role: args.q('role'));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        context.go(withQuery(_path, {...args.query, 'grant': null, 'holder': null, 'department': null}));
-        _grant(holder: preset.holder, department: preset.department);
+        context.go(withQuery(_path, {...args.query, 'grant': null, 'holder': null, 'department': null, 'place': null, 'role': null}));
+        _grant(holder: preset.holder, department: preset.department, place: preset.place, roleName: preset.role);
       });
     }
   }
@@ -117,8 +118,16 @@ class _RolesPageState extends State<RolesPage> {
     if (id != null) _openRole(id!);
   }
 
-  Future<void> _grant({String? holder, String? department}) async {
-    final ok = await showGrant(context, roles: _roles.data ?? const [], holder: holder, department: department);
+  Future<void> _grant({String? holder, String? department, List<String>? place, String? roleName}) async {
+    var roles = _roles.data;
+    if (roles == null && roleName != null) {
+      // Opened from a link before the list loaded: the preset role needs the names.
+      try {
+        roles = await api.roles();
+      } catch (_) {}
+      if (!mounted) return;
+    }
+    final ok = await showGrant(context, roles: roles ?? const [], holder: holder, department: department, place: place, roleName: roleName);
     if (!ok || !mounted) return;
     session.refreshMe();
   }

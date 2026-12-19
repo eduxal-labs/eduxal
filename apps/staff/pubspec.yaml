@@ -29,6 +29,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # Every country to pick from in Countries > Add; made by tool/world.py.
+    - assets/world.json
 
 flutter_launcher_icons:
   android: true
