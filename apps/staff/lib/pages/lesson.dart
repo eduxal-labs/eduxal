@@ -288,15 +288,24 @@ class _ContentTabState extends State<ContentTab> {
         if (showPublish || showSubmit)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (showSubmit)
-                  FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 18), label: const Text('Submit for review')),
-                if (showPublish)
-                  OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 18), label: const Text('Publish now')),
-              ],
+            // On the right, as the web's state bar actions.
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (showSubmit)
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _submit,
+                      icon: const Icon(Icons.send_outlined, size: 18),
+                      label: const Text('Submit for review'),
+                    ),
+                  if (showPublish)
+                    OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 18), label: const Text('Publish now')),
+                ],
+              ),
             ),
           ),
         if (it.verdicts.isNotEmpty) ...[

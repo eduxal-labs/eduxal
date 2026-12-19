@@ -11,6 +11,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'billing_common.dart';
 import 'billing_kit.dart';
+import 'staff_shared.dart' show Toolbar;
 
 const _tabs = [('', 'All'), ('1', 'Active'), ('0', 'Trial'), ('2', 'Past due'), ('3', 'Cancelled')];
 
@@ -346,10 +347,7 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
           ],
         ),
         const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Toolbar(
           children: [
             if (_canEdit && status != 3) Tip(icon: Icons.edit_outlined, label: 'Edit seats, discount and dates', onPressed: _busy ? null : () => _edit(s)),
             if (can('subscriptions', 'change grades') && can('plans', 'view') && status != 3 && (pg?.isNotEmpty ?? false))

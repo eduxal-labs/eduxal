@@ -192,6 +192,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
             children: [
               Expanded(
                 child: Wrap(
+                  alignment: isWide(context) ? WrapAlignment.start : WrapAlignment.end,
                   spacing: 8,
                   runSpacing: 8,
                   children: [

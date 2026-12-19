@@ -377,9 +377,11 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
         ),
         const SizedBox(height: 16),
         // As the web's drawer toolbar: icon buttons on the left, the main action pushed to the right.
+        // Phones put everything on the right.
         Row(
           spacing: 8,
           children: [
+            if (!isWide(context)) const Spacer(),
             if (status == 0 && mayIssue) Tip(icon: Icons.add, label: 'Add an adjustment', onPressed: _busy ? null : () => _adjust(i)),
             if (status == 1 && mayIssue) Tip(icon: Icons.schedule, label: 'Mark overdue', onPressed: _busy ? null : () => _move(i, 3, 'Marked overdue')),
             if (status == 3 && mayIssue) Tip(icon: Icons.refresh, label: 'Mark issued again', onPressed: _busy ? null : () => _move(i, 1, 'Marked issued')),
@@ -390,7 +392,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                 label: i.i('paid') > 0 ? 'Void (refund its payments first)' : 'Void invoice',
                 onPressed: _busy || i.i('paid') > 0 ? null : () => _void(i),
               ),
-            const Spacer(),
+            if (isWide(context)) const Spacer(),
             if (status == 0 && mayIssue)
               _withTip(
                 why,

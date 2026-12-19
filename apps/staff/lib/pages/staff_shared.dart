@@ -469,7 +469,17 @@ class Toolbar extends StatelessWidget {
       ? const SizedBox.shrink()
       : Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: children),
+          // Phones keep the actions on the right, clear of the text; wider screens line them up as the web does.
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: isWide(context) ? WrapAlignment.start : WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: children,
+            ),
+          ),
         );
 }
 

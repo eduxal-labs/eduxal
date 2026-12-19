@@ -410,18 +410,25 @@ class _PeopleHereState extends State<PeopleHere> {
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: Ex.line)),
       ),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      // The + stays on the right; the label and chips take the rest of the row.
+      child: Row(
         children: [
-          Text('People here', style: Ex.mutedSmall),
-          if (rows == null && !_failed)
-            Text('…', style: Ex.mutedSmall)
-          else if (rows != null && rows.isEmpty)
-            Text(widget.head ? 'No curriculum head yet.' : 'Nobody has a role here yet.', style: Ex.mutedSmall)
-          else if (rows != null)
-            for (final r in rows) ToneChip('${r.s('holder_name') ?? 'Someone'} · ${r.str('role_name')}', tone: Tone.info),
+          Expanded(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('People here', style: Ex.mutedSmall),
+                if (rows == null && !_failed)
+                  Text('…', style: Ex.mutedSmall)
+                else if (rows != null && rows.isEmpty)
+                  Text(widget.head ? 'No curriculum head yet.' : 'Nobody has a role here yet.', style: Ex.mutedSmall)
+                else if (rows != null)
+                  for (final r in rows) ToneChip('${r.s('holder_name') ?? 'Someone'} · ${r.str('role_name')}', tone: Tone.info),
+              ],
+            ),
+          ),
           if (canGrant)
             Tip(
               icon: LucideIcons.userPlus,
