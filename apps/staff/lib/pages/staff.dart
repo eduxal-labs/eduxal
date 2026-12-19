@@ -11,6 +11,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'blocks.dart';
 import 'hire_dialog.dart';
+import 'roles_grant.dart' show readable, relName, ruleScopeName;
 import 'staff_shared.dart';
 
 class StaffPage extends StatefulWidget {
@@ -274,11 +275,25 @@ class _StaffDetailState extends State<StaffDetail> {
   }
 
   @override
-  Widget build(BuildContext context) => FetchedView<Json>(
-    fetched: _s,
-    rows: 6,
-    height: 44,
-    builder: (context, s) => ListenableBuilder(listenable: session, builder: (context, _) => _body(s)),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _s,
+    builder: (context, _) {
+      final e = _s.error;
+      // Staff permissions held on a curriculum or department reach only the staff related to it.
+      if (_s.data == null && e is ApiError && e.status == 403) {
+        return const PanelBody(
+          children: [
+            EmptyState(icon: LucideIcons.lock, title: 'Outside what you can see', body: 'You can only open staff who work under the places you look after.'),
+          ],
+        );
+      }
+      return FetchedView<Json>(
+        fetched: _s,
+        rows: 6,
+        height: 44,
+        builder: (context, s) => ListenableBuilder(listenable: session, builder: (context, _) => _body(s)),
+      );
+    },
   );
 
   Widget _body(Json s) {
@@ -328,8 +343,27 @@ class _StaffDetailState extends State<StaffDetail> {
           ],
         ),
         DrawerBlock(
+          title: 'Relationships',
+          empty: 'Not related to any curriculum, grade, subject or topic.',
+          children: [
+            for (final (i, m) in s.list('members').indexed)
+              LineItem(
+                last: i == s.list('members').length - 1,
+                leading: const RowIcon(LucideIcons.bookOpen, size: 36),
+                trailing: ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
+                children: [
+                  Text(m.s('name') ?? 'Removed', style: Ex.text(size: 15)),
+                  Text(
+                    '${readable(ruleScopeName(m.i('scope')))}${m.n('expires') != null && m.i('expires') > 0 ? ' · until ${date(m.n('expires'))}' : ''}',
+                    style: Ex.mutedSmall,
+                  ),
+                ],
+              ),
+          ],
+        ),
+        DrawerBlock(
           title: 'Roles held directly',
-          empty: 'No roles. Department roles and head roles apply on top.',
+          empty: 'No roles given directly. Roles from rules (e.g. every head of a curriculum) apply on top.',
           children: [
             for (final (i, r) in s.list('roles').indexed)
               LineItem(

@@ -12,14 +12,22 @@ import '../phone_field.dart';
 import '../session.dart';
 import 'staff_shared.dart';
 
-/// Resolves the new staff member's id, or null when closed.
-Future<String?> showHire(BuildContext context, {String? department}) => showSheet<String>(context, (c) => _Hire(department: department));
+/// A curriculum node to hire onto: they become a member there (relationship: head, member, …).
+typedef HireNode = ({int scope, String object, String name});
+
+/// Resolves the new staff member's id, or null when closed. With [node], the person is added to that curriculum
+/// node with [relationship]; someone already on staff only gets the relationship.
+Future<String?> showHire(BuildContext context, {String? department, HireNode? node, int? relationship, String? relationshipName}) =>
+    showSheet<String>(context, (c) => _Hire(department: department, node: node, relationship: relationship, relationshipName: relationshipName));
 
 enum _Kind { teacher, staff }
 
 class _Hire extends StatefulWidget {
-  const _Hire({this.department});
+  const _Hire({this.department, this.node, this.relationship, this.relationshipName});
   final String? department;
+  final HireNode? node;
+  final int? relationship;
+  final String? relationshipName;
   @override
   State<_Hire> createState() => _HireState();
 }
@@ -46,12 +54,15 @@ class _HireState extends State<_Hire> {
   Json? get _staff => _look?.obj('staff');
   bool get _onStaff => _staff != null && _staff!.i('status') <= 1;
   bool get _hasLicence => (_staff?.s('license') ?? '').isNotEmpty;
+  /// Already on staff and hiring onto a node: only the relationship is added.
+  bool get _addOnly => _onStaff && widget.node != null;
   bool get _ready =>
       _look != null &&
-      !_onStaff &&
+      (_addOnly ||
+          !_onStaff &&
       _title.text.trim().isNotEmpty &&
       (_user != null || _name.text.trim().isNotEmpty) &&
-      (!_teacher || _hasLicence || (_license.text.trim().isNotEmpty && _issuer.text.trim().isNotEmpty));
+          (!_teacher || _hasLicence || (_license.text.trim().isNotEmpty && _issuer.text.trim().isNotEmpty)));
 
   @override
   void initState() {
@@ -105,15 +116,25 @@ class _HireState extends State<_Hire> {
     });
     try {
       final name = _user?.str('name') ?? _name.text.trim();
+      final node = widget.node;
       final r = await api.hire({
         'phone': _look!.str('phone'),
         'kind': _teacher ? 1 : 0,
-        'title': _title.text.trim(),
+        'title': _addOnly ? _staff!.str('title') : _title.text.trim(),
+        if (node != null) 'node': {'scope': node.scope, 'object': node.object},
+        if (node != null && widget.relationship != null) 'relationship': widget.relationship,
         if (_user == null) 'name': _name.text.trim(),
         if (_teacher && _license.text.trim().isNotEmpty && _issuer.text.trim().isNotEmpty) ...{'license': _license.text.trim(), 'issuer': _issuer.text.trim()},
         if (_department.isNotEmpty) 'department': _department,
       });
-      toast('$name added as ${_title.text.trim()}');
+      final as = (widget.relationshipName ?? 'member').toLowerCase();
+      toast(
+        r.b('existing')
+            ? '$name is now $as of ${node?.name ?? 'this place'}'
+            : node != null
+            ? '$name added to ${node.name} as $as${_user == null ? '. They can sign in with this number.' : ''}'
+            : '$name added as ${_title.text.trim()}',
+      );
       session.refreshStaff();
       if (mounted) Navigator.of(context).pop(r.s('id'));
     } catch (e) {
@@ -163,6 +184,7 @@ class _HireState extends State<_Hire> {
           ],
         ),
         const SizedBox(height: 10),
+        if (widget.node != null) _intro('They join ${widget.node!.name} as ${(widget.relationshipName ?? 'member').toLowerCase()}.'),
         ...(_kind == null
             ? _kinds()
             : _look == null
@@ -327,7 +349,20 @@ class _HireState extends State<_Hire> {
     return [
       _person(),
       if (_user == null) _field('Full name', _name, autofocus: true),
-      if (_onStaff)
+      if (_user == null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text('This number has no Eduxal account yet. Adding them creates an invited account; they sign in with this number on WhatsApp.', style: Ex.mutedSmall),
+        ),
+      if (_addOnly)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+            '${_user?.str('name') ?? 'They'} is already on staff (${s!.str('title')}). They will be added to ${widget.node!.name} as ${(widget.relationshipName ?? 'member').toLowerCase()}.',
+            style: Ex.mutedSmall,
+          ),
+        )
+      else if (_onStaff)
         _errorLine('${_user?.str('name') ?? 'They'} is already on staff (${(staffStatus[s!.i('status')]?.$1 ?? 'Active').toLowerCase()}, ${s.str('title')}).')!
       else ...[
         _field('Job title', _title, hint: _teacher ? 'Mathematics reviewer' : 'Support lead', autofocus: _user != null),
@@ -345,7 +380,7 @@ class _HireState extends State<_Hire> {
             padding: const EdgeInsets.only(bottom: 14),
             child: Text('Licence ${_license.text}${_issuer.text.isNotEmpty ? ', issued by ${_issuer.text}' : ''} is already on file.', style: Ex.mutedSmall),
           ),
-        if (deps.isNotEmpty)
+        if (deps.isNotEmpty && widget.node == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Column(
@@ -370,7 +405,7 @@ class _HireState extends State<_Hire> {
         runSpacing: 10,
         children: [
           OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: _busy || !_ready ? null : _hire, child: Text(_busy ? 'Adding…' : (_teacher ? 'Add teacher' : 'Add staff'))),
+          FilledButton(onPressed: _busy || !_ready ? null : _hire, child: Text(_busy ? 'Adding…' : (_addOnly ? 'Add here' : _teacher ? 'Add teacher' : 'Add staff'))),
         ],
       ),
     ];

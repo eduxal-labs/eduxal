@@ -1,5 +1,6 @@
-// Roles: a plain list of roles. Opening one shows a drawer with two tabs: Permissions (the resources the role
-// has actions on, each action a chip with its relation guard) and Assignments (who holds it where, and rules).
+// Roles: a plain list of roles. Opening one shows a drawer with two tabs: Permissions (its rules, "who gets it by
+// relationship", then the resources it has actions on, each action a chip with its optional row guard) and
+// Assignments (people and departments it is given to directly, and where).
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
@@ -169,13 +170,12 @@ class _RoleChips extends StatelessWidget {
     runSpacing: 4,
     children: [
       if (r.b('locked')) const ToneChip('Default', tone: Tone.info),
-      if (r.i('source') == 3) const ToneChip('Automatic', tone: Tone.info),
       if (!r.b('enabled')) const ToneChip('Disabled', tone: Tone.bad),
     ],
   );
 }
 
-bool _hasChips(Json r) => r.b('locked') || r.i('source') == 3 || !r.b('enabled');
+bool _hasChips(Json r) => r.b('locked') || !r.b('enabled');
 
 /// Clones a role; resolves the new role's id, or null when cancelled.
 Future<String?> cloneRole(BuildContext context, Json r) async {
@@ -316,7 +316,6 @@ class _RoleDetailState extends State<RoleDetail> {
     return (role: r[0], catalogue: r[1]);
   });
   late final _holders = Fetched(() => api.roleAssignments(widget.id), start: session.canAny('relations', 'list holders'));
-  final _addMenu = MenuController();
   bool _busy = false;
 
   @override
@@ -447,6 +446,8 @@ class _RoleDetailState extends State<RoleDetail> {
     final free = cat.list('resources').where((x) => !rows.contains(x)).toList();
     final total = r.list('permissions').length;
     return [
+      ..._rules(r, cat),
+      const _SubHead('What it allows'),
       Row(
         children: [
           Expanded(child: Text('${n(total)} action${total == 1 ? '' : 's'} on ${n(rows.length)} resource${rows.length == 1 ? '' : 's'}', style: Ex.mutedSmall)),
@@ -458,7 +459,7 @@ class _RoleDetailState extends State<RoleDetail> {
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Click a resource to see its actions. Click an action to change its relation guard or remove it. You can only grant what you hold on the platform yourself.',
+            'Click a resource to see its actions. Click an action to add a condition (only rows they are related to) or remove it. You can only grant what you hold on the platform yourself.',
             style: Ex.mutedSmall,
           ),
         ),
@@ -594,63 +595,95 @@ class _RoleDetailState extends State<RoleDetail> {
     );
   }
 
+  // ---------- rules ----------
+
+  /// Who gets the role through relationships: "Every head of a curriculum". Part of defining the role, so it sits
+  /// above its permissions. A role can have many rules.
+  List<Widget> _rules(Json r, Json cat) {
+    final canList = session.canAny('relations', 'list holders');
+    final canAdd = session.canAny('relations', 'assign role');
+    final canRevoke = session.canAny('relations', 'revoke role');
+    final rules = _holders.data?.list('rules');
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: 'Who gets it', style: Ex.text(size: 16, weight: FontWeight.w700)),
+                  TextSpan(text: '  by relationship', style: Ex.mutedSmall),
+                ],
+              ),
+            ),
+          ),
+          if (canAdd)
+            Tip(
+              icon: LucideIcons.plus,
+              label: 'Add a rule',
+              size: 16,
+              onPressed: () async {
+                if (await showRule(context, role: r, catalogue: cat) && mounted) {
+                  _holders.load(quiet: true);
+                  session.refreshMe();
+                }
+              },
+            ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      if (!canList)
+        Text('You cannot see who holds roles.', style: Ex.mutedSmall)
+      else if (rules == null)
+        const Skeleton(rows: 1)
+      else if (rules.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text('No rules. Only people it is given to directly hold it (see Assignments).', style: Ex.mutedSmall),
+        )
+      else
+        for (final (i, rule) in rules.indexed)
+          _line(
+            last: i == rules.length - 1,
+            leading: const RowIcon(LucideIcons.link, size: 36),
+            children: [
+              Text(rule.s('label') ?? 'Every ${rule.obj('relationship')?.s('name') ?? 'member'} of a ${ruleScopeName(rule.i('scope'))}', style: Ex.text(size: 15, weight: FontWeight.w600)),
+              Text(
+                'Holds it on ${rule.s('object') != null ? 'that ${ruleScopeName(rule.i('scope'))}' : 'their ${ruleScopeName(rule.i('scope'))}'} and everything under it${rule.i('expires') > 0 ? ' · until ${date(rule.n('expires'))}' : ''}',
+                style: Ex.mutedSmall,
+              ),
+            ],
+            trailing: canRevoke ? Tip(icon: LucideIcons.trash2, label: 'Remove rule', size: 16, onPressed: () => _removeRule(r, rule)) : null,
+          ),
+      const SizedBox(height: 8),
+    ];
+  }
+
   // ---------- assignments ----------
 
   List<Widget> _assignments(Json r, Json cat) {
     final canList = session.canAny('relations', 'list holders');
     final d = _holders.data;
-    final grantable = session.canAny('relations', 'assign role') && r.i('source') == 0 && r.b('enabled');
+    final grantable = session.canAny('relations', 'assign role') && r.b('enabled');
     final canRevoke = session.canAny('relations', 'revoke role');
     final holders = d?.list('holders') ?? const <Json>[];
-    final rules = d?.list('rules') ?? const <Json>[];
-    final count = holders.length + rules.length;
+    final count = holders.length;
     return [
       Row(
         children: [
           Expanded(child: Text(d == null ? '' : '${n(count)} assignment${count == 1 ? '' : 's'}', style: Ex.mutedSmall)),
           if (grantable)
-            MenuAnchor(
-              controller: _addMenu,
-              alignmentOffset: const Offset(-258, 6),
-              style: _menuStyle,
-              menuChildren: [
-                SizedBox(
-                  width: 278,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _MenuItem(
-                        icon: LucideIcons.user,
-                        label: 'A person',
-                        hint: 'A staff member or a department, on a place',
-                        strong: true,
-                        onTap: () async {
-                          _addMenu.close();
-                          if (await showGrant(context, roles: widget.roles(), role: r.str('id')) && mounted) {
-                            _holders.load(quiet: true);
-                            session.refreshMe();
-                          }
-                        },
-                      ),
-                      _MenuItem(
-                        icon: LucideIcons.link,
-                        label: 'A rule',
-                        hint: 'Anyone related to an item gets the role\'s permissions on that item',
-                        strong: true,
-                        onTap: () async {
-                          _addMenu.close();
-                          if (await showRule(context, role: r, catalogue: cat) && mounted) {
-                            _holders.load(quiet: true);
-                            session.refreshMe();
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              builder: (c, ctl, _) =>
-                  Tip(icon: LucideIcons.plus, label: 'Add an assignment', size: 16, primary: true, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
+            Tip(
+              icon: LucideIcons.plus,
+              label: 'Give it to a person or department',
+              size: 16,
+              primary: true,
+              onPressed: () async {
+                if (await showGrant(context, roles: widget.roles(), role: r.str('id')) && mounted) {
+                  _holders.load(quiet: true);
+                  session.refreshMe();
+                }
+              },
             ),
         ],
       ),
@@ -659,38 +692,11 @@ class _RoleDetailState extends State<RoleDetail> {
       else if (d == null)
         const Skeleton(rows: 3)
       else ...[
-        if (rules.isNotEmpty) ...[
-          const _SubHead('Rules'),
-          for (final rule in rules)
-            _line(
-              top: true,
-              leading: Padding(padding: const EdgeInsets.only(top: 2), child: RowIcon(guardIcon, size: 36)),
-              children: [
-                Text(ruleWho(rule.obj('relation')), style: Ex.text(size: 15, weight: FontWeight.w600)),
-                Text(
-                  '${rule.obj('relation')?.s('description') ?? 'Only items they are related to'} · ${relationPlace(rule)}${rule.i('expires') > 0 ? ' · until ${date(rule.n('expires'))}' : ''}',
-                  style: Ex.mutedSmall,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: AppliesList(catalogue: cat, applies: rule.list('applies')),
-                ),
-              ],
-              trailing: canRevoke ? Tip(icon: LucideIcons.trash2, label: 'Remove rule', size: 16, onPressed: () => _removeRule(r, rule)) : null,
-            ),
-          const _SubHead('People and departments'),
-        ],
         if (holders.isEmpty)
           EmptyState(
             icon: LucideIcons.users,
-            title: r.i('source') == 3
-                ? 'Held automatically'
-                : rules.isNotEmpty
-                ? 'No people or departments'
-                : 'Nobody holds this role',
-            body: r.i('source') == 3
-                ? 'Every department head holds it on their department.'
-                : (grantable ? 'Add a staff member, a department or a rule with +.' : null),
+            title: 'Not given to anyone directly',
+            body: grantable ? 'Give it to a staff member or a department with +. People can also get it through the rules on the Permissions tab.' : null,
           )
         else
           for (final (i, h) in holders.indexed)
@@ -711,7 +717,7 @@ class _RoleDetailState extends State<RoleDetail> {
                 ),
                 Text('${relationPlace(h)}${h.i('expires') > 0 ? ' · until ${date(h.n('expires'))}' : ''}', style: Ex.mutedSmall),
               ],
-              trailing: canRevoke && r.i('source') == 0 ? Tip(icon: LucideIcons.x, label: 'Revoke', size: 16, onPressed: () => _revoke(r, h)) : null,
+              trailing: canRevoke ? Tip(icon: LucideIcons.x, label: 'Revoke', size: 16, onPressed: () => _revoke(r, h)) : null,
             ),
       ],
     ];
@@ -754,8 +760,7 @@ class _RoleDetailState extends State<RoleDetail> {
     final ok = await confirmAction(
       context,
       title: 'Remove this rule?',
-      body:
-          '${ruleWho(rule.obj('relation'))} no longer gets ${r.str('name')}\'s permissions on those items${rule.i('scope') == 5 ? '' : ' in ${rule.s('object_name') ?? 'that place'}'}.',
+      body: '${rule.s('label') ?? 'That relationship'} no longer holds ${r.str('name')} through it.',
       action: 'Remove rule',
       run: () => api.removeRoleRule(r.str('id'), rule.str('id')),
     );
@@ -782,14 +787,13 @@ final _menuStyle = MenuStyle(
 
 /// One row of a small menu: icon, label and an optional muted hint; checked rows are teal.
 class _MenuItem extends StatelessWidget {
-  const _MenuItem({required this.icon, required this.label, this.hint, this.onTap, this.checked = false, this.danger = false, this.strong = false});
+  const _MenuItem({required this.icon, required this.label, this.hint, this.onTap, this.checked = false, this.danger = false});
   final IconData icon;
   final String label;
   final String? hint;
   final VoidCallback? onTap;
   final bool checked;
   final bool danger;
-  final bool strong;
   @override
   Widget build(BuildContext context) {
     final off = onTap == null && !checked;
@@ -817,7 +821,7 @@ class _MenuItem extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: Ex.text(size: 13.5, color: fg, weight: strong ? FontWeight.w600 : FontWeight.w400, height: 1.3),
+                      style: Ex.text(size: 13.5, color: fg, weight: FontWeight.w400, height: 1.3),
                     ),
                     if (hint != null) Text(hint!, style: Ex.text(size: 12, color: off ? Ex.faint : Ex.muted, height: 1.3)),
                   ],

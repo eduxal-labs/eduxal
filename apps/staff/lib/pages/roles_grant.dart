@@ -121,8 +121,11 @@ class _PlacePickerState extends State<PlacePicker> {
 
 /// The curriculum > grade > subject > topic selects, starting on a preset path (NodeCascade has no preset).
 class _PresetCascade extends StatefulWidget {
-  const _PresetCascade({required this.preset, required this.onChanged});
+  const _PresetCascade({super.key, required this.preset, required this.onChanged, this.depth});
   final List<String> preset;
+
+  /// Show only this many levels (a rule on one grade shows curriculum and grade); all four when null.
+  final int? depth;
   final ValueChanged<List<Json?>> onChanged;
   @override
   State<_PresetCascade> createState() => _PresetCascadeState();
@@ -162,7 +165,7 @@ class _PresetCascadeState extends State<_PresetCascade> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (var i = 0; i < _levels.length; i++)
+      for (var i = 0; i < (widget.depth ?? _levels.length); i++)
         if (i == 0 || _ids[i - 1].isNotEmpty)
           Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
@@ -180,6 +183,8 @@ class _PresetCascadeState extends State<_PresetCascade> {
                       '',
                       i == 0
                           ? 'Pick a curriculum…'
+                          : widget.depth != null
+                          ? 'Pick a ${levelLabel[_levels[i].$1]!.toLowerCase()}…'
                           : 'Whole ${levelLabel[_levels[i - 1].$1]!.toLowerCase()}, or pick a ${levelLabel[_levels[i].$1]!.toLowerCase()}…',
                     ),
                     for (final r in rows) (r.str('id'), r.str('name')),
@@ -213,8 +218,8 @@ class _GrantForm extends StatefulWidget {
 }
 
 class _GrantFormState extends State<_GrantForm> with SheetForm {
-  /// Only roles granted by hand, and only enabled ones.
-  late final _manual = widget.roles.where((r) => r.i('source') == 0 && r.b('enabled')).toList();
+  /// Only enabled roles.
+  late final _manual = widget.roles.where((r) => r.b('enabled')).toList();
   late String _role =
       widget.role ??
       _manual.where((r) => r.str('name').toLowerCase() == widget.roleName?.toLowerCase()).firstOrNull?.str('id') ??
@@ -297,13 +302,6 @@ class _GrantFormState extends State<_GrantForm> with SheetForm {
   }
 }
 
-/// The role's permissions a rule with this relation would bring (unguarded, or guarded by that relation).
-List<Json> appliesFor(Json role, int relation) => [
-  for (final r in role.list('resources'))
-    for (final a in r.list('actions'))
-      if (idsOf(a['guards']).contains(relation) && (a.n('guard') == null || a.n('guard') == relation)) {'resource': r.i('resource'), 'action': a.i('action')},
-];
-
 List<int> idsOf(Object? v) => v is List
     ? [
         for (final x in v)
@@ -317,64 +315,28 @@ String readable(String s) {
   return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
 }
 
-/// "Anyone assigned", as a rule's relation reads.
-String ruleWho(Json? relation) => 'Anyone ${relation?.s('name') ?? 'related'}';
+/// Scopes a rule (and a relationship) can be on: relation scope, name, and curriculum level index (null for departments).
+const memberScopes = [(0, 'curriculum', 0), (1, 'grade', 1), (2, 'subject', 2), (6, 'topic', 3), (3, 'department', null)];
+String ruleScopeName(int scope) => memberScopes.where((m) => m.$1 == scope).map((m) => m.$2).firstOrNull ?? 'place';
 
-/// Resource groups of a rule's applies list: a pale box per resource with its action icons.
-class AppliesList extends StatelessWidget {
-  const AppliesList({super.key, required this.catalogue, required this.applies});
-  final Json catalogue;
-  final List<Json> applies;
-  @override
-  Widget build(BuildContext context) {
-    final groups = <int, List<int>>{};
-    for (final a in applies) {
-      groups.putIfAbsent(a.i('resource'), () => []).add(a.i('action'));
-    }
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final e in groups.entries)
-          () {
-            final res = catalogue.list('resources').where((r) => r.i('id') == e.key).firstOrNull;
-            final name = res == null ? 'Resource ${e.key}' : readable(res.str('name'));
-            String act(int id) => res?.list('actions').where((x) => x.i('id') == id).map((x) => x.str('name')).firstOrNull ?? 'action $id';
-            return Tooltip(
-              message: '$name: ${e.value.map((a) => act(a).toLowerCase()).join(', ')}',
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 28),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: Ex.paper2,
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: Ex.line2),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(resourceIcon(res?.str('name') ?? ''), size: 13, color: Ex.ink),
-                    const SizedBox(width: 4),
-                    Text(name, style: Ex.text(size: 12.5, weight: FontWeight.w600)),
-                    for (final a in e.value) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(6)),
-                        child: Icon(actionIcon(act(a), resource: res?.str('name')), size: 13, color: Ex.tealInk),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          }(),
-      ],
-    );
-  }
+/// The relationships people can have to a place (catalogue.relationships), with a fallback.
+List<Json> relationshipsOf(Json catalogue) {
+  final l = catalogue.list('relationships');
+  return l.isNotEmpty
+      ? l
+      : const [
+          {'id': 0, 'name': 'member'},
+          {'id': 1, 'name': 'head'},
+        ];
 }
 
+/// "head" -> "Head"; null reads as Member.
+String relName(Object? r) {
+  final n = r is Map ? r['name'] as String? : r as String?;
+  return n == null || n.isEmpty ? 'Member' : n[0].toUpperCase() + n.substring(1);
+}
+
+/// "Every `relationship` of a `scope` (or of one place) holds `role` there, and on everything under it."
 class _RuleForm extends StatefulWidget {
   const _RuleForm({required this.role, required this.catalogue});
   final Json role;
@@ -384,34 +346,44 @@ class _RuleForm extends StatefulWidget {
 }
 
 class _RuleFormState extends State<_RuleForm> with SheetForm {
-  late final _options = [for (final g in widget.catalogue.list('guards')) (guard: g, applies: appliesFor(widget.role, g.i('id')))];
-  late int? _relation = _options.where((o) => o.applies.isNotEmpty).map((o) => o.guard.i('id')).firstOrNull;
-  PlaceTarget? _place = (scope: 5, object: null, name: null);
+  late final _rels = relationshipsOf(widget.catalogue);
+  late final _scopes = [
+    for (final m in memberScopes)
+      if (widget.catalogue.list('memberScopes').isEmpty || idsOf(widget.catalogue['memberScopes']).contains(m.$1)) m,
+  ];
+  late int _rel = _rels.where((r) => r.s('name') == 'head').map((r) => r.i('id')).firstOrNull ?? _rels.first.i('id');
+  int _scope = 0;
+  bool _one = false;
+  String _dept = '';
+  Json? _node;
   int? _expires;
 
-  ({Json guard, List<Json> applies})? get _chosen => _options.where((o) => o.guard.i('id') == _relation).firstOrNull;
+  int? get _depth => memberScopes.where((m) => m.$1 == _scope).first.$3;
+  String? get _object => !_one ? null : (_depth == null ? (_dept.isEmpty ? null : _dept) : _node?.s('id'));
+  String? get _objectName => _depth == null
+      ? session.departmentList.value.where((d) => d.str('id') == _dept).map((d) => d.str('name')).firstOrNull
+      : _node?.s('name');
+  String get _relLabel => _rels.where((r) => r.i('id') == _rel).map((r) => r.str('name')).firstOrNull ?? 'member';
+  String get _sentence => 'Every $_relLabel of ${!_one ? 'a ${ruleScopeName(_scope)}' : _objectName ?? 'this ${ruleScopeName(_scope)}'}';
 
   Future<void> _submit() async {
-    final o = _chosen;
-    final t = _place;
-    if (o == null || o.applies.isEmpty) return fail('Pick a relation.');
-    if (t == null) return fail('Pick where the rule applies.');
+    if (_one && _object == null) return fail('Pick the ${ruleScopeName(_scope)}.');
     final role = widget.role.str('name');
     await run(() async {
       try {
         final r = await api.addRoleRule(
           widget.role.str('id'),
-          o.guard.i('id'),
-          scope: t.scope == 5 ? null : t.scope,
-          object: t.scope == 5 ? null : t.object,
+          relationship: _rel,
+          scope: _scope,
+          object: _object,
           expires: _expires == null ? null : _expires! + day - 1000,
         );
-        if (t.object != null && t.name != null) rememberPlace(t.scope, t.object!, t.name!);
-        final n = r.list('applies').length;
-        toast('Rule added: ${ruleWho(r.obj('relation') ?? o.guard)} gets $role on ${plural(n, 'action')}');
+        if (_object != null && _objectName != null) rememberPlace(_scope, _object!, _objectName!);
+        toast('Rule added: ${r.s('label') ?? _sentence} holds $role');
         if (mounted) Navigator.of(context).pop(true);
       } on ApiError catch (e) {
-        if (e.code == 'rule_applies_to_nothing') throw ApiError(e.status, e.code, 'None of $role\'s permissions can be limited to ${o.guard.str('name')}.');
+        if (e.code == 'already_held') throw ApiError(e.status, e.code, 'This role already has that rule.');
+        if (e.code == 'not_held') throw ApiError(e.status, e.code, 'You can only add rules for roles whose permissions you hold there.');
         rethrow;
       }
     });
@@ -419,112 +391,85 @@ class _RuleFormState extends State<_RuleForm> with SheetForm {
 
   @override
   Widget build(BuildContext context) {
-    final chosen = _chosen;
+    final scopeName = ruleScopeName(_scope);
     return FormFrame(
       title: 'Add a rule',
       error: error,
       busy: busy,
       submit: 'Add rule',
       busyText: 'Adding…',
-      onSubmit: chosen == null || chosen.applies.isEmpty || _place == null ? null : _submit,
+      onSubmit: _one && _object == null ? null : _submit,
       children: [
         Text.rich(
           TextSpan(
             style: Ex.text(size: 14, color: Ex.muted, height: 1.45),
             children: [
-              const TextSpan(text: 'Anyone who is '),
               TextSpan(
-                text: chosen?.guard.str('name') ?? '…',
+                text: _sentence,
                 style: const TextStyle(fontWeight: FontWeight.w700, color: Ex.ink),
               ),
               TextSpan(
                 text:
-                    ' of an item gets ${widget.role.str('name')}\'s permissions on that item only. Every active staff member is covered; nobody needs to be added.',
+                    ' holds ${widget.role.str('name')} there, and on everything under it. Set people\'s relationships on the curriculum or department itself.',
               ),
             ],
           ),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const GroupLabel('Relation'),
-            for (final o in _options)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _RelationOption(
-                  guard: o.guard,
-                  on: _relation == o.guard.i('id'),
-                  off: o.applies.isEmpty,
-                  onTap: () => setState(() => _relation = o.guard.i('id')),
-                ),
-              ),
-          ],
-        ),
-        if (chosen != null && chosen.applies.isNotEmpty)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const GroupLabel('Applies to'),
-              AppliesList(catalogue: widget.catalogue, applies: chosen.applies),
-            ],
-          ),
-        PlacePicker(legend: 'Where it applies', onChanged: (t) => setState(() => _place = t)),
-        _until(_expires, 'Leave empty to keep it until removed.', (v) => setState(() => _expires = v)),
-      ],
-    );
-  }
-}
-
-/// A radio card: the relation's icon, name and description (greyed when no permission on the role takes it).
-class _RelationOption extends StatelessWidget {
-  const _RelationOption({required this.guard, required this.on, required this.off, required this.onTap});
-  final Json guard;
-  final bool on;
-  final bool off;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: off ? Ex.paper2 : Ex.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: on ? Ex.teal : Ex.line),
-    ),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: off ? null : onTap,
-      child: Container(
-        decoration: on
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: const [BoxShadow(color: Ex.tealSoft, spreadRadius: 3)],
-              )
-            : null,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(on ? LucideIcons.circleDot : LucideIcons.circle, size: 16, color: off ? Ex.faint : (on ? Ex.teal : Ex.muted)),
-            const SizedBox(width: 10),
-            Icon(guardIcon, size: 16, color: off ? Ex.faint : (on ? Ex.tealInk : Ex.muted)),
-            const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    readable(guard.str('name')),
-                    style: Ex.text(size: 14, weight: FontWeight.w600, color: off ? Ex.faint : Ex.ink),
-                  ),
-                  Text(
-                    off ? 'No permission on this role can use it' : guard.s('description') ?? '',
-                    style: Ex.mutedSmall.copyWith(color: off ? Ex.faint : null),
-                  ),
-                ],
+              child: SelectBox<int>(
+                label: 'Relationship',
+                value: _rel,
+                options: [for (final r in _rels) (r.i('id'), '${relName(r)}${r.s('name') == 'member' ? ' (anyone related)' : ''}')],
+                onChanged: (v) => setState(() => _rel = v),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SelectBox<int>(
+                label: 'Of a',
+                value: _scope,
+                options: [for (final m in _scopes) (m.$1, readable(m.$2))],
+                onChanged: (v) => setState(() {
+                  _scope = v;
+                  _node = null;
+                  _dept = '';
+                }),
               ),
             ),
           ],
         ),
-      ),
-    ),
-  );
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const GroupLabel('Which'),
+            ChoiceRow<bool>(
+              value: _one,
+              options: [(false, 'Every $scopeName'), (true, 'One $scopeName')],
+              onChanged: (v) => setState(() => _one = v),
+            ),
+            if (_one) ...[
+              const SizedBox(height: 10),
+              if (_depth == null)
+                SelectBox<String>(
+                  value: _dept,
+                  options: [('', 'Pick a department…'), for (final d in session.departmentList.value) (d.str('id'), d.str('name'))],
+                  onChanged: (v) => setState(() => _dept = v),
+                )
+              else
+                _PresetCascade(
+                  key: ValueKey(_scope),
+                  preset: const [],
+                  depth: _depth! + 1,
+                  onChanged: (p) => setState(() => _node = p.length > _depth! ? p[_depth!] : null),
+                ),
+            ],
+          ],
+        ),
+        _until(_expires, 'Leave empty to keep it until removed.', (v) => setState(() => _expires = v)),
+      ],
+    );
+  }
 }

@@ -9,7 +9,10 @@ import '../names.dart';
 import '../session.dart';
 import 'content_doc.dart';
 import 'countries.dart' show Flag;
-import 'staff_shared.dart' show SheetForm, FormFrame;
+import 'hire_dialog.dart';
+import 'roles.dart' show catalogue;
+import 'roles_grant.dart' show relName, relationshipsOf;
+import 'staff_shared.dart';
 import 'curriculum.dart' show curriculumLevels, levelSingular;
 
 /// Breadcrumbs that scroll sideways; on phones a back arrow to the parent leads them.
@@ -350,27 +353,38 @@ class _Pill extends StatelessWidget {
   );
 }
 
-/// Who holds a role on this curriculum node (e.g. its Curriculum head), with a + that opens Grant a role with this place set.
-/// path: the node's ids from the curriculum down; head: on a curriculum, where the role is preset to Curriculum head.
+/// The members route level of a curriculum relation scope.
+const _memberLevel = {0: 'curriculums', 1: 'grades', 2: 'subjects', 6: 'topics'};
+
+/// People on this curriculum node and their relationship to it (head, deputy, author, reviewer, member), as the
+/// web's PeopleHere. Roles follow from rules on the role ("every head of a curriculum holds Curriculum head"), so
+/// here you only say who is what. path: the node's ids from the curriculum down.
 class PeopleHere extends StatefulWidget {
-  const PeopleHere({super.key, required this.scope, required this.object, required this.path, required this.head});
+  const PeopleHere({super.key, required this.scope, required this.object, required this.path, required this.name});
   final int scope;
   final String object;
   final List<String> path;
-  final bool head;
+  final String name;
   @override
   State<PeopleHere> createState() => _PeopleHereState();
 }
 
 class _PeopleHereState extends State<PeopleHere> {
-  /// null while loading; failed: the caller may not list relations here.
+  /// null while loading.
   List<Json>? _rows;
   bool _failed = false;
+  List<Json> _rels = relationshipsOf(const {});
+
+  String get _level => _memberLevel[widget.scope] ?? 'curriculums';
+  List<Place> get _chain => [for (final (i, id) in widget.path.indexed) (scope: levelScopes[i], object: id)];
 
   @override
   void initState() {
     super.initState();
     _load();
+    catalogue().then((c) {
+      if (mounted) setState(() => _rels = relationshipsOf(c));
+    }, onError: (Object _) {});
   }
 
   @override
@@ -388,56 +402,228 @@ class _PeopleHereState extends State<PeopleHere> {
   Future<void> _load() async {
     final object = widget.object;
     try {
-      final rows = await api.relations(scope: widget.scope, object: object);
+      final rows = await api.nodeMembers(_level, object);
       if (mounted && object == widget.object) setState(() => _rows = rows);
     } catch (_) {
       if (mounted && object == widget.object) setState(() => _failed = true);
     }
   }
 
-  void _grant() =>
-      context.go(Uri(path: '/roles', queryParameters: {'grant': '1', 'place': widget.path.join(','), if (widget.head) 'role': 'Curriculum head'}).toString());
+  void _changed() {
+    _load();
+    session.refreshMe();
+  }
+
+  Future<void> _change(Json m, int relationship) async {
+    try {
+      await api.setNodeMember(_level, widget.object, m.str('user'), relationship: relationship);
+      toast('${m.str('name')} is now ${relName(_rels.where((r) => r.i('id') == relationship).firstOrNull).toLowerCase()}');
+    } catch (e) {
+      toastError(e);
+    }
+    _changed();
+  }
+
+  Future<void> _remove(Json m) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Remove ${m.str('name')}?',
+      body: 'They stop being ${relName(m.s('relationship')).toLowerCase()} here, and lose any role a rule gave them for it.',
+      action: 'Remove',
+      run: () => api.removeNodeMember(_level, widget.object, m.str('user')),
+    );
+    if (!ok) return;
+    toast('${m.str('name')} removed');
+    _changed();
+  }
+
+  Future<void> _add() async {
+    final rows = _rows ?? const <Json>[];
+    final ok = await showSheet<bool>(
+      context,
+      (c) => _AddMember(
+        level: _level,
+        scope: widget.scope,
+        object: widget.object,
+        name: widget.name,
+        rels: _rels,
+        canHire: session.can('employments', 'hire', _chain),
+        taken: [for (final m in rows) m.str('user')],
+        hasHead: rows.any((m) => m.i('relation') == 1),
+      ),
+    );
+    if (ok == true && mounted) _changed();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final canGrant = session.canAny('relations', 'assign role');
-    if (_failed && !canGrant) return const SizedBox.shrink();
+    if (_failed) return const SizedBox.shrink();
     final rows = _rows;
+    final canAdd = session.can('members', 'add', _chain);
+    final canChange = session.can('members', 'change relation', _chain);
+    final canRemove = session.can('members', 'remove', _chain);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Ex.line)),
-      ),
-      // The + stays on the right; the label and chips take the rest of the row.
-      child: Row(
+      padding: const EdgeInsets.only(top: 10),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Ex.line))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text('People here', style: Ex.mutedSmall),
-                if (rows == null && !_failed)
-                  Text('…', style: Ex.mutedSmall)
-                else if (rows != null && rows.isEmpty)
-                  Text(widget.head ? 'No curriculum head yet.' : 'Nobody has a role here yet.', style: Ex.mutedSmall)
-                else if (rows != null)
-                  for (final r in rows) ToneChip('${r.s('holder_name') ?? 'Someone'} · ${r.str('role_name')}', tone: Tone.info),
-              ],
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: 'People', style: Ex.text(size: 16, weight: FontWeight.w700)),
+                      if (rows != null) TextSpan(text: '  ${n(rows.length)}', style: Ex.mutedSmall),
+                    ],
+                  ),
+                ),
+              ),
+              if (canAdd) Tip(icon: LucideIcons.userPlus, label: 'Add someone or set the head', size: 16, onPressed: _add),
+            ],
           ),
-          if (canGrant)
-            Tip(
-              icon: LucideIcons.userPlus,
-              label: widget.head ? 'Make someone head or give a role here' : 'Give someone a role here',
-              size: 18,
-              onPressed: _grant,
-            ),
+          if (rows == null)
+            const Skeleton(rows: 2)
+          else if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(canAdd ? 'Nobody yet. Add a head with the + button.' : 'Nobody yet.', style: Ex.mutedSmall),
+            )
+          else
+            for (final (i, m) in rows.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(border: i == rows.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2))),
+                child: Row(
+                  children: [
+                    PersonAvatar(name: m.str('name'), id: m.s('user'), photo: m.n('photo'), size: 32),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(m.str('name'), style: Ex.text(size: 15)),
+                          Text('${m.s('title') ?? 'Staff'}${m.i('expires') > 0 ? ' · until ${date(m.n('expires'))}' : ''}', style: Ex.mutedSmall),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (canChange)
+                      SizedBox(
+                        width: 132,
+                        child: SelectBox<int>(
+                          value: m.i('relation'),
+                          options: [for (final r in _rels) (r.i('id'), relName(r))],
+                          onChanged: (v) {
+                            if (v != m.i('relation')) _change(m, v);
+                          },
+                        ),
+                      )
+                    else
+                      ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
+                    if (canRemove) ...[const SizedBox(width: 6), Tip(icon: LucideIcons.x, label: 'Remove ${m.str('name')}', size: 16, onPressed: () => _remove(m))],
+                  ],
+                ),
+              ),
         ],
       ),
     );
   }
+}
+
+/// Add a staff member to a node with a relationship; someone not on staff yet is added by phone (hire onto the node).
+class _AddMember extends StatefulWidget {
+  const _AddMember({
+    required this.level,
+    required this.scope,
+    required this.object,
+    required this.name,
+    required this.rels,
+    required this.canHire,
+    required this.taken,
+    required this.hasHead,
+  });
+  final String level;
+  final int scope;
+  final String object;
+  final String name;
+  final List<Json> rels;
+  final bool canHire;
+  final List<String> taken;
+  final bool hasHead;
+  @override
+  State<_AddMember> createState() => _AddMemberState();
+}
+
+class _AddMemberState extends State<_AddMember> with SheetForm {
+  String _user = '';
+  late int _rel = widget.hasHead ? 0 : 1;
+  int? _expires;
+
+  List<Json> get _people => session.staffList.value.where((s) => s.i('status') < 3 && !widget.taken.contains(s.str('id'))).toList();
+  String get _relName => relName(widget.rels.where((r) => r.i('id') == _rel).firstOrNull);
+
+  Future<void> _submit() async {
+    if (_user.isEmpty) return;
+    await run(() async {
+      try {
+        final m = await api.setNodeMember(widget.level, widget.object, _user, relationship: _rel, expires: _expires == null ? null : _expires! + day - 1000);
+        toast('${m.str('name')} added as ${relName(m.s('relationship')).toLowerCase()}');
+        if (mounted) Navigator.of(context).pop(true);
+      } on ApiError catch (e) {
+        if (e.code == 'not_staff') throw ApiError(e.status, e.code, 'Only Eduxal staff can be added.');
+        if (e.code == 'not_held') throw ApiError(e.status, e.code, 'You can only add someone if you hold what their roles here would give them.');
+        rethrow;
+      }
+    });
+  }
+
+  Future<void> _byPhone() async {
+    final nav = Navigator.of(context);
+    final id = await showHire(context, node: (scope: widget.scope, object: widget.object, name: widget.name), relationship: _rel, relationshipName: _relName);
+    if (id != null) nav.pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) => FormFrame(
+    title: 'Add someone',
+    intro: 'What they can do here comes from role rules, e.g. every head of a curriculum holds Curriculum head.',
+    error: error,
+    busy: busy,
+    submit: 'Add',
+    busyText: 'Adding…',
+    onSubmit: _user.isEmpty ? null : _submit,
+    children: [
+      SelectBox<String>(
+        label: 'Staff member',
+        value: _user,
+        options: [('', 'Pick a staff member…'), for (final s in _people) (s.str('id'), '${s.str('name')} · ${s.str('title')}')],
+        onChanged: (v) => setState(() => _user = v),
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const GroupLabel('As'),
+          ChoiceRow<int>(value: _rel, options: [for (final r in widget.rels) (r.i('id'), relName(r))], onChanged: (v) => setState(() => _rel = v)),
+        ],
+      ),
+      FieldInput(
+        spec: const FieldSpec('expires', 'Until', type: FieldType.date),
+        value: _expires,
+        onChanged: (v) => setState(() => _expires = v as int?),
+      ),
+      if (widget.canHire)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: busy ? null : _byPhone,
+            icon: const Icon(LucideIcons.userPlus, size: 16),
+            label: const Text('Someone not on staff yet? Add them by phone'),
+          ),
+        ),
+    ],
+  );
 }

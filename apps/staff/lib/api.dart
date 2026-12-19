@@ -75,13 +75,22 @@ class StaffApi {
   Future<Json> setRoleAction(String id, int resource, int action, int? guard) => c.put('/system/roles/$id/permissions/$resource/$action', {'guard': guard});
   Future<Json> removeRoleAction(String id, int resource, int action) => c.delete('/system/roles/$id/permissions/$resource/$action');
 
-  /// { holders: [relations rows], rules: [{ id, relation:{id,name,description}, scope, object, object_name, grantor_name, expires, created, applies:[{resource, action}] }] }
+  /// { holders: [relations rows], rules: [{ id, relationship:{id,name}, scope, object|null, object_name|null, label, grantor, expires, created }] }
   Future<Json> roleAssignments(String id) => c.get('/system/roles/$id/assignments');
 
-  /// A rule: every active staff member gets the role's applicable permissions on objects they have [relation] to.
-  Future<Json> addRoleRule(String id, int relation, {int? scope, String? object, int? expires}) =>
-      c.post('/system/roles/$id/rules', {'relation': relation, 'scope': ?scope, 'object': ?object, 'expires': ?expires});
+  /// A rule: every person with [relationship] to a node of [scope] (or to [object] only) holds the role there.
+  Future<Json> addRoleRule(String id, {required int relationship, required int scope, String? object, int? expires}) =>
+      c.post('/system/roles/$id/rules', {'relationship': relationship, 'scope': scope, 'object': ?object, 'expires': ?expires});
   Future<void> removeRoleRule(String id, String rule) => c.delete('/system/roles/$id/rules/$rule');
+
+  /// People on a curriculum node ([level]: curriculums, grades, subjects, topics):
+  /// [{ user, name, photo, title, relation, relationship, grantor_name, expires, created }].
+  Future<List<Json>> nodeMembers(String level, String id) => c.items('/system/$level/$id/members');
+
+  /// Adds a staff member to a node or changes their relationship (0 member, 1 head, …). Answers the member row.
+  Future<Json> setNodeMember(String level, String id, String user, {int? relationship, int? expires}) =>
+      c.put('/system/$level/$id/members/$user', {'relationship': ?relationship, 'expires': ?expires});
+  Future<void> removeNodeMember(String level, String id, String user) => c.delete('/system/$level/$id/members/$user');
 
   /// Invites someone by phone; resolves the user row (status 0 invited) plus notified.
   Future<Json> inviteUser({required String phone, required String name, String? email}) =>
