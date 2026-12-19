@@ -195,7 +195,7 @@ class _PresetCascadeState extends State<_PresetCascade> {
 
 /// "Until (optional)" with its hint.
 Widget _until(int? value, String hint, ValueChanged<int?> onChanged) => FieldInput(
-  spec: FieldSpec('expires', 'Until (optional)', type: FieldType.date, hint: hint),
+  spec: FieldSpec('expires', 'Until', type: FieldType.date, hint: hint),
   value: value,
   onChanged: (v) => onChanged(v as int?),
 );

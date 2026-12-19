@@ -147,8 +147,8 @@ ThemeData eduxalTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Ex.white,
-      isDense: false,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: border(Ex.line3),
       enabledBorder: border(Ex.line3),
       focusedBorder: border(Ex.teal, 2),

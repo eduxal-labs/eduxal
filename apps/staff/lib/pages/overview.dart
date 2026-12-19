@@ -297,23 +297,39 @@ class _Kpis extends StatelessWidget {
     // As the web: one strip between two lines, cells at least 170 wide, a thin line between cells.
     return LayoutBuilder(
       builder: (context, c) {
-        final cols = (c.maxWidth / 170).floor().clamp(1, cards.length);
-        final w = c.maxWidth / cols;
+        // Phones (under 760): two columns with lines between rows, as the web's media rule.
+        final phone = MediaQuery.sizeOf(context).width < 760;
+        final cols = phone ? 2 : (c.maxWidth / 170).floor().clamp(1, cards.length);
+        final pad = phone ? 12.0 : 16.0;
         return Container(
           decoration: const BoxDecoration(
             border: Border.symmetric(horizontal: BorderSide(color: Ex.line)),
           ),
-          child: Wrap(
+          child: Column(
             children: [
-              for (final (i, k) in cards.indexed)
-                Container(
-                  width: w,
-                  constraints: const BoxConstraints(minHeight: 112),
-                  padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 16, 16, 16, 16),
-                  decoration: BoxDecoration(
-                    border: Border(left: i == 0 ? BorderSide.none : const BorderSide(color: Ex.line2)),
+              for (var r = 0; r * cols < cards.length; r++)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var j = 0; j < cols; j++)
+                        Expanded(
+                          child: r * cols + j >= cards.length
+                              ? const SizedBox.shrink()
+                              : Container(
+                                  constraints: BoxConstraints(minHeight: phone ? 96 : 112),
+                                  padding: EdgeInsets.fromLTRB(j == 0 ? 0 : pad, pad + 2, pad, pad + 2),
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                      left: j == 0 ? BorderSide.none : const BorderSide(color: Ex.line2),
+                                      top: r == 0 ? BorderSide.none : const BorderSide(color: Ex.line2),
+                                    ),
+                                  ),
+                                  child: cards[r * cols + j],
+                                ),
+                        ),
+                    ],
                   ),
-                  child: k,
                 ),
             ],
           ),

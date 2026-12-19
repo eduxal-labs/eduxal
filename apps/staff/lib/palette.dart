@@ -46,7 +46,7 @@ List<_Item> _actions() {
     if (c('openings', 'create')) const _Item('Actions', 'New opening', Icons.person_search_outlined, '/hiring?new=1'),
     if (c('jobs', 'view')) const _Item('Actions', 'Failed AI runs', Icons.auto_awesome_outlined, '/ai?status=failed'),
     const _Item('Account', 'Profile', Icons.person_outline, '#profile'),
-    const _Item('Account', 'My sessions', Icons.devices_outlined, '#sessions'),
+    const _Item('Account', 'Sessions', LucideIcons.smartphone, '#sessions'),
     const _Item('Account', 'Permissions', Icons.verified_user_outlined, '#permissions'),
   ];
 }

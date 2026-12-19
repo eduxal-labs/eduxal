@@ -1,5 +1,5 @@
 // The signed-in person's own account, opened from the account menu as sheets (never a page):
-// Profile (name, email, photo) and My sessions (devices signed in). Permissions lives in permissions.dart.
+// Profile (photo, name, email) and Sessions (devices signed in), as the web's AccountSheets.tsx. Permissions lives in permissions.dart.
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:file_picker/file_picker.dart';
@@ -9,11 +9,12 @@ import '../api.dart';
 import '../labels.dart';
 import '../names.dart';
 import '../session.dart';
+import 'staff_shared.dart';
 
 const _types = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp'};
 
 Future<void> openProfile(BuildContext context) => openModalSheet(context, title: 'Profile', builder: (c) => const _Profile());
-Future<void> openSessions(BuildContext context) => openModalSheet(context, title: 'My sessions', builder: (c) => const _Sessions());
+Future<void> openSessions(BuildContext context) => openModalSheet(context, title: 'Sessions', builder: (c) => const _Sessions());
 
 class _Profile extends StatefulWidget {
   const _Profile();
@@ -95,57 +96,80 @@ class _ProfileState extends State<_Profile> {
     listenable: session,
     builder: (context, _) {
       final a = session.account;
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
+      final staff = a?.obj('staff');
+      Widget field(String label, TextEditingController c, {bool optional = false, bool readOnly = false, String? hint, int max = 100, TextInputType? type}) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Center(
-            child: PersonAvatar(name: a?.str('name') ?? '?', id: a?.s('id'), photo: a?.n('photo'), size: 96),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Tip(icon: Icons.photo_camera_outlined, label: _uploading ? 'Uploading…' : 'Upload a photo', onPressed: _uploading ? null : _upload),
-              if (a?.n('photo') != null) ...[
-                const SizedBox(width: 8),
-                Tip(icon: Icons.delete_outline, label: 'Remove photo', danger: true, onPressed: _removePhoto),
-              ],
-            ],
+          Text.rich(
+            TextSpan(children: [TextSpan(text: label), if (optional) TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted))]),
+            style: Ex.text(size: 14, weight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
-          Text('JPEG, PNG or WebP, up to 2 MB.', style: Ex.mutedSmall, textAlign: TextAlign.center),
-          if (a?.obj('staff') != null) ...[
-            const SizedBox(height: 4),
-            Text('${a!.obj('staff')!.str('title')} at Eduxal', style: Ex.mutedSmall, textAlign: TextAlign.center),
-          ],
-          const SizedBox(height: 22),
-          TextField(
-            controller: _name,
-            maxLength: 100,
-            decoration: const InputDecoration(labelText: 'Name', counterText: ''),
+          TextField(controller: c, readOnly: readOnly, maxLength: max, keyboardType: type, decoration: InputDecoration(counterText: '', fillColor: readOnly ? Ex.paper3 : null)),
+          if (hint != null) ...[const SizedBox(height: 6), Text(hint, style: Ex.mutedSmall)],
+        ],
+      );
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+        children: [
+          // Photo row: avatar, name, title, and small photo buttons, with a line under it.
+          Container(
+            padding: const EdgeInsets.only(bottom: 16),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Ex.line2))),
+            child: Row(
+              children: [
+                PersonAvatar(name: a?.str('name') ?? '?', id: a?.s('id'), photo: a?.n('photo'), size: 72),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(a?.str('name') ?? '', style: Ex.text(size: 15, weight: FontWeight.w600)),
+                      const SizedBox(height: 3),
+                      Text(staff != null ? '${staff.str('title')} at Eduxal' : 'Eduxal', style: Ex.mutedSmall),
+                      const SizedBox(height: 7),
+                      Row(
+                        children: [
+                          Tip(
+                            icon: Icons.photo_camera_outlined,
+                            size: 16,
+                            label: _uploading ? 'Uploading…' : (a?.n('photo') != null ? 'Change photo' : 'Add a photo'),
+                            onPressed: _uploading ? null : _upload,
+                          ),
+                          if (a?.n('photo') != null) ...[
+                            const SizedBox(width: 6),
+                            Tip(icon: Icons.delete_outline, size: 16, label: 'Remove photo', danger: true, onPressed: _removePhoto),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(height: 18),
+          field('Name', _name),
           const SizedBox(height: 14),
-          TextField(
-            controller: _email,
-            maxLength: 200,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Email (optional)', counterText: ''),
-          ),
+          field('Email', _email, optional: true, max: 200, type: TextInputType.emailAddress),
           const SizedBox(height: 14),
-          TextField(
-            controller: _phone,
-            readOnly: true,
-            decoration: const InputDecoration(labelText: 'Phone', helperText: 'You sign in with this number. Change it in the Eduxal app.'),
-          ),
+          field('Phone', _phone, readOnly: true, hint: 'You sign in with this number. Change it in the Eduxal app.'),
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk)),
+              padding: const EdgeInsets.only(top: 14),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline, size: 16, color: Ex.redInk),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk))),
+                ],
+              ),
             ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton(onPressed: _saving || !_dirty ? null : _save, child: Text(_saving ? 'Updating…' : 'Update')),
+            alignment: Alignment.centerRight,
+            child: FilledButton(onPressed: _saving || !_dirty || _name.text.trim().isEmpty ? null : _save, child: Text(_saving ? 'Updating…' : 'Update')),
           ),
         ],
       );
@@ -165,21 +189,21 @@ class _SessionsState extends State<_Sessions> {
   void _revoke(Json s) => confirmAction(
     context,
     title: 'Sign out ${s.str('name')}?',
-    body: 'That device will need a new code to sign in.',
+    body: 'That device will need a new WhatsApp code to sign in.',
     action: 'Sign out device',
     run: () async {
       await api.revokeSession(s.str('id'));
-      toast('Device signed out');
+      toast('${s.str('name')} signed out');
       if (mounted) setState(() => _reload++);
     },
   );
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
+    padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
     children: [
       Text(
-        'Devices signed in to your Eduxal account. A device you sign out needs a new WhatsApp code. To leave this device, use Sign out.',
+        'Devices signed in to your Eduxal account. To end this one, use Sign out.',
         style: Ex.mutedSmall,
       ),
       const SizedBox(height: 8),
@@ -189,30 +213,42 @@ class _SessionsState extends State<_Sessions> {
         loading: const Skeleton(rows: 2),
         builder: (context, list, _) {
           // This device first.
-          final sorted = [...list]..sort((a, b) => (b.b('current') ? 1 : 0).compareTo(a.b('current') ? 1 : 0));
+          final sorted = [...list]..sort((a, b) {
+            final c = (b.b('current') ? 1 : 0).compareTo(a.b('current') ? 1 : 0);
+            return c != 0 ? c : b.i('created').compareTo(a.i('created'));
+          });
           return Column(
             children: [
-              for (final s in sorted)
-                LineTile(
-                  leading: Icon(_deviceIcon(s.i('platform')), color: Ex.muted),
-                  title: Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+              for (final (i, s) in sorted.indexed)
+                // As the web's .line-item: device tile, name and details, and a small sign-out button.
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(border: i == sorted.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2))),
+                  child: Row(
                     children: [
-                      Text(s.str('name')),
-                      if (s.b('current')) const ToneChip('This device', tone: Tone.ok),
+                      RowIcon(_deviceIcon(s.i('platform')), size: 36, tone: s.b('current') ? Tone.info : Tone.off),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [Text(s.str('name'), style: Ex.text(size: 15)), if (s.b('current')) const ToneChip('This device', tone: Tone.ok)],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${platformName[s.i('platform')] ?? 'Device'} · signed in ${ago(s.n('created'))} · ends ${dateTime(s.n('expires'))} if not used',
+                              style: Ex.mutedSmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      // The current session ends with Sign out, not from here.
+                      if (!s.b('current')) ...[const SizedBox(width: 10), Tip(icon: Icons.logout, size: 16, label: 'Sign out ${s.str('name')}', onPressed: () => _revoke(s))],
                     ],
                   ),
-                  subtitle: Text(
-                    '${platformName[s.i('platform')] ?? 'Device'} · signed in ${ago(s.n('created'))} · ends ${dateTime(s.n('expires'))} if not used',
-                  ),
-                  // The current session ends with Sign out, not from here.
-                  trailing: s.b('current') ? null : Tip(icon: Icons.logout, label: 'Sign this device out', onPressed: () => _revoke(s)),
-                ),
-              if (sorted.length == 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text('No other devices are signed in.', style: Ex.mutedSmall),
                 ),
             ],
           );
@@ -222,8 +258,5 @@ class _SessionsState extends State<_Sessions> {
   );
 }
 
-IconData _deviceIcon(int platform) => switch (platform) {
-  0 || 1 => Icons.smartphone_outlined,
-  3 => Icons.desktop_windows_outlined,
-  _ => Icons.language,
-};
+// The web uses one phone-shaped device icon for every session.
+IconData _deviceIcon(int platform) => LucideIcons.smartphone;

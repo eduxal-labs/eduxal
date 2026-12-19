@@ -10,7 +10,7 @@ import 'labels.dart';
 import 'names.dart';
 import 'session.dart';
 
-Future<void> openPermissions(BuildContext context) => openModalSheet(context, title: 'Your permissions', builder: (c) => const _Permissions());
+Future<void> openPermissions(BuildContext context) => openModalSheet(context, title: 'Permissions', width: 560, builder: (c) => const _Permissions());
 
 Json? _catalogue;
 

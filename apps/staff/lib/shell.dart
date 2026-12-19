@@ -4,6 +4,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -165,15 +166,17 @@ class _ShellState extends State<Shell> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: const Row(
+        title: Row(
           children: [
-            Image(image: Ex.logo, width: 30, height: 30),
-            SizedBox(width: 8),
-            _Wordmark(),
+            const Image(image: Ex.logo, width: 30, height: 30),
+            const SizedBox(width: 8),
+            // Phones show the wordmark alone, as the web's top bar.
+            Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
           ],
         ),
         actions: [
-          IconButton(tooltip: 'Search or jump to', onPressed: () => openPalette(context), icon: const Icon(Icons.search)),
+          Tip(icon: Icons.search, label: 'Search or jump to', onPressed: () => openPalette(context)),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: InkResponse(
@@ -207,57 +210,69 @@ class _ShellState extends State<Shell> {
 
   void _moreSheet(BuildContext context, List<Section> rest, String? current) {
     final account = session.account;
+    // As the web's More sheet: compact 48px rows, muted icons, the open section on white;
+    // then the account row with a sign-out button, and the account items.
+    Widget item(BuildContext c, IconData icon, String text, VoidCallback run, {bool active = false}) => Material(
+      color: active ? Ex.white : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          Navigator.of(c).pop();
+          run();
+        },
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: Ex.muted),
+              const SizedBox(width: 14),
+              Expanded(child: Text(text, style: Ex.text(size: 15, weight: active ? FontWeight.w600 : FontWeight.w500))),
+            ],
+          ),
+        ),
+      ),
+    );
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (c) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.7,
-        maxChildSize: 0.95,
-        builder: (c, scroll) => ListView(
-          controller: scroll,
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-          children: [
-            for (final s in rest)
-              ListTile(
-                leading: Icon(s.icon, color: current == s.id ? Ex.tealInk : null),
-                title: Text(s.label),
-                selected: current == s.id,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                onTap: () {
-                  Navigator.of(c).pop();
-                  context.go(s.path);
-                },
-              ),
-            const Divider(height: 24),
-            ListTile(
-              leading: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 38),
-              title: Text(account?.str('name') ?? ''),
-              subtitle: Text(account?.obj('staff')?.str('title') ?? 'Staff'),
+      showDragHandle: true,
+      backgroundColor: Ex.paper,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+      builder: (c) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+        children: [
+          for (final s in rest) item(c, s.icon, s.label, () => context.go(s.path), active: current == s.id),
+          Container(
+            margin: const EdgeInsets.only(top: 6, bottom: 2),
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: Ex.line))),
+            child: Row(
+              children: [
+                PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 38),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(account?.str('name') ?? '', style: Ex.text(size: 14.5, weight: FontWeight.w600)),
+                      Text(account?.obj('staff')?.str('title') ?? 'Staff', style: Ex.mutedSmall),
+                    ],
+                  ),
+                ),
+                Tip(icon: LucideIcons.logOut, label: 'Sign out', onPressed: () => session.signOut()),
+              ],
             ),
-            for (final (icon, text, run) in <(IconData, String, VoidCallback)>[
-              (Icons.person_outline, 'Profile', () => openProfile(context)),
-              (Icons.devices_outlined, 'My sessions', () => openSessions(context)),
-              (Icons.verified_user_outlined, 'Permissions', () => openPermissions(context)),
-            ])
-              ListTile(
-                leading: Icon(icon),
-                title: Text(text),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                onTap: () {
-                  Navigator.of(c).pop();
-                  run();
-                },
-              ),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: const Text('Sign out'),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              onTap: () => session.signOut(),
-            ),
-          ],
-        ),
+          ),
+          item(c, LucideIcons.user, 'Profile', () => openProfile(context)),
+          item(c, LucideIcons.smartphone, 'Sessions', () => openSessions(context)),
+          item(c, LucideIcons.shield, 'Permissions', () => openPermissions(context)),
+          item(c, LucideIcons.download, 'Get the app', () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication)),
+        ],
       ),
     );
   }
@@ -406,19 +421,32 @@ class _AccountButton extends StatelessWidget {
                 ].whereType<String>().join(' · '),
                 style: Ex.mutedSmall,
               ),
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: Ex.line2),
               const SizedBox(height: 8),
             ],
           ),
         ),
-        MenuItemButton(leadingIcon: const Icon(Icons.person_outline, size: 18), onPressed: () => openProfile(context), child: const Text('Profile')),
-        MenuItemButton(leadingIcon: const Icon(Icons.devices_outlined, size: 18), onPressed: () => openSessions(context), child: const Text('My sessions')),
+        MenuItemButton(leadingIcon: const Icon(LucideIcons.user, size: 18), onPressed: () => openProfile(context), child: const Text('Profile')),
+        MenuItemButton(leadingIcon: const Icon(LucideIcons.smartphone, size: 18), onPressed: () => openSessions(context), child: const Text('Sessions')),
+        MenuItemButton(leadingIcon: const Icon(LucideIcons.shield, size: 18), onPressed: () => openPermissions(context), child: const Text('Permissions')),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.verified_user_outlined, size: 18),
-          onPressed: () => openPermissions(context),
-          child: const Text('Permissions'),
+          leadingIcon: const Icon(LucideIcons.download, size: 18),
+          onPressed: () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication),
+          child: const Text('Get the app'),
         ),
-        const Divider(height: 12),
-        MenuItemButton(leadingIcon: const Icon(Icons.logout, size: 18), onPressed: () => session.signOut(), child: const Text('Sign out')),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: SizedBox(
+            width: 300,
+            child: OutlinedButton.icon(
+              onPressed: () => session.signOut(),
+              icon: const Icon(LucideIcons.logOut, size: 18),
+              label: const Text('Sign out'),
+              style: OutlinedButton.styleFrom(shape: const StadiumBorder(), minimumSize: const Size.fromHeight(40)),
+            ),
+          ),
+        ),
       ],
       builder: (context, ctl, _) => Tooltip(
         message: rail ? name : '',
@@ -450,7 +478,7 @@ class _AccountButton extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.unfold_more, size: 18, color: Ex.muted),
+                  const Icon(LucideIcons.chevronUp, size: 18, color: Ex.muted),
                 ],
               ],
             ),
