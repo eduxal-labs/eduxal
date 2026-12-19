@@ -41,7 +41,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.SCHOOL_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE" ]; then echo "::warning::SCHOOL_KEYSTORE not set: APK signed with a debug key"; exit 0; fi
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          # tolerate line breaks or spaces from pasting
+          CLEAN=$(printf '%s' "$KEYSTORE" | tr -d ' \r\n\t')
+          if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/upload.jks" 2>/dev/null; then
+            echo "::error::SCHOOL_KEYSTORE is not valid base64 (${#CLEAN} characters; it should start with MII and be only the one keystore line from the note)"; exit 1
+          fi
+          keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASSWORD" >/dev/null || { echo "::error::SCHOOL_KEYSTORE_PASSWORD does not open the keystore"; exit 1; }
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "${KEY_PASSWORD:-$STORE_PASSWORD}" > android/key.properties
       - run: flutter build apk --release
       - run: flutter build appbundle --release
