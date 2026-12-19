@@ -40,7 +40,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.STAFF_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE" ]; then echo "::warning::STAFF_KEYSTORE not set: APK signed with a debug key"; exit 0; fi
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          # Keep only base64 characters: pasting can add line breaks, spaces or a stray mark.
+          CLEAN=$(printf '%s' "$KEYSTORE" | tr -cd 'A-Za-z0-9+/=')
+          if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/upload.jks" 2>/dev/null; then
+            echo "::error::STAFF_KEYSTORE is not valid base64 (${#CLEAN} characters; it should start with MII and be the .jks encoded with base64 -w0)"; exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::STAFF keystore, STAFF_KEYSTORE_PASSWORD or STAFF_KEY_ALIAS do not match"; exit 1
+          fi
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "${KEY_PASSWORD:-$STORE_PASSWORD}" > android/key.properties
       - run: flutter build apk --release
       - run: flutter build appbundle --release
