@@ -11,5 +11,6 @@ export 'src/icons.dart';
 export 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 export 'src/theme.dart';
 export 'src/widgets/basics.dart';
+export 'src/widgets/code_boxes.dart';
 export 'src/widgets/dialogs.dart';
 export 'src/widgets/loads.dart';

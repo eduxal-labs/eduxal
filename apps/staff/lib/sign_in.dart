@@ -172,15 +172,6 @@ class _SignInPageState extends State<SignInPage> {
                         const Image(image: Ex.logo, width: 44, height: 44),
                         const SizedBox(width: 10),
                         Text('eduxal', style: Ex.heading(size: 26, weight: FontWeight.w800)),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(6)),
-                          child: Text(
-                            'staff',
-                            style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.tealInk),
-                          ),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 28),
@@ -305,21 +296,11 @@ class _SignInPageState extends State<SignInPage> {
         child: Text('Development API: your code is $_devCode', style: Ex.text(size: 14, color: Ex.amberInk)),
       ),
     const SizedBox(height: 20),
-    TextField(
+    CodeBoxes(
       controller: _code,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      textAlign: TextAlign.center,
-      maxLength: 6,
-      autofillHints: const [AutofillHints.oneTimeCode],
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: Ex.heading(size: 28, weight: FontWeight.w700).copyWith(letterSpacing: 12),
-      decoration: const InputDecoration(counterText: '', hintText: '••••••'),
-      onChanged: (v) {
-        setState(() {});
-        if (v.length == 6) _verify();
-      },
-      onSubmitted: (_) => _verify(),
+      error: _error != null,
+      onChanged: (_) => setState(() => _error = null),
+      onCompleted: (_) => _verify(),
     ),
     _errorLine(),
     const SizedBox(height: 20),
