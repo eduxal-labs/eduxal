@@ -474,7 +474,7 @@ class _RoleDetailState extends State<RoleDetail> {
     super.dispose();
   }
 
-  bool _editable(Json r) => !r.b('locked') && (session.can('permissions', 'add to role') || session.can('permissions', 'remove from role'));
+  bool _editable(Json r) => (session.can('permissions', 'add to role') || session.can('permissions', 'remove from role'));
 
   /// Runs a permission change; the answer carries the role's new permissions and resources.
   Future<void> _change(Future<Json> Function() f, String done) async {
@@ -562,7 +562,7 @@ class _RoleDetailState extends State<RoleDetail> {
         ),
         Toolbar(
           children: [
-            if (!r.b('locked') && session.can('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit name and description', onPressed: () => _edit(r)),
+            if (session.can('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit name and description', onPressed: () => _edit(r)),
             if (session.can('roles', 'clone'))
               Tip(
                 icon: Icons.copy_outlined,
@@ -582,10 +582,9 @@ class _RoleDetailState extends State<RoleDetail> {
                 icon: Icon(r.b('enabled') ? Icons.pause_outlined : Icons.play_arrow_outlined, size: 18),
                 label: Text(r.b('enabled') ? 'Disable' : 'Enable'),
               ),
-            if (!r.b('locked') && session.can('roles', 'delete')) DangerButton(icon: Icons.delete_outline, label: 'Delete role', onPressed: () => _remove(r)),
+            if (session.can('roles', 'delete')) DangerButton(icon: Icons.delete_outline, label: 'Delete role', onPressed: () => _remove(r)),
           ],
         ),
-        if (r.b('locked')) const Hint('Default roles are locked: they can be disabled or cloned, not edited.', icon: Icons.lock_outline),
         if (_holders.data != null)
           DetailBlock(
             title: 'Held by',
