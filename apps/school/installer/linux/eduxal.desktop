@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Eduxal
+Comment=Your schools: classes, children, fees and the office, offline
+Exec=eduxal
+Icon=eduxal
+Categories=Office;Education;
+StartupWMClass=com.eduxal.school
+Terminal=false

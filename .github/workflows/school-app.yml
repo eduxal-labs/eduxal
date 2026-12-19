@@ -1,0 +1,189 @@
+# Builds the Eduxal app for schools (apps/school: owners, staff, guardians) for Android, Windows, Linux,
+# macOS and iOS, and puts the installers on a pre-release named "Eduxal app preview" (tag app-preview),
+# replaced on every run. Also publishes to files.eduxal.com/app/builds/ (never the old app's builds/
+# nor staff/builds/). Separate from build.yml/release.yml (old app) and staff-app.yml.
+
+name: School app
+
+on:
+  push:
+    branches: [claude/project-thread-ulwjwt]
+    paths: ['apps/school/**', 'packages/**', '.github/workflows/school-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/school } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk eduxal-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: apps/school/eduxal-android.apk, retention-days: 14 }
+
+  linux:
+    runs-on: ubuntu-22.04
+    defaults: { run: { working-directory: apps/school } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build linux --release
+      # Installers, not archives: a .deb (double-click on Ubuntu/Debian) and an AppImage (any distro).
+      - run: installer/linux/package.sh "$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          retention-days: 14
+          path: |
+            apps/school/eduxal-linux-x64.deb
+            apps/school/eduxal-linux-x64.AppImage
+
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: apps/school } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build windows --release
+      # A setup .exe (Inno Setup), not a zip: per-user install, Start menu shortcut, uninstaller.
+      - shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          $v = ((Select-String -Path pubspec.yaml -Pattern '^version:' | Select-Object -First 1).Line -split '\s+')[1].Split('+')[0]
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" "/DSourceDir=$PWD\build\windows\x64\runner\Release" installer\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: apps/school/eduxal-setup.exe, retention-days: 14 }
+
+  macos:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: apps/school } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build macos --release
+      # A .dmg to drag into Applications. Not notarised yet: the first open is right-click > Open.
+      - run: |
+          mkdir -p dmg && cp -R build/macos/Build/Products/Release/Eduxal.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Eduxal -srcfolder dmg -ov -format UDZO eduxal-macos.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: apps/school/eduxal-macos.dmg, retention-days: 14 }
+
+  # iOS is only built (no signing team yet), so a broken iOS build shows here; nothing is published.
+  ios:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: apps/school } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build ios --release --no-codesign
+
+  preview:
+    needs: [android, linux, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete app-preview --yes --cleanup-tag || true
+          gh release create app-preview out/* --prerelease --target "${{ github.sha }}" \
+            --title "Eduxal app preview" \
+            --notes "Eduxal app for schools built from ${GITHUB_SHA::7} on ${{ github.ref_name }}. Android APK (allow installs from this source), Windows installer (run eduxal-setup.exe), macOS (open eduxal-macos.dmg, drag Eduxal to Applications, first open with right-click > Open), Linux .deb (double-click to install on Ubuntu/Debian) or AppImage (any distro: make it executable, then open it). Talks to https://api.eduxal.com."
+
+  # Puts the builds on files.eduxal.com under app/builds/ only (the old app's builds/ and app/builds/
+  # are never touched), with app/builds/latest.json and index.json in the same format as the old app's.
+  publish:
+    needs: [android, linux, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: apps/school/pubspec.yaml, sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Install rclone
+        run: curl -fsSL https://rclone.org/install.sh | sudo bash
+      - name: Configure rclone for R2
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+        run: |
+          mkdir -p ~/.config/rclone
+          cat > ~/.config/rclone/rclone.conf << EOC
+          [r2]
+          type = s3
+          provider = Cloudflare
+          access_key_id = ${R2_ACCESS_KEY_ID}
+          secret_access_key = ${R2_SECRET_ACCESS_KEY}
+          endpoint = https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
+          acl = private
+          no_check_bucket = true
+          EOC
+      - name: Upload to app/builds/
+        env:
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          BUILD=$(date -u +"%Y%m%d-%H%M%S")
+          SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          TS=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          VERSION="$(grep -m1 '^version:' apps/school/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)+${GITHUB_RUN_NUMBER}"
+          P="app/builds/${BUILD}"
+          mkdir -p up/android up/windows up/linux up/macos
+          cp out/eduxal-android.apk up/android/
+          cp out/eduxal-macos.dmg up/macos/
+          cp out/eduxal-setup.exe up/windows/
+          cp out/eduxal-linux-x64.deb out/eduxal-linux-x64.AppImage up/linux/
+          size() { stat -c %s "$1"; }
+          jq -n --arg build "$BUILD" --arg commit "$SHA" --arg branch "${GITHUB_REF_NAME}" --arg version "$VERSION" --arg timestamp "$TS" \
+            --arg android "$P/android/eduxal-android.apk" --arg windows "$P/windows/eduxal-setup.exe" --arg linux "$P/linux/eduxal-linux-x64.deb" --arg appimage "$P/linux/eduxal-linux-x64.AppImage" --arg macos "$P/macos/eduxal-macos.dmg" \
+            --argjson sa "$(size up/android/eduxal-android.apk)" --argjson sw "$(size up/windows/eduxal-setup.exe)" --argjson sl "$(size up/linux/eduxal-linux-x64.deb)" --argjson si "$(size up/linux/eduxal-linux-x64.AppImage)" --argjson sm "$(size up/macos/eduxal-macos.dmg)" \
+            '{build:$build, commit:$commit, branch:$branch, version:$version, timestamp:$timestamp,
+              artifacts:{android:$android, windows:$windows, linux:$linux, appimage:$appimage, macos:$macos}, sizes:{android:$sa, windows:$sw, linux:$sl, appimage:$si, macos:$sm}}' > latest.json
+          rclone copyto "r2:${R2_BUCKET}/app/builds/index.json" old.json 2>/dev/null || echo '[]' > old.json
+          jq empty old.json 2>/dev/null || echo '[]' > old.json
+          jq --slurpfile e latest.json '($e + .)[:50]' old.json > index.json
+          rclone copy up/ "r2:${R2_BUCKET}/${P}/"
+          rclone copyto latest.json "r2:${R2_BUCKET}/app/builds/latest.json"
+          rclone copyto index.json "r2:${R2_BUCKET}/app/builds/index.json"
+          cat latest.json
+      - name: Purge the cached app latest.json and index.json
+        env:
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          curl -sf -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
+            --data '{"files":["https://files.eduxal.com/app/builds/latest.json","https://files.eduxal.com/app/builds/index.json"]}' || echo "Cache purge failed (files still update within the cache time)"
