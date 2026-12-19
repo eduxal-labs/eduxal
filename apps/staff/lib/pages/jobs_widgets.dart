@@ -211,31 +211,49 @@ class JobRow extends StatelessWidget {
   final bool showLesson;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) {
+  // The numbers sit in columns on the right when the row has room (as the web), under the name when it has not.
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _build(context, box.maxWidth >= 720));
+
+  Widget _build(BuildContext context, bool wide) {
     final j = job;
-    final wide = isWide(context);
     final failed = j.i('status') == 3 && !isCancelled(j) && j.str('error').isNotEmpty;
-    final nums = Ticking(
-      on: isActive(j),
-      builder: (c, now) => Wrap(
-        spacing: 12,
-        crossAxisAlignment: WrapCrossAlignment.center,
+    // As the web's .ai-nums: chip, tokens, cost and duration in fixed columns, numbers right-aligned.
+    Widget num(String tip, String text, {IconData? icon, Color? color}) => Tooltip(
+      message: tip,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
         children: [
-          if (wide) JobChip(j),
-          Tooltip(
-            message: 'Input tokens',
-            child: Text('${n(j.i('input'))} tok', style: Ex.mutedSmall),
-          ),
-          Tooltip(
-            message: 'Cost',
-            child: Text(usd(j.i('cost')), style: Ex.text(size: 13, weight: FontWeight.w600)),
-          ),
-          Tooltip(
-            message: 'Duration',
-            child: Text(duration(took(j, now)), style: Ex.mutedSmall),
-          ),
+          if (icon != null) Icon(icon, size: 14, color: Ex.faint),
+          Text(text, style: Ex.text(size: 13.5, color: color ?? Ex.ink)),
         ],
       ),
+    );
+    final nums = Ticking(
+      on: isActive(j),
+      builder: (c, now) {
+        final cells = [
+          num('Input tokens', n(j.i('input')), icon: LucideIcons.layers),
+          num('Cost', usd(j.i('cost'))),
+          num('Duration', duration(took(j, now)), icon: LucideIcons.clock, color: Ex.muted),
+        ];
+        if (!wide) return Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [JobChip(j), ...cells]);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            SizedBox(
+              width: 112,
+              child: Align(alignment: Alignment.centerLeft, child: JobChip(j)),
+            ),
+            for (final (i, w) in [(0, 92.0), (1, 80.0), (2, 80.0)])
+              SizedBox(
+                width: w,
+                child: Align(alignment: Alignment.centerRight, child: cells[i]),
+              ),
+          ],
+        );
+      },
     );
     return LineTile(
       selected: selected,
@@ -245,11 +263,16 @@ class JobRow extends StatelessWidget {
         TextSpan(
           children: [
             TextSpan(text: jobKind[j.i('kind')]?.$1 ?? 'Run'),
-            if (showLesson)
+            if (showLesson) ...[
               TextSpan(
-                text: ' · ${j.str('lesson_name')}',
-                style: Ex.text(size: 15, weight: FontWeight.w400, color: Ex.ink2),
+                text: ' · ',
+                style: Ex.text(size: 15, weight: FontWeight.w500, color: Ex.muted),
               ),
+              TextSpan(
+                text: j.str('lesson_name'),
+                style: Ex.text(size: 15, weight: FontWeight.w400, color: Ex.ink),
+              ),
+            ],
           ],
         ),
       ),
@@ -271,7 +294,7 @@ class JobRow extends StatelessWidget {
           if (!wide) Padding(padding: const EdgeInsets.only(top: 4), child: nums),
         ],
       ),
-      trailing: wide ? nums : JobChip(j),
+      trailing: wide ? nums : null,
     );
   }
 }
@@ -295,14 +318,17 @@ class Confidence extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: 48,
+              width: 64,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(value: p / 100, minHeight: 5),
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(value: p / 100, minHeight: 6, color: Ex.ink2, backgroundColor: Ex.line2),
               ),
             ),
-            const SizedBox(width: 6),
-            Text('$p% sure', style: Ex.text(size: 12, color: Ex.muted)),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 62,
+              child: Text('$p% sure', style: Ex.text(size: 12.5, color: Ex.muted)),
+            ),
           ],
         ),
       ),
@@ -589,36 +615,43 @@ class MarkingResult extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: score is num ? n(score) : '—',
-                    style: Ex.heading(size: 40, weight: FontWeight.w800),
-                  ),
-                  if (max != null)
+        // As the web's .ai-score: a white card with the score and its confidence.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: Ex.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Ex.line),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text.rich(
+                TextSpan(
+                  children: [
                     TextSpan(
-                      text: ' / ${n(max)}',
-                      style: Ex.heading(size: 22, color: Ex.muted),
+                      text: score is num ? n(score) : '—',
+                      style: Ex.heading(size: 38, weight: FontWeight.w800),
                     ),
-                ],
+                    if (max != null)
+                      TextSpan(
+                        text: ' / ${n(max)}',
+                        style: Ex.heading(size: 22, color: Ex.muted, weight: FontWeight.w700),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 14),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Column(
+              const SizedBox(width: 16),
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(max != null ? (max == 1 ? 'mark' : 'marks') : 'Marks', style: Ex.strong),
                   Confidence(marks?['confidence']),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (points.isNotEmpty) ...[
           const BlockTitle('Marking points'),
@@ -815,7 +848,6 @@ class _JobDetailViewState extends State<JobDetailView> {
     final cancelled = isCancelled(j);
     final result = j.obj('result');
     final enc = const JsonEncoder.withIndent('  ');
-    final sub = '${j.s('staff_name') ?? 'Someone'} · ${ago(j.n('created'))}';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
@@ -823,7 +855,7 @@ class _JobDetailViewState extends State<JobDetailView> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _KindIcon(j, size: 44),
+            _KindIcon(j, size: 52),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -831,42 +863,43 @@ class _JobDetailViewState extends State<JobDetailView> {
                 children: [
                   Text(jobKind[j.i('kind')]?.$1 ?? 'AI run', style: Ex.heading(size: 20)),
                   const SizedBox(height: 3),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      widget.inLesson
-                          ? Text(j.str('lesson_name'), style: Ex.text(size: 13.5, color: Ex.muted))
-                          : _Link(
-                              j.str('lesson_name'),
-                              onTap: () {
-                                widget.onLeave?.call();
-                                goToLesson(context, j.str('lesson'));
-                              },
-                            ),
-                      Tooltip(
-                        message: dateTime(j.n('created')),
-                        child: Text(' · $sub', style: Ex.text(size: 13.5, color: Ex.muted)),
-                      ),
-                    ],
+                  Text.rich(
+                    TextSpan(
+                      style: Ex.text(size: 13.5, color: Ex.muted),
+                      children: [
+                        widget.inLesson
+                            ? TextSpan(text: j.str('lesson_name'))
+                            : WidgetSpan(
+                                alignment: PlaceholderAlignment.baseline,
+                                baseline: TextBaseline.alphabetic,
+                                child: _Link(
+                                  j.str('lesson_name'),
+                                  onTap: () {
+                                    widget.onLeave?.call();
+                                    goToLesson(context, j.str('lesson'));
+                                  },
+                                ),
+                              ),
+                        TextSpan(text: ' · ${j.s('staff_name') ?? 'Someone'} · '),
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.baseline,
+                          baseline: TextBaseline.alphabetic,
+                          child: Tooltip(
+                            message: dateTime(j.n('created')),
+                            child: Text(ago(j.n('created')), style: Ex.text(size: 13.5, color: Ex.muted)),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+            // As the web's small ghost buttons in the drawer head.
             if (active && _may('cancel'))
-              OutlinedButton.icon(onPressed: _busy ? null : _cancel, icon: const Icon(Icons.close, size: 18), label: const Text('Cancel')),
-            if (!active && _may('retry'))
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _retry,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: Text(j.i('status') == 2 ? 'Run again' : 'Retry'),
-              ),
+              _SmallButton(icon: Icons.close, label: 'Cancel', onPressed: _busy ? null : _cancel)
+            else if (!active && _may('retry'))
+              _SmallButton(icon: Icons.refresh, label: j.i('status') == 2 ? 'Run again' : 'Retry', onPressed: _busy ? null : _retry),
           ],
         ),
         const SizedBox(height: 14),
@@ -920,14 +953,17 @@ class _JobDetailViewState extends State<JobDetailView> {
           style: Ex.mutedSmall,
         ),
         if (!widget.inLesson && session.canAny('jobs', 'view'))
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () {
-                widget.onLeave?.call();
-                context.go('/ai?lesson=${j.str('lesson')}');
-              },
-              child: const Text('Every run on this lesson'),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _Link(
+                'Every run on this lesson',
+                onTap: () {
+                  widget.onLeave?.call();
+                  context.go('/ai?lesson=${j.str('lesson')}');
+                },
+              ),
             ),
           ),
       ],
@@ -935,46 +971,99 @@ class _JobDetailViewState extends State<JobDetailView> {
   }
 }
 
-class _JsonBlock extends StatelessWidget {
+/// As the web's `details` block: a line above, a triangle before the summary, the JSON below when open.
+class _JsonBlock extends StatefulWidget {
   const _JsonBlock({required this.title, this.count, required this.text});
   final String title;
   final String? count;
   final String text;
   @override
+  State<_JsonBlock> createState() => _JsonBlockState();
+}
+
+class _JsonBlockState extends State<_JsonBlock> {
+  bool _open = false;
+  @override
   Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.only(top: 8),
     decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: Ex.line2)),
+      border: Border(top: BorderSide(color: Ex.line2)),
     ),
-    child: ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      shape: const Border(),
-      collapsedShape: const Border(),
-      title: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: title,
-              style: Ex.text(size: 14, weight: FontWeight.w600),
-            ),
-            if (count != null) TextSpan(text: ' $count', style: Ex.mutedSmall),
-          ],
-        ),
-      ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(maxHeight: 420),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Ex.paper2, borderRadius: BorderRadius.circular(10)),
-          child: SingleChildScrollView(
-            child: SelectableText(
-              text,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Ex.ink2, height: 1.4),
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                AnimatedRotation(
+                  turns: _open ? 0.25 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: Text('▶', style: Ex.text(size: 9, color: Ex.ink)),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: widget.title,
+                          style: Ex.text(size: 14, weight: FontWeight.w600),
+                        ),
+                        if (widget.count != null)
+                          TextSpan(
+                            text: ' ${widget.count}',
+                            style: Ex.text(size: 14, weight: FontWeight.w600, color: Ex.muted),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        if (_open)
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxHeight: 420),
+            margin: const EdgeInsets.only(top: 6, bottom: 4),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Ex.paper2, borderRadius: BorderRadius.circular(10)),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                widget.text,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Ex.ink2, height: 1.4),
+              ),
+            ),
+          ),
       ],
+    ),
+  );
+}
+
+/// The web's .btn.sm.ghost: a small bordered pill with an icon and a label.
+class _SmallButton extends StatelessWidget {
+  const _SmallButton({required this.icon, required this.label, required this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 8),
+    child: OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        visualDensity: VisualDensity.compact,
+        textStyle: Ex.text(size: 13.5, weight: FontWeight.w600),
+      ),
     ),
   );
 }

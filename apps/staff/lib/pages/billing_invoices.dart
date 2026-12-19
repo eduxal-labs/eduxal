@@ -1,5 +1,7 @@
 // Billing > Invoices: the list, an invoice's detail (lines, payments, status moves) and drafting one.
 
+import 'dart:math' as math;
+
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
@@ -127,9 +129,11 @@ class _InvoicesSectionState extends State<InvoicesSection> {
           body: can('invoices', 'issue') && q.isEmpty ? 'Draft one from a school’s subscriptions with the Draft an invoice button.' : null,
         )
       else ...[
+        const Divider(),
         for (final i in shown)
           BillRow(
             name: i.str('school_name'),
+            school: i.s('school'),
             sub: _rowSub(i),
             subBad: _late(i),
             amount: Text(money(i.i('amount'), i.str('currency'))),
@@ -207,7 +211,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
     }
   }
 
-  int _balance(Json i) => (i.i('amount') - i.i('paid')).clamp(0, 1 << 62);
+  int _balance(Json i) => math.max(0, i.i('amount') - i.i('paid'));
 
   /// Why a draft cannot be issued yet, or null when it can.
   String? _cannotIssue(Json i) => i.list('items').isEmpty
@@ -372,10 +376,9 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
           ],
         ),
         const SizedBox(height: 16),
-        Wrap(
+        // As the web's drawer toolbar: icon buttons on the left, the main action pushed to the right.
+        Row(
           spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (status == 0 && mayIssue) Tip(icon: Icons.add, label: 'Add an adjustment', onPressed: _busy ? null : () => _adjust(i)),
             if (status == 1 && mayIssue) Tip(icon: Icons.schedule, label: 'Mark overdue', onPressed: _busy ? null : () => _move(i, 3, 'Marked overdue')),
@@ -387,6 +390,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                 label: i.i('paid') > 0 ? 'Void (refund its payments first)' : 'Void invoice',
                 onPressed: _busy || i.i('paid') > 0 ? null : () => _void(i),
               ),
+            const Spacer(),
             if (status == 0 && mayIssue)
               _withTip(
                 why,

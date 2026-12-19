@@ -84,7 +84,7 @@ class _Billing extends StatelessWidget {
       PageHead(
         title: 'Billing',
         sub: tab.sub,
-        actions: [if (can(tab.perm, tab.createPerm)) FilledButton.icon(onPressed: create, icon: const Icon(Icons.add, size: 18), label: Text(tab.create))],
+        actions: [if (can(tab.perm, tab.createPerm)) Tip(icon: Icons.add, label: tab.create, primary: true, onPressed: create)],
       ),
       _SectionTabs(sections: sections, value: tab.value),
       const SizedBox(height: 14),

@@ -258,7 +258,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
             Tip(icon: Icons.edit_outlined, label: 'Edit ${levelSingular[curLevel]}', onPressed: () => _edit(curLevel, cur, _loadCurrent)),
           if (cur != null && d == 5 && session.can('lessons', 'retire', _chain) && cur.i('status') != 3)
             Tip(icon: Icons.delete_outline, label: 'Retire lesson', danger: true, onPressed: () => _remove('lessons', cur, _loadCurrent)),
-          if (_canCreate) FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: Text('Add a ${levelSingular[_childLevel]}')),
+          if (_canCreate) Tip(icon: Icons.add, label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
         ];
         return RefreshIndicator(
           onRefresh: () async => _load(),
@@ -274,7 +274,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                       for (var i = 0; i < d; i++) (i == d - 1 ? _title : _names?[i] ?? '…', i < d - 1 ? _href(i + 1) : null),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 4),
                   PageHead(title: _title, sub: _sub.isEmpty ? null : _sub, actions: actions),
                   if (d == 0) const YourPlaces(),
                   if (d == 1 && cur != null)
@@ -311,13 +311,13 @@ class _CurriculumPageState extends State<CurriculumPage> {
         icon: Icons.menu_book_outlined,
         title: 'No ${curriculumLevels[_depth]} yet',
         body: _canCreate
-            ? 'Add the first ${levelSingular[l]} with the add button.'
+            ? 'Add the first ${levelSingular[l]} with the + button.'
             : _depth == 0
             ? 'You hold no curriculum roles that let you see one.'
             : null,
       );
     }
-    return Column(children: [for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
+    return Column(children: [const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
   }
 
   Widget _row(String l, List<Json> rows, int i, Json r) {
@@ -342,36 +342,19 @@ class _CurriculumPageState extends State<CurriculumPage> {
     void edit() => _edit(l, r, _loadRows);
     void remove() => _remove(l, r, _loadRows);
 
-    final wide = isWide(context);
     final trailing = Row(
       mainAxisSize: MainAxisSize.min,
+      spacing: 6,
       children: [
-        if (l == 'lessons') ...[StatusChip(label(contentStatus, r.i('status'))), const SizedBox(width: 6)],
-        if (wide) ...[
-          if (reorder) ...[
-            _SmallTip(icon: Icons.keyboard_arrow_up, label: 'Move up', onPressed: i == 0 ? null : up),
-            _SmallTip(icon: Icons.keyboard_arrow_down, label: 'Move down', onPressed: i == rows.length - 1 ? null : down),
-          ],
-          if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
-          if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
-        ] else if (reorder || canEdit || canRemove)
-          // Phones: the row's minor actions in one menu.
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'More for ${r.str('name')}',
-            icon: const Icon(Icons.more_vert, color: Ex.muted),
-            onSelected: (f) => f(),
-            itemBuilder: (_) => [
-              if (reorder) PopupMenuItem(value: up, enabled: i > 0, child: const Text('Move up')),
-              if (reorder) PopupMenuItem(value: down, enabled: i < rows.length - 1, child: const Text('Move down')),
-              if (canEdit) PopupMenuItem(value: edit, child: const Text('Edit')),
-              if (canRemove)
-                PopupMenuItem(
-                  value: remove,
-                  child: Text(removeLabel, style: Ex.text(size: 14, color: Ex.redInk)),
-                ),
-            ],
-          ),
-        const Icon(Icons.chevron_right, color: Ex.faint),
+        if (l == 'lessons') StatusChip(label(contentStatus, r.i('status'))),
+        // As the web, phones too: the row's actions as small round buttons.
+        if (reorder) ...[
+          _SmallTip(icon: Icons.keyboard_arrow_up, label: 'Move up', onPressed: i == 0 ? null : up),
+          _SmallTip(icon: Icons.keyboard_arrow_down, label: 'Move down', onPressed: i == rows.length - 1 ? null : down),
+        ],
+        if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
+        if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
+        const SizedBox(width: 22, child: Icon(Icons.chevron_right, size: 18, color: Ex.faint)),
       ],
     );
     return LineTile(onTap: () => context.go('${_href(_depth)}/$id'), title: Text(r.str('name')), subtitle: Text(sub), trailing: trailing);
@@ -384,10 +367,6 @@ class _SmallTip extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onPressed,
-    visualDensity: VisualDensity.compact,
-    icon: Icon(icon, size: 19, color: onPressed == null ? Ex.faint : Ex.ink2),
-  );
+  // The web's small round .ib.
+  Widget build(BuildContext context) => Tip(icon: icon, label: label, size: 18, onPressed: onPressed);
 }
