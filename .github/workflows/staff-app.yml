@@ -46,12 +46,15 @@ jobs:
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - run: flutter build linux --release
-      - run: |
-          mkdir -p eduxal-staff-linux-x64
-          cp -r build/linux/x64/release/bundle/* eduxal-staff-linux-x64/
-          tar -czf eduxal-staff-linux-x64.tar.gz eduxal-staff-linux-x64
+      # Installers, not archives: a .deb (double-click on Ubuntu/Debian) and an AppImage (any distro).
+      - run: installer/linux/package.sh "$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
       - uses: actions/upload-artifact@v4
-        with: { name: linux, path: apps/staff/eduxal-staff-linux-x64.tar.gz, retention-days: 14 }
+        with:
+          name: linux
+          retention-days: 14
+          path: |
+            apps/staff/eduxal-staff-linux-x64.deb
+            apps/staff/eduxal-staff-linux-x64.AppImage
 
   windows:
     runs-on: windows-latest
@@ -63,10 +66,15 @@ jobs:
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - run: flutter build windows --release
+      # A setup .exe (Inno Setup), not a zip: per-user install, Start menu shortcut, uninstaller.
       - shell: pwsh
-        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath eduxal-staff-windows-x64.zip
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          $v = ((Select-String -Path pubspec.yaml -Pattern '^version:' | Select-Object -First 1).Line -split '\s+')[1].Split('+')[0]
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" "/DSourceDir=$PWD\build\windows\x64\runner\Release" installer\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: apps/staff/eduxal-staff-windows-x64.zip, retention-days: 14 }
+        with: { name: windows, path: apps/staff/eduxal-staff-setup.exe, retention-days: 14 }
 
   preview:
     needs: [android, linux, windows]
@@ -81,7 +89,7 @@ jobs:
           gh release delete staff-preview --yes --cleanup-tag || true
           gh release create staff-preview out/* --prerelease --target "${{ github.sha }}" \
             --title "Eduxal Staff preview" \
-            --notes "Eduxal Staff app built from ${GITHUB_SHA::7} on ${{ github.ref_name }}. Android APK (allow installs from this source), Windows zip (unzip, run eduxal_staff.exe), Linux tar.gz (extract, run eduxal_staff). Talks to https://api.eduxal.com."
+            --notes "Eduxal Staff app built from ${GITHUB_SHA::7} on ${{ github.ref_name }}. Android APK (allow installs from this source), Windows installer (run eduxal-staff-setup.exe), Linux .deb (double-click to install on Ubuntu/Debian) or AppImage (any distro: make it executable, then open it). Talks to https://api.eduxal.com."
 
   # Puts the builds on files.eduxal.com under staff/builds/ only (the main app's builds/ is never touched),
   # with staff/builds/latest.json and index.json in the same format as the main app's.
@@ -124,14 +132,14 @@ jobs:
           P="staff/builds/${BUILD}"
           mkdir -p up/android up/windows up/linux
           cp out/eduxal-staff-android.apk up/android/
-          cp out/eduxal-staff-windows-x64.zip up/windows/
-          cp out/eduxal-staff-linux-x64.tar.gz up/linux/
+          cp out/eduxal-staff-setup.exe up/windows/
+          cp out/eduxal-staff-linux-x64.deb out/eduxal-staff-linux-x64.AppImage up/linux/
           size() { stat -c %s "$1"; }
           jq -n --arg build "$BUILD" --arg commit "$SHA" --arg branch "${GITHUB_REF_NAME}" --arg version "$VERSION" --arg timestamp "$TS" \
-            --arg android "$P/android/eduxal-staff-android.apk" --arg windows "$P/windows/eduxal-staff-windows-x64.zip" --arg linux "$P/linux/eduxal-staff-linux-x64.tar.gz" \
-            --argjson sa "$(size up/android/eduxal-staff-android.apk)" --argjson sw "$(size up/windows/eduxal-staff-windows-x64.zip)" --argjson sl "$(size up/linux/eduxal-staff-linux-x64.tar.gz)" \
+            --arg android "$P/android/eduxal-staff-android.apk" --arg windows "$P/windows/eduxal-staff-setup.exe" --arg linux "$P/linux/eduxal-staff-linux-x64.deb" --arg appimage "$P/linux/eduxal-staff-linux-x64.AppImage" \
+            --argjson sa "$(size up/android/eduxal-staff-android.apk)" --argjson sw "$(size up/windows/eduxal-staff-setup.exe)" --argjson sl "$(size up/linux/eduxal-staff-linux-x64.deb)" --argjson si "$(size up/linux/eduxal-staff-linux-x64.AppImage)" \
             '{build:$build, commit:$commit, branch:$branch, version:$version, timestamp:$timestamp,
-              artifacts:{android:$android, windows:$windows, linux:$linux}, sizes:{android:$sa, windows:$sw, linux:$sl}}' > latest.json
+              artifacts:{android:$android, windows:$windows, linux:$linux, appimage:$appimage}, sizes:{android:$sa, windows:$sw, linux:$sl, appimage:$si}}' > latest.json
           rclone copyto "r2:${R2_BUCKET}/staff/builds/index.json" old.json 2>/dev/null || echo '[]' > old.json
           jq empty old.json 2>/dev/null || echo '[]' > old.json
           jq --slurpfile e latest.json '($e + .)[:50]' old.json > index.json
