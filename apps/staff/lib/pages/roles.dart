@@ -461,14 +461,10 @@ class RoleDetail extends StatefulWidget {
 class _RoleDetailState extends State<RoleDetail> {
   late final _role = Fetched(() async {
     final r = await Future.wait([api.role(widget.id), catalogue()]);
-    _picked = _keys(r[0]);
     return (role: r[0], catalogue: r[1]);
   });
   late final _holders = Fetched(() => api.relations(role: widget.id), start: session.canAny('relations', 'list holders'));
-  Set<String> _picked = {};
-  bool _saving = false;
-
-  static Set<String> _keys(Json role) => {for (final p in role.list('permissions')) '${p.i('resource')}:${p.i('action')}'};
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -479,26 +475,21 @@ class _RoleDetailState extends State<RoleDetail> {
 
   bool _editable(Json r) => !r.b('locked') && (session.can('permissions', 'add to role') || session.can('permissions', 'remove from role'));
 
-  ({List<Json> add, List<Json> remove}) _diff(Json r) {
-    final before = _keys(r);
-    Json toP(String k) => {'resource': int.parse(k.split(':')[0]), 'action': int.parse(k.split(':')[1])};
-    return (add: _picked.where((k) => !before.contains(k)).map(toP).toList(), remove: before.where((k) => !_picked.contains(k)).map(toP).toList());
-  }
-
-  Future<void> _save(Json r, Json cat) async {
-    setState(() => _saving = true);
+  /// Runs a permission change; the answer carries the role's new permissions and resources.
+  Future<void> _change(Future<Json> Function() f, String done) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      final d = _diff(r);
-      final out = await api.rolePermissions(r.str('id'), add: d.add, remove: d.remove);
-      final next = {...r, 'permissions': out['permissions'] ?? r['permissions']};
-      _picked = _keys(next);
-      _role.set((role: next, catalogue: cat));
-      toast('Permissions saved');
+      final out = await f();
+      final d = _role.data!;
+      _role.set((role: {...d.role, 'permissions': out['permissions'], 'resources': out['resources']}, catalogue: d.catalogue));
+      toast(done);
       session.refreshMe();
+      widget.onChanged();
     } catch (e) {
       toastError(e);
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -560,8 +551,6 @@ class _RoleDetailState extends State<RoleDetail> {
 
   Widget _body(Json r, Json cat) {
     final editable = _editable(r);
-    final diff = _diff(r);
-    final changes = diff.add.length + diff.remove.length;
     return PanelBody(
       children: [
         PanelHead(
@@ -613,92 +602,260 @@ class _RoleDetailState extends State<RoleDetail> {
             ],
           ),
         SectionTitle(
-          'Permissions  ${n(_picked.length)}',
-          trailing: editable && changes > 0
-              ? Wrap(
-                  spacing: 8,
-                  children: [
-                    TextButton(onPressed: _saving ? null : () => setState(() => _picked = _keys(r)), child: const Text('Undo')),
-                    FilledButton(onPressed: _saving ? null : () => _save(r, cat), child: Text(_saving ? 'Saving…' : 'Save ${plural(changes, 'change')}')),
-                  ],
-                )
-              : null,
+          'Permissions  ${n(r.list('permissions').length)}',
+          trailing: editable ? Tip(icon: Icons.add, label: 'Add a resource', onPressed: _busy ? null : () => _addResource(r, cat)) : null,
         ),
-        if (editable) const Hint('You can only add permissions you hold on the platform yourself.'),
-        for (final res in cat.list('resources')) _resource(res, editable),
+        if (editable)
+          const Hint(
+            'Add a resource with +, then its actions or a guard. Tap an action to change its guard or remove it. You can only give what you hold yourself.',
+          ),
+        if (r.list('resources').isEmpty)
+          EmptyState(icon: Icons.key_off_outlined, title: 'No permissions yet', body: editable ? 'Add a resource with the + button.' : null)
+        else
+          for (final res in r.list('resources')) _resource(r, res, cat, editable),
       ],
     );
   }
 
-  /// One resource: its actions as checkboxes, and a box that ticks them all.
-  Widget _resource(Json res, bool editable) {
-    final actions = res.list('actions');
-    String key(Json a) => '${res.i('id')}:${a.i('id')}';
-    final count = actions.where((a) => _picked.contains(key(a))).length;
-    final all = count == actions.length && actions.isNotEmpty;
-    void setAll(bool on) => setState(() {
-      for (final a in actions) {
-        on ? _picked.add(key(a)) : _picked.remove(key(a));
+  Json _catRes(Json cat, int id) => cat.list('resources').firstWhere((x) => x.i('id') == id, orElse: () => <String, dynamic>{});
+  String _actionName(Json cat, int res, int action) => actionName(_catRes(cat, res).list('actions'), action);
+  Json? _guard(Json cat, int? id) => id == null ? null : cat.list('guards').where((g) => g.i('id') == id).firstOrNull;
+  String _guardText(Json cat, int? id) => _guard(cat, id) == null ? 'whole scope' : 'only if ${_guard(cat, id)!.str('name')}';
+
+  /// Picks a resource the role does not have yet, then its actions.
+  Future<void> _addResource(Json r, Json cat) async {
+    final have = {for (final x in r.list('resources')) x.i('resource')};
+    final left = cat.list('resources').where((x) => !have.contains(x.i('id'))).toList();
+    if (left.isEmpty) return toast('This role already has every resource.');
+    final picked = await pickOne<Json>(
+      context,
+      title: 'Add a resource',
+      options: [for (final x in left) (x, _cap(x.str('name')), plural(x.list('actions').length, 'action'))],
+    );
+    if (picked == null || !mounted) return;
+    final chosen = await _pickActions(_cap(picked.str('name')), picked.str('name'), [for (final a in picked.list('actions')) (a.i('id'), a.str('name'))]);
+    if (chosen == null || chosen.isEmpty) return;
+    await _change(
+      () => api.setRoleResource(r.str('id'), picked.i('id'), [
+        for (final a in chosen) {'action': a},
+      ]),
+      '${_cap(picked.str('name'))} added',
+    );
+  }
+
+  /// A sheet with actions (icon + name) to tick; answers the ticked ids.
+  Future<Set<int>?> _pickActions(String title, String resource, List<(int, String)> actions) {
+    final chosen = <int>{};
+    return showModalBottomSheet<Set<int>>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 12, 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text(title, style: Ex.heading(size: 18))),
+                  TextButton(
+                    onPressed: () => set(() {
+                      final all = chosen.length == actions.length;
+                      chosen.clear();
+                      if (!all) chosen.addAll(actions.map((a) => a.$1));
+                    }),
+                    child: Text(chosen.length == actions.length ? 'Clear all' : 'Select all'),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final a in actions)
+                    CheckboxListTile(
+                      value: chosen.contains(a.$1),
+                      onChanged: (on) => set(() => on == true ? chosen.add(a.$1) : chosen.remove(a.$1)),
+                      secondary: ActionBadge(action: a.$2, resource: resource, on: chosen.contains(a.$1), size: 34),
+                      title: Text(_cap(a.$2)),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 8, 22, 18),
+              child: FilledButton(onPressed: () => Navigator.of(c).pop(chosen), child: const Text('Add')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// + on a resource: add actions it lacks, or put a guard on some of its actions.
+  Future<void> _plus(Json r, Json res, Json cat) async {
+    final guards = {for (final a in res.list('actions')) ..._ids(a['guards'])};
+    final missing = [for (final id in _ids(res['missing'])) (id, _actionName(cat, res.i('resource'), id))];
+    final what = await pickOne<String>(
+      context,
+      title: _cap(res.str('name')),
+      options: [
+        if (missing.isNotEmpty) ('actions', 'Add actions', '${missing.length} more available'),
+        if (guards.isNotEmpty) ('guard', 'Add a relation guard', 'Limit actions to records related to the holder'),
+      ],
+    );
+    if (what == null || !mounted) return;
+    if (what == 'actions') {
+      final chosen = await _pickActions(_cap(res.str('name')), res.str('name'), missing);
+      if (chosen == null || chosen.isEmpty) return;
+      final keep = [
+        for (final a in res.list('actions')) {'action': a.i('action'), 'guard': a.n('guard')},
+      ];
+      await _change(
+        () => api.setRoleResource(r.str('id'), res.i('resource'), [
+          ...keep,
+          for (final a in chosen) {'action': a},
+        ]),
+        'Actions added',
+      );
+      return;
+    }
+    final g = await pickOne<int>(
+      context,
+      title: 'Which relation?',
+      options: [
+        for (final id in guards)
+          if (_guard(cat, id) != null) (id, _cap(_guard(cat, id)!.str('name')), _guard(cat, id)!.s('description')),
+      ],
+    );
+    if (g == null || !mounted) return;
+    final fits = res.list('actions').where((a) => _ids(a['guards']).contains(g)).toList();
+    final chosen = await _pickActions('Only if ${_guard(cat, g)!.str('name')}', res.str('name'), [for (final a in fits) (a.i('action'), a.str('name'))]);
+    if (chosen == null || chosen.isEmpty) return;
+    await _change(() async {
+      Json out = {};
+      for (final a in chosen) {
+        out = await api.setRoleAction(r.str('id'), res.i('resource'), a, g);
       }
-    });
+      return out;
+    }, 'Guard added');
+  }
+
+  /// Tapping an action: change its guard or remove it.
+  Future<void> _action(Json r, Json res, Json a, Json cat) async {
+    final allowed = _ids(a['guards']);
+    final pick = await pickOne<int>(
+      context,
+      title: '${_cap(a.str('name'))} · ${_guardText(cat, a.n('guard'))}',
+      options: [
+        if (a.n('guard') != null) (-1, 'Whole scope', 'Remove the guard'),
+        for (final id in allowed)
+          if (id != a.n('guard') && _guard(cat, id) != null) (id, 'Only if ${_guard(cat, id)!.str('name')}', _guard(cat, id)!.s('description')),
+        (-2, 'Remove this action', null),
+      ],
+    );
+    if (pick == null || !mounted) return;
+    if (pick == -2) {
+      await _change(() => api.removeRoleAction(r.str('id'), res.i('resource'), a.i('action')), '${_cap(a.str('name'))} removed');
+    } else {
+      await _change(() => api.setRoleAction(r.str('id'), res.i('resource'), a.i('action'), pick == -1 ? null : pick), 'Guard changed');
+    }
+  }
+
+  /// One resource: its granted actions as icons (guarded ones marked); + and remove on the right.
+  Widget _resource(Json r, Json res, Json cat, bool editable) {
+    final actions = res.list('actions');
+    final total = _catRes(cat, res.i('resource')).list('actions').length;
+    final name = Row(
+      children: [
+        Icon(resourceIcon(res.str('name')), size: 20, color: Ex.muted),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: _cap(res.str('name')),
+                  style: Ex.text(size: 15, weight: FontWeight.w700),
+                ),
+                TextSpan(text: '\n${actions.length} of $total', style: Ex.mutedSmall),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    final icons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final a in actions)
+          ActionBadge(
+            action: a.str('name'),
+            resource: res.str('name'),
+            guarded: a.n('guard') != null,
+            tooltip: '${a.str('name')} · ${_guardText(cat, a.n('guard'))}',
+            onTap: editable && !_busy ? () => _action(r, res, a, cat) : null,
+          ),
+      ],
+    );
+    final buttons = [
+      if (editable) ...[
+        Tip(icon: Icons.add, label: 'Add actions or a guard', size: 18, onPressed: _busy ? null : () => _plus(r, res, cat)),
+        const SizedBox(width: 6),
+        Tip(
+          icon: Icons.delete_outline,
+          label: 'Remove ${res.str('name')}',
+          size: 18,
+          danger: true,
+          onPressed: _busy
+              ? null
+              : () => confirmAction(
+                  context,
+                  title: 'Remove ${res.str('name')} from ${r.str('name')}?',
+                  body: 'Everyone holding the role loses these ${plural(actions.length, 'action')}.',
+                  action: 'Remove',
+                  run: () async => _change(() => api.removeRoleResource(r.str('id'), res.i('resource')), '${_cap(res.str('name'))} removed'),
+                ),
+        ),
+      ],
+    ];
     return Container(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: Ex.line2)),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (editable)
-                Checkbox(
-                  tristate: true,
-                  value: count == 0 ? false : (all ? true : null),
-                  onChanged: (_) => setAll(!all),
-                  semanticLabel: 'Every ${res.str('name')} action',
-                ),
-              Text(
-                res.str('name'),
-                style: Ex.text(size: 14.5, weight: FontWeight.w700, color: count > 0 ? Ex.ink : Ex.ink2),
-              ),
-              const SizedBox(width: 8),
-              Text('$count/${actions.length}', style: Ex.mutedSmall),
-            ],
-          ),
-          Padding(
-            padding: EdgeInsets.only(left: editable ? 8 : 0),
-            child: Wrap(
-              spacing: 4,
-              runSpacing: 0,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: isWide(context)
+          ? Row(
               children: [
-                for (final a in actions)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: editable ? () => setState(() => _picked.contains(key(a)) ? _picked.remove(key(a)) : _picked.add(key(a))) : null,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Checkbox(
-                            value: _picked.contains(key(a)),
-                            onChanged: editable ? (on) => setState(() => on == true ? _picked.add(key(a)) : _picked.remove(key(a))) : null,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          Text(a.str('name'), style: Ex.text(size: 13.5, color: editable || _picked.contains(key(a)) ? Ex.ink : Ex.muted)),
-                        ],
-                      ),
-                    ),
-                  ),
+                SizedBox(width: 170, child: name),
+                Expanded(child: icons),
+                ...buttons,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: name),
+                    ...buttons,
+                  ],
+                ),
+                const SizedBox(height: 8),
+                icons,
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
+
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 // ---------- who holds what ----------
 
@@ -874,3 +1031,10 @@ class _HoldersState extends State<Holders> {
     );
   }
 }
+
+List<int> _ids(Object? v) => v is List
+    ? [
+        for (final x in v)
+          if (x is num) x.toInt() else if (x is Map && x['id'] is num) (x['id'] as num).toInt(),
+      ]
+    : <int>[];

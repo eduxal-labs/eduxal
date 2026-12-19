@@ -1,6 +1,8 @@
 /// Shared code for Eduxal Flutter apps: API client, brand theme, formatting and common widgets.
 library;
 
+export 'src/action_icons.dart';
+export 'src/icon_map.g.dart';
 export 'src/api/client.dart';
 export 'src/api/json.dart';
 export 'src/api/tokens.dart';

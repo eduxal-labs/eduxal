@@ -89,10 +89,10 @@ class _PermissionsState extends State<_Permissions> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 4, 22, 8),
-                  child: Text('Tap a resource to see its actions. Greyed actions are ones you do not hold.', style: Ex.mutedSmall),
+                  child: Text('Tap a resource to see its actions. Hold or long-press an icon for its name. Greyed ones you do not hold.', style: Ex.mutedSmall),
                 ),
                 const Divider(),
-                ..._rows(d.$1.list('resources')),
+                ..._rows(d.$1.list('resources'), {for (final g in d.$1.list('guards')) g.i('id'): g.str('name')}),
               ],
             ),
           ),
@@ -101,7 +101,7 @@ class _PermissionsState extends State<_Permissions> {
     );
   }
 
-  List<Widget> _rows(List<Json> resources) {
+  List<Widget> _rows(List<Json> resources, Map<int, String> guards) {
     final can = session.me?.obj('can') ?? const {};
     bool has(Json r, Json a) => (can[r.str('name')] as Map?)?.containsKey(a.str('name')) ?? false;
     final out = <(Json, int)>[];
@@ -121,6 +121,7 @@ class _PermissionsState extends State<_Permissions> {
           resource: r,
           held: held,
           can: (can[r.str('name')] as Map?)?.cast<String, dynamic>() ?? const {},
+          guards: guards,
           expanded: _q.isNotEmpty,
           mine: _mine,
         ),
@@ -183,7 +184,8 @@ class _Roles extends StatelessWidget {
 String _title(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 class _Resource extends StatelessWidget {
-  const _Resource({super.key, required this.resource, required this.held, required this.can, this.expanded = false, this.mine = false});
+  const _Resource({super.key, required this.resource, required this.held, required this.can, this.guards = const {}, this.expanded = false, this.mine = false});
+  final Map<int, String> guards;
   final bool expanded;
   final bool mine;
   final Json resource;
@@ -205,7 +207,7 @@ class _Resource extends StatelessWidget {
           initiallyExpanded: expanded,
           tilePadding: const EdgeInsets.symmetric(horizontal: 22),
           childrenPadding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
-          leading: Icon(any ? Icons.lock_open_outlined : Icons.lock_outline, size: 20, color: any ? Ex.tealInk : Ex.faint),
+          leading: Icon(resourceIcon(resource.str('name')), size: 20, color: any ? Ex.tealInk : Ex.faint),
           title: Text(
             _title(resource.str('name')),
             style: Ex.text(size: 15, weight: FontWeight.w600, color: any ? Ex.ink : Ex.muted),
@@ -223,7 +225,9 @@ class _Resource extends StatelessWidget {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: [for (final a in actions) _Action(name: a.str('name'), places: listOf(can[a.str('name')]))],
+              children: [
+                for (final a in actions) _Action(name: a.str('name'), resource: resource.str('name'), guards: guards, places: listOf(can[a.str('name')])),
+              ],
             ),
           ],
         ),
@@ -233,49 +237,34 @@ class _Resource extends StatelessWidget {
 }
 
 class _Action extends StatelessWidget {
-  const _Action({required this.name, required this.places});
+  const _Action({required this.name, required this.resource, required this.guards, required this.places});
   final String name;
+  final String resource;
+  final Map<int, String> guards;
   final List<Json> places;
 
   @override
   Widget build(BuildContext context) {
     final held = places.isNotEmpty;
-    final everywhere = places.any((p) => p.i('scope') == 5);
-    final where = everywhere ? 'Everywhere' : {for (final p in places) scopeName[p.i('scope')] ?? 'Scope'}.map((s) => 'On a ${s.toLowerCase()}').join(', ');
-    final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(
-        color: held ? Ex.tealSoft : Ex.paper2,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: held ? Ex.teal.withValues(alpha: 0.5) : Ex.line2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(held ? Icons.check : Icons.remove, size: 14, color: held ? Ex.tealInk : Ex.faint),
-          const SizedBox(width: 5),
-          Text(
-            name,
-            style: Ex.text(size: 13, weight: held ? FontWeight.w600 : FontWeight.w400, color: held ? Ex.ink : Ex.faint),
-          ),
-          if (held && !everywhere)
-            for (final pl in places.take(3)) ...[
-              const SizedBox(width: 6),
-              Flexible(
-                child: PlaceName(
-                  scope: pl.i('scope'),
-                  object: pl.str('object'),
-                  style: Ex.text(size: 12, color: Ex.tealInk),
-                ),
-              ),
-            ],
-          if (held && !everywhere && places.length > 3) Text(' +${places.length - 3}', style: Ex.text(size: 12, color: Ex.tealInk)),
-        ],
-      ),
-    );
-    return Semantics(
-      label: '$name: ${held ? 'granted, $where' : 'not granted'}',
-      child: Tooltip(message: held ? where : 'Not granted', child: chip),
+    // A relation guard narrows a grant to rows the person is related to (e.g. "only if author").
+    String only(Json p) => p['guard'] is num ? ' (only if ${guards[(p['guard'] as num).toInt()] ?? 'related'})' : '';
+    final guarded = held && places.every((p) => p['guard'] is num);
+    final everywhere = places.where((p) => p.i('scope') == 5).toList();
+    if (!held || everywhere.isNotEmpty) {
+      return ActionBadge(
+        action: name,
+        resource: resource,
+        on: held,
+        guarded: guarded,
+        tooltip: held ? '$name · everywhere${only(everywhere.first)}' : '$name · not granted',
+      );
+    }
+    // Scoped: the tooltip names the places (looked up once, cached).
+    return FutureBuilder<List<String>>(
+      future: Future.wait([
+        for (final p in places) placeName(p.i('scope'), p.str('object')).then((n) => '${scopeName[p.i('scope')] ?? 'Scope'} · $n${only(p)}'),
+      ]),
+      builder: (c, s) => ActionBadge(action: name, resource: resource, guarded: guarded, tooltip: '$name · ${s.data?.join(', ') ?? '…'}'),
     );
   }
 }

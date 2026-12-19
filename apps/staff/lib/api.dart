@@ -67,6 +67,15 @@ class StaffApi {
   Future<Json> rolePermissions(String id, {List<Json> add = const [], List<Json> remove = const []}) =>
       c.patch('/system/roles/$id/permissions', {if (add.isNotEmpty) 'add': add, if (remove.isNotEmpty) 'remove': remove});
 
+  /// Add a resource to a role or replace its actions: actions [{action, guard?}] (guard null = whole scope).
+  /// These four answer { permissions, resources } like GET /system/roles/{id}.
+  Future<Json> setRoleResource(String id, int resource, List<Json> actions) => c.put('/system/roles/$id/permissions/$resource', {'actions': actions});
+
+  /// Add one action, or change its guard (null removes the guard).
+  Future<Json> setRoleAction(String id, int resource, int action, int? guard) => c.put('/system/roles/$id/permissions/$resource/$action', {'guard': guard});
+  Future<Json> removeRoleAction(String id, int resource, int action) => c.delete('/system/roles/$id/permissions/$resource/$action');
+  Future<Json> removeRoleResource(String id, int resource) => c.delete('/system/roles/$id/permissions/$resource');
+
   /// Relation: { role, role_name, scope, object, kind (0 user, 1 department), holder, holder_name, grantor, expires, created, object_name }
   Future<List<Json>> relations({String? role, String? holder, int? scope, String? object}) =>
       c.items('/system/relations', {'role': role, 'holder': holder, 'scope': scope, 'object': object});
