@@ -49,10 +49,12 @@ List<_Item> _actions() {
 
 Future<void> openPalette(BuildContext context) {
   final wide = isWide(context);
-  final body = _Palette(onGo: (p) {
-    Navigator.of(context, rootNavigator: true).pop();
-    GoRouter.of(context).go(p);
-  });
+  final body = _Palette(
+    onGo: (p) {
+      Navigator.of(context, rootNavigator: true).pop();
+      GoRouter.of(context).go(p);
+    },
+  );
   if (wide) {
     return showDialog(
       context: context,
@@ -69,7 +71,12 @@ Future<void> openPalette(BuildContext context) {
       ),
     );
   }
-  return Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => Scaffold(body: SafeArea(child: body))));
+  return Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => Scaffold(body: SafeArea(child: body)),
+    ),
+  );
 }
 
 class _Palette extends StatefulWidget {
@@ -106,19 +113,23 @@ class _PaletteState extends State<_Palette> {
     final out = <_Item>[];
     final jobs = <Future<void>>[];
     if (session.canAny('schools', 'list')) {
-      jobs.add(api.schools(q: q, limit: 6).then((p) {
-        for (final s in p.list('items')) {
-          out.add(_Item('Schools', s.str('name'), Icons.school_outlined, '/schools/${s['id']}', meta: session.countryName(s.str('country'))));
-        }
-      }, onError: (_) {}));
+      jobs.add(
+        api.schools(q: q, limit: 6).then((p) {
+          for (final s in p.list('items')) {
+            out.add(_Item('Schools', s.str('name'), Icons.school_outlined, '/schools/${s['id']}', meta: session.countryName(s.str('country'))));
+          }
+        }, onError: (_) {}),
+      );
     }
     if (session.canAny('users', 'search')) {
       final phone = RegExp(r'^\+?\d{6,}$').hasMatch(q.replaceAll(' ', ''));
-      jobs.add(api.users(q: phone ? null : q, phone: phone ? q.replaceAll(' ', '') : null, limit: 6).then((p) {
-        for (final u in p.list('items')) {
-          out.add(_Item('People', u.str('name'), Icons.person_outline, '/users/${u['id']}', meta: u.str('phone')));
-        }
-      }, onError: (_) {}));
+      jobs.add(
+        api.users(q: phone ? null : q, phone: phone ? q.replaceAll(' ', '') : null, limit: 6).then((p) {
+          for (final u in p.list('items')) {
+            out.add(_Item('People', u.str('name'), Icons.person_outline, '/users/${u['id']}', meta: u.str('phone')));
+          }
+        }, onError: (_) {}),
+      );
     }
     await Future.wait(jobs);
     if (mounted && _q.text.trim() == q) setState(() => _remote = out);
@@ -134,49 +145,63 @@ class _PaletteState extends State<_Palette> {
   Widget build(BuildContext context) {
     final items = _items;
     String? lastGroup;
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-        child: Row(children: [
-          if (!isWide(context)) IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back)),
-          Expanded(
-            child: TextField(
-              controller: _q,
-              autofocus: true,
-              onChanged: _changed,
-              onSubmitted: (_) {
-                if (items.isNotEmpty) widget.onGo(items[_active.clamp(0, items.length - 1)].path);
-              },
-              decoration: const InputDecoration(hintText: 'Search pages, actions, schools, people…', prefixIcon: Icon(Icons.search)),
-            ),
-          ),
-        ]),
-      ),
-      Expanded(
-        child: items.isEmpty
-            ? const EmptyState(icon: Icons.search_off, title: 'Nothing matches', body: 'Try a school name, a person or a phone number.')
-            : ListView.builder(
-                itemCount: items.length,
-                padding: const EdgeInsets.only(bottom: 12),
-                itemBuilder: (c, i) {
-                  final it = items[i];
-                  final head = it.group != lastGroup;
-                  lastGroup = it.group;
-                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (head) Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 4), child: Text(it.group.toUpperCase(), style: Ex.text(size: 11.5, weight: FontWeight.w700, color: Ex.muted))),
-                    ListTile(
-                      dense: true,
-                      selected: i == _active,
-                      selectedTileColor: Ex.paper3,
-                      leading: Icon(it.icon, size: 20),
-                      title: Text(it.label),
-                      subtitle: it.meta == null ? null : Text(it.meta!),
-                      onTap: () => widget.onGo(it.path),
-                    ),
-                  ]);
-                },
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: Row(
+            children: [
+              if (!isWide(context)) IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back)),
+              Expanded(
+                child: TextField(
+                  controller: _q,
+                  autofocus: true,
+                  onChanged: _changed,
+                  onSubmitted: (_) {
+                    if (items.isNotEmpty) widget.onGo(items[_active.clamp(0, items.length - 1)].path);
+                  },
+                  decoration: const InputDecoration(hintText: 'Search pages, actions, schools, people…', prefixIcon: Icon(Icons.search)),
+                ),
               ),
-      ),
-    ]);
+            ],
+          ),
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? const EmptyState(icon: Icons.search_off, title: 'Nothing matches', body: 'Try a school name, a person or a phone number.')
+              : ListView.builder(
+                  itemCount: items.length,
+                  padding: const EdgeInsets.only(bottom: 12),
+                  itemBuilder: (c, i) {
+                    final it = items[i];
+                    final head = it.group != lastGroup;
+                    lastGroup = it.group;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (head)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                            child: Text(
+                              it.group.toUpperCase(),
+                              style: Ex.text(size: 11.5, weight: FontWeight.w700, color: Ex.muted),
+                            ),
+                          ),
+                        ListTile(
+                          dense: true,
+                          selected: i == _active,
+                          selectedTileColor: Ex.paper3,
+                          leading: Icon(it.icon, size: 20),
+                          title: Text(it.label),
+                          subtitle: it.meta == null ? null : Text(it.meta!),
+                          onTap: () => widget.onGo(it.path),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
   }
 }

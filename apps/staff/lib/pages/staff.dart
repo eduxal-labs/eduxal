@@ -1,11 +1,408 @@
+// Staff: everyone who works for Eduxal. Hire, edit titles, pause, record leaving, and see roles.
+
 import 'package:eduxal_core/eduxal_core.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
+import '../labels.dart';
+import '../names.dart';
 import '../route_args.dart';
+import '../session.dart';
+import 'staff_shared.dart';
 
-class StaffPage extends StatelessWidget {
+class StaffPage extends StatefulWidget {
   const StaffPage({super.key, this.args = const RouteArgs()});
   final RouteArgs args;
   @override
-  Widget build(BuildContext context) => const EmptyState(title: 'Not built yet');
+  State<StaffPage> createState() => _StaffPageState();
+}
+
+class _StaffPageState extends State<StaffPage> {
+  late final _panel = RoutePanel(this);
+  late Fetched<List<Json>> _list = _fetch();
+  String? _loadedFor;
+  bool _newPending = false;
+
+  RouteArgs get args => widget.args;
+  String get _show => args.q('show') ?? 'current';
+  String? get _department => args.q('department');
+
+  Fetched<List<Json>> _fetch() {
+    _loadedFor = _department ?? '';
+    return Fetched(() => api.staff(_department));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant StaffPage old) {
+    super.didUpdateWidget(old);
+    if ((_department ?? '') != _loadedFor) {
+      _list.dispose();
+      _list = _fetch();
+    }
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _panel.dispose();
+    _list.dispose();
+    super.dispose();
+  }
+
+  /// Opens the detail named by the route, and the hire form for ?new=1.
+  void _sync() {
+    _panel.show(
+      args.p('id'),
+      title: 'Staff details',
+      body: (id) => StaffDetail(id: id, onChanged: _reload, onLeave: _panel.close),
+      closeTo: () => withQuery('/staff', args.query),
+    );
+    if (args.q('new') == null) {
+      _newPending = false;
+    } else if (!_newPending && session.canAny('employments', 'hire')) {
+      _newPending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.go(withQuery(_path, {...args.query, 'new': null}));
+        _hire();
+      });
+    }
+  }
+
+  String get _path => args.p('id') == null ? '/staff' : '/staff/${args.p('id')}';
+
+  void _reload() {
+    _list.load(quiet: true);
+    session.refreshStaff();
+  }
+
+  void _filter(String key, String? value) => context.go(withQuery(_path, {...args.query, key: value}));
+
+  Future<void> _hire() async {
+    final deps = session.departmentList.value;
+    String? id;
+    final ok = await openForm(
+      context,
+      title: 'Hire staff',
+      intro: 'Adds someone to Eduxal staff now. They hold no roles until you grant one.',
+      submit: 'Hire',
+      fields: [
+        const FieldSpec('phone', 'Phone', type: FieldType.tel, required: true, placeholder: '+254712345678'),
+        const FieldSpec('name', 'Name', max: 100, hint: 'Needed when they have no Eduxal account yet.'),
+        const FieldSpec('title', 'Job title', required: true, max: 100, placeholder: 'Mathematics reviewer'),
+        if (deps.isNotEmpty)
+          FieldSpec(
+            'department',
+            'Department',
+            type: FieldType.select,
+            value: _department ?? '',
+            options: [('', 'None'), for (final d in deps) (d.str('id'), d.str('name'))],
+          ),
+        const FieldSpec('license', 'Teaching licence number', max: 60),
+        const FieldSpec('issuer', 'Licence issued by', max: 60, placeholder: 'TSC-KE'),
+      ],
+      onSubmit: (v) async {
+        final r = await api.hire({
+          'phone': v.text('phone'),
+          'title': v.text('title'),
+          'name': ?v.text('name'),
+          'license': ?v.text('license'),
+          'issuer': ?v.text('issuer'),
+          'department': ?v.text('department'),
+        });
+        id = r.s('id');
+      },
+    );
+    if (!ok || !mounted) return;
+    toast('Hired');
+    _reload();
+    if (id != null) context.go(withQuery('/staff/$id', args.query));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([session, session.departmentList, _list]),
+    builder: (context, _) {
+      final all = _list.data;
+      final current = all?.where((s) => s.i('status') < 3).length;
+      final paused = all?.where((s) => s.i('status') == 2).length;
+      final left = all?.where((s) => s.i('status') == 3).length;
+      final deps = session.departmentList.value;
+      return SingleChildScrollView(
+        child: PageBody(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PageHead(
+                title: 'Staff',
+                sub: all == null ? 'Loading…' : '${n(current!)} people work at Eduxal',
+                actions: [
+                  if (session.canAny('employments', 'hire'))
+                    FilledButton.icon(onPressed: _hire, icon: const Icon(Icons.person_add_alt, size: 18), label: const Text('Hire staff')),
+                ],
+              ),
+              FilterTabs<String>(
+                value: _show,
+                options: [('current', 'Current', current), ('paused', 'Paused', paused), ('left', 'Left', left)],
+                onChanged: (v) => _filter('show', v == 'current' ? null : v),
+              ),
+              if (deps.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 340),
+                      child: SelectBox<String>(
+                        label: 'Department',
+                        value: _department ?? '',
+                        options: [('', 'All departments'), for (final d in deps) (d.str('id'), d.str('name'))],
+                        onChanged: (v) => _filter('department', v.isEmpty ? null : v),
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              FetchedView<List<Json>>(fetched: _list, rows: 6, builder: (c, list) => _rows(list)),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _rows(List<Json> list) {
+    final shown = list.where((s) {
+      final st = s.i('status');
+      return _show == 'left'
+          ? st == 3
+          : _show == 'paused'
+          ? st == 2
+          : st < 3;
+    }).toList();
+    if (shown.isEmpty) return const EmptyState(icon: Icons.badge_outlined, title: 'Nobody here');
+    final wide = isWide(context);
+    return Column(
+      children: [
+        for (final s in shown)
+          LineTile(
+            selected: args.p('id') == s.str('id'),
+            onTap: () => context.go(withQuery('/staff/${s.str('id')}', args.query)),
+            leading: PersonAvatar(name: s.str('name'), id: s.s('id'), photo: s.n('photo')),
+            title: Text(s.str('name')),
+            subtitle: Text('${s.str('title')}${s.s('license') != null ? ' · ${s.s('issuer') ?? 'licence'} ${s.str('license')}' : ''}'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (wide) ...[Text(s.str('phone'), style: Ex.mutedSmall), const SizedBox(width: 14)],
+                StatusChip(label(staffStatus, s.n('status'))),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One staff member: facts, departments, roles held directly, and employment records.
+class StaffDetail extends StatefulWidget {
+  const StaffDetail({super.key, required this.id, required this.onChanged, required this.onLeave});
+  final String id;
+  final VoidCallback onChanged;
+
+  /// Closes the panel before going to another page.
+  final VoidCallback onLeave;
+  @override
+  State<StaffDetail> createState() => _StaffDetailState();
+}
+
+class _StaffDetailState extends State<StaffDetail> {
+  late final _s = Fetched(() => api.staffMember(widget.id));
+
+  @override
+  void dispose() {
+    _s.dispose();
+    super.dispose();
+  }
+
+  Future<void> _changed() async {
+    await _s.load(quiet: true);
+    widget.onChanged();
+  }
+
+  void _goTo(String path) {
+    widget.onLeave();
+    context.go(path);
+  }
+
+  Future<void> _editTitle(Json s) async {
+    final ok = await openForm(
+      context,
+      title: 'Edit job title',
+      submit: 'Save',
+      fields: [FieldSpec('title', 'Job title', required: true, max: 100, value: s.str('title'))],
+      onSubmit: (v) => api.updateStaff(s.str('id'), {'title': v.text('title')}),
+    );
+    if (!ok) return;
+    toast('Title saved');
+    await _changed();
+  }
+
+  Future<void> _pause(Json s) async {
+    final paused = s.i('status') == 2;
+    final ok = await confirmAction(
+      context,
+      title: paused ? 'Resume ${s.str('name')}?' : 'Pause ${s.str('name')}?',
+      body: paused ? 'Their roles apply again at once.' : 'They keep their roles but hold no access while paused.',
+      action: paused ? 'Resume' : 'Pause',
+      danger: !paused,
+      run: () => api.updateStaff(s.str('id'), {'status': paused ? 1 : 2}),
+    );
+    if (!ok) return;
+    toast(paused ? 'Resumed' : 'Paused');
+    await _changed();
+  }
+
+  Future<void> _leave(Json s) async {
+    final kinds = [if (session.can('employments', 'record quit')) ('2', 'They quit'), if (session.can('employments', 'fire')) ('1', 'Let go')];
+    final ok = await openForm(
+      context,
+      title: '${s.str('name')} is leaving',
+      intro: 'This removes every role and department they hold. It cannot be undone; hiring them again starts fresh.',
+      submit: 'Record leaving',
+      danger: true,
+      fields: [
+        FieldSpec('kind', 'Why', type: FieldType.select, required: true, value: kinds.firstOrNull?.$1, options: kinds),
+        const FieldSpec('reason', 'Note', type: FieldType.textarea, max: 1000),
+        const FieldSpec('effective', 'Last day', type: FieldType.date, hint: 'Leave empty for today.'),
+      ],
+      onSubmit: (v) {
+        final at = v.ms('effective');
+        // Midday on the chosen day, as the web app does, so time zones cannot move it a day.
+        return api.leave(s.str('id'), kind: int.parse(v.text('kind')!), reason: v.text('reason'), effective: at == null ? null : at + day ~/ 2);
+      },
+    );
+    if (!ok) return;
+    toast('Leaving recorded');
+    await _changed();
+  }
+
+  Future<void> _revoke(Json s, Json r) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Take ${r.str('name')} from ${s.str('name')}?',
+      body: 'They lose what this role allows there at once.',
+      action: 'Revoke role',
+      run: () => api.revoke(role: r.str('role'), scope: r.i('scope'), object: r.str('object'), kind: 0, holder: s.str('id')),
+    );
+    if (!ok) return;
+    toast('Role revoked');
+    await _changed();
+  }
+
+  @override
+  Widget build(BuildContext context) => FetchedView<Json>(
+    fetched: _s,
+    rows: 6,
+    height: 44,
+    builder: (context, s) => ListenableBuilder(listenable: session, builder: (context, _) => _body(s)),
+  );
+
+  Widget _body(Json s) {
+    final self = myId(session.account) == s.str('id');
+    final status = s.i('status');
+    return PanelBody(
+      children: [
+        PanelHead(
+          leading: PersonAvatar(name: s.str('name'), id: s.s('id'), photo: s.n('photo'), size: 56),
+          title: s.str('name'),
+          lines: [Text(s.str('title'))],
+          chips: [StatusChip(label(staffStatus, status))],
+        ),
+        if (status < 3)
+          Toolbar(
+            children: [
+              if (session.canAny('staff', 'edit title')) Tip(icon: Icons.edit_outlined, label: 'Edit job title', onPressed: () => _editTitle(s)),
+              if (session.canAny('relations', 'assign role'))
+                OutlinedButton.icon(
+                  onPressed: () => _goTo('/roles?tab=holders&grant=1&holder=${s.str('id')}'),
+                  icon: const Icon(Icons.key_outlined, size: 18),
+                  label: const Text('Grant a role'),
+                ),
+              if (!self && session.can('staff', 'change status'))
+                OutlinedButton.icon(
+                  onPressed: () => _pause(s),
+                  icon: Icon(status == 2 ? Icons.play_arrow_outlined : Icons.pause_outlined, size: 18),
+                  label: Text(status == 2 ? 'Resume' : 'Pause'),
+                ),
+              if (!self && (session.can('employments', 'fire') || session.can('employments', 'record quit')))
+                DangerButton(icon: Icons.logout, label: 'Record leaving', onPressed: () => _leave(s)),
+            ],
+          ),
+        Fact.text('Phone', s.str('phone')),
+        Fact.text('Email', s.s('email') ?? '—'),
+        Fact.text('Licence', s.s('license') == null ? '—' : '${s.str('license')}${s.s('issuer') != null ? ' · ${s.str('issuer')}' : ''}'),
+        Fact.text('Staff since', date(s.n('created'))),
+        DetailBlock(
+          title: 'Departments',
+          empty: 'In no department.',
+          children: [
+            for (final d in s.list('departments'))
+              LineTile(
+                dense: true,
+                leading: const RowIcon(Icons.apartment_outlined, size: 32),
+                title: Text(d.str('name')),
+                onTap: session.canAny('departments', 'view') ? () => _goTo('/departments/${d.str('id')}') : null,
+                trailing: d.b('head') ? const ToneChip('Head', tone: Tone.info) : null,
+              ),
+          ],
+        ),
+        DetailBlock(
+          title: 'Roles held directly',
+          empty: 'No roles. Department roles and head roles apply on top.',
+          children: [
+            for (final r in s.list('roles'))
+              LineTile(
+                dense: true,
+                leading: const RowIcon(Icons.key_outlined, size: 32),
+                title: Text(r.str('name')),
+                subtitle: Row(
+                  children: [
+                    Flexible(
+                      child: PlaceName(scope: r.i('scope'), object: r.str('object'), style: Ex.mutedSmall),
+                    ),
+                    if (r.n('expires') != null && r.i('expires') > 0) Text(' · until ${date(r.n('expires'))}', style: Ex.mutedSmall),
+                  ],
+                ),
+                trailing: session.canAny('relations', 'revoke role')
+                    ? Tip(icon: Icons.close, label: 'Revoke role', size: 18, onPressed: () => _revoke(s, r))
+                    : null,
+              ),
+          ],
+        ),
+        DetailBlock(
+          title: 'Employment',
+          empty: 'No records.',
+          children: [
+            for (final e in s.list('employments'))
+              LineTile(
+                dense: true,
+                leading: SizedBox(width: 92, child: Text(date(e.n('effective')), style: Ex.mutedSmall)),
+                title: Text(employmentKind[e.n('kind')] ?? '${e.n('kind')}', style: Ex.text(size: 14.5)),
+                subtitle: e.s('reason') == null ? null : Text(e.str('reason')),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }

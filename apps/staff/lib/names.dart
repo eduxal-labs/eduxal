@@ -34,8 +34,8 @@ Future<String> placeName(int scope, String object, {bool lookup = true}) {
   final f = scope == 3
       ? api.department(object).then((d) => d.str('name'), onError: (_) => fallback)
       : level != null
-          ? api.node(level, object).then((n) => n.str('name'), onError: (_) => fallback)
-          : Future.value(fallback);
+      ? api.node(level, object).then((n) => n.str('name'), onError: (_) => fallback)
+      : Future.value(fallback);
   _cache[key] = f;
   return f;
 }

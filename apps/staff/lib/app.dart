@@ -29,15 +29,15 @@ typedef PageFor = Widget Function(RouteArgs args);
 
 /// A path with optional trailing parameters: '/billing' + ['tab', 'id'] matches /billing, /billing/x, /billing/x/y.
 List<GoRoute> _opt(String base, List<String> names, PageFor page) => [
-      for (var k = 0; k <= names.length; k++)
-        GoRoute(
-          path: base + names.take(k).map((n) => '/:$n').join(),
-          pageBuilder: (c, s) => NoTransitionPage(
-            key: ValueKey(base),
-            child: page(RouteArgs(params: s.pathParameters, query: s.uri.queryParameters)),
-          ),
-        ),
-    ];
+  for (var k = 0; k <= names.length; k++)
+    GoRoute(
+      path: base + names.take(k).map((n) => '/:$n').join(),
+      pageBuilder: (c, s) => NoTransitionPage(
+        key: ValueKey(base),
+        child: page(RouteArgs(params: s.pathParameters, query: s.uri.queryParameters)),
+      ),
+    ),
+];
 
 final router = GoRouter(
   initialLocation: '/',
@@ -98,12 +98,17 @@ class StaffApp extends StatelessWidget {
           home: switch (session.status) {
             Status.signedOut => const SignInPage(),
             Status.notStaff => _Notice(
-                icon: Icons.shield_outlined,
-                title: 'This app is for Eduxal staff',
-                body: '${session.account == null ? '' : 'You are signed in as ${session.account!.str('name')} (${session.account!.str('phone')}). '}'
-                    'Schools, teachers and families use the Eduxal app. If you work at Eduxal, ask an Admin to add you as staff, then sign in again.',
-              ),
-            Status.suspended => const _Notice(icon: Icons.block, title: 'This account is suspended', body: 'Contact Eduxal support if you think this is a mistake.'),
+              icon: Icons.shield_outlined,
+              title: 'This app is for Eduxal staff',
+              body:
+                  '${session.account == null ? '' : 'You are signed in as ${session.account!.str('name')} (${session.account!.str('phone')}). '}'
+                  'Schools, teachers and families use the Eduxal app. If you work at Eduxal, ask an Admin to add you as staff, then sign in again.',
+            ),
+            Status.suspended => const _Notice(
+              icon: Icons.block,
+              title: 'This account is suspended',
+              body: 'Contact Eduxal support if you think this is a mistake.',
+            ),
             Status.error => _Notice(icon: Icons.error_outline, title: 'Could not load your access', body: errorText(session.loadError), retry: true),
             _ => const _Splash(),
           },
@@ -117,8 +122,13 @@ class _Splash extends StatelessWidget {
   const _Splash();
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Center(child: Semantics(label: 'Loading', child: Image(image: Ex.logo, width: 56, height: 56))),
-      );
+    body: Center(
+      child: Semantics(
+        label: 'Loading',
+        child: Image(image: Ex.logo, width: 56, height: 56),
+      ),
+    ),
+  );
 }
 
 class _Notice extends StatelessWidget {
@@ -129,30 +139,49 @@ class _Notice extends StatelessWidget {
   final bool retry;
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Container(width: 56, height: 56, decoration: const BoxDecoration(color: Ex.paper3, shape: BoxShape.circle), child: Icon(icon, color: Ex.muted)),
-                  const SizedBox(height: 16),
-                  Text(title, style: Ex.heading(size: 24, weight: FontWeight.w800), textAlign: TextAlign.center),
-                  const SizedBox(height: 8),
-                  Text(body, style: Ex.text(size: 15, color: Ex.muted, height: 1.5), textAlign: TextAlign.center),
-                  const SizedBox(height: 20),
-                  Wrap(spacing: 10, children: [
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(color: Ex.paper3, shape: BoxShape.circle),
+                  child: Icon(icon, color: Ex.muted),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  style: Ex.heading(size: 24, weight: FontWeight.w800),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  body,
+                  style: Ex.text(size: 15, color: Ex.muted, height: 1.5),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 10,
+                  children: [
                     if (retry) FilledButton(onPressed: session.load, child: const Text('Try again')),
                     if (retry)
                       OutlinedButton(onPressed: session.signOut, child: const Text('Sign out'))
                     else
                       FilledButton(onPressed: session.signOut, child: const Text('Sign out')),
-                  ]),
-                ]),
-              ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

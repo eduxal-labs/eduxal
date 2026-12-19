@@ -4,14 +4,32 @@ import 'package:eduxal_core/eduxal_core.dart';
 
 const schoolStatus = <int, Label>{0: ('Trial', Tone.info), 1: ('Active', Tone.ok), 2: ('Suspended', Tone.bad), 3: ('Closed', Tone.off)};
 const schoolKind = <int, String>{0: 'School', 1: 'Eduxal online school'};
-const userStatus = <int, Label>{0: ('Invited', Tone.info), 1: ('Pending', Tone.wait), 2: ('Active', Tone.ok), 3: ('Suspended', Tone.bad), 4: ('Deleting', Tone.off)};
-const memberStatus = <int, Label>{0: ('Invited', Tone.info), 1: ('Active', Tone.ok), 2: ('Declined', Tone.off), 3: ('Revoked', Tone.off), 4: ('Left', Tone.off)};
+const userStatus = <int, Label>{
+  0: ('Invited', Tone.info),
+  1: ('Pending', Tone.wait),
+  2: ('Active', Tone.ok),
+  3: ('Suspended', Tone.bad),
+  4: ('Deleting', Tone.off),
+};
+const memberStatus = <int, Label>{
+  0: ('Invited', Tone.info),
+  1: ('Active', Tone.ok),
+  2: ('Declined', Tone.off),
+  3: ('Revoked', Tone.off),
+  4: ('Left', Tone.off),
+};
 const staffStatus = <int, Label>{0: ('Trial', Tone.info), 1: ('Active', Tone.ok), 2: ('Paused', Tone.wait), 3: ('Left', Tone.off)};
 const suspensionStatus = <int, Label>{0: ('Active', Tone.bad), 1: ('Disputed', Tone.wait), 2: ('In review', Tone.info), 3: ('Lifted', Tone.off)};
 const lessonStatus = <int, Label>{0: ('Draft', Tone.off), 1: ('In review', Tone.wait), 2: ('Approved', Tone.ok), 3: ('Retired', Tone.off)};
 const testimonialStatus = <int, Label>{0: ('Submitted', Tone.wait), 1: ('Approved', Tone.ok), 2: ('Rejected', Tone.bad), 3: ('Hidden', Tone.off)};
 const ticketStatus = <int, Label>{0: ('Open', Tone.wait), 1: ('Waiting on user', Tone.info), 2: ('Resolved', Tone.ok), 3: ('Closed', Tone.off)};
-const ticketKind = <int, Label>{0: ('Account recovery', Tone.info), 1: ('Billing', Tone.wait), 2: ('Bug', Tone.bad), 3: ('Question', Tone.off), 4: ('Complaint', Tone.bad)};
+const ticketKind = <int, Label>{
+  0: ('Account recovery', Tone.info),
+  1: ('Billing', Tone.wait),
+  2: ('Bug', Tone.bad),
+  3: ('Question', Tone.off),
+  4: ('Complaint', Tone.bad),
+};
 const channelName = <int, String>{0: 'App', 1: 'WhatsApp', 2: 'Email'};
 const employmentKind = <int, String>{0: 'Hired', 1: 'Let go', 2: 'Quit'};
 const platformName = <int, String>{0: 'Android', 1: 'iPhone', 2: 'Web or desktop', 3: 'Windows'};
@@ -33,10 +51,22 @@ const unitName = <int, String>{0: 'learner', 1: 'school'};
 // Hiring
 const openingStatus = <int, Label>{0: ('Draft', Tone.off), 1: ('Open', Tone.ok), 2: ('Paused', Tone.wait), 3: ('Closed', Tone.off)};
 const stageStatus = <int, Label>{
-  0: ('Applied', Tone.info), 1: ('Screened', Tone.info), 2: ('Interview', Tone.wait), 3: ('Offered', Tone.wait), 4: ('Hired', Tone.ok), 5: ('Rejected', Tone.bad), 6: ('Withdrawn', Tone.off),
+  0: ('Applied', Tone.info),
+  1: ('Screened', Tone.info),
+  2: ('Interview', Tone.wait),
+  3: ('Offered', Tone.wait),
+  4: ('Hired', Tone.ok),
+  5: ('Rejected', Tone.bad),
+  6: ('Withdrawn', Tone.off),
 };
 const interviewKind = <int, String>{0: 'Screening call', 1: 'Subject interview', 2: 'Demo lesson', 3: 'Panel interview'};
 const interviewStatus = <int, Label>{0: ('Scheduled', Tone.info), 1: ('Held', Tone.ok), 2: ('No-show', Tone.bad), 3: ('Cancelled', Tone.off)};
 const verdictName = <int, Label>{0: ('Strong no', Tone.bad), 1: ('No', Tone.bad), 2: ('Yes', Tone.ok), 3: ('Strong yes', Tone.ok)};
-const offerStatus = <int, Label>{0: ('Draft', Tone.off), 1: ('Sent', Tone.wait), 2: ('Accepted', Tone.ok), 3: ('Declined', Tone.bad), 4: ('Withdrawn', Tone.off)};
+const offerStatus = <int, Label>{
+  0: ('Draft', Tone.off),
+  1: ('Sent', Tone.wait),
+  2: ('Accepted', Tone.ok),
+  3: ('Declined', Tone.bad),
+  4: ('Withdrawn', Tone.off),
+};
 const payUnit = <int, String>{0: 'month', 1: 'hour', 2: 'reviewed item'};

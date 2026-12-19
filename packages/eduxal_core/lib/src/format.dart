@@ -78,7 +78,13 @@ String monthKey([DateTime? d]) {
   return '${x.year}-${x.month.toString().padLeft(2, '0')}';
 }
 
-String periodName(int months) => months == 1 ? 'month' : months == 3 ? 'term' : months == 12 ? 'year' : '$months months';
+String periodName(int months) => months == 1
+    ? 'month'
+    : months == 3
+    ? 'term'
+    : months == 12
+    ? 'year'
+    : '$months months';
 
 // ---------- status labels ----------
 
@@ -86,8 +92,20 @@ String periodName(int months) => months == 1 ? 'month' : months == 3 ? 'term' : 
 enum Tone { ok, wait, bad, info, off }
 
 extension ToneColors on Tone {
-  Color get bg => switch (this) { Tone.ok => Ex.tealSoft, Tone.wait => Ex.amberSoft, Tone.bad => Ex.redSoft, Tone.info => Ex.infoSoft, Tone.off => Ex.paper3 };
-  Color get fg => switch (this) { Tone.ok => Ex.tealInk, Tone.wait => Ex.amberInk, Tone.bad => Ex.redInk, Tone.info => Ex.ink2, Tone.off => Ex.muted };
+  Color get bg => switch (this) {
+    Tone.ok => Ex.tealSoft,
+    Tone.wait => Ex.amberSoft,
+    Tone.bad => Ex.redSoft,
+    Tone.info => Ex.infoSoft,
+    Tone.off => Ex.paper3,
+  };
+  Color get fg => switch (this) {
+    Tone.ok => Ex.tealInk,
+    Tone.wait => Ex.amberInk,
+    Tone.bad => Ex.redInk,
+    Tone.info => Ex.ink2,
+    Tone.off => Ex.muted,
+  };
 }
 
 typedef Label = (String, Tone);

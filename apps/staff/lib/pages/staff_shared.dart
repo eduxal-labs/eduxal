@@ -1,0 +1,562 @@
+// Pieces shared by the Staff, Departments, Roles and Hiring pages: a detail panel kept in step with the
+// route, a reloadable fetch, custom form frames (a dialog on desktop, a bottom sheet on phones), a
+// controlled select, choice chips and a curriculum cascade picker.
+
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../api.dart';
+
+const day = 86400000;
+
+/// An input error shown in a form, like the API's own.
+ApiError bad(String message) => ApiError(400, 'invalid_field', message);
+
+/// A path with a query string, leaving out empty values.
+String withQuery(String path, Map<String, String?> query) {
+  final q = <String, String>{
+    for (final e in query.entries)
+      if (e.value != null && e.value!.isNotEmpty) e.key: e.value!,
+  };
+  return Uri(path: path, queryParameters: q.isEmpty ? null : q).toString();
+}
+
+/// The caller's own user id.
+String? myId(Json? account) => account?.s('id');
+
+// ---------- loading ----------
+
+/// Data loaded for a page or panel. Keeps the last data while reloading; `data` can be set after a change.
+class Fetched<T> extends ChangeNotifier {
+  Fetched(this._load, {bool start = true}) {
+    if (start) load();
+  }
+
+  final Future<T> Function() _load;
+  T? data;
+  Object? error;
+  int _seq = 0;
+  bool _disposed = false;
+
+  bool get ready => data != null;
+
+  Future<void> load({bool quiet = false}) async {
+    final seq = ++_seq;
+    if (!quiet) {
+      error = null;
+      _notify();
+    }
+    try {
+      final d = await _load();
+      if (seq != _seq) return;
+      data = d;
+      error = null;
+    } catch (e) {
+      if (seq != _seq) return;
+      if (quiet && data != null) {
+        toastError(e);
+      } else {
+        error = e;
+      }
+    }
+    _notify();
+  }
+
+  void set(T value) {
+    data = value;
+    _notify();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+/// Error, skeleton or content for a [Fetched].
+class FetchedView<T> extends StatelessWidget {
+  const FetchedView({super.key, required this.fetched, required this.builder, this.rows = 5, this.height = 52});
+  final Fetched<T> fetched;
+  final Widget Function(BuildContext context, T data) builder;
+  final int rows;
+  final double height;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: fetched,
+    builder: (c, _) {
+      if (fetched.data != null) return builder(c, fetched.data as T);
+      if (fetched.error != null) return ErrorState(error: fetched.error, retry: fetched.load);
+      return Skeleton(rows: rows, height: height);
+    },
+  );
+}
+
+// ---------- detail panel tied to the route ----------
+
+/// Shows a detail panel (side panel on desktop, full page on phones) while the route names an item, and goes
+/// back to the list's address when the person closes it.
+class RoutePanel {
+  RoutePanel(this.host);
+  final State host;
+  String? _id;
+  int _seq = 0;
+  Route<dynamic>? _route;
+
+  String? get id => _id;
+
+  void show(String? id, {required String title, required Widget Function(String id) body, required String Function() closeTo, bool wide = false}) {
+    if (id == _id) return;
+    _drop();
+    _id = id;
+    if (id == null) return;
+    final seq = _seq;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!host.mounted || seq != _seq) return;
+      await openPanel<void>(
+        host.context,
+        title: title,
+        wide: wide,
+        builder: (c) {
+          _route = ModalRoute.of(c);
+          return body(id);
+        },
+      );
+      // Closed by the route changing or by leaving the page: nothing more to do.
+      if (seq != _seq || !host.mounted) return;
+      _seq++;
+      _id = null;
+      _route = null;
+      host.context.go(closeTo());
+    });
+  }
+
+  /// Closes the panel without changing the address (before going elsewhere).
+  void close() {
+    _drop();
+    _id = null;
+  }
+
+  void _drop() {
+    _seq++;
+    final r = _route;
+    _route = null;
+    if (r == null) return;
+    // Not during a build: the navigator may be an ancestor of the page being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (r.isActive) r.navigator?.removeRoute(r);
+    });
+  }
+
+  void dispose() => _drop();
+}
+
+// ---------- custom forms ----------
+
+/// A form that needs more than [openForm] offers: a dialog on desktop, a bottom sheet on phones.
+Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder, {double maxWidth = 560}) {
+  if (isWide(context)) {
+    return showDialog<T>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => Dialog(
+        insetPadding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: builder(c),
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (c) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+      child: builder(c),
+    ),
+  );
+}
+
+/// Busy and error state for a custom form; `run` shows a thrown error in the form.
+mixin SheetForm<W extends StatefulWidget> on State<W> {
+  bool busy = false;
+  String? error;
+
+  void fail(String message) => setState(() => error = message);
+
+  Future<void> run(Future<void> Function() work) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await work();
+    } catch (e) {
+      if (mounted) setState(() => error = errorText(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+}
+
+/// Title, intro, fields, error and Cancel / submit, laid out like [openForm].
+class FormFrame extends StatelessWidget {
+  const FormFrame({
+    super.key,
+    required this.title,
+    this.intro,
+    required this.children,
+    this.error,
+    this.busy = false,
+    required this.submit,
+    required this.onSubmit,
+    this.busyText = 'Working…',
+    this.danger = false,
+  });
+  final String title;
+  final String? intro;
+  final List<Widget> children;
+  final String? error;
+  final bool busy;
+  final String submit;
+  final String busyText;
+  final VoidCallback? onSubmit;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(title, style: Ex.heading(size: 19))),
+            IconButton(tooltip: 'Close', onPressed: busy ? null : () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
+          ],
+        ),
+        if (intro != null) ...[const SizedBox(height: 6), Text(intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
+        const SizedBox(height: 10),
+        for (final c in children) Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: c),
+        if (error != null) ErrorBox(error!),
+        const SizedBox(height: 16),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            OutlinedButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: busy ? null : onSubmit,
+              style: danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
+              child: Text(busy ? busyText : submit),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class ErrorBox extends StatelessWidget {
+  const ErrorBox(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: Ex.redSoft, borderRadius: BorderRadius.circular(10)),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline, size: 18, color: Ex.redInk),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: Ex.text(size: 13.5, color: Ex.redInk)),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A muted line of help or state under a field or block.
+class Hint extends StatelessWidget {
+  const Hint(this.text, {super.key, this.icon});
+  final String text;
+  final IconData? icon;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (icon != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 15, color: Ex.muted),
+          ),
+          const SizedBox(width: 6),
+        ],
+        Expanded(child: Text(text, style: Ex.mutedSmall)),
+      ],
+    ),
+  );
+}
+
+/// A small label over a group of fields.
+class GroupLabel extends StatelessWidget {
+  const GroupLabel(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(text, style: Ex.text(size: 13.5, weight: FontWeight.w600)),
+  );
+}
+
+/// A drop-down whose value follows the state (unlike a form field's initial value).
+class SelectBox<T> extends StatelessWidget {
+  const SelectBox({super.key, this.label, required this.value, required this.options, required this.onChanged, this.hint});
+  final String? label;
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T>? onChanged;
+  final String? hint;
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+    decoration: InputDecoration(labelText: label, helperText: hint, contentPadding: const EdgeInsets.fromLTRB(14, 6, 8, 6)),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<T>(
+        value: options.any((o) => o.$1 == value) ? value : null,
+        isExpanded: true,
+        isDense: true,
+        borderRadius: BorderRadius.circular(12),
+        dropdownColor: Ex.white,
+        items: [
+          for (final o in options)
+            DropdownMenuItem(
+              value: o.$1,
+              child: Text(o.$2, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: onChanged == null
+            ? null
+            : (v) {
+                if (v is T) onChanged!(v);
+              },
+      ),
+    ),
+  );
+}
+
+/// One of a few choices as chips (wraps on phones, unlike a segmented button).
+class ChoiceRow<T> extends StatelessWidget {
+  const ChoiceRow({super.key, required this.value, required this.options, required this.onChanged});
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [for (final o in options) ChoiceChip(label: Text(o.$2), selected: o.$1 == value, onSelected: (_) => onChanged(o.$1))],
+  );
+}
+
+/// A titled block of a detail panel, with lines between its rows.
+class DetailBlock extends StatelessWidget {
+  const DetailBlock({super.key, required this.title, this.count, this.trailing, required this.children, this.empty});
+  final String title;
+  final int? count;
+  final Widget? trailing;
+  final List<Widget> children;
+  final String? empty;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionTitle(count == null ? title : '$title  ${n(count!)}', trailing: trailing),
+      if (children.isEmpty && empty != null) Text(empty!, style: Ex.mutedSmall),
+      ...children,
+    ],
+  );
+}
+
+/// A round icon used at the start of rows (department, role, holder).
+class RowIcon extends StatelessWidget {
+  const RowIcon(this.icon, {super.key, this.tone = Tone.info, this.size = 36});
+  final IconData icon;
+  final Tone tone;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
+    child: Icon(icon, size: size * 0.5, color: tone.fg),
+  );
+}
+
+/// Padding and scroll for a detail panel's body.
+class PanelBody extends StatelessWidget {
+  const PanelBody({super.key, required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) =>
+      ListView(padding: EdgeInsets.fromLTRB(isWide(context) ? 22 : 16, 16, isWide(context) ? 22 : 16, 32), children: children);
+}
+
+/// Avatar or icon, name, lines under it and chips: the top of a detail panel.
+class PanelHead extends StatelessWidget {
+  const PanelHead({super.key, required this.leading, required this.title, this.lines = const [], this.chips = const []});
+  final Widget leading;
+  final String title;
+  final List<Widget> lines;
+  final List<Widget> chips;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        leading,
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(title, style: Ex.heading(size: 21)),
+              for (final l in lines)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: DefaultTextStyle.merge(style: Ex.mutedSmall, child: l),
+                ),
+              if (chips.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(spacing: 6, runSpacing: 6, children: chips),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Actions under a panel head: icon buttons for minor actions, labelled buttons for decisions.
+class Toolbar extends StatelessWidget {
+  const Toolbar({super.key, required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => children.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: children),
+        );
+}
+
+/// An outlined button in the danger colour.
+class DangerButton extends StatelessWidget {
+  const DangerButton({super.key, required this.icon, required this.label, this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onPressed,
+    icon: Icon(icon, size: 18),
+    label: Text(label),
+    style: OutlinedButton.styleFrom(foregroundColor: Ex.redInk),
+  );
+}
+
+// ---------- curriculum cascade ----------
+
+const levelLabel = <String, String>{'curriculums': 'Curriculum', 'grades': 'Grade', 'subjects': 'Subject', 'topics': 'Topic', 'lessons': 'Lesson'};
+
+/// Picks curriculum nodes level by level: each select appears once the one above has a pick.
+/// `from` is the parent of the first level (null: start at the curriculums).
+class NodeCascade extends StatefulWidget {
+  const NodeCascade({super.key, required this.levels, this.from, required this.onChanged, required this.placeholder});
+  final List<String> levels;
+  final ({String level, String id})? from;
+
+  /// The pick at each level (null when none), every time one changes.
+  final ValueChanged<List<Json?>> onChanged;
+
+  /// The empty option's text for level i, given its rows (null while loading) and whether loading failed.
+  final String Function(int i, List<Json>? rows, bool failed) placeholder;
+
+  @override
+  State<NodeCascade> createState() => _NodeCascadeState();
+}
+
+class _NodeCascadeState extends State<NodeCascade> {
+  late List<Json?> _picks = List.filled(widget.levels.length, null);
+  final _rows = <String, Future<List<Json>>>{};
+
+  Future<List<Json>> _load(int i) {
+    final level = widget.levels[i];
+    final parent = i == 0 ? widget.from : (level: widget.levels[i - 1], id: _picks[i - 1]!.str('id'));
+    final key = '$i:${parent?.id ?? ''}';
+    return _rows.putIfAbsent(key, () {
+      final f = parent == null ? api.curriculums() : api.children(parent.level, parent.id, level);
+      f.catchError((Object _) {
+        _rows.remove(key);
+        return <Json>[];
+      });
+      return f;
+    });
+  }
+
+  void _pick(int i, Json? row) {
+    setState(() {
+      _picks = [for (var k = 0; k < _picks.length; k++) k < i ? _picks[k] : (k == i ? row : null)];
+    });
+    widget.onChanged(_picks);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < widget.levels.length; i++)
+        if (i == 0 || _picks[i - 1] != null)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+            child: FutureBuilder<List<Json>>(
+              key: ValueKey('$i:${i == 0 ? '' : _picks[i - 1]!.str('id')}'),
+              future: _load(i),
+              builder: (c, s) {
+                final rows = s.data;
+                return SelectBox<String>(
+                  label: levelLabel[widget.levels[i]],
+                  value: _picks[i]?.str('id') ?? '',
+                  options: [
+                    ('', widget.placeholder(i, s.connectionState == ConnectionState.done ? rows : null, s.hasError)),
+                    for (final r in rows ?? <Json>[]) (r.str('id'), r.str('name')),
+                  ],
+                  onChanged: (v) => _pick(i, (rows ?? <Json>[]).where((r) => r.str('id') == v).firstOrNull),
+                );
+              },
+            ),
+          ),
+    ],
+  );
+}

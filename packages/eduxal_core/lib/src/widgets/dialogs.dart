@@ -15,15 +15,19 @@ void toast(String text, {bool bad = false}) {
   final m = messengerKey.currentState;
   if (m == null) return;
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
-    backgroundColor: bad ? Ex.redInk : Ex.ink,
-    duration: Duration(milliseconds: bad ? 6000 : 3500),
-    content: Row(children: [
-      Icon(bad ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 18),
-      const SizedBox(width: 10),
-      Expanded(child: Text(text)),
-    ]),
-  ));
+  m.showSnackBar(
+    SnackBar(
+      backgroundColor: bad ? Ex.redInk : Ex.ink,
+      duration: Duration(milliseconds: bad ? 6000 : 3500),
+      content: Row(
+        children: [
+          Icon(bad ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 18),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text)),
+        ],
+      ),
+    ),
+  );
 }
 
 void toastError(Object? e) => toast(errorText(e), bad: true);
@@ -33,8 +37,17 @@ void toastError(Object? e) => toast(errorText(e), bad: true);
 enum FieldType { text, tel, email, textarea, select, number, date, dateTime, checkbox, money }
 
 class FieldSpec {
-  const FieldSpec(this.name, this.label,
-      {this.type = FieldType.text, this.options = const [], this.value, this.required = false, this.hint, this.placeholder, this.max});
+  const FieldSpec(
+    this.name,
+    this.label, {
+    this.type = FieldType.text,
+    this.options = const [],
+    this.value,
+    this.required = false,
+    this.hint,
+    this.placeholder,
+    this.max,
+  });
   final String name;
   final String label;
   final FieldType type;
@@ -89,18 +102,28 @@ Future<bool> openForm(
         )
       : await showModalBottomSheet<bool>(
           context: context,
+          useRootNavigator: true,
           isScrollControlled: true,
           useSafeArea: true,
           isDismissible: false,
           enableDrag: false,
-          builder: (_) => Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom), child: body),
+          builder: (_) => Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+            child: body,
+          ),
         );
   return ok ?? false;
 }
 
 /// Asks before a destructive or important change.
-Future<bool> confirmAction(BuildContext context, {required String title, String? body, required String action, bool danger = true, required Future<void> Function() run}) =>
-    openForm(context, title: title, intro: body, submit: action, danger: danger, onSubmit: (_) => run());
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  String? body,
+  required String action,
+  bool danger = true,
+  required Future<void> Function() run,
+}) => openForm(context, title: title, intro: body, submit: action, danger: danger, onSubmit: (_) => run());
 
 class _FormBody extends StatefulWidget {
   const _FormBody({required this.title, required this.intro, required this.fields, required this.submit, required this.danger, required this.onSubmit});
@@ -116,7 +139,10 @@ class _FormBody extends StatefulWidget {
 
 class _FormBodyState extends State<_FormBody> {
   final _key = GlobalKey<FormState>();
-  late final Values _values = {for (final f in widget.fields) f.name: f.value ?? (f.type == FieldType.checkbox ? false : (f.type == FieldType.date || f.type == FieldType.dateTime ? null : ''))};
+  late final Values _values = {
+    for (final f in widget.fields)
+      f.name: f.value ?? (f.type == FieldType.checkbox ? false : (f.type == FieldType.date || f.type == FieldType.dateTime ? null : '')),
+  };
   bool _busy = false;
   String? _error;
 
@@ -145,39 +171,54 @@ class _FormBodyState extends State<_FormBody> {
       key: _key,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
-            IconButton(tooltip: 'Close', onPressed: _busy ? null : () => Navigator.of(context).pop(false), icon: const Icon(Icons.close)),
-          ]),
-          if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
-          const SizedBox(height: 10),
-          for (final (i, f) in widget.fields.indexed)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: FieldInput(spec: f, value: _values[f.name], autofocus: i == 0, onChanged: (v) => setState(() => _values[f.name] = v), onSubmit: _go),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
+                IconButton(tooltip: 'Close', onPressed: _busy ? null : () => Navigator.of(context).pop(false), icon: const Icon(Icons.close)),
+              ],
             ),
-          if (_error != null)
-            Container(
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Ex.redSoft, borderRadius: BorderRadius.circular(10)),
-              child: Row(children: [
-                const Icon(Icons.error_outline, size: 18, color: Ex.redInk),
-                const SizedBox(width: 8),
-                Expanded(child: Text(_error!, style: Ex.text(size: 13.5, color: Ex.redInk))),
-              ]),
+            if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
+            const SizedBox(height: 10),
+            for (final (i, f) in widget.fields.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: FieldInput(spec: f, value: _values[f.name], autofocus: i == 0, onChanged: (v) => setState(() => _values[f.name] = v), onSubmit: _go),
+              ),
+            if (_error != null)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Ex.redSoft, borderRadius: BorderRadius.circular(10)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, size: 18, color: Ex.redInk),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(_error!, style: Ex.text(size: 13.5, color: Ex.redInk)),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+                FilledButton(
+                  onPressed: _busy ? null : _go,
+                  style: widget.danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
+                  child: Text(_busy ? 'Working…' : widget.submit),
+                ),
+              ],
             ),
-          const SizedBox(height: 16),
-          Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 10, children: [
-            OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: _busy ? null : _go,
-              style: widget.danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
-              child: Text(_busy ? 'Working…' : widget.submit),
-            ),
-          ]),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -218,7 +259,13 @@ class FieldInput extends StatelessWidget {
           isExpanded: true,
           decoration: deco,
           validator: (x) => f.required && (x == null || x.isEmpty) ? 'Choose ${f.label.toLowerCase()}.' : null,
-          items: [for (final o in f.options) DropdownMenuItem(value: o.$1, child: Text(o.$2, overflow: TextOverflow.ellipsis))],
+          items: [
+            for (final o in f.options)
+              DropdownMenuItem(
+                value: o.$1,
+                child: Text(o.$2, overflow: TextOverflow.ellipsis),
+              ),
+          ],
           onChanged: (x) => onChanged(x ?? ''),
         );
       case FieldType.date:
@@ -281,14 +328,22 @@ class FieldInput extends StatelessWidget {
 // ---------- side panels ----------
 
 /// Opens a detail: a side panel on desktop, a full page on phones. Resolves when it closes.
-Future<T?> openPanel<T>(BuildContext context, {required String title, required WidgetBuilder builder, bool wide = false, List<Widget> Function(BuildContext)? actions}) {
+Future<T?> openPanel<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+  bool wide = false,
+  List<Widget> Function(BuildContext)? actions,
+}) {
   if (!isWide(context)) {
-    return Navigator.of(context).push<T>(MaterialPageRoute(
-      builder: (c) => Scaffold(
-        appBar: AppBar(title: Text(title), actions: actions?.call(c)),
-        body: SafeArea(top: false, child: builder(c)),
+    return Navigator.of(context, rootNavigator: true).push<T>(
+      MaterialPageRoute(
+        builder: (c) => Scaffold(
+          appBar: AppBar(title: Text(title), actions: actions?.call(c)),
+          body: SafeArea(top: false, child: builder(c)),
+        ),
       ),
-    ));
+    );
   }
   return showGeneralDialog<T>(
     context: context,
@@ -306,18 +361,26 @@ Future<T?> openPanel<T>(BuildContext context, {required String title, required W
           width: wide ? 760 : 520,
           height: double.infinity,
           child: SafeArea(
-            child: Column(children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(22, 12, 10, 12),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Ex.line))),
-                child: Row(children: [
-                  Expanded(child: Text(title, style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis)),
-                  ...?actions?.call(c),
-                  IconButton(tooltip: 'Close', onPressed: () => Navigator.of(c).pop(), icon: const Icon(Icons.close)),
-                ]),
-              ),
-              Expanded(child: builder(c)),
-            ]),
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(22, 12, 10, 12),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: Ex.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(title, style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis),
+                      ),
+                      ...?actions?.call(c),
+                      IconButton(tooltip: 'Close', onPressed: () => Navigator.of(c).pop(), icon: const Icon(Icons.close)),
+                    ],
+                  ),
+                ),
+                Expanded(child: builder(c)),
+              ],
+            ),
           ),
         ),
       ),
@@ -331,22 +394,33 @@ Future<T?> openPanel<T>(BuildContext context, {required String title, required W
 
 /// Picks one of a few options: a menu sheet on phones, a dialog on desktop.
 Future<T?> pickOne<T>(BuildContext context, {required String title, required List<(T, String, String?)> options}) {
-  Widget list(BuildContext c) => ListView(shrinkWrap: true, children: [
-        for (final o in options)
-          ListTile(title: Text(o.$2), subtitle: o.$3 == null ? null : Text(o.$3!), onTap: () => Navigator.of(c).pop(o.$1)),
-      ]);
+  Widget list(BuildContext c) => ListView(
+    shrinkWrap: true,
+    children: [for (final o in options) ListTile(title: Text(o.$2), subtitle: o.$3 == null ? null : Text(o.$3!), onTap: () => Navigator.of(c).pop(o.$1))],
+  );
   if (isWide(context)) {
     return showDialog<T>(
       context: context,
-      builder: (c) => SimpleDialog(title: Text(title), children: [SizedBox(width: 420, child: list(c))]),
+      builder: (c) => SimpleDialog(
+        title: Text(title),
+        children: [SizedBox(width: 420, child: list(c))],
+      ),
     );
   }
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: true,
     useSafeArea: true,
-    builder: (c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(title, style: Ex.heading(size: 17))),
-      Flexible(child: list(c)),
-    ]),
+    builder: (c) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(title, style: Ex.heading(size: 17)),
+        ),
+        Flexible(child: list(c)),
+      ],
+    ),
   );
 }

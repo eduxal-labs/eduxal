@@ -1,0 +1,84 @@
+# Builds the Eduxal Staff app (apps/staff) for Android, Windows and Linux, and puts the files on a
+# pre-release named "Eduxal Staff preview" (tag staff-preview), replaced on every run.
+# Separate from build.yml/release.yml: it never uploads to R2 or touches the live downloads.
+
+name: Staff app
+
+on:
+  push:
+    branches: [claude/project-thread-6byjoy]
+    paths: ['apps/staff/**', 'packages/**', '.github/workflows/staff-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/staff } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk eduxal-staff-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: apps/staff/eduxal-staff-android.apk, retention-days: 14 }
+
+  linux:
+    runs-on: ubuntu-22.04
+    defaults: { run: { working-directory: apps/staff } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build linux --release
+      - run: |
+          mkdir -p eduxal-staff-linux-x64
+          cp -r build/linux/x64/release/bundle/* eduxal-staff-linux-x64/
+          tar -czf eduxal-staff-linux-x64.tar.gz eduxal-staff-linux-x64
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: apps/staff/eduxal-staff-linux-x64.tar.gz, retention-days: 14 }
+
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: apps/staff } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build windows --release
+      - shell: pwsh
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath eduxal-staff-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: apps/staff/eduxal-staff-windows-x64.zip, retention-days: 14 }
+
+  preview:
+    needs: [android, linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete staff-preview --yes --cleanup-tag || true
+          gh release create staff-preview out/* --prerelease --target "${{ github.sha }}" \
+            --title "Eduxal Staff preview" \
+            --notes "Eduxal Staff app built from ${GITHUB_SHA::7} on ${{ github.ref_name }}. Android APK (allow installs from this source), Windows zip (unzip, run eduxal_staff.exe), Linux tar.gz (extract, run eduxal_staff). Talks to https://api.eduxal.com."

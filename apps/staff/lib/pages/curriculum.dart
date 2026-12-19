@@ -1,11 +1,393 @@
+// The curriculum tree: curriculums > grades > subjects > topics > lessons, with breadcrumbs
+// (mirrors dashboard/src/pages/Curriculum.tsx). Every action is checked against the caller's roles on
+// this node and its ancestors. The fifth level is the lesson page (lesson.dart).
+
 import 'package:eduxal_core/eduxal_core.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
+import '../names.dart';
 import '../route_args.dart';
+import '../session.dart';
+import 'content_doc.dart';
+import 'content_widgets.dart';
+import 'curriculum_parts.dart';
+import 'lesson.dart';
 
-class CurriculumPage extends StatelessWidget {
+const curriculumLevels = ['curriculums', 'grades', 'subjects', 'topics', 'lessons'];
+const levelSingular = {'curriculums': 'curriculum', 'grades': 'grade', 'subjects': 'subject', 'topics': 'topic', 'lessons': 'lesson'};
+const _placeholder = {
+  'curriculums': 'CBC',
+  'grades': 'Grade 7',
+  'subjects': 'Mathematics',
+  'topics': 'Fractions',
+  'lessons': 'Adding fractions with unlike denominators',
+};
+const _max = {'curriculums': 80, 'grades': 80, 'subjects': 80, 'topics': 120, 'lessons': 200};
+
+/// Names seen in lists and paths, so breadcrumbs show at once while a node loads.
+final _known = <String, String>{};
+
+List<FieldSpec> _fieldsFor(String level, [Json? row]) => [
+  FieldSpec('name', 'Name', required: true, max: _max[level], placeholder: _placeholder[level], value: row?.str('name') ?? ''),
+  if (level == 'curriculums' || level == 'topics')
+    FieldSpec('description', 'Description', type: FieldType.textarea, max: 2000, value: row?.str('description') ?? ''),
+  if (level == 'lessons')
+    FieldSpec('minutes', 'Planned minutes', type: FieldType.number, value: (row?.i('minutes') ?? 0) > 0 ? '${row!.i('minutes')}' : '', hint: 'From 1 to 600.'),
+];
+
+/// On edit, an emptied optional field is sent as null, which clears it.
+Json _bodyOf(String level, Values v, {bool edit = false}) {
+  final b = <String, dynamic>{'name': v.text('name')};
+  if (level == 'curriculums' || level == 'topics') {
+    final d = v.text('description');
+    if (d != null) {
+      b['description'] = d;
+    } else if (edit) {
+      b['description'] = null;
+    }
+  }
+  if (level == 'lessons') {
+    final m = v.text('minutes');
+    if (m != null) {
+      b['minutes'] = int.tryParse(m) ?? m;
+    } else if (edit) {
+      b['minutes'] = null;
+    }
+  }
+  return b;
+}
+
+class CurriculumPage extends StatefulWidget {
   const CurriculumPage({super.key, this.args = const RouteArgs()});
   final RouteArgs args;
   @override
-  Widget build(BuildContext context) => const EmptyState(title: 'Not built yet');
+  State<CurriculumPage> createState() => _CurriculumPageState();
+}
+
+class _CurriculumPageState extends State<CurriculumPage> {
+  List<Json>? _rows;
+  Object? _rowsError;
+  Json? _current;
+  Object? _currentError;
+  int _seq = 0;
+
+  List<String> get _segs => [
+    for (final k in ['p1', 'p2', 'p3', 'p4', 'p5']) widget.args.p(k),
+  ].whereType<String>().where((s) => s.isNotEmpty).toList();
+  int get _depth => _segs.length;
+  List<Place> get _chain => [for (final (i, id) in _segs.indexed) (scope: levelScopes[i], object: id)];
+  String _href(int upto) => '/curriculum${_segs.take(upto).map((s) => '/$s').join()}';
+  String? get _childLevel => _depth < 5 ? curriculumLevels[_depth] : null;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeNew());
+  }
+
+  @override
+  void didUpdateWidget(covariant CurriculumPage old) {
+    super.didUpdateWidget(old);
+    final before = [
+      for (final k in ['p1', 'p2', 'p3', 'p4', 'p5']) old.args.p(k),
+    ].join('/');
+    final now = [
+      for (final k in ['p1', 'p2', 'p3', 'p4', 'p5']) widget.args.p(k),
+    ].join('/');
+    if (before != now) {
+      setState(() {
+        _rows = null;
+        _rowsError = null;
+        _current = null;
+        _currentError = null;
+      });
+      _load();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeNew());
+  }
+
+  /// ?new=1 on the top level opens "Add a curriculum" (from the command palette).
+  void _maybeNew() {
+    if (!mounted || widget.args.q('new') == null) return;
+    if (_depth == 0 && session.canAny('curriculums', 'create')) {
+      setQuery(context, {'new': null});
+      _add();
+    }
+  }
+
+  void _load() {
+    _loadRows();
+    _loadCurrent();
+  }
+
+  Future<void> _loadRows() async {
+    final segs = _segs, d = segs.length, seq = ++_seq;
+    if (d >= 5) return;
+    try {
+      final items = d == 0 ? await api.curriculums() : await api.children(curriculumLevels[d - 1], segs[d - 1], curriculumLevels[d]);
+      for (final r in items) {
+        rememberPlace(levelScopes[d], r.str('id'), r.str('name'));
+        _known[r.str('id')] = r.str('name');
+      }
+      if (mounted && seq == _seq) {
+        setState(() {
+          _rows = items;
+          _rowsError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted && seq == _seq) setState(() => _rowsError = e);
+    }
+  }
+
+  Future<void> _loadCurrent() async {
+    final segs = _segs, d = segs.length;
+    if (d == 0) return;
+    final key = segs.join('/');
+    try {
+      final node = await api.node(curriculumLevels[d - 1], segs[d - 1]);
+      for (final p in node.list('path')) {
+        if (p.s('name') != null) _known[p.str('object')] = p.str('name');
+      }
+      if (mounted && _segs.join('/') == key) {
+        setState(() {
+          // GET of a curriculum has no countries; keep the ones known from the list.
+          _current = {if (_current?['countries'] != null) 'countries': _current!['countries'], ...node};
+          _currentError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted && _segs.join('/') == key) setState(() => _currentError = e);
+    }
+  }
+
+  /// Names of the nodes in the path (from the node's own path, named even above where the caller may view).
+  List<String>? get _names {
+    if (_current == null && !_segs.every(_known.containsKey)) return null;
+    return [for (final id in _segs) _known[id] ?? '…'];
+  }
+
+  String get _title => _depth == 0 ? 'Curriculum' : _current?.s('name') ?? _names?[_depth - 1] ?? '…';
+
+  bool get _canCreate {
+    final l = _childLevel;
+    if (l == null) return false;
+    return _depth == 0 ? session.can(l, 'create') : session.can(l, l == 'lessons' ? 'draft' : 'create', _chain);
+  }
+
+  Future<void> _add() async {
+    final l = _childLevel!;
+    final segs = _segs, d = segs.length;
+    await openForm(
+      context,
+      title: 'Add a ${levelSingular[l]}',
+      intro: d > 0 ? 'Inside $_title.' : null,
+      submit: 'Add ${levelSingular[l]}',
+      fields: _fieldsFor(l),
+      onSubmit: (v) async {
+        final parent = d > 0 ? (level: curriculumLevels[d - 1], id: segs[d - 1]) : null;
+        final r = await api.createNode(l, parent, _bodyOf(l, v));
+        toast('${r.str('name')} added');
+        _loadRows();
+      },
+    );
+  }
+
+  Future<void> _edit(String l, Json r, VoidCallback after) => openForm(
+    context,
+    title: 'Edit ${levelSingular[l]}',
+    submit: 'Save',
+    fields: _fieldsFor(l, r),
+    onSubmit: (v) async {
+      await api.updateNode(l, r.str('id'), _bodyOf(l, v, edit: true));
+      rememberPlace(levelScopes[curriculumLevels.indexOf(l)], r.str('id'), v.text('name') ?? '');
+      _known[r.str('id')] = v.text('name') ?? '';
+      toast('Saved');
+      after();
+    },
+  );
+
+  Future<void> _remove(String l, Json r, VoidCallback after) {
+    final lesson = l == 'lessons';
+    return confirmAction(
+      context,
+      title: lesson ? 'Retire ${r.str('name')}?' : 'Remove ${r.str('name')}?',
+      body: lesson ? 'Schools stop getting it. Its history is kept.' : 'Only an empty ${levelSingular[l]} can be removed; remove what is inside first.',
+      action: lesson ? 'Retire lesson' : 'Remove ${levelSingular[l]}',
+      run: () async {
+        await api.deleteNode(l, r.str('id'));
+        toast(lesson ? 'Lesson retired' : 'Removed');
+        after();
+      },
+    );
+  }
+
+  Future<void> _move(String l, List<Json> list, int i, int dir) async {
+    final a = list[i], b = list[i + dir];
+    try {
+      // Swap positions; if both share a number, give them distinct ones.
+      final pa = a.n('position') ?? i, pb = b.n('position') ?? i + dir;
+      final (na, nb) = pa == pb ? (i + dir, i) : (pb, pa);
+      await api.updateNode(l, a.str('id'), {'position': na});
+      await api.updateNode(l, b.str('id'), {'position': nb});
+      _loadRows();
+    } catch (e) {
+      toastError(e);
+    }
+  }
+
+  String get _sub {
+    final d = _depth;
+    if (d == 0) return _rows != null ? '${n(_rows!.length)} curriculums you can see' : 'Loading…';
+    if (d == 5) return _names == null ? '' : _names!.sublist(1, 4).join(' · ');
+    return _current?.s('description') ?? '${n(_rows?.length ?? 0)} ${curriculumLevels[d]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SessionBuilder(
+      builder: (context) {
+        final d = _depth;
+        final cur = _current;
+        final curLevel = d > 0 ? curriculumLevels[d - 1] : null;
+        final actions = <Widget>[
+          if (cur != null && curLevel != null && session.can(curLevel, 'edit', _chain))
+            Tip(icon: Icons.edit_outlined, label: 'Edit ${levelSingular[curLevel]}', onPressed: () => _edit(curLevel, cur, _loadCurrent)),
+          if (cur != null && d == 5 && session.can('lessons', 'retire', _chain) && cur.i('status') != 3)
+            Tip(icon: Icons.delete_outline, label: 'Retire lesson', danger: true, onPressed: () => _remove('lessons', cur, _loadCurrent)),
+          if (_canCreate) FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: Text('Add a ${levelSingular[_childLevel]}')),
+        ];
+        return RefreshIndicator(
+          onRefresh: () async => _load(),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: PageBody(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Crumbs(
+                    items: [
+                      ('Curriculums', d > 0 ? '/curriculum' : null),
+                      for (var i = 0; i < d; i++) (i == d - 1 ? _title : _names?[i] ?? '…', i < d - 1 ? _href(i + 1) : null),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  PageHead(title: _title, sub: _sub.isEmpty ? null : _sub, actions: actions),
+                  if (d == 0) const YourPlaces(),
+                  if (d == 1 && cur != null)
+                    Offerings(
+                      key: ValueKey(cur.str('id')),
+                      curriculum: cur,
+                      chain: _chain,
+                      onChange: (c) => setState(() => _current = {...?_current, 'countries': c}),
+                    ),
+                  if (d == 5) _lessonDetail() else _list(),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _lessonDetail() {
+    if (_currentError != null) return ErrorState(error: _currentError, retry: _loadCurrent);
+    final l = _current;
+    if (l == null) return const Skeleton(rows: 3);
+    return LessonDetail(lesson: l, chain: _chain, args: widget.args, onChanged: _loadCurrent);
+  }
+
+  Widget _list() {
+    if (_rowsError != null) return ErrorState(error: _rowsError, retry: _loadRows);
+    final rows = _rows;
+    if (rows == null) return const Skeleton(rows: 5, height: 60);
+    final l = _childLevel!;
+    if (rows.isEmpty) {
+      return EmptyState(
+        icon: Icons.menu_book_outlined,
+        title: 'No ${curriculumLevels[_depth]} yet',
+        body: _canCreate
+            ? 'Add the first ${levelSingular[l]} with the add button.'
+            : _depth == 0
+            ? 'You hold no curriculum roles that let you see one.'
+            : null,
+      );
+    }
+    return Column(children: [for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
+  }
+
+  Widget _row(String l, List<Json> rows, int i, Json r) {
+    final id = r.str('id');
+    final rowChain = [..._chain, (scope: levelScopes[_depth], object: id)];
+    final reorder = l != 'curriculums' && session.can(l, l == 'lessons' ? 'edit' : 'reorder', _chain);
+    final canEdit = session.can(l, 'edit', rowChain);
+    final canRemove = session.can(l, 'retire', rowChain) && r.i('status') != 3;
+    final removeLabel = l == 'lessons' ? 'Retire' : 'Remove';
+    final countries = r.strings('countries');
+    final sub = switch (l) {
+      'curriculums' => [
+        r.s('description'),
+        countries.isNotEmpty ? countries.map(session.countryName).join(', ') : 'Not offered anywhere yet',
+      ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+      'lessons' => r.i('minutes') > 0 ? '${r.i('minutes')} min' : 'No length set',
+      'topics' => r.s('description') ?? 'Position ${i + 1}',
+      _ => 'Position ${i + 1}',
+    };
+    void up() => _move(l, rows, i, -1);
+    void down() => _move(l, rows, i, 1);
+    void edit() => _edit(l, r, _loadRows);
+    void remove() => _remove(l, r, _loadRows);
+
+    final wide = isWide(context);
+    final trailing = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (l == 'lessons') ...[StatusChip(label(contentStatus, r.i('status'))), const SizedBox(width: 6)],
+        if (wide) ...[
+          if (reorder) ...[
+            _SmallTip(icon: Icons.keyboard_arrow_up, label: 'Move up', onPressed: i == 0 ? null : up),
+            _SmallTip(icon: Icons.keyboard_arrow_down, label: 'Move down', onPressed: i == rows.length - 1 ? null : down),
+          ],
+          if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
+          if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
+        ] else if (reorder || canEdit || canRemove)
+          // Phones: the row's minor actions in one menu.
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'More for ${r.str('name')}',
+            icon: const Icon(Icons.more_vert, color: Ex.muted),
+            onSelected: (f) => f(),
+            itemBuilder: (_) => [
+              if (reorder) PopupMenuItem(value: up, enabled: i > 0, child: const Text('Move up')),
+              if (reorder) PopupMenuItem(value: down, enabled: i < rows.length - 1, child: const Text('Move down')),
+              if (canEdit) PopupMenuItem(value: edit, child: const Text('Edit')),
+              if (canRemove)
+                PopupMenuItem(
+                  value: remove,
+                  child: Text(removeLabel, style: Ex.text(size: 14, color: Ex.redInk)),
+                ),
+            ],
+          ),
+        const Icon(Icons.chevron_right, color: Ex.faint),
+      ],
+    );
+    return LineTile(onTap: () => context.go('${_href(_depth)}/$id'), title: Text(r.str('name')), subtitle: Text(sub), trailing: trailing);
+  }
+}
+
+class _SmallTip extends StatelessWidget {
+  const _SmallTip({required this.icon, required this.label, this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: label,
+    onPressed: onPressed,
+    visualDensity: VisualDensity.compact,
+    icon: Icon(icon, size: 19, color: onPressed == null ? Ex.faint : Ex.ink2),
+  );
 }

@@ -185,12 +185,12 @@ Json deviceInfo() {
   final (name, platform) = Platform.isAndroid
       ? ('Android', 0)
       : Platform.isIOS
-          ? ('iPhone', 1)
-          : Platform.isWindows
-              ? ('Windows', 3)
-              : Platform.isMacOS
-                  ? ('macOS', 2)
-                  : ('Linux', 2);
+      ? ('iPhone', 1)
+      : Platform.isWindows
+      ? ('Windows', 3)
+      : Platform.isMacOS
+      ? ('macOS', 2)
+      : ('Linux', 2);
   return {'name': 'Eduxal Staff app on $name', 'platform': platform};
 }
 

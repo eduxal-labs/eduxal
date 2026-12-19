@@ -109,7 +109,8 @@ class StaffApi {
 
   /// User + memberships [{id,name,owner,status}], staff {...}|null, suspensions [...], sessions [...]
   Future<Json> user(String id) => c.get('/system/users/$id');
-  Future<Json> updateUser(String id, {String? name, Object? email = _keep}) => c.patch('/system/users/$id', {'name': ?name, if (email != _keep) 'email': email});
+  Future<Json> updateUser(String id, {String? name, Object? email = _keep}) =>
+      c.patch('/system/users/$id', {'name': ?name, if (email != _keep) 'email': email});
   Future<Json> revokeUserSessions(String id) => c.delete('/system/users/$id/sessions');
   Future<Json> revokeUserSession(String id, String session) => c.delete('/system/users/$id/sessions/$session');
 
@@ -181,7 +182,7 @@ class StaffApi {
   /// Curriculum: { id, name, description, created, updated, countries: [code] }
   Future<List<Json>> curriculums() => c.items('/system/curriculums');
 
-  /// Grade/Subject: { id, <parent>, name, position, created }; Topic adds description, updated;
+  /// Grade/Subject: { id, `parent`, name, position, created }; Topic adds description, updated;
   /// Lesson: { id, topic, name, minutes, position, status (0 draft,1 review,2 approved,3 retired), content, created, updated }
   Future<List<Json>> children(String parentLevel, String parent, String level) => c.items('/system/$parentLevel/$parent/$level');
 
@@ -267,7 +268,8 @@ class StaffApi {
   Future<List<Json>> reviewQueue() => c.items('/system/reviews/queue');
 
   /// Review row: { id, resource, object, version, staff, staff_name, verdict, comment, created, lesson, name, path, stem }
-  Future<List<Json>> reviews({int? resource, String? object, String? staff}) => c.items('/system/reviews', {'resource': resource, 'object': object, 'staff': staff});
+  Future<List<Json>> reviews({int? resource, String? object, String? staff}) =>
+      c.items('/system/reviews', {'resource': resource, 'object': object, 'staff': staff});
   Future<Json> review({required int resource, required String object, required String version, required int verdict, String? comment}) =>
       c.post('/system/reviews', {'resource': resource, 'object': object, 'version': version, 'verdict': verdict, 'comment': ?comment});
 

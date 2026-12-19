@@ -104,7 +104,16 @@ class ApiClient {
   }
 
   /// Sends a request; with auth, refreshes once on 401 and retries.
-  Future<T> request<T>(String method, String path, {Map<String, Object?>? query, Object? body, Uint8List? raw, String? rawType, String? bearer, bool auth = true}) async {
+  Future<T> request<T>(
+    String method,
+    String path, {
+    Map<String, Object?>? query,
+    Object? body,
+    Uint8List? raw,
+    String? rawType,
+    String? bearer,
+    bool auth = true,
+  }) async {
     if (!auth || bearer != null) {
       return _parse<T>(await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: bearer));
     }

@@ -33,23 +33,23 @@ abstract final class Ex {
 
   /// A text style in the body font; variable fonts need the weight as a variation too.
   static TextStyle text({double size = 15, FontWeight weight = FontWeight.w400, Color color = ink, double? height}) => TextStyle(
-        fontFamily: body,
-        fontSize: size,
-        fontWeight: weight,
-        fontVariations: [FontVariation('wght', weight.value.toDouble())],
-        color: color,
-        height: height,
-      );
+    fontFamily: body,
+    fontSize: size,
+    fontWeight: weight,
+    fontVariations: [FontVariation('wght', weight.value.toDouble())],
+    color: color,
+    height: height,
+  );
 
   static TextStyle heading({double size = 18, FontWeight weight = FontWeight.w700, Color color = ink}) => TextStyle(
-        fontFamily: head,
-        fontSize: size,
-        fontWeight: weight,
-        fontVariations: [FontVariation('wght', weight.value.toDouble())],
-        color: color,
-        letterSpacing: -0.02 * size,
-        height: 1.15,
-      );
+    fontFamily: head,
+    fontSize: size,
+    fontWeight: weight,
+    fontVariations: [FontVariation('wght', weight.value.toDouble())],
+    color: color,
+    letterSpacing: -0.02 * size,
+    height: 1.15,
+  );
 
   static TextStyle get mutedSmall => text(size: 13, color: muted);
   static TextStyle get strong => text(weight: FontWeight.w600);
@@ -80,7 +80,10 @@ ThemeData eduxalTheme() {
   final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(999));
   const btnSize = Size(64, 44);
   final btnText = Ex.text(size: 14, weight: FontWeight.w600);
-  OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
+  OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: BorderSide(color: c, width: w),
+  );
 
   return ThemeData(
     useMaterial3: true,
@@ -113,7 +116,14 @@ ThemeData eduxalTheme() {
       shape: const Border(bottom: BorderSide(color: Ex.line)),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(backgroundColor: Ex.ink, foregroundColor: Colors.white, shape: pill, minimumSize: btnSize, textStyle: btnText, padding: const EdgeInsets.symmetric(horizontal: 20)),
+      style: FilledButton.styleFrom(
+        backgroundColor: Ex.ink,
+        foregroundColor: Colors.white,
+        shape: pill,
+        minimumSize: btnSize,
+        textStyle: btnText,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
@@ -126,7 +136,9 @@ ThemeData eduxalTheme() {
         padding: const EdgeInsets.symmetric(horizontal: 18),
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Ex.tealInk, textStyle: btnText, shape: pill)),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: Ex.tealInk, textStyle: btnText, shape: pill),
+    ),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Ex.ink)),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -173,7 +185,13 @@ ThemeData eduxalTheme() {
       surfaceTintColor: Colors.transparent,
       indicatorColor: Ex.tealSoft,
       height: 68,
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => Ex.text(size: 12, weight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500, color: s.contains(WidgetState.selected) ? Ex.ink : Ex.muted)),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => Ex.text(
+          size: 12,
+          weight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          color: s.contains(WidgetState.selected) ? Ex.ink : Ex.muted,
+        ),
+      ),
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: s.contains(WidgetState.selected) ? Ex.tealInk : Ex.muted, size: 22)),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -216,7 +234,10 @@ ThemeData eduxalTheme() {
     popupMenuTheme: PopupMenuThemeData(
       color: Ex.white,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Ex.line)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Ex.line),
+      ),
       textStyle: Ex.text(size: 14),
     ),
     visualDensity: VisualDensity.standard,
