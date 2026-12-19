@@ -65,6 +65,7 @@ enum Resource {
   RESOURCE_TARGETS = 55;
   RESOURCE_READS = 56;
   RESOURCE_AUDIT = 57;
+  RESOURCE_CHANNELS = 58;
 }
 
 // ---- users (0) ----
@@ -129,6 +130,8 @@ message StaffAdd {
   optional string email = 3;
   string title = 4;
   bool teacher = 5;
+  optional string license = 6;
+  optional string issuer = 7;
 }
 message StaffTitle {
   bytes user = 1; // 12-byte id
@@ -145,6 +148,8 @@ message StaffImport {
     optional string email = 3;
     string title = 4;
     bool teacher = 5;
+    optional string license = 6;
+    optional string issuer = 7;
   }
   repeated RowsItem rows = 1;
 }
@@ -1341,4 +1346,9 @@ message ReadsMark {
 enum AuditAction {
   AUDIT_VIEW = 0; // View (local)
   AUDIT_EXPORT = 1; // Export (local)
+}
+
+// ---- channels (58) ----
+enum ChannelsAction {
+  CHANNELS_VIEW = 0; // View (read)
 }

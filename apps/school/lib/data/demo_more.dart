@@ -13,6 +13,8 @@ void seedMore(Seed s, Uint8List me) {
   seedClasses(s, me);
   seedOfficeA(s, me);
   seedOfficeB(s, me);
+  // the school's paybill (copied from System)
+  s.ins('channels', {'id': newId(), 'provider': 0, 'kind': 0, 'number': '522533', 'name': 'Sunrise Academy', 'account': 'Invoice or admission number', 'primary': 1, 'status': 2});
 }
 
 void seedChildren(Seed s, Uint8List me) {

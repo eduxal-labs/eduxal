@@ -529,6 +529,8 @@ class StaffAdd extends $pb.GeneratedMessage {
     $core.String? email,
     $core.String? title,
     $core.bool? teacher,
+    $core.String? license,
+    $core.String? issuer,
   }) {
     final result = StaffAdd._();
     if (phone != null) result.phone = phone;
@@ -536,6 +538,8 @@ class StaffAdd extends $pb.GeneratedMessage {
     if (email != null) result.email = email;
     if (title != null) result.title = title;
     if (teacher != null) result.teacher = teacher;
+    if (license != null) result.license = license;
+    if (issuer != null) result.issuer = issuer;
     return result;
   }
 
@@ -558,6 +562,8 @@ class StaffAdd extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'email')
     ..aOS(4, _omitFieldNames ? '' : 'title')
     ..aOB(5, _omitFieldNames ? '' : 'teacher')
+    ..aOS(6, _omitFieldNames ? '' : 'license')
+    ..aOS(7, _omitFieldNames ? '' : 'issuer')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -624,6 +630,24 @@ class StaffAdd extends $pb.GeneratedMessage {
   $core.bool hasTeacher() => $_has(4);
   @$pb.TagNumber(5)
   void clearTeacher() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get license => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set license($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLicense() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLicense() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get issuer => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set issuer($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasIssuer() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearIssuer() => $_clearField(7);
 }
 
 class StaffTitle extends $pb.GeneratedMessage {
@@ -774,6 +798,8 @@ class StaffImport_RowsItem extends $pb.GeneratedMessage {
     $core.String? email,
     $core.String? title,
     $core.bool? teacher,
+    $core.String? license,
+    $core.String? issuer,
   }) {
     final result = StaffImport_RowsItem._();
     if (phone != null) result.phone = phone;
@@ -781,6 +807,8 @@ class StaffImport_RowsItem extends $pb.GeneratedMessage {
     if (email != null) result.email = email;
     if (title != null) result.title = title;
     if (teacher != null) result.teacher = teacher;
+    if (license != null) result.license = license;
+    if (issuer != null) result.issuer = issuer;
     return result;
   }
 
@@ -803,6 +831,8 @@ class StaffImport_RowsItem extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'email')
     ..aOS(4, _omitFieldNames ? '' : 'title')
     ..aOB(5, _omitFieldNames ? '' : 'teacher')
+    ..aOS(6, _omitFieldNames ? '' : 'license')
+    ..aOS(7, _omitFieldNames ? '' : 'issuer')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -872,6 +902,24 @@ class StaffImport_RowsItem extends $pb.GeneratedMessage {
   $core.bool hasTeacher() => $_has(4);
   @$pb.TagNumber(5)
   void clearTeacher() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get license => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set license($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLicense() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLicense() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get issuer => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set issuer($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasIssuer() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearIssuer() => $_clearField(7);
 }
 
 class StaffImport extends $pb.GeneratedMessage {

@@ -77,6 +77,7 @@ const Resource$json = {
     {'1': 'RESOURCE_TARGETS', '2': 55},
     {'1': 'RESOURCE_READS', '2': 56},
     {'1': 'RESOURCE_AUDIT', '2': 57},
+    {'1': 'RESOURCE_CHANNELS', '2': 58},
   ],
 };
 
@@ -105,7 +106,8 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'RVNPVVJDRV9QQVlNRU5UUxAwEhgKFFJFU09VUkNFX1NFVFRMRU1FTlRTEDESFQoRUkVTT1VSQ0'
     'VfUkVRVUVTVFMQMhIWChJSRVNPVVJDRV9JTkNJREVOVFMQMxIXChNSRVNPVVJDRV9DT05ESVRJ'
     'T05TEDQSEwoPUkVTT1VSQ0VfVklTSVRTEDUSFAoQUkVTT1VSQ0VfTk9USUNFUxA2EhQKEFJFU0'
-    '9VUkNFX1RBUkdFVFMQNxISCg5SRVNPVVJDRV9SRUFEUxA4EhIKDlJFU09VUkNFX0FVRElUEDk=');
+    '9VUkNFX1RBUkdFVFMQNxISCg5SRVNPVVJDRV9SRUFEUxA4EhIKDlJFU09VUkNFX0FVRElUEDkS'
+    'FQoRUkVTT1VSQ0VfQ0hBTk5FTFMQOg==');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -1019,6 +1021,18 @@ const AuditAction$json = {
 final $typed_data.Uint8List auditActionDescriptor = $convert.base64Decode(
     'CgtBdWRpdEFjdGlvbhIOCgpBVURJVF9WSUVXEAASEAoMQVVESVRfRVhQT1JUEAE=');
 
+@$core.Deprecated('Use channelsActionDescriptor instead')
+const ChannelsAction$json = {
+  '1': 'ChannelsAction',
+  '2': [
+    {'1': 'CHANNELS_VIEW', '2': 0},
+  ],
+};
+
+/// Descriptor for `ChannelsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List channelsActionDescriptor =
+    $convert.base64Decode('Cg5DaGFubmVsc0FjdGlvbhIRCg1DSEFOTkVMU19WSUVXEAA=');
+
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {
   '1': 'MembershipsInvite',
@@ -1133,9 +1147,21 @@ const StaffAdd$json = {
     {'1': 'email', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'email', '17': true},
     {'1': 'title', '3': 4, '4': 1, '5': 9, '10': 'title'},
     {'1': 'teacher', '3': 5, '4': 1, '5': 8, '10': 'teacher'},
+    {
+      '1': 'license',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '9': 1,
+      '10': 'license',
+      '17': true
+    },
+    {'1': 'issuer', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'issuer', '17': true},
   ],
   '8': [
     {'1': '_email'},
+    {'1': '_license'},
+    {'1': '_issuer'},
   ],
 };
 
@@ -1143,7 +1169,8 @@ const StaffAdd$json = {
 final $typed_data.Uint8List staffAddDescriptor = $convert.base64Decode(
     'CghTdGFmZkFkZBIUCgVwaG9uZRgBIAEoCVIFcGhvbmUSEgoEbmFtZRgCIAEoCVIEbmFtZRIZCg'
     'VlbWFpbBgDIAEoCUgAUgVlbWFpbIgBARIUCgV0aXRsZRgEIAEoCVIFdGl0bGUSGAoHdGVhY2hl'
-    'chgFIAEoCFIHdGVhY2hlckIICgZfZW1haWw=');
+    'chgFIAEoCFIHdGVhY2hlchIdCgdsaWNlbnNlGAYgASgJSAFSB2xpY2Vuc2WIAQESGwoGaXNzdW'
+    'VyGAcgASgJSAJSBmlzc3VlcogBAUIICgZfZW1haWxCCgoIX2xpY2Vuc2VCCQoHX2lzc3Vlcg==');
 
 @$core.Deprecated('Use staffTitleDescriptor instead')
 const StaffTitle$json = {
@@ -1197,18 +1224,32 @@ const StaffImport_RowsItem$json = {
     {'1': 'email', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'email', '17': true},
     {'1': 'title', '3': 4, '4': 1, '5': 9, '10': 'title'},
     {'1': 'teacher', '3': 5, '4': 1, '5': 8, '10': 'teacher'},
+    {
+      '1': 'license',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '9': 1,
+      '10': 'license',
+      '17': true
+    },
+    {'1': 'issuer', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'issuer', '17': true},
   ],
   '8': [
     {'1': '_email'},
+    {'1': '_license'},
+    {'1': '_issuer'},
   ],
 };
 
 /// Descriptor for `StaffImport`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List staffImportDescriptor = $convert.base64Decode(
     'CgtTdGFmZkltcG9ydBI6CgRyb3dzGAEgAygLMiYuZWR1eGFsLnNjaG9vbC52MS5TdGFmZkltcG'
-    '9ydC5Sb3dzSXRlbVIEcm93cxqJAQoIUm93c0l0ZW0SFAoFcGhvbmUYASABKAlSBXBob25lEhIK'
+    '9ydC5Sb3dzSXRlbVIEcm93cxrcAQoIUm93c0l0ZW0SFAoFcGhvbmUYASABKAlSBXBob25lEhIK'
     'BG5hbWUYAiABKAlSBG5hbWUSGQoFZW1haWwYAyABKAlIAFIFZW1haWyIAQESFAoFdGl0bGUYBC'
-    'ABKAlSBXRpdGxlEhgKB3RlYWNoZXIYBSABKAhSB3RlYWNoZXJCCAoGX2VtYWls');
+    'ABKAlSBXRpdGxlEhgKB3RlYWNoZXIYBSABKAhSB3RlYWNoZXISHQoHbGljZW5zZRgGIAEoCUgB'
+    'UgdsaWNlbnNliAEBEhsKBmlzc3VlchgHIAEoCUgCUgZpc3N1ZXKIAQFCCAoGX2VtYWlsQgoKCF'
+    '9saWNlbnNlQgkKB19pc3N1ZXI=');
 
 @$core.Deprecated('Use teachersRegisterDescriptor instead')
 const TeachersRegister$json = {

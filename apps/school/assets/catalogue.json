@@ -5247,6 +5247,76 @@
      "kind": "local"
     }
    ]
+  },
+  {
+   "n": 58,
+   "name": "channels",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "provider",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "number",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "account",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "primary",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -5343,6 +5413,7 @@
   "CREATE INDEX IF NOT EXISTS \"reads_user\" ON \"reads\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"audit\" (\"id\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"row\" BLOB, \"before\" TEXT, \"after\" TEXT, \"user\" BLOB, \"session\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"audit_resource_row\" ON \"audit\" (\"resource\", \"row\")",
-  "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")"
+  "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")",
+  "CREATE TABLE IF NOT EXISTS \"channels\" (\"id\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"number\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"account\" TEXT, \"primary\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID"
  ]
 }

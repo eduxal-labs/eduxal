@@ -2,7 +2,7 @@
 //
 // Adding: pick teacher / staff / not staff first, then only a phone number (FindPerson looks it
 // up, limited). Someone who already uses Eduxal is shown and added without retyping (name sent
-// empty); a new number asks for the name. Teachers also give a licence number. Staff go through
+// empty); a new number asks for the name. Teachers also give a licence number (sent with staff.add). Staff go through
 // staff.add, an existing staff member who will now teach through teachers.register, anyone else
 // (an owner-to-be, a board member) through memberships.invite. The school gives the new
 // person their id, so the device shows a placeholder row until the school's row arrives. A role
@@ -57,9 +57,6 @@ void reconcileInvites(SchoolCtx s) {
       s.db.execute('DELETE FROM users WHERE id = ?', [local]);
       s.db.touch({'staff', 'teachers', 'memberships', 'users'});
     });
-    if (m['license'] != null) {
-      s.sync.act('teachers', 'license', TeachersLicense(user: real['id'] as List<int>, license: m['license'] as String, issuer: m['issuer'] as String?), what: 'Save ${m['name']}\'s teaching licence');
-    }
     if (m['role'] != null) {
       giveRole(s, role: m['role'] as String, scope: m['scope'] as int, object: m['object'] as String, kind: 0, holder: hexOf(real['id']), expires: m['expires'] as int?, what: 'Give ${m['roleName']} to ${m['name']}');
     }
@@ -271,7 +268,15 @@ class _InvitePageState extends State<InvitePage> {
       s.sync.act(
         'staff',
         'add',
-        StaffAdd(phone: phone, name: f.exists ? '' : name, email: email, title: title, teacher: teacher),
+        StaffAdd(
+          phone: phone,
+          name: f.exists ? '' : name,
+          email: email,
+          title: title,
+          teacher: teacher,
+          license: teacher && license.isNotEmpty ? license : null,
+          issuer: teacher && issuer.isNotEmpty ? issuer : null,
+        ),
         what: 'Add $shown as $title',
         local: (l) {
           person(l);
@@ -279,13 +284,9 @@ class _InvitePageState extends State<InvitePage> {
           if (teacher) l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now});
         },
       );
-      // the licence follows the add; for a new account it waits until the school gives them an id
-      if (teacher && license.isNotEmpty && knownHex != null) {
-        s.sync.act('teachers', 'license', TeachersLicense(user: holder, license: license, issuer: issuer.isEmpty ? null : issuer), what: 'Save $shown\'s teaching licence');
-      }
     }
     final roleName = _role == null ? null : roles.firstWhere((r) => r.$1 == _role).$2;
-    final later = knownHex == null && (_role != null || (kind == _Kind.teacher && license.isNotEmpty));
+    final later = knownHex == null && _role != null;
     if (_role != null && knownHex != null) {
       giveRole(s, role: _role!, scope: _scope, object: _object!, kind: 0, holder: knownHex, expires: expires, what: 'Give $roleName to $shown');
     }
@@ -296,7 +297,6 @@ class _InvitePageState extends State<InvitePage> {
         'phone': phone,
         'name': shown,
         if (_role != null) ...{'role': _role, 'roleName': roleName, 'scope': _scope, 'object': _object, 'expires': expires},
-        if (kind == _Kind.teacher && license.isNotEmpty) ...{'license': license, 'issuer': issuer.isEmpty ? null : issuer},
       });
       s.sync.store.putJson(_key(s), {'items': items});
     }

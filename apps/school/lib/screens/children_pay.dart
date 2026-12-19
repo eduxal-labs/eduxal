@@ -15,6 +15,7 @@ import 'package:eduxal_core/eduxal_core.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -168,10 +169,7 @@ class _PaySheetState extends State<_PaySheet> {
           const SizedBox(height: 6),
         ] else
           Line('Balance', '${s.amount(inv.balance)} · due ${dayMonth(inv.due)}'),
-        Line(
-          send ? 'Or pay from any phone' : 'Pay from any phone',
-          'M-Pesa › Lipa na M-Pesa › Paybill › the school\'s business number · Account ${inv.number}',
-        ),
+        Line(send ? 'Or pay from any phone' : 'Pay from any phone', payHow(School.of(context).db, inv.number)),
         if (note.isNotEmpty) ...[const SizedBox(height: 8), Note(note, tint: tint, icon: tint == Tint.teal ? Icons.check_circle_outline : Icons.info_outline)],
         const SizedBox(height: 16),
         FilledButton(
@@ -252,4 +250,18 @@ class _TransferPageState extends State<TransferPage> {
       );
     },
   );
+}
+
+/// How to pay without a request, from the school's active channels (synced from System): the primary
+/// M-Pesa paybill or till first, then a bank. The invoice number is the account for a paybill.
+String payHow(Db db, Object? invoice) {
+  final c = db.first('SELECT provider, kind, number, name, account FROM channels WHERE status = 2 ORDER BY "primary" DESC, provider, kind LIMIT 1');
+  if (c == null) return 'M-Pesa › Lipa na M-Pesa › Paybill › the school\'s business number · Account $invoice';
+  final number = c['number'] as String;
+  final name = c['name'] as String;
+  return switch ((c['provider'], c['kind'])) {
+    (0, 1) => 'M-Pesa › Lipa na M-Pesa › Buy Goods › Till $number ($name)',
+    (0, _) => 'M-Pesa › Lipa na M-Pesa › Paybill › Business $number ($name) · Account $invoice',
+    _ => '$name · $number · Reference $invoice${c['account'] == null ? '' : ' (${c['account']})'}',
+  };
 }

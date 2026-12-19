@@ -131,6 +131,8 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(56, _omitEnumNames ? '' : 'RESOURCE_READS');
   static const Resource RESOURCE_AUDIT =
       Resource._(57, _omitEnumNames ? '' : 'RESOURCE_AUDIT');
+  static const Resource RESOURCE_CHANNELS =
+      Resource._(58, _omitEnumNames ? '' : 'RESOURCE_CHANNELS');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -191,10 +193,11 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_TARGETS,
     RESOURCE_READS,
     RESOURCE_AUDIT,
+    RESOURCE_CHANNELS,
   ];
 
   static final $core.List<Resource?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 57);
+      $pb.ProtobufEnum.$_initByValueList(values, 58);
   static Resource? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -1684,6 +1687,23 @@ class AuditAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const AuditAction._(super.value, super.name);
+}
+
+/// ---- channels (58) ----
+class ChannelsAction extends $pb.ProtobufEnum {
+  static const ChannelsAction CHANNELS_VIEW =
+      ChannelsAction._(0, _omitEnumNames ? '' : 'CHANNELS_VIEW');
+
+  static const $core.List<ChannelsAction> values = <ChannelsAction>[
+    CHANNELS_VIEW,
+  ];
+
+  static final $core.List<ChannelsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static ChannelsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ChannelsAction._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =
