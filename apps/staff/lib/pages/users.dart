@@ -12,7 +12,8 @@ import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
-import 'staff_shared.dart' show Toolbar;
+import '../phone_field.dart';
+import 'staff_shared.dart' show Toolbar, showSheet;
 
 class UsersPage extends StatefulWidget {
   const UsersPage({super.key, this.args = const RouteArgs()});
@@ -46,27 +47,10 @@ class _UsersPageState extends State<UsersPage> {
 
   /// Creates an invited account; signing in with that phone activates it.
   Future<void> _invite() async {
-    Json? user;
-    final ok = await openForm(
-      context,
-      title: 'Invite someone',
-      intro: 'They get an Eduxal account that becomes active the first time they sign in with this phone number.',
-      submit: 'Invite',
-      fields: const [
-        FieldSpec('name', 'Name', required: true, max: 100),
-        FieldSpec('phone', 'Phone', type: FieldType.tel, required: true, hint: 'With the country code, e.g. +254 712 345 678'),
-        FieldSpec('email', 'Email (optional)', type: FieldType.email, max: 200),
-      ],
-      onSubmit: (v) async {
-        final phone = v.text('phone')!.replaceAll(RegExp(r'[\s()-]'), '');
-        if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phone)) throw ApiError(400, 'bad_phone', 'Enter the phone number with its country code, starting with +.');
-        user = await api.inviteUser(phone: phone, name: v.text('name')!, email: v.text('email'));
-      },
-    );
-    if (!ok || !mounted || user == null) return;
-    toast(user!.b('notified') ? 'Invited. They got a WhatsApp message.' : 'Invited. Tell them to sign in with this number.');
+    final id = await showSheet<String>(context, (c) => const _InviteDialog(), maxWidth: 520);
+    if (!mounted || id == null) return;
     setState(() => _version++);
-    if (user!.s('id') != null) _open(user!.str('id'));
+    if (id.isNotEmpty) _open(id);
   }
 
   @override
@@ -633,4 +617,146 @@ class _UserDetailState extends State<UserDetail> {
       ),
     );
   }
+}
+
+/// Invite someone by phone, as the web's InviteDialog: name, a country picker with the local number, and an
+/// optional email. Invite stays off until the name and number look right. Pops the new account's id.
+class _InviteDialog extends StatefulWidget {
+  const _InviteDialog();
+  @override
+  State<_InviteDialog> createState() => _InviteDialogState();
+}
+
+class _InviteDialogState extends State<_InviteDialog> {
+  String _country = 'KE';
+  final _name = TextEditingController();
+  final _local = TextEditingController();
+  final _email = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  List<Json> get _countries => phoneCountries(session.countries.value);
+  String get _phone => fullPhone(_countries, _country, _local.text);
+  bool get _valid => phoneLooksRight(_phone) && _name.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_name, _local, _email]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_name, _local, _email]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    if (_name.text.trim().isEmpty) return setState(() => _error = 'Enter their name.');
+    if (!_valid) return setState(() => _error = 'Enter the phone number without the country code, e.g. 712 345 678.');
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final email = _email.text.trim();
+      final r = await api.inviteUser(phone: _phone, name: _name.text.trim(), email: email.isEmpty ? null : email);
+      final name = r.str('name');
+      final first = name.split(RegExp(r'\s+')).first;
+      toast('Invited ${first.isEmpty ? name : first}. They can sign in with ${r.str('phone')}.${r.b('notified') ? '' : ' WhatsApp invite not sent yet; tell them yourself.'}');
+      if (mounted) Navigator.of(context).pop(r.s('id') ?? '');
+    } catch (e) {
+      setState(() {
+        _busy = false;
+        _error = e is ApiError && e.code == 'already_user'
+            ? 'Someone already has an Eduxal account with this number. Search for them under Users.'
+            : e is ApiError && e.code == 'email_taken'
+            ? 'Another account already uses this email.'
+            : errorText(e);
+      });
+    }
+  }
+
+  Widget _label(String t, {bool optional = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: t),
+          if (optional) TextSpan(text: ' (optional)', style: Ex.text(size: 13, color: Ex.muted, weight: FontWeight.w400)),
+        ],
+      ),
+      style: Ex.text(size: 14, weight: FontWeight.w600),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Invite someone', style: Ex.heading(size: 19))),
+            Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text('They get an Eduxal account that becomes active when they first sign in with this number.', style: Ex.text(size: 14, color: Ex.muted, height: 1.45)),
+        const SizedBox(height: 14),
+        _label('Name'),
+        TextField(controller: _name, autofocus: true, maxLength: 100, decoration: const InputDecoration(counterText: ''), onSubmitted: (_) => _submit()),
+        const SizedBox(height: 14),
+        _label('Phone number'),
+        ValueListenableBuilder(
+          valueListenable: session.countries,
+          builder: (context, _, _) => PhoneField(
+            countries: _countries,
+            country: _country,
+            onCountry: (c) => setState(() => _country = c),
+            controller: _local,
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        _label('Email', optional: true),
+        TextField(
+          controller: _email,
+          maxLength: 200,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(counterText: ''),
+          onSubmitted: (_) => _submit(),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.error_outline, size: 16, color: Ex.redInk),
+                const SizedBox(width: 6),
+                Expanded(child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk))),
+              ],
+            ),
+          ),
+        const SizedBox(height: 18),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            FilledButton(onPressed: _busy || !_valid ? null : _submit, child: Text(_busy ? 'Inviting…' : 'Invite')),
+          ],
+        ),
+      ],
+    ),
+  );
 }

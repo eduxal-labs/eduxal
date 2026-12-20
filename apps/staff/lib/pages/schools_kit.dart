@@ -178,7 +178,16 @@ class DetailBlock extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SectionTitle(title, trailing: trailing),
+      // A drawer's section heading is the web's h3 (16px, bold), smaller than a page's h2.
+      Padding(
+        padding: const EdgeInsets.only(top: 22, bottom: 8),
+        child: Row(
+          children: [
+            Expanded(child: Text(title, style: Ex.heading(size: 16, weight: FontWeight.w700))),
+            ?trailing,
+          ],
+        ),
+      ),
       ...children,
     ],
   );

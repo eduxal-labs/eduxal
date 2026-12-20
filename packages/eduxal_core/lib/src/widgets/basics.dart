@@ -235,10 +235,7 @@ class PageHead extends StatelessWidget {
         ),
         if (sub != null) ...[
           const SizedBox(height: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Text(sub!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5)),
-          ),
+          Text(sub!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5)),
         ],
       ],
     );

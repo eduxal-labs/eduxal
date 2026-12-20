@@ -57,8 +57,10 @@ class PhoneField extends StatelessWidget {
           child: OutlinedButton(
             onPressed: () => _pick(context),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
+              minimumSize: const Size(0, 42),
               padding: const EdgeInsets.symmetric(horizontal: 12),
+              backgroundColor: Ex.white,
+              side: const BorderSide(color: Ex.line3),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             child: Row(
