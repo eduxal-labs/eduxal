@@ -399,9 +399,10 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
           if (_planted.length < 20)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+              child: OutlinedButton.icon(
                 onPressed: () => setState(() => _planted.add((TextEditingController(), TextEditingController()))),
-                icon: const Icon(Icons.add, size: 18),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 14)),
+                icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add an error'),
               ),
             ),
@@ -446,10 +447,11 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
       maxLength: 400,
       decoration: const InputDecoration(hintText: 'What is wrong', counterText: ''),
     );
-    final remove = Tip(
-      icon: Icons.delete_outline,
-      label: 'Remove',
-      size: 18,
+    // Ghost, as the web's small trash button.
+    final remove = IconButton(
+      tooltip: 'Remove',
+      icon: const Icon(Icons.delete_outline, size: 18),
+      color: Ex.muted,
       onPressed: _planted.length == 1
           ? null
           : () => setState(() {
