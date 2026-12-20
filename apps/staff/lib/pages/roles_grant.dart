@@ -332,16 +332,15 @@ String readable(String s) {
 const memberScopes = [(0, 'curriculum', 0), (1, 'grade', 1), (2, 'subject', 2), (6, 'topic', 3), (3, 'department', null)];
 String ruleScopeName(int scope) => memberScopes.where((m) => m.$1 == scope).map((m) => m.$2).firstOrNull ?? 'place';
 
-/// The relationships people can have to a place (catalogue.relationships), with a fallback.
-List<Json> relationshipsOf(Json catalogue) {
-  final l = catalogue.list('relationships');
-  return l.isNotEmpty
-      ? l
-      : const [
-          {'id': 0, 'name': 'member'},
-          {'id': 1, 'name': 'head'},
-        ];
-}
+/// The relationships people can have to a place: a fixed list (head 1, deputy 2, author 3, reviewer 4,
+/// member 0). The catalogue's relationships are now the "only where" conditions, not this list.
+List<Json> relationshipsOf([Json? _]) => const [
+      {'id': 1, 'name': 'head'},
+      {'id': 2, 'name': 'deputy'},
+      {'id': 3, 'name': 'author'},
+      {'id': 4, 'name': 'reviewer'},
+      {'id': 0, 'name': 'member'},
+    ];
 
 /// "head" -> "Head"; null reads as Member.
 String relName(Object? r) {
