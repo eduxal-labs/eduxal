@@ -267,7 +267,8 @@ class FieldInput extends StatelessWidget {
 
   Widget _input(BuildContext context) {
     final f = spec;
-    final deco = InputDecoration(helperText: f.hint, hintText: f.placeholder);
+    // No length counter under the input, as on the web.
+    final deco = InputDecoration(helperText: f.hint, hintText: f.placeholder, counterText: '');
     switch (f.type) {
       case FieldType.checkbox:
         return CheckboxListTile(
@@ -283,6 +284,11 @@ class FieldInput extends StatelessWidget {
         return DropdownButtonFormField<String>(
           initialValue: v,
           isExpanded: true,
+          // As the web's select: plain 15px text and a small chevron.
+          style: Ex.text(size: 15),
+          icon: const Icon(Icons.expand_more, size: 18, color: Ex.muted),
+          borderRadius: BorderRadius.circular(12),
+          dropdownColor: Ex.white,
           decoration: deco,
           validator: (x) => f.required && (x == null || x.isEmpty) ? 'Choose ${f.label.toLowerCase()}.' : null,
           items: [
