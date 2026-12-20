@@ -86,7 +86,7 @@ class _PlacePickerState extends State<PlacePicker> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GroupLabel(widget.legend),
-        ChoiceRow<String>(
+        RadioRow<String>(
           value: _where,
           options: [('platform', 'Platform'), ('department', 'A department'), if (session.canAny('curriculums', 'view')) ('curriculum', 'Curriculum')],
           onChanged: (w) {
@@ -279,7 +279,7 @@ class _GrantFormState extends State<_GrantForm> with SheetForm {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const GroupLabel('Give it to'),
-            ChoiceRow<int>(
+            RadioRow<int>(
               value: _kind,
               options: [(0, 'A staff member'), (1, 'Everyone in a department'), if (widget.allStaff) (2, 'All staff')],
               onChanged: (k) => setState(() {

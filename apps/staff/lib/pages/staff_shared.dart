@@ -380,6 +380,56 @@ class ChoiceRow<T> extends StatelessWidget {
   );
 }
 
+/// One of a few choices as radio buttons in a wrapping row, as the web's `.seg`.
+class RadioRow<T> extends StatelessWidget {
+  const RadioRow({super.key, required this.value, required this.options, required this.onChanged});
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Wrap(
+      spacing: 16,
+      runSpacing: 6,
+      children: [
+        for (final o in options)
+          Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: o.$1 == value,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => onChanged(o.$1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Ex.white,
+                        border: Border.all(color: o.$1 == value ? Ex.ink : Ex.line3, width: o.$1 == value ? 2 : 1.5),
+                      ),
+                      child: o.$1 == value
+                          ? Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.ink))
+                          : null,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(o.$2, style: Ex.text(size: 14)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 /// A titled block of a detail panel, with lines between its rows.
 class DetailBlock extends StatelessWidget {
   const DetailBlock({super.key, required this.title, this.count, this.trailing, required this.children, this.empty});
