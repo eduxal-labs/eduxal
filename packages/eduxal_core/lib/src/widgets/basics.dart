@@ -627,7 +627,14 @@ class PageBody extends StatelessWidget {
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: max),
-        child: Padding(padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 16, wide ? 32 : 16, 32), child: child),
+        // Phones with a floating button: room under the last row so the button never covers it.
+        child: ValueListenableBuilder<Tip?>(
+          valueListenable: pageFab,
+          builder: (context, fab, _) => Padding(
+            padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 16, wide ? 32 : 16, !wide && fab != null ? 96 : 32),
+            child: child,
+          ),
+        ),
       ),
     );
   }
