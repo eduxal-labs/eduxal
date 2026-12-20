@@ -496,8 +496,13 @@ class CountrySheetState extends State<CountrySheet> {
   Widget build(BuildContext context) {
     final q = _q.toLowerCase();
     final list = widget.countries.where((c) => q.isEmpty || c.str('name').toLowerCase().contains(q) || c.str('prefix').contains(q)).toList();
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.7,
+    // the list shortens and sits above the keyboard while the search field is focused
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final room = MediaQuery.sizeOf(context).height - keyboard - 40;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: SizedBox(
+      height: (MediaQuery.sizeOf(context).height * 0.7).clamp(160.0, room < 160 ? 160.0 : room),
       child: Column(
         children: [
           Padding(
@@ -523,6 +528,7 @@ class CountrySheetState extends State<CountrySheet> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

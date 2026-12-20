@@ -109,8 +109,9 @@ Future<bool> openForm(
           useSafeArea: true,
           isDismissible: false,
           enableDrag: false,
-          builder: (_) => Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          // the sheet's own context: it rebuilds as the keyboard opens, so the form rises above it
+          builder: (c) => Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
             child: body,
           ),
         );
