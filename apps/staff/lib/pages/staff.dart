@@ -170,8 +170,8 @@ class _StaffPageState extends State<StaffPage> {
               children: [
                 if (wide) ...[Text(s.str('phone'), style: Ex.mutedSmall), const SizedBox(width: 14)],
                 StatusChip(label(staffStatus, s.n('status'))),
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+                // Phones open the row with a tap; no chevron (as the web).
+                if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
               ],
             ),
           ),

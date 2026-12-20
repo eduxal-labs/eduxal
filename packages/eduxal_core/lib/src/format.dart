@@ -32,8 +32,8 @@ String ago(int? ms) {
     return s < 0 ? '$v $p ago' : 'in $v $p';
   }
 
-  if (abs < 45) return 'just now';
-  if (abs < 3600) return fmt((abs / 60).round(), 'min');
+  if (abs < 45) return 'now';
+  if (abs < 3600) return fmt((abs / 60).round(), 'minute');
   if (abs < 86400) return fmt((abs / 3600).round(), 'hour');
   if (abs < 86400 * 30) {
     final d = (abs / 86400).round();

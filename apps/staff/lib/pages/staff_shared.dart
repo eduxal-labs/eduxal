@@ -576,17 +576,17 @@ class Toolbar extends StatelessWidget {
   }
 }
 
-/// Phones: labelled buttons stay; when there are more than three icon buttons only the first two show
-/// and the rest go into a ⋯ menu. Wide screens get [children] unchanged.
+/// Phones: labelled buttons stay; as the web's ActionBar in toolbars, up to four icon buttons all show,
+/// and with five or more the first three show and the rest go into a ⋯ menu. Wide screens get [children] unchanged.
 List<Widget> compactActions(BuildContext context, List<Widget> children) {
   if (isWide(context)) return children;
   final tips = [
     for (final c in children)
       if (c is Tip) c else if (c is DangerButton) Tip(icon: c.icon, label: c.label, danger: true, onPressed: c.onPressed),
   ];
-  if (tips.length <= 3) return children;
+  if (tips.length <= 4) return children;
   return [
-    TipGroup(tips: tips, spacing: 6),
+    TipGroup(tips: tips, keep: 3, spacing: 6),
     for (final c in children)
       if (c is! Tip && c is! DangerButton) c,
   ];

@@ -243,11 +243,12 @@ class PageHead extends StatelessWidget {
         ],
       ],
     );
-    // As the web: the actions stay to the right of the title on every screen size.
+    // As the web: the actions stay to the right of the title on every screen size, level with the
+    // bottom of the head on wide screens and with its top on phones.
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: wide ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
           Expanded(child: head),
           if (actions.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],

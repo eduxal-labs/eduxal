@@ -151,8 +151,8 @@ class _PlanRow extends StatelessWidget {
           border: Border(bottom: BorderSide(color: Ex.line2)),
         ),
         child: Row(
-          // The web centres the icon, the count and the buttons on the row (phones keep them at the top).
-          crossAxisAlignment: wide ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+          // As the web: the icon is centred on the row; on phones the count and the buttons share the last line.
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
               width: 36,
@@ -196,12 +196,14 @@ class _PlanRow extends StatelessWidget {
                           ],
                         ),
                       ),
-                  if (!wide) ...[const SizedBox(height: 6), Text(subsText, style: Ex.mutedSmall)],
+                  if (!wide) ...[
+                    const SizedBox(height: 6),
+                    Row(children: [Expanded(child: Text(subsText, style: Ex.mutedSmall)), actions]),
+                  ],
                 ],
               ),
             ),
-            if (wide) ...[const SizedBox(width: 12), Text(subsText, style: Ex.mutedSmall), const SizedBox(width: 12)],
-            actions,
+            if (wide) ...[const SizedBox(width: 12), Text(subsText, style: Ex.mutedSmall), const SizedBox(width: 12), actions],
           ],
         ),
       ),

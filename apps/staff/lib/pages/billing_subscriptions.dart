@@ -325,8 +325,10 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
     final grades = s.list('grades');
     final mayActivate = can('subscriptions', 'subscribe');
 
+    // The web's .drawer-body: 22 px round on wide screens, 18/16/28 on phones.
+    final wide = isWide(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+      padding: EdgeInsets.fromLTRB(wide ? 22 : 16, 18, wide ? 22 : 16, wide ? 32 : 28),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -345,6 +347,8 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
                 ],
               ),
             ),
+            // Room for the drawer's close button, as the web's drawer head.
+            const SizedBox(width: 48),
           ],
         ),
         const SizedBox(height: 16),

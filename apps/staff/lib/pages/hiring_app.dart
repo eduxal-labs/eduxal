@@ -171,14 +171,17 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
           leading: PersonAvatar(name: a.str('user_name'), id: a.s('user'), photo: a.n('photo'), size: 56),
           title: a.str('user_name'),
           lines: [
-            Wrap(
-              children: [
-                InkWell(
-                  onTap: () => launchUrl(Uri(scheme: 'tel', path: a.str('phone'))),
-                  child: Text(a.str('phone'), style: Ex.mutedSmall),
-                ),
-                Text(' · applied ${date(a.n('created'))}'),
-              ],
+            // One run of text, so it wraps as the web's line does.
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: a.str('phone'),
+                    recognizer: TapGestureRecognizer()..onTap = () => launchUrl(Uri(scheme: 'tel', path: a.str('phone'))),
+                  ),
+                  TextSpan(text: ' · applied ${date(a.n('created'))}'),
+                ],
+              ),
             ),
           ],
           chips: [
@@ -517,17 +520,26 @@ class _InterviewCardState extends State<InterviewCard> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  StatusChip(label(interviewStatus, status)),
-                  if (actions.isNotEmpty && isWide(context)) ...[const SizedBox(width: 10), Wrap(spacing: 6, runSpacing: 6, children: actions)],
+                  if (isWide(context)) ...[
+                    const SizedBox(width: 10),
+                    StatusChip(label(interviewStatus, status)),
+                    if (actions.isNotEmpty) ...[const SizedBox(width: 10), Wrap(spacing: 6, runSpacing: 6, children: actions)],
+                  ],
                 ],
               ),
             ),
-            if (actions.isNotEmpty && !isWide(context))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TipGroup(tips: actions, spacing: 6),
-              ),
+            // As the web on a phone: the status wraps under the title and the buttons take a line of their
+            // own, on the right.
+            if (!isWide(context)) ...[
+              Align(alignment: Alignment.centerLeft, child: StatusChip(label(interviewStatus, status))),
+              if (actions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 8),
+                  child: Align(alignment: Alignment.centerRight, child: TipGroup(tips: actions, spacing: 6)),
+                )
+              else
+                const SizedBox(height: 10),
+            ],
             Container(
               padding: const EdgeInsets.only(top: 10),
               decoration: const BoxDecoration(
