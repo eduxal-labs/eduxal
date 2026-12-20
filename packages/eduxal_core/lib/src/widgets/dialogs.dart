@@ -186,7 +186,7 @@ class _FormBodyState extends State<_FormBody> {
             Row(
               children: [
                 Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
-                IconButton(tooltip: 'Close', onPressed: _busy ? null : () => Navigator.of(context).pop(false), icon: const Icon(Icons.close)),
+                Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
               ],
             ),
             if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
@@ -344,7 +344,7 @@ class FieldInput extends StatelessWidget {
           autofocus: autofocus && isWide(context),
           decoration: deco,
           maxLength: f.max,
-          minLines: multi ? 3 : 1,
+          minLines: multi ? 4 : 1,
           maxLines: multi ? 8 : 1,
           validator: _check,
           textInputAction: multi ? TextInputAction.newline : TextInputAction.done,

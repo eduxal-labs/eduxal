@@ -228,6 +228,8 @@ class _TicketsPageState extends State<TicketsPage> {
             onSelected: (_) => _set({'mine': a.q('mine') == '1' ? null : '1'}),
             avatar: Icon(Icons.person_outline, size: 16, color: a.q('mine') == '1' ? Colors.white : Ex.ink),
             label: const Text('Mine'),
+            labelStyle: Ex.text(size: 14, weight: FontWeight.w600, color: a.q('mine') == '1' ? Colors.white : Ex.ink),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             tooltip: 'Only tickets assigned to me',
           ),
         ],
@@ -668,8 +670,18 @@ class _ConversationState extends State<Conversation> {
     final status = t.i('status');
     final chain = _chain;
     final isMine = t.s('staff') != null && t.s('staff') == _me;
-    final small = FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16));
-    final smallOutline = OutlinedButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16));
+    final small = FilledButton.styleFrom(
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: Ex.text(size: 13, weight: FontWeight.w600),
+    );
+    final smallOutline = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: Ex.text(size: 13, weight: FontWeight.w600),
+    );
 
     final actions = <Widget>[
       if (session.can('tickets', 'assign', chain)) ...[
@@ -971,16 +983,16 @@ class _Bubble extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: staff ? Ex.tealSoft : Ex.white,
+                  color: staff ? Ex.ink : Ex.white,
                   border: staff ? null : Border.all(color: Ex.line),
                   borderRadius: BorderRadius.only(
                     topLeft: r,
                     topRight: r,
-                    bottomLeft: staff ? r : const Radius.circular(4),
-                    bottomRight: staff ? const Radius.circular(4) : r,
+                    bottomLeft: staff ? r : const Radius.circular(6),
+                    bottomRight: staff ? const Radius.circular(6) : r,
                   ),
                 ),
-                child: SelectableText(body, style: Ex.text(size: 14.5, height: 1.4)),
+                child: SelectableText(body, style: Ex.text(size: 14.5, height: 1.45, color: staff ? Colors.white : Ex.ink)),
               ),
               if (files)
                 Padding(
