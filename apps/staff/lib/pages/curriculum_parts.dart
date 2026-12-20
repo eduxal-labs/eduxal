@@ -10,7 +10,6 @@ import '../session.dart';
 import 'content_doc.dart';
 import 'countries.dart' show Flag;
 import 'hire_dialog.dart';
-import 'roles.dart' show catalogue;
 import 'roles_grant.dart' show relName, relationshipsOf;
 import 'staff_shared.dart';
 import 'curriculum.dart' show curriculumLevels, levelSingular;
@@ -426,7 +425,7 @@ class PeopleHereState extends State<PeopleHere> {
   /// null while loading.
   List<Json>? _rows;
   bool _failed = false;
-  List<Json> _rels = relationshipsOf(const {});
+  final List<Json> _rels = relationshipsOf();
 
   String get _level => _memberLevel[widget.scope] ?? 'curriculums';
   List<Place> get _chain => [for (final (i, id) in widget.path.indexed) (scope: levelScopes[i], object: id)];
@@ -435,9 +434,6 @@ class PeopleHereState extends State<PeopleHere> {
   void initState() {
     super.initState();
     _load();
-    catalogue().then((c) {
-      if (mounted) setState(() => _rels = relationshipsOf(c));
-    }, onError: (Object _) {});
   }
 
   @override

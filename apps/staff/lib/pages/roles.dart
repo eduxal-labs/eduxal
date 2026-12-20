@@ -15,7 +15,8 @@ import 'roles_grant.dart';
 import 'staff_shared.dart';
 
 /// "Platform", "Grade · CBC › Grade 7": the relation's own object_name, so no lookups.
-String relationPlace(Json h) => h.i('scope') == 5 ? 'Platform' : '${scopeName[h.i('scope')] ?? 'Scope'} · ${h.s('object_name') ?? 'removed'}';
+String relationPlace(Json h) =>
+    h.i('scope') == 5 ? 'Platform' : '${scopeName[h.i('scope')] ?? 'Scope'} · ${h.s('object_name') ?? 'removed'}';
 
 /// The catalogue changes only with a deploy: fetched once.
 Future<Json>? _catalogue;
@@ -67,7 +68,13 @@ class _RolesPageState extends State<RolesPage> {
       session.canAny('roles', 'view') ? args.p('id') : null,
       title: 'Role details',
       wide: true,
-      body: (id) => RoleDetail(id: id, roles: () => _roles.data ?? const [], onChanged: () => _roles.load(quiet: true), onOpen: _openRole, onClose: _closeRole),
+      body: (id) => RoleDetail(
+        id: id,
+        roles: () => _roles.data ?? const [],
+        onChanged: () => _roles.load(quiet: true),
+        onOpen: _openRole,
+        onClose: _closeRole,
+      ),
       closeTo: () => withQuery('/roles', args.query),
     );
     if (args.q('new') == null) {
@@ -85,7 +92,12 @@ class _RolesPageState extends State<RolesPage> {
     } else if (!_grantPending && session.canAny('relations', 'assign role')) {
       _grantPending = true;
       final place = args.q('place');
-      final preset = (holder: args.q('holder'), department: args.q('department'), place: place?.split(',').take(4).toList(), role: args.q('role'));
+      final preset = (
+        holder: args.q('holder'),
+        department: args.q('department'),
+        place: place?.split(',').take(4).toList(),
+        role: args.q('role'),
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         context.go(withQuery(_path, {...args.query, 'grant': null, 'holder': null, 'department': null, 'place': null, 'role': null}));
@@ -143,8 +155,11 @@ class _RolesPageState extends State<RolesPage> {
           children: [
             PageHead(
               title: 'Roles',
-              sub: 'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
-              actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.plus, label: 'New role', primary: true, onPressed: _create)],
+              sub:
+                  'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
+              actions: [
+                if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.plus, label: 'New role', primary: true, onPressed: _create),
+              ],
             ),
             if (!_canRoles)
               const EmptyState(icon: LucideIcons.key, title: 'You cannot list roles')
@@ -239,7 +254,9 @@ class _RoleList extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [Text(r.str('name')), if (_hasChips(r)) _RoleChips(r)],
             ),
-            subtitle: Text('${r.s('description') ?? 'No description'}${nameOf(r.s('parent')) != null ? ' · cloned from ${nameOf(r.s('parent'))}' : ''}'),
+            subtitle: Text(
+              '${r.s('description') ?? 'No description'}${nameOf(r.s('parent')) != null ? ' · cloned from ${nameOf(r.s('parent'))}' : ''}',
+            ),
             trailing: const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
           ),
       ],
@@ -248,37 +265,44 @@ class _RoleList extends StatelessWidget {
 }
 
 /// Held on the platform with this guard (or with none), and with no condition or the same one: only then
-/// can it be granted or taken back (the server's rule).
-bool _mine(String resource, String action, [int? guard, Json? where]) =>
-    listOf(session.me?.obj('can')?.obj(resource)?[action]).any(
-      (p) =>
-          p.i('scope') == 5 &&
-          (p.n('guard') == null || p.n('guard') == guard) &&
-          (p.n('anchor') == null || (where != null && p.n('anchor') == where.n('anchor') && (p.i('relation') == 0 || p.n('relation') == where.n('relation')))),
-    );
+/// can it be granted or taken back (the server's rule, as the web's holdsOnPlatform).
+bool _mine(String resource, String action, [int? guard, Json? where]) => listOf(session.me?.obj('can')?.obj(resource)?[action]).any(
+  (p) =>
+      p.i('scope') == 5 &&
+      (p.n('guard') == null || p.n('guard') == guard) &&
+      (p.n('of') == null ||
+          (where != null &&
+              p.n('of') == where.n('of') &&
+              p.s('relationship') == where.s('relationship') &&
+              ((where.s('path') ?? '').isEmpty || p.s('path') == where.s('path')))),
+);
 
-/// A line's or action's condition as sent to the API: { anchor, relation }, or null.
-Json? _whereOf(Object? w) => w is Map && w['anchor'] != null ? {'anchor': w['anchor'], 'relation': w['relation'] ?? 0} : null;
-
-bool _sameWhere(Json? a, Json? b) => a == null ? b == null : b != null && a.n('anchor') == b.n('anchor') && a.i('relation') == b.i('relation');
-
-/// The catalogue's "only where" choices for a resource: [{anchor, scope, kind, relations: [{relation, name, label}]}].
-List<Json> _conditionsOf(Json res) => res.list('conditions');
-
-/// "Only where a curriculum they are head of is offered", from the catalogue (or the API's label).
-String _whereLabel(Json res, Json? where, [String? label]) {
-  if (where == null) return 'Everywhere the role is held';
-  final l =
-      label ??
-      _conditionsOf(res)
-          .where((c) => c.n('anchor') == where.n('anchor'))
-          .expand((c) => c.list('relations'))
-          .where((r) => r.i('relation') == where.i('relation'))
-          .map((r) => r.s('label'))
-          .firstOrNull ??
-      'only where they relate';
-  return readable(l);
+/// The API's refusals, in words (as the web's saveError).
+String _saveError(Object e) {
+  if (e is ApiError) {
+    if (e.status == 403) {
+      return e.code == 'not_held'
+          ? 'You can only grant or remove permissions you hold on the platform yourself (without a guard, or with the same guard). Ask an Admin to make this change.'
+          : 'You are not allowed to change this role’s permissions.';
+    }
+    if (e.code == 'invalid_guard') return 'That relation guard does not apply to this action.';
+    if (e.code == 'invalid_where') return 'That condition does not apply to this resource.';
+  }
+  return errorText(e);
 }
+
+/// A line's or action's condition as sent to the API: { relationship, of, path }, or null.
+Json? _whereOf(Object? w) => w is Map && w['of'] != null ? {'relationship': w['relationship'], 'of': w['of'], 'path': w['path']} : null;
+
+/// "Only where I am head of a curriculum (…)", or "Everywhere the role is held".
+String _lineLabel(Object? view) => view is Map && view['label'] is String ? _upper(view['label'] as String) : 'Everywhere the role is held';
+
+/// Every condition a resource can take (GET /system/catalogue/wheres/{id}), fetched once per resource.
+final _wheresCache = <int, Future<List<Json>>>{};
+Future<List<Json>> _wheresOf(int resource) => _wheresCache[resource] ??= api.wheres(resource).catchError((Object e) {
+  _wheresCache.remove(resource);
+  throw e;
+});
 
 Json? _guardOf(Json cat, int? id) => id == null ? null : cat.list('guards').where((g) => g.i('id') == id).firstOrNull;
 
@@ -297,7 +321,8 @@ List<Json> _resourceGuards(Json cat, Json res) {
   return cat.list('guards').where((g) => ids.contains(g.i('id'))).toList();
 }
 
-String _actName(Json res, int action) => res.list('actions').where((a) => a.i('id') == action).map((a) => a.str('name')).firstOrNull ?? 'action';
+String _actName(Json res, int action) =>
+    res.list('actions').where((a) => a.i('id') == action).map((a) => a.str('name')).firstOrNull ?? 'action';
 
 /// The paler teal tile a resource's icon sits in.
 class _ResIcon extends StatelessWidget {
@@ -313,7 +338,14 @@ class _ResIcon extends StatelessWidget {
 }
 
 class RoleDetail extends StatefulWidget {
-  const RoleDetail({super.key, required this.id, required this.roles, required this.onChanged, required this.onOpen, required this.onClose});
+  const RoleDetail({
+    super.key,
+    required this.id,
+    required this.roles,
+    required this.onChanged,
+    required this.onOpen,
+    required this.onClose,
+  });
   final String id;
   final List<Json> Function() roles;
   final VoidCallback onChanged;
@@ -351,15 +383,17 @@ class _RoleDetailState extends State<RoleDetail> {
     widget.onChanged();
   }
 
-  /// Runs a permission change; the answer carries the role's new permissions and resources.
-  Future<void> _change(Future<Json> Function() f, String done) async {
-    if (_busy) return;
+  /// Runs a permission change; the answer carries the role's new permissions and resources. True when saved.
+  Future<bool> _change(Future<Json> Function() f, String done) async {
+    if (_busy) return false;
     setState(() => _busy = true);
     try {
       _saved(await f());
       toast(done);
+      return true;
     } catch (e) {
-      toastError(e);
+      toast(_saveError(e), bad: true);
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -405,7 +439,8 @@ class _RoleDetailState extends State<RoleDetail> {
     fetched: _role,
     rows: 8,
     height: 40,
-    builder: (context, d) => ListenableBuilder(listenable: Listenable.merge([session, _holders]), builder: (context, _) => _body(d.role, d.catalogue)),
+    builder: (context, d) =>
+        ListenableBuilder(listenable: Listenable.merge([session, _holders]), builder: (context, _) => _body(d.role, d.catalogue)),
   );
 
   Widget _body(Json r, Json cat) => PanelBody(
@@ -438,7 +473,8 @@ class _RoleDetailState extends State<RoleDetail> {
                 if (await toggleRole(context, r)) await _reload();
               },
             ),
-          if (session.can('roles', 'delete')) Tip(icon: LucideIcons.trash2, label: 'Delete role', danger: true, onPressed: () => _remove(r)),
+          if (session.can('roles', 'delete'))
+            Tip(icon: LucideIcons.trash2, label: 'Delete role', danger: true, onPressed: () => _remove(r)),
         ],
       ),
       const SizedBox(height: 10),
@@ -458,15 +494,28 @@ class _RoleDetailState extends State<RoleDetail> {
     final perms = <String, int?>{for (final p in r.list('permissions')) '${p.i('resource')}:${p.i('action')}': p.n('guard')};
     bool has(int res, int a) => perms.containsKey('$res:$a');
     final rows = cat.list('resources').where((x) => x.list('actions').any((a) => has(x.i('id'), a.i('id')))).toList();
-    final free = cat.list('resources').where((x) => !rows.contains(x)).toList();
+    // By id: each list() call wraps the maps afresh, so identity never matches.
+    final held = {for (final x in rows) x.i('id')};
+    final free = cat.list('resources').where((x) => !held.contains(x.i('id'))).toList();
     final total = r.list('permissions').length;
     final lines = {for (final l in r.list('resources')) l.i('resource'): l};
     return [
       Row(
         children: [
-          Expanded(child: Text('${n(total)} action${total == 1 ? '' : 's'} on ${n(rows.length)} resource${rows.length == 1 ? '' : 's'}', style: Ex.mutedSmall)),
+          Expanded(
+            child: Text(
+              '${n(total)} action${total == 1 ? '' : 's'} on ${n(rows.length)} resource${rows.length == 1 ? '' : 's'}',
+              style: Ex.mutedSmall,
+            ),
+          ),
           if (_editable && _canAdd && free.isNotEmpty)
-            Tip(icon: LucideIcons.plus, label: 'Add resource', size: 16, primary: true, onPressed: _busy ? null : () => _add(r, cat, free, perms, null)),
+            Tip(
+              icon: LucideIcons.plus,
+              label: 'Add resource',
+              size: 16,
+              primary: true,
+              onPressed: _busy ? null : () => _add(r, cat, free, perms, null),
+            ),
         ],
       ),
       if (_editable)
@@ -481,7 +530,10 @@ class _RoleDetailState extends State<RoleDetail> {
       if (rows.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Text(_editable && _canAdd ? 'No permissions yet. Add a resource with + to start.' : 'This role allows nothing yet.', style: Ex.mutedSmall),
+          child: Text(
+            _editable && _canAdd ? 'No permissions yet. Add a resource with + to start.' : 'This role allows nothing yet.',
+            style: Ex.mutedSmall,
+          ),
         )
       else
         for (final (i, res) in rows.indexed) _resource(r, res, cat, perms, free, lines[res.i('id')], last: i == rows.length - 1),
@@ -490,7 +542,11 @@ class _RoleDetailState extends State<RoleDetail> {
 
   Future<void> _add(Json r, Json cat, List<Json> free, Map<String, int?> perms, Json? start) async {
     final line = start == null ? null : r.list('resources').where((l) => l.i('resource') == start.i('id')).firstOrNull;
-    final out = await showSheet<Json>(context, (c) => _AddDialog(role: r, catalogue: cat, free: free, start: start, perms: perms, line: line), maxWidth: 600);
+    final out = await showSheet<Json>(
+      context,
+      (c) => _AddDialog(role: r, catalogue: cat, free: free, start: start, perms: perms, line: line),
+      maxWidth: 600,
+    );
     if (out != null && mounted) _saved(out);
   }
 
@@ -499,7 +555,6 @@ class _RoleDetailState extends State<RoleDetail> {
     final lineWhere = _whereOf(line?['where']);
     final mixed = line?.b('mixed') ?? false;
     Json? actWhere(int a) => _whereOf(line?.list('actions').where((x) => x.i('action') == a).firstOrNull?['where']);
-    final conds = _conditionsOf(res);
     final acts = res.list('actions').where((a) => perms.containsKey('$id:${a.i('id')}')).toList();
     final guarded = acts.where((a) => perms['$id:${a.i('id')}'] != null).length;
     final hasGuards = _resourceGuards(cat, res).isNotEmpty;
@@ -533,13 +588,24 @@ class _RoleDetailState extends State<RoleDetail> {
                               const SizedBox(height: 1),
                               Text(
                                 '${acts.length} of ${res.list('actions').length}'
-                                '${mixed ? ' · mixed conditions' : lineWhere != null ? ' · ${_whereLabel(res, lineWhere, line?.obj('where')?.s('label')).toLowerCase()}' : ''}'
+                                '${mixed
+                                    ? ' · mixed conditions'
+                                    : line?['where'] is Map
+                                    ? ' · ${line!.obj('where')!.str('label')}'
+                                    : ''}'
                                 '${guarded > 0 ? ' · $guarded guarded' : ''}',
                                 style: Ex.mutedSmall,
                               ),
                             ],
                           ),
                         ),
+                        // As the web's .rp-chev: hidden on phones, where a tap opens the row.
+                        if (MediaQuery.sizeOf(context).width >= 760)
+                          AnimatedRotation(
+                            turns: open ? .5 : 0,
+                            duration: const Duration(milliseconds: 200),
+                            child: const Icon(LucideIcons.chevronDown, size: 18, color: Color(0xFF4B5173)),
+                          ),
                       ],
                     ),
                   ),
@@ -553,8 +619,14 @@ class _RoleDetailState extends State<RoleDetail> {
                     children: [
                       // As the web: the + only shows while the line has actions left to add.
                       if (_canAdd && more)
-                        Tip(icon: LucideIcons.plus, label: 'Add actions', size: 16, onPressed: _busy ? null : () => _add(r, cat, free, perms, res)),
-                      if (_canRemove && acts.every((a) => _mine(res.str('name'), a.str('name'), perms['$id:${a.i('id')}'], actWhere(a.i('id'))))) ...[
+                        Tip(
+                          icon: LucideIcons.plus,
+                          label: 'Add actions',
+                          size: 16,
+                          onPressed: _busy ? null : () => _add(r, cat, free, perms, res),
+                        ),
+                      if (_canRemove &&
+                          acts.every((a) => _mine(res.str('name'), a.str('name'), perms['$id:${a.i('id')}'], actWhere(a.i('id'))))) ...[
                         const SizedBox(width: 6),
                         Tip(
                           icon: LucideIcons.trash2,
@@ -581,81 +653,106 @@ class _RoleDetailState extends State<RoleDetail> {
           if (open)
             Padding(
               padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 760 ? 4 : 46, 2, 4, 14),
-              child: LayoutBuilder(
-                builder: (context, box) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (conds.isNotEmpty) ...[
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: box.maxWidth * 0.78),
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Wrap(
-                            spacing: 10,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(LucideIcons.shield, size: 15, color: Ex.tealInk),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Only where',
-                                    style: Ex.text(size: 13.5, color: Ex.tealInk, weight: FontWeight.w600),
-                                  ),
-                                ],
+              child: Builder(
+                builder: (context) {
+                  // As the web's .rp-where: the line's condition in teal, then an underlined Change.
+                  final where = Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 10),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(LucideIcons.shield, size: 15, color: Ex.tealInk),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                mixed ? 'Different on each action' : _lineLabel(line?['where']),
+                                style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.tealInk),
                               ),
-                              if (_editable && _canAdd)
-                                _WhereSelect(
-                                  res: res,
-                                  value: mixed ? null : lineWhere,
-                                  enabled: !_busy,
-                                  onChanged: (where) => _change(
-                                    () => api.setRoleResource(r.str('id'), id, [
-                                      for (final a in acts) {'action': a.i('id'), 'guard': perms['$id:${a.i('id')}'], 'where': where},
-                                    ], where: where),
-                                    where == null ? '$name: everywhere' : '$name: ${_whereLabel(res, where).toLowerCase()}',
-                                  ),
-                                )
-                              else
-                                Text(
-                                  mixed ? 'Different on each action' : _whereLabel(res, lineWhere, line?.obj('where')?.s('label')),
-                                  style: Ex.text(size: 13.5),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final a in acts)
-                            _ActChip(
-                              catalogue: cat,
-                              res: res,
-                              action: a,
-                              where: actWhere(a.i('id')),
-                              guard: perms['$id:${a.i('id')}'],
-                              editable: _editable,
-                              busy: _busy,
-                              canAdd: _canAdd,
-                              canRemove: _canRemove,
-                              onGuard: (g) => _change(
-                                () => api.setRoleAction(r.str('id'), id, a.i('id'), guard: g, where: actWhere(a.i('id'))),
-                                g == null ? '${readable(a.str('name'))}: no guard' : '${readable(a.str('name'))}: ${_guardPhrase(cat, g)}',
-                              ),
-                              onRemove: () => _change(() => api.removeRoleAction(r.str('id'), id, a.i('id')), '${readable(a.str('name'))} removed'),
                             ),
-                        ],
-                      ),
+                          ],
+                        ),
+                        if (_editable && _canAdd)
+                          _LinkButton(
+                            'Change',
+                            onTap: _busy
+                                ? null
+                                : _busy
+                                ? null
+                                : () => showSheet<void>(
+                                    context,
+                                    (c) => _WhereDialog(
+                                      res: res,
+                                      value: mixed ? null : lineWhere,
+                                      onSave: (w) => _change(
+                                        () => api.setRoleResource(r.str('id'), id, [
+                                          for (final a in acts) {'action': a.i('id'), 'guard': perms['$id:${a.i('id')}'], 'where': w},
+                                        ], where: w),
+                                        w == null ? '$name: everywhere' : '$name: condition saved',
+                                      ),
+                                    ),
+                                    maxWidth: 600,
+                                  ),
+                          ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                  final chips = Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final a in acts)
+                        _ActChip(
+                          catalogue: cat,
+                          res: res,
+                          action: a,
+                          where: actWhere(a.i('id')),
+                          whereLabel: mixed
+                              ? line?.list('actions').where((x) => x.i('action') == a.i('id')).firstOrNull?.obj('where')?.s('label')
+                              : null,
+                          guard: perms['$id:${a.i('id')}'],
+                          editable: _editable,
+                          busy: _busy,
+                          canAdd: _canAdd,
+                          canRemove: _canRemove,
+                          onGuard: (g) => _change(
+                            () => api.setRoleAction(r.str('id'), id, a.i('id'), guard: g, where: actWhere(a.i('id'))),
+                            g == null ? '${readable(a.str('name'))}: no guard' : '${readable(a.str('name'))}: ${_guardPhrase(cat, g)}',
+                          ),
+                          onRemove: () =>
+                              _change(() => api.removeRoleAction(r.str('id'), id, a.i('id')), '${readable(a.str('name'))} removed'),
+                        ),
+                    ],
+                  );
+                  // As the web's .rp-body: the condition and the chips side by side, stacked on phones.
+                  if (MediaQuery.sizeOf(context).width < 760) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        where,
+                        Align(alignment: Alignment.centerLeft, child: chips),
+                      ],
+                    );
+                  }
+                  // The chips keep at least 220 wide (.act-chips flex-basis); the condition takes what it needs.
+                  return LayoutBuilder(
+                    builder: (context, c) => Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: (c.maxWidth - 232).clamp(c.maxWidth / 2, c.maxWidth)),
+                          child: where,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Align(alignment: Alignment.topLeft, child: chips)),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
         ],
@@ -736,10 +833,7 @@ class _RoleDetailState extends State<RoleDetail> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Switch(
-                    value: everyone,
-                    onChanged: (everyone ? canRevoke : grantable) ? setEveryone : null,
-                  ),
+                  Switch(value: everyone, onChanged: (everyone ? canRevoke : grantable) ? setEveryone : null),
                 ],
               ),
             ),
@@ -802,28 +896,31 @@ class _RoleDetailState extends State<RoleDetail> {
   }
 
   /// The web's .line-item: a row with a hairline under it (none under the last).
-  Widget _line({required Widget leading, required List<Widget> children, Widget? trailing, bool last = false, bool top = false}) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    decoration: BoxDecoration(
-      border: last ? null : const Border(bottom: BorderSide(color: Ex.line2)),
-    ),
-    child: Row(
-      crossAxisAlignment: top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-      children: [
-        leading,
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+  Widget _line({required Widget leading, required List<Widget> children, Widget? trailing, bool last = false, bool top = false}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          border: last ? null : const Border(bottom: BorderSide(color: Ex.line2)),
         ),
-        if (trailing != null) ...[const SizedBox(width: 10), trailing],
-      ],
-    ),
-  );
+        child: Row(
+          crossAxisAlignment: top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          children: [
+            leading,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+            ),
+            if (trailing != null) ...[const SizedBox(width: 10), trailing],
+          ],
+        ),
+      );
 
   Future<void> _revoke(Json r, Json h) async {
     final ok = await confirmAction(
       context,
-      title: h.i('kind') == 2 ? 'Take ${r.str('name')} from all staff?' : 'Take ${r.str('name')} from ${h.s('holder_name') ?? 'this holder'}?',
+      title: h.i('kind') == 2
+          ? 'Take ${r.str('name')} from all staff?'
+          : 'Take ${r.str('name')} from ${h.s('holder_name') ?? 'this holder'}?',
       body: h.i('kind') == 2 ? 'Only people given it directly keep it.' : 'They lose what this role allows there at once.',
       action: 'Revoke role',
       run: () => h.i('kind') == 2
@@ -835,7 +932,6 @@ class _RoleDetailState extends State<RoleDetail> {
     _holders.load(quiet: true);
     session.refreshMe();
   }
-
 }
 
 final _menuStyle = MenuStyle(
@@ -918,11 +1014,13 @@ class _ActChip extends StatefulWidget {
     required this.onGuard,
     required this.onRemove,
     this.where,
+    this.whereLabel,
   });
   final Json catalogue;
 
-  /// The action's "only where" condition, shown on the chip when the line's actions differ.
+  /// The action's "only where" condition (and its label, shown on the chip when the line's actions differ).
   final Json? where;
+  final String? whereLabel;
   final Json res;
   final Json action;
   final int? guard;
@@ -949,7 +1047,7 @@ class _ActChipState extends State<_ActChip> {
     final label = [
       name,
       if (widget.guard != null) _guardPhrase(cat, widget.guard),
-      if (widget.where != null) _whereLabel(res, widget.where).toLowerCase(),
+      if (widget.where != null && widget.whereLabel != null) widget.whereLabel!,
     ].join(' · ');
     final face = Container(
       height: 32,
@@ -1047,7 +1145,10 @@ class _ActChipState extends State<_ActChip> {
                     if (options.isEmpty)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-                        child: Text('$name takes no guard: it covers the whole place the role is held on.', style: Ex.mutedSmall.copyWith(height: 1.4)),
+                        child: Text(
+                          '$name takes no guard: it covers the whole place the role is held on.',
+                          style: Ex.mutedSmall.copyWith(height: 1.4),
+                        ),
                       )
                     else ...[
                       option(null, 'No guard', 'The whole place the role is held on', LucideIcons.circleDot),
@@ -1080,7 +1181,11 @@ class _ActChipState extends State<_ActChip> {
       ],
       builder: (c, ctl, _) => Tooltip(
         message: _isOpen ? '' : label,
-        child: InkWell(borderRadius: BorderRadius.circular(10), onTap: widget.busy ? null : () => ctl.isOpen ? ctl.close() : ctl.open(), child: chip),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: widget.busy ? null : () => ctl.isOpen ? ctl.close() : ctl.open(),
+          child: chip,
+        ),
       ),
     );
   }
@@ -1160,7 +1265,8 @@ class _AddDialogState extends State<_AddDialog> {
     try {
       // A guard change keeps each action's condition; new actions take the chosen "only where".
       final rows = [
-        for (final a in list) (action: a, guard: _mode == 'guard' ? _guard : _effective(a), where: _mode == 'guard' ? _actWhere(a) : _where),
+        for (final a in list)
+          (action: a, guard: _mode == 'guard' ? _guard : _effective(a), where: _mode == 'guard' ? _actWhere(a) : _where),
       ];
       final id = widget.role.str('id');
       final out = !_existing
@@ -1179,7 +1285,9 @@ class _AddDialogState extends State<_AddDialog> {
       final s = n == 1 ? '' : 's';
       toast(
         _mode == 'guard'
-            ? (_guard == null ? 'Guard taken off $n action$s' : '${readable(_guardOf(_cat, _guard)?.s('name') ?? 'Guard')} guard on $n action$s')
+            ? (_guard == null
+                  ? 'Guard taken off $n action$s'
+                  : '${readable(_guardOf(_cat, _guard)?.s('name') ?? 'Guard')} guard on $n action$s')
             : n == 1
             ? 'Permission added'
             : '$n permissions added',
@@ -1234,7 +1342,12 @@ class _AddDialogState extends State<_AddDialog> {
   List<Widget> _picker() {
     final t = _q.trim().toLowerCase();
     final list = widget.free
-        .where((r) => t.isEmpty || readable(r.str('name')).toLowerCase().contains(t) || r.list('actions').any((a) => a.str('name').toLowerCase().contains(t)))
+        .where(
+          (r) =>
+              t.isEmpty ||
+              readable(r.str('name')).toLowerCase().contains(t) ||
+              r.list('actions').any((a) => a.str('name').toLowerCase().contains(t)),
+        )
         .toList();
     return [
       TextField(autofocus: true, decoration: searchDecoration('Find a resource or action'), onChanged: (v) => setState(() => _q = v)),
@@ -1314,7 +1427,10 @@ class _AddDialogState extends State<_AddDialog> {
     final n = chosen.length;
     return [
       if (_mode == 'guard') ...[
-        Text('A guard limits actions to the records the holder is related to. Pick one, then the actions it goes on.', style: Ex.mutedSmall),
+        Text(
+          'A guard limits actions to the records the holder is related to. Pick one, then the actions it goes on.',
+          style: Ex.mutedSmall,
+        ),
         const SizedBox(height: 8),
         _guardPicker(),
         const SizedBox(height: 14),
@@ -1322,12 +1438,9 @@ class _AddDialogState extends State<_AddDialog> {
       _secHead(
         _mode == 'guard' ? 'On these actions' : 'Actions',
         trailing: pickable.length > 1
-            ? InkWell(
+            ? _LinkButton(
+                _allOn ? 'Clear' : 'Select all',
                 onTap: () => setState(() => _acts = _allOn ? {} : {for (final a in pickable) a.i('id')}),
-                child: Text(
-                  _allOn ? 'Clear' : 'Select all',
-                  style: Ex.text(size: 13, color: Ex.tealInk, weight: FontWeight.w600),
-                ),
               )
             : null,
       ),
@@ -1350,7 +1463,9 @@ class _AddDialogState extends State<_AddDialog> {
                       final id = a.i('id');
                       final ok = _usable(id);
                       final on = _acts.contains(id) && ok;
-                      final badge = _mode == 'actions' ? (_acts.contains(id) ? _effective(id) : null) : (_acts.contains(id) ? _guard : _current(id));
+                      final badge = _mode == 'actions'
+                          ? (_acts.contains(id) ? _effective(id) : null)
+                          : (_acts.contains(id) ? _guard : _current(id));
                       return _ActTile(
                         icon: actionIcon(a.str('name'), resource: res.str('name')),
                         name: readable(a.str('name')),
@@ -1383,25 +1498,26 @@ class _AddDialogState extends State<_AddDialog> {
           ),
         ],
       ],
-      if (_mode == 'actions' && _conditionsOf(res).isNotEmpty && tiles.isNotEmpty) ...[
+      if (_mode == 'actions' && tiles.isNotEmpty) ...[
         const SizedBox(height: 14),
         _secHead('Only where'),
         const SizedBox(height: 8),
         if (_existing)
-          Text('New actions follow this resource\'s condition: ${_whereLabel(res, _where).toLowerCase()}.', style: Ex.mutedSmall)
+          Text('New actions follow this resource\'s condition: ${_lineLabel(widget.line?['where']).toLowerCase()}.', style: Ex.mutedSmall)
         else ...[
-          Text('Limit this resource to what the holder is related to, for example only curriculums they are head of.', style: Ex.mutedSmall),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _WhereSelect(
-              res: res,
-              value: _where,
-              onChanged: (w) => setState(() {
-                _where = w;
-                _acts = {for (final a in _acts) if (_usable(a)) a};
-              }),
-            ),
+          Text('Limit it to what the holder is related to, for example: I am head of a curriculum.', style: Ex.mutedSmall),
+          const SizedBox(height: 10),
+          WhereBuilder(
+            resource: res.i('id'),
+            value: _where,
+            disabled: _busy,
+            onChanged: (w) => setState(() {
+              _where = w;
+              _acts = {
+                for (final a in _acts)
+                  if (_usable(a)) a,
+              };
+            }),
           ),
         ],
       ],
@@ -1489,7 +1605,15 @@ class _GuardOption extends StatelessWidget {
 
 /// An action to pick: icon tile, name, the guard it would get, a check when picked.
 class _ActTile extends StatelessWidget {
-  const _ActTile({required this.icon, required this.name, this.where, required this.on, required this.off, required this.guarded, this.onTap});
+  const _ActTile({
+    required this.icon,
+    required this.name,
+    this.where,
+    required this.on,
+    required this.off,
+    required this.guarded,
+    this.onTap,
+  });
   final IconData icon;
   final String name;
   final String? where;
@@ -1521,7 +1645,10 @@ class _ActTile extends StatelessWidget {
                       Container(
                         width: 38,
                         height: 38,
-                        decoration: BoxDecoration(color: on ? Ex.white : (off ? Colors.transparent : Ex.paper2), borderRadius: BorderRadius.circular(12)),
+                        decoration: BoxDecoration(
+                          color: on ? Ex.white : (off ? Colors.transparent : Ex.paper2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         child: Icon(icon, size: 20, color: off ? Ex.faint : (on ? Ex.tealInk : Ex.ink)),
                       ),
                       if (guarded)
@@ -1576,59 +1703,119 @@ class _ActTile extends StatelessWidget {
 
 String _upper(String x) => x.isEmpty ? x : x[0].toUpperCase() + x.substring(1);
 
-/// The web's WhereSelect: a pill select of the conditions a resource takes, "Everywhere the role is held"
-/// first, then one group per condition ("Related to a curriculum", "(anywhere)" for kind while).
-class _WhereSelect extends StatelessWidget {
-  const _WhereSelect({required this.res, required this.value, required this.onChanged, this.enabled = true});
-  final Json res;
+/// "curriculums" -> "curriculum" for the sentence ("staff" stays).
+String _one(String name) {
+  final r = readable(name).toLowerCase();
+  if (r.endsWith('ies')) return '${r.substring(0, r.length - 3)}y';
+  if (r.endsWith('s') && !r.endsWith('ss')) return r.substring(0, r.length - 1);
+  return r;
+}
+
+/// The "Only where" builder, as the web's WhereBuilder: Everywhere, or "I am [relationship] of a [resource]",
+/// with a route picker when there are two or more real routes (the last route, "*", is "while they have it
+/// anywhere"), and a preview of the condition.
+class WhereBuilder extends StatefulWidget {
+  const WhereBuilder({super.key, required this.resource, required this.value, required this.onChanged, this.disabled = false});
+  final int resource;
   final Json? value;
   final ValueChanged<Json?> onChanged;
-  final bool enabled;
+  final bool disabled;
+  @override
+  State<WhereBuilder> createState() => _WhereBuilderState();
+}
+
+class _WhereBuilderState extends State<WhereBuilder> {
+  List<Json>? _list;
+  bool _failed = false;
 
   @override
-  Widget build(BuildContext context) {
-    final conds = _conditionsOf(res);
-    Widget item(String label, Json? w) {
-      final on = _sameWhere(w, value);
-      return MenuItemButton(
-        onPressed: on ? null : () => onChanged(w),
-        trailingIcon: on ? const Icon(LucideIcons.check, size: 14, color: Ex.tealInk) : null,
-        child: Text(label, style: Ex.text(size: 14, color: Ex.ink, weight: on ? FontWeight.w600 : FontWeight.w400)),
-      );
-    }
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-    return MenuAnchor(
-      style: _menuStyle,
-      menuChildren: [
-        item('Everywhere the role is held', null),
-        for (final c in conds) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: Text(
-              'Related to a ${c.str('scope')}${c.s('kind') == 'while' ? ' (anywhere)' : ''}',
-              style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.muted),
-            ),
-          ),
-          for (final r in c.list('relations')) item(_upper(r.str('label')), {'anchor': c.i('anchor'), 'relation': r.i('relation')}),
-        ],
-      ],
-      builder: (context, ctl, _) => Material(
+  @override
+  void didUpdateWidget(WhereBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resource != widget.resource) {
+      _list = null;
+      _failed = false;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final r = widget.resource;
+    try {
+      final l = await _wheresOf(r);
+      if (mounted && r == widget.resource) setState(() => _list = l);
+    } catch (_) {
+      if (mounted && r == widget.resource) setState(() => _failed = true);
+    }
+  }
+
+  List<Json> get _choices => _list ?? const [];
+  List<(int, String)> get _ofs {
+    final seen = <int, String>{};
+    for (final c in _choices) {
+      seen.putIfAbsent(c.i('of'), () => c.str('of_name'));
+    }
+    return [for (final e in seen.entries) (e.key, e.value)];
+  }
+
+  List<Json> _relsOf(int of) => _choices.where((c) => c.i('of') == of).toList();
+  Json? get _current {
+    final v = widget.value;
+    if (v == null) return null;
+    return _choices.where((c) => c.i('of') == v.i('of') && c.s('relationship') == v.s('relationship')).firstOrNull;
+  }
+
+  void _pick(int of, [String? relationship]) {
+    final options = _relsOf(of);
+    final c = options.where((x) => x.s('relationship') == relationship).firstOrNull ?? options.firstOrNull;
+    if (c != null) widget.onChanged({'relationship': c.s('relationship'), 'of': c.i('of'), 'path': null});
+  }
+
+  Widget _select<T>(String label, T value, List<(T, String)> options, ValueChanged<T> onChanged, {bool wide = false}) => MenuAnchor(
+    style: _menuStyle,
+    menuChildren: [
+      for (final o in options)
+        MenuItemButton(
+          onPressed: () => onChanged(o.$1),
+          trailingIcon: o.$1 == value ? const Icon(LucideIcons.check, size: 14, color: Ex.tealInk) : null,
+          child: Text(o.$2, style: Ex.text(size: 14, weight: o.$1 == value ? FontWeight.w600 : FontWeight.w400)),
+        ),
+    ],
+    builder: (context, ctl, _) => Semantics(
+      label: label,
+      button: true,
+      child: Material(
         color: Ex.white,
         shape: const StadiumBorder(side: BorderSide(color: Ex.line3)),
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: enabled ? () => ctl.isOpen ? ctl.close() : ctl.open() : null,
+          onTap: widget.disabled ? null : () => ctl.isOpen ? ctl.close() : ctl.open(),
           child: Container(
             constraints: const BoxConstraints(minHeight: 36),
-            padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+            padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // As a native <select>: as wide as its longest option, the chosen one showing.
                 Flexible(
-                  child: Text(
-                    value == null ? 'Everywhere the role is held' : _upper(_whereLabel(res, value)),
-                    style: Ex.text(size: 13.5, weight: FontWeight.w600, color: enabled ? Ex.ink : Ex.muted),
-                    overflow: TextOverflow.ellipsis,
+                  child: Stack(
+                    children: [
+                      for (final o in options)
+                        Opacity(
+                          opacity: o.$1 == value ? 1 : 0,
+                          child: Text(
+                            o.$2,
+                            maxLines: 1,
+                            style: Ex.text(size: 13.5, weight: wide ? FontWeight.w400 : FontWeight.w600, color: widget.disabled ? Ex.muted : Ex.ink),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -1638,6 +1825,206 @@ class _WhereSelect extends StatelessWidget {
           ),
         ),
       ),
+    ),
+  );
+
+  Widget _seg(String label, bool on, VoidCallback? onTap) => Material(
+    color: on ? Ex.white : Colors.transparent,
+    shape: const StadiumBorder(),
+    elevation: on ? 1 : 0,
+    shadowColor: Ex.ink.withValues(alpha: 0.3),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: Ex.text(size: 13.5, weight: FontWeight.w600, color: on ? Ex.ink : Ex.muted),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.value;
+    final cur = _current;
+    final routes = cur?.list('routes') ?? const <Json>[];
+    final real = routes.where((r) => r.s('path') != '*').toList();
+    final first = routes.firstOrNull?.s('path');
+    final path = v?.s('path') ?? first;
+    final route = routes.where((r) => r.s('path') == path).firstOrNull;
+    final ofName = cur == null ? '' : _one(cur.str('of_name'));
+    final article = RegExp(r'^[aeiou]', caseSensitive: false).hasMatch(ofName) ? 'an' : 'a';
+    final bold = Ex.text(size: 14.5, weight: FontWeight.w600);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          label: 'Where it applies',
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(999)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _seg('Everywhere', v == null, widget.disabled ? null : () => widget.onChanged(null)),
+                const SizedBox(width: 2),
+                _seg(
+                  'Only where…',
+                  v != null,
+                  widget.disabled || _choices.isEmpty ? null : () => v == null && _ofs.isNotEmpty ? _pick(_ofs.first.$1) : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_list == null && !_failed) ...[const SizedBox(height: 10), Text('Loading the conditions…', style: Ex.mutedSmall)],
+        if (_failed) ...[
+          const SizedBox(height: 10),
+          Text('Could not load the conditions for this resource.', style: Ex.text(size: 13.5, color: Ex.redInk)),
+        ],
+        if (v != null && cur != null) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('I am', style: bold),
+              _select<String>('Relationship', v.str('relationship'), [
+                for (final c in _relsOf(v.i('of'))) (c.str('relationship'), c.str('relationship')),
+              ], (x) => _pick(v.i('of'), x)),
+              Text('of $article', style: bold),
+              _select<int>('Resource', v.i('of'), [for (final o in _ofs) (o.$1, _one(o.$2))], (x) => _pick(x, v.s('relationship'))),
+            ],
+          ),
+          if (real.length >= 2) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text('Through', style: Ex.mutedSmall),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: _select<String>('Route', path ?? '', [
+                    for (final r in routes) (r.str('path'), _upper(r.str('label'))),
+                  ], (x) => widget.onChanged({...v, 'path': x == first ? null : x}), wide: true),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(12)),
+            child: Row(
+              children: [
+                const Icon(LucideIcons.shield, size: 14, color: Ex.tealInk),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    _upper(cur.str('label')) + ((route?.s('label') ?? '').isNotEmpty ? ' (${route!.str('label')})' : ''),
+                    style: Ex.text(size: 13.5, weight: FontWeight.w600, color: Ex.tealInk),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
+}
+
+/// Change a whole line's condition, as the web's WhereDialog: the builder, then Cancel / Save.
+class _WhereDialog extends StatefulWidget {
+  const _WhereDialog({required this.res, required this.value, required this.onSave});
+  final Json res;
+  final Json? value;
+  final Future<bool> Function(Json? where) onSave;
+  @override
+  State<_WhereDialog> createState() => _WhereDialogState();
+}
+
+class _WhereDialogState extends State<_WhereDialog> {
+  late Json? _w = widget.value;
+  bool _busy = false;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _ResIcon(widget.res.str('name')),
+            const SizedBox(width: 10),
+            Expanded(child: Text(readable(widget.res.str('name')), style: Ex.heading(size: 20))),
+            IconButton(tooltip: 'Close', icon: const Icon(LucideIcons.x, size: 18), onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text('Every action on this resource applies only where this holds for the person holding the role.', style: Ex.mutedSmall),
+        const SizedBox(height: 14),
+        WhereBuilder(resource: widget.res.i('id'), value: _w, disabled: _busy, onChanged: (w) => setState(() => _w = w)),
+        const SizedBox(height: 20),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      final nav = Navigator.of(context);
+                      setState(() => _busy = true);
+                      final ok = await widget.onSave(_w);
+                      if (!mounted) return;
+                      if (ok) {
+                        nav.pop();
+                      } else {
+                        setState(() => _busy = false);
+                      }
+                    },
+              child: Text(_busy ? 'Saving…' : 'Save'),
+            ),
+          ],
+        ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// As the web's .linkish: teal-ink 600 text, underlined, 13px.
+class _LinkButton extends StatelessWidget {
+  const _LinkButton(this.label, {required this.onTap});
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+    child: GestureDetector(
+      onTap: onTap,
+      child: Text(
+        label,
+        style: Ex.text(
+          size: 13,
+          weight: FontWeight.w600,
+          color: onTap == null ? Ex.faint : Ex.tealInk,
+        ).copyWith(decoration: TextDecoration.underline, decorationColor: onTap == null ? Ex.faint : Ex.tealInk),
+      ),
+    ),
+  );
 }

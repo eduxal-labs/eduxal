@@ -111,13 +111,14 @@ class Session extends ChangeNotifier {
   bool canAny(String resource, String action) => _held(resource, action).isNotEmpty;
 
   /// Held on the platform, or on any place of `chain` (the target and its ancestors). A grant with an
-  /// "only where" path condition also needs the chain to reach one of its `where` nodes; with no chain
-  /// known (a page-level check) it counts, and the server decides.
+  /// "only where" condition that the chain alone can settle (`loose`) also needs the chain to reach one of
+  /// its `where` nodes; with no chain known, or a condition that needs a route lookup, it counts and the
+  /// server decides.
   bool can(String resource, String action, [List<Place> chain = const []]) => _held(resource, action).any((p) {
     final scope = p.i('scope'), object = p.str('object');
     if (!(scope == 5 || chain.any((c) => c.scope == scope && c.object == object))) return false;
     final where = p['where'];
-    if (where is! List || p['path'] != true || chain.isEmpty) return true;
+    if (p['of'] == null || p['path'] == '*' || chain.isEmpty || p['loose'] != true || where is! List) return true;
     return chain.any((c) => where.any((w) => w is Map && w['scope'] == c.scope && w['object'] == c.object));
   });
 

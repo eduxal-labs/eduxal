@@ -50,6 +50,10 @@ class StaffApi {
   /// { resources: [{id, name, actions: [{id, name}]}], scopes: {name: n}, holders: {name: n} }
   Future<Json> catalogue() => c.get('/system/catalogue');
 
+  /// Every "only where" a resource takes: [{relationship, of, of_name, label, routes: [{path, label, links}]}],
+  /// routes shortest first, the last "*" (while they have it anywhere).
+  Future<List<Json>> wheres(int resource) async => listOf((await c.get('/system/catalogue/wheres/$resource'))['wheres']);
+
   /// Only totals the caller may list: schools, trials, users, staff, curriculums, lessons, suspensions, testimonials
   Future<Json> counts() => c.get('/system/counts');
 
@@ -69,7 +73,7 @@ class StaffApi {
       c.patch('/system/roles/$id/permissions', {if (add.isNotEmpty) 'add': add, if (remove.isNotEmpty) 'remove': remove});
 
   /// Add a resource to a role or replace its line: actions [{action, guard?, where?}] (guard null = whole scope);
-  /// [where] {anchor, relation} is the line's "only where" condition (an action's own where overrides it).
+  /// [where] {relationship, of, path?} is the line's "only where" condition (an action's own where overrides it).
   /// These answer { permissions, resources } like GET /system/roles/{id}.
   Future<Json> setRoleResource(String id, int resource, List<Json> actions, {Json? where}) =>
       c.put('/system/roles/$id/permissions/$resource', {'actions': actions, 'where': where});
