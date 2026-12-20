@@ -228,19 +228,30 @@ class _OpeningsState extends State<_Openings> {
       if (subjectLine(o).isNotEmpty) subjectLine(o),
       if (closes != null && closes > 0) '${closes < DateTime.now().millisecondsSinceEpoch ? 'closed' : 'closes'} ${date(closes)}',
     ].join(' · ');
-    final nums = '${plural(o.i('applicants'), 'applicant')} · ${n(o.i('hired'))}/${n(o.i('seats'))} hired';
+    final applicants = _Num(n(o.i('applicants')), o.i('applicants') == 1 ? 'applicant' : 'applicants');
+    final hired = _Num('${n(o.i('hired'))}/${n(o.i('seats'))}', 'hired');
+    // As the web on a phone: the counts and the status drop to a line of their own under the title.
     return LineTile(
       onTap: () => context.go('/hiring/${o.str('id')}'),
       leading: RowIcon(LucideIcons.userPlus, tone: st == 1 ? Tone.ok : (st == 2 ? Tone.wait : Tone.info)),
       title: Text(o.str('title')),
-      subtitle: Text(wide ? sub : '$sub\n$nums'),
-      trailing: Row(
+      subtitle: wide
+          ? Text(sub)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(sub),
+                const SizedBox(height: 8),
+                Row(children: [applicants, const SizedBox(width: 14), hired, const Spacer(), StatusChip(label(openingStatus, st))]),
+              ],
+            ),
+      trailing: !wide ? null : Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (wide) ...[
-            Tooltip(message: 'Applicants still in the running', child: _Num(n(o.i('applicants')), o.i('applicants') == 1 ? 'applicant' : 'applicants')),
+            Tooltip(message: 'Applicants still in the running', child: applicants),
             const SizedBox(width: 16),
-            Tooltip(message: 'Hired of seats', child: _Num('${n(o.i('hired'))}/${n(o.i('seats'))}', 'hired')),
+            Tooltip(message: 'Hired of seats', child: hired),
             const SizedBox(width: 16),
           ],
           StatusChip(label(openingStatus, st)),
@@ -649,18 +660,14 @@ class _OpeningPageState extends State<OpeningPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (wide)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(child: head),
-              if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
-            ],
-          )
-        else ...[
-          head,
-          if (actions.isNotEmpty) ...[const SizedBox(height: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
-        ],
+        // As the web: the buttons sit right of the title, level with its top on phones.
+        Row(
+          crossAxisAlignment: wide ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Expanded(child: head),
+            if (actions.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
+          ],
+        ),
         const SizedBox(height: 14),
         FactGrid(wide: true, [
           ('Seats', Text('${n(o.i('hired'))} of ${n(o.i('seats'))} filled')),
@@ -718,12 +725,10 @@ class _OpeningPageState extends State<OpeningPage> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text('Nobody at this stage.', style: Ex.text(size: 15, color: Ex.muted)),
             )
-          else
-            for (final a in byStage(_stageTab!))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppTile(a: a, current: widget.app == a.str('id'), onOpen: () => _openApp(a.str('id'))),
-              ),
+          else ...[
+            const Divider(height: 1, color: Ex.line),
+            for (final a in byStage(_stageTab!)) AppTile(a: a, current: widget.app == a.str('id'), inList: true, onOpen: () => _openApp(a.str('id'))),
+          ],
         ],
         if (_stageCount(o, 5) + _stageCount(o, 6) > 0) ...[
           const SizedBox(height: 22),
@@ -732,11 +737,8 @@ class _OpeningPageState extends State<OpeningPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final a in out)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AppTile(a: a, current: widget.app == a.str('id'), showStage: true, onOpen: () => _openApp(a.str('id'))),
-                  ),
+                const Divider(height: 1, color: Ex.line),
+                for (final a in out) AppTile(a: a, current: widget.app == a.str('id'), showStage: true, inList: true, onOpen: () => _openApp(a.str('id'))),
               ],
             ),
           ),
@@ -865,22 +867,27 @@ class _Board extends StatelessWidget {
 }
 
 /// One application in the pipeline: a white card with the avatar, name, phone and when they applied.
+/// In a list ([inList], as the web's `.list .hire-card`) it is a plain row with a line under it.
 class AppTile extends StatelessWidget {
-  const AppTile({super.key, required this.a, required this.current, required this.onOpen, this.showStage = false});
+  const AppTile({super.key, required this.a, required this.current, required this.onOpen, this.showStage = false, this.inList = false});
   final Json a;
   final bool current;
   final bool showStage;
+  final bool inList;
   final VoidCallback onOpen;
   @override
   Widget build(BuildContext context) => Material(
-    color: Ex.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: current ? Ex.line3 : Ex.line2),
-    ),
+    color: inList ? Colors.transparent : Ex.white,
+    shape: inList
+        ? Border(bottom: BorderSide(color: current ? Ex.line3 : Ex.line2))
+        : RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: current ? Ex.line3 : Ex.line2),
+          ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onOpen,
+      hoverColor: inList ? Ex.white : null,
       child: Container(
         decoration: current
             ? const BoxDecoration(
@@ -889,7 +896,7 @@ class AppTile extends StatelessWidget {
             : null,
         padding: EdgeInsets.fromLTRB(current ? 7 : 10, 10, 10, 10),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: inList ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           children: [
             PersonAvatar(name: a.str('user_name'), id: a.s('user'), photo: a.n('photo'), size: 34),
             const SizedBox(width: 10),

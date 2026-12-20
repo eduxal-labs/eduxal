@@ -343,8 +343,10 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
     final late = _late(i);
     final items = i.list('items'), payments = i.list('payments');
 
+    // The web's .drawer-body: 22 px round on wide screens, 18/16/28 on phones.
+    final wide = isWide(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+      padding: EdgeInsets.fromLTRB(wide ? 22 : 16, 18, wide ? 22 : 16, wide ? 32 : 28),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,11 +359,15 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                 children: [
                   Text(money(i.i('amount'), cur), style: Ex.heading(size: 22).copyWith(decoration: status == 4 ? TextDecoration.lineThrough : null)),
                   const SizedBox(height: 3),
-                  Wrap(
-                    children: [
-                      SchoolLink(id: i.str('school'), name: i.str('school_name')),
-                      Text(' · invoice of ${date(i.n('created'))}', style: Ex.text(size: 13.5, color: Ex.muted)),
-                    ],
+                  // One run of text, so the date wraps after the link as the web's line does.
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: SchoolLink(id: i.str('school'), name: i.str('school_name'))),
+                        TextSpan(text: ' · invoice of ${date(i.n('created'))}'),
+                      ],
+                    ),
+                    style: Ex.text(size: 13.5, color: Ex.muted),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -374,6 +380,8 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                 ],
               ),
             ),
+            // Room for the drawer's close button, as the web's drawer head.
+            const SizedBox(width: 48),
           ],
         ),
         const SizedBox(height: 16),
