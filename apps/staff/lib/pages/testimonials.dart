@@ -103,7 +103,9 @@ class _TestimonialsPageState extends State<TestimonialsPage> {
             const Skeleton(rows: 3, height: 110)
           else ...[
             Text('${n(list.length)} shown${list.length >= 200 ? ' (the newest 200)' : ''}', style: Ex.mutedSmall),
-            const SizedBox(height: 4),
+            // As the web's .list: a line under the count.
+            const SizedBox(height: 14),
+            const Divider(),
             if (list.isEmpty) EmptyState(icon: Icons.format_quote_outlined, title: _status == '0' ? 'Nothing waiting for review' : 'None here'),
             for (final t in list) _Voice(t: t, busy: _busy == t.str('id'), actions: _actions(t)),
           ],
@@ -116,39 +118,26 @@ class _TestimonialsPageState extends State<TestimonialsPage> {
     final busy = _busy == t.str('id');
     final status = t.i('status');
     final featured = t.b('featured');
-    final small = OutlinedButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16));
+    // As the web: a small Approve button, then small round icon buttons.
     return [
       if (status != 1 && session.can('testimonials', 'approve'))
         FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16)),
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 14), textStyle: Ex.text(size: 13.5, weight: FontWeight.w600)),
           onPressed: busy ? null : () => _update(t, status: 1, done: 'Approved for the website'),
           child: const Text('Approve'),
         ),
       if (status == 1 && session.can('testimonials', 'hide or feature')) ...[
-        IconButton(
-          tooltip: featured ? 'Stop featuring' : 'Feature first on the website',
-          isSelected: featured,
+        Tip(
+          icon: LucideIcons.star,
+          size: 16,
+          primary: featured,
+          label: featured ? 'Stop featuring' : 'Feature first on the website',
           onPressed: busy ? null : () => _update(t, featured: !featured, done: featured ? 'No longer featured' : 'Featured'),
-          icon: const Icon(Icons.star_outline, size: 20),
-          selectedIcon: const Icon(Icons.star, size: 20, color: Ex.tealInk),
-          style: IconButton.styleFrom(
-            side: const BorderSide(color: Ex.line3),
-            backgroundColor: featured ? Ex.tealSoft : Ex.white,
-          ),
         ),
-        OutlinedButton.icon(
-          style: small,
-          onPressed: busy ? null : () => _hide(t),
-          icon: const Icon(Icons.visibility_off_outlined, size: 16),
-          label: const Text('Hide from the website'),
-        ),
+        Tip(icon: Icons.visibility_off_outlined, size: 16, label: 'Hide from the website', onPressed: busy ? null : () => _hide(t)),
       ],
       if (status == 0 && session.can('testimonials', 'reject'))
-        OutlinedButton(
-          style: small.copyWith(foregroundColor: const WidgetStatePropertyAll(Ex.redInk)),
-          onPressed: busy ? null : () => _reject(t),
-          child: const Text('Reject'),
-        ),
+        Tip(icon: Icons.close, size: 16, danger: true, label: 'Reject', onPressed: busy ? null : () => _reject(t)),
     ];
   }
 }
@@ -171,14 +160,15 @@ class _Voice extends StatelessWidget {
           child: ExcludeSemantics(
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              children: [for (var i = 0; i < 5; i++) Icon(Icons.star_rounded, size: 18, color: i < rating ? Ex.amberInk : Ex.line3)],
+              spacing: 2,
+              children: [for (var i = 0; i < 5; i++) Icon(Icons.star_rounded, size: 16, color: i < rating ? const Color(0xFF00A08A) : Ex.line3)],
             ),
           ),
         ),
         const SizedBox(height: 6),
         Text(t.str('title'), style: Ex.text(size: 15, weight: FontWeight.w600)),
         const SizedBox(height: 4),
-        SelectableText('“${t.str('body')}”', style: Ex.text(size: 14.5, color: Ex.ink2, height: 1.45)),
+        SelectableText('“${t.str('body')}”', style: Ex.heading(size: 16.5).copyWith(fontWeight: FontWeight.w600, height: 1.45, letterSpacing: -0.16)),
         const SizedBox(height: 6),
         Text('${t.str('author')} · ${t.str('school_name')} · ${ago(t.n('created'))}', style: Ex.mutedSmall),
       ],
@@ -188,7 +178,7 @@ class _Voice extends StatelessWidget {
       runSpacing: 6,
       children: [
         StatusChip(label(testimonialStatus, t.n('status'))),
-        if (t.b('featured')) const ToneChip('Featured', tone: Tone.ok, icon: Icons.star),
+        if (t.b('featured')) const ToneChip('Featured', tone: Tone.ok, icon: LucideIcons.star),
       ],
     );
     final buttons = Wrap(
@@ -202,7 +192,7 @@ class _Voice extends StatelessWidget {
     return Opacity(
       opacity: busy ? 0.6 : 1,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: Ex.line2)),
         ),
@@ -224,13 +214,18 @@ class _Voice extends StatelessWidget {
                         ),
                       ],
                     )
+                  // As the web on a phone: the words, then the chips and the buttons across one line.
                   : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        chips,
-                        const SizedBox(height: 8),
                         text,
-                        if (actions.isNotEmpty) ...[const SizedBox(height: 12), buttons],
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(child: chips),
+                            if (actions.isNotEmpty) ...[const SizedBox(width: 8), buttons],
+                          ],
+                        ),
                       ],
                     ),
             ),
