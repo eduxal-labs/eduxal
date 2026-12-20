@@ -126,15 +126,7 @@ List<_Need> _needs(_Data d) {
       owed[i.str('currency')] = (owed[i.str('currency')] ?? 0) + (left > 0 ? left : 0);
     }
     final meta = '${owed.entries.map((e) => money(e.value, e.key)).join(' + ')} outstanding';
-    out.add(
-      _Need(
-        LucideIcons.creditCard,
-        '${n(late.length)} overdue invoice${late.length == 1 ? '' : 's'}',
-        meta,
-        '/billing/invoices?status=3',
-        Tone.bad,
-      ),
-    );
+    out.add(_Need(LucideIcons.creditCard, '${n(late.length)} overdue invoice${late.length == 1 ? '' : 's'}', meta, '/billing/invoices?status=3', Tone.bad));
   }
   final queue = d.queue ?? [];
   if (queue.isNotEmpty) {
@@ -255,8 +247,12 @@ class _OverviewPageState extends State<OverviewPage> {
                 children: [
                   Reveal(child: _Hero(needs: needs)),
                   SizedBox(height: wide ? 26 : 20),
-                  if (tiles.any((t) => !t.mini)) wide ? _TileGrid(tiles: [...tiles.where((t) => !t.mini)]) : _TileCarousel(tiles: [...tiles.where((t) => !t.mini)]),
-                  if (tiles.any((t) => t.mini)) ...[SizedBox(height: wide ? 16 : 12), _MiniGrid(tiles: [...tiles.where((t) => t.mini)])],
+                  if (tiles.any((t) => !t.mini))
+                    wide ? _TileGrid(tiles: [...tiles.where((t) => !t.mini)]) : _TileCarousel(tiles: [...tiles.where((t) => !t.mini)]),
+                  if (tiles.any((t) => t.mini)) ...[
+                    SizedBox(height: wide ? 16 : 12),
+                    _MiniGrid(tiles: [...tiles.where((t) => t.mini)]),
+                  ],
                   SizedBox(height: wide ? 30 : 24),
                   if (wide && d?.users != null)
                     Row(
@@ -288,9 +284,6 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final acct = session.account;
-    final roles = session.me?.list('roles') ?? [];
-    final title = acct?.obj('staff')?.str('title') ?? 'Eduxal staff';
     final urgent = needs?.where((x) => x.tone == Tone.bad).length ?? 0;
     final count = needs?.length;
     final status = Container(
@@ -322,15 +315,26 @@ class _Hero extends StatelessWidget {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(DateFormat('EEEE, d MMMM').format(DateTime.now()).toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.tealInk).copyWith(letterSpacing: 1.1)),
+        Text(
+          DateFormat('EEEE, d MMMM').format(DateTime.now()).toUpperCase(),
+          style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.tealInk).copyWith(letterSpacing: 1.1),
+        ),
         const SizedBox(height: 6),
-        Text('Overview', style: Ex.heading(size: wide ? 34 : 28, weight: FontWeight.w800).copyWith(letterSpacing: -0.6, height: 1.1)),
-        const SizedBox(height: 6),
-        Text('$title · ${plural(roles.length, 'role')}', style: Ex.text(size: 15, color: Ex.muted)),
+        Text(
+          'Overview',
+          style: Ex.heading(size: wide ? 34 : 28, weight: FontWeight.w800).copyWith(letterSpacing: -0.6, height: 1.1),
+        ),
       ],
     );
-    if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [text, const SizedBox(height: 14), status]);
-    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: text), status]);
+    // Phones: the app bar is enough; only what needs you (Geek, Dec 20: fewer words, no repeated titles).
+    if (!wide) return Align(alignment: Alignment.centerLeft, child: status);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: text),
+        status,
+      ],
+    );
   }
 }
 
@@ -362,9 +366,16 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
           Container(
             width: 6 + 8 * _c.value,
             height: 6 + 8 * _c.value,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color.withValues(alpha: 0.35 * (1 - _c.value))),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.color.withValues(alpha: 0.35 * (1 - _c.value)),
+            ),
           ),
-          Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color)),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color),
+          ),
         ],
       ),
     ),
@@ -373,7 +384,18 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 
 /// One picture tile: icon, label, a big number that counts up, a picture, and a line under it.
 class _TileSpec {
-  const _TileSpec({required this.icon, required this.tone, required this.label, required this.path, this.value, this.text, this.sub = '', this.picture, this.side, this.mini = false});
+  const _TileSpec({
+    required this.icon,
+    required this.tone,
+    required this.label,
+    required this.path,
+    this.value,
+    this.text,
+    this.sub = '',
+    this.picture,
+    this.side,
+    this.mini = false,
+  });
 
   /// A plain number with no picture: shown as a compact card under the big tiles.
   final bool mini;
@@ -412,7 +434,12 @@ List<_TileSpec> _tiles(_Data? d) {
     final trials = count('trials') ?? by[0] ?? 0;
     final total = count('schools') ?? list.length;
     final active = by[1] ?? (list.isEmpty ? total - trials : 0);
-    final schoolSlices = [Slice(active, Ex.teal, 'Active'), Slice(trials, Ex.ink2, 'Trial'), Slice(by[2] ?? 0, Ex.red, 'Suspended'), Slice(by[3] ?? 0, Ex.faint, 'Closed')];
+    final schoolSlices = [
+      Slice(active, Ex.teal, 'Active'),
+      Slice(trials, Ex.ink2, 'Trial'),
+      Slice(by[2] ?? 0, Ex.red, 'Suspended'),
+      Slice(by[3] ?? 0, Ex.faint, 'Closed'),
+    ];
     out.add(
       _TileSpec(
         icon: LucideIcons.graduationCap,
@@ -424,7 +451,9 @@ List<_TileSpec> _tiles(_Data? d) {
         picture: d?.schools == null ? null : _legend(schoolSlices),
         side: Ring(
           slices: schoolSlices,
-          center: active == 0 ? const Icon(LucideIcons.graduationCap, size: 16, color: Ex.ink2) : Text('${(active * 100 / total).round()}%', style: Ex.text(size: 12, weight: FontWeight.w700)),
+          center: active == 0
+              ? const Icon(LucideIcons.graduationCap, size: 16, color: Ex.ink2)
+              : Text('${(active * 100 / total).round()}%', style: Ex.text(size: 12, weight: FontWeight.w700)),
         ),
       ),
     );
@@ -460,7 +489,9 @@ List<_TileSpec> _tiles(_Data? d) {
         label: 'Staff',
         path: '/staff',
         value: count('staff'),
-        sub: d?.staff == null || active + (by[0] ?? 0) + (by[2] ?? 0) == 0 ? 'Current staff' : '${(active * 100 / (active + (by[0] ?? 0) + (by[2] ?? 0))).round()}% of current staff active',
+        sub: d?.staff == null || active + (by[0] ?? 0) + (by[2] ?? 0) == 0
+            ? 'Current staff'
+            : '${(active * 100 / (active + (by[0] ?? 0) + (by[2] ?? 0))).round()}% of current staff active',
         picture: d?.staff == null ? null : _legend(staffSlices),
         side: d?.staff == null
             ? null
@@ -493,7 +524,9 @@ List<_TileSpec> _tiles(_Data? d) {
         path: '/billing/invoices',
         text: loading ? null : _short(billed - paid, main),
         sub: overdue > 0 ? '${plural(overdue, 'invoice')} overdue' : 'Nothing overdue',
-        picture: loading ? null : _legend([Slice(paid, Ex.teal, 'Paid'), Slice(billed - paid, overdue > 0 ? Ex.red : Ex.ink2, 'Owed')], (v) => _short(v.toInt(), main)),
+        picture: loading
+            ? null
+            : _legend([Slice(paid, Ex.teal, 'Paid'), Slice(billed - paid, overdue > 0 ? Ex.red : Ex.ink2, 'Owed')], (v) => _short(v.toInt(), main)),
         side: Ring(
           slices: [Slice(paid, Ex.teal, 'Paid'), Slice(billed - paid, overdue > 0 ? Ex.red : Ex.ink2, 'Owed')],
           center: Text(billed == 0 ? '–' : '${(paid * 100 / billed).round()}%', style: Ex.text(size: 11.5, weight: FontWeight.w700)),
@@ -513,7 +546,9 @@ List<_TileSpec> _tiles(_Data? d) {
         label: 'AI runs, last 7 days',
         path: '/ai',
         value: loading ? null : recent.length,
-        sub: recent.isEmpty ? 'No runs this week' : '${((recent.length - failedN) * 100 / recent.length).round()}% finished${failedN > 0 ? ' · $failedN failed' : ''}',
+        sub: recent.isEmpty
+            ? 'No runs this week'
+            : '${((recent.length - failedN) * 100 / recent.length).round()}% finished${failedN > 0 ? ' · $failedN failed' : ''}',
         picture: d == null ? null : DayBars(good: good, bad: bad),
       ),
     );
@@ -545,30 +580,62 @@ List<_TileSpec> _tiles(_Data? d) {
         picture: open.isEmpty ? null : _legend([Slice(open.length - nobody, Ex.teal, 'Assigned'), Slice(nobody, const Color(0xFFE0A100), 'Unassigned')]),
         side: open.isEmpty
             ? null
-            : Ring(slices: [Slice(open.length - nobody, Ex.teal, 'Assigned'), Slice(nobody, const Color(0xFFE0A100), 'Unassigned')], center: const Icon(LucideIcons.inbox, size: 16, color: Ex.amberInk)),
+            : Ring(
+                slices: [Slice(open.length - nobody, Ex.teal, 'Assigned'), Slice(nobody, const Color(0xFFE0A100), 'Unassigned')],
+                center: const Icon(LucideIcons.inbox, size: 16, color: Ex.amberInk),
+              ),
       ),
     );
   }
   if (has('suspensions', session.canAny('suspensions', 'list'))) {
-    out.add(_TileSpec(icon: LucideIcons.ban, tone: (count('suspensions') ?? 0) > 0 ? Tone.bad : Tone.off, label: 'Open suspensions', mini: true, path: '/users?tab=suspensions', value: count('suspensions'), sub: 'Not lifted yet'));
+    out.add(
+      _TileSpec(
+        icon: LucideIcons.ban,
+        tone: (count('suspensions') ?? 0) > 0 ? Tone.bad : Tone.off,
+        label: 'Open suspensions',
+        mini: true,
+        path: '/users?tab=suspensions',
+        value: count('suspensions'),
+        sub: 'Not lifted yet',
+      ),
+    );
   }
   if (has('testimonials', session.canAny('testimonials', 'view all'))) {
     out.add(
-      _TileSpec(icon: LucideIcons.quote, tone: (count('testimonials') ?? 0) > 0 ? Tone.wait : Tone.off, label: 'Testimonials to review', mini: true, path: '/testimonials', value: count('testimonials'), sub: 'From school owners'),
+      _TileSpec(
+        icon: LucideIcons.quote,
+        tone: (count('testimonials') ?? 0) > 0 ? Tone.wait : Tone.off,
+        label: 'Testimonials to review',
+        mini: true,
+        path: '/testimonials',
+        value: count('testimonials'),
+        sub: 'From school owners',
+      ),
     );
   }
   if (failed) {
-    return [for (final t in out) _TileSpec(icon: t.icon, tone: t.tone, label: t.label, path: t.path, mini: t.mini, text: t.text ?? (t.value == null ? '—' : null), value: t.value, sub: t.value == null && t.text == null ? 'Could not load' : t.sub, picture: t.picture, side: t.side)];
+    return [
+      for (final t in out)
+        _TileSpec(
+          icon: t.icon,
+          tone: t.tone,
+          label: t.label,
+          path: t.path,
+          mini: t.mini,
+          text: t.text ?? (t.value == null ? '—' : null),
+          value: t.value,
+          sub: t.value == null && t.text == null ? 'Could not load' : t.sub,
+          picture: t.picture,
+          side: t.side,
+        ),
+    ];
   }
   return out;
 }
 
 /// A ring's legend: one dot per non-empty slice, with its count (or text).
-Widget _legend(List<Slice> slices, [String Function(num)? fmt]) => Wrap(
-  spacing: 14,
-  runSpacing: 4,
-  children: [for (final x in slices.where((x) => x.value > 0)) LegendDot(x.color, '${x.label} ${(fmt ?? n)(x.value)}')],
-);
+Widget _legend(List<Slice> slices, [String Function(num)? fmt]) =>
+    Wrap(spacing: 14, runSpacing: 4, children: [for (final x in slices.where((x) => x.value > 0)) LegendDot(x.color, '${x.label} ${(fmt ?? n)(x.value)}')]);
 
 /// 1 234 500 cents -> "KES 12.3K".
 String _short(int cents, String currency) {
@@ -603,7 +670,13 @@ class _TileState extends State<_Tile> {
           color: Ex.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: _hover ? Ex.line3 : Ex.line),
-          boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: _hover ? 0.08 : 0.03), blurRadius: _hover ? 22 : 10, offset: const Offset(0, 6))],
+          boxShadow: [
+            BoxShadow(
+              color: Ex.ink.withValues(alpha: _hover ? 0.08 : 0.03),
+              blurRadius: _hover ? 22 : 10,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -627,7 +700,12 @@ class _TileState extends State<_Tile> {
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Text(t.label, style: Ex.text(size: 13.5, weight: FontWeight.w600, color: Ex.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              t.label,
+                              style: Ex.text(size: 13.5, weight: FontWeight.w600, color: Ex.muted),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           AnimatedOpacity(
                             duration: const Duration(milliseconds: 180),
@@ -642,9 +720,18 @@ class _TileState extends State<_Tile> {
                         children: [
                           Expanded(
                             child: loading
-                                ? Container(height: 32, width: 80, margin: const EdgeInsets.only(right: 60), decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)))
+                                ? Container(
+                                    height: 32,
+                                    width: 80,
+                                    margin: const EdgeInsets.only(right: 60),
+                                    decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
+                                  )
                                 : (t.text != null
-                                      ? FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(t.text!, style: number))
+                                      ? FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(t.text!, style: number),
+                                        )
                                       : CountUp(t.value!, style: number)),
                           ),
                           if (t.side != null && !loading) ...[const SizedBox(width: 10), t.side!],
@@ -653,7 +740,12 @@ class _TileState extends State<_Tile> {
                       const Spacer(),
                       if (t.picture != null && !loading) t.picture!,
                       const SizedBox(height: 8),
-                      Text(loading ? ' ' : t.sub, style: Ex.text(size: 12.5, color: Ex.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(
+                        loading ? ' ' : t.sub,
+                        style: Ex.text(size: 12.5, color: Ex.muted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
                 ),
@@ -681,7 +773,13 @@ class _MiniGrid extends StatelessWidget {
         runSpacing: gap,
         children: [
           for (final (i, t) in tiles.indexed)
-            SizedBox(width: w, child: Reveal(delay: Duration(milliseconds: 150 + 60 * i), child: _Mini(spec: t, stacked: !wide))),
+            SizedBox(
+              width: w,
+              child: Reveal(
+                delay: Duration(milliseconds: 150 + 60 * i),
+                child: _Mini(spec: t, stacked: !wide),
+              ),
+            ),
         ],
       );
     },
@@ -701,7 +799,10 @@ class _Mini extends StatelessWidget {
     final loading = t.value == null && t.text == null;
     return Material(
       color: Ex.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Ex.line)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Ex.line),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => context.go(t.path),
@@ -724,11 +825,22 @@ class _Mini extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     loading
-                        ? Container(height: 22, width: 40, decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(6)))
-                        : (t.text != null ? Text(t.text!, style: Ex.heading(size: 22, weight: FontWeight.w800)) : CountUp(t.value!, style: Ex.heading(size: 22, weight: FontWeight.w800))),
+                        ? Container(
+                            height: 22,
+                            width: 40,
+                            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(6)),
+                          )
+                        : (t.text != null
+                              ? Text(t.text!, style: Ex.heading(size: 22, weight: FontWeight.w800))
+                              : CountUp(t.value!, style: Ex.heading(size: 22, weight: FontWeight.w800))),
                     SizedBox(
                       height: stacked ? 34 : null,
-                      child: Text(t.label, style: Ex.text(size: 12.5, color: Ex.muted, height: 1.3), maxLines: stacked ? 2 : 1, overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        t.label,
+                        style: Ex.text(size: 12.5, color: Ex.muted, height: 1.3),
+                        maxLines: stacked ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),
@@ -771,7 +883,10 @@ class _TileGrid extends StatelessWidget {
           for (final (i, t) in tiles.indexed)
             SizedBox(
               width: w,
-              child: Reveal(delay: Duration(milliseconds: 60 * i), child: _Tile(spec: t)),
+              child: Reveal(
+                delay: Duration(milliseconds: 60 * i),
+                child: _Tile(spec: t),
+              ),
             ),
         ],
       );
@@ -818,7 +933,10 @@ class _TileCarouselState extends State<_TileCarousel> {
             itemCount: widget.tiles.length,
             itemBuilder: (context, i) => Padding(
               padding: EdgeInsets.fromLTRB(i == 0 ? 16 : 6, 6, 6, 10),
-              child: Reveal(delay: Duration(milliseconds: 70 * i), child: _Tile(spec: widget.tiles[i])),
+              child: Reveal(
+                delay: Duration(milliseconds: 70 * i),
+                child: _Tile(spec: widget.tiles[i]),
+              ),
             ),
           ),
         ),
@@ -853,13 +971,18 @@ class _NeedsBlock extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text('Needs you', style: Ex.heading(size: 20, weight: FontWeight.w800))),
+            Expanded(
+              child: Text('Needs you', style: Ex.heading(size: 20, weight: FontWeight.w800)),
+            ),
             const SizedBox(width: 10),
             if (list != null && list.isNotEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
                 decoration: BoxDecoration(color: Ex.ink, borderRadius: BorderRadius.circular(999)),
-                child: Text(n(list.length), style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.white)),
+                child: Text(
+                  n(list.length),
+                  style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.white),
+                ),
               ),
           ],
         ),
@@ -874,7 +997,12 @@ class _NeedsBlock extends StatelessWidget {
               children: [
                 const Icon(LucideIcons.circleCheck, color: Ex.tealInk),
                 const SizedBox(width: 14),
-                Expanded(child: Text('All clear. Nothing is waiting on you right now.', style: Ex.text(weight: FontWeight.w600, color: Ex.tealInk))),
+                Expanded(
+                  child: Text(
+                    'All clear. Nothing is waiting on you right now.',
+                    style: Ex.text(weight: FontWeight.w600, color: Ex.tealInk),
+                  ),
+                ),
               ],
             ),
           )
@@ -890,7 +1018,10 @@ class _NeedsBlock extends StatelessWidget {
                   for (final (i, x) in list.indexed)
                     SizedBox(
                       width: w,
-                      child: Reveal(delay: Duration(milliseconds: 200 + 50 * i), child: _NeedCard(need: x)),
+                      child: Reveal(
+                        delay: Duration(milliseconds: 200 + 50 * i),
+                        child: _NeedCard(need: x),
+                      ),
                     ),
                 ],
               );
@@ -933,7 +1064,14 @@ class _NeedCardState extends State<_NeedCard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Severity stripe: colour plus the icon's shape carry it.
-                  Container(width: 4, margin: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: x.tone.fg, borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)))),
+                  Container(
+                    width: 4,
+                    margin: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      color: x.tone.fg,
+                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+                    ),
+                  ),
                   const SizedBox(width: 12),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -992,21 +1130,35 @@ class _Recent extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text('Joined lately', style: Ex.heading(size: 20, weight: FontWeight.w800))),
+            Expanded(
+              child: Text('Joined lately', style: Ex.heading(size: 20, weight: FontWeight.w800)),
+            ),
             TextButton(
               onPressed: () => context.go('/users'),
-              style: TextButton.styleFrom(minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              style: TextButton.styleFrom(
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               child: const Text('All people'),
             ),
           ],
         ),
         const SizedBox(height: 14),
         Container(
-          decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Ex.line)),
+          decoration: BoxDecoration(
+            color: Ex.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Ex.line),
+          ),
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
             children: [
-              if (list.isEmpty) Padding(padding: const EdgeInsets.all(18), child: Text('No accounts yet.', style: Ex.mutedSmall)),
+              if (list.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Text('No accounts yet.', style: Ex.mutedSmall),
+                ),
               for (final (i, u) in list.indexed)
                 Reveal(
                   delay: Duration(milliseconds: 260 + 50 * i),
@@ -1014,12 +1166,21 @@ class _Recent extends StatelessWidget {
                     onTap: () => context.go('/users/${u.str('id')}'),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(border: i == list.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2))),
+                      decoration: BoxDecoration(
+                        border: i == list.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2)),
+                      ),
                       child: Row(
                         children: [
                           PersonAvatar(name: u.str('name'), id: u.s('id'), photo: u.n('photo'), size: 34),
                           const SizedBox(width: 12),
-                          Expanded(child: Text(u.str('name'), style: Ex.text(size: 14.5, weight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          Expanded(
+                            child: Text(
+                              u.str('name'),
+                              style: Ex.text(size: 14.5, weight: FontWeight.w500),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                           Text(ago(u.n('created')), style: Ex.mutedSmall),
                         ],
                       ),

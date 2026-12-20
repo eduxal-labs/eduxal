@@ -196,16 +196,19 @@ class _ShellState extends State<Shell> {
       },
       child: Scaffold(
         appBar: AppBar(
-          titleSpacing: sub == null ? 16 : 4,
+          titleSpacing: sub == null ? 0 : 4,
           automaticallyImplyLeading: false,
-          title: sub == null
-              ? Row(
-                  children: [
-                    const Image(image: Ex.logo, width: 30, height: 30),
-                    const SizedBox(width: 8),
-                    Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
-                  ],
+          // Tabs: the logo at the left edge and "Eduxal" centred in the whole bar (Geek, Dec 20).
+          leading: sub == null
+              ? const Padding(
+                  padding: EdgeInsets.only(left: 16),
+                  child: Center(child: Image(image: Ex.logo, width: 30, height: 30)),
                 )
+              : null,
+          leadingWidth: sub == null ? 52 : null,
+          centerTitle: sub == null,
+          title: sub == null
+              ? Text('Eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800))
               : Row(
                   children: [
                     IconButton(tooltip: 'Back', onPressed: () => _back(sub.$2), icon: const Icon(LucideIcons.chevronLeft, size: 24)),
@@ -231,6 +234,23 @@ class _ShellState extends State<Shell> {
           ],
         ),
         body: widget.child,
+        // The page's main action (its + on wide screens) floats at the bottom right on phones.
+        floatingActionButton: ValueListenableBuilder<Tip?>(
+          valueListenable: pageFab,
+          builder: (context, tip, _) => tip == null
+              ? const SizedBox.shrink()
+              : Tooltip(
+                  message: tip.label,
+                  child: FloatingActionButton(
+                    onPressed: tip.onPressed,
+                    backgroundColor: Ex.ink,
+                    foregroundColor: Colors.white,
+                    elevation: 3,
+                    shape: const CircleBorder(),
+                    child: Icon(tip.icon, size: 24),
+                  ),
+                ),
+        ),
         bottomNavigationBar: sub != null
             ? null
             : CurveBar(
@@ -274,7 +294,7 @@ class MorePage extends StatelessWidget {
 class _Wordmark extends StatelessWidget {
   const _Wordmark();
   @override
-  Widget build(BuildContext context) => Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800));
+  Widget build(BuildContext context) => Text('Eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800));
 }
 
 class _NavItem extends StatelessWidget {

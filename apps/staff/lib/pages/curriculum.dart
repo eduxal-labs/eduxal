@@ -314,12 +314,14 @@ class _CurriculumPageState extends State<CurriculumPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Crumbs(
-                    items: [
-                      ('Curriculums', d > 0 ? '/curriculum' : null),
-                      for (var i = 0; i < d; i++) (i == d - 1 ? _title : _names?[i] ?? '…', i < d - 1 ? _href(i + 1) : null),
-                    ],
-                  ),
+                  // Phones at the top level: the app bar already says Curriculum.
+                  if (d > 0 || isWide(context))
+                    Crumbs(
+                      items: [
+                        ('Curriculums', d > 0 ? '/curriculum' : null),
+                        for (var i = 0; i < d; i++) (i == d - 1 ? _title : _names?[i] ?? '…', i < d - 1 ? _href(i + 1) : null),
+                      ],
+                    ),
                   const SizedBox(height: 4),
                   PageHead(title: _title, sub: _sub.isEmpty ? null : _sub, actions: actions),
                   if (d == 0) const YourPlaces(),

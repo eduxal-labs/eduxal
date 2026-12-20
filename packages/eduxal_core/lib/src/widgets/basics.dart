@@ -218,6 +218,9 @@ class ErrorState extends StatelessWidget {
 }
 
 /// Page title, an optional line under it, and actions on the right (wrapping under on phones).
+/// The page's floating button on phones, set by [PageHead] from its primary action; the app's shell shows it.
+final pageFab = ValueNotifier<Tip?>(null);
+
 class PageHead extends StatelessWidget {
   const PageHead({super.key, required this.title, this.sub, this.actions = const [], this.back});
   final String title;
@@ -229,30 +232,55 @@ class PageHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
+    if (!wide) {
+      // Phones (Geek, Dec 20): the app bar already names the page, so no title or description here, except on
+      // drill-downs, where the title names the item. The primary action becomes the floating button.
+      final primary = actions.whereType<Tip>().where((t) => t.primary).firstOrNull;
+      final rest = [
+        for (final a in actions)
+          if (a != primary) a,
+      ];
+      return _Fab(
+        tip: primary,
+        child: back == null && rest.isEmpty
+            ? const SizedBox(height: 4)
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: back == null
+                          ? const SizedBox.shrink()
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                back!,
+                                const SizedBox(height: 6),
+                                Text(title, style: Ex.heading(size: 24, weight: FontWeight.w800)),
+                              ],
+                            ),
+                    ),
+                    if (rest.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: rest)],
+                  ],
+                ),
+              ),
+      );
+    }
+    // Wide screens: the title, and a description only when it is short (no paragraphs above the content).
+    final short = sub != null && sub!.length <= 48 ? sub : null;
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (back != null) ...[back!, const SizedBox(height: 6)],
-        Text(
-          title,
-          style: Ex.heading(size: wide ? 30 : 26, weight: FontWeight.w800),
-        ),
-        if (sub != null) ...[
-          const SizedBox(height: 6),
-          // The web caps the title column at 760px; Flutter sets this font about 3% wider, so 776 wraps the same lines.
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 776),
-            child: Text(sub!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5)),
-          ),
-        ],
+        Text(title, style: Ex.heading(size: 28, weight: FontWeight.w800)),
+        if (short != null) ...[const SizedBox(height: 4), Text(short, style: Ex.text(size: 14.5, color: Ex.muted))],
       ],
     );
-    // As the web: the actions stay to the right of the title on every screen size, level with the
-    // bottom of the head on wide screens and with its top on phones.
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Row(
-        crossAxisAlignment: wide ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(child: head),
           if (actions.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
@@ -260,6 +288,45 @@ class PageHead extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Puts [tip] in [pageFab] while this is on screen.
+class _Fab extends StatefulWidget {
+  const _Fab({required this.tip, required this.child});
+  final Tip? tip;
+  final Widget child;
+  @override
+  State<_Fab> createState() => _FabState();
+}
+
+class _FabState extends State<_Fab> {
+  void _set() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) pageFab.value = widget.tip;
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _set();
+  }
+
+  @override
+  void didUpdateWidget(_Fab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _set();
+  }
+
+  @override
+  void dispose() {
+    final mine = widget.tip;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (identical(pageFab.value, mine)) pageFab.value = null;
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// A small heading over a block of a page.
@@ -470,29 +537,28 @@ class LineTile extends StatelessWidget {
   }
 }
 
-/// Tabs as on the web: text with a teal underline on the chosen one, a line under the row,
-/// optional counts in muted text; scrolls sideways when it does not fit.
+/// Tabs as a segmented button group (as shadcn's Tabs): a soft grey track with the chosen one on a white
+/// raised button, optional counts in muted text; scrolls sideways when it does not fit.
 class FilterTabs<T> extends StatelessWidget {
   const FilterTabs({super.key, required this.value, required this.options, required this.onChanged});
   final T value;
   final List<(T, String, Object?)> options;
   final ValueChanged<T> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: Ex.line)),
-    ),
-    alignment: Alignment.centerLeft,
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final o in options)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: _Tab(label: o.$2, count: o.$3, on: o.$1 == value, onTap: () => onChanged(o.$1)),
-            ),
-        ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(12)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [for (final o in options) _Tab(label: o.$2, count: o.$3, on: o.$1 == value, onTap: () => onChanged(o.$1))],
+          ),
+        ),
       ),
     ),
   );
@@ -521,11 +587,14 @@ class _TabState extends State<_Tab> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 42),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: widget.on ? Ex.teal : Colors.transparent, width: 2)),
+            color: widget.on ? Ex.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: widget.on ? [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 3, offset: const Offset(0, 1))] : null,
           ),
           child: Text.rich(
             TextSpan(
@@ -534,7 +603,7 @@ class _TabState extends State<_Tab> {
                 if (widget.count != null)
                   TextSpan(
                     text: ' ${widget.count}',
-                    style: Ex.text(size: 14, weight: FontWeight.w500, color: Ex.muted),
+                    style: Ex.text(size: 13.5, weight: FontWeight.w500, color: Ex.muted),
                   ),
               ],
             ),

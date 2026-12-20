@@ -156,8 +156,13 @@ class _ReviewQueueState extends State<ReviewQueue> {
     // As the web: a kind switch and Refresh above one bordered box holding the queue and the pane.
     final filters = Row(
       children: [
-        _SegSwitch(value: _kind, options: const [('', 'All'), ('lessons', 'Lessons'), ('questions', 'Questions')], onChanged: (v) => setState(() => _kind = v)),
-        const Spacer(),
+        Expanded(
+          child: FilterTabs<String>(
+            value: _kind,
+            options: const [('', 'All', null), ('lessons', 'Lessons', null), ('questions', 'Questions', null)],
+            onChanged: (v) => setState(() => _kind = v),
+          ),
+        ),
         Tip(icon: Icons.refresh, label: 'Refresh', onPressed: _load),
       ],
     );
@@ -291,46 +296,3 @@ class _ReviewQueueState extends State<ReviewQueue> {
   }
 }
 
-/// The web's .seg-switch: a grey pill with the chosen option as a white pill.
-class _SegSwitch extends StatelessWidget {
-  const _SegSwitch({required this.value, required this.options, required this.onChanged});
-  final String value;
-  final List<(String, String)> options;
-  final ValueChanged<String> onChanged;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(3),
-    decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(999)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 2,
-      children: [
-        for (final (v, l) in options)
-          Semantics(
-            selected: v == value,
-            button: true,
-            child: GestureDetector(
-              onTap: () => onChanged(v),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: v == value ? Ex.white : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: v == value ? [BoxShadow(color: Ex.ink.withValues(alpha: 0.14), blurRadius: 3, offset: const Offset(0, 1))] : null,
-                  ),
-                  child: Text(
-                    l,
-                    style: Ex.text(size: 13.5, weight: FontWeight.w600, color: v == value ? Ex.ink : Ex.muted),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-}

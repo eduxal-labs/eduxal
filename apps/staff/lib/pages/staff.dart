@@ -12,6 +12,7 @@ import '../session.dart';
 import 'blocks.dart';
 import 'hire_dialog.dart';
 import 'roles_grant.dart' show readable, relName, ruleScopeName;
+import 'schools_kit.dart' show FilterBar, SelectFilter;
 import 'staff_shared.dart';
 
 class StaffPage extends StatefulWidget {
@@ -122,17 +123,15 @@ class _StaffPageState extends State<StaffPage> {
                 onChanged: (v) => _filter('show', v == 'current' ? null : v),
               ),
               if (deps.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 18),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: PlainSelect<String>(
+                FilterBar(
+                  children: [
+                    SelectFilter(
                       label: 'Department',
                       value: _department ?? '',
                       options: [('', 'All departments'), for (final d in deps) (d.str('id'), d.str('name'))],
                       onChanged: (v) => _filter('department', v.isEmpty ? null : v),
                     ),
-                  ),
+                  ],
                 ),
               const SizedBox(height: 8),
               FetchedView<List<Json>>(fetched: _list, rows: 6, builder: (c, list) => _rows(list)),

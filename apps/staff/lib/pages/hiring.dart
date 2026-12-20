@@ -17,6 +17,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'hiring_app.dart';
 import 'blocks.dart';
+import 'schools_kit.dart' show FilterBar, SearchField, SelectFilter;
 import 'staff_shared.dart';
 
 /// The stages shown as the pipeline; rejected (5) and withdrawn (6) are listed apart.
@@ -62,28 +63,17 @@ class _Openings extends StatefulWidget {
 
 class _OpeningsState extends State<_Openings> {
   late final _items = Fetched(() => api.openings(), start: session.canAny('openings', 'list'));
-  late final _search = TextEditingController(text: widget.args.q('q') ?? '');
-  Timer? _timer;
   bool _newPending = false;
 
   RouteArgs get args => widget.args;
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _search.dispose();
     _items.dispose();
     super.dispose();
   }
 
   void _set(String key, String? value) => context.go(withQuery('/hiring', {...args.query, key: value}));
-
-  void _onSearch(String v) {
-    _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) _set('q', v.trim().isEmpty ? null : v.trim());
-    });
-  }
 
   List<(String, String)> _departments(List<Json> items) {
     final m = <String, String>{for (final o in items) o.str('department'): o.str('department_name')};
@@ -164,44 +154,25 @@ class _OpeningsState extends State<_Openings> {
 
     final filtered = status != null || dept != null || q.isNotEmpty;
     final wide = isWide(context);
-    final search = TextField(
-      controller: _search,
-      onChanged: _onSearch,
-      textInputAction: TextInputAction.search,
-      decoration: searchDecoration('Title or subject'),
-    );
-    final deptSelect = departments.length > 1 || dept != null
-        ? PlainSelect<String>(
-            label: 'Department',
-            value: dept ?? '',
-            options: [('', 'Every department'), ...departments],
-            onChanged: (v) => _set('dept', v.isEmpty ? null : v),
-          )
-        : null;
     return [
       FilterTabs<String>(
         value: status ?? '',
         options: [('', 'All', null), ('1', 'Open', count(1)), ('0', 'Draft', count(0)), ('2', 'Paused', null), ('3', 'Closed', null)],
         onChanged: (v) => _set('status', v.isEmpty ? null : v),
       ),
-      const SizedBox(height: 18),
-      if (wide)
-        Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: search),
-              ),
+      FilterBar(
+        children: [
+          SearchField(initial: args.q('q') ?? '', hint: 'Title or subject', onSearch: (v) => _set('q', v.trim().isEmpty ? null : v.trim())),
+          if (departments.length > 1 || dept != null)
+            SelectFilter(
+              label: 'Department',
+              value: dept ?? '',
+              options: [('', 'Every department'), ...departments],
+              onChanged: (v) => _set('dept', v.isEmpty ? null : v),
             ),
-            if (deptSelect != null) ...[const SizedBox(width: 10), deptSelect],
-          ],
-        )
-      else ...[
-        search,
-        if (deptSelect != null) ...[const SizedBox(height: 10), deptSelect],
-      ],
-      const SizedBox(height: 18),
+        ],
+      ),
+      const SizedBox(height: 10),
       FetchedView<List<Json>>(
         fetched: _items,
         rows: 5,
