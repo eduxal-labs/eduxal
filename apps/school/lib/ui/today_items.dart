@@ -12,7 +12,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import 'kit.dart';
 
-enum Go { pay, register, review, scan, comments, transfer, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, none }
+enum Go { pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, none }
 
 class TodayItem {
   TodayItem({
@@ -56,6 +56,7 @@ class TodayData {
 const todayTables = {
   'changes', 'invoices', 'settlements', 'payments', 'requests', 'attendance', 'registers', 'visits', 'incidents',
   'reports', 'results', 'notices', 'reads', 'waivers', 'memberships', 'terms', 'timetables', 'structures', 'assessments', 'homeworks',
+  'transfers',
 };
 
 int dayStart([DateTime? d]) {
@@ -134,6 +135,24 @@ TodayData computeToday(Db db, Access a) {
     for (final p in db.select('SELECT amount, paid, method FROM payments WHERE student = ? AND status != 2 AND paid > ? ORDER BY paid DESC', [kid, week])) {
       updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Payment received', meta: n(((p['amount'] as int?) ?? 0) / 100), tag: e.value, go: Go.child, target: e.key, when: (p['paid'] as int?) ?? 0));
     }
+    if (db.hasTable('transfers')) {
+      for (final t in db.select('SELECT status, created, updated, expires FROM transfers WHERE student = ? AND way = 0 AND status IN (0, 3) ORDER BY created DESC LIMIT 1', [kid])) {
+        final ready = t['status'] == 3;
+        if (!ready && !a.can('transfers', 'approve', [(scope: Scope.student, object: e.key)])) continue;
+        needs.add(TodayItem(
+          icon: Icons.swap_horiz,
+          tint: ready ? Tint.teal : Tint.amber,
+          title: ready ? 'Transfer code ready' : 'Approve ${e.value}\'s transfer',
+          meta: ready ? 'Give it to the new school · works until ${date((t['expires'] as int?) ?? now)}' : 'The school released ${e.value} · choose which records go',
+          tag: e.value,
+          action: ready ? 'See code' : 'Approve',
+          primary: !ready,
+          go: Go.transfer,
+          target: e.key,
+          when: (t['updated'] as int?) ?? now,
+        ));
+      }
+    }
     for (final i in db.select('SELECT description, notified FROM incidents WHERE student = ? AND notified > ?', [kid, week])) {
       updates.add(TodayItem(icon: Icons.flag_outlined, tint: Tint.red, title: 'Incident reported', meta: (i['description'] as String?) ?? '', tag: e.value, go: Go.child, target: e.key, when: (i['notified'] as int?) ?? 0));
     }
@@ -176,8 +195,11 @@ TodayData computeToday(Db db, Access a) {
     if (credit > 0) needs.add(TodayItem(icon: Icons.link, tint: Tint.amber, title: 'Apply ${plural(credit, 'credit')}', meta: 'Unused credit for students who owe on an invoice', tag: 'Fees', action: 'Apply', go: Go.payments, when: now));
     final drafts = db.count('SELECT count(*) FROM structures WHERE status = 0');
     if (drafts > 0) needs.add(TodayItem(icon: Icons.receipt_long_outlined, tint: Tint.ink, title: 'Publish ${plural(drafts, 'fee structure')}', meta: 'Drafts are not billed yet', tag: 'Fees', action: 'Open', go: Go.payments, when: now + 86400000));
-    final failed = db.count('SELECT count(*) FROM requests WHERE status IN (3, 4) AND updated > ?', [now - 86400000]);
-    if (failed > 0) needs.add(TodayItem(icon: Icons.sms_failed_outlined, tint: Tint.amber, title: '${plural(failed, 'M-Pesa request')} did not go through', meta: 'Resend or share the paybill', tag: 'Fees', action: 'Resend', go: Go.payments, when: now));
+    final failed = db.count(
+      "SELECT count(*) FROM requests r WHERE r.status IN (3, 4) AND r.updated > ? AND NOT EXISTS (SELECT 1 FROM requests n WHERE n.student = r.student AND coalesce(n.invoice, x'00') = coalesce(r.invoice, x'00') AND n.created > r.created)",
+      [now - 86400000],
+    );
+    if (failed > 0) needs.add(TodayItem(icon: Icons.sms_failed_outlined, tint: Tint.amber, title: '${plural(failed, 'M-Pesa prompt')} did not go through', meta: 'Send again or share the paybill', tag: 'Fees', action: 'Open', go: Go.payments, when: now));
     final sum = (db.value('SELECT sum(amount) FROM payments WHERE status != 2 AND paid >= ?', [today]) as int?) ?? 0;
     final cnt = db.count('SELECT count(*) FROM payments WHERE status != 2 AND paid >= ?', [today]);
     if (cnt > 0) updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: '${n(sum / 100)} collected today', meta: plural(cnt, 'payment'), tag: 'Fees', go: Go.payments, when: now));
@@ -204,6 +226,16 @@ TodayData computeToday(Db db, Access a) {
   if (areaKeys.contains('health')) {
     final inBay = db.count('SELECT count(*) FROM visits WHERE outcome = 3');
     if (inBay > 0) needs.add(TodayItem(icon: Icons.medical_services_outlined, tint: Tint.red, title: '${plural(inBay, 'student')} in the sick bay', meta: 'Record an outcome for each', tag: 'Health', action: 'Open', go: Go.visit, when: now));
+  }
+  if (areaKeys.contains('students') && db.hasTable('transfers')) {
+    final held = db.count('SELECT count(*) FROM transfers WHERE way = 0 AND status = 1');
+    if (held > 0) {
+      needs.add(TodayItem(icon: Icons.swap_horiz, tint: Tint.red, title: '${plural(held, 'transfer')} held for fees', meta: a.anywhere('transfers', 'override') ? 'Fees are owed · settle them or lift the hold' : 'Fees are owed before the student can leave', tag: 'Students', action: 'Open', go: Go.transfers, when: now));
+    }
+    final ready = db.count('SELECT count(*) FROM transfers WHERE way = 0 AND status = 3');
+    if (ready > 0) {
+      needs.add(TodayItem(icon: Icons.qr_code, tint: Tint.teal, title: '${plural(ready, 'transfer code')} ready', meta: 'The new school uses the code to receive the student', tag: 'Students', action: 'Open', go: Go.transfers, when: now + 86400000));
+    }
   }
   if (areaKeys.contains('students')) {
     final adm = db.count('SELECT count(*) FROM students WHERE created > ?', [week]);

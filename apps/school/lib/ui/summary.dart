@@ -40,13 +40,14 @@ String streamName(Db db, String hex) {
 String rolesLine(Db db, Access a) {
   final parts = <String>[];
   if (a.owner) parts.add('Owner');
-  final roleNames = {for (final r in db.select('SELECT id, name, source FROM roles')) hexOf(r['id']): (r['name'] as String, (r['source'] as int?) ?? 0)};
+  final roleNames = {for (final r in db.select('SELECT id, name FROM roles')) hexOf(r['id']): r['name'] as String};
   final seen = <String>{};
   for (final h in a.held) {
+    // Roles held by everyone (Guardian, Subject teacher, …) show as what they rest on, below.
     final r = roleNames[h.role];
-    if (r == null || r.$2 != Source.manual) continue;
+    if (r == null || h.everyone) continue;
     final where = h.scope == Scope.stream ? ' ${streamName(db, h.object)}' : '';
-    final s = '${r.$1}$where';
+    final s = '$r$where';
     if (seen.add(s)) parts.add(s);
   }
   final bySubject = <String, List<String>>{};

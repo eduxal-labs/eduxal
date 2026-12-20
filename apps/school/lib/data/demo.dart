@@ -9,6 +9,8 @@ import 'dart:typed_data';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 
 import '../session.dart';
+import 'access.dart';
+import 'catalogue.dart';
 import 'db.dart';
 import 'demo_more.dart';
 import 'ids.dart';
@@ -29,12 +31,32 @@ class Demo {
       {'school': '64b000000000000000000003', 'name': 'Baraka Girls High', 'owner': 0, 'status': 0, 'school_status': 1, 'country': 'KE'},
     ]);
     s.user.putJson('ready:$demoSunrise', {'owner': true, 'user': demoMe, 'can': []});
-    s.user.putJson('ready:$demoHillside', {'owner': false, 'user': demoMe, 'can': []});
+    s.user.putJson('ready:$demoHillside', {'owner': false, 'user': demoMe, 'can': _guardianCan()});
     final sun = s.school(demoSunrise).db;
     if (sun.count('SELECT count(*) FROM students') == 0) _sunrise(sun);
     final hill = s.school(demoHillside).db;
     if (hill.count('SELECT count(*) FROM students') == 0) _hillside(hill);
   }
+}
+
+/// Hillside's Ready grants for a guardian: the Guardian role is held by everyone in the school and
+/// its lines apply only for students they are a guardian of (relation 1); Member's own lines.
+List<Map<String, Object?>> _guardianCan() {
+  final cat = Catalogue.current;
+  if (cat == null) return const [];
+  final lines = [
+    ('students', ['list', 'view'], 1, null),
+    ('attendance', ['view', 'reason'], 1, null),
+    ('reports', ['view'], 1, null),
+    ('invoices', ['list', 'view'], 1, null),
+    ('notices', ['list'], 1, null),
+    ('memberships', ['view'], null, 0),
+  ];
+  return [
+    for (final (t, actions, rule, guard) in lines)
+      for (final a in actions)
+        if (cat.table(t)?.action(a) case final act?) Grant(cat.table(t)!.id, act.id, 0, null, guard, rule).toJson(),
+  ];
 }
 
 class Seed {
@@ -96,16 +118,21 @@ void _sunrise(Db db) {
     s.ins('memberships', {'user': invited, 'owner': 0, 'status': 0, 'inviter': me, 'created': s.ms - 5 * 86400000, 'updated': s.ms});
 
     // roles (ids fixed like the defaults)
+    // Subject teacher and Guardian are held by everyone in the school (relations kind 2); their
+    // lines carry an "only where" condition (demo_more.dart).
     final roles = {
-      'Manager': (s.id('66'), 0),
-      'Class teacher': (s.id('66'), 0),
-      'Subject teacher': (s.id('66'), 1),
-      'Guardian': (s.id('66'), 2),
-      'Bursar': (s.id('66'), 0),
-      'Nurse': (s.id('66'), 0),
-      'Register cover': (s.id('66'), 0),
+      'Manager': (s.id('66'), false),
+      'Class teacher': (s.id('66'), false),
+      'Subject teacher': (s.id('66'), true),
+      'Guardian': (s.id('66'), true),
+      'Bursar': (s.id('66'), false),
+      'Nurse': (s.id('66'), false),
+      'Register cover': (s.id('66'), false),
     };
-    roles.forEach((name, v) => s.ins('roles', {'id': v.$1, 'name': name, 'locked': 0, 'enabled': 1, 'source': v.$2, 'created': s.ms}));
+    roles.forEach((name, v) {
+      s.ins('roles', {'id': v.$1, 'name': name, 'locked': 0, 'enabled': 1, 'source': 0, 'created': s.ms});
+      if (v.$2) s.ins('relations', {'role': v.$1, 'resource': 0, 'object': bytesOf(demoSunrise), 'kind': 2, 'holder': bytesOf(demoSunrise), 'created': s.ms});
+    });
 
     // curriculum
     final cur = s.id();
@@ -275,7 +302,9 @@ void _hillside(Db db) {
     final teacher = s.id();
     s.ins('users', {'id': teacher, 'name': 'Esther Wambui', 'phone': '+254700000581'});
     s.ins('staff', {'user': teacher, 'title': 'Class teacher', 'status': 0, 'created': s.ms, 'updated': s.ms});
-    s.ins('roles', {'id': s.id('66'), 'name': 'Guardian', 'locked': 0, 'enabled': 1, 'source': 2, 'created': s.ms});
+    final guardian = s.id('66');
+    s.ins('roles', {'id': guardian, 'name': 'Guardian', 'locked': 0, 'enabled': 1, 'source': 0, 'created': s.ms});
+    s.ins('relations', {'role': guardian, 'resource': 0, 'object': bytesOf(demoHillside), 'kind': 2, 'holder': bytesOf(demoHillside), 'created': s.ms});
     final g1 = s.id();
     s.ins('grades', {'id': g1, 'name': 'Grade 1', 'position': 1});
     final st = s.id();
@@ -287,6 +316,7 @@ void _hillside(Db db) {
     final sub = s.id();
     s.ins('subjects', {'id': sub, 'grade': g1, 'name': 'Literacy', 'position': 0});
     s.ins('allocations', {'id': s.id(), 'stream': st, 'subject': sub, 'teacher': teacher, 'weekly': 5, 'created': s.ms});
+    seedHillsideTransfer(s, kid, me);
     s.ins('notices', {'id': s.id(), 'title': 'Swimming starts next week', 'body': 'Pack a swimming costume and towel on Tuesdays.', 'audience': 2, 'pinned': 0, 'published': s.ms - 7200000, 'staff': teacher, 'created': s.ms, 'updated': s.ms});
   });
 }

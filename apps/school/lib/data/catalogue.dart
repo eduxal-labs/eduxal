@@ -34,17 +34,50 @@ class ResourceDef {
   ActionDef? actionId(int id) => actions.where((a) => a.id == id).firstOrNull;
 }
 
+/// An "only where" condition a permission line can carry: the relationship (relations id), the
+/// scope it is about (anchor) and words for people ("only in classes they teach").
+class Condition {
+  const Condition(this.relation, this.anchor, this.label);
+  final int relation;
+  final int anchor;
+  final String label;
+}
+
 class Catalogue {
-  Catalogue(this.version, this.resources, this.relations)
+  Catalogue(this.version, this.resources, this.relations, {this.conditions = const {}, this.guards = const [0, 4, 9]})
     : _byTable = {for (final r in resources) r.table: r},
       _byId = {for (final r in resources) r.id: r};
   final int version;
   final List<ResourceDef> resources;
 
-  /// relation guard id -> description ("Children they are a guardian of …")
+  /// relation id -> description ("Children they are a guardian of …"); names both the conditions
+  /// and the row guards.
   final Map<int, String> relations;
+
+  /// "Only where" conditions by relation id (1 guardian, 2 teaches, 3 class teacher, 5 department
+  /// head, 6 teacher here, 7 staff here).
+  final Map<int, Condition> conditions;
+
+  /// Row guards a line may carry (0 own row, 4 rows they authored, 9 colleagues).
+  final List<int> guards;
   final Map<String, ResourceDef> _byTable;
   final Map<int, ResourceDef> _byId;
+
+  /// Words for a row guard: "only their own record", "only things they created or recorded".
+  String guardWords(int guard) {
+    final d = relations[guard];
+    return d == null ? 'only some rows' : 'only ${d[0].toLowerCase()}${d.substring(1)}';
+  }
+
+  /// Words for a line's limits, or null when it applies wherever the role is held:
+  /// "only in classes and subjects they teach · only things they created or recorded".
+  String? limitWords(int? relation, int? guard) {
+    final parts = [
+      if (relation != null) conditions[relation]?.label ?? 'only where ${relations[relation]?.toLowerCase() ?? 'some places'}',
+      if (guard != null) guardWords(guard),
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   ResourceDef? table(String t) => _byTable[t];
   ResourceDef? id(int r) => _byId[r];
@@ -64,5 +97,10 @@ class Catalogue {
         ]),
     ],
     {for (final r in (j['relations'] as List? ?? const [])) (r as Map)['id'] as int: (r['description'] as String?) ?? (r['name'] as String)},
+    conditions: {
+      for (final c in (j['conditions'] as List? ?? const []))
+        (c as Map)['relation'] as int: Condition(c['relation'] as int, (c['anchor'] as num?)?.toInt() ?? 0, (c['label'] as String?) ?? ''),
+    },
+    guards: [for (final g in (j['guards'] as List? ?? const [0, 4, 9])) (g as num).toInt()],
   );
 }

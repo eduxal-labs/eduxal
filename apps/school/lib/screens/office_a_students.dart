@@ -22,7 +22,9 @@ import '../ui/photo.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'office_a_common.dart';
+import 'children_screens.dart' show After;
 import 'office_students.dart';
+import 'transfers.dart';
 
 const genders = {1: 'Girl', 0: 'Boy'};
 const studentStatus = {0: 'Active', 1: 'Transferred', 2: 'Graduated', 3: 'Left'};
@@ -188,8 +190,11 @@ class _AdmitPageState extends State<AdmitPage> {
 /// One student for staff: class now and before, guardians (with who is the main contact, pays and
 /// may collect), official numbers, balance. Move class, add a guardian, add a number.
 class StudentPage extends StatelessWidget {
-  const StudentPage({super.key, required this.student});
+  const StudentPage({super.key, required this.student, this.release = false});
   final String student;
+
+  /// Development: open "Transfer to another school" once the page is up.
+  final bool release;
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +212,7 @@ class StudentPage extends StatelessWidget {
         ids: db.select('SELECT scheme, value FROM identifiers WHERE student = ? ORDER BY scheme', [id]),
         pending: pendingLinks(db, student),
         waitPlaces: waitingIds(db, 'placements'),
+        transfer: transferFor(db, student),
       ),
       builder: (context, d) {
         final st = d.st;
@@ -225,6 +231,7 @@ class StudentPage extends StatelessWidget {
         final canEdit = a.can('students', 'edit', chain);
         final canStatus = a.can('students', 'status', chain);
         final status = (st['status'] as int?) ?? 0;
+        final canRelease = status == 0 && d.transfer?.open != true && a.can('transfers', 'release', chain);
         final profile = Container(
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(14),
@@ -243,7 +250,7 @@ class StudentPage extends StatelessWidget {
                   ],
                 ),
               ),
-              if (canPhoto || canEdit || canStatus)
+              if (canPhoto || canEdit || canStatus || canRelease)
                 PopupMenuButton<String>(
                   tooltip: 'Change',
                   icon: const Icon(Icons.more_vert),
@@ -251,6 +258,7 @@ class StudentPage extends StatelessWidget {
                     'photo' => changeStudentPhoto(context, student: student, name: name),
                     'nophoto' => removeStudentPhoto(context, student: student, name: name),
                     'edit' => _edit(context, st),
+                    'transfer' => openRelease(context, student: student, name: name),
                     _ => _status(context, name, status),
                   },
                   itemBuilder: (c) => [
@@ -258,6 +266,7 @@ class StudentPage extends StatelessWidget {
                     if (canPhoto && st['photo'] != null) const PopupMenuItem(value: 'nophoto', child: Text('Remove photo')),
                     if (canEdit) const PopupMenuItem(value: 'edit', child: Text('Edit details')),
                     if (canStatus) const PopupMenuItem(value: 'status', child: Text('Change status')),
+                    if (canRelease) const PopupMenuItem(value: 'transfer', child: Text('Transfer to another school')),
                   ],
                 ),
             ],
@@ -314,7 +323,7 @@ class StudentPage extends StatelessWidget {
               Item(icon: Icons.badge_outlined, tint: Tint.muted, title: 'No ${learnerScheme(s)} yet', meta: 'Official learner number, optional', action: 'Add', onAction: () => _addNumber(context, name)),
           ],
         );
-        return DrillPage(
+        final page = DrillPage(
           title: name,
           subtitle: '${st['number']} · $klass',
           action: canMove ? (current == null ? 'Place in a class' : 'Move class') : null,
@@ -327,11 +336,13 @@ class StudentPage extends StatelessWidget {
               TileData('Balance', s.cash(balance), note: balance > 0 ? 'Owed to the school' : 'Nothing owed', tint: balance > 0 ? Tint.red : Tint.teal),
               TileData('Guardians in the app', '$inApp of ${d.guardians.length}', tint: inApp == 0 ? Tint.amber : Tint.muted),
             ]),
+            ?transferGroup(context, d.transfer, chain),
             guardians,
             history,
             if (!wide) details,
           ],
         );
+        return release ? After(when: canRelease, run: (c) => openRelease(c, student: student, name: name), child: page) : page;
       },
     );
   }

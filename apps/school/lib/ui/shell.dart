@@ -27,6 +27,7 @@ import '../screens/routes.dart';
 import '../screens/today.dart';
 import '../screens/children.dart';
 import '../screens/classes.dart';
+import '../screens/classes_scan.dart' show ScanUploads;
 import '../screens/office.dart';
 import '../screens/school_tab.dart';
 
@@ -90,6 +91,8 @@ class _SchoolShellState extends State<SchoolShell> {
   @override
   void initState() {
     super.initState();
+    // scanned sheets kept on this device upload whenever this school is online
+    ScanUploads.watch(_sync);
     final s = widget.initialSection;
     if (s != null) {
       if (_areaKeys.contains(s)) {
@@ -106,6 +109,7 @@ class _SchoolShellState extends State<SchoolShell> {
     super.didUpdateWidget(old);
     if (old.schoolId != widget.schoolId) {
       _sync = session.school(widget.schoolId);
+      ScanUploads.watch(_sync);
       _section = 'today';
     }
   }

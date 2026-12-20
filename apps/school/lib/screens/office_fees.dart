@@ -1,7 +1,8 @@
 // Office > Fees: collected and outstanding, credit to apply, fee structures (published ones are
-// locked; copy to next term), waivers to approve, M-Pesa requests that did not go through, and
-// the latest payments (each can be reversed). The sheets and the structure page are in
-// office_b_fees.dart.
+// locked; copy to next term), waivers to approve, M-Pesa prompts that did not go through (send
+// again), payment details (M-Pesa channels, for holders of channels.manage) and the latest
+// payments (each can be reversed). The sheets and the structure page are in office_b_fees.dart;
+// prompts and payment details in mpesa.dart.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -14,6 +15,7 @@ import '../ui/scope.dart';
 import 'office.dart';
 import 'office_b_common.dart';
 import 'office_b_fees.dart';
+import 'mpesa.dart';
 
 class FeesData {
   FeesData(this.db);
@@ -30,11 +32,8 @@ class FeesData {
   late final credit = db.select('''SELECT p.*, st.name AS sname, p.amount - coalesce((SELECT sum(amount) FROM settlements WHERE payment = p.id), 0) AS free
       FROM payments p JOIN students st ON st.id = p.student WHERE p.status = 1
       AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.student = p.student AND i.status IN (0, 1)) ORDER BY p.paid DESC''');
-  late final failed = db.select(
-    '''SELECT r.*, st.name AS sname FROM requests r LEFT JOIN students st ON st.id = r.student
-      WHERE r.status IN (3, 4) AND r.updated > ? ORDER BY r.updated DESC''',
-    [DateTime.now().millisecondsSinceEpoch - 7 * 86400000],
-  );
+  late final failed = db.select(failedRequestsSql, [DateTime.now().millisecondsSinceEpoch - 7 * 86400000]);
+  late final channel = db.first('SELECT kind, number, name FROM channels WHERE provider = 0 AND status = 2 ORDER BY "primary" DESC LIMIT 1');
   late final structures = db.select('SELECT st.*, t.name AS tname FROM structures st LEFT JOIN terms t ON t.id = st.term ORDER BY t.starts DESC, st.status, st.name');
   late final waivers = db.select(pendingWaiversSql);
   late final recent = db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
@@ -48,13 +47,31 @@ class FeesArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<FeesData>(
-      tables: const {'invoices', 'payments', 'settlements', 'structures', 'fees', 'waivers', 'requests', 'students', 'terms'},
+      tables: const {'invoices', 'payments', 'settlements', 'structures', 'fees', 'waivers', 'requests', 'students', 'terms', 'channels'},
       query: (db, s) => FeesData(db),
       builder: (context, d) {
         final wide = isWide(context);
         final toApplySum = d.toApply.fold<int>(0, (a, p) => a + ((p['free'] as int?) ?? 0));
         final pct = d.billed == 0 ? 0 : (d.collected * 100 / d.billed).round();
         final canRecord = s.access.anywhere('payments', 'cash') || s.access.anywhere('payments', 'bank');
+        final canPush = s.access.anywhere('requests', 'push');
+        final ch = d.channel;
+        final details = s.access.anywhere('channels', 'manage')
+            ? Narrow(
+                child: Group(
+                  title: 'Payment details',
+                  children: [
+                    Item(
+                      icon: Icons.credit_card,
+                      tint: ch == null ? Tint.amber : Tint.teal,
+                      title: ch == null ? 'No M-Pesa paybill or till yet' : '${ch['kind'] == 1 ? 'Till' : 'Paybill'} ${ch['number']}',
+                      meta: ch == null ? 'Add one so guardians get prompts in the app' : '${ch['name']} · where guardians pay',
+                      onTap: () => openChannels(context),
+                    ),
+                  ],
+                ),
+              )
+            : null;
         final waivers = Narrow(
           child: Group(
             title: 'Needs a decision',
@@ -77,7 +94,7 @@ class FeesArea extends StatelessWidget {
           subtitle: d.term?.name,
           action: canRecord ? 'Record a payment' : null,
           onAction: () => openRecord(context),
-          rail: [waivers],
+          rail: [waivers, ?details],
           children: [
             const SizedBox(height: 10),
             Tiles([
@@ -114,15 +131,17 @@ class FeesArea extends StatelessWidget {
             ),
             if (d.failed.isNotEmpty)
               Group(
-                title: 'M-Pesa requests that did not go through',
-                trailing: TextButton(onPressed: () => resendRequests(context, d.failed.length), child: const Text('Send again')),
+                title: 'M-Pesa prompts that did not go through',
+                trailing: canPush && d.failed.length > 1 ? TextButton(onPressed: () => resendRequests(context, d.failed), child: const Text('Send all again')) : null,
                 children: [
                   for (final r in d.failed)
                     Item(
                       icon: Icons.sms_failed_outlined,
                       tint: Tint.red,
                       title: '${cash(s, r['amount'] as int?)} · ${r['sname'] ?? 'a student'}',
-                      meta: '${r['status'] == 4 ? 'No answer' : _result(r['result'] as String?)} · ${ago(r['updated'] as int?)}',
+                      meta: '${r['status'] == 4 ? 'No answer' : requestResult(r['result'] as String?)} · ${r['phone']} · ${ago(r['updated'] as int?)}',
+                      action: canPush ? 'Send again' : null,
+                      onAction: canPush ? () => resendRequests(context, [r]) : null,
                     ),
                 ],
               ),
@@ -185,12 +204,6 @@ class FeesArea extends StatelessWidget {
       },
     );
   }
-
-  static String _result(String? r) {
-    if (r == null || r.isEmpty) return 'Failed';
-    final t = r.replaceFirst(RegExp(r'^\d+\s*'), '');
-    return t.isEmpty ? 'Failed' : '${t[0].toUpperCase()}${t.substring(1)}';
-  }
 }
 
 AreaSummary feesSummary(SchoolCtx s) {
@@ -204,7 +217,8 @@ AreaSummary feesSummary(SchoolCtx s) {
   return AreaSummary(parts.join(' · '), count);
 }
 
-/// START screens for this area: fees (record a payment), structure, match (apply credit), waivers, payment.
+/// START screens for this area: fees (record a payment), structure, match (apply credit), waivers, payment,
+/// channels (payment details).
 void devFees(BuildContext c0, SchoolCtx s, String key) {
   final c = devCtx(c0);
   switch (key) {
@@ -221,5 +235,13 @@ void devFees(BuildContext c0, SchoolCtx s, String key) {
     case 'payment':
       final p = s.db.first('SELECT id FROM payments WHERE status = 0 ORDER BY paid DESC LIMIT 1');
       if (p != null) openPayment(c, hexOf(p['id']));
+    case 'channels':
+      openChannels(c);
+    case 'channel':
+      // the add form on top of the page (in the demo it stops at Save)
+      openChannels(c);
+      Future<void>.delayed(const Duration(milliseconds: 600), () {
+        if (c.mounted) openChannelForm(c);
+      });
   }
 }

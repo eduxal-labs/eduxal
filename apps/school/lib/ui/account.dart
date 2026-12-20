@@ -14,6 +14,7 @@ import '../data/catalogue.dart';
 import '../data/ids.dart';
 import '../session.dart';
 import '../sync/school.dart';
+import '../screens/office_a_common.dart' show actionKey, cap, resourceLabel, tableIcon;
 import 'kit.dart';
 import 'scope.dart';
 
@@ -273,7 +274,9 @@ class _SyncRow extends StatelessWidget {
   }
 }
 
-/// What you can do at this school: each resource you hold something on, with its action icons.
+/// What you can do at this school: each resource you hold something on, with its action icons (the
+/// same icons as the role editor); the tooltip says where ("whole school", "only in classes and
+/// subjects they teach"). Lines whose condition does not hold for you are left out.
 class _CanDo extends StatelessWidget {
   const _CanDo({required this.ctx});
   final SchoolCtx ctx;
@@ -286,6 +289,7 @@ class _CanDo extends StatelessWidget {
     }
     final byRes = <int, Map<int, Set<String>>>{}; // resource -> action -> places
     for (final g in a.grants) {
+      if (!a.applies(g)) continue;
       byRes.putIfAbsent(g.resource, () => {}).putIfAbsent(g.action, () => {}).add(_place(ctx, g, cat));
     }
     final rows = <Widget>[];
@@ -300,9 +304,9 @@ class _CanDo extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(resourceIcon(r.table), size: 19, color: kMuted),
+                  Icon(tableIcon(r.table), size: 19, color: kMuted),
                   const SizedBox(width: 8),
-                  Text(_label(r.table), style: Ex.text(size: 14.5, weight: FontWeight.w600)),
+                  Text(resourceLabel(r.table), style: Ex.text(size: 14.5, weight: FontWeight.w600)),
                 ],
               ),
               const SizedBox(height: 8),
@@ -312,13 +316,18 @@ class _CanDo extends StatelessWidget {
                 children: [
                   for (final act in e.value.entries)
                     ActionBadge(
-                      action: r.actionId(act.key)?.name ?? 'action ${act.key}',
+                      action: r.actionId(act.key) == null ? 'action ${act.key}' : actionKey(r.actionId(act.key)!),
                       resource: r.table,
-                      tooltip: '${r.actionId(act.key)?.label ?? 'Action'} · ${act.value.join(', ')}',
+                      tooltip: '${r.actionId(act.key)?.label ?? 'Action'} · ${_you(act.value.join(', '))}',
                       guarded: !act.value.contains('whole school'),
                     ),
                 ],
               ),
+              if ({for (final p in e.value.values) ...p}.difference({'whole school'}) case final where when where.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(cap(_you(where.join('; '))), style: Ex.text(size: 12.5, color: kMuted)),
+                ),
             ],
           ),
         ),
@@ -327,10 +336,13 @@ class _CanDo extends StatelessWidget {
     return Group(title: 'What you can do here', empty: 'Nothing beyond reading notices and the timetable.', children: rows);
   }
 
+  /// The catalogue's words are about a holder ("they teach"); here they are about you.
+  static String _you(String t) => t.replaceAll(RegExp(r'\bthey are\b'), 'you are').replaceAll(RegExp(r'\bthey\b'), 'you').replaceAll(RegExp(r'\btheir\b'), 'your');
+
   String _place(SchoolCtx s, Grant g, Catalogue cat) {
-    if (g.guard != null) return (cat.relations[g.guard] ?? 'some places').toLowerCase();
+    final limits = cat.limitWords(g.rule, g.guard);
     final o = g.object == null ? null : bytesOf(g.object!);
-    return switch (g.scope) {
+    final where = switch (g.scope) {
       Scope.school => 'whole school',
       Scope.stream => (s.db.value('SELECT name FROM streams WHERE id = ?', [o]) as String?) ?? 'a class',
       Scope.grade => (s.db.value('SELECT name FROM grades WHERE id = ?', [o]) as String?) ?? 'a grade',
@@ -338,7 +350,7 @@ class _CanDo extends StatelessWidget {
       Scope.department => (s.db.value('SELECT name FROM departments WHERE id = ?', [o]) as String?) ?? 'a department',
       _ => 'some places',
     };
+    if (limits == null) return where;
+    return g.scope == Scope.school ? limits : '$where, $limits';
   }
-
-  String _label(String table) => table.isEmpty ? table : table[0].toUpperCase() + table.substring(1);
 }

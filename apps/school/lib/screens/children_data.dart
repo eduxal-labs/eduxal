@@ -15,6 +15,7 @@ const day = 86400000;
 /// Tables the Children screens read, so they refresh when any of them change.
 const kidTables = {
   'students',
+  'transfers',
   'placements',
   'streams',
   'grades',

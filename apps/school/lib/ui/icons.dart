@@ -196,4 +196,13 @@ abstract final class Icons {
   static const IconData star = core.Icons.star;
   static const IconData star_rounded = core.Icons.star_rounded;
   static const IconData workspace_premium = core.Icons.workspace_premium;
+  // transfers, M-Pesa channels and scan uploads
+  static const IconData cloud_upload_outlined = LucideIcons.cloudUpload;
+  static const IconData hourglass_empty = LucideIcons.hourglass;
+  static const IconData qr_code = LucideIcons.qrCode;
+  static const IconData cancel_outlined = LucideIcons.circleX;
+  static const IconData login = LucideIcons.logIn;
+  static const IconData credit_card = LucideIcons.creditCard;
+  static const IconData storefront_outlined = LucideIcons.store;
+  static const IconData sync_problem_outlined = LucideIcons.cloudAlert;
 }

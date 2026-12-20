@@ -64,7 +64,7 @@ class ClassesScreen extends StatelessWidget {
                   icon: w.unsure > 0 ? Icons.rate_review_outlined : Icons.document_scanner_outlined,
                   tint: w.unsure > 0 ? Tint.amber : Tint.ink,
                   title: w.title,
-                  meta: [w.streamName, w.state, if ((sheets[w.id] ?? 0) > 0) '${plural(sheets[w.id]!, 'sheet')} on this device'].join(' · '),
+                  meta: [w.streamName, w.state, if ((sheets[w.id] ?? 0) > 0) '${plural(sheets[w.id]!, 'sheet')} to upload'].join(' · '),
                   action: w.unsure > 0 ? 'Review' : 'Scan',
                   primary: w.unsure > 0,
                   onTap: () => w.unsure > 0 ? openReview(context, w.id) : openScan(context, w.id),

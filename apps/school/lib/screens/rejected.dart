@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'mpesa.dart' show requestReasons;
+import 'transfers.dart' show transferReasons;
 
 Future<void> openRejected(BuildContext context, String change) async {
   final s = School.of(context);
@@ -18,7 +20,7 @@ Future<void> openRejected(BuildContext context, String change) async {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Line('What you did', '${r['what'] ?? 'A change'} · ${dateTime(r['created'] as int?)}'),
-        Line('Why the school refused it', (r['why'] as String?) ?? 'No reason was given.'),
+        Line('Why the school refused it', transferReasons[r['code']] ?? requestReasons[r['code']] ?? (r['why'] as String?) ?? 'No reason was given.'),
         Line('What happened on this device', (r['undone'] as int? ?? 0) > 0 ? 'It was undone here. Nothing else was affected.' : 'Nothing changed on this device.'),
         const SizedBox(height: 16),
         OutlinedButton(onPressed: () => Navigator.pop(c, 'discard'), child: const Text('Discard')),

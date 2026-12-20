@@ -475,14 +475,6 @@ class _WaiversSheetState extends State<_WaiversSheet> {
   }
 }
 
-/// M-Pesa requests cannot be sent again from here yet: says so and offers the paybill route.
-Future<void> resendRequests(BuildContext context, int count) => inform(
-  context,
-  title: 'Sending again is not available yet',
-  body:
-      '${plural(count, 'M-Pesa request')} did not go through. Sending a new prompt from here is not ready yet. For now, guardians can pay from any phone with the school paybill and the invoice number as the account.',
-);
-
 // ---------- structures ----------
 
 const _structureStates = ['Draft', 'Published', 'Closed'];

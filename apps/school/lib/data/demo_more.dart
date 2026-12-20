@@ -14,6 +14,7 @@ void seedMore(Seed s, Uint8List me) {
   seedOfficeA(s, me);
   seedOfficeB(s, me);
   seedTimetable(s, me);
+  seedTransfers(s, me);
   // the school's paybill (copied from System)
   s.ins('channels', {'id': newId(), 'provider': 0, 'kind': 0, 'number': '522533', 'name': 'Sunrise Academy', 'account': 'Invoice or admission number', 'primary': 1, 'status': 2});
 }
@@ -386,26 +387,28 @@ void seedOfficeA(Seed s, Uint8List me) {
   if (cat == null) return;
   Uint8List? role(String n) => db.value('SELECT id FROM roles WHERE name = ?', [n]) as Uint8List?;
   Uint8List? user(String n) => db.value('SELECT id FROM users WHERE name = ?', [n]) as Uint8List?;
-  void allow(String r, String table, List<String> actions, [int? guard]) {
+  // `only` is the line's "only where" condition (1 guardian, 2 teaches, 3 class teacher, …).
+  void allow(String r, String table, List<String> actions, [int? only]) {
     final rid = role(r);
     final res = cat.table(table);
     if (rid == null || res == null) return;
     for (final a in actions) {
       final act = res.action(a);
-      if (act != null) s.ins('permissions', {'role': rid, 'resource': res.id, 'action': act.id, 'guard': guard, 'created': s.ms});
+      if (act != null) s.ins('permissions', {'role': rid, 'resource': res.id, 'action': act.id, 'anchor': only == null ? null : cat.conditions[only]?.anchor, 'relation': only, 'created': s.ms});
     }
   }
 
-  // what each role allows (guards: 1 guardian, 2 teaches, 3 class, 4 author, 9 colleague)
+  // what each role allows. Class teacher and Register cover are given on a class, so their lines
+  // need no condition; Subject teacher and Guardian are held by everyone, so theirs carry one.
   for (final t in ['staff', 'memberships', 'students', 'guardians', 'placements', 'terms', 'streams', 'timetables', 'notices', 'roles', 'relations', 'structures', 'invoices', 'payments']) {
     final res = cat.table(t)!;
     allow('Manager', t, [for (final a in res.actions) if (a.kind != 'local') a.name]);
   }
   allow('Class teacher', 'students', ['list', 'view']);
-  allow('Class teacher', 'registers', ['view', 'take', 'reopen'], 3);
-  allow('Class teacher', 'attendance', ['view', 'mark', 'excuse', 'reason'], 3);
-  allow('Class teacher', 'reports', ['view', 'comment'], 3);
-  allow('Class teacher', 'guardians', ['list', 'contact'], 3);
+  allow('Class teacher', 'registers', ['view', 'take', 'reopen']);
+  allow('Class teacher', 'attendance', ['view', 'mark', 'excuse', 'reason']);
+  allow('Class teacher', 'reports', ['view', 'comment']);
+  allow('Class teacher', 'guardians', ['list', 'contact']);
   allow('Subject teacher', 'assessments', ['list', 'view', 'create', 'edit', 'questions'], 2);
   allow('Subject teacher', 'homeworks', ['list', 'view', 'set', 'edit'], 2);
   allow('Subject teacher', 'results', ['view', 'scan', 'score', 'review'], 2);
@@ -426,8 +429,8 @@ void seedOfficeA(Seed s, Uint8List me) {
   allow('Nurse', 'conditions', ['critical', 'view', 'add', 'edit']);
   allow('Nurse', 'students', ['list', 'view']);
   allow('Nurse', 'guardians', ['contact']);
-  allow('Register cover', 'registers', ['view', 'take'], 3);
-  allow('Register cover', 'attendance', ['view', 'mark'], 3);
+  allow('Register cover', 'registers', ['view', 'take']);
+  allow('Register cover', 'attendance', ['view', 'mark']);
 
   // a custom role, a department that holds a role, temporary roles
   final exams = s.id('66');
@@ -829,4 +832,94 @@ void seedTimetable(Seed s, Uint8List me) {
       s.ins('allocations', {'id': s.id(), 'stream': r['id'], 'subject': sub, 'teacher': who, 'weekly': weekly, 'doubles': doubles, 'created': ms});
     }
   }
+}
+
+/// Transfers in every state the screens show, and M-Pesa prompts that were paid or not answered.
+/// Amina (the user's own child): released, waiting for her guardian to approve. Someone who owes:
+/// held for fees. Someone ready with a code. A student who arrived from Hillside. One cancelled.
+void seedTransfers(Seed s, Uint8List me) {
+  final db = s.db;
+  const day = 86400000;
+  final ms = s.ms;
+  Uint8List? one(String sql) => db.value(sql) as Uint8List?;
+  final amina = one("SELECT id FROM students WHERE name = 'Amina Achieng'");
+  final owing = one(
+    "SELECT i.student FROM invoices i JOIN students st ON st.id = i.student WHERE st.name != 'Amina Achieng' AND i.status IN (0, 1) "
+    'AND i.total - i.waived - coalesce((SELECT sum(amount) FROM settlements WHERE invoice = i.id), 0) > 0 ORDER BY st.name LIMIT 1',
+  );
+  final others = [
+    for (final r in db.select("SELECT st.id FROM students st JOIN placements p ON p.student = st.id AND p.\"left\" IS NULL WHERE st.name NOT LIKE '% Achieng' ORDER BY st.number DESC LIMIT 6"))
+      r['id'] as Uint8List,
+  ]..removeWhere((x) => owing != null && hexOf(x) == hexOf(owing));
+  void t(Uint8List? student, {int way = 0, required int status, String? code, String? school, bool health = true, bool incidents = false, required int ago}) {
+    if (student == null) return;
+    s.ins('transfers', {
+      'id': newId(),
+      'student': student,
+      'way': way,
+      'school': school,
+      'code': code,
+      'health': health ? 1 : 0,
+      'incidents': incidents ? 1 : 0,
+      'status': status,
+      'user': me,
+      'expires': ms - ago + 30 * day,
+      'created': ms - ago,
+      'updated': ms - ago ~/ 2,
+    });
+  }
+
+  t(amina, status: 0, ago: day);
+  t(owing, status: 1, ago: 2 * day);
+  if (others.isNotEmpty) t(others[0], status: 3, code: 'K7QM-3XRP', incidents: true, ago: 3 * day);
+  if (others.length > 1) {
+    t(others[1], way: 1, status: 4, school: 'Hillside Junior School', ago: 4 * day);
+    db.execute('UPDATE students SET created = ? WHERE id = ?', [ms - 2 * day, others[1]]);
+  }
+  if (others.length > 2) t(others[2], status: 5, ago: 6 * day);
+
+  // M-Pesa: a prompt nobody answered (send again from Fees) and an old cancelled one
+  if (others.length > 3) {
+    s.ins('requests', {
+      'id': newId(),
+      'checkout': 'ws_CO_2004',
+      'student': others[3],
+      'phone': '+254722000418',
+      'amount': 1200000,
+      'status': 4,
+      'user': me,
+      'created': ms - 3 * 3600000,
+      'updated': ms - 3 * 3600000 + 180000,
+    });
+  }
+  if (amina != null) {
+    s.ins('requests', {
+      'id': newId(),
+      'checkout': 'ws_CO_1877',
+      'student': amina,
+      'phone': '+254711000345',
+      'amount': 300000,
+      'status': 2,
+      'user': me,
+      'created': ms - 30 * day,
+      'updated': ms - 30 * day,
+    });
+  }
+}
+
+/// Hillside (the user is only a parent there): Zawadi's transfer is ready, with the code to give.
+void seedHillsideTransfer(Seed s, Uint8List kid, Uint8List me) {
+  s.ins('transfers', {
+    'id': newId(),
+    'student': kid,
+    'way': 0,
+    'code': 'HJ4P-82QD',
+    'health': 1,
+    'incidents': 0,
+    'status': 3,
+    'user': me,
+    'expires': s.ms + 25 * 86400000,
+    'created': s.ms - 5 * 86400000,
+    'updated': s.ms - 3600000,
+  });
 }

@@ -52,6 +52,15 @@ class SchoolApi {
   Future<void> deleteStudentPhoto(String school, String student) => c.request<Object?>('DELETE', '/schools/$school/files/students/$student/photo');
   Future<void> putScan(String school, String scan, Uint8List bytes, String mime) => c.request<Object?>('PUT', '/schools/$school/files/scans/$scan', raw: bytes, rawType: mime);
 
+  /// A transfer's package (the student's records as the new school receives them), from either school.
+  Future<Json> transferPackage(String school, String transfer) => c.get('/schools/$school/files/transfers/$transfer/package');
+
+  // M-Pesa channels (paybill or till), managed over HTTP; credentials go in and never come back
+  Future<List<Json>> channels(String school) => c.items('/schools/$school/channels');
+  Future<Json> addChannel(String school, Json body) => c.post('/schools/$school/channels', body);
+  Future<Json> updateChannel(String school, String channel, Json body) => c.patch('/schools/$school/channels/$channel', body);
+  Future<Json> removeChannel(String school, String channel) => c.delete('/schools/$school/channels/$channel');
+
   /// Who has this phone number, before adding them (limited: see Lookup).
   Future<Json> lookup(String school, String phone) => c.post('/schools/$school/lookup', {'phone': phone});
 }

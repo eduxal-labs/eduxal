@@ -40,6 +40,8 @@ void openItem(BuildContext context, TodayItem item) {
       if (t != null) school.openNotice(context, t);
     case Go.rejected:
       if (t != null) openRejected(context, t);
+    case Go.transfers:
+      s.openSection('students');
     case Go.payments:
       s.openSection('fees');
     case Go.waivers:

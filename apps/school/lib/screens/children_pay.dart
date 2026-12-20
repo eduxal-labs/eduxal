@@ -1,28 +1,31 @@
 // Paying fees and approving a transfer (guardian view).
 //
-// Pay sheet: full or half of the balance, the guardian's M-Pesa number, and the paybill with the
-// invoice number as the account, which works from any phone. An M-Pesa request needs internet and
-// the school must accept it; offline, without the right to send one, or when the school answers
-// that requests are not available, the sheet says so and points to the paybill.
+// Pay sheet: full or half of the balance (or another whole amount), the guardian's M-Pesa number,
+// and the paybill with the invoice number as the account, which works from any phone. A prompt
+// (requests.push) needs internet; the sheet then follows the requests row live (waiting for the PIN,
+// paid with the receipt, cancelled, failed with why, no answer) and can cancel it while it is open.
+// The school's refusals (no channel, not a whole amount, a prompt already open, invoice closed)
+// show in plain words with Try again.
 //
-// Transfer: the guardian chooses whether health and discipline records go along (academic records
-// always go). Transfers between schools are not open yet, so the screen shows the choice and says
-// so instead of sending anything.
+// Transfer: once the school has released the child, a guardian approves and chooses whether health
+// and discipline records go along (school records always go); while fees hold it, the page says so.
+// When the school has prepared the records the code for the new school shows here.
 
-import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
-import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
 import '../data/ids.dart';
-import '../proto/actions.pb.dart';
+import '../env.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'children_data.dart';
 import 'children_kit.dart';
+import 'mpesa.dart';
+import 'transfers.dart';
 
 /// Pay sheet for an invoice (or the first unpaid one of the user's children).
 void openPay(BuildContext context, {String? invoice}) {
@@ -48,7 +51,7 @@ void openPay(BuildContext context, {String? invoice}) {
   );
 }
 
-enum _State { ready, sending, sent, failed }
+enum _Amount { full, half, other }
 
 class _PaySheet extends StatefulWidget {
   const _PaySheet({required this.kid, required this.invoice, required this.phone, required this.school});
@@ -61,95 +64,157 @@ class _PaySheet extends StatefulWidget {
 }
 
 class _PaySheetState extends State<_PaySheet> {
-  bool _half = false;
+  var _choice = _Amount.full;
   late final _phone = TextEditingController(text: widget.phone);
-  var _state = _State.ready;
-  Object? _change;
-  StreamSubscription<Set<String>>? _sub;
+  final _other = TextEditingController();
+  String? _error;
+
+  /// The prompt this sheet follows (sent here, or one still open on this invoice), and its change.
+  Uint8List? _request;
+  String? _change;
 
   SchoolCtx get s => widget.school;
-  int get _amount => _half ? (widget.invoice.balance / 2).ceil() : widget.invoice.balance;
+  int get _full => wholeUp(widget.invoice.balance);
+  int get _half => wholeUp((widget.invoice.balance / 2).ceil());
+  int? get _amount => switch (_choice) {
+    _Amount.full => _full,
+    _Amount.half => _half,
+    _Amount.other => (() {
+      final v = num.tryParse(_other.text.replaceAll(RegExp(r'[,\s]'), ''));
+      return v == null || v <= 0 || v != v.truncate() ? null : v.toInt() * 100;
+    })(),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    // a prompt still open for this invoice (the sheet was closed while waiting): follow it again
+    final open = s.db.first(
+      'SELECT id FROM requests WHERE invoice = ? AND status = 0 AND created > ? ORDER BY created DESC LIMIT 1',
+      [bytesOf(widget.invoice.id), DateTime.now().millisecondsSinceEpoch - 5 * 60000],
+    );
+    if (open != null) _request = open['id'] as Uint8List;
+  }
 
   @override
   void dispose() {
-    _sub?.cancel();
     _phone.dispose();
+    _other.dispose();
     super.dispose();
   }
 
   void _send() {
-    final phone = _phone.text.replaceAll(RegExp(r'[\s-]'), '');
-    if (phone.length < 9) {
-      toast('Enter the M-Pesa number that should get the request.');
-      return;
-    }
+    final phone = _phone.text.replaceAll(RegExp(r'[\s()-]'), '');
+    if (!RegExp(r'^\+?\d{9,13}$').hasMatch(phone)) return setState(() => _error = 'Enter the M-Pesa number that should get the prompt.');
+    final amount = _amount;
+    if (amount == null) return setState(() => _error = 'Type a whole amount, without cents.');
+    if (amount > 25000000) return setState(() => _error = 'M-Pesa takes at most ${s.amount(25000000)} in one payment.');
     final k = widget.kid;
-    final inv = widget.invoice;
-    final id = newId();
-    final at = DateTime.now().millisecondsSinceEpoch;
-    s.sync.act(
-      'requests',
-      'push',
-      RequestsPush(id: id, student: k.bytes, invoice: bytesOf(inv.id), phone: phone, amount: Int64(_amount)),
-      what: 'Asked M-Pesa for ${s.amount(_amount)} for ${k.first}\'s fees',
-      local: (l) => l.put('requests', {
-        'id': id,
-        'checkout': '',
-        'student': k.bytes,
-        'invoice': bytesOf(inv.id),
-        'phone': phone,
-        'amount': _amount,
-        'status': 0,
-        'user': s.meBytes,
-        'created': at,
-        'updated': at,
-      }),
-    );
-    _change = s.db.value('SELECT id FROM changes ORDER BY created DESC LIMIT 1');
-    setState(() => _state = _State.sending);
-    _sub = s.db.changes.listen((t) {
-      if (t.contains('changes')) _check();
+    final id = pushRequest(s, student: k.bytes, invoice: widget.invoice.id, phone: phone, amount: amount, what: 'Asked M-Pesa for ${s.amount(amount)} for ${k.first}\'s fees');
+    setState(() {
+      _error = null;
+      _request = id;
+      _change = lastChange(s.db);
     });
-    _check();
   }
 
-  void _check() {
-    if (_change == null || !mounted) return;
-    final c = s.db.first('SELECT status, "values" FROM changes WHERE id = ?', [_change]);
-    final status = c?['status'] as int?;
-    if (status == 2) {
-      setState(() => _state = _State.sent);
-    } else if (status == 3) {
-      // the school cannot send M-Pesa requests yet: the paybill is the way, so the refusal need not
-      // wait on Today as well
-      s.sync.discard(hexOf(_change));
-      _sub?.cancel();
-      setState(() => _state = _State.failed);
-    }
+  void _again() {
+    final c = _change;
+    // the refusal was shown here, so it need not wait on Today as well
+    if (c != null && s.db.value('SELECT status FROM changes WHERE id = ?', [bytesOf(c)]) == 3) s.sync.discard(c);
+    setState(() {
+      _request = null;
+      _change = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final inv = widget.invoice;
+    final pay = Line(_request == null ? 'Or pay from any phone' : 'Pay from any phone', payHow(s.db, inv.number));
+    if (_request != null) {
+      return SchoolWatch<(Map<String, Object?>?, Map<String, Object?>?, Map<String, Object?>?)>(
+        tables: const {'requests', 'changes', 'payments'},
+        query: (db, _) {
+          final r = db.first('SELECT * FROM requests WHERE id = ?', [_request]);
+          final p = r?['payment'] == null ? null : db.first('SELECT reference, amount FROM payments WHERE id = ?', [r!['payment']]);
+          final c = _change == null ? null : db.first('SELECT status, code, error FROM changes WHERE id = ?', [bytesOf(_change!)]);
+          return (r, p, c);
+        },
+        builder: (context, v) => _following(context, v.$1, v.$2, v.$3, pay),
+      );
+    }
+    return _form(context, pay);
+  }
+
+  /// Where the prompt is, from its requests row (and the change, until the school answers).
+  Widget _following(BuildContext context, Map<String, Object?>? r, Map<String, Object?>? p, Map<String, Object?>? c, Widget pay) {
     final k = widget.kid;
-    final online = s.sync.online;
-    final canPush = s.access.can('requests', 'push', [(scope: 4, object: k.id)]);
-    final half = (inv.balance / 2).ceil();
-    final (note, tint) = switch (_state) {
-      _State.sent => ('Request sent. Enter your M-Pesa PIN on your phone. The receipt shows here by itself.', Tint.teal),
-      _State.sending => ('Sending the request to M-Pesa…', Tint.muted),
-      _State.failed => (
-        'M-Pesa requests are not available at this school yet. Pay with the paybill above; it shows here once the school receives it.',
-        Tint.amber,
-      ),
-      _State.ready when !canPush => ('Pay with the paybill above from any M-Pesa phone. The payment shows here once the school receives it.', Tint.muted),
-      _State.ready when !online => (
-        'You are offline, and M-Pesa needs internet. You can still pay with the paybill above; it will show here once this phone syncs.',
-        Tint.amber,
-      ),
-      _ => ('', Tint.muted),
+    final refused = c?['status'] == 3;
+    final status = refused ? -1 : (r?['status'] as int?) ?? -1;
+    final amount = s.amount((r?['amount'] as int?) ?? 0);
+    final phone = (r?['phone'] as String?) ?? _phone.text;
+    final confirmed = c == null || c['status'] == 2;
+    final (String text, Tint tint, IconData icon) = switch (status) {
+      -1 when refused => (requestReasons[c!['code']] ?? (c['error'] as String?) ?? 'The school did not send the prompt.', Tint.amber, Icons.info_outline),
+      -1 => ('This prompt is no longer on this device.', Tint.muted, Icons.info_outline),
+      0 when !confirmed && !s.sync.online && !demoMode => ('Waiting for a connection to send the prompt…', Tint.muted, Icons.schedule),
+      0 when !confirmed => ('Sending the prompt to $phone…', Tint.muted, Icons.schedule),
+      0 => ('Prompt sent to $phone. Enter your M-Pesa PIN there to pay $amount. This updates by itself.', Tint.teal, Icons.smartphone_outlined),
+      1 => ('Paid $amount. Thank you!${p?['reference'] == null ? '' : ' M-Pesa receipt ${p!['reference']}.'} It is on ${k.first}\'s fees now.', Tint.teal, Icons.check_circle_outline),
+      2 => ('The prompt was cancelled. Nothing was paid.', Tint.muted, Icons.info_outline),
+      3 => ('${requestResult(r?['result'] as String?)} Nothing was paid.', Tint.amber, Icons.info_outline),
+      _ => ('Nobody answered the prompt within three minutes. Nothing was paid.', Tint.amber, Icons.info_outline),
     };
-    final send = _state == _State.ready && online && canPush;
+    final open = status == 0;
+    final canCancel = open && confirmed && s.access.can('requests', 'cancel', [(scope: 4, object: k.id)]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Line('Invoice', 'Invoice ${widget.invoice.number} · ${widget.invoice.name}'),
+        Line('M-Pesa prompt', '$amount to $phone'),
+        const SizedBox(height: 8),
+        Note(text, tint: tint, icon: icon),
+        if (open) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(minHeight: 3)),
+        if (status != 1) pay,
+        const SizedBox(height: 16),
+        if (open) ...[
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: canCancel
+                ? () {
+                    cancelRequest(s, _request!);
+                    done('Prompt cancelled.', offline: !s.sync.online);
+                  }
+                : null,
+            child: const Text('Cancel the prompt'),
+          ),
+          const SizedBox(height: 8),
+        ],
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          onPressed: open || status == 1 || status == -1 && !refused ? () => Navigator.of(context).maybePop() : _again,
+          child: Text(open ? 'Close · keeps going' : (status == 1 || status == -1 && !refused ? 'Done' : 'Try again')),
+        ),
+      ],
+    );
+  }
+
+  Widget _form(BuildContext context, Widget pay) {
+    final inv = widget.invoice;
+    final k = widget.kid;
+    final online = canPrompt(s);
+    final canPush = s.access.can('requests', 'push', [(scope: 4, object: k.id)]);
+    final channel = s.db.count('SELECT count(*) FROM channels WHERE provider = 0 AND status = 2') > 0;
+    final String? note = !canPush
+        ? 'Pay with the paybill above from any M-Pesa phone. The payment shows here once the school receives it.'
+        : !channel
+        ? 'This school has no M-Pesa paybill or till set up for prompts yet. Pay the way the school tells you; it shows here once received.'
+        : !online
+        ? 'You are offline, and M-Pesa prompts need internet. You can still pay from any phone as shown; it shows here once this phone syncs.'
+        : null;
+    final send = canPush && online && channel;
+    final rounded = inv.balance % 100 != 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -158,25 +223,39 @@ class _PaySheetState extends State<_PaySheet> {
           const SizedBox(height: 10),
           const GroupTitle('Amount'),
           const SizedBox(height: 8),
-          Choice(title: s.amount(inv.balance), meta: 'Full balance', on: !_half, onTap: () => setState(() => _half = false)),
+          Choice(title: s.amount(_full), meta: rounded ? 'Full balance, rounded up to a whole amount' : 'Full balance', on: _choice == _Amount.full, onTap: () => setState(() => _choice = _Amount.full)),
           if (inv.balance >= 200)
-            Choice(title: s.amount(half), meta: 'Half now, the rest stays due ${dayMonth(inv.due)}', on: _half, onTap: () => setState(() => _half = true)),
+            Choice(title: s.amount(_half), meta: 'Half now, the rest stays due ${dayMonth(inv.due)}', on: _choice == _Amount.half, onTap: () => setState(() => _choice = _Amount.half)),
+          Choice(title: 'Another amount', meta: 'Whole amounts only', on: _choice == _Amount.other, onTap: () => setState(() => _choice = _Amount.other)),
+          if (_choice == _Amount.other)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: TextField(
+                controller: _other,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: 'Amount', prefixText: '${s.currency} ', helperText: 'More than the balance stays as credit'),
+                onChanged: (_) => setState(() => _error = null),
+              ),
+            ),
           const SizedBox(height: 6),
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'M-Pesa number', helperText: 'The request goes to this phone'),
+            decoration: const InputDecoration(labelText: 'M-Pesa number', helperText: 'The prompt goes to this phone'),
+            onChanged: (_) => _error == null ? null : setState(() => _error = null),
           ),
           const SizedBox(height: 6),
         ] else
           Line('Balance', '${s.amount(inv.balance)} · due ${dayMonth(inv.due)}'),
-        Line(send ? 'Or pay from any phone' : 'Pay from any phone', payHow(School.of(context).db, inv.number)),
-        if (note.isNotEmpty) ...[const SizedBox(height: 8), Note(note, tint: tint, icon: tint == Tint.teal ? Icons.check_circle_outline : Icons.info_outline)],
+        pay,
+        if (_error != null) ...[const SizedBox(height: 8), Note(_error!, tint: Tint.red, icon: Icons.error_outline)],
+        if (note != null) ...[const SizedBox(height: 8), Note(note, tint: online || !canPush ? Tint.muted : Tint.amber)],
         const SizedBox(height: 16),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: send ? _send : () => Navigator.of(context).maybePop(),
-          child: Text(send ? 'Send ${s.amount(_amount)} request' : 'Done'),
+          child: Text(send ? (_amount == null ? 'Send M-Pesa prompt' : 'Send ${s.amount(_amount!)} prompt') : 'Done'),
         ),
       ],
     );
@@ -195,58 +274,96 @@ class TransferPage extends StatefulWidget {
 }
 
 class _TransferPageState extends State<TransferPage> {
-  bool _health = true;
-  bool _discipline = false;
+  bool? _health;
+  bool? _discipline;
+
+  Future<void> _approve(SchoolCtx s, Kid k, Transfer t) async {
+    final health = _health ?? t.health;
+    final discipline = _discipline ?? t.incidents;
+    final ok = await confirm(
+      context,
+      title: 'Approve ${k.first}\'s transfer?',
+      body: '${s.name} prepares ${k.first}\'s records and a code for the new school. Going with ${k.first}: ${goingWith(health, discipline)}.',
+      yes: 'Approve',
+    );
+    if (!ok || !mounted) return;
+    approveTransfer(s, t, health: health, incidents: discipline);
+    done('Approved. The code for the new school shows here in a moment.', offline: !s.sync.online);
+  }
 
   @override
-  Widget build(BuildContext context) => SchoolWatch<Kid?>(
-    tables: const {'students', 'placements'},
-    query: (db, s) => kidOf(db, widget.student),
-    builder: (context, k) {
+  Widget build(BuildContext context) => SchoolWatch<(Kid?, Transfer?, int)>(
+    tables: const {'students', 'placements', 'transfers', 'changes', 'invoices', 'settlements'},
+    query: (db, s) => (kidOf(db, widget.student), transferFor(db, widget.student), owedBy(db, widget.student)),
+    builder: (context, v) {
+      final (k, t0, owed) = v;
       final s = School.of(context);
       if (k == null) {
         return const DrillPage(
-          title: 'Transfer request',
+          title: 'Transfer',
           children: [
             SizedBox(height: 14),
             Note('This child is no longer linked to you here.', tint: Tint.muted),
           ],
         );
       }
-      Widget check(String title, String meta, bool value, ValueChanged<bool>? onChanged) => Item(
-        icon: Icons.folder_outlined,
-        title: title,
-        meta: meta,
-        leading: Checkbox(value: value, onChanged: onChanged == null ? null : (v) => onChanged(v ?? false)),
-      );
-      return DrillPage(
-        title: 'Transfer request',
-        subtitle: '${k.name} · leaving ${s.name}',
-        action: 'Approve transfer',
-        rail: railOf(context, [
-          const Note('Nothing is lost. You keep a full copy for good, whatever you choose here.', tint: Tint.teal),
-          const SizedBox(height: 12),
-          Note(
-            'Transfers between schools are not open yet. When ${s.name} releases ${k.first}, you approve here and the new school claims ${k.first} with a code. Approving opens then.',
-            tint: Tint.amber,
-          ),
-        ]),
+      // a transfer that ended long ago is history: show the page as if none is open
+      final t = t0 != null && (t0.open || DateTime.now().millisecondsSinceEpoch - t0.updated < 30 * 86400000) ? t0 : null;
+      final canApprove = t != null && t.status == 0 && s.access.can('transfers', 'approve', [(scope: 4, object: k.id)]);
+      final canSave = t != null && t.status >= 3 && t.status != 5 && s.access.can('transfers', 'download', [(scope: 4, object: k.id)]);
+      final health = _health ?? t?.health ?? true;
+      final discipline = _discipline ?? t?.incidents ?? false;
+      final steps = Group(
+        title: 'How a transfer works',
         children: [
-          Group(
-            title: 'What is happening',
-            children: [
-              Item(icon: Icons.school_outlined, title: '${s.name} releases ${k.first}', meta: 'Fees are checked first · the head releases'),
-              Item(icon: Icons.school_outlined, title: 'The new school receives ${k.first}', meta: 'They claim with a code once you approve'),
-            ],
-          ),
-          Group(
-            title: 'Choose what goes with ${k.first}',
-            children: [
-              check('Report cards, results and attendance', 'Always included', true, null),
-              check('Health records', 'Conditions and sick-bay visits', _health, (v) => setState(() => _health = v)),
-              check('Discipline records', 'Incidents and decisions', _discipline, (v) => setState(() => _discipline = v)),
-            ],
-          ),
+          Item(icon: Icons.school_outlined, tint: (t?.status ?? -1) >= 0 ? Tint.teal : Tint.ink, title: '${s.name} releases ${k.first}', meta: 'Fees are checked first'),
+          Item(icon: Icons.check_circle_outline, tint: (t?.status ?? -1) >= 2 && t?.status != 5 ? Tint.teal : Tint.ink, title: 'You approve', meta: 'And choose which records go'),
+          Item(icon: Icons.qr_code, tint: (t?.status ?? -1) >= 3 && t?.status != 5 ? Tint.teal : Tint.ink, title: 'You get a code', meta: 'The new school types it to receive ${k.first}'),
+        ],
+      );
+      final Widget? note = switch (t?.status) {
+        null => Note('No transfer is open for ${k.first}. If ${k.first} is moving, ask ${s.name} to release them. You approve here, then the new school receives ${k.first} with a code.', tint: Tint.muted),
+        0 when !canApprove => Note('${s.name} has released ${k.first}. Another guardian approves this transfer.', tint: Tint.muted),
+        0 => Note('${s.name} has released ${k.first}. Check what goes with them and approve.', tint: Tint.amber),
+        1 => Note(
+          'The transfer is waiting on fees${owed > 0 ? ': ${s.amount(owed)} is owed' : ''}. Once the fees are paid, or the school lifts the hold, you can approve it here.',
+          tint: Tint.amber,
+          icon: Icons.warning_amber_rounded,
+        ),
+        2 => const Note('Approved. The school is preparing the records; the code shows here in a moment.', tint: Tint.muted, icon: Icons.hourglass_empty),
+        3 => null,
+        4 => Note('Done. ${k.first} moved to ${t!.school ?? 'the new school'}.', tint: Tint.teal, icon: Icons.check_circle_outline),
+        5 => Note('This transfer was cancelled. ${k.first} stays at ${s.name}.', tint: Tint.muted),
+        _ => Note('The code expired before the new school used it. Ask ${s.name} to start the transfer again.', tint: Tint.muted),
+      };
+      return DrillPage(
+        title: 'Transfer',
+        subtitle: t == null ? k.name : '${k.name} · ${transferState(t)}',
+        action: canApprove ? 'Approve transfer' : (t?.status == 1 && owed > 0 ? 'Pay fees' : null),
+        onAction: canApprove ? () => _approve(s, k, t) : () => openPay(context),
+        rail: railOf(context, [const Note('Nothing is lost. You keep a full copy for good, whatever you choose here.', tint: Tint.teal)]),
+        children: [
+          if (note != null) ...[const SizedBox(height: 14), note],
+          if (t != null && t.status == 3 && t.code != null) TransferCode(code: t.code!, expires: t.expires, first: k.first),
+          if (t != null && t.status <= 1)
+            RecordsChoice(
+              first: k.first,
+              health: health,
+              incidents: discipline,
+              onHealth: canApprove ? (v) => setState(() => _health = v) : null,
+              onIncidents: canApprove ? (v) => setState(() => _discipline = v) : null,
+            )
+          else if (t != null && t.status != 5)
+            Group(
+              title: 'Going with ${k.first}',
+              children: [Item(icon: Icons.folder_outlined, title: goingWith(t.health, t.incidents).replaceFirst('s', 'S'), meta: 'As you chose when approving', waiting: t.waiting)],
+            ),
+          if (canSave)
+            Group(
+              title: 'Your copy',
+              children: [Item(icon: Icons.download_outlined, title: 'Save ${k.first}\'s records', meta: 'The same package the new school receives', onTap: () => savePackage(context, t))],
+            ),
+          if (t == null || t.open) steps,
         ],
       );
     },

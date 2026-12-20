@@ -1,6 +1,7 @@
-// Office > Roles and access: every role with who holds it, how it is held (given by hand, or
-// automatically from who teaches what, guardians, department heads) and whether it is on. Every
-// role can be edited, copied, turned off or deleted; none is locked. Roles ending soon sit in the
+// Office > Roles and access: every role with who holds it (people, departments, or everyone in the
+// school; a role held by everyone reaches people through its "only where" conditions: guardians,
+// who teaches what, class teachers, department heads) and whether it is on. Every role can be
+// edited, copied, turned off or deleted; none is locked. Roles ending soon sit in the
 // rail. "Give a role" is the main action; "New role" makes an empty one. One role's page is in
 // office_a_role.dart, giving a role in office_a_grant.dart.
 
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart';
+import '../data/catalogue.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
@@ -20,23 +22,29 @@ import 'office_a_role.dart';
 
 const roleTables = {'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'users', 'departments', 'changes'};
 
-/// How a role is held, in words.
-String roleKind(int source, String? parent) => switch (source) {
-  Source.allocations => 'Automatic · from who teaches what',
-  Source.guardians => 'Automatic · from guardians',
-  Source.heads => 'Automatic · department heads',
-  _ => parent == null ? 'Given by hand' : 'Copy of $parent',
+/// Everyone in the school holds `id` (relations.kind 2).
+bool heldByEveryone(Db db, String id) => db.count('SELECT count(*) FROM relations WHERE role = ? AND kind = 2', [bytesOf(id)]) > 0;
+
+/// The "only where" conditions on a role's lines.
+Set<int> roleConditions(Db db, String id) => {
+  for (final r in db.select('SELECT DISTINCT relation FROM permissions WHERE role = ? AND relation IS NOT NULL', [bytesOf(id)])) r['relation'] as int,
 };
 
-/// How many hold a role now.
-int roleHolders(Db db, String id, int source) {
+/// How a role is held, in words: for a role held by everyone, its condition.
+String roleKind(Db db, String id, String? parent) {
+  if (heldByEveryone(db, id)) {
+    final c = roleConditions(db, id);
+    final label = c.length == 1 ? Catalogue.current?.conditions[c.first]?.label : null;
+    return label != null ? cap(label) : c.isEmpty ? 'Everyone, no conditions' : 'Everyone, with conditions';
+  }
+  return parent == null ? 'Given by hand' : 'Copy of $parent';
+}
+
+/// How many hold a role now; -1 = everyone in the school.
+int roleHolders(Db db, String id) {
+  if (heldByEveryone(db, id)) return -1;
   final now = DateTime.now().millisecondsSinceEpoch;
-  return switch (source) {
-    Source.allocations => db.count('SELECT count(DISTINCT teacher) FROM allocations'),
-    Source.guardians => db.count('SELECT count(DISTINCT user) FROM guardians'),
-    Source.heads => db.count('SELECT count(*) FROM assignments WHERE head = 1'),
-    _ => db.count('SELECT count(*) FROM relations WHERE role = ? AND (expires IS NULL OR expires > ?)', [bytesOf(id), now]),
-  };
+  return db.count('SELECT count(*) FROM relations WHERE role = ? AND (expires IS NULL OR expires > ?)', [bytesOf(id), now]);
 }
 
 class RoleRow {
@@ -54,12 +62,12 @@ List<RoleRow> roleRows(Db db) {
   final wait = waitingIds(db, 'roles');
   final names = {for (final r in db.select('SELECT id, name FROM roles')) hexOf(r['id']): r['name'] as String};
   return [
-    for (final r in db.select('SELECT r.id, r.name, r.enabled, r.source, r.parent, (SELECT count(*) FROM permissions p WHERE p.role = r.id) AS n FROM roles r ORDER BY r.enabled DESC, r.name'))
+    for (final r in db.select('SELECT r.id, r.name, r.enabled, r.parent, (SELECT count(*) FROM permissions p WHERE p.role = r.id) AS n FROM roles r ORDER BY r.enabled DESC, r.name'))
       RoleRow(
         hexOf(r['id']),
         r['name'] as String,
-        roleKind((r['source'] as int?) ?? 0, r['parent'] == null ? null : names[hexOf(r['parent'])]),
-        roleHolders(db, hexOf(r['id']), (r['source'] as int?) ?? 0),
+        roleKind(db, hexOf(r['id']), r['parent'] == null ? null : names[hexOf(r['parent'])]),
+        roleHolders(db, hexOf(r['id'])),
         r['enabled'] == 1,
         r['n'] as int,
         wait.contains(hexOf(r['id'])),
@@ -67,7 +75,7 @@ List<RoleRow> roleRows(Db db) {
   ];
 }
 
-String people(int n) => n == 0 ? 'Nobody' : plural(n, 'person', 'people');
+String people(int n) => n < 0 ? 'Everyone' : n == 0 ? 'Nobody' : plural(n, 'person', 'people');
 
 class RolesArea extends StatelessWidget {
   const RolesArea({super.key});
@@ -103,12 +111,12 @@ class RolesArea extends StatelessWidget {
                 icon: Icons.schedule,
                 tint: Tint.amber,
                 title: '${e['role_name']}${e['resource'] == Scope.school ? '' : ' · ${placeName(s.db, e['resource'] as int, e['object'])}'}',
-                meta: '${e['who'] ?? 'Someone'} · ends ${date(e['expires'] as int)}',
+                meta: '${e['kind'] == Holder.everyone ? 'Everyone in the school' : e['who'] ?? 'Someone'} · ends ${date(e['expires'] as int)}',
                 onTap: () => openRole(context, hexOf(e['role'])),
               ),
           ],
         );
-        const note = Note('Owners can do everything. Every role can be changed, copied, turned off or deleted. Roles marked automatic are held by everyone who teaches, is a guardian or heads a department.', tint: Tint.muted);
+        const note = Note('Owners can do everything. Every role can be changed, copied, turned off or deleted. A role held by everyone in the school reaches people through its "only where" conditions, such as guardians of a student or whoever teaches a class.', tint: Tint.muted);
         final newRole = canCreate
             ? (wide
                   ? OutlinedButton.icon(onPressed: () => createRole(context), icon: const Icon(Icons.add, size: 18), label: const Text('New role'))
@@ -180,7 +188,12 @@ void devRoles(BuildContext c, SchoolCtx s, String key) {
     case 'role2':
       final r = s.db.first("SELECT id FROM roles WHERE name = 'Class teacher'");
       if (r != null) devGo(c, s, RolePage(id: hexOf(r['id'])));
+    case 'role3':
+      final r = s.db.first("SELECT id FROM roles WHERE name = 'Subject teacher'");
+      if (r != null) devGo(c, s, RolePage(id: hexOf(r['id'])));
     case 'grant':
       devGo(c, s, const GrantPage());
+    case 'grant2':
+      devGo(c, s, const GrantPage(everyone: true));
   }
 }

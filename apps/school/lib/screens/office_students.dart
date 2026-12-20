@@ -1,7 +1,8 @@
 // Office > Students: every enrolled student with class, guardians and balance; search and a class
 // filter. Phone: tiles, a search field, stacked rows, "Admit a student" fixed at the bottom.
 // Desktop: tiles, a real table, recent admissions and notes in the rail. The admit form and one
-// student's staff page are in office_a_students.dart.
+// student's staff page are in office_a_students.dart; transfers (in progress, receive a student)
+// in transfers.dart.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -15,8 +16,9 @@ import '../ui/summary.dart';
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_students.dart';
+import 'transfers.dart';
 
-const studentTables = {'students', 'placements', 'guardians', 'users', 'memberships', 'invoices', 'settlements', 'streams', 'identifiers', 'changes'};
+const studentTables = {'students', 'placements', 'guardians', 'users', 'memberships', 'invoices', 'settlements', 'streams', 'identifiers', 'changes', 'transfers'};
 
 class StudentRow {
   const StudentRow(this.id, this.name, this.number, this.stream, this.klass, this.guardians, this.inApp, this.balance, this.created, this.waiting);
@@ -175,6 +177,7 @@ class _StudentsAreaState extends State<StudentsArea> {
                     ),
                 ],
               );
+        final canClaim = s.access.anywhere('transfers', 'claim');
         final recent = Group(
           title: 'New this week',
           top: wide ? 0 : 22,
@@ -184,11 +187,18 @@ class _StudentsAreaState extends State<StudentsArea> {
         const note = Note('Students do not sign in; their guardians do. Admitting a student invites the first guardian in the same step.', tint: Tint.muted);
         return SectionPage(
           bottom: canAdmit ? areaBottom(context, 'Admit a student', admit) : null,
-          rail: wide ? narrow([recent, const SizedBox(height: 14), note]) : const [],
+          rail: wide ? narrow([const TransfersGroup(top: 0), const SizedBox(height: 8), recent, const SizedBox(height: 14), note]) : const [],
           children: [
-            AreaHead('Students', subtitle: '${plural(all.length, 'student')} · ${plural(classes.length, 'class', 'classes')}', action: canAdmit ? 'Admit a student' : null, onAction: admit),
+            AreaHead(
+              'Students',
+              subtitle: '${plural(all.length, 'student')} · ${plural(classes.length, 'class', 'classes')}',
+              action: canAdmit ? 'Admit a student' : null,
+              onAction: admit,
+              more: [if (wide && canClaim) OutlinedButton.icon(onPressed: () => openReceive(context), icon: const Icon(Icons.login, size: 18), label: const Text('Receive a student'))],
+            ),
             const SizedBox(height: 18),
             tiles,
+            if (!wide) const TransfersGroup(),
             filters,
             list,
             if (!wide) ...[recent, const SizedBox(height: 14), note],
@@ -213,6 +223,14 @@ void devStudents(BuildContext c, SchoolCtx s, String key) {
     case 'student':
       final r = s.db.first("SELECT id FROM students WHERE name = 'Amina Achieng'") ?? s.db.first('SELECT id FROM students LIMIT 1');
       if (r != null) devGo(c, s, StudentPage(student: hexOf(r['id'])));
+    case 'receive':
+      devGo(c, s, const ReceivePage());
+    case 'transfer-out':
+      final r = s.db.first('SELECT id FROM transfers WHERE way = 0 ORDER BY status = 1 DESC, created DESC LIMIT 1');
+      if (r != null) devGo(c, s, TransferOfficePage(transfer: hexOf(r['id'])));
+    case 'release':
+      final r = s.db.first("SELECT id, name FROM students WHERE status = 0 AND NOT EXISTS (SELECT 1 FROM transfers t WHERE t.student = students.id AND t.status <= 3) ORDER BY name LIMIT 1");
+      if (r != null) devGo(c, s, StudentPage(student: hexOf(r['id']), release: true));
     case 'guardian':
       final r = s.db.first("SELECT id, name FROM students WHERE name = 'Amina Achieng'") ?? s.db.first('SELECT id, name FROM students LIMIT 1');
       if (r != null) devGo(c, s, GuardianInvitePage(student: hexOf(r['id']), studentName: r['name'] as String));

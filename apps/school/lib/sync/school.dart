@@ -355,10 +355,10 @@ class SchoolSync extends ChangeNotifier {
 
   /// A refused change: what the user did, why, and how much was undone.
   Map<String, Object?>? rejected(String changeHex) {
-    final c = db.first('SELECT id, "values", error, created FROM changes WHERE id = ?', [bytesOf(changeHex)]);
+    final c = db.first('SELECT id, "values", error, code, created FROM changes WHERE id = ?', [bytesOf(changeHex)]);
     if (c == null) return null;
     final v = jsonDecode((c['values'] as String?) ?? '{}') as Map;
-    return {'what': v['what'], 'why': c['error'], 'created': c['created'], 'undone': ((v['undo'] as List?) ?? const []).length};
+    return {'what': v['what'], 'why': c['error'], 'code': c['code'], 'created': c['created'], 'undone': ((v['undo'] as List?) ?? const []).length};
   }
 
   /// Sends a refused change again as a new change (without its local effect).

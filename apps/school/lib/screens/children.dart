@@ -15,6 +15,7 @@ import 'children_data.dart';
 import 'children_kit.dart';
 import 'children_pay.dart' as pay;
 import 'children_screens.dart';
+import 'transfers.dart';
 
 /// The child picked in each school (by school id), shared by the chips, the section and Today.
 final _picked = <String, ValueNotifier<String?>>{};
@@ -298,7 +299,25 @@ class KidView {
       ],
     );
     final teachersGroup = Group(title: 'Teachers', top: 22, children: [for (final t in teachers) teacherRow(context, t)]);
-    return (tiles: tiles, main: [health, fees, results, more], rail: [teachersGroup]);
+    final tr = transferFor(s.db, k.id);
+    final moving = tr == null || !tr.open
+        ? null
+        : Group(
+            title: 'Moving school',
+            children: [
+              Item(
+                icon: Icons.swap_horiz,
+                tint: transferTint(tr.status),
+                title: tr.status == 3 ? 'Transfer code ready' : (tr.status == 0 ? 'Approve the transfer' : 'Transfer'),
+                meta: transferState(tr),
+                waiting: tr.waiting,
+                action: tr.status == 0 ? 'Approve' : (tr.status == 3 ? 'See code' : null),
+                primary: tr.status == 0,
+                onTap: () => openTransfer(context, k.id),
+              ),
+            ],
+          );
+    return (tiles: tiles, main: [?moving, health, fees, results, more], rail: [teachersGroup]);
   }
 }
 
