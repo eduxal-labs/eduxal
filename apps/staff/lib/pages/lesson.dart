@@ -1,6 +1,6 @@
 // The lesson page in the Curriculum drill-down (mirrors dashboard/src/pages/Lesson.tsx): its facts, its
 // content (live and latest draft, editor, submit, publish, review), its question bank (lesson_questions.dart),
-// every saved version, and AI checks (lesson_ai.dart). Each action is checked against the caller's roles
+// every saved version, and AI checks (jobs_widgets.dart). Each action is checked against the caller's roles
 // on the lesson's chain (curriculum > grade > subject > topic > lesson); a question adds itself to it.
 
 import 'package:eduxal_core/eduxal_core.dart';
@@ -11,7 +11,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'content_doc.dart';
 import 'content_widgets.dart';
-import 'lesson_ai.dart';
+import 'jobs_widgets.dart';
 import 'lesson_questions.dart';
 
 /// The lesson's facts, then its workspace.
@@ -561,7 +561,7 @@ class VersionsTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Every save is kept. The live version is what schools get; a newer one waits for review.', style: Ex.mutedSmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
         VersionList(
           items: vs.list('items'),
           needed: vs.n('needed'),

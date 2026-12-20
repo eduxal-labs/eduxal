@@ -8,7 +8,7 @@ import '../api.dart';
 import '../session.dart';
 import 'content_doc.dart';
 import 'content_widgets.dart';
-import 'lesson_ai.dart';
+import 'jobs_widgets.dart';
 
 class QuestionsTab extends StatefulWidget {
   const QuestionsTab({super.key, required this.lesson, required this.chain, required this.questions, required this.error, required this.reload, this.openId});
@@ -336,7 +336,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
           Tooltip(
             message: 'Try marking a sample answer',
             child: OutlinedButton(
-              onPressed: () => tryMarking(context, q),
+              onPressed: () => openTryMarking(context, q),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 32),
                 padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 9),

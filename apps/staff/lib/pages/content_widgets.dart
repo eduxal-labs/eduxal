@@ -617,12 +617,12 @@ class Approvals extends StatelessWidget {
         children: [
           for (var i = 0; i < need; i++)
             Container(
-              width: 9,
-              height: 9,
+              width: 18,
+              height: 6,
               margin: const EdgeInsets.only(right: 3),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: i < count ? Ex.teal : Ex.line3),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), color: i < count ? Ex.teal : Ex.line3),
             ),
-          if (!compact) ...[const SizedBox(width: 4), Text('$count of $need approvals', style: Ex.text(size: 13))],
+          if (!compact) ...[const SizedBox(width: 5), Text('$count of $need approvals', style: Ex.text(size: 13, color: Ex.ink))],
         ],
       ),
     );
@@ -859,7 +859,11 @@ class VersionList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return empty ?? const SizedBox.shrink();
-    return Column(children: [for (final (i, v) in items.indexed) _versionRow(context, v, i)]);
+    // As the web's .list: a line above the first row.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [const Divider(), for (final (i, v) in items.indexed) _versionRow(context, v, i)],
+    );
   }
 
   Widget _versionRow(BuildContext context, Json v, int i) {
@@ -895,8 +899,8 @@ class VersionList extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Approvals(count: v.i('approvals'), needed: needed),
-                  if (v.i('changes') > 0) Text('${n(v.i('changes'))} sent back'),
-                  if (v.i('rejections') > 0) Text('${n(v.i('rejections'))} rejected'),
+                  if (v.i('changes') > 0) Text('${n(v.i('changes'))} sent back', style: Ex.text(size: 13, color: Ex.ink)),
+                  if (v.i('rejections') > 0) Text('${n(v.i('rejections'))} rejected', style: Ex.text(size: 13, color: Ex.ink)),
                 ],
               ),
             ),
