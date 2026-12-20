@@ -156,6 +156,8 @@ class _StaffPageState extends State<StaffPage> {
     final wide = isWide(context);
     return Column(
       children: [
+        // As the web's .list: a line above the first row.
+        const Divider(height: 1, color: Ex.line),
         for (final s in shown)
           LineTile(
             selected: args.p('id') == s.str('id'),
@@ -342,6 +344,8 @@ class _StaffDetailState extends State<StaffDetail> {
               ),
           ],
         ),
+        // Shown only when they have some (the web has no such block when empty).
+        if (s.list('members').isNotEmpty)
         DrawerBlock(
           title: 'Relationships',
           empty: 'Not related to any curriculum, grade, subject or topic.',
@@ -363,7 +367,7 @@ class _StaffDetailState extends State<StaffDetail> {
         ),
         DrawerBlock(
           title: 'Roles held directly',
-          empty: 'No roles given directly. Roles from rules (e.g. every head of a curriculum) apply on top.',
+          empty: 'No roles. Department roles and head roles apply on top.',
           children: [
             for (final (i, r) in s.list('roles').indexed)
               LineItem(
