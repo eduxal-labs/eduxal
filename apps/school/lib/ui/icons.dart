@@ -12,7 +12,7 @@ abstract final class Icons {
   static const IconData add = core.Icons.add;
   static const IconData apartment_outlined = core.Icons.apartment_outlined;
   static const IconData arrow_back = core.Icons.arrow_back;
-  static const IconData auto_awesome_outlined = core.Icons.auto_awesome_outlined;
+  static const IconData auto_awesome_outlined = LucideIcons.calendarCog; // no sparkles: Geek asked for no AI-looking marks
   static const IconData badge_outlined = core.Icons.badge_outlined;
   static const IconData calendar_today_outlined = core.Icons.calendar_today_outlined;
   static const IconData check = core.Icons.check;
