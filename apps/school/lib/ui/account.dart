@@ -188,24 +188,17 @@ class _AccountBodyState extends State<AccountBody> {
         builder: (c, set) {
           final list = _sessions;
           if (list == null) return const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator());
+          // this device first, then newest
+          final sorted = [...list]..sort((x, y) => (y['current'] == true ? 1 : 0) - (x['current'] == true ? 1 : 0));
           return CardList([
-            for (final d in list)
-              Item(
-                icon: d.str('name').toLowerCase().contains(RegExp('android|iphone|ios|phone')) ? LucideIcons.smartphone : LucideIcons.laptop,
-                title: d.str('name').isEmpty ? 'A device' : d.str('name'),
-                meta: d['current'] == true ? 'You are using it now' : 'Last used ${ago(d['used'] as int? ?? d['created'] as int?)}',
-                tag: d['current'] == true ? 'This device' : null,
-                tagTint: Tint.teal,
-                trailing: d['current'] == true
-                    ? null
-                    : IconButton(
-                        tooltip: 'Sign out this device',
-                        icon: const Icon(LucideIcons.logOut, color: Ex.redInk, size: 20),
-                        onPressed: () async {
-                          await _revoke(d);
-                          set(() {});
-                        },
-                      ),
+            for (final d in sorted)
+              SessionRow(
+                key: ValueKey(d.str('id')),
+                session: d,
+                onSignOut: () async {
+                  await _revoke(d);
+                  set(() {});
+                },
               ),
           ]);
         },
@@ -215,7 +208,7 @@ class _AccountBodyState extends State<AccountBody> {
   }
 
   Future<void> _revoke(Json d) async {
-    final ok = await confirm(context, title: 'Sign out ${d.str('name')}?', body: 'That device will need a new code to sign in again. Work it has not sent yet stays on it.', yes: 'Sign out', danger: true);
+    final ok = await confirm(context, title: 'Sign out ${deviceName(d)}?', body: 'That device will need a new code to sign in again. Work it has not sent yet stays on it.', yes: 'Sign out', danger: true);
     if (!ok) return;
     try {
       await api.revokeSession(d.str('id'));
@@ -611,5 +604,138 @@ class _ChangePhoneState extends State<ChangePhone> {
         ),
       ],
     );
+  }
+}
+
+/// "Eduxal on Linux" -> "Linux": the app's name adds nothing in a list of your own devices.
+String deviceName(Json d) {
+  final n = d.str('name').replaceFirst(RegExp(r'^Eduxal (on )?', caseSensitive: false), '').trim();
+  return n.isEmpty ? 'A device' : n;
+}
+
+IconData _deviceIcon(Json d) {
+  final n = d.str('name').toLowerCase();
+  if (d['platform'] == 0 || d['platform'] == 1 || RegExp('android|iphone|ipad|phone').hasMatch(n)) return LucideIcons.smartphone;
+  if (n.contains('web')) return LucideIcons.globe;
+  return LucideIcons.laptop;
+}
+
+String _platform(Json d) {
+  final n = d.str('name').toLowerCase();
+  return switch (d['platform']) {
+    0 => 'Android',
+    1 => 'iPhone or iPad',
+    3 => 'Windows',
+    _ => n.contains('mac') ? 'Mac' : n.contains('linux') ? 'Linux' : n.contains('web') ? 'Web browser' : 'Computer',
+  };
+}
+
+/// One signed-in device: icon, name and one short fact on a single line (aligned in columns for a
+/// quick scan); tap to see the details and sign it out.
+class SessionRow extends StatefulWidget {
+  const SessionRow({super.key, required this.session, required this.onSignOut});
+  final Json session;
+  final VoidCallback onSignOut;
+  @override
+  State<SessionRow> createState() => _SessionRowState();
+}
+
+class _SessionRowState extends State<SessionRow> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.session;
+    final current = d['current'] == true;
+    Widget fact(String k, String v) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 84, child: Text(k, style: Ex.text(size: 13.5, color: kMuted))),
+          Expanded(child: Text(v, style: Ex.text(size: 13.5, color: Ex.ink))),
+        ],
+      ),
+    );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  SizedBox(width: 28, child: Icon(_deviceIcon(d), size: 20, color: current ? Ex.tealInk : kBody)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(deviceName(d), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 15, color: Ex.ink))),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 96,
+                    child: current
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Container(width: 7, height: 7, decoration: const BoxDecoration(color: Ex.teal, shape: BoxShape.circle)),
+                              const SizedBox(width: 6),
+                              Text('This device', style: Ex.text(size: 13, color: Ex.tealInk)),
+                            ],
+                          )
+                        : Text(_short(d['created'] as int?), textAlign: TextAlign.right, style: Ex.text(size: 13, color: kMuted)),
+                  ),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: const Icon(LucideIcons.chevronDown, size: 18, color: Ex.faint),
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                alignment: Alignment.topCenter,
+                child: !_open
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.only(left: 40, top: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            fact('Type', _platform(d)),
+                            fact('Signed in', dateTime(d['created'] as int?)),
+                            if (d['expires'] != null) fact('Expires', date(d['expires'] as int?)),
+                            if (!current)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  style: TextButton.styleFrom(foregroundColor: Ex.redInk, padding: const EdgeInsets.symmetric(horizontal: 0)),
+                                  onPressed: widget.onSignOut,
+                                  icon: const Icon(LucideIcons.logOut, size: 17),
+                                  label: const Text('Sign out this device'),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Today", "Yesterday", "20 Dec", or "20 Dec 2025" for another year.
+  static String _short(int? ms) {
+    if (ms == null) return '';
+    final t = DateTime.fromMillisecondsSinceEpoch(ms);
+    final now = DateTime.now();
+    final days = DateTime(now.year, now.month, now.day).difference(DateTime(t.year, t.month, t.day)).inDays;
+    if (days == 0) return 'Today';
+    if (days == 1) return 'Yesterday';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return t.year == now.year ? '${t.day} ${m[t.month - 1]}' : '${t.day} ${m[t.month - 1]} ${t.year}';
   }
 }
