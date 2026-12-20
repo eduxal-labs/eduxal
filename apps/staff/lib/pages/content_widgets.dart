@@ -93,8 +93,9 @@ class ToneIcon extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
-    child: Icon(icon, size: size * 0.5, color: tone.fg),
+    // The web's .row-icon: a rounded square (10 px corners at 36, 9 at 30).
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(size >= 34 ? 10 : 9)),
+    child: Icon(icon, size: size * 0.46, color: tone.fg),
   );
 }
 
@@ -251,11 +252,13 @@ class _Block2 extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     margin: const EdgeInsets.only(bottom: 12),
-    padding: changed ? const EdgeInsets.fromLTRB(10, 6, 8, 2) : EdgeInsets.zero,
+    // The web's .changed: a teal bar on the left over a soft teal wash that fades out.
+    padding: changed ? const EdgeInsets.only(left: 10) : EdgeInsets.zero,
+    transform: changed ? Matrix4.translationValues(-10, 0, 0) : null,
     decoration: changed
         ? const BoxDecoration(
-            color: Ex.amberSoft,
-            border: Border(left: BorderSide(color: Ex.amberInk, width: 3)),
+            gradient: LinearGradient(colors: [Ex.tealSoft, Color(0x00E3F7F2)], stops: [0, 0.7]),
+            border: Border(left: BorderSide(color: Ex.teal, width: 3)),
           )
         : null,
     child: child,
@@ -293,12 +296,15 @@ class StateBar extends StatelessWidget {
 
 /// The web's .cv: the shown version in a white card.
 class DocCard extends StatelessWidget {
-  const DocCard({super.key, required this.child});
+  const DocCard({super.key, required this.child, this.dense = false});
   final Widget child;
+  /// 16 all round, as .cv-compare .cv.
+  final bool dense;
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+    // 20/22 on wide screens, 16 on phones (the web's media rule).
+    padding: isWide(context) && !dense ? const EdgeInsets.symmetric(horizontal: 22, vertical: 20) : const EdgeInsets.all(16),
     decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Ex.line)),
     child: child,
   );
@@ -543,7 +549,8 @@ class QuestionView extends StatelessWidget {
 
 /// Either kind of content, optionally against another version (changed parts are marked).
 class ContentView extends StatelessWidget {
-  const ContentView({super.key, required this.kind, required this.content, this.other, this.title, this.qkind, this.marks});
+  const ContentView({super.key, required this.kind, required this.content, this.other, this.title, this.qkind, this.marks, this.dense = false});
+  final bool dense;
   final String kind;
   final Json? content;
   final Json? other;
@@ -552,6 +559,7 @@ class ContentView extends StatelessWidget {
   final int? marks;
   @override
   Widget build(BuildContext context) => DocCard(
+    dense: dense,
     child: kind == 'lessons'
         ? LessonView(doc: readLesson(content, title ?? ''), other: other == null ? null : readLesson(other, title ?? ''))
         : QuestionView(doc: readQuestion(content), other: other == null ? null : readQuestion(other), kind: qkind ?? 0, marks: marks),
@@ -568,34 +576,23 @@ class SideBySide extends StatelessWidget {
   final int? qkind;
   @override
   Widget build(BuildContext context) {
+    // The web's .cv-compare: two columns under small uppercase labels, each in its card; stacked on phones.
     Widget col((String, Json?) a, (String, Json?) b) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
-          child: Text(
-            a.$1,
-            style: Ex.text(size: 13, weight: FontWeight.w700, color: Ex.ink2),
-          ),
-        ),
-        ContentView(kind: kind, content: a.$2, other: b.$2, title: title, qkind: qkind),
+        Text(a.$1.toUpperCase(), style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.75)),
+        const SizedBox(height: 6),
+        ContentView(kind: kind, content: a.$2, other: b.$2, title: title, qkind: qkind, dense: true),
       ],
     );
-    return LayoutBuilder(
-      builder: (context, box) {
-        if (box.maxWidth < 640) return Column(children: [col(left, right), const Divider(height: 28), col(right, left)]);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: col(left, right)),
-            const SizedBox(width: 20),
-            Expanded(child: col(right, left)),
-          ],
-        );
-      },
+    if (!isWide(context)) return Column(children: [col(left, right), const SizedBox(height: 14), col(right, left)]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: col(left, right)),
+        const SizedBox(width: 14),
+        Expanded(child: col(right, left)),
+      ],
     );
   }
 }
@@ -719,12 +716,14 @@ class StatusLine extends StatelessWidget {
 
 /// Approve (main) / request changes / reject, with a comment required for the last two.
 class ReviewBox extends StatefulWidget {
-  const ReviewBox({super.key, required this.kind, required this.object, required this.version, required this.chain, required this.onDone});
+  const ReviewBox({super.key, required this.kind, required this.object, required this.version, required this.chain, required this.onDone, this.bare = false});
   final String kind;
   final String object;
   final String version;
   final List<Place> chain;
   final ValueChanged<int> onDone;
+  /// Without its card, as in the review pane's decision bar.
+  final bool bare;
   @override
   State<ReviewBox> createState() => _ReviewBoxState();
 }
@@ -788,60 +787,51 @@ class _ReviewBoxState extends State<ReviewBox> {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final buttons = [
-      if (_allowed('reject'))
-        OutlinedButton.icon(
-          onPressed: _busy ? null : () => _decide(2),
-          icon: const Icon(Icons.close, size: 18),
-          label: const Text('Reject'),
-          style: OutlinedButton.styleFrom(foregroundColor: Ex.redInk),
+    final approve = ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 120),
+      child: FilledButton.icon(onPressed: _busy ? null : () => _decide(0), icon: const Icon(Icons.check, size: 16), label: const Text('Approve')),
+    );
+    // The web's .review-bar: the hint on the left (wide only), round Request changes and Reject, then Approve.
+    final bar = Row(
+      children: [
+        if (wide)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text('$approvalsNeeded approvals publish it. Sending back or rejecting returns it to the author as a draft.', style: Ex.mutedSmall),
+            ),
+          )
+        else if (!_allowed('approve'))
+          const Spacer(),
+        if (_allowed('request changes')) ...[Tip(icon: Icons.undo, label: 'Request changes', onPressed: _busy ? null : () => _decide(1)), const SizedBox(width: 8)],
+        if (_allowed('reject')) ...[Tip(icon: Icons.close, label: 'Reject', danger: true, onPressed: _busy ? null : () => _decide(2)), const SizedBox(width: 8)],
+        if (_allowed('approve')) wide ? Padding(padding: const EdgeInsets.only(left: 4), child: approve) : Expanded(child: approve),
+      ],
+    );
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _comment,
+          focusNode: _focus,
+          enabled: !_busy,
+          minLines: 2,
+          maxLines: 6,
+          maxLength: 2000,
+          onChanged: (_) => _error.isEmpty ? null : setState(() => _error = ''),
+          decoration: const InputDecoration(hintText: 'Comment for the author (needed to send back or reject)', counterText: ''),
         ),
-      if (_allowed('request changes'))
-        OutlinedButton.icon(onPressed: _busy ? null : () => _decide(1), icon: const Icon(Icons.undo, size: 18), label: const Text('Request changes')),
-      if (_allowed('approve'))
-        FilledButton.icon(onPressed: _busy ? null : () => _decide(0), icon: const Icon(Icons.check, size: 18), label: Text(_busy ? 'Working…' : 'Approve')),
-    ];
+        if (_error.isNotEmpty) FormError(_error),
+        const SizedBox(height: 8),
+        bar,
+      ],
+    );
+    if (widget.bare) return body;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Ex.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Ex.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Your review', style: Ex.heading(size: 15)),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _comment,
-            focusNode: _focus,
-            enabled: !_busy,
-            minLines: 2,
-            maxLines: 6,
-            maxLength: 2000,
-            onChanged: (_) => _error.isEmpty ? null : setState(() => _error = ''),
-            decoration: const InputDecoration(hintText: 'Comment for the author (needed to send back or reject)', counterText: ''),
-          ),
-          if (_error.isNotEmpty) FormError(_error),
-          const SizedBox(height: 10),
-          if (wide)
-            Row(
-              children: [
-                Expanded(
-                  child: Text('$approvalsNeeded approvals publish it. Sending back or rejecting returns it to the author as a draft.', style: Ex.mutedSmall),
-                ),
-                const SizedBox(width: 10),
-                Wrap(spacing: 8, children: buttons),
-              ],
-            )
-          else ...[
-            // Phones: one labelled button per line, Approve first.
-            for (final b in buttons.reversed) Padding(padding: const EdgeInsets.only(bottom: 8), child: b),
-          ],
-        ],
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Ex.line3)),
+      child: body,
     );
   }
 }
@@ -873,7 +863,7 @@ class VersionList extends StatelessWidget {
     return LineTile(
       selected: selected == v.s('version'),
       onTap: () => onOpen(v),
-      leading: ToneIcon(ai ? Icons.auto_awesome_outlined : Icons.history, size: 32),
+      leading: ToneIcon(ai ? Icons.auto_awesome_outlined : Icons.history, size: 36),
       title: Wrap(
         spacing: 6,
         runSpacing: 4,

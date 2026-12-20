@@ -22,7 +22,7 @@ String date(int? ms) => _dt(ms) == null ? '—' : _day.format(_dt(ms)!);
 String dateTime(int? ms) => _dt(ms) == null ? '—' : _dayTime.format(_dt(ms)!);
 String time(int? ms) => _dt(ms) == null ? '—' : _time.format(_dt(ms)!);
 
-/// "3 min ago", "in 2 days", or a date past a month.
+/// As the web's Intl.RelativeTimeFormat (numeric: auto): "now", "3 minutes ago", "yesterday", "in 2 days", or a date past a month.
 String ago(int? ms) {
   if (ms == null || ms == 0) return '—';
   final s = ((ms - DateTime.now().millisecondsSinceEpoch) / 1000).round();
@@ -32,8 +32,8 @@ String ago(int? ms) {
     return s < 0 ? '$v $p ago' : 'in $v $p';
   }
 
-  if (abs < 45) return 'just now';
-  if (abs < 3600) return fmt((abs / 60).round(), 'min');
+  if (abs < 45) return 'now';
+  if (abs < 3600) return fmt((abs / 60).round(), 'minute');
   if (abs < 86400) return fmt((abs / 3600).round(), 'hour');
   if (abs < 86400 * 30) {
     final d = (abs / 86400).round();

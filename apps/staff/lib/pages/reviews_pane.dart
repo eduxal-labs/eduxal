@@ -63,27 +63,33 @@ class _ReviewPaneState extends State<ReviewPane> {
     builder: (context, snap) {
       final d = snap.data;
       final wide = isWide(context);
-      final body = <Widget>[
-        _head(d),
-        const SizedBox(height: 10),
-        _meta(d),
-        const Divider(height: 28),
-        if (snap.hasError) ErrorState(error: snap.error) else if (d == null) const Skeleton(rows: 4, height: 70) else ..._content(d),
-      ];
-      final decide = _decide(d, snap.hasError);
-      if (!wide) {
-        return SafeArea(
-          child: ListView(padding: const EdgeInsets.all(16), children: [...body, decide]),
-        );
-      }
-      // Desktop: the decision stays in view under the content.
+      // As the web's .rv-pane: a header (tk-head + tk-meta, line under), the body on paper, the decision bar under it.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 32, 16), children: body),
+          Container(
+            decoration: const BoxDecoration(color: Ex.white, border: Border(bottom: BorderSide(color: Ex.line))),
+            padding: EdgeInsets.fromLTRB(wide ? 18 : 10, wide ? 14 : 8, wide ? 18 : 14, wide ? 12 : 10),
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [_head(d), const SizedBox(height: 10), Padding(padding: EdgeInsets.only(left: wide ? 0 : 4), child: _meta(d))],
+              ),
+            ),
           ),
-          Padding(padding: const EdgeInsets.fromLTRB(24, 0, 32, 12), child: decide),
+          Expanded(
+            child: ColoredBox(
+              color: Ex.paper,
+              child: ListView(
+                padding: EdgeInsets.all(wide ? 16 : 12).copyWith(left: wide ? 18 : 12, right: wide ? 18 : 12),
+                children: [
+                  if (snap.hasError) ErrorState(error: snap.error) else if (d == null) const Skeleton(rows: 4, height: 70) else ..._content(d),
+                ],
+              ),
+            ),
+          ),
+          _decide(d, snap.hasError),
         ],
       );
     },
@@ -95,20 +101,20 @@ class _ReviewPaneState extends State<ReviewPane> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!isWide(context)) IconButton(tooltip: 'Back to the queue', onPressed: widget.onBack, icon: const Icon(Icons.arrow_back)),
+        if (!isWide(context)) IconButton(tooltip: 'Back to the queue', onPressed: widget.onBack, icon: const Icon(LucideIcons.chevronLeft, size: 22)),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_kind == 'questions' ? 'Question in ${x.str('name')}' : x.str('name'), style: Ex.heading(size: 20, weight: FontWeight.w800)),
+              Text(_kind == 'questions' ? 'Question in ${x.str('name')}' : x.str('name'), style: Ex.heading(size: 19, weight: FontWeight.w800), maxLines: isWide(context) ? 1 : null, overflow: isWide(context) ? TextOverflow.ellipsis : null),
               const SizedBox(height: 2),
-              Text(x.str('path'), style: Ex.mutedSmall),
+              Text(x.str('path'), style: Ex.mutedSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ),
         ),
         if (hasLive) ...[
           Tip(
-            icon: _compare ? Icons.view_agenda_outlined : Icons.view_column_outlined,
+            icon: LucideIcons.columns2,
             label: _compare ? 'Show the new version only' : 'Side by side with live',
             size: 18,
             onPressed: () => setState(() => _compare = !_compare),
@@ -159,7 +165,12 @@ class _ReviewPaneState extends State<ReviewPane> {
     if (failed) return const SizedBox.shrink();
     if (d == null) return const _Closed(Icons.schedule, 'Loading…');
     if (!canReview(d.where.chain, 1, d.ver)) return const _Closed(Icons.info_outline, 'You cannot review this version.');
-    return ReviewBox(kind: _kind, object: _id, version: _version, chain: d.where.chain, onDone: (_) => widget.onDone());
+    return Container(
+      // The web's .rv-decide: a white bar with a line above.
+      padding: isWide(context) ? const EdgeInsets.fromLTRB(14, 10, 14, 12) : const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: const BoxDecoration(color: Ex.white, border: Border(top: BorderSide(color: Ex.line))),
+      child: SafeArea(top: false, child: ReviewBox(kind: _kind, object: _id, version: _version, chain: d.where.chain, bare: true, onDone: (_) => widget.onDone())),
+    );
   }
 }
 
