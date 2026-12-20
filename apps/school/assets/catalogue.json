@@ -125,6 +125,156 @@
   "department": 1,
   "everyone": 2
  },
+ "relationships": [
+  {
+   "key": "assignments.staff.department",
+   "name": "member",
+   "of": 4,
+   "of_name": "departments",
+   "label": "I am member of a department"
+  },
+  {
+   "key": "assignments.staff.department+head",
+   "name": "head",
+   "of": 4,
+   "of_name": "departments",
+   "label": "I am head of a department"
+  },
+  {
+   "key": "guardians.user.student",
+   "name": "guardian",
+   "of": 9,
+   "of_name": "students",
+   "label": "I am guardian of a student"
+  },
+  {
+   "key": "guardians.user.student+primary",
+   "name": "primary guardian",
+   "of": 9,
+   "of_name": "students",
+   "label": "I am primary guardian of a student"
+  },
+  {
+   "key": "guardians.user.student+fees",
+   "name": "fees guardian",
+   "of": 9,
+   "of_name": "students",
+   "label": "I am fees guardian of a student"
+  },
+  {
+   "key": "guardians.user.student+pickup",
+   "name": "pickup guardian",
+   "of": 9,
+   "of_name": "students",
+   "label": "I am pickup guardian of a student"
+  },
+  {
+   "key": "transfers.user.id",
+   "name": "author",
+   "of": 14,
+   "of_name": "transfers",
+   "label": "I am author of a transfer"
+  },
+  {
+   "key": "allocations.teacher.id",
+   "name": "teacher",
+   "of": 24,
+   "of_name": "allocations",
+   "label": "I am teacher of an allocation"
+  },
+  {
+   "key": "allocations.teacher.stream",
+   "name": "teacher",
+   "of": 23,
+   "of_name": "streams",
+   "label": "I am teacher of a stream"
+  },
+  {
+   "key": "allocations.teacher.subject",
+   "name": "teacher",
+   "of": 17,
+   "of_name": "subjects",
+   "label": "I am teacher of a subject"
+  },
+  {
+   "key": "timetables.staff.id",
+   "name": "author",
+   "of": 27,
+   "of_name": "timetables",
+   "label": "I am author of a timetable"
+  },
+  {
+   "key": "exams.staff.id",
+   "name": "author",
+   "of": 35,
+   "of_name": "exams",
+   "label": "I am author of an exam"
+  },
+  {
+   "key": "structures.staff.id",
+   "name": "author",
+   "of": 42,
+   "of_name": "structures",
+   "label": "I am author of a structure"
+  },
+  {
+   "key": "waivers.staff.id",
+   "name": "author",
+   "of": 47,
+   "of_name": "waivers",
+   "label": "I am author of a waiver"
+  },
+  {
+   "key": "payments.staff.id",
+   "name": "author",
+   "of": 48,
+   "of_name": "payments",
+   "label": "I am author of a payment"
+  },
+  {
+   "key": "requests.user.id",
+   "name": "author",
+   "of": 50,
+   "of_name": "requests",
+   "label": "I am author of a request"
+  },
+  {
+   "key": "incidents.staff.id",
+   "name": "author",
+   "of": 51,
+   "of_name": "incidents",
+   "label": "I am author of an incident"
+  },
+  {
+   "key": "conditions.staff.id",
+   "name": "author",
+   "of": 52,
+   "of_name": "conditions",
+   "label": "I am author of a condition"
+  },
+  {
+   "key": "visits.staff.id",
+   "name": "author",
+   "of": 53,
+   "of_name": "visits",
+   "label": "I am author of a visit"
+  },
+  {
+   "key": "notices.staff.id",
+   "name": "author",
+   "of": 54,
+   "of_name": "notices",
+   "label": "I am author of a notice"
+  },
+  {
+   "key": "reads.user.notice",
+   "name": "reader",
+   "of": 54,
+   "of_name": "notices",
+   "label": "I am reader of a notice"
+  }
+ ],
+ "wheres": "GET /schools/catalogue/wheres/{resource name}",
  "resources": [
   {
    "n": 0,
@@ -813,6 +963,12 @@
       "n": 6,
       "name": "relation",
       "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "path",
+      "type": "text",
       "nullable": true
      }
     ]
@@ -5477,7 +5633,7 @@
   "CREATE TABLE IF NOT EXISTS \"departments\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"parent\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"assignments\" (\"staff\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"head\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"staff\", \"department\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"roles\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"locked\" INTEGER NOT NULL, \"enabled\" INTEGER NOT NULL, \"parent\" BLOB, \"source\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"permissions\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"guard\" INTEGER, \"anchor\" INTEGER, \"relation\" INTEGER, PRIMARY KEY (\"role\", \"resource\", \"action\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"permissions\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"guard\" INTEGER, \"anchor\" INTEGER, \"relation\" INTEGER, \"path\" TEXT, PRIMARY KEY (\"role\", \"resource\", \"action\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"relations\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"holder\" BLOB NOT NULL, \"grantor\" BLOB, \"expires\" INTEGER, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"role\", \"resource\", \"object\", \"kind\", \"holder\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"relations_kind_holder\" ON \"relations\" (\"kind\", \"holder\")",
   "CREATE TABLE IF NOT EXISTS \"students\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"number\" INTEGER NOT NULL, \"gender\" INTEGER NOT NULL, \"born\" INTEGER, \"photo\" INTEGER, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",

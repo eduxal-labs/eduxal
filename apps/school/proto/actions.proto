@@ -273,6 +273,7 @@ message PermissionsAdd {
   sint64 action = 3;
   optional sint64 guard = 4;
   optional sint64 relation = 5;
+  optional string path = 6;
 }
 message PermissionsRemove {
   bytes role = 1; // 12-byte id

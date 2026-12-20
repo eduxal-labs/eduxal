@@ -533,6 +533,7 @@ class Grant extends $pb.GeneratedMessage {
     $fixnum.Int64? scope,
     $core.List<$core.int>? object,
     $fixnum.Int64? rule,
+    $core.String? path,
   }) {
     final result = Grant._();
     if (resource != null) result.resource = resource;
@@ -541,6 +542,7 @@ class Grant extends $pb.GeneratedMessage {
     if (scope != null) result.scope = scope;
     if (object != null) result.object = object;
     if (rule != null) result.rule = rule;
+    if (path != null) result.path = path;
     return result;
   }
 
@@ -571,6 +573,7 @@ class Grant extends $pb.GeneratedMessage {
         5, _omitFieldNames ? '' : 'object', $pb.PbFieldType.OY)
     ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'rule', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(7, _omitFieldNames ? '' : 'path')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -646,6 +649,15 @@ class Grant extends $pb.GeneratedMessage {
   $core.bool hasRule() => $_has(5);
   @$pb.TagNumber(6)
   void clearRule() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get path => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set path($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPath() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPath() => $_clearField(7);
 }
 
 const $core.bool _omitFieldNames =

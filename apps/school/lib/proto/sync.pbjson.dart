@@ -214,11 +214,13 @@ const Grant$json = {
       '17': true
     },
     {'1': 'rule', '3': 6, '4': 1, '5': 18, '9': 2, '10': 'rule', '17': true},
+    {'1': 'path', '3': 7, '4': 1, '5': 9, '9': 3, '10': 'path', '17': true},
   ],
   '8': [
     {'1': '_guard'},
     {'1': '_object'},
     {'1': '_rule'},
+    {'1': '_path'},
   ],
 };
 
@@ -226,5 +228,6 @@ const Grant$json = {
 final $typed_data.Uint8List grantDescriptor = $convert.base64Decode(
     'CgVHcmFudBIaCghyZXNvdXJjZRgBIAEoElIIcmVzb3VyY2USFgoGYWN0aW9uGAIgASgSUgZhY3'
     'Rpb24SGQoFZ3VhcmQYAyABKBJIAFIFZ3VhcmSIAQESFAoFc2NvcGUYBCABKBJSBXNjb3BlEhsK'
-    'Bm9iamVjdBgFIAEoDEgBUgZvYmplY3SIAQESFwoEcnVsZRgGIAEoEkgCUgRydWxliAEBQggKBl'
-    '9ndWFyZEIJCgdfb2JqZWN0QgcKBV9ydWxl');
+    'Bm9iamVjdBgFIAEoDEgBUgZvYmplY3SIAQESFwoEcnVsZRgGIAEoEkgCUgRydWxliAEBEhcKBH'
+    'BhdGgYByABKAlIA1IEcGF0aIgBAUIICgZfZ3VhcmRCCQoHX29iamVjdEIHCgVfcnVsZUIHCgVf'
+    'cGF0aA==');

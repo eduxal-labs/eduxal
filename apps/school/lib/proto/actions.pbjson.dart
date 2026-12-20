@@ -1581,10 +1581,12 @@ const PermissionsAdd$json = {
       '10': 'relation',
       '17': true
     },
+    {'1': 'path', '3': 6, '4': 1, '5': 9, '9': 2, '10': 'path', '17': true},
   ],
   '8': [
     {'1': '_guard'},
     {'1': '_relation'},
+    {'1': '_path'},
   ],
 };
 
@@ -1592,8 +1594,8 @@ const PermissionsAdd$json = {
 final $typed_data.Uint8List permissionsAddDescriptor = $convert.base64Decode(
     'Cg5QZXJtaXNzaW9uc0FkZBISCgRyb2xlGAEgASgMUgRyb2xlEhoKCHJlc291cmNlGAIgASgSUg'
     'hyZXNvdXJjZRIWCgZhY3Rpb24YAyABKBJSBmFjdGlvbhIZCgVndWFyZBgEIAEoEkgAUgVndWFy'
-    'ZIgBARIfCghyZWxhdGlvbhgFIAEoEkgBUghyZWxhdGlvbogBAUIICgZfZ3VhcmRCCwoJX3JlbG'
-    'F0aW9u');
+    'ZIgBARIfCghyZWxhdGlvbhgFIAEoEkgBUghyZWxhdGlvbogBARIXCgRwYXRoGAYgASgJSAJSBH'
+    'BhdGiIAQFCCAoGX2d1YXJkQgsKCV9yZWxhdGlvbkIHCgVfcGF0aA==');
 
 @$core.Deprecated('Use permissionsRemoveDescriptor instead')
 const PermissionsRemove$json = {

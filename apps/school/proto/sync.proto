@@ -52,7 +52,8 @@ message Grant {
   optional sint64 guard = 3;  // Relation that narrows it; absent = everywhere in scope
   sint64 scope = 4;           // Scope
   optional bytes object = 5;  // the grade, stream, subject, student or department; absent for the whole school
-  optional sint64 rule = 6;   // held through a Relation rule: only on objects that relation holds for
+  optional sint64 rule = 6;   // the line's "only where" relation (catalogue.conditions)
+  optional string path = 7;   // the line's open "only where" condition: route@relationship (docs/protocol.md)
 }
 
 enum Code {

@@ -2139,6 +2139,7 @@ class PermissionsAdd extends $pb.GeneratedMessage {
     $fixnum.Int64? action,
     $fixnum.Int64? guard,
     $fixnum.Int64? relation,
+    $core.String? path,
   }) {
     final result = PermissionsAdd._();
     if (role != null) result.role = role;
@@ -2146,6 +2147,7 @@ class PermissionsAdd extends $pb.GeneratedMessage {
     if (action != null) result.action = action;
     if (guard != null) result.guard = guard;
     if (relation != null) result.relation = relation;
+    if (path != null) result.path = path;
     return result;
   }
 
@@ -2175,6 +2177,7 @@ class PermissionsAdd extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(
         5, _omitFieldNames ? '' : 'relation', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(6, _omitFieldNames ? '' : 'path')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2243,6 +2246,15 @@ class PermissionsAdd extends $pb.GeneratedMessage {
   $core.bool hasRelation() => $_has(4);
   @$pb.TagNumber(5)
   void clearRelation() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get path => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set path($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPath() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPath() => $_clearField(6);
 }
 
 class PermissionsRemove extends $pb.GeneratedMessage {
