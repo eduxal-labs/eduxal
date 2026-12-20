@@ -93,7 +93,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
             children: [
               if (retiredCount > 0)
                 FilterChip(selected: _retired, onSelected: (v) => setState(() => _retired = v), label: Text('Retired (${n(retiredCount)})')),
-              if (_canAdd) FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: const Text('Add a question')),
+              if (_canAdd) Tip(icon: Icons.add, label: 'Add a question', primary: true, onPressed: _add),
             ],
           ),
         ),
@@ -123,15 +123,16 @@ class _QuestionsTabState extends State<QuestionsTab> {
             child: LineTile(
               selected: widget.openId == q.str('id'),
               onTap: () => setQuery(context, {'q': q.str('id')}),
-              leading: SizedBox(
+              leading: Container(
                 width: 26,
-                child: Text(
-                  '${i + 1}',
-                  textAlign: TextAlign.center,
-                  style: Ex.text(size: 14, weight: FontWeight.w700, color: Ex.muted),
-                ),
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
+                child: Text('${i + 1}', style: Ex.text(size: 13, weight: FontWeight.w700, color: Ex.muted)),
               ),
-              title: q.str('stem').isEmpty ? Text('No text yet', style: Ex.text(color: Ex.muted)) : Text(q.str('stem')),
+              title: q.str('stem').isEmpty
+                  ? Text('No text yet', style: Ex.text(color: Ex.muted))
+                  : Text(q.str('stem'), maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(weight: FontWeight.w500)),
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Wrap(
@@ -140,7 +141,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     StatusChip(label(questionKind, q.i('kind'))),
-                    Text(marksText(q.i('marks'))),
+                    Text(marksText(q.i('marks')), style: Ex.mutedSmall),
                     Difficulty(q.i('difficulty')),
                     if (q.i('source') == 1) const ToneChip('AI', tone: Tone.info),
                   ],
@@ -298,16 +299,19 @@ class _QuestionPanelState extends State<QuestionPanel> {
 
   Widget _head(Json q, ItemData? it) {
     final live = _status != 3;
-    return Column(
+    final wide = isWide(context);
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 6,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Question', style: Ex.heading(size: 21)),
+              const SizedBox(height: 3),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   StatusChip(label(questionKind, q.i('kind'))),
@@ -316,27 +320,40 @@ class _QuestionPanelState extends State<QuestionPanel> {
                   Text('${sourceName(q['source'])} · added ${ago(q.n('created'))}', style: Ex.mutedSmall),
                 ],
               ),
-            ),
-            if (live && _may('edit') && !widget.lessonRetired)
-              Tip(icon: Icons.edit_outlined, label: 'Edit (saves a new version)', onPressed: it == null ? null : _edit),
-            if (live && _may('retire')) ...[
-              const SizedBox(width: 6),
-              Tip(icon: Icons.delete_outline, label: 'Retire question', danger: true, onPressed: _retire),
             ],
-          ],
+          ),
         ),
-        if (live && it?.latest != null && session.can('jobs', 'start AI run', widget.chain))
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Tooltip(
-              message: 'Try marking a sample answer',
-              child: OutlinedButton.icon(
-                onPressed: () => tryMarking(context, q),
-                icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                label: const Text('Try marking'),
+        if (live && _may('edit') && !widget.lessonRetired) ...[
+          const SizedBox(width: 14),
+          Tip(icon: Icons.edit_outlined, label: 'Edit (saves a new version)', onPressed: it == null ? null : _edit),
+        ],
+        if (live && _may('retire')) ...[
+          const SizedBox(width: 14),
+          Tip(icon: Icons.delete_outline, label: 'Retire question', danger: true, onPressed: _retire),
+        ],
+        if (live && it?.latest != null && session.can('jobs', 'start AI run', widget.chain)) ...[
+          const SizedBox(width: 14),
+          Tooltip(
+            message: 'Try marking a sample answer',
+            child: OutlinedButton(
+              onPressed: () => tryMarking(context, q),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 9),
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.auto_awesome_outlined, size: 16),
+                  if (wide) ...[const SizedBox(width: 8), const Text('Try marking')],
+                ],
               ),
             ),
           ),
+        ],
+        // Room for the panel's floating close button.
+        const SizedBox(width: 50),
       ],
     );
   }
@@ -360,25 +377,18 @@ class _QuestionPanelState extends State<QuestionPanel> {
         ReviewBox(kind: 'questions', object: widget.id, version: it.review!.str('version'), chain: widget.chain, onDone: (_) => _changed()),
       const SizedBox(height: 16),
       if (_viewing != null) _older(q) else _current(q, it),
-      const SizedBox(height: 10),
-      Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-        showTrailingIcon: false,
-          tilePadding: EdgeInsets.zero,
-          title: Text('Versions (${n(it.items.length)})', style: Ex.heading(size: 15)),
-          children: [
-            VersionList(
-              items: it.items,
-              needed: it.needed,
-              selected: _viewing?.s('version'),
-              onOpen: (v) => setState(() {
-                final latest = v.s('version') == it.latest?.s('version');
-                _viewing = latest ? null : v;
-                _old = latest ? null : fetchVersion('questions', widget.id, v.str('version'));
-              }),
-            ),
-          ],
+      const SizedBox(height: 6),
+      Details(
+        summary: Text.rich(TextSpan(children: [const TextSpan(text: 'Versions '), TextSpan(text: '(${n(it.items.length)})', style: Ex.text(color: Ex.muted))])),
+        child: VersionList(
+          items: it.items,
+          needed: it.needed,
+          selected: _viewing?.s('version'),
+          onOpen: (v) => setState(() {
+            final latest = v.s('version') == it.latest?.s('version');
+            _viewing = latest ? null : v;
+            _old = latest ? null : fetchVersion('questions', widget.id, v.str('version'));
+          }),
         ),
       ),
     ];

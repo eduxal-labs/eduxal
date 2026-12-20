@@ -139,10 +139,10 @@ class Difficulty extends StatelessWidget {
       children: [
         for (var i = 1; i <= 5; i++)
           Container(
-            width: 5,
-            height: 6.0 + i * 2,
+            width: 4,
+            height: 4.0 + i * 2,
             margin: const EdgeInsets.only(right: 2),
-            decoration: BoxDecoration(color: i <= value ? Ex.tealInk : Ex.line3, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(color: i <= value ? Ex.ink2 : Ex.line3, borderRadius: BorderRadius.circular(2)),
           ),
       ],
     ),
@@ -304,6 +304,64 @@ class DocCard extends StatelessWidget {
 }
 
 /// Keys this editor does not show, kept as they are.
+/// As the web's details.details: a line above, a turning triangle before the summary, the body when open.
+class Details extends StatefulWidget {
+  const Details({super.key, required this.summary, required this.child});
+  final Widget summary;
+  final Widget child;
+  @override
+  State<Details> createState() => _DetailsState();
+}
+
+class _DetailsState extends State<Details> {
+  bool _open = false;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.only(top: 8),
+    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Ex.line2))),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                AnimatedRotation(
+                  turns: _open ? 0.25 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: const CustomPaint(size: Size(9, 10), painter: _Triangle()),
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: DefaultTextStyle.merge(style: Ex.text(size: 14, weight: FontWeight.w600), child: widget.summary)),
+              ],
+            ),
+          ),
+        ),
+        if (_open) widget.child,
+      ],
+    ),
+  );
+}
+
+class _Triangle extends CustomPainter {
+  const _Triangle();
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, size.height / 2)
+      ..lineTo(0, size.height)
+      ..close(),
+    Paint()..color = Ex.ink,
+  );
+  @override
+  bool shouldRepaint(_Triangle old) => false;
+}
+
 class _Extra extends StatefulWidget {
   const _Extra(this.extra);
   final Map<String, dynamic> extra;
@@ -420,10 +478,10 @@ class QuestionView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               DefaultTextStyle.merge(
-                style: Ex.text(weight: FontWeight.w600),
+                style: Ex.text(size: 16, weight: FontWeight.w500),
                 child: Prose(doc.stem.isEmpty ? '(no question text)' : doc.stem),
               ),
-              if (marks != null && marks! > 0) Text(marksText(marks!), style: Ex.mutedSmall),
+              if (marks != null && marks! > 0) ...[const SizedBox(height: 8), Text(marksText(marks!), style: Ex.mutedSmall)],
             ],
           ),
         ),
