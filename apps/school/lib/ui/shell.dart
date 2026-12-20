@@ -19,6 +19,7 @@ import '../session.dart';
 import '../sync/school.dart';
 import 'account.dart';
 import 'kit.dart';
+import 'photo.dart' show MyPhoto;
 import 'logo.dart';
 import 'scope.dart';
 import 'search.dart';
@@ -272,7 +273,7 @@ class _SchoolShellState extends State<SchoolShell> {
                 Container(
                   height: 60,
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  decoration: const BoxDecoration(color: Ex.paper, border: Border(bottom: BorderSide(color: kLine))),
+                  decoration: const BoxDecoration(color: kBg, border: Border(bottom: BorderSide(color: kLine))),
                   child: Row(
                     children: [
                       Expanded(
@@ -414,7 +415,7 @@ class _AccountTile extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            Initials(name: name.isEmpty ? '?' : name, size: 36),
+            const MyPhoto(size: 36),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -464,7 +465,6 @@ class _SyncAvatar extends StatelessWidget {
   final SchoolSync sync;
   @override
   Widget build(BuildContext context) {
-    final name = session.account.str('name');
     return ListenableBuilder(
       listenable: sync,
       builder: (context, _) => IconButton(
@@ -474,7 +474,7 @@ class _SyncAvatar extends StatelessWidget {
           isLabelVisible: sync.waiting > 0 || sync.link == Link.offline,
           backgroundColor: Ex.amberInk,
           smallSize: 9,
-          child: Initials(name: name.isEmpty ? '?' : name, size: 30),
+          child: const MyPhoto(size: 30),
         ),
       ),
     );

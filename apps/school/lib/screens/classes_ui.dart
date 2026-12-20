@@ -44,7 +44,7 @@ class TableCard extends StatelessWidget {
             ),
           Container(
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -188,7 +188,7 @@ class FormCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: EdgeInsets.only(top: top),
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
   );
 }

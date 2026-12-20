@@ -358,7 +358,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         Container(
                           width: 280,
                           clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+                          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -391,7 +391,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         Container(
                           width: 320,
                           padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+                          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [

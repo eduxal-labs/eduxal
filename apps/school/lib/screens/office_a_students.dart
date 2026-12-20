@@ -235,7 +235,7 @@ class StudentPage extends StatelessWidget {
         final profile = Container(
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
           child: Row(
             children: [
               StudentPhoto(student: student, name: name, size: 64, stamp: st['photo'] as int?),

@@ -16,6 +16,7 @@ import '../sync/school.dart';
 import 'account.dart';
 import 'kit.dart';
 import 'logo.dart';
+import 'photo.dart' show MyPhoto;
 import 'shell.dart';
 import 'summary.dart';
 
@@ -80,7 +81,7 @@ class _HomePageState extends State<HomePage> {
                     isLabelVisible: session.offline,
                     backgroundColor: Ex.amberInk,
                     smallSize: 9,
-                    child: Initials(name: session.account.str('name').isEmpty ? '?' : session.account.str('name'), size: 32),
+                    child: const MyPhoto(size: 32),
                   ),
                 ),
               ),

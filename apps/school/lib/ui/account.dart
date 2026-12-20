@@ -1,9 +1,11 @@
 // Account: profile, sync state and what waits to sync, what you can do at this school (resources
 // with action icons, the same display as role editing), devices, notification and language
 // settings, and the account actions (change phone, leave a school, copy of your data, delete,
-// sign out). Phone: full screen. Desktop: side panel.
+// sign out). A full page everywhere: big photo you can change, name, then grouped cards; sessions,
+// permissions and edits open as sheets.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:country_flags/country_flags.dart';
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, CodeBoxes;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
@@ -16,6 +18,8 @@ import '../session.dart';
 import '../sync/school.dart';
 import '../screens/office_a_common.dart' show actionKey, cap, resourceLabel, tableIcon;
 import 'kit.dart';
+import 'photo.dart';
+import 'sign_in.dart' show CodeBoxes, CodeBoxesState, CountrySheet, fallbackCountries;
 import 'summary.dart' show streamName;
 import 'scope.dart';
 
@@ -25,8 +29,12 @@ Future<void> openAccount(BuildContext context, {SchoolCtx? school}) {
   return Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute(
       builder: (c) => Scaffold(
-        appBar: AppBar(title: const Text('Your account')),
-        body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: body(c))),
+        appBar: AppBar(
+          shape: const Border(),
+          leadingWidth: 72,
+          leading: const Padding(padding: EdgeInsets.only(left: 16), child: Center(child: BackSquare())),
+        ),
+        body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: body(c))),
       ),
     ),
   );
@@ -41,10 +49,15 @@ class AccountBody extends StatefulWidget {
 
 class _AccountBodyState extends State<AccountBody> {
   List<Json>? _sessions;
+  bool _photoBusy = false;
 
   @override
   void initState() {
     super.initState();
+    _loadSessions();
+  }
+
+  void _loadSessions() {
     api.sessions().then((s) {
       if (mounted) setState(() => _sessions = s);
     }, onError: (_) {});
@@ -52,101 +65,153 @@ class _AccountBodyState extends State<AccountBody> {
 
   @override
   Widget build(BuildContext context) {
-    final a = session.account;
     final schools = session.user.schools().where((s) => s['membership'] == 1).toList();
     final sch = widget.school;
     return ListenableBuilder(
       listenable: Listenable.merge([session, ...session.openSchools]),
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        children: [
-          Row(
-            children: [
-              Initials(name: a.str('name').isEmpty ? '?' : a.str('name'), size: 56),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(a.str('name'), style: Ex.heading(size: 20)),
-                    Text(a.str('phone'), style: Ex.text(size: 14, color: kMuted)),
-                    if (a.str('email').isNotEmpty) Text(a.str('email'), style: Ex.text(size: 14, color: kMuted)),
-                  ],
-                ),
+      builder: (context, _) {
+        final a = session.account;
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+          children: [
+            Center(child: _PhotoHeader(busy: _photoBusy, onTap: _photoMenu)),
+            const SizedBox(height: 16),
+            Text(a.str('name'), textAlign: TextAlign.center, style: Ex.heading(size: 26, weight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(a.str('phone'), textAlign: TextAlign.center, style: Ex.text(size: 16, color: kMuted)),
+            Group(
+              title: 'Profile',
+              top: 28,
+              children: [
+                ValueRow(icon: LucideIcons.user, label: 'Name', value: a.str('name'), onTap: _editName),
+                ValueRow(icon: LucideIcons.phone, label: 'Phone', value: a.str('phone'), onTap: _changePhone),
+                ValueRow(icon: LucideIcons.mail, label: 'Email', value: a.str('email'), empty: 'Add an email', onTap: _editEmail),
+              ],
+            ),
+            Group(
+              title: 'Sync',
+              children: [
+                for (final s in schools) _SyncRow(sync: session.school(s['id'] as String), name: s['name'] as String),
+              ],
+            ),
+            Group(
+              title: 'Preferences',
+              children: [
+                Item(icon: LucideIcons.bell, title: 'Notifications', meta: 'Fees, attendance, results, notices and sick-bay visits', onTap: () => toast('Notification choices are set per kind on each device.')),
+                Item(icon: LucideIcons.languages, title: 'Language', right: 'English', onTap: () => toast('More languages are coming.')),
+              ],
+            ),
+            if (sch != null)
+              Group(
+                title: sch.name,
+                children: [
+                  Item(icon: LucideIcons.shieldCheck, title: 'What you can do here', onTap: () => openSheet<void>(context, title: 'What you can do at ${sch.name}', builder: (_) => _CanDo(ctx: sch))),
+                  Item(icon: LucideIcons.doorOpen, title: 'Leave ${sch.name}', tint: Tint.red, danger: true, onTap: () => _leave(sch)),
+                ],
               ),
-              TextButton(onPressed: _editProfile, child: const Text('Edit')),
-            ],
-          ),
-          Group(
-            title: 'Sync',
-            children: [
-              for (final s in schools)
-                _SyncRow(sync: session.school(s['id'] as String), name: s['name'] as String),
-            ],
-            empty: 'No schools on this device yet.',
-          ),
-          if (sch != null) _CanDo(ctx: sch),
-          Group(
-            title: 'Devices',
-            children: [
-              if (_sessions == null)
-                const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator())
-              else
-                for (final d in _sessions!)
-                  Item(
-                    icon: Icons.devices_other,
-                    title: d.str('name').isEmpty ? 'A device' : d.str('name'),
-                    meta: d['current'] == true ? 'This device' : 'Last used ${ago(d['used'] as int? ?? d['created'] as int?)}',
-                    action: d['current'] == true ? null : 'Sign out',
-                    onAction: () => _revoke(d),
-                  ),
-            ],
-          ),
-          Group(
-            title: 'Settings',
-            children: [
-              Item(icon: Icons.notifications_none, title: 'Notifications', meta: 'Fees, attendance, results, notices and sick-bay visits', onTap: () => toast('Notification choices are set per kind on each device.')),
-              Item(icon: Icons.translate, title: 'Language', meta: 'English', onTap: () => toast('More languages are coming.')),
-              Item(icon: Icons.phone_iphone, title: 'Change phone number', meta: 'A code goes to the new number', onTap: _changePhone),
-              Item(icon: Icons.gavel_outlined, title: 'Terms and privacy', meta: a['terms'] == null ? 'eduxal.com/terms' : 'Accepted ${date(a['terms'] as int?)}', onTap: () => launchUrl(Uri.parse('https://eduxal.com/terms'))),
-            ],
-          ),
-          Group(
-            title: 'Your data',
-            children: [
-              if (sch != null) Item(icon: Icons.logout, title: 'Leave ${sch.name}', meta: 'Its data is removed from this device', tint: Tint.red, onTap: () => _leave(sch)),
-              Item(icon: Icons.download_outlined, title: 'Get a copy of your data', meta: 'Your account, sessions and memberships', onTap: _export),
-              Item(icon: Icons.delete_outline, title: 'Delete your account', tint: Tint.red, meta: 'Schools keep their records of your children', onTap: _delete),
-            ],
-          ),
-          const SizedBox(height: 22),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), foregroundColor: Ex.redInk),
-            onPressed: _signOut,
-            icon: const Icon(Icons.logout),
-            label: const Text('Sign out'),
-          ),
-        ],
-      ),
+            Group(
+              title: '',
+              children: [
+                Item(icon: LucideIcons.laptop, title: 'Sessions', right: _sessions == null ? null : '${_sessions!.length}', chevron: true, onTap: _openSessions),
+                Item(icon: LucideIcons.fileText, title: 'Terms and privacy', meta: a['terms'] == null ? null : 'Accepted ${date(a['terms'] as int?)}', onTap: () => launchUrl(Uri.parse('https://eduxal.com/terms'))),
+                Item(icon: LucideIcons.download, title: 'Get a copy of your data', onTap: _export),
+                Item(icon: LucideIcons.logOut, title: 'Sign out', onTap: _signOut),
+                Item(icon: LucideIcons.trash2, title: 'Delete account', tint: Tint.red, danger: true, onTap: _delete),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
-  Future<void> _editProfile() async {
-    final a = session.account;
+  Future<void> _photoMenu() async {
+    final has = session.account['photo'] != null;
+    if (!has) return _pickPhoto();
+    final pick = await openSheet<String>(
+      context,
+      title: 'Your photo',
+      builder: (c) => CardList([
+        Item(icon: LucideIcons.imagePlus, title: 'Choose a new photo', onTap: () => Navigator.pop(c, 'pick')),
+        Item(icon: LucideIcons.trash2, title: 'Remove photo', tint: Tint.red, danger: true, onTap: () => Navigator.pop(c, 'remove')),
+      ]),
+    );
+    if (!mounted) return;
+    if (pick == 'pick') await _pickPhoto();
+    if (pick == 'remove') {
+      setState(() => _photoBusy = true);
+      await removeMyPhoto(context);
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  Future<void> _pickPhoto() async {
+    setState(() => _photoBusy = true);
+    try {
+      await changeMyPhoto(context);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  Future<void> _editName() async {
     final ok = await openForm(
       context,
-      title: 'Your profile',
-      fields: [
-        FieldSpec('name', 'Full name', value: a.str('name'), required: true),
-        FieldSpec('email', 'Email (optional)', type: FieldType.email, value: a.str('email')),
-      ],
-      submit: 'Update',
+      title: 'Your name',
+      fields: [FieldSpec('name', 'Full name', value: session.account.str('name'), required: true, max: 80)],
+      submit: 'Save',
+      onSubmit: (v) async => session.setAccount(await api.updateAccount(name: v.str('name').trim())),
+    );
+    if (ok) done('Name saved.');
+  }
+
+  Future<void> _editEmail() async {
+    final ok = await openForm(
+      context,
+      title: 'Your email',
+      intro: 'Optional. Used for receipts and a copy of your data.',
+      fields: [FieldSpec('email', 'Email', type: FieldType.email, value: session.account.str('email'))],
+      submit: 'Save',
       onSubmit: (v) async {
-        final r = await api.updateAccount(name: v.str('name'), email: v.str('email').isEmpty ? null : v.str('email'));
-        session.setAccount(r);
+        final e = v.str('email').trim();
+        session.setAccount(await api.updateAccount(email: e.isEmpty ? null : e));
       },
     );
-    if (ok) done('Profile updated.');
+    if (ok) done('Email saved.');
+  }
+
+  Future<void> _openSessions() async {
+    await openSheet<void>(
+      context,
+      title: 'Sessions',
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) {
+          final list = _sessions;
+          if (list == null) return const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator());
+          return CardList([
+            for (final d in list)
+              Item(
+                icon: d.str('name').toLowerCase().contains(RegExp('android|iphone|ios|phone')) ? LucideIcons.smartphone : LucideIcons.laptop,
+                title: d.str('name').isEmpty ? 'A device' : d.str('name'),
+                meta: d['current'] == true ? 'You are using it now' : 'Last used ${ago(d['used'] as int? ?? d['created'] as int?)}',
+                tag: d['current'] == true ? 'This device' : null,
+                tagTint: Tint.teal,
+                trailing: d['current'] == true
+                    ? null
+                    : IconButton(
+                        tooltip: 'Sign out this device',
+                        icon: const Icon(LucideIcons.logOut, color: Ex.redInk, size: 20),
+                        onPressed: () async {
+                          await _revoke(d);
+                          set(() {});
+                        },
+                      ),
+              ),
+          ]);
+        },
+      ),
+    );
+    _loadSessions();
   }
 
   Future<void> _revoke(Json d) async {
@@ -162,29 +227,8 @@ class _AccountBodyState extends State<AccountBody> {
   }
 
   Future<void> _changePhone() async {
-    String phone = '';
-    final sent = await openForm(
-      context,
-      title: 'Change phone number',
-      fields: [FieldSpec('phone', 'New number with country code', type: FieldType.tel, placeholder: '+254712345678', required: true)],
-      submit: 'Send code',
-      onSubmit: (v) async {
-        phone = v.str('phone');
-        await api.changePhone(phone);
-      },
-    );
-    if (!sent || !mounted) return;
-    final ok = await openForm(
-      context,
-      title: 'Enter the code',
-      fields: [FieldSpec('code', 'Code sent on WhatsApp to $phone', type: FieldType.number, required: true)],
-      submit: 'Change number',
-      onSubmit: (v) async {
-        final r = await api.verifyPhone(phone, v.str('code'));
-        session.setAccount(r);
-      },
-    );
-    if (ok) done('Your number is now $phone.');
+    final phone = await openSheet<String>(context, title: 'Change phone number', builder: (c) => const ChangePhone());
+    if (phone != null) done('Your number is now $phone.');
   }
 
   Future<void> _leave(SchoolCtx s) async {
@@ -267,15 +311,18 @@ class _SyncRow extends StatelessWidget {
     final w = sync.waiting;
     final off = sync.link == Link.offline;
     return Item(
-      icon: off ? Icons.cloud_off : Icons.cloud_done_outlined,
+      icon: off ? LucideIcons.cloudOff : LucideIcons.cloudCheck,
       tint: off ? Tint.amber : Tint.teal,
       title: name,
       meta: off ? (w > 0 ? '$w changes saved on this device, waiting to send' : 'Offline, nothing waiting') : (w > 0 ? 'Sending $w changes…' : 'Up to date'),
-      action: 'Sync now',
-      onAction: () {
-        sync.syncNow();
-        if (sync.link == Link.offline) toast('You are offline. Everything is saved and sends when you are back online.');
-      },
+      trailing: IconButton(
+        tooltip: 'Sync now',
+        icon: const Icon(LucideIcons.refreshCw, size: 20),
+        onPressed: () {
+          sync.syncNow();
+          if (sync.link == Link.offline) toast('You are offline. Everything is saved and sends when you are back online.');
+        },
+      ),
     );
   }
 }
@@ -291,7 +338,7 @@ class _CanDo extends StatelessWidget {
     final a = ctx.access;
     final cat = Catalogue.current!;
     if (a.owner) {
-      return Group(title: 'What you can do here', children: [Item(icon: Icons.verified_user_outlined, tint: Tint.teal, title: 'Everything at ${ctx.name}', meta: 'You are an owner')]);
+      return Group(title: '', top: 0, children: [Item(icon: Icons.verified_user_outlined, tint: Tint.teal, title: 'Everything at ${ctx.name}', meta: 'You are an owner')]);
     }
     final byRes = <int, Map<int, Set<String>>>{}; // resource -> action -> places
     for (final g in a.grants) {
@@ -339,7 +386,7 @@ class _CanDo extends StatelessWidget {
         ),
       );
     }
-    return Group(title: 'What you can do here', empty: 'Nothing beyond reading notices and the timetable.', children: rows);
+    return Group(title: '', top: 0, empty: 'Nothing beyond reading notices and the timetable.', children: rows);
   }
 
   /// The catalogue's words are about a holder ("they teach"); here they are about you.
@@ -358,5 +405,211 @@ class _CanDo extends StatelessWidget {
     };
     if (limits == null) return where;
     return g.scope == Scope.school ? limits : '$where, $limits';
+  }
+}
+
+/// The photo at the top of the account page: big and round, with a camera button to change it.
+class _PhotoHeader extends StatelessWidget {
+  const _PhotoHeader({required this.busy, required this.onTap});
+  final bool busy;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Change your photo',
+    child: GestureDetector(
+      onTap: busy ? null : onTap,
+      child: SizedBox(
+        width: 124,
+        height: 124,
+        child: Stack(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: Ex.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))]),
+              child: const MyPhoto(size: 116),
+            ),
+            if (busy) const Positioned.fill(child: Center(child: SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3)))),
+            Positioned(
+              right: 0,
+              bottom: 2,
+              child: Tooltip(
+                message: 'Change your photo',
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: Ex.tealInk, shape: BoxShape.circle, border: Border.all(color: Ex.white, width: 3)),
+                  child: const Icon(LucideIcons.camera, size: 17, color: Ex.white),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Change your number: pick the country, type the number, then the 6-digit code sent to the new
+/// number on WhatsApp. Pops the new number when it is changed.
+class ChangePhone extends StatefulWidget {
+  const ChangePhone({super.key});
+  @override
+  State<ChangePhone> createState() => _ChangePhoneState();
+}
+
+class _ChangePhoneState extends State<ChangePhone> {
+  List<Json> _countries = [];
+  String _country = 'KE';
+  final _local = TextEditingController();
+  final _code = GlobalKey<CodeBoxesState>();
+  String? _sent;
+  String _devCode = '';
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final mine = session.account.str('phone');
+    api.countries().then((c) {
+      if (!mounted || c.isEmpty) return;
+      setState(() {
+        _countries = c;
+        // start on the country of the current number
+        final m = c.where((x) => x.str('prefix').isNotEmpty && mine.startsWith(x.str('prefix'))).firstOrNull;
+        if (m != null) _country = m.str('code');
+      });
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _local.dispose();
+    super.dispose();
+  }
+
+  List<Json> get _list => _countries.isEmpty ? fallbackCountries.map((m) => Json.from(m)).toList() : _countries;
+  String get _prefix => _list.where((c) => c['code'] == _country).map((c) => c.str('prefix')).firstOrNull ?? '+254';
+  String get _full => '$_prefix${_local.text.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '')}';
+
+  Future<void> _go(Future<void> Function() f) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await f();
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final p = _full;
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(p)) return setState(() => _error = 'Enter the new number, for example 712 345 678.');
+    if (p == session.account.str('phone')) return setState(() => _error = 'That is already your number.');
+    await _go(() async {
+      final r = await api.changePhone(p);
+      setState(() {
+        _sent = p;
+        _devCode = r.str('code');
+      });
+    });
+  }
+
+  Future<void> _verify(String code) async {
+    if (code.length != 6) return;
+    await _go(() async {
+      session.setAccount(await api.verifyPhone(_sent!, code));
+      if (mounted) Navigator.of(context).pop(_sent);
+    });
+    if (_error != null) _code.currentState?.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final err = _error == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk)));
+    if (_sent == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('A 6-digit code goes to the new number on WhatsApp.', style: Ex.text(size: 14.5, color: kMuted)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              OutlinedButton(
+                onPressed: () async {
+                  final picked = await showModalBottomSheet<String>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    builder: (c) => CountrySheet(countries: _list, value: _country),
+                  );
+                  if (picked != null) setState(() => _country = picked);
+                },
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54), padding: const EdgeInsets.symmetric(horizontal: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CountryFlag.fromCountryCode(_country, theme: const ImageTheme(width: 24, height: 17, shape: RoundedRectangle(3))),
+                    const SizedBox(width: 8),
+                    Text(_prefix, style: Ex.text(size: 17, weight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _local,
+                  autofocus: true,
+                  keyboardType: TextInputType.phone,
+                  style: Ex.text(size: 17, weight: FontWeight.w600),
+                  decoration: const InputDecoration(hintText: '712 345 678'),
+                  onSubmitted: (_) => _send(),
+                ),
+              ),
+            ],
+          ),
+          err,
+          const SizedBox(height: 18),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : _send, child: Text(_busy ? 'Sending…' : 'Send code')),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text.rich(
+          TextSpan(
+            style: Ex.text(size: 14.5, color: kMuted),
+            children: [
+              const TextSpan(text: 'Enter the 6 digits sent on WhatsApp to '),
+              TextSpan(text: _sent, style: Ex.text(size: 14.5, weight: FontWeight.w700)),
+              const TextSpan(text: '.'),
+            ],
+          ),
+        ),
+        if (_devCode.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Ex.amberSoft, borderRadius: BorderRadius.circular(10)),
+            child: Text('Development server: the code is $_devCode', style: Ex.text(size: 14, color: Ex.amberInk)),
+          ),
+        const SizedBox(height: 14),
+        CodeBoxes(key: _code, enabled: !_busy, onComplete: _verify),
+        err,
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: _busy ? null : () => setState(() => _sent = null), child: const Text('Use another number')),
+        ),
+      ],
+    );
   }
 }

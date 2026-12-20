@@ -1,5 +1,5 @@
 // Sign in with a phone number and a 6-digit code (sent on WhatsApp). No password.
-// A new number sets up an account. After the first sign-in the app works offline.
+// A new number sets up an account.
 
 import 'dart:async';
 
@@ -141,27 +141,24 @@ class _SignInPageState extends State<SignInPage> {
 
   @override
   Widget build(BuildContext context) {
+    // the button sits right under what it sends, not pinned to the bottom of the screen
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 420, minHeight: box.maxHeight - 48),
-                child: IntrinsicHeight(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    child: Column(
-                      key: ValueKey(_step),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: switch (_step) {
-                        _Step.phone => _phoneStep(),
-                        _Step.code => _codeStep(),
-                        _Step.setup => _setupStep(),
-                      },
-                    ),
-                  ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: Column(
+                  key: ValueKey(_step),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: switch (_step) {
+                    _Step.phone => _phoneStep(),
+                    _Step.code => _codeStep(),
+                    _Step.setup => _setupStep(),
+                  },
                 ),
               ),
             ),
@@ -186,7 +183,7 @@ class _SignInPageState extends State<SignInPage> {
         );
 
   List<Widget> _phoneStep() => [
-    const SizedBox(height: 40),
+    const SizedBox(height: 32),
     Align(
       alignment: Alignment.centerLeft,
       child: ClipRRect(borderRadius: BorderRadius.circular(18), child: const Image(image: Ex.logo, width: 72, height: 72)),
@@ -236,26 +233,7 @@ class _SignInPageState extends State<SignInPage> {
     const SizedBox(height: 10),
     Text('We send a 6-digit code on WhatsApp. There is no password.', style: Ex.mutedSmall),
     _errorLine(),
-    const Spacer(),
     const SizedBox(height: 24),
-    Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(12)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.lock_outline, size: 20, color: Ex.tealInk),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'After this first sign-in the app works without internet. Your school data is stored on this device.',
-              style: Ex.text(size: 13.5, color: Ex.tealInk, height: 1.45),
-            ),
-          ),
-        ],
-      ),
-    ),
-    const SizedBox(height: 14),
     FilledButton(
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
       onPressed: _busy ? null : _sendCode,
@@ -322,7 +300,6 @@ class _SignInPageState extends State<SignInPage> {
         TextButton(onPressed: () => _lostNumber(context), child: const Text('I no longer have this number')),
       ],
     ),
-    const Spacer(),
     const SizedBox(height: 24),
     FilledButton(
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
@@ -345,7 +322,7 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   List<Widget> _setupStep() => [
-    const SizedBox(height: 40),
+    const SizedBox(height: 32),
     Text('Welcome to Eduxal', style: Ex.heading(size: 28, weight: FontWeight.w800)),
     const SizedBox(height: 8),
     Text('$_phone is new here. Tell us your name so your school knows it is you.', style: Ex.text(size: 16, color: Ex.muted, height: 1.5)),
@@ -370,9 +347,7 @@ class _SignInPageState extends State<SignInPage> {
       contentPadding: EdgeInsets.zero,
       title: Text('I accept the Eduxal terms and privacy policy', style: Ex.text(size: 14)),
     ),
-    const _TermsLine(),
     _errorLine(),
-    const Spacer(),
     const SizedBox(height: 24),
     FilledButton(
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
@@ -397,7 +372,6 @@ class _TermsLine extends StatelessWidget {
         link('Terms', 'https://eduxal.com/terms'),
         Text(' and ', style: Ex.text(size: 12.5, color: Ex.muted)),
         link('Privacy policy', 'https://eduxal.com/privacy'),
-        Text('.', style: Ex.text(size: 12.5, color: Ex.muted)),
       ],
     );
   }

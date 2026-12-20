@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'session.dart';
 import 'ui/home.dart';
+import 'ui/kit.dart' show schoolTheme;
 import 'ui/sign_in.dart';
 
 class EduxalApp extends StatelessWidget {
@@ -11,7 +12,7 @@ class EduxalApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Eduxal',
     debugShowCheckedModeBanner: false,
-    theme: eduxalTheme(),
+    theme: schoolTheme(),
     scaffoldMessengerKey: messengerKey,
     home: ListenableBuilder(
       listenable: session,

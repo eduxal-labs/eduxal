@@ -65,7 +65,7 @@ class StudentPhoto extends StatelessWidget {
 }
 
 /// Shrinks a picture to at most [max] px on its long side, as PNG.
-Future<Uint8List> _shrink(Uint8List bytes, {int max = 720}) async {
+Future<Uint8List> shrinkPhoto(Uint8List bytes, {int max = 720}) async {
   final probe = await ui.instantiateImageCodec(bytes);
   final first = (await probe.getNextFrame()).image;
   final w = first.width, h = first.height;
@@ -86,13 +86,18 @@ Future<Uint8List> _shrink(Uint8List bytes, {int max = 720}) async {
 Future<void> changeStudentPhoto(BuildContext context, {required String student, required String name}) async {
   final s = School.of(context);
   if (!s.sync.online) return toast('Photos upload when you are online. Try again with a connection.', bad: true);
-  final r = await FilePicker.platform.pickFiles(dialogTitle: 'Photo of $name', type: FileType.image, withData: true);
+  final FilePickerResult? r;
+  try {
+    r = await FilePicker.platform.pickFiles(dialogTitle: 'Photo of $name', type: FileType.image, withData: true);
+  } catch (_) {
+    return toast('The file picker could not open on this device.', bad: true);
+  }
   final f = r?.files.firstOrNull;
   if (f == null) return;
   final raw = f.bytes ?? (f.path == null ? null : await File(f.path!).readAsBytes());
   if (raw == null) return;
   try {
-    final png = await _shrink(raw);
+    final png = await shrinkPhoto(raw);
     await api.putStudentPhoto(s.id, student, png, 'image/png');
     // the school's row change (students.photo) arrives over sync; the new stamp fetches the photo
     done('Photo of $name saved.');
@@ -113,5 +118,110 @@ Future<void> removeStudentPhoto(BuildContext context, {required String student, 
     done('Photo removed.');
   } catch (e) {
     toastError(e);
+  }
+}
+
+// Your own photo. The System keeps it (PUT/DELETE /account/photo, GET /users/{id}/photo) and
+// account.photo is its upload time; it is cached on disk as photos/me-<stamp> so it shows offline.
+
+final _mine = <int, Future<Uint8List?>>{};
+
+Future<Uint8List?> _myPhoto(String id, int stamp) => _mine.putIfAbsent(stamp, () async {
+  final dir = Directory('${session.dir}/photos');
+  final file = File('${dir.path}/me-$stamp');
+  if (await file.exists()) return file.readAsBytes();
+  if (demoMode) return null;
+  try {
+    final bytes = await api.photo(id);
+    await dir.create(recursive: true);
+    await for (final old in dir.list()) {
+      if (old.path.split('/').last.startsWith('me-')) await old.delete();
+    }
+    await file.writeAsBytes(bytes);
+    return bytes;
+  } catch (_) {
+    _mine.remove(stamp);
+    return null;
+  }
+});
+
+/// The signed-in person's photo, or their initials.
+class MyPhoto extends StatelessWidget {
+  const MyPhoto({super.key, this.size = 40});
+  final double size;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final a = session.account;
+      final name = a.str('name').isEmpty ? '?' : a.str('name');
+      final stamp = a['photo'] as int?;
+      final face = Initials(name: name, size: size);
+      if (stamp == null) return face;
+      return FutureBuilder<Uint8List?>(
+        future: _myPhoto(a.str('id'), stamp),
+        builder: (context, snap) => snap.data == null
+            ? face
+            : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => face)),
+      );
+    },
+  );
+}
+
+/// Picks a picture, shrinks it and makes it your photo. Online only. Returns true when saved.
+Future<bool> changeMyPhoto(BuildContext context) async {
+  final FilePickerResult? r;
+  try {
+    r = await FilePicker.platform.pickFiles(dialogTitle: 'Your photo', type: FileType.image, withData: true);
+  } catch (_) {
+    toast('The file picker could not open on this device.', bad: true);
+    return false;
+  }
+  final f = r?.files.firstOrNull;
+  if (f == null) return false;
+  final raw = f.bytes ?? (f.path == null ? null : await File(f.path!).readAsBytes());
+  if (raw == null) return false;
+  final Uint8List png;
+  try {
+    png = await shrinkPhoto(raw, max: 512);
+  } catch (_) {
+    toast('That file could not be used as a photo. Try a JPEG or PNG.', bad: true);
+    return false;
+  }
+  return saveMyPhoto(png);
+}
+
+/// Uploads [png] as your photo and keeps a copy on this device.
+Future<bool> saveMyPhoto(Uint8List png) async {
+  try {
+    final r = await api.uploadPhoto(png, 'image/png');
+    final stamp = r['photo'] as int;
+    final dir = Directory('${session.dir}/photos');
+    await dir.create(recursive: true);
+    await File('${dir.path}/me-$stamp').writeAsBytes(png);
+    _mine[stamp] = Future.value(png);
+    session.setAccount({'photo': stamp});
+    done('Photo saved.');
+    return true;
+  } on ApiError catch (e) {
+    toast(e.status == 413 ? 'That photo is too big. Pick a smaller one.' : errorText(e), bad: true);
+  } catch (_) {
+    toast('Photos upload when you are online. Try again with a connection.', bad: true);
+  }
+  return false;
+}
+
+Future<bool> removeMyPhoto(BuildContext context) async {
+  final ok = await confirm(context, title: 'Remove your photo?', body: 'Your initials show instead.', yes: 'Remove', danger: true);
+  if (!ok) return false;
+  try {
+    await api.deletePhoto();
+    _mine.clear();
+    session.setAccount({'photo': null});
+    done('Photo removed.');
+    return true;
+  } catch (e) {
+    toastError(e);
+    return false;
   }
 }

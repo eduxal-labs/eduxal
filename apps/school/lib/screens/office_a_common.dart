@@ -323,7 +323,7 @@ class FormCard extends StatelessWidget {
         if (title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: GroupTitle(title)),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -381,7 +381,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   Container(
                     clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

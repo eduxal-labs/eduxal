@@ -110,9 +110,9 @@ class _AreaButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Ex.white,
-    shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+    shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
     child: InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: Stack(
         children: [
@@ -153,9 +153,9 @@ class _AreaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Ex.white,
-    shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+    shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
     child: InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(16),

@@ -23,8 +23,11 @@ enum Tint {
   final Color fg;
 }
 
-const kLine = Color(0xFFEFEDE6);
-const kCardBorder = Color(0xFFE6E3DA);
+// The app's look (Geek, Dec 20 reference): a cool light background, white cards with large
+// rounded corners and soft borders, plain line icons, uppercase group labels, roomy rows.
+const kBg = Color(0xFFF5F6F8);
+const kLine = Color(0xFFEDEFF2);
+const kCardBorder = Color(0xFFE4E7EC);
 const kMuted = Color(0xFF5B6075);
 const kBody = Color(0xFF3D4366);
 
@@ -46,6 +49,9 @@ class Item extends StatelessWidget {
     this.onAction,
     this.onTap,
     this.leading,
+    this.trailing,
+    this.danger = false,
+    this.chevron = false,
   });
 
   final IconData icon;
@@ -68,26 +74,33 @@ class Item extends StatelessWidget {
   final VoidCallback? onAction;
   final VoidCallback? onTap;
 
-  /// Replaces the icon square (e.g. an avatar).
+  /// Replaces the icon (e.g. an avatar).
   final Widget? leading;
+
+  /// An icon button (or other small control) at the end of the row.
+  final Widget? trailing;
+
+  /// A destructive row (delete, leave): the title is red too.
+  final bool danger;
+
+  /// Shows the chevron even with right text.
+  final bool chevron;
 
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final lead =
         leading ??
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(color: tint.bg, borderRadius: BorderRadius.circular(10)),
-          child: Icon(icon, size: 19, color: tint.fg),
+        SizedBox(
+          width: 28,
+          child: Icon(icon, size: 22, color: tint == Tint.ink ? kBody : tint.fg),
         );
     final titleLine = Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(title, style: Ex.text(size: wide ? 14.5 : 15, weight: FontWeight.w600, height: 1.3)),
+        Text(title, style: Ex.text(size: wide ? 15 : 16, weight: FontWeight.w500, height: 1.3, color: danger ? Ex.redInk : Ex.ink)),
         if (tag != null) Pill(tag!, tint: tagTint),
         if (waiting) const Pill('Waiting to sync', tint: Tint.amber),
       ],
@@ -125,16 +138,17 @@ class Item extends StatelessWidget {
                   Expanded(flex: 6, child: metaText ?? const SizedBox()),
                   if (rightText != null) ...[const SizedBox(width: 12), rightText],
                   if (button != null) ...[const SizedBox(width: 12), button],
+                  if (trailing != null) ...[const SizedBox(width: 8), trailing!],
                 ],
               ),
             ),
           )
         : Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            padding: EdgeInsets.fromLTRB(18, 15, trailing == null ? 16 : 6, 15),
             child: Row(
               children: [
                 lead,
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,7 +157,8 @@ class Item extends StatelessWidget {
                 ),
                 if (rightText != null) ...[const SizedBox(width: 10), rightText],
                 if (button != null) ...[const SizedBox(width: 10), button],
-                if (button == null && rightText == null && onTap != null) const Icon(Icons.chevron_right, color: Ex.faint),
+                if (trailing != null) ...[const SizedBox(width: 4), trailing!],
+                if (button == null && trailing == null && (rightText == null || chevron) && onTap != null && !danger) ...[const SizedBox(width: 6), const Icon(Icons.chevron_right, color: Ex.faint)],
               ],
             ),
           );
@@ -186,15 +201,16 @@ class Group extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Expanded(child: GroupTitle(title)),
-                ?trailing,
-              ],
+          if (title.isNotEmpty || trailing != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 6, bottom: 10),
+              child: Row(
+                children: [
+                  Expanded(child: GroupTitle(title)),
+                  ?trailing,
+                ],
+              ),
             ),
-          ),
           CardList(
             children.isEmpty
                 ? [
@@ -216,7 +232,7 @@ class GroupTitle extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w700, color: kMuted).copyWith(letterSpacing: 0.96));
+      Text(text.toUpperCase(), style: Ex.text(size: 13, weight: FontWeight.w700, color: kMuted).copyWith(letterSpacing: 0.9));
 }
 
 /// White card with hairlines between children.
@@ -226,7 +242,7 @@ class CardList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(20)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -270,9 +286,9 @@ class Tiles extends StatelessWidget {
                 width: w,
                 child: Material(
                   color: Ex.white,
-                  shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
                     onTap: t.onTap,
                     child: Padding(
                       padding: const EdgeInsets.all(14),
@@ -352,7 +368,7 @@ class SectionPage extends StatelessWidget {
         children: [
           Expanded(child: list),
           Container(
-            decoration: const BoxDecoration(color: Ex.paper, border: Border(top: BorderSide(color: kLine))),
+            decoration: const BoxDecoration(color: kBg, border: Border(top: BorderSide(color: kLine))),
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
             child: SafeArea(top: false, child: SizedBox(width: double.infinity, child: bottom)),
           ),
@@ -406,6 +422,8 @@ class DrillPage extends StatelessWidget {
     if (!wide) {
       return Scaffold(
         appBar: AppBar(
+          leadingWidth: 68,
+          leading: Navigator.of(context).canPop() ? const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())) : null,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -428,7 +446,7 @@ class DrillPage extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back')),
+            child: const BackSquare(),
           ),
           const SizedBox(height: 6),
           Heading(
@@ -453,6 +471,7 @@ class DrillPage extends StatelessWidget {
 /// `builder` gets a `close` callback. Returns what the sheet popped.
 Future<T?> openSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, String? action, Future<T?> Function(BuildContext)? onAction, bool danger = false}) {
   Widget body(BuildContext c) => Column(
+    mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Flexible(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: builder(c))),
@@ -586,3 +605,80 @@ List<Widget> formWidth(List<Widget> children, {double max = 640}) => [
   for (final c in children)
     Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: c)),
 ];
+
+/// A labelled value row (label small above the value), tapped to edit it.
+class ValueRow extends StatelessWidget {
+  const ValueRow({super.key, required this.icon, required this.label, required this.value, this.empty, this.onTap});
+  final IconData icon;
+  final String label;
+  final String value;
+
+  /// Shown, muted, when there is no value.
+  final String? empty;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
+        child: Row(
+          children: [
+            SizedBox(width: 28, child: Icon(icon, size: 22, color: kBody)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Ex.text(size: 13.5, color: kMuted)),
+                  const SizedBox(height: 2),
+                  Text(value.isEmpty ? (empty ?? '') : value, style: Ex.text(size: 16.5, weight: FontWeight.w500, color: value.isEmpty ? kMuted : Ex.ink)),
+                ],
+              ),
+            ),
+            if (onTap != null) const Icon(Icons.chevron_right, color: Ex.faint),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The back button of full pages: a white rounded square, as in the reference.
+class BackSquare extends StatelessWidget {
+  const BackSquare({super.key});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 46,
+    height: 46,
+    child: Material(
+      color: Ex.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kCardBorder)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => Navigator.of(context).maybePop(),
+        child: Tooltip(message: 'Back', child: Icon(Icons.chevron_left, size: 24, color: Ex.ink)),
+      ),
+    ),
+  );
+}
+
+/// The customer app's theme: the shared Eduxal theme on the cool light background, cards and
+/// sheets with large rounded corners.
+ThemeData schoolTheme() {
+  final t = eduxalTheme();
+  return t.copyWith(
+    scaffoldBackgroundColor: kBg,
+    colorScheme: t.colorScheme.copyWith(surface: kBg, surfaceContainerLow: const Color(0xFFF0F2F5), surfaceContainer: const Color(0xFFF0F2F5), outlineVariant: kCardBorder),
+    dividerColor: kLine,
+    dividerTheme: const DividerThemeData(color: kLine, space: 1, thickness: 1),
+    appBarTheme: t.appBarTheme.copyWith(backgroundColor: kBg, shape: const Border()),
+    bottomSheetTheme: t.bottomSheetTheme.copyWith(
+      backgroundColor: kBg,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    ),
+    cardTheme: t.cardTheme.copyWith(color: Ex.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: kCardBorder))),
+  );
+}
