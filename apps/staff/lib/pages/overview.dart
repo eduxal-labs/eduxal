@@ -508,7 +508,7 @@ List<_TileSpec> _tiles(_Data? d) {
     final failedN = bad.fold(0, (a, b) => a + b);
     out.add(
       _TileSpec(
-        icon: LucideIcons.cpu,
+        icon: LucideIcons.clipboardCheck,
         tone: failedN > 0 ? Tone.wait : Tone.info,
         label: 'AI runs, last 7 days',
         path: '/ai',
