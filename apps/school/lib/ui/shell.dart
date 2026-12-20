@@ -19,6 +19,7 @@ import '../session.dart';
 import '../sync/school.dart';
 import 'account.dart';
 import 'kit.dart';
+import 'section_history.dart';
 import 'photo.dart' show MyPhoto;
 import 'logo.dart';
 import 'scope.dart';
@@ -83,6 +84,7 @@ class SchoolShell extends StatefulWidget {
 class _SchoolShellState extends State<SchoolShell> {
   String _section = 'today';
   String? _openArea;
+  final _history = SectionHistory();
   var _content = GlobalKey<NavigatorState>();
   final _pageKey = GlobalKey();
 
@@ -115,21 +117,43 @@ class _SchoolShellState extends State<SchoolShell> {
     }
   }
 
-  void _select(String key) {
+  Spot get _here => (section: _section, area: _openArea);
+
+  Spot _placeOf(String key) => _areaKeys.contains(key) ? (section: 'office', area: key) : (section: key, area: null);
+
+  void _go(Spot p) => setState(() {
+    _section = p.section;
+    _openArea = p.area;
+    _content = GlobalKey<NavigatorState>();
+  });
+
+  /// A tab in the bottom bar or sidebar: starts fresh; tapping the open tab goes to its top.
+  void _tab(String key) {
+    _history.tab();
     if (key == _section && _openArea == null) {
       _content.currentState?.popUntil((r) => r.isFirst);
       return;
     }
-    setState(() {
-      _openArea = null;
-      if (_areaKeys.contains(key)) {
-        _section = 'office';
-        _openArea = key;
-      } else {
-        _section = key;
-      }
-      _content = GlobalKey<NavigatorState>();
-    });
+    _go(_placeOf(key));
+  }
+
+  /// A jump from inside a page: Back returns to where it came from.
+  void _select(String key) {
+    final to = _placeOf(key);
+    if (to == _here) {
+      _content.currentState?.popUntil((r) => r.isFirst);
+      return;
+    }
+    _history.jump(_here, to);
+    _go(to);
+  }
+
+  /// Back inside the school: true when it went to an earlier screen.
+  bool _back() {
+    final p = _history.back();
+    if (p == null) return false;
+    _go(p);
+    return true;
   }
 
   Set<String> get _areaKeys => {for (final a in areas) a.key};
@@ -148,6 +172,8 @@ class _SchoolShellState extends State<SchoolShell> {
         if (!sections.any((s) => s.key == _section)) {
           final was = _section;
           _section = 'today';
+          _openArea = null;
+          _history.tab();
           if (was != 'today') {
             WidgetsBinding.instance.addPostFrameCallback((_) => toast('Your access changed, so that section is no longer here. Work you did before is still sent.'));
           }
@@ -204,10 +230,18 @@ class _SchoolShellState extends State<SchoolShell> {
 
   Widget _phone(SchoolCtx ctx, List<Section> sections, bool single, Widget page) {
     final idx = sections.indexWhere((s) => s.key == _section).clamp(0, sections.length - 1);
-    return Scaffold(
+    // system Back and the app bar arrow both return to the screen you jumped from first
+    return PopScope(
+      canPop: !_history.canGoBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        leading: IconButton(tooltip: 'All your schools', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back)),
+        leading: _history.canGoBack
+            ? IconButton(tooltip: 'Back', onPressed: _back, icon: const Icon(Icons.arrow_back))
+            : IconButton(tooltip: 'All your schools', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back)),
         title: InkWell(
           onTap: () => Navigator.of(context).maybePop(),
           child: Row(
@@ -236,8 +270,9 @@ class _SchoolShellState extends State<SchoolShell> {
           : CurveBar(
               items: [for (final s in sections) (s.selectedIcon, s.label)],
               selected: idx,
-              onSelected: (i) => _select(sections[i].key),
+              onSelected: (i) => _tab(sections[i].key),
             ),
+      ),
     );
   }
 
@@ -256,9 +291,9 @@ class _SchoolShellState extends State<SchoolShell> {
                   const SizedBox(height: 8),
                   if (!single)
                     for (final s in sections) ...[
-                      _NavItem(icon: s.key == _section ? s.selectedIcon : s.icon, label: s.label, selected: s.key == _section && _openArea == null || s.key == 'office' && _section == 'office', onTap: () => _select(s.key)),
+                      _NavItem(icon: s.key == _section ? s.selectedIcon : s.icon, label: s.label, selected: s.key == _section && _openArea == null || s.key == 'office' && _section == 'office', onTap: () => _tab(s.key)),
                       if (s.key == 'office' && _section == 'office' && ctx.access.officeAreas.length > 1)
-                        for (final a in ctx.access.officeAreas) _NavItem(icon: areaIcon(a.key), label: a.title, selected: _openArea == a.key, onTap: () => _select(a.key), indent: true),
+                        for (final a in ctx.access.officeAreas) _NavItem(icon: areaIcon(a.key), label: a.title, selected: _openArea == a.key, onTap: () => _tab(a.key), indent: true),
                     ],
                   const Spacer(),
                   const Divider(height: 1, color: kLine),
@@ -276,6 +311,10 @@ class _SchoolShellState extends State<SchoolShell> {
                   decoration: const BoxDecoration(color: kBg, border: Border(bottom: BorderSide(color: kLine))),
                   child: Row(
                     children: [
+                      if (_history.canGoBack) ...[
+                        IconButton(tooltip: 'Back', onPressed: _back, icon: const Icon(Icons.arrow_back)),
+                        const SizedBox(width: 8),
+                      ],
                       Expanded(
                         child: Align(
                           alignment: Alignment.centerLeft,
