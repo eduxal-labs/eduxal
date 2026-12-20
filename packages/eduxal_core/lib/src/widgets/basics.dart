@@ -190,7 +190,11 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(body!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5), textAlign: TextAlign.center),
+              child: Text(
+                body!,
+                style: Ex.text(size: 15, color: Ex.muted, height: 1.5),
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
           if (action != null) ...[const SizedBox(height: 14), action!],
@@ -359,7 +363,10 @@ class TipGroup extends StatelessWidget {
       spacing: spacing,
       runSpacing: spacing,
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [...shown, if (rest.isNotEmpty) MoreTips(tips: rest, small: tips.first.size < 20)],
+      children: [
+        ...shown,
+        if (rest.isNotEmpty) MoreTips(tips: rest, small: tips.first.size < 20),
+      ],
     );
   }
 }
@@ -375,7 +382,10 @@ class MoreTips extends StatelessWidget {
     style: MenuStyle(
       backgroundColor: const WidgetStatePropertyAll(Ex.white),
       shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Ex.line)),
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Ex.line),
+        ),
       ),
       padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
     ),
@@ -387,7 +397,8 @@ class MoreTips extends StatelessWidget {
           child: Text(t.label, style: Ex.text(size: 14.5, color: t.danger ? Ex.redInk : Ex.ink)),
         ),
     ],
-    builder: (context, ctl, _) => Tip(icon: LucideIcons.ellipsis, label: 'More actions', size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
+    builder: (context, ctl, _) =>
+        Tip(icon: LucideIcons.ellipsis, label: 'More actions', size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
   );
 }
 
@@ -402,55 +413,61 @@ class LineTile extends StatelessWidget {
   final bool selected;
   final bool dense;
   @override
-  Widget build(BuildContext context) => Material(
-    color: selected ? Ex.white : Colors.transparent,
-    borderRadius: BorderRadius.circular(10),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      hoverColor: Ex.white,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: const BorderSide(color: Ex.line2),
-            // The web marks the open row with a teal bar on its left edge.
-            left: selected ? const BorderSide(color: Ex.teal, width: 3) : BorderSide.none,
+  Widget build(BuildContext context) {
+    // Inside a Group the group draws the lines and corners.
+    final grouped = InGroup.of(context);
+    return Material(
+      color: selected ? (grouped ? Ex.tealSoft.withValues(alpha: 0.45) : Ex.white) : Colors.transparent,
+      borderRadius: grouped ? null : BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: grouped ? Ex.paper : Ex.white,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: grouped ? BorderSide.none : const BorderSide(color: Ex.line2),
+              // The web marks the open row with a teal bar on its left edge.
+              left: selected ? const BorderSide(color: Ex.teal, width: 3) : BorderSide.none,
+            ),
           ),
-        ),
-        constraints: BoxConstraints(minHeight: dense ? 52 : 64),
-        padding: EdgeInsets.fromLTRB(selected ? 5 : 8, dense ? 9 : 12, 8, dense ? 9 : 12),
-        child: Row(
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 14)],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DefaultTextStyle.merge(
-                    style: Ex.text(size: 15, weight: FontWeight.w600, height: 1.38),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    child: title,
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+          constraints: BoxConstraints(minHeight: dense ? 52 : 64),
+          padding: grouped
+              ? EdgeInsets.fromLTRB(selected ? 13 : 16, dense ? 9 : 12, 14, dense ? 9 : 12)
+              : EdgeInsets.fromLTRB(selected ? 5 : 8, dense ? 9 : 12, 8, dense ? 9 : 12),
+          child: Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 14)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     DefaultTextStyle.merge(
-                      style: Ex.text(size: 13, color: Ex.muted),
+                      style: Ex.text(size: 15, weight: FontWeight.w600, height: 1.38),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      child: subtitle!,
+                      child: title,
                     ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      DefaultTextStyle.merge(
+                        style: Ex.text(size: 13, color: Ex.muted),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        child: subtitle!,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-          ],
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Tabs as on the web: text with a teal underline on the chosen one, a line under the row,
@@ -727,6 +744,125 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
           animation: _c,
           builder: (context, child) => Transform.rotate(angle: _c.value * math.pi / 4, child: child),
           child: Tip(icon: Icons.add, label: open ? 'Close' : widget.label, primary: true, onPressed: _toggle),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------- groups (Dec 20 look: white rounded groups on a light page, as Geek's reference) ----------
+
+/// Marks widgets inside a [Group], so rows like [LineTile] drop their own lines and corners.
+class InGroup extends InheritedWidget {
+  const InGroup({super.key, required super.child});
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<InGroup>() != null;
+  @override
+  bool updateShouldNotify(InGroup oldWidget) => false;
+}
+
+/// Small uppercase label above a [Group].
+class Caps extends StatelessWidget {
+  const Caps(this.text, {super.key, this.trailing});
+  final String text;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 22, 6, 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            text.toUpperCase(),
+            style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted).copyWith(letterSpacing: 0.78),
+          ),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+/// A white rounded group of rows with thin lines between them.
+class Group extends StatelessWidget {
+  const Group({super.key, required this.children, this.padding});
+  final List<Widget> children;
+  final EdgeInsetsGeometry? padding;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: BoxDecoration(
+      color: Ex.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Ex.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, c) in children.indexed) ...[if (i > 0) const Divider(height: 1, thickness: 1, color: Ex.paper2), c],
+        ],
+      ),
+    ),
+  );
+}
+
+/// One row of a [Group]: a line icon, an optional small label over the value, and what sits at the end.
+class Entry extends StatelessWidget {
+  const Entry({super.key, required this.icon, required this.title, this.label, this.value, this.trailing, this.onTap, this.danger = false, this.chevron});
+  final IconData icon;
+  final String title;
+
+  /// Small muted text over [title] (e.g. "Name" over "Alagha").
+  final String? label;
+
+  /// Muted text at the end (e.g. a count).
+  final String? value;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  /// Shows a chevron; defaults to true when the row opens something and is not [danger].
+  final bool? chevron;
+  @override
+  Widget build(BuildContext context) {
+    final fg = danger ? Ex.redInk : Ex.ink;
+    final showChevron = chevron ?? (onTap != null && !danger);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: Ex.paper,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: label != null ? 68 : 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: danger ? Ex.redInk : Ex.muted),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (label != null) ...[Text(label!, style: Ex.text(size: 12.5, color: Ex.muted)), const SizedBox(height: 2)],
+                      Text(
+                        title,
+                        style: Ex.text(size: 15.5, weight: label != null ? FontWeight.w600 : FontWeight.w500, color: fg),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                if (value != null) ...[const SizedBox(width: 10), Text(value!, style: Ex.text(size: 15, color: Ex.muted))],
+                if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+                if (showChevron) ...[const SizedBox(width: 8), const Icon(Icons.chevron_right, size: 18, color: Ex.faint)],
+              ],
+            ),
+          ),
         ),
       ),
     );

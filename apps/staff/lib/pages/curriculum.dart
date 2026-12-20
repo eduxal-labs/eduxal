@@ -362,15 +362,23 @@ class _CurriculumPageState extends State<CurriculumPage> {
             child: SpeedDial(
               actions: [
                 if (canPerson)
-                  (LucideIcons.userPlus, 'Add a person', () {
-                    setState(() => _staffTab = true);
-                    _peopleKey.currentState?.add();
-                  }),
+                  (
+                    LucideIcons.userPlus,
+                    'Add a person',
+                    () {
+                      setState(() => _staffTab = true);
+                      _peopleKey.currentState?.add();
+                    },
+                  ),
                 if (_canCreate)
-                  (LucideIcons.book, 'Add a ${levelSingular[_childLevel]}', () {
-                    setState(() => _staffTab = false);
-                    _add();
-                  }),
+                  (
+                    LucideIcons.book,
+                    'Add a ${levelSingular[_childLevel]}',
+                    () {
+                      setState(() => _staffTab = false);
+                      _add();
+                    },
+                  ),
               ],
             ),
           ),
@@ -419,7 +427,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
       // As the web: the list's line under the tabs stays when it is empty.
       return _depth == 0 ? empty : Column(children: [const Divider(), empty]);
     }
-    return Column(children: [const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
+    return Group(children: [for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
   }
 
   Widget _row(String l, List<Json> rows, int i, Json r) {

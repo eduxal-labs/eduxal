@@ -200,8 +200,9 @@ class _JobsPageState extends State<JobsPage> {
               : null,
         )
       else ...[
-        const Divider(),
-        for (final j in _items) JobRow(job: j, selected: id == j.str('id'), onTap: () => _open(j.str('id'))),
+        Group(
+          children: [for (final j in _items) JobRow(job: j, selected: id == j.str('id'), onTap: () => _open(j.str('id')))],
+        ),
         if (_next != null)
           Padding(
             padding: const EdgeInsets.only(top: 14),

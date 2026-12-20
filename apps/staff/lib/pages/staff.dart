@@ -156,25 +156,27 @@ class _StaffPageState extends State<StaffPage> {
     final wide = isWide(context);
     return Column(
       children: [
-        // As the web's .list: a line above the first row.
-        const Divider(height: 1, color: Ex.line),
-        for (final s in shown)
-          LineTile(
-            selected: args.p('id') == s.str('id'),
-            onTap: () => context.go(withQuery('/staff/${s.str('id')}', args.query)),
-            leading: PersonAvatar(name: s.str('name'), id: s.s('id'), photo: s.n('photo')),
-            title: Text(s.str('name')),
-            subtitle: Text('${s.str('title')}${s.s('license') != null ? ' · ${s.s('issuer') ?? 'licence'} ${s.str('license')}' : ''}'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (wide) ...[Text(s.str('phone'), style: Ex.mutedSmall), const SizedBox(width: 14)],
-                StatusChip(label(staffStatus, s.n('status'))),
-                // Phones open the row with a tap; no chevron (as the web).
-                if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
-              ],
-            ),
-          ),
+        Group(
+          children: [
+            for (final s in shown)
+              LineTile(
+                selected: args.p('id') == s.str('id'),
+                onTap: () => context.go(withQuery('/staff/${s.str('id')}', args.query)),
+                leading: PersonAvatar(name: s.str('name'), id: s.s('id'), photo: s.n('photo')),
+                title: Text(s.str('name')),
+                subtitle: Text('${s.str('title')}${s.s('license') != null ? ' · ${s.s('issuer') ?? 'licence'} ${s.str('license')}' : ''}'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (wide) ...[Text(s.str('phone'), style: Ex.mutedSmall), const SizedBox(width: 14)],
+                    StatusChip(label(staffStatus, s.n('status'))),
+                    // Phones open the row with a tap; no chevron (as the web).
+                    if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -346,25 +348,25 @@ class _StaffDetailState extends State<StaffDetail> {
         ),
         // Shown only when they have some (the web has no such block when empty).
         if (s.list('members').isNotEmpty)
-        DrawerBlock(
-          title: 'Relationships',
-          empty: 'Not related to any curriculum, grade, subject or topic.',
-          children: [
-            for (final (i, m) in s.list('members').indexed)
-              LineItem(
-                last: i == s.list('members').length - 1,
-                leading: const RowIcon(LucideIcons.bookOpen, size: 36),
-                trailing: ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
-                children: [
-                  Text(m.s('name') ?? 'Removed', style: Ex.text(size: 15)),
-                  Text(
-                    '${readable(ruleScopeName(m.i('scope')))}${m.n('expires') != null && m.i('expires') > 0 ? ' · until ${date(m.n('expires'))}' : ''}',
-                    style: Ex.mutedSmall,
-                  ),
-                ],
-              ),
-          ],
-        ),
+          DrawerBlock(
+            title: 'Relationships',
+            empty: 'Not related to any curriculum, grade, subject or topic.',
+            children: [
+              for (final (i, m) in s.list('members').indexed)
+                LineItem(
+                  last: i == s.list('members').length - 1,
+                  leading: const RowIcon(LucideIcons.bookOpen, size: 36),
+                  trailing: ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
+                  children: [
+                    Text(m.s('name') ?? 'Removed', style: Ex.text(size: 15)),
+                    Text(
+                      '${readable(ruleScopeName(m.i('scope')))}${m.n('expires') != null && m.i('expires') > 0 ? ' · until ${date(m.n('expires'))}' : ''}',
+                      style: Ex.mutedSmall,
+                    ),
+                  ],
+                ),
+            ],
+          ),
         DrawerBlock(
           title: 'Roles held directly',
           empty: 'No roles. Department roles and head roles apply on top.',

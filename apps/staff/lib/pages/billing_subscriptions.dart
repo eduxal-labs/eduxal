@@ -119,26 +119,29 @@ class _SubscriptionsSectionState extends State<SubscriptionsSection> {
           body: can('subscriptions', 'subscribe') && q.isEmpty ? 'Put a school on a plan with the Subscribe a school button.' : null,
         )
       else ...[
-        const Divider(),
-        for (final s in shown)
-          BillRow(
-            name: s.str('school_name'),
-            school: s.s('school'),
-            sub:
-                '${s.str('plan_name')} · ${s.i('unit') == 0 ? '${n(s.i('seats'))} seats' : 'whole school'}${s.i('discount') != 0 ? ' · ${s.i('discount')}% off' : ''}',
-            amount: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: money(perPeriod(s), s.str('currency'))),
-                  TextSpan(text: ' / ${periodName(s.i('months'))}', style: Ex.mutedSmall),
-                ],
+        Group(
+          children: [
+            for (final s in shown)
+              BillRow(
+                name: s.str('school_name'),
+                school: s.s('school'),
+                sub:
+                    '${s.str('plan_name')} · ${s.i('unit') == 0 ? '${n(s.i('seats'))} seats' : 'whole school'}${s.i('discount') != 0 ? ' · ${s.i('discount')}% off' : ''}',
+                amount: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: money(perPeriod(s), s.str('currency'))),
+                      TextSpan(text: ' / ${periodName(s.i('months'))}', style: Ex.mutedSmall),
+                    ],
+                  ),
+                ),
+                amountSub: '${s.i('status') == 3 ? 'ended' : 'until'} ${date(s.n('ends'))}',
+                status: label(subscriptionStatus, s.n('status')),
+                selected: widget.id == s.str('id'),
+                onTap: () => _open(s.str('id')),
               ),
-            ),
-            amountSub: '${s.i('status') == 3 ? 'ended' : 'until'} ${date(s.n('ends'))}',
-            status: label(subscriptionStatus, s.n('status')),
-            selected: widget.id == s.str('id'),
-            onTap: () => _open(s.str('id')),
-          ),
+          ],
+        ),
         if (_items.length >= 300)
           Padding(
             padding: const EdgeInsets.only(top: 14),
@@ -549,9 +552,20 @@ class _UsageLine extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             flex: 4,
-            child: strong ? learners : Align(alignment: Alignment.centerRight, child: SizedBox(width: wide ? 120 : 72, child: learners)),
+            child: strong
+                ? learners
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(width: wide ? 120 : 72, child: learners),
+                  ),
           ),
-          if (extra != null) ...[const SizedBox(width: 10), Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: extra))],
+          if (extra != null) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: Align(alignment: Alignment.centerRight, child: extra),
+            ),
+          ],
           if (action != null) ...[const SizedBox(width: 8), SizedBox(width: 40, child: action)],
         ],
       ),
@@ -687,10 +701,7 @@ class _NewSubscriptionState extends State<NewSubscription> {
     child: Text(t, style: Ex.text(size: 14, weight: FontWeight.w600)),
   );
 
-  Widget _labelled(String label, Widget input) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [_label(label), input],
-  );
+  Widget _labelled(String label, Widget input) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_label(label), input]);
 
   List<Json>? _plans;
   late SchoolPick? _picked = widget.school;
@@ -842,14 +853,7 @@ class _NewSubscriptionState extends State<NewSubscription> {
               if (p.i('unit') == 0 && can('subscriptions', 'set discount')) const SizedBox(width: 12),
               if (can('subscriptions', 'set discount'))
                 Expanded(
-                  child: _labelled(
-                    'Discount (%)',
-                    TextField(
-                      controller: _discount,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
+                  child: _labelled('Discount (%)', TextField(controller: _discount, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}))),
                 ),
             ],
           ),

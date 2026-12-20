@@ -15,8 +15,7 @@ import 'roles_grant.dart';
 import 'staff_shared.dart';
 
 /// "Platform", "Grade · CBC › Grade 7": the relation's own object_name, so no lookups.
-String relationPlace(Json h) =>
-    h.i('scope') == 5 ? 'Platform' : '${scopeName[h.i('scope')] ?? 'Scope'} · ${h.s('object_name') ?? 'removed'}';
+String relationPlace(Json h) => h.i('scope') == 5 ? 'Platform' : '${scopeName[h.i('scope')] ?? 'Scope'} · ${h.s('object_name') ?? 'removed'}';
 
 /// The catalogue changes only with a deploy: fetched once.
 Future<Json>? _catalogue;
@@ -68,13 +67,7 @@ class _RolesPageState extends State<RolesPage> {
       session.canAny('roles', 'view') ? args.p('id') : null,
       title: 'Role details',
       wide: true,
-      body: (id) => RoleDetail(
-        id: id,
-        roles: () => _roles.data ?? const [],
-        onChanged: () => _roles.load(quiet: true),
-        onOpen: _openRole,
-        onClose: _closeRole,
-      ),
+      body: (id) => RoleDetail(id: id, roles: () => _roles.data ?? const [], onChanged: () => _roles.load(quiet: true), onOpen: _openRole, onClose: _closeRole),
       closeTo: () => withQuery('/roles', args.query),
     );
     if (args.q('new') == null) {
@@ -92,12 +85,7 @@ class _RolesPageState extends State<RolesPage> {
     } else if (!_grantPending && session.canAny('relations', 'assign role')) {
       _grantPending = true;
       final place = args.q('place');
-      final preset = (
-        holder: args.q('holder'),
-        department: args.q('department'),
-        place: place?.split(',').take(4).toList(),
-        role: args.q('role'),
-      );
+      final preset = (holder: args.q('holder'), department: args.q('department'), place: place?.split(',').take(4).toList(), role: args.q('role'));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         context.go(withQuery(_path, {...args.query, 'grant': null, 'holder': null, 'department': null, 'place': null, 'role': null}));
@@ -155,11 +143,8 @@ class _RolesPageState extends State<RolesPage> {
           children: [
             PageHead(
               title: 'Roles',
-              sub:
-                  'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
-              actions: [
-                if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.plus, label: 'New role', primary: true, onPressed: _create),
-              ],
+              sub: 'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
+              actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.plus, label: 'New role', primary: true, onPressed: _create)],
             ),
             if (!_canRoles)
               const EmptyState(icon: LucideIcons.key, title: 'You cannot list roles')
@@ -243,22 +228,24 @@ class _RoleList extends StatelessWidget {
     final canOpen = session.canAny('roles', 'view');
     return Column(
       children: [
-        for (final r in roles)
-          LineTile(
-            selected: selected == r.str('id'),
-            onTap: canOpen ? () => onOpen(r.str('id')) : null,
-            leading: RowIcon(LucideIcons.key, tone: r.b('enabled') ? Tone.info : Tone.off),
-            title: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [Text(r.str('name')), if (_hasChips(r)) _RoleChips(r)],
-            ),
-            subtitle: Text(
-              '${r.s('description') ?? 'No description'}${nameOf(r.s('parent')) != null ? ' · cloned from ${nameOf(r.s('parent'))}' : ''}',
-            ),
-            trailing: const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
-          ),
+        Group(
+          children: [
+            for (final r in roles)
+              LineTile(
+                selected: selected == r.str('id'),
+                onTap: canOpen ? () => onOpen(r.str('id')) : null,
+                leading: RowIcon(LucideIcons.key, tone: r.b('enabled') ? Tone.info : Tone.off),
+                title: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [Text(r.str('name')), if (_hasChips(r)) _RoleChips(r)],
+                ),
+                subtitle: Text('${r.s('description') ?? 'No description'}${nameOf(r.s('parent')) != null ? ' · cloned from ${nameOf(r.s('parent'))}' : ''}'),
+                trailing: const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -321,8 +308,7 @@ List<Json> _resourceGuards(Json cat, Json res) {
   return cat.list('guards').where((g) => ids.contains(g.i('id'))).toList();
 }
 
-String _actName(Json res, int action) =>
-    res.list('actions').where((a) => a.i('id') == action).map((a) => a.str('name')).firstOrNull ?? 'action';
+String _actName(Json res, int action) => res.list('actions').where((a) => a.i('id') == action).map((a) => a.str('name')).firstOrNull ?? 'action';
 
 /// The paler teal tile a resource's icon sits in.
 class _ResIcon extends StatelessWidget {
@@ -338,14 +324,7 @@ class _ResIcon extends StatelessWidget {
 }
 
 class RoleDetail extends StatefulWidget {
-  const RoleDetail({
-    super.key,
-    required this.id,
-    required this.roles,
-    required this.onChanged,
-    required this.onOpen,
-    required this.onClose,
-  });
+  const RoleDetail({super.key, required this.id, required this.roles, required this.onChanged, required this.onOpen, required this.onClose});
   final String id;
   final List<Json> Function() roles;
   final VoidCallback onChanged;
@@ -439,8 +418,7 @@ class _RoleDetailState extends State<RoleDetail> {
     fetched: _role,
     rows: 8,
     height: 40,
-    builder: (context, d) =>
-        ListenableBuilder(listenable: Listenable.merge([session, _holders]), builder: (context, _) => _body(d.role, d.catalogue)),
+    builder: (context, d) => ListenableBuilder(listenable: Listenable.merge([session, _holders]), builder: (context, _) => _body(d.role, d.catalogue)),
   );
 
   Widget _body(Json r, Json cat) => PanelBody(
@@ -473,8 +451,7 @@ class _RoleDetailState extends State<RoleDetail> {
                 if (await toggleRole(context, r)) await _reload();
               },
             ),
-          if (session.can('roles', 'delete'))
-            Tip(icon: LucideIcons.trash2, label: 'Delete role', danger: true, onPressed: () => _remove(r)),
+          if (session.can('roles', 'delete')) Tip(icon: LucideIcons.trash2, label: 'Delete role', danger: true, onPressed: () => _remove(r)),
         ],
       ),
       const SizedBox(height: 10),
@@ -502,20 +479,9 @@ class _RoleDetailState extends State<RoleDetail> {
     return [
       Row(
         children: [
-          Expanded(
-            child: Text(
-              '${n(total)} action${total == 1 ? '' : 's'} on ${n(rows.length)} resource${rows.length == 1 ? '' : 's'}',
-              style: Ex.mutedSmall,
-            ),
-          ),
+          Expanded(child: Text('${n(total)} action${total == 1 ? '' : 's'} on ${n(rows.length)} resource${rows.length == 1 ? '' : 's'}', style: Ex.mutedSmall)),
           if (_editable && _canAdd && free.isNotEmpty)
-            Tip(
-              icon: LucideIcons.plus,
-              label: 'Add resource',
-              size: 16,
-              primary: true,
-              onPressed: _busy ? null : () => _add(r, cat, free, perms, null),
-            ),
+            Tip(icon: LucideIcons.plus, label: 'Add resource', size: 16, primary: true, onPressed: _busy ? null : () => _add(r, cat, free, perms, null)),
         ],
       ),
       if (_editable)
@@ -530,10 +496,7 @@ class _RoleDetailState extends State<RoleDetail> {
       if (rows.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Text(
-            _editable && _canAdd ? 'No permissions yet. Add a resource with + to start.' : 'This role allows nothing yet.',
-            style: Ex.mutedSmall,
-          ),
+          child: Text(_editable && _canAdd ? 'No permissions yet. Add a resource with + to start.' : 'This role allows nothing yet.', style: Ex.mutedSmall),
         )
       else
         for (final (i, res) in rows.indexed) _resource(r, res, cat, perms, free, lines[res.i('id')], last: i == rows.length - 1),
@@ -542,11 +505,7 @@ class _RoleDetailState extends State<RoleDetail> {
 
   Future<void> _add(Json r, Json cat, List<Json> free, Map<String, int?> perms, Json? start) async {
     final line = start == null ? null : r.list('resources').where((l) => l.i('resource') == start.i('id')).firstOrNull;
-    final out = await showSheet<Json>(
-      context,
-      (c) => _AddDialog(role: r, catalogue: cat, free: free, start: start, perms: perms, line: line),
-      maxWidth: 600,
-    );
+    final out = await showSheet<Json>(context, (c) => _AddDialog(role: r, catalogue: cat, free: free, start: start, perms: perms, line: line), maxWidth: 600);
     if (out != null && mounted) _saved(out);
   }
 
@@ -619,14 +578,8 @@ class _RoleDetailState extends State<RoleDetail> {
                     children: [
                       // As the web: the + only shows while the line has actions left to add.
                       if (_canAdd && more)
-                        Tip(
-                          icon: LucideIcons.plus,
-                          label: 'Add actions',
-                          size: 16,
-                          onPressed: _busy ? null : () => _add(r, cat, free, perms, res),
-                        ),
-                      if (_canRemove &&
-                          acts.every((a) => _mine(res.str('name'), a.str('name'), perms['$id:${a.i('id')}'], actWhere(a.i('id'))))) ...[
+                        Tip(icon: LucideIcons.plus, label: 'Add actions', size: 16, onPressed: _busy ? null : () => _add(r, cat, free, perms, res)),
+                      if (_canRemove && acts.every((a) => _mine(res.str('name'), a.str('name'), perms['$id:${a.i('id')}'], actWhere(a.i('id'))))) ...[
                         const SizedBox(width: 6),
                         Tip(
                           icon: LucideIcons.trash2,
@@ -711,9 +664,7 @@ class _RoleDetailState extends State<RoleDetail> {
                           res: res,
                           action: a,
                           where: actWhere(a.i('id')),
-                          whereLabel: mixed
-                              ? line?.list('actions').where((x) => x.i('action') == a.i('id')).firstOrNull?.obj('where')?.s('label')
-                              : null,
+                          whereLabel: mixed ? line?.list('actions').where((x) => x.i('action') == a.i('id')).firstOrNull?.obj('where')?.s('label') : null,
                           guard: perms['$id:${a.i('id')}'],
                           editable: _editable,
                           busy: _busy,
@@ -723,8 +674,7 @@ class _RoleDetailState extends State<RoleDetail> {
                             () => api.setRoleAction(r.str('id'), id, a.i('id'), guard: g, where: actWhere(a.i('id'))),
                             g == null ? '${readable(a.str('name'))}: no guard' : '${readable(a.str('name'))}: ${_guardPhrase(cat, g)}',
                           ),
-                          onRemove: () =>
-                              _change(() => api.removeRoleAction(r.str('id'), id, a.i('id')), '${readable(a.str('name'))} removed'),
+                          onRemove: () => _change(() => api.removeRoleAction(r.str('id'), id, a.i('id')), '${readable(a.str('name'))} removed'),
                         ),
                     ],
                   );
@@ -748,7 +698,9 @@ class _RoleDetailState extends State<RoleDetail> {
                           child: where,
                         ),
                         const SizedBox(width: 12),
-                        Expanded(child: Align(alignment: Alignment.topLeft, child: chips)),
+                        Expanded(
+                          child: Align(alignment: Alignment.topLeft, child: chips),
+                        ),
                       ],
                     ),
                   );
@@ -896,31 +848,28 @@ class _RoleDetailState extends State<RoleDetail> {
   }
 
   /// The web's .line-item: a row with a hairline under it (none under the last).
-  Widget _line({required Widget leading, required List<Widget> children, Widget? trailing, bool last = false, bool top = false}) =>
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          border: last ? null : const Border(bottom: BorderSide(color: Ex.line2)),
+  Widget _line({required Widget leading, required List<Widget> children, Widget? trailing, bool last = false, bool top = false}) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    decoration: BoxDecoration(
+      border: last ? null : const Border(bottom: BorderSide(color: Ex.line2)),
+    ),
+    child: Row(
+      crossAxisAlignment: top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        leading,
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
         ),
-        child: Row(
-          crossAxisAlignment: top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-          children: [
-            leading,
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-            ),
-            if (trailing != null) ...[const SizedBox(width: 10), trailing],
-          ],
-        ),
-      );
+        if (trailing != null) ...[const SizedBox(width: 10), trailing],
+      ],
+    ),
+  );
 
   Future<void> _revoke(Json r, Json h) async {
     final ok = await confirmAction(
       context,
-      title: h.i('kind') == 2
-          ? 'Take ${r.str('name')} from all staff?'
-          : 'Take ${r.str('name')} from ${h.s('holder_name') ?? 'this holder'}?',
+      title: h.i('kind') == 2 ? 'Take ${r.str('name')} from all staff?' : 'Take ${r.str('name')} from ${h.s('holder_name') ?? 'this holder'}?',
       body: h.i('kind') == 2 ? 'Only people given it directly keep it.' : 'They lose what this role allows there at once.',
       action: 'Revoke role',
       run: () => h.i('kind') == 2
@@ -1145,10 +1094,7 @@ class _ActChipState extends State<_ActChip> {
                     if (options.isEmpty)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-                        child: Text(
-                          '$name takes no guard: it covers the whole place the role is held on.',
-                          style: Ex.mutedSmall.copyWith(height: 1.4),
-                        ),
+                        child: Text('$name takes no guard: it covers the whole place the role is held on.', style: Ex.mutedSmall.copyWith(height: 1.4)),
                       )
                     else ...[
                       option(null, 'No guard', 'The whole place the role is held on', LucideIcons.circleDot),
@@ -1181,11 +1127,7 @@ class _ActChipState extends State<_ActChip> {
       ],
       builder: (c, ctl, _) => Tooltip(
         message: _isOpen ? '' : label,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: widget.busy ? null : () => ctl.isOpen ? ctl.close() : ctl.open(),
-          child: chip,
-        ),
+        child: InkWell(borderRadius: BorderRadius.circular(10), onTap: widget.busy ? null : () => ctl.isOpen ? ctl.close() : ctl.open(), child: chip),
       ),
     );
   }
@@ -1264,10 +1206,7 @@ class _AddDialogState extends State<_AddDialog> {
     });
     try {
       // A guard change keeps each action's condition; new actions take the chosen "only where".
-      final rows = [
-        for (final a in list)
-          (action: a, guard: _mode == 'guard' ? _guard : _effective(a), where: _mode == 'guard' ? _actWhere(a) : _where),
-      ];
+      final rows = [for (final a in list) (action: a, guard: _mode == 'guard' ? _guard : _effective(a), where: _mode == 'guard' ? _actWhere(a) : _where)];
       final id = widget.role.str('id');
       final out = !_existing
           ? await api.setRoleResource(id, r.i('id'), [
@@ -1285,9 +1224,7 @@ class _AddDialogState extends State<_AddDialog> {
       final s = n == 1 ? '' : 's';
       toast(
         _mode == 'guard'
-            ? (_guard == null
-                  ? 'Guard taken off $n action$s'
-                  : '${readable(_guardOf(_cat, _guard)?.s('name') ?? 'Guard')} guard on $n action$s')
+            ? (_guard == null ? 'Guard taken off $n action$s' : '${readable(_guardOf(_cat, _guard)?.s('name') ?? 'Guard')} guard on $n action$s')
             : n == 1
             ? 'Permission added'
             : '$n permissions added',
@@ -1342,12 +1279,7 @@ class _AddDialogState extends State<_AddDialog> {
   List<Widget> _picker() {
     final t = _q.trim().toLowerCase();
     final list = widget.free
-        .where(
-          (r) =>
-              t.isEmpty ||
-              readable(r.str('name')).toLowerCase().contains(t) ||
-              r.list('actions').any((a) => a.str('name').toLowerCase().contains(t)),
-        )
+        .where((r) => t.isEmpty || readable(r.str('name')).toLowerCase().contains(t) || r.list('actions').any((a) => a.str('name').toLowerCase().contains(t)))
         .toList();
     return [
       TextField(autofocus: true, decoration: searchDecoration('Find a resource or action'), onChanged: (v) => setState(() => _q = v)),
@@ -1427,10 +1359,7 @@ class _AddDialogState extends State<_AddDialog> {
     final n = chosen.length;
     return [
       if (_mode == 'guard') ...[
-        Text(
-          'A guard limits actions to the records the holder is related to. Pick one, then the actions it goes on.',
-          style: Ex.mutedSmall,
-        ),
+        Text('A guard limits actions to the records the holder is related to. Pick one, then the actions it goes on.', style: Ex.mutedSmall),
         const SizedBox(height: 8),
         _guardPicker(),
         const SizedBox(height: 14),
@@ -1438,10 +1367,7 @@ class _AddDialogState extends State<_AddDialog> {
       _secHead(
         _mode == 'guard' ? 'On these actions' : 'Actions',
         trailing: pickable.length > 1
-            ? _LinkButton(
-                _allOn ? 'Clear' : 'Select all',
-                onTap: () => setState(() => _acts = _allOn ? {} : {for (final a in pickable) a.i('id')}),
-              )
+            ? _LinkButton(_allOn ? 'Clear' : 'Select all', onTap: () => setState(() => _acts = _allOn ? {} : {for (final a in pickable) a.i('id')}))
             : null,
       ),
       const SizedBox(height: 8),
@@ -1463,9 +1389,7 @@ class _AddDialogState extends State<_AddDialog> {
                       final id = a.i('id');
                       final ok = _usable(id);
                       final on = _acts.contains(id) && ok;
-                      final badge = _mode == 'actions'
-                          ? (_acts.contains(id) ? _effective(id) : null)
-                          : (_acts.contains(id) ? _guard : _current(id));
+                      final badge = _mode == 'actions' ? (_acts.contains(id) ? _effective(id) : null) : (_acts.contains(id) ? _guard : _current(id));
                       return _ActTile(
                         icon: actionIcon(a.str('name'), resource: res.str('name')),
                         name: readable(a.str('name')),
@@ -1605,15 +1529,7 @@ class _GuardOption extends StatelessWidget {
 
 /// An action to pick: icon tile, name, the guard it would get, a check when picked.
 class _ActTile extends StatelessWidget {
-  const _ActTile({
-    required this.icon,
-    required this.name,
-    this.where,
-    required this.on,
-    required this.off,
-    required this.guarded,
-    this.onTap,
-  });
+  const _ActTile({required this.icon, required this.name, this.where, required this.on, required this.off, required this.guarded, this.onTap});
   final IconData icon;
   final String name;
   final String? where;
@@ -1645,10 +1561,7 @@ class _ActTile extends StatelessWidget {
                       Container(
                         width: 38,
                         height: 38,
-                        decoration: BoxDecoration(
-                          color: on ? Ex.white : (off ? Colors.transparent : Ex.paper2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        decoration: BoxDecoration(color: on ? Ex.white : (off ? Colors.transparent : Ex.paper2), borderRadius: BorderRadius.circular(12)),
                         child: Icon(icon, size: 20, color: off ? Ex.faint : (on ? Ex.tealInk : Ex.ink)),
                       ),
                       if (guarded)
@@ -1874,20 +1787,13 @@ class _WhereBuilderState extends State<WhereBuilder> {
               children: [
                 _seg('Everywhere', v == null, widget.disabled ? null : () => widget.onChanged(null)),
                 const SizedBox(width: 2),
-                _seg(
-                  'Only where…',
-                  v != null,
-                  widget.disabled || _choices.isEmpty ? null : () => v == null && _ofs.isNotEmpty ? _pick(_ofs.first.$1) : null,
-                ),
+                _seg('Only where…', v != null, widget.disabled || _choices.isEmpty ? null : () => v == null && _ofs.isNotEmpty ? _pick(_ofs.first.$1) : null),
               ],
             ),
           ),
         ),
         if (_list == null && !_failed) ...[const SizedBox(height: 10), Text('Loading the conditions…', style: Ex.mutedSmall)],
-        if (_failed) ...[
-          const SizedBox(height: 10),
-          Text('Could not load the conditions for this resource.', style: Ex.text(size: 13.5, color: Ex.redInk)),
-        ],
+        if (_failed) ...[const SizedBox(height: 10), Text('Could not load the conditions for this resource.', style: Ex.text(size: 13.5, color: Ex.redInk))],
         if (v != null && cur != null) ...[
           const SizedBox(height: 10),
           Wrap(
@@ -1910,9 +1816,13 @@ class _WhereBuilderState extends State<WhereBuilder> {
                 Text('Through', style: Ex.mutedSmall),
                 const SizedBox(width: 8),
                 Flexible(
-                  child: _select<String>('Route', path ?? '', [
-                    for (final r in routes) (r.str('path'), _upper(r.str('label'))),
-                  ], (x) => widget.onChanged({...v, 'path': x == first ? null : x}), wide: true),
+                  child: _select<String>(
+                    'Route',
+                    path ?? '',
+                    [for (final r in routes) (r.str('path'), _upper(r.str('label')))],
+                    (x) => widget.onChanged({...v, 'path': x == first ? null : x}),
+                    wide: true,
+                  ),
                 ),
               ],
             ),
@@ -1977,29 +1887,29 @@ class _WhereDialogState extends State<_WhereDialog> {
         Align(
           alignment: Alignment.centerRight,
           child: Wrap(
-          alignment: WrapAlignment.end,
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      final nav = Navigator.of(context);
-                      setState(() => _busy = true);
-                      final ok = await widget.onSave(_w);
-                      if (!mounted) return;
-                      if (ok) {
-                        nav.pop();
-                      } else {
-                        setState(() => _busy = false);
-                      }
-                    },
-              child: Text(_busy ? 'Saving…' : 'Save'),
-            ),
-          ],
-        ),
+            alignment: WrapAlignment.end,
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final nav = Navigator.of(context);
+                        setState(() => _busy = true);
+                        final ok = await widget.onSave(_w);
+                        if (!mounted) return;
+                        if (ok) {
+                          nav.pop();
+                        } else {
+                          setState(() => _busy = false);
+                        }
+                      },
+                child: Text(_busy ? 'Saving…' : 'Save'),
+              ),
+            ],
+          ),
         ),
       ],
     ),

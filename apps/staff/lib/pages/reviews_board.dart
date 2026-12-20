@@ -49,7 +49,7 @@ class MyReviews extends StatelessWidget {
           child: ListView(
             padding: EdgeInsets.fromLTRB(wide ? 32 : 16, 0, wide ? 32 : 16, 24),
             children: [
-              for (final r in rows) _row(context, r),
+              Group(children: [for (final r in rows) _row(context, r)]),
               if (rows.length >= 300)
                 Padding(
                   padding: const EdgeInsets.all(16),
@@ -246,7 +246,7 @@ class _Board extends StatelessWidget {
             title: 'Nobody has points in ${monthName(month)}',
             body: 'Reviews and published lessons and questions earn points.',
           )
-        : Column(children: [if (isWide(context)) const _HeadRow(), for (final r in items) _row(context, r)]);
+        : Group(children: [if (isWide(context)) const _HeadRow(), for (final r in items) _row(context, r)]);
     final card = _RankCard(board: board, month: month);
     if (!isWide(context)) return Column(children: [card, const SizedBox(height: 14), table]);
     return Row(

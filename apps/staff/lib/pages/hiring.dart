@@ -214,7 +214,7 @@ class _OpeningsState extends State<_Openings> {
               body: filtered ? 'Try other filters.' : (creatable.isNotEmpty ? 'Draft one with the + button, then publish it to the careers page.' : null),
             );
           }
-          return Column(children: [const Divider(height: 1, color: Ex.line), for (final o in shown) _row(o, wide)]);
+          return Group(children: [for (final o in shown) _row(o, wide)]);
         },
       ),
     ];
@@ -245,23 +245,25 @@ class _OpeningsState extends State<_Openings> {
                 Row(children: [applicants, const SizedBox(width: 14), hired, const Spacer(), StatusChip(label(openingStatus, st))]),
               ],
             ),
-      trailing: !wide ? null : Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (wide) ...[
-            Tooltip(message: 'Applicants still in the running', child: applicants),
-            const SizedBox(width: 16),
-            Tooltip(message: 'Hired of seats', child: hired),
-            const SizedBox(width: 16),
-          ],
-          StatusChip(label(openingStatus, st)),
-          if (wide)
-            const Padding(
-              padding: EdgeInsets.only(left: 4),
-              child: Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+      trailing: !wide
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (wide) ...[
+                  Tooltip(message: 'Applicants still in the running', child: applicants),
+                  const SizedBox(width: 16),
+                  Tooltip(message: 'Hired of seats', child: hired),
+                  const SizedBox(width: 16),
+                ],
+                StatusChip(label(openingStatus, st)),
+                if (wide)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }
@@ -781,9 +783,7 @@ class _DetailsState extends State<_Details> {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
-              children: [
-                Text(widget.title, style: Ex.text(size: 14, weight: FontWeight.w600)),
-              ],
+              children: [Text(widget.title, style: Ex.text(size: 14, weight: FontWeight.w600))],
             ),
           ),
         ),

@@ -129,20 +129,23 @@ class _InvoicesSectionState extends State<InvoicesSection> {
           body: can('invoices', 'issue') && q.isEmpty ? 'Draft one from a school’s subscriptions with the Draft an invoice button.' : null,
         )
       else ...[
-        const Divider(),
-        for (final i in shown)
-          BillRow(
-            name: i.str('school_name'),
-            school: i.s('school'),
-            sub: _rowSub(i),
-            subBad: _late(i),
-            amount: Text(money(i.i('amount'), i.str('currency'))),
-            struck: i.i('status') == 4,
-            amountSub: i.i('paid') > 0 && i.i('status') != 2 ? '${money(i.i('paid'), i.str('currency'))} paid' : null,
-            status: label(invoiceStatus, i.n('status')),
-            selected: widget.id == i.str('id'),
-            onTap: () => _open(i.str('id')),
-          ),
+        Group(
+          children: [
+            for (final i in shown)
+              BillRow(
+                name: i.str('school_name'),
+                school: i.s('school'),
+                sub: _rowSub(i),
+                subBad: _late(i),
+                amount: Text(money(i.i('amount'), i.str('currency'))),
+                struck: i.i('status') == 4,
+                amountSub: i.i('paid') > 0 && i.i('status') != 2 ? '${money(i.i('paid'), i.str('currency'))} paid' : null,
+                status: label(invoiceStatus, i.n('status')),
+                selected: widget.id == i.str('id'),
+                onTap: () => _open(i.str('id')),
+              ),
+          ],
+        ),
         if (_items.length >= 300)
           Padding(
             padding: const EdgeInsets.only(top: 14),
@@ -363,7 +366,11 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                   Text.rich(
                     TextSpan(
                       children: [
-                        WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: SchoolLink(id: i.str('school'), name: i.str('school_name'))),
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.baseline,
+                          baseline: TextBaseline.alphabetic,
+                          child: SchoolLink(id: i.str('school'), name: i.str('school_name')),
+                        ),
                         TextSpan(text: ' · invoice of ${date(i.n('created'))}'),
                       ],
                     ),
@@ -613,7 +620,14 @@ class _DraftInvoiceState extends State<DraftInvoice> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FieldInput(
-          spec: FieldSpec('school', 'School', type: FieldType.select, required: true, placeholder: 'Pick a school…', options: [for (final s in schools) (s.id, s.name)]),
+          spec: FieldSpec(
+            'school',
+            'School',
+            type: FieldType.select,
+            required: true,
+            placeholder: 'Pick a school…',
+            options: [for (final s in schools) (s.id, s.name)],
+          ),
           value: _schoolId,
           onChanged: (v) => setState(() => _schoolId = '$v'),
         ),

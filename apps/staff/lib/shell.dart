@@ -179,7 +179,9 @@ class _ShellState extends State<Shell> {
                 children: [
                   IconButton(tooltip: 'Back', onPressed: () => context.go(sub.$2), icon: const Icon(LucideIcons.chevronLeft, size: 24)),
                   const SizedBox(width: 2),
-                  Expanded(child: Text(sub.$1, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis)),
+                  Expanded(
+                    child: Text(sub.$1, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis),
+                  ),
                 ],
               ),
         actions: [
@@ -223,60 +225,21 @@ class MorePage extends StatelessWidget {
     }
     final visible = visibleSections();
     final rest = visible.skip(4).toList();
-    Widget item(IconData icon, String label, VoidCallback onTap) => Material(
-      color: Ex.white,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(10)),
-                child: Icon(icon, size: 20, color: Ex.ink2),
-              ),
-              const SizedBox(width: 14),
-              Expanded(child: Text(label, style: Ex.text(size: 15.5, weight: FontWeight.w500))),
-              const Icon(LucideIcons.chevronRight, size: 18, color: Ex.faint),
-            ],
-          ),
-        ),
-      ),
-    );
-    Widget group(String title, List<Widget> items) => Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: Text(title.toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.72)),
-          ),
-          Container(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: Ex.line)),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (final (i, w) in items.indexed) ...[if (i > 0) const Divider(height: 1, indent: 64, color: Ex.line2), w],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    Entry item(IconData icon, String label, VoidCallback onTap) => Entry(icon: icon, title: label, onTap: onTap);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 4, 18),
-          child: Text('More', style: Ex.heading(size: 26, weight: FontWeight.w800)),
-        ),
         for (final g in groups)
-          if (rest.any((s) => s.group == g)) group(g, [for (final s in rest.where((s) => s.group == g)) item(s.icon, s.label, () => context.go(s.path))]),
-        group('App', [item(LucideIcons.download, 'Get the app', () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication))]),
+          if (rest.any((s) => s.group == g)) ...[
+            Caps(g),
+            Group(children: [for (final s in rest.where((s) => s.group == g)) item(s.icon, s.label, () => context.go(s.path))]),
+          ],
+        const Caps('App'),
+        Group(
+          children: [
+            item(LucideIcons.download, 'Get the app', () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication)),
+          ],
+        ),
       ],
     );
   }

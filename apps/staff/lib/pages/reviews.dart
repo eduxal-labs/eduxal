@@ -229,7 +229,12 @@ class _ReviewQueueState extends State<ReviewQueue> {
     }
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(children: [for (final x in shown) _row(x)]),
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Group(children: [for (final x in shown) _row(x)]),
+        ],
+      ),
     );
   }
 

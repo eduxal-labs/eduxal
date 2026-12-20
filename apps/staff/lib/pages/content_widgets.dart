@@ -283,12 +283,25 @@ class StateBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Ex.line)),
+      decoration: BoxDecoration(
+        color: Ex.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Ex.line),
+      ),
       child: wide || actions.isEmpty
-          ? Row(children: [Expanded(child: status), if (actions.isNotEmpty) ...[const SizedBox(width: 14), acts]])
+          ? Row(
+              children: [
+                Expanded(child: status),
+                if (actions.isNotEmpty) ...[const SizedBox(width: 14), acts],
+              ],
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [status, const SizedBox(height: 10), Align(alignment: Alignment.centerRight, child: acts)],
+              children: [
+                status,
+                const SizedBox(height: 10),
+                Align(alignment: Alignment.centerRight, child: acts),
+              ],
             ),
     );
   }
@@ -298,6 +311,7 @@ class StateBar extends StatelessWidget {
 class DocCard extends StatelessWidget {
   const DocCard({super.key, required this.child, this.dense = false});
   final Widget child;
+
   /// 16 all round, as .cv-compare .cv.
   final bool dense;
   @override
@@ -305,7 +319,11 @@ class DocCard extends StatelessWidget {
     width: double.infinity,
     // 20/22 on wide screens, 16 on phones (the web's media rule).
     padding: isWide(context) && !dense ? const EdgeInsets.symmetric(horizontal: 22, vertical: 20) : const EdgeInsets.all(16),
-    decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Ex.line)),
+    decoration: BoxDecoration(
+      color: Ex.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Ex.line),
+    ),
     child: child,
   );
 }
@@ -326,7 +344,9 @@ class _DetailsState extends State<Details> {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(top: 8),
     padding: const EdgeInsets.only(top: 8),
-    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Ex.line2))),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: Ex.line2)),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -343,7 +363,12 @@ class _DetailsState extends State<Details> {
                   child: const CustomPaint(size: Size(9, 10), painter: _Triangle()),
                 ),
                 const SizedBox(width: 6),
-                Expanded(child: DefaultTextStyle.merge(style: Ex.text(size: 14, weight: FontWeight.w600), child: widget.summary)),
+                Expanded(
+                  child: DefaultTextStyle.merge(
+                    style: Ex.text(size: 14, weight: FontWeight.w600),
+                    child: widget.summary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -398,10 +423,15 @@ class _ExtraState extends State<_Extra> {
                 AnimatedRotation(
                   turns: _open ? 0.25 : 0,
                   duration: const Duration(milliseconds: 150),
-                  child: const CustomPaint(size: Size(8, 9), painter: _Triangle(color: Ex.muted)),
+                  child: const CustomPaint(
+                    size: Size(8, 9),
+                    painter: _Triangle(color: Ex.muted),
+                  ),
                 ),
                 const SizedBox(width: 6),
-                Flexible(child: Text('Also in this version: ${extra.keys.join(', ')}', style: Ex.text(size: 13.5, color: Ex.muted))),
+                Flexible(
+                  child: Text('Also in this version: ${extra.keys.join(', ')}', style: Ex.text(size: 13.5, color: Ex.muted)),
+                ),
               ],
             ),
           ),
@@ -580,7 +610,10 @@ class SideBySide extends StatelessWidget {
     Widget col((String, Json?) a, (String, Json?) b) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(a.$1.toUpperCase(), style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.75)),
+        Text(
+          a.$1.toUpperCase(),
+          style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.75),
+        ),
         const SizedBox(height: 6),
         ContentView(kind: kind, content: a.$2, other: b.$2, title: title, qkind: qkind, dense: true),
       ],
@@ -722,6 +755,7 @@ class ReviewBox extends StatefulWidget {
   final String version;
   final List<Place> chain;
   final ValueChanged<int> onDone;
+
   /// Without its card, as in the review pane's decision bar.
   final bool bare;
   @override
@@ -803,8 +837,14 @@ class _ReviewBoxState extends State<ReviewBox> {
           )
         else if (!_allowed('approve'))
           const Spacer(),
-        if (_allowed('request changes')) ...[Tip(icon: Icons.undo, label: 'Request changes', onPressed: _busy ? null : () => _decide(1)), const SizedBox(width: 8)],
-        if (_allowed('reject')) ...[Tip(icon: Icons.close, label: 'Reject', danger: true, onPressed: _busy ? null : () => _decide(2)), const SizedBox(width: 8)],
+        if (_allowed('request changes')) ...[
+          Tip(icon: Icons.undo, label: 'Request changes', onPressed: _busy ? null : () => _decide(1)),
+          const SizedBox(width: 8),
+        ],
+        if (_allowed('reject')) ...[
+          Tip(icon: Icons.close, label: 'Reject', danger: true, onPressed: _busy ? null : () => _decide(2)),
+          const SizedBox(width: 8),
+        ],
         if (_allowed('approve')) wide ? Padding(padding: const EdgeInsets.only(left: 4), child: approve) : Expanded(child: approve),
       ],
     );
@@ -830,7 +870,11 @@ class _ReviewBoxState extends State<ReviewBox> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Ex.line3)),
+      decoration: BoxDecoration(
+        color: Ex.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Ex.line3),
+      ),
       child: body,
     );
   }
@@ -852,7 +896,9 @@ class VersionList extends StatelessWidget {
     // As the web's .list: a line above the first row.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [const Divider(), for (final (i, v) in items.indexed) _versionRow(context, v, i)],
+      children: [
+        Group(children: [for (final (i, v) in items.indexed) _versionRow(context, v, i)]),
+      ],
     );
   }
 

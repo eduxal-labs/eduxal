@@ -113,19 +113,23 @@ class _YourPlacesState extends State<YourPlaces> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SectionTitle('Where you work', top: 0),
-          for (final l in links)
-            LineTile(
-              onTap: () => context.go(l.href),
-              leading: Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(color: Ex.tealSoft, shape: BoxShape.circle),
-                child: const Icon(Icons.menu_book_outlined, size: 18, color: Ex.tealInk),
-              ),
-              title: Text(l.name),
-              subtitle: Text('${l.trail} · ${l.role}'),
-              trailing: const Icon(Icons.chevron_right, color: Ex.faint),
-            ),
+          Group(
+            children: [
+              for (final l in links)
+                LineTile(
+                  onTap: () => context.go(l.href),
+                  leading: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: const BoxDecoration(color: Ex.tealSoft, shape: BoxShape.circle),
+                    child: const Icon(Icons.menu_book_outlined, size: 18, color: Ex.tealInk),
+                  ),
+                  title: Text(l.name),
+                  subtitle: Text('${l.trail} · ${l.role}'),
+                  trailing: const Icon(Icons.chevron_right, color: Ex.faint),
+                ),
+            ],
+          ),
           const SectionTitle('All curriculums'),
         ],
       );
@@ -557,7 +561,11 @@ class PeopleHereState extends State<PeopleHere> {
                         child: Container(
                           height: 32,
                           padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
-                          decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Ex.line3)),
+                          decoration: BoxDecoration(
+                            color: Ex.white,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: Ex.line3),
+                          ),
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<int>(
                               value: m.i('relation'),
@@ -567,7 +575,13 @@ class PeopleHereState extends State<PeopleHere> {
                               style: Ex.text(size: 13.5),
                               borderRadius: BorderRadius.circular(12),
                               dropdownColor: Ex.white,
-                              items: [for (final r in _rels) DropdownMenuItem(value: r.i('id'), child: Text(relName(r), overflow: TextOverflow.ellipsis))],
+                              items: [
+                                for (final r in _rels)
+                                  DropdownMenuItem(
+                                    value: r.i('id'),
+                                    child: Text(relName(r), overflow: TextOverflow.ellipsis),
+                                  ),
+                              ],
                               onChanged: (v) {
                                 if (v != null && v != m.i('relation')) _change(m, v);
                               },
@@ -646,7 +660,8 @@ class _AddMemberState extends State<_AddMember> with SheetForm {
   @override
   Widget build(BuildContext context) => FormFrame(
     title: 'Add someone',
-    intro: 'What they can do here comes from roles whose permissions apply "only where" someone has this relationship, e.g. Curriculum head for heads of a curriculum.',
+    intro:
+        'What they can do here comes from roles whose permissions apply "only where" someone has this relationship, e.g. Curriculum head for heads of a curriculum.',
     error: error,
     busy: busy,
     submit: 'Add',
@@ -665,7 +680,11 @@ class _AddMemberState extends State<_AddMember> with SheetForm {
                   Flexible(
                     child: Text(
                       'Someone not on staff yet? Add them by phone',
-                      style: Ex.text(size: 15, weight: FontWeight.w600, color: Ex.tealInk).copyWith(decoration: TextDecoration.underline, decorationColor: Ex.tealInk),
+                      style: Ex.text(
+                        size: 15,
+                        weight: FontWeight.w600,
+                        color: Ex.tealInk,
+                      ).copyWith(decoration: TextDecoration.underline, decorationColor: Ex.tealInk),
                     ),
                   ),
                 ],
@@ -684,7 +703,11 @@ class _AddMemberState extends State<_AddMember> with SheetForm {
           decoration: const InputDecoration(contentPadding: EdgeInsets.fromLTRB(12, 11, 10, 11)),
           items: [
             const DropdownMenuItem(value: '', child: Text('Pick a staff member…')),
-            for (final s in _people) DropdownMenuItem(value: s.str('id'), child: Text('${s.str('name')} · ${s.str('title')}', overflow: TextOverflow.ellipsis)),
+            for (final s in _people)
+              DropdownMenuItem(
+                value: s.str('id'),
+                child: Text('${s.str('name')} · ${s.str('title')}', overflow: TextOverflow.ellipsis),
+              ),
           ],
           onChanged: (v) => setState(() => _user = v ?? ''),
         ),
@@ -730,8 +753,18 @@ class _Radio extends StatelessWidget {
               width: 18,
               height: 18,
               alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: Ex.white, border: Border.all(color: on ? Ex.ink : Ex.muted, width: on ? 1.6 : 1.2)),
-              child: on ? Container(width: 9, height: 9, decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.ink)) : null,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Ex.white,
+                border: Border.all(color: on ? Ex.ink : Ex.muted, width: on ? 1.6 : 1.2),
+              ),
+              child: on
+                  ? Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.ink),
+                    )
+                  : null,
             ),
             const SizedBox(width: 8),
             Text(label, style: Ex.text(size: 15)),

@@ -45,6 +45,7 @@ class ProfilePage extends StatelessWidget {
     return const _Profile(page: true);
   }
 }
+
 Future<void> openSessions(BuildContext context) => openModalSheet(context, title: 'Sessions', builder: (c) => const _Sessions());
 
 class _Profile extends StatefulWidget {
@@ -58,40 +59,30 @@ class _Profile extends StatefulWidget {
 }
 
 class _ProfileState extends State<_Profile> {
-  late final _name = TextEditingController(text: session.account?.str('name'))..addListener(_changed);
-  late final _email = TextEditingController(text: session.account?.str('email'))..addListener(_changed);
-  late final _phone = TextEditingController(text: session.account?.str('phone'));
-  bool _saving = false;
   bool _uploading = false;
-  String? _error;
-
-  void _changed() => setState(() => _error = null);
-
-  /// Update is only active once something differs from what is saved.
-  bool get _dirty => _name.text.trim() != (session.account?.str('name') ?? '') || _email.text.trim() != (session.account?.str('email') ?? '');
+  int? _sessions;
 
   @override
-  void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _phone.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _countSessions();
   }
 
-  Future<void> _save() async {
-    final name = _name.text.trim();
-    final email = _email.text.trim();
-    if (name.isEmpty) return setState(() => _error = 'Enter your name.');
-    setState(() => _saving = true);
+  Future<void> _countSessions() async {
     try {
-      final u = await api.updateAccount(name: name, email: email.isEmpty ? null : email);
-      session.setAccount(u);
-      toast('Profile updated');
-    } catch (e) {
-      setState(() => _error = errorText(e));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+      final l = await api.sessions();
+      if (mounted) setState(() => _sessions = l.length);
+    } catch (_) {}
+  }
+
+  /// Edit one detail (name or email) in a small sheet.
+  Future<void> _edit({required String title, required String label, required String value, bool optional = false, int max = 100, TextInputType? type}) async {
+    final saved = await showSheet<bool>(
+      context,
+      (c) => _EditField(title: title, label: label, value: value, optional: optional, max: max, type: type, field: label == 'Name' ? 'name' : 'email'),
+      maxWidth: 440,
+    );
+    if (saved == true) toast('Profile updated');
   }
 
   Future<void> _upload() async {
@@ -145,150 +136,254 @@ class _ProfileState extends State<_Profile> {
     },
   );
 
+  /// The camera badge: pick a photo straight away, or choose between change and remove when one is set.
+  Future<void> _photo() async {
+    if (_uploading) return;
+    if (session.account?.n('photo') == null) return _upload();
+    final pick = await showSheet<String>(context, (c) => const _PhotoChoice(), maxWidth: 400);
+    if (pick == 'change') await _upload();
+    if (pick == 'remove') _removePhoto();
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (context, _) {
       final a = session.account;
       final staff = a?.obj('staff');
-      Widget field(String label, TextEditingController c, {bool optional = false, bool readOnly = false, String? hint, int max = 100, TextInputType? type}) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
+      final big = widget.page ? 104.0 : 92.0;
+      final email = a?.s('email') ?? '';
+      final list = ListView(
+        padding: widget.page ? const EdgeInsets.fromLTRB(16, 18, 16, 32) : const EdgeInsets.fromLTRB(20, 4, 20, 24),
         children: [
-          Text.rich(
-            TextSpan(children: [TextSpan(text: label), if (optional) TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted))]),
-            style: Ex.text(size: 14, weight: FontWeight.w600),
+          // The person: a big photo with a camera badge, the name, and the phone under it.
+          Center(
+            child: SizedBox(
+              width: big + 8,
+              height: big + 8,
+              child: Stack(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Ex.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Ex.line),
+                    ),
+                    child: GestureDetector(
+                      onTap: _photo,
+                      child: PersonAvatar(name: a?.str('name') ?? '?', id: a?.s('id'), photo: a?.n('photo'), size: big - 2),
+                    ),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Tooltip(
+                      message: a?.n('photo') != null ? 'Change photo' : 'Add a photo',
+                      child: Material(
+                        color: Ex.teal,
+                        shape: const CircleBorder(side: BorderSide(color: Ex.white, width: 3)),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _photo,
+                          child: SizedBox(
+                            width: 38,
+                            height: 38,
+                            child: _uploading
+                                ? const Padding(
+                                    padding: EdgeInsets.all(10),
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Ex.white),
+                                  )
+                                : const Icon(LucideIcons.camera, size: 18, color: Ex.white),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 6),
-          TextField(controller: c, readOnly: readOnly, maxLength: max, keyboardType: type, decoration: InputDecoration(counterText: '', fillColor: readOnly ? Ex.paper3 : null)),
-          if (hint != null) ...[const SizedBox(height: 6), Text(hint, style: Ex.mutedSmall)],
+          const SizedBox(height: 14),
+          Text(a?.str('name') ?? '', textAlign: TextAlign.center, style: Ex.heading(size: 24)),
+          const SizedBox(height: 4),
+          Text(
+            a?.str('phone') ?? '',
+            textAlign: TextAlign.center,
+            style: Ex.text(size: 15, color: Ex.muted),
+          ),
+          const Caps('Profile'),
+          Group(
+            children: [
+              Entry(
+                icon: LucideIcons.user,
+                label: 'Name',
+                title: a?.str('name') ?? '',
+                onTap: () => _edit(title: 'Your name', label: 'Name', value: a?.str('name') ?? ''),
+              ),
+              Entry(
+                icon: LucideIcons.mail,
+                label: 'Email',
+                title: email.isEmpty ? 'Add an email' : email,
+                onTap: () => _edit(title: 'Your email', label: 'Email', value: email, optional: true, max: 200, type: TextInputType.emailAddress),
+              ),
+              Entry(icon: LucideIcons.phone, label: 'Phone', title: a?.str('phone') ?? ''),
+              if (staff != null) Entry(icon: LucideIcons.briefcase, label: 'Job title', title: '${staff.str('title')} at Eduxal'),
+            ],
+          ),
+          const Caps('Account'),
+          Group(
+            children: [
+              Entry(
+                icon: LucideIcons.laptop,
+                title: 'Sessions',
+                value: _sessions?.toString(),
+                onTap: () async {
+                  await openSessions(context);
+                  _countSessions();
+                },
+              ),
+              Entry(icon: LucideIcons.shield, title: 'Permissions', onTap: () => openPermissions(context)),
+              Entry(
+                icon: LucideIcons.download,
+                title: 'Get the app',
+                onTap: () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Group(
+            children: [Entry(icon: LucideIcons.logOut, title: 'Sign out', danger: true, onTap: () => session.signOut())],
+          ),
         ],
       );
-      final wide = isWide(context);
-      final list = ListView(
-        padding: widget.page ? EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 12, wide ? 32 : 16, 28) : const EdgeInsets.fromLTRB(22, 0, 22, 22),
-        children: [
-          if (widget.page && wide) const PageHead(title: 'Profile'),
-          // Photo row: avatar, name, title, and small photo buttons, with a line under it.
-          Container(
-            padding: const EdgeInsets.only(bottom: 16),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Ex.line2))),
+      return widget.page
+          ? Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: list),
+            )
+          : list;
+    },
+  );
+}
+
+/// Change photo or remove it.
+class _PhotoChoice extends StatelessWidget {
+  const _PhotoChoice();
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Your photo', style: Ex.heading(size: 20))),
+            IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close, size: 18)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Group(
+          children: [
+            Entry(icon: LucideIcons.imageUp, title: 'Choose a new photo', chevron: false, onTap: () => Navigator.of(context).pop('change')),
+            Entry(icon: LucideIcons.trash2, title: 'Remove photo', danger: true, onTap: () => Navigator.of(context).pop('remove')),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// A small sheet that edits the name or the email.
+class _EditField extends StatefulWidget {
+  const _EditField({required this.title, required this.label, required this.value, required this.field, this.optional = false, this.max = 100, this.type});
+  final String title;
+  final String label;
+  final String value;
+  final String field;
+  final bool optional;
+  final int max;
+  final TextInputType? type;
+  @override
+  State<_EditField> createState() => _EditFieldState();
+}
+
+class _EditFieldState extends State<_EditField> {
+  late final _c = TextEditingController(text: widget.value)..addListener(() => setState(() => _error = null));
+  bool _busy = false;
+  String? _error;
+
+  bool get _ok => (widget.optional || _c.text.trim().isNotEmpty) && _c.text.trim() != widget.value;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_ok || _busy) return;
+    final v = _c.text.trim();
+    if (widget.field == 'email' && v.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)) {
+      return setState(() => _error = 'That email does not look right.');
+    }
+    setState(() => _busy = true);
+    try {
+      final u = widget.field == 'name' ? await api.updateAccount(name: v) : await api.updateAccount(email: v.isEmpty ? null : v);
+      session.setAccount(u);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      setState(() {
+        _busy = false;
+        _error = errorText(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(widget.title, style: Ex.heading(size: 20))),
+            IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close, size: 18)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _c,
+          autofocus: true,
+          maxLength: widget.max,
+          keyboardType: widget.type,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(counterText: '', hintText: widget.optional ? '${widget.label} (optional)' : widget.label),
+          onSubmitted: (_) => _save(),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
             child: Row(
               children: [
-                PersonAvatar(name: a?.str('name') ?? '?', id: a?.s('id'), photo: a?.n('photo'), size: 72),
-                const SizedBox(width: 16),
+                const Icon(Icons.error_outline, size: 16, color: Ex.redInk),
+                const SizedBox(width: 6),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(a?.str('name') ?? '', style: Ex.text(size: 15, weight: FontWeight.w600)),
-                      const SizedBox(height: 3),
-                      Text(staff != null ? '${staff.str('title')} at Eduxal' : 'Eduxal', style: Ex.mutedSmall),
-                      const SizedBox(height: 7),
-                      Row(
-                        children: [
-                          Tip(
-                            icon: Icons.photo_camera_outlined,
-                            size: 16,
-                            label: _uploading ? 'Uploading…' : (a?.n('photo') != null ? 'Change photo' : 'Add a photo'),
-                            onPressed: _uploading ? null : _upload,
-                          ),
-                          if (a?.n('photo') != null) ...[
-                            const SizedBox(width: 6),
-                            Tip(icon: Icons.delete_outline, size: 16, label: 'Remove photo', danger: true, onPressed: _removePhoto),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
+                  child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk)),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          field('Name', _name),
-          const SizedBox(height: 14),
-          field('Email', _email, optional: true, max: 200, type: TextInputType.emailAddress),
-          const SizedBox(height: 14),
-          field('Phone', _phone, readOnly: true, hint: 'You sign in with this number. Change it in the Eduxal app.'),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline, size: 16, color: Ex.redInk),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk))),
-                ],
-              ),
-            ),
-          const SizedBox(height: 14),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(onPressed: _saving || !_dirty || _name.text.trim().isEmpty ? null : _save, child: Text(_saving ? 'Updating…' : 'Update')),
-          ),
-          if (widget.signOut) ...[
-            const SizedBox(height: 22),
-            _signOut(),
-          ],
-          if (widget.page) ...[
-            const SizedBox(height: 26),
-            Container(
-              decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Ex.line)),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  _link(LucideIcons.smartphone, 'Sessions', 'Devices signed in to your account', () => openSessions(context)),
-                  const Divider(height: 1, indent: 64, color: Ex.line2),
-                  _link(LucideIcons.shield, 'Permissions', 'What your roles let you do', () => openPermissions(context)),
-                  const Divider(height: 1, indent: 64, color: Ex.line2),
-                  _link(
-                    LucideIcons.download,
-                    'Get the app',
-                    'Console for Android, Windows and Linux',
-                    () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            _signOut(),
-          ],
-        ],
-      );
-      return widget.page ? Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: list)) : list;
-    },
-  );
-
-  Widget _signOut() => OutlinedButton.icon(
-    onPressed: () => session.signOut(),
-    icon: const Icon(LucideIcons.logOut, size: 18),
-    label: const Text('Sign out'),
-    style: OutlinedButton.styleFrom(
-      foregroundColor: Ex.redInk,
-      side: const BorderSide(color: Ex.redSoft, width: 1.5),
-      shape: const StadiumBorder(),
-      minimumSize: const Size.fromHeight(46),
-    ),
-  );
-
-  Widget _link(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          RowIcon(icon, size: 36),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Text(title, style: Ex.strong), const SizedBox(height: 2), Text(sub, style: Ex.mutedSmall)],
-            ),
-          ),
-          const Icon(LucideIcons.chevronRight, size: 18, color: Ex.faint),
-        ],
-      ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _ok && !_busy ? _save : null,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+          child: Text(_busy ? 'Saving…' : 'Save'),
+        ),
+      ],
     ),
   );
 }
@@ -318,10 +413,7 @@ class _SessionsState extends State<_Sessions> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
     children: [
-      Text(
-        'Devices signed in to your Eduxal account. To end this one, use Sign out.',
-        style: Ex.mutedSmall,
-      ),
+      Text('Devices signed in to your Eduxal account. To end this one, use Sign out.', style: Ex.mutedSmall),
       const SizedBox(height: 8),
       Loads<List<Json>>(
         deps: _reload,
@@ -329,17 +421,17 @@ class _SessionsState extends State<_Sessions> {
         loading: const Skeleton(rows: 2),
         builder: (context, list, _) {
           // This device first.
-          final sorted = [...list]..sort((a, b) {
-            final c = (b.b('current') ? 1 : 0).compareTo(a.b('current') ? 1 : 0);
-            return c != 0 ? c : b.i('created').compareTo(a.i('created'));
-          });
-          return Column(
+          final sorted = [...list]
+            ..sort((a, b) {
+              final c = (b.b('current') ? 1 : 0).compareTo(a.b('current') ? 1 : 0);
+              return c != 0 ? c : b.i('created').compareTo(a.i('created'));
+            });
+          return Group(
             children: [
-              for (final (i, s) in sorted.indexed)
-                // As the web's .line-item: device tile, name and details, and a small sign-out button.
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(border: i == sorted.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2))),
+              for (final s in sorted)
+                // A device tile, name and details, and a small sign-out button.
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: Row(
                     children: [
                       RowIcon(_deviceIcon(s.i('platform')), size: 36, tone: s.b('current') ? Tone.info : Tone.off),
@@ -351,7 +443,10 @@ class _SessionsState extends State<_Sessions> {
                             Wrap(
                               spacing: 8,
                               crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [Text(s.str('name'), style: Ex.text(size: 15)), if (s.b('current')) const ToneChip('This device', tone: Tone.ok)],
+                              children: [
+                                Text(s.str('name'), style: Ex.text(size: 15)),
+                                if (s.b('current')) const ToneChip('This device', tone: Tone.ok),
+                              ],
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -362,7 +457,10 @@ class _SessionsState extends State<_Sessions> {
                         ),
                       ),
                       // The current session ends with Sign out, not from here.
-                      if (!s.b('current')) ...[const SizedBox(width: 10), Tip(icon: Icons.logout, size: 16, label: 'Sign out ${s.str('name')}', onPressed: () => _revoke(s))],
+                      if (!s.b('current')) ...[
+                        const SizedBox(width: 10),
+                        Tip(icon: Icons.logout, size: 16, label: 'Sign out ${s.str('name')}', onPressed: () => _revoke(s)),
+                      ],
                     ],
                   ),
                 ),

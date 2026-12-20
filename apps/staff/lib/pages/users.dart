@@ -151,26 +151,30 @@ class _PeopleListState extends State<_PeopleList> {
           else if (_list.items.isEmpty)
             EmptyState(icon: Icons.people_outline, title: (a.q('q') ?? '').isNotEmpty ? 'Nobody matches' : 'No accounts yet')
           else ...[
-            for (final u in _list.items)
-              LineTile(
-                selected: a.p('id') == u.str('id'),
-                leading: PersonAvatar(id: u.str('id'), name: u.str('name'), photo: u.n('photo'), size: 40),
-                title: Text(u.str('name')),
-                subtitle: Text('${u.str('phone')}${u.s('email') != null ? ' · ${u.str('email')}' : ''}'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (wide)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: Text('joined ${date(u.n('created'))}', style: Ex.mutedSmall),
-                      ),
-                    StatusChip(label(userStatus, u.n('status'))),
-                    if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
-                  ],
-                ),
-                onTap: () => widget.open(u.str('id')),
-              ),
+            Group(
+              children: [
+                for (final u in _list.items)
+                  LineTile(
+                    selected: a.p('id') == u.str('id'),
+                    leading: PersonAvatar(id: u.str('id'), name: u.str('name'), photo: u.n('photo'), size: 40),
+                    title: Text(u.str('name')),
+                    subtitle: Text('${u.str('phone')}${u.s('email') != null ? ' · ${u.str('email')}' : ''}'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (wide)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: Text('joined ${date(u.n('created'))}', style: Ex.mutedSmall),
+                          ),
+                        StatusChip(label(userStatus, u.n('status'))),
+                        if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
+                      ],
+                    ),
+                    onTap: () => widget.open(u.str('id')),
+                  ),
+              ],
+            ),
             if (_list.next != null) ShowMore(busy: _list.more, onPressed: _list.loadMore),
           ],
         ],
@@ -668,7 +672,9 @@ class _InviteDialogState extends State<_InviteDialog> {
       final r = await api.inviteUser(phone: _phone, name: _name.text.trim(), email: email.isEmpty ? null : email);
       final name = r.str('name');
       final first = name.split(RegExp(r'\s+')).first;
-      toast('Invited ${first.isEmpty ? name : first}. They can sign in with ${r.str('phone')}.${r.b('notified') ? '' : ' WhatsApp invite not sent yet; tell them yourself.'}');
+      toast(
+        'Invited ${first.isEmpty ? name : first}. They can sign in with ${r.str('phone')}.${r.b('notified') ? '' : ' WhatsApp invite not sent yet; tell them yourself.'}',
+      );
       if (mounted) Navigator.of(context).pop(r.s('id') ?? '');
     } catch (e) {
       setState(() {
@@ -688,7 +694,11 @@ class _InviteDialogState extends State<_InviteDialog> {
       TextSpan(
         children: [
           TextSpan(text: t),
-          if (optional) TextSpan(text: ' (optional)', style: Ex.text(size: 13, color: Ex.muted, weight: FontWeight.w400)),
+          if (optional)
+            TextSpan(
+              text: ' (optional)',
+              style: Ex.text(size: 13, color: Ex.muted, weight: FontWeight.w400),
+            ),
         ],
       ),
       style: Ex.text(size: 14, weight: FontWeight.w600),
@@ -709,10 +719,19 @@ class _InviteDialogState extends State<_InviteDialog> {
           ],
         ),
         const SizedBox(height: 10),
-        Text('They get an Eduxal account that becomes active when they first sign in with this number.', style: Ex.text(size: 14, color: Ex.muted, height: 1.45)),
+        Text(
+          'They get an Eduxal account that becomes active when they first sign in with this number.',
+          style: Ex.text(size: 14, color: Ex.muted, height: 1.45),
+        ),
         const SizedBox(height: 14),
         _label('Name'),
-        TextField(controller: _name, autofocus: true, maxLength: 100, decoration: const InputDecoration(counterText: ''), onSubmitted: (_) => _submit()),
+        TextField(
+          controller: _name,
+          autofocus: true,
+          maxLength: 100,
+          decoration: const InputDecoration(counterText: ''),
+          onSubmitted: (_) => _submit(),
+        ),
         const SizedBox(height: 14),
         _label('Phone number'),
         ValueListenableBuilder(
@@ -742,7 +761,9 @@ class _InviteDialogState extends State<_InviteDialog> {
               children: [
                 const Icon(Icons.error_outline, size: 16, color: Ex.redInk),
                 const SizedBox(width: 6),
-                Expanded(child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk))),
+                Expanded(
+                  child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk)),
+                ),
               ],
             ),
           ),

@@ -251,8 +251,12 @@ class _TicketsPageState extends State<TicketsPage> {
     }
     final showDept = _departments.length > 1 && (a.q('dept') ?? '').isEmpty;
     return [
-      for (final t in _items)
-        _TicketRow(t: t, current: a.p('id') == t.str('id'), showStatus: _tab == 'all', showDept: showDept, onOpen: () => _open(t.str('id'))),
+      Group(
+        children: [
+          for (final t in _items)
+            _TicketRow(t: t, current: a.p('id') == t.str('id'), showStatus: _tab == 'all', showDept: showDept, onOpen: () => _open(t.str('id'))),
+        ],
+      ),
       if (_next != null) ShowMore(busy: _more, onPressed: _loadMore),
     ];
   }
@@ -758,7 +762,13 @@ class _ConversationState extends State<Conversation> {
                 Expanded(child: title),
                 const SizedBox(width: 10),
                 Flexible(
-                  child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: compactActions(context, actions)),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: compactActions(context, actions),
+                  ),
                 ),
               ],
             )
@@ -768,7 +778,13 @@ class _ConversationState extends State<Conversation> {
                 title,
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: compactActions(context, actions)),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: compactActions(context, actions),
+                  ),
                 ],
               ],
             ),

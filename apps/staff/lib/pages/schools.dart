@@ -133,26 +133,30 @@ class _SchoolsPageState extends State<SchoolsPage> {
               body: canRegister && !filtered ? 'Register the first one with Register a school.' : null,
             )
           else ...[
-            for (final s in _list.items)
-              LineTile(
-                selected: a.p('id') == s.str('id'),
-                leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 40),
-                title: Text(s.str('name')),
-                subtitle: Text('${_place(s)} · ${s.str('slug')}${s.i('kind') == 1 ? ' · online school' : ''}'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (wide)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: Text('since ${date(s.n('created'))}', style: Ex.mutedSmall),
-                      ),
-                    StatusChip(label(schoolStatus, s.n('status'))),
-                    if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
-                  ],
-                ),
-                onTap: () => context.go(withQuery('/schools/${s.str('id')}', a.query)),
-              ),
+            Group(
+              children: [
+                for (final s in _list.items)
+                  LineTile(
+                    selected: a.p('id') == s.str('id'),
+                    leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 40),
+                    title: Text(s.str('name')),
+                    subtitle: Text('${_place(s)} · ${s.str('slug')}${s.i('kind') == 1 ? ' · online school' : ''}'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (wide)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: Text('since ${date(s.n('created'))}', style: Ex.mutedSmall),
+                          ),
+                        StatusChip(label(schoolStatus, s.n('status'))),
+                        if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
+                      ],
+                    ),
+                    onTap: () => context.go(withQuery('/schools/${s.str('id')}', a.query)),
+                  ),
+              ],
+            ),
             if (_list.next != null) ShowMore(busy: _list.more, onPressed: _list.loadMore),
           ],
         ],

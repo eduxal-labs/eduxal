@@ -117,47 +117,57 @@ class _QuestionsTabState extends State<QuestionsTab> {
     }
     return Column(
       children: [
-        // As the web's .list: a line above the first row.
-        const Divider(),
-        for (final (i, q) in list.indexed)
-          Opacity(
-            opacity: q.i('status') == 3 ? 0.6 : 1,
-            child: LineTile(
-              selected: widget.openId == q.str('id'),
-              onTap: () => setQuery(context, {'q': q.str('id')}),
-              leading: Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
-                child: Text('${i + 1}', style: Ex.text(size: 13, weight: FontWeight.w700, color: Ex.muted)),
-              ),
-              title: q.str('stem').isEmpty
-                  ? Text('No text yet', style: Ex.text(color: Ex.muted))
-                  : Text(q.str('stem'), maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(weight: FontWeight.w500)),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StatusChip(label(questionKind, q.i('kind'))),
-                    Text(marksText(q.i('marks')), style: Ex.mutedSmall),
-                    Difficulty(q.i('difficulty')),
-                    if (q.i('source') == 1) const ToneChip('AI', tone: Tone.info),
-                  ],
+        Group(
+          children: [
+            for (final (i, q) in list.indexed)
+              Opacity(
+                opacity: q.i('status') == 3 ? 0.6 : 1,
+                child: LineTile(
+                  selected: widget.openId == q.str('id'),
+                  onTap: () => setQuery(context, {'q': q.str('id')}),
+                  leading: Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
+                    child: Text(
+                      '${i + 1}',
+                      style: Ex.text(size: 13, weight: FontWeight.w700, color: Ex.muted),
+                    ),
+                  ),
+                  title: q.str('stem').isEmpty
+                      ? Text('No text yet', style: Ex.text(color: Ex.muted))
+                      : Text(
+                          q.str('stem'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Ex.text(weight: FontWeight.w500),
+                        ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusChip(label(questionKind, q.i('kind'))),
+                        Text(marksText(q.i('marks')), style: Ex.mutedSmall),
+                        Difficulty(q.i('difficulty')),
+                        if (q.i('source') == 1) const ToneChip('AI', tone: Tone.info),
+                      ],
+                    ),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusChip(label(contentStatus, q.i('status'))),
+                      if (isWide(context)) const Icon(Icons.chevron_right, color: Ex.faint),
+                    ],
+                  ),
                 ),
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  StatusChip(label(contentStatus, q.i('status'))),
-                  if (isWide(context)) const Icon(Icons.chevron_right, color: Ex.faint),
-                ],
-              ),
-            ),
-          ),
+          ],
+        ),
       ],
     );
   }
@@ -341,7 +351,11 @@ class _QuestionPanelState extends State<QuestionPanel> {
               message: 'Try marking a sample answer',
               child: OutlinedButton(
                 onPressed: () => openTryMarking(context, q),
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 14), visualDensity: VisualDensity.compact),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  visualDensity: VisualDensity.compact,
+                ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [Icon(Icons.auto_awesome_outlined, size: 16), SizedBox(width: 8), Text('Try marking')],
@@ -365,8 +379,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
       StateBar(
         status: StatusLine(status: _status, item: it),
         actions: [
-          if (showPublish)
-            OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
+          if (showPublish) OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
           if (showSubmit)
             FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit for review')),
         ],
@@ -378,7 +391,17 @@ class _QuestionPanelState extends State<QuestionPanel> {
       if (_viewing != null) _older(q) else _current(q, it),
       const SizedBox(height: 6),
       Details(
-        summary: Text.rich(TextSpan(children: [const TextSpan(text: 'Versions '), TextSpan(text: '(${n(it.items.length)})', style: Ex.text(color: Ex.muted))])),
+        summary: Text.rich(
+          TextSpan(
+            children: [
+              const TextSpan(text: 'Versions '),
+              TextSpan(
+                text: '(${n(it.items.length)})',
+                style: Ex.text(color: Ex.muted),
+              ),
+            ],
+          ),
+        ),
         child: VersionList(
           items: it.items,
           needed: it.needed,

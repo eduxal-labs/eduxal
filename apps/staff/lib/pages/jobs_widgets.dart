@@ -998,7 +998,11 @@ class _JsonBlockState extends State<_JsonBlock> {
       TextSpan(
         children: [
           TextSpan(text: widget.title),
-          if (widget.count != null) TextSpan(text: ' ${widget.count}', style: Ex.text(size: 14, weight: FontWeight.w600, color: Ex.muted)),
+          if (widget.count != null)
+            TextSpan(
+              text: ' ${widget.count}',
+              style: Ex.text(size: 14, weight: FontWeight.w600, color: Ex.muted),
+            ),
         ],
       ),
     ),
@@ -1009,7 +1013,10 @@ class _JsonBlockState extends State<_JsonBlock> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: Ex.paper2, borderRadius: BorderRadius.circular(10)),
       child: SingleChildScrollView(
-        child: SelectableText(widget.text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Ex.ink2, height: 1.4)),
+        child: SelectableText(
+          widget.text,
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Ex.ink2, height: 1.4),
+        ),
       ),
     ),
   );
@@ -1241,7 +1248,11 @@ class _LessonAiState extends State<LessonAi> {
                   onTap: () => context.go('/ai?lesson=${widget.lesson}'),
                   child: Text(
                     'All runs on this lesson',
-                    style: Ex.text(size: 13, color: Ex.tealInk, weight: FontWeight.w500).copyWith(decoration: TextDecoration.underline, decorationColor: Ex.tealInk),
+                    style: Ex.text(
+                      size: 13,
+                      color: Ex.tealInk,
+                      weight: FontWeight.w500,
+                    ).copyWith(decoration: TextDecoration.underline, decorationColor: Ex.tealInk),
                   ),
                 )
               : null,
@@ -1259,8 +1270,9 @@ class _LessonAiState extends State<LessonAi> {
                 : 'Nobody has checked this lesson with AI yet.',
           )
         else ...[
-          const Divider(),
-          for (final j in _items) JobRow(job: j, showLesson: false, onTap: () => _open(j.str('id'))),
+          Group(
+            children: [for (final j in _items) JobRow(job: j, showLesson: false, onTap: () => _open(j.str('id')))],
+          ),
           if (_next != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
