@@ -55,7 +55,8 @@ class Session extends ChangeNotifier {
     loadError = null;
     notifyListeners();
     try {
-      final r = await Future.wait([api.account(), api.me()]);
+      // A slow or unreachable server ends in the error screen (with Try again), never an endless wait.
+      final r = await Future.wait([api.account(), api.me()]).timeout(const Duration(seconds: 25));
       account = r[0];
       me = r[1];
       status = Status.ready;

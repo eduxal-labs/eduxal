@@ -1,6 +1,8 @@
 // Gates the app on the session (sign-in, not-staff and error screens), then the routed shell.
 // Routes mirror the web dashboard's addresses, so a link copied from one works in the other.
 
+import 'dart:async';
+
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:go_router/go_router.dart';
@@ -119,14 +121,81 @@ class StaffApp extends StatelessWidget {
   }
 }
 
-class _Splash extends StatelessWidget {
+/// Shown while the signed-in account loads. Unlike the launch screen it says what is happening, and if
+/// the server is slow or unreachable it offers Try again and Sign out, so it can never look stuck.
+class _Splash extends StatefulWidget {
   const _Splash();
+  @override
+  State<_Splash> createState() => _SplashState();
+}
+
+class _SplashState extends State<_Splash> {
+  int _stage = 0; // 0 logo, 1 "Connecting…", 2 slow: actions
+  late final _t1 = Timer(const Duration(milliseconds: 1500), () => _set(1));
+  late final _t2 = Timer(const Duration(seconds: 10), () => _set(2));
+
+  void _set(int s) {
+    if (mounted) setState(() => _stage = s);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _t1;
+    _t2;
+  }
+
+  @override
+  void dispose() {
+    _t1.cancel();
+    _t2.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Center(
-      child: Semantics(
-        label: 'Loading',
-        child: Image(image: Ex.logo, width: 56, height: 56),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(label: 'Loading', child: Image(image: Ex.logo, width: 56, height: 56)),
+            AnimatedOpacity(
+              opacity: _stage >= 1 ? 1 : 0,
+              duration: const Duration(milliseconds: 300),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 22),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Ex.teal)),
+                    const SizedBox(width: 10),
+                    Text(_stage >= 2 ? 'Still connecting to Eduxal…' : 'Connecting to Eduxal…', style: Ex.text(size: 14.5, color: Ex.muted)),
+                  ],
+                ),
+              ),
+            ),
+            if (_stage >= 2) ...[
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: [
+                  FilledButton(
+                    onPressed: () {
+                      setState(() => _stage = 1);
+                      session.load();
+                    },
+                    child: const Text('Try again'),
+                  ),
+                  OutlinedButton(onPressed: () => session.signOut(), child: const Text('Sign out')),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     ),
   );

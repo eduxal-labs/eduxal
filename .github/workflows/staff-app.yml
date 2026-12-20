@@ -173,7 +173,7 @@ jobs:
   # Puts the builds on files.eduxal.com under staff/builds/ only (the main app's builds/ is never touched),
   # with staff/builds/latest.json and index.json in the same format as the main app's.
   publish:
-    needs: [android, linux, windows]
+    needs: [android, smoke, linux, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
