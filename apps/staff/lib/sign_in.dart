@@ -170,7 +170,7 @@ class _SignInPageState extends State<SignInPage> {
                       children: [
                         const Image(image: Ex.logo, width: 44, height: 44),
                         const SizedBox(width: 10),
-                        Text('eduxal', style: Ex.heading(size: 26, weight: FontWeight.w800)),
+                        Text('Eduxal', style: Ex.heading(size: 26, weight: FontWeight.w800)),
                       ],
                     ),
                     const SizedBox(height: 28),
