@@ -260,22 +260,31 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
         error: error,
         onSubmit: _submit,
         children: [
-          TextFormField(
-            controller: _name,
-            autofocus: isWide(context),
-            maxLength: 80,
-            decoration: const InputDecoration(labelText: 'Name', hintText: 'CBC'),
-            validator: (v) => (v ?? '').trim().isEmpty ? 'Enter name.' : null,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => _submit(),
+          // As the web: the label above the field, no counters.
+          _Above(
+            'Name',
+            field: TextFormField(
+              controller: _name,
+              autofocus: isWide(context),
+              maxLength: 80,
+              buildCounter: _noCounter,
+              decoration: const InputDecoration(hintText: 'CBC'),
+              validator: (v) => (v ?? '').trim().isEmpty ? 'Enter name.' : null,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submit(),
+            ),
           ),
-          TextFormField(
-            controller: _description,
-            maxLength: 2000,
-            minLines: 3,
-            maxLines: 8,
-            keyboardType: TextInputType.multiline,
-            decoration: const InputDecoration(labelText: 'Description (optional)'),
+          _Above(
+            'Description',
+            optional: true,
+            field: TextFormField(
+              controller: _description,
+              maxLength: 2000,
+              buildCounter: _noCounter,
+              minLines: 4,
+              maxLines: 8,
+              keyboardType: TextInputType.multiline,
+            ),
           ),
           if (session.canAny('offerings', 'add') && countries.isNotEmpty)
             Column(
@@ -317,6 +326,37 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
   }
 }
 
+Widget? _noCounter(BuildContext _, {required int currentLength, required bool isFocused, required int? maxLength}) => null;
+
+/// A field's label above it, as the web's .field label.
+class _Above extends StatelessWidget {
+  const _Above(this.text, {required this.field, this.optional = false});
+  final String text;
+  final Widget field;
+  final bool optional;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text.rich(
+        TextSpan(
+          text: text,
+          children: [
+            if (optional)
+              TextSpan(
+                text: ' (optional)',
+                style: Ex.text(size: 14, color: Ex.muted),
+              ),
+          ],
+        ),
+        style: Ex.text(size: 14, weight: FontWeight.w600),
+      ),
+      const SizedBox(height: 8),
+      field,
+    ],
+  );
+}
+
 /// A toggle pill with a flag, as the web's multi field.
 class _Pill extends StatelessWidget {
   const _Pill({required this.code, required this.label, required this.on, this.onTap});
@@ -339,6 +379,18 @@ class _Pill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // As the web's checkbox inside the pill.
+              Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  color: on ? Ex.tealInk : Ex.white,
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(color: on ? Ex.tealInk : Ex.muted, width: 1.2),
+                ),
+                child: on ? const Icon(LucideIcons.check, size: 12, color: Colors.white) : null,
+              ),
+              const SizedBox(width: 7),
               Flag(code, width: 19, height: 14, radius: 2),
               const SizedBox(width: 7),
               Text(
@@ -362,6 +414,7 @@ const _memberLevel = {0: 'curriculums', 1: 'grades', 2: 'subjects', 6: 'topics'}
 class PeopleHere extends StatefulWidget {
   const PeopleHere({super.key, required this.scope, required this.object, required this.path, required this.name, this.onCount});
   final int scope;
+
   /// Called with the number of people once loaded (the page's Staff tab shows it).
   final ValueChanged<int>? onCount;
   final String object;
@@ -485,7 +538,9 @@ class PeopleHereState extends State<PeopleHere> {
             for (final (i, m) in rows.indexed)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(border: i == rows.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2))),
+                decoration: BoxDecoration(
+                  border: i == rows.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2)),
+                ),
                 child: Row(
                   children: [
                     PersonAvatar(name: m.str('name'), id: m.s('user'), photo: m.n('photo'), size: 32),
@@ -513,7 +568,10 @@ class PeopleHereState extends State<PeopleHere> {
                       )
                     else
                       ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
-                    if (canRemove) ...[const SizedBox(width: 6), Tip(icon: LucideIcons.x, label: 'Remove ${m.str('name')}', size: 16, onPressed: () => _remove(m))],
+                    if (canRemove) ...[
+                      const SizedBox(width: 6),
+                      Tip(icon: LucideIcons.x, label: 'Remove ${m.str('name')}', size: 16, onPressed: () => _remove(m)),
+                    ],
                   ],
                 ),
               ),
