@@ -551,13 +551,9 @@ class _RoleDetailState extends State<RoleDetail> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_canAdd && (more || conds.isNotEmpty))
-                        Tip(
-                          icon: LucideIcons.plus,
-                          label: hasGuards ? 'Add actions, a guard or a condition' : 'Add actions or a condition',
-                          size: 16,
-                          onPressed: _busy ? null : () => _add(r, cat, free, perms, res),
-                        ),
+                      // As the web: the + only shows while the line has actions left to add.
+                      if (_canAdd && more)
+                        Tip(icon: LucideIcons.plus, label: 'Add actions', size: 16, onPressed: _busy ? null : () => _add(r, cat, free, perms, res)),
                       if (_canRemove && acts.every((a) => _mine(res.str('name'), a.str('name'), perms['$id:${a.i('id')}'], actWhere(a.i('id'))))) ...[
                         const SizedBox(width: 6),
                         Tip(
@@ -582,64 +578,84 @@ class _RoleDetailState extends State<RoleDetail> {
                 ),
             ],
           ),
-          if (open && conds.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(46, 0, 4, 10),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.shield, size: 15, color: Ex.tealInk),
-                      const SizedBox(width: 6),
-                      Text('Only where', style: Ex.text(size: 13.5, color: Ex.tealInk, weight: FontWeight.w600)),
-                    ],
-                  ),
-                  if (_editable && _canAdd)
-                    _WhereSelect(
-                      res: res,
-                      value: mixed ? null : lineWhere,
-                      enabled: !_busy,
-                      onChanged: (where) => _change(
-                        () => api.setRoleResource(r.str('id'), id, [
-                          for (final a in acts) {'action': a.i('id'), 'guard': perms['$id:${a.i('id')}'], 'where': where},
-                        ], where: where),
-                        where == null ? '$name: everywhere' : '$name: ${_whereLabel(res, where).toLowerCase()}',
-                      ),
-                    )
-                  else
-                    Text(mixed ? 'Different on each action' : _whereLabel(res, lineWhere, line?.obj('where')?.s('label')), style: Ex.text(size: 13.5)),
-                ],
-              ),
-            ),
           if (open)
             Padding(
-              padding: const EdgeInsets.fromLTRB(46, 2, 4, 14),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final a in acts)
-                    _ActChip(
-                      catalogue: cat,
-                      res: res,
-                      action: a,
-                      where: actWhere(a.i('id')),
-                      guard: perms['$id:${a.i('id')}'],
-                      editable: _editable,
-                      busy: _busy,
-                      canAdd: _canAdd,
-                      canRemove: _canRemove,
-                      onGuard: (g) => _change(
-                        () => api.setRoleAction(r.str('id'), id, a.i('id'), guard: g, where: actWhere(a.i('id'))),
-                        g == null ? '${readable(a.str('name'))}: no guard' : '${readable(a.str('name'))}: ${_guardPhrase(cat, g)}',
+              padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 760 ? 4 : 46, 2, 4, 14),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (conds.isNotEmpty) ...[
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth * 0.78),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(LucideIcons.shield, size: 15, color: Ex.tealInk),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Only where',
+                                    style: Ex.text(size: 13.5, color: Ex.tealInk, weight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                              if (_editable && _canAdd)
+                                _WhereSelect(
+                                  res: res,
+                                  value: mixed ? null : lineWhere,
+                                  enabled: !_busy,
+                                  onChanged: (where) => _change(
+                                    () => api.setRoleResource(r.str('id'), id, [
+                                      for (final a in acts) {'action': a.i('id'), 'guard': perms['$id:${a.i('id')}'], 'where': where},
+                                    ], where: where),
+                                    where == null ? '$name: everywhere' : '$name: ${_whereLabel(res, where).toLowerCase()}',
+                                  ),
+                                )
+                              else
+                                Text(
+                                  mixed ? 'Different on each action' : _whereLabel(res, lineWhere, line?.obj('where')?.s('label')),
+                                  style: Ex.text(size: 13.5),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
-                      onRemove: () => _change(() => api.removeRoleAction(r.str('id'), id, a.i('id')), '${readable(a.str('name'))} removed'),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final a in acts)
+                            _ActChip(
+                              catalogue: cat,
+                              res: res,
+                              action: a,
+                              where: actWhere(a.i('id')),
+                              guard: perms['$id:${a.i('id')}'],
+                              editable: _editable,
+                              busy: _busy,
+                              canAdd: _canAdd,
+                              canRemove: _canRemove,
+                              onGuard: (g) => _change(
+                                () => api.setRoleAction(r.str('id'), id, a.i('id'), guard: g, where: actWhere(a.i('id'))),
+                                g == null ? '${readable(a.str('name'))}: no guard' : '${readable(a.str('name'))}: ${_guardPhrase(cat, g)}',
+                              ),
+                              onRemove: () => _change(() => api.removeRoleAction(r.str('id'), id, a.i('id')), '${readable(a.str('name'))} removed'),
+                            ),
+                        ],
+                      ),
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],
@@ -1598,7 +1614,7 @@ class _WhereSelect extends StatelessWidget {
       ],
       builder: (context, ctl, _) => Material(
         color: Ex.white,
-        shape: StadiumBorder(side: BorderSide(color: value == null ? Ex.line3 : Ex.teal)),
+        shape: const StadiumBorder(side: BorderSide(color: Ex.line3)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: enabled ? () => ctl.isOpen ? ctl.close() : ctl.open() : null,
