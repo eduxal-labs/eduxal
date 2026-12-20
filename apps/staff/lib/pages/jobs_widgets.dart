@@ -237,7 +237,7 @@ class JobRow extends StatelessWidget {
           num('Cost', usd(j.i('cost'))),
           num('Duration', duration(took(j, now)), icon: LucideIcons.clock, color: Ex.muted),
         ];
-        if (!wide) return Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [JobChip(j), ...cells]);
+        if (!wide) return Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [JobChip(j), ...cells]);
         return Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
@@ -291,7 +291,7 @@ class JobRow extends StatelessWidget {
               ],
             ),
           ),
-          if (!wide) Padding(padding: const EdgeInsets.only(top: 4), child: nums),
+          if (!wide) Padding(padding: const EdgeInsets.only(top: 10), child: nums),
         ],
       ),
       trailing: wide ? nums : null,

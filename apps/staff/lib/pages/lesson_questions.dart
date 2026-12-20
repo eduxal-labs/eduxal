@@ -117,6 +117,8 @@ class _QuestionsTabState extends State<QuestionsTab> {
     }
     return Column(
       children: [
+        // As the web's .list: a line above the first row.
+        const Divider(),
         for (final (i, q) in list.indexed)
           Opacity(
             opacity: q.i('status') == 3 ? 0.6 : 1,

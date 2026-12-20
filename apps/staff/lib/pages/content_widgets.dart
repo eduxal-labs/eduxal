@@ -201,11 +201,12 @@ List<_Block> _blocks(String text) {
 }
 
 class Prose extends StatelessWidget {
-  const Prose(this.text, {super.key});
+  const Prose(this.text, {super.key, this.style});
   final String text;
+  final TextStyle? style;
   @override
   Widget build(BuildContext context) {
-    final body = Ex.text(size: 15, height: 1.55);
+    final body = style ?? Ex.text(size: 15, height: 1.55);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -348,7 +349,8 @@ class _DetailsState extends State<Details> {
 }
 
 class _Triangle extends CustomPainter {
-  const _Triangle();
+  const _Triangle({this.color = Ex.ink});
+  final Color color;
   @override
   void paint(Canvas canvas, Size size) => canvas.drawPath(
     Path()
@@ -356,10 +358,10 @@ class _Triangle extends CustomPainter {
       ..lineTo(size.width, size.height / 2)
       ..lineTo(0, size.height)
       ..close(),
-    Paint()..color = Ex.ink,
+    Paint()..color = color,
   );
   @override
-  bool shouldRepaint(_Triangle old) => false;
+  bool shouldRepaint(_Triangle old) => old.color != color;
 }
 
 class _Extra extends StatefulWidget {
@@ -390,9 +392,9 @@ class _ExtraState extends State<_Extra> {
                 AnimatedRotation(
                   turns: _open ? 0.25 : 0,
                   duration: const Duration(milliseconds: 150),
-                  child: const Icon(LucideIcons.chevronRight, size: 14, color: Ex.muted),
+                  child: const CustomPaint(size: Size(8, 9), painter: _Triangle(color: Ex.muted)),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
                 Flexible(child: Text('Also in this version: ${extra.keys.join(', ')}', style: Ex.text(size: 13.5, color: Ex.muted))),
               ],
             ),
@@ -477,10 +479,8 @@ class QuestionView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DefaultTextStyle.merge(
-                style: Ex.text(size: 16, weight: FontWeight.w500),
-                child: Prose(doc.stem.isEmpty ? '(no question text)' : doc.stem),
-              ),
+              // As the web's .cv-stem.
+              Prose(doc.stem.isEmpty ? '(no question text)' : doc.stem, style: Ex.text(size: 16, weight: FontWeight.w500, height: 1.55)),
               if (marks != null && marks! > 0) ...[const SizedBox(height: 8), Text(marksText(marks!), style: Ex.mutedSmall)],
             ],
           ),

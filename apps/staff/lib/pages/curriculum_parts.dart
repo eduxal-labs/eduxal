@@ -15,20 +15,17 @@ import 'roles_grant.dart' show relName, relationshipsOf;
 import 'staff_shared.dart';
 import 'curriculum.dart' show curriculumLevels, levelSingular;
 
-/// Breadcrumbs that scroll sideways; on phones a back arrow to the parent leads them.
+/// Breadcrumbs as the web's (the phone's top bar already has the back button).
 /// items: (label, href) with href null for the current page.
 class Crumbs extends StatelessWidget {
   const Crumbs({super.key, required this.items});
   final List<(String, String?)> items;
   @override
   Widget build(BuildContext context) {
-    final parent = items.length > 1 ? items[items.length - 2].$2 : null;
     return Semantics(
       label: 'Breadcrumb',
       child: Row(
         children: [
-          if (!isWide(context) && parent != null)
-            IconButton(tooltip: 'Back to ${items[items.length - 2].$1}', onPressed: () => context.go(parent), icon: const Icon(Icons.arrow_back, size: 20)),
           // As the web: left aligned, wrapping; parents are links, the current page is muted.
           Expanded(
             child: Wrap(

@@ -55,7 +55,6 @@ class FactsRow extends StatelessWidget {
       final cols = phone ? 2 : (box.maxWidth / 160).floor().clamp(1, facts.length);
       Widget cell((String, Widget) f) => Container(
         padding: const EdgeInsets.fromLTRB(0, 12, 8, 12),
-        decoration: phone ? const BoxDecoration(border: Border(bottom: BorderSide(color: Ex.line2))) : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -68,7 +67,7 @@ class FactsRow extends StatelessWidget {
       );
       return Container(
         decoration: BoxDecoration(
-          border: Border(top: const BorderSide(color: Ex.line), bottom: phone ? BorderSide.none : const BorderSide(color: Ex.line)),
+          border: const Border(top: BorderSide(color: Ex.line), bottom: BorderSide(color: Ex.line)),
         ),
         child: Column(
           children: [
