@@ -223,7 +223,10 @@ class FormFrame extends StatelessWidget {
     required this.onSubmit,
     this.busyText = 'Working…',
     this.danger = false,
+    this.footer,
   });
+  /// Shown under the buttons (e.g. a link to another way of doing it).
+  final Widget? footer;
   final String title;
   final String? intro;
   final List<Widget> children;
@@ -265,6 +268,7 @@ class FormFrame extends StatelessWidget {
             ),
           ],
         ),
+        if (footer != null) ...[const SizedBox(height: 14), footer!],
       ],
     ),
   );

@@ -330,10 +330,11 @@ Widget? _noCounter(BuildContext _, {required int currentLength, required bool is
 
 /// A field's label above it, as the web's .field label.
 class _Above extends StatelessWidget {
-  const _Above(this.text, {required this.field, this.optional = false});
+  const _Above(this.text, {required this.field, this.optional = false, this.gap = 8});
   final String text;
   final Widget field;
   final bool optional;
+  final double gap;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -351,7 +352,7 @@ class _Above extends StatelessWidget {
         ),
         style: Ex.text(size: 14, weight: FontWeight.w600),
       ),
-      const SizedBox(height: 8),
+      SizedBox(height: gap),
       field,
     ],
   );
@@ -510,6 +511,7 @@ class PeopleHereState extends State<PeopleHere> {
         taken: [for (final m in rows) m.str('user')],
         hasHead: rows.any((m) => m.i('relation') == 1),
       ),
+      maxWidth: 520,
     );
     if (ok == true && mounted) _changed();
   }
@@ -532,7 +534,7 @@ class PeopleHereState extends State<PeopleHere> {
           else if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(canAdd ? 'No staff here yet. Add a head with the + button.' : 'No staff here yet.', style: Ex.mutedSmall),
+              child: Text(canAdd ? 'Nobody here yet. Add a head with the + button.' : 'Nobody here yet.', style: Ex.mutedSmall),
             )
           else
             for (final (i, m) in rows.indexed)
@@ -637,40 +639,98 @@ class _AddMemberState extends State<_AddMember> with SheetForm {
   @override
   Widget build(BuildContext context) => FormFrame(
     title: 'Add someone',
-    intro: 'What they can do here comes from role rules, e.g. every head of a curriculum holds Curriculum head.',
+    intro: 'What they can do here comes from roles whose permissions apply "only where" someone has this relationship, e.g. Curriculum head for heads of a curriculum.',
     error: error,
     busy: busy,
     submit: 'Add',
     busyText: 'Adding…',
     onSubmit: _user.isEmpty ? null : _submit,
+    // As the web: the link to add someone by phone sits under the buttons, centred.
+    footer: widget.canHire
+        ? Center(
+            child: InkWell(
+              onTap: busy ? null : _byPhone,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.userPlus, size: 16, color: Ex.tealInk),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Someone not on staff yet? Add them by phone',
+                      style: Ex.text(size: 15, weight: FontWeight.w600, color: Ex.tealInk).copyWith(decoration: TextDecoration.underline, decorationColor: Ex.tealInk),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : null,
     children: [
-      SelectBox<String>(
-        label: 'Staff member',
-        value: _user,
-        options: [('', 'Pick a staff member…'), for (final s in _people) (s.str('id'), '${s.str('name')} · ${s.str('title')}')],
-        onChanged: (v) => setState(() => _user = v),
+      _Above(
+        'Staff member',
+        field: DropdownButtonFormField<String>(
+          initialValue: _user,
+          isExpanded: true,
+          icon: const Icon(LucideIcons.chevronDown, size: 16, color: Ex.muted),
+          style: Ex.text(size: 15),
+          decoration: const InputDecoration(contentPadding: EdgeInsets.fromLTRB(12, 11, 10, 11)),
+          items: [
+            const DropdownMenuItem(value: '', child: Text('Pick a staff member…')),
+            for (final s in _people) DropdownMenuItem(value: s.str('id'), child: Text('${s.str('name')} · ${s.str('title')}', overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) => setState(() => _user = v ?? ''),
+        ),
       ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const GroupLabel('As'),
-          ChoiceRow<int>(value: _rel, options: [for (final r in widget.rels) (r.i('id'), relName(r))], onChanged: (v) => setState(() => _rel = v)),
-        ],
+      _Above(
+        'As',
+        gap: 4,
+        field: Wrap(
+          spacing: 18,
+          runSpacing: 4,
+          children: [for (final r in widget.rels) _Radio(label: relName(r), on: _rel == r.i('id'), onTap: () => setState(() => _rel = r.i('id')))],
+        ),
       ),
       FieldInput(
         spec: const FieldSpec('expires', 'Until', type: FieldType.date),
         value: _expires,
         onChanged: (v) => setState(() => _expires = v as int?),
       ),
-      if (widget.canHire)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: busy ? null : _byPhone,
-            icon: const Icon(LucideIcons.userPlus, size: 16),
-            label: const Text('Someone not on staff yet? Add them by phone'),
-          ),
-        ),
     ],
+  );
+}
+
+/// A radio choice as the web's (a ring, filled when chosen, then the label).
+class _Radio extends StatelessWidget {
+  const _Radio({required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    inMutuallyExclusiveGroup: true,
+    checked: on,
+    label: label,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: Ex.white, border: Border.all(color: on ? Ex.ink : Ex.muted, width: on ? 1.6 : 1.2)),
+              child: on ? Container(width: 9, height: 9, decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.ink)) : null,
+            ),
+            const SizedBox(width: 8),
+            Text(label, style: Ex.text(size: 15)),
+          ],
+        ),
+      ),
+    ),
   );
 }
