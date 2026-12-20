@@ -129,6 +129,8 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     String nameOf(String id) => all.where((d) => d.str('id') == id).map((d) => d.str('name')).firstOrNull ?? '—';
     return Column(
       children: [
+        // As the web's .list: a line above the first row.
+        const Divider(height: 1, color: Ex.line),
         for (final d in tops)
           DepartmentRow(
             d: d,

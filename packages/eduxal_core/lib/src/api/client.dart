@@ -24,6 +24,9 @@ class ApiError implements Exception {
 /// Human text for an error from any source.
 String errorText(Object? e) {
   if (e is ApiError) {
+    if (e.code == 'last_admin') {
+      return 'Not changed: nobody else could manage roles afterwards. Give another active staff member role management first.';
+    }
     final m = e.message.isNotEmpty ? e.message : e.code.replaceAll('_', ' ');
     return m.isEmpty ? 'Something went wrong. Try again.' : m[0].toUpperCase() + m.substring(1);
   }

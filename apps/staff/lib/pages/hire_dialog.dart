@@ -166,10 +166,9 @@ class _HireState extends State<_Hire> {
         Row(
           children: [
             if (_kind != null) ...[
-              Tip(
-                icon: Icons.chevron_left,
-                label: 'Back',
-                size: 18,
+              IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.chevron_left, size: 20),
                 onPressed: () => _look != null
                     ? _changeNumber()
                     : setState(() {
@@ -179,8 +178,8 @@ class _HireState extends State<_Hire> {
               ),
               const SizedBox(width: 8),
             ],
-            Expanded(child: Text(_heading, style: Ex.heading(size: 19))),
-            Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: () => Navigator.of(context).pop()),
+            Expanded(child: Text(_heading, style: Ex.heading(size: 20))),
+            IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close, size: 18)),
           ],
         ),
         const SizedBox(height: 10),
