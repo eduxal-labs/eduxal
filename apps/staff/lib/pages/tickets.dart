@@ -224,14 +224,11 @@ class _TicketsPageState extends State<TicketsPage> {
           ),
           if (depts.length > 1)
             SelectFilter(label: 'Department', value: a.q('dept') ?? '', options: [('', 'Every department'), ...depts], onChanged: (v) => _set({'dept': v})),
-          ChoiceChip(
-            selected: a.q('mine') == '1',
-            onSelected: (_) => _set({'mine': a.q('mine') == '1' ? null : '1'}),
-            avatar: Icon(Icons.person_outline, size: 16, color: a.q('mine') == '1' ? Colors.white : Ex.ink),
-            label: const Text('Mine'),
-            labelStyle: Ex.text(size: 14, weight: FontWeight.w600, color: a.q('mine') == '1' ? Colors.white : Ex.ink),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            tooltip: 'Only tickets assigned to me',
+          SelectFilter(
+            label: 'Assigned to',
+            value: a.q('mine') ?? '',
+            options: const [('', 'Anyone'), ('1', 'Me')],
+            onChanged: (v) => _set({'mine': v.isEmpty ? null : v}),
           ),
         ],
       ),

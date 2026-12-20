@@ -93,7 +93,10 @@ class _QuestionsTabState extends State<QuestionsTab> {
             children: [
               if (retiredCount > 0)
                 FilterChip(selected: _retired, onSelected: (v) => setState(() => _retired = v), label: Text('Retired (${n(retiredCount)})')),
-              if (_canAdd) Tip(icon: Icons.add, label: 'Add a question', primary: true, onPressed: _add),
+              if (_canAdd)
+                PageFab(
+                  fab: FabButton(icon: Icons.add, label: 'Add a question', onPressed: _add),
+                ),
             ],
           ),
         ),

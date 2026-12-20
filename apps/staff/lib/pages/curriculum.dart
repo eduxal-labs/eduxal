@@ -350,41 +350,36 @@ class _CurriculumPageState extends State<CurriculumPage> {
     final child = curriculumLevels[d];
     final childLabel = child[0].toUpperCase() + child.substring(1);
     return [
-      // As the web: the tab line runs the full width, with the + sitting on it at the right.
-      Stack(
-        alignment: Alignment.centerRight,
-        children: [
-          FilterTabs<bool>(
-            value: _staffTab,
-            options: [(false, childLabel, _rows?.length), (true, 'Staff', _people)],
-            onChanged: (v) => setState(() => _staffTab = v),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: SpeedDial(
-              actions: [
-                if (canPerson)
-                  (
-                    LucideIcons.userPlus,
-                    'Add a person',
-                    () {
-                      setState(() => _staffTab = true);
-                      _peopleKey.currentState?.add();
-                    },
-                  ),
-                if (_canCreate)
-                  (
-                    LucideIcons.book,
-                    'Add a ${levelSingular[_childLevel]}',
-                    () {
-                      setState(() => _staffTab = false);
-                      _add();
-                    },
-                  ),
-              ],
-            ),
-          ),
-        ],
+      // The tabs, and the + as the page's floating button opening upward: add a person, add a child (as the web).
+      FilterTabs<bool>(
+        value: _staffTab,
+        options: [(false, childLabel, _rows?.length), (true, 'Staff', _people)],
+        onChanged: (v) => setState(() => _staffTab = v),
+      ),
+      PageFab(
+        fab: SpeedDial(
+          fab: true,
+          actions: [
+            if (canPerson)
+              (
+                LucideIcons.userPlus,
+                'Add a person',
+                () {
+                  setState(() => _staffTab = true);
+                  _peopleKey.currentState?.add();
+                },
+              ),
+            if (_canCreate)
+              (
+                LucideIcons.book,
+                'Add a ${levelSingular[_childLevel]}',
+                () {
+                  setState(() => _staffTab = false);
+                  _add();
+                },
+              ),
+          ],
+        ),
       ),
       const SizedBox(height: 12),
       Offstage(

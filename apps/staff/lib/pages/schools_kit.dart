@@ -151,6 +151,32 @@ class FilterBar extends StatelessWidget {
     ];
     final button = filters.isEmpty ? null : FilterButton(filters: filters);
     final wide = isWide(context);
+    if (wide) {
+      // Desktop: the search, the filter icon, then the filters that are on as chips that clear them (as the web).
+      return Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (search != null) SizedBox(width: search.width, child: search),
+            ?button,
+            ...rest,
+            for (final f in filters.where(FilterButton._on))
+              InputChip(
+                label: Text('${f.label}: ${f.options.firstWhere((o) => o.$1 == f.value).$2}'),
+                labelStyle: Ex.text(size: 13, weight: FontWeight.w600),
+                onDeleted: () => f.onChanged(f.options.first.$1),
+                deleteButtonTooltipMessage: 'Clear ${f.label.toLowerCase()}',
+                backgroundColor: Ex.white,
+                side: const BorderSide(color: Ex.line3),
+                shape: const StadiumBorder(),
+              ),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 8),
       child: Column(
@@ -158,20 +184,11 @@ class FilterBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (search != null)
-                wide
-                    ? ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: search.width),
-                        child: search,
-                      )
-                    : Expanded(child: search)
-              else if (!wide)
-                const Spacer(),
+              if (search != null) Expanded(child: search) else const Spacer(),
               if (button != null) ...[const SizedBox(width: 8), button],
-              if (wide && rest.isNotEmpty) ...[const SizedBox(width: 10), ...rest],
             ],
           ),
-          if (!wide && rest.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: rest)],
+          if (rest.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: rest)],
         ],
       ),
     );

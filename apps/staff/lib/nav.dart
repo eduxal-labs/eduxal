@@ -75,7 +75,7 @@ String _path(String l) => Uri.parse(l).path;
 
 void trailRecord(String loc) {
   final p = _path(loc);
-  final tops = {'/', '/more', for (final s in visibleSections().take(4)) s.path};
+  final tops = {'/', '/more', for (final s in bottomSections(visibleSections())) s.path};
   if (tops.contains(p)) {
     // A top page: keep only it, unless it is where the person already is in the trail.
     _trail
@@ -99,3 +99,6 @@ String? trailBack() {
   _trail.removeLast();
   return _trail.last;
 }
+
+/// The phone's bottom tabs: every section when five or fewer are visible (no More), else the first four and More.
+List<Section> bottomSections(List<Section> visible) => visible.length <= 5 ? visible : visible.take(4).toList();

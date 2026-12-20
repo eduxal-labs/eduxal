@@ -218,8 +218,36 @@ class ErrorState extends StatelessWidget {
 }
 
 /// Page title, an optional line under it, and actions on the right (wrapping under on phones).
-/// The page's floating button on phones, set by [PageHead] from its primary action; the app's shell shows it.
-final pageFab = ValueNotifier<Tip?>(null);
+/// The page's floating button (bottom right), set by [PageHead] from its primary action or by [PageFab];
+/// the app's shell shows it.
+final pageFab = ValueNotifier<Widget?>(null);
+
+/// A 56 px ink floating button for [pageFab].
+class FabButton extends StatelessWidget {
+  const FabButton({super.key, required this.icon, required this.label, this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Ex.ink,
+        shape: const CircleBorder(),
+        elevation: 3,
+        shadowColor: Ex.ink.withValues(alpha: 0.35),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(width: 56, height: 56, child: Icon(icon, size: 24, color: Colors.white)),
+        ),
+      ),
+    ),
+  );
+}
 
 class PageHead extends StatelessWidget {
   const PageHead({super.key, required this.title, this.sub, this.actions = const [], this.back});
@@ -232,16 +260,18 @@ class PageHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
+    // The primary action floats at the bottom right on every width (Geek, Dec 20; as the web).
+    final primary = actions.whereType<Tip>().where((t) => t.primary).firstOrNull;
+    final rest = [
+      for (final a in actions)
+        if (a != primary) a,
+    ];
+    final fab = primary == null ? null : FabButton(icon: primary.icon, label: primary.label, onPressed: primary.onPressed);
     if (!wide) {
       // Phones (Geek, Dec 20): the app bar already names the page, so no title or description here, except on
       // drill-downs, where the title names the item. The primary action becomes the floating button.
-      final primary = actions.whereType<Tip>().where((t) => t.primary).firstOrNull;
-      final rest = [
-        for (final a in actions)
-          if (a != primary) a,
-      ];
-      return _Fab(
-        tip: primary,
+      return PageFab(
+        fab: fab,
         child: back == null && rest.isEmpty
             ? const SizedBox(height: 4)
             : Padding(
@@ -267,41 +297,52 @@ class PageHead extends StatelessWidget {
               ),
       );
     }
-    // Wide screens: the title, and a description only when it is short (no paragraphs above the content).
-    final short = sub != null && sub!.length <= 48 ? sub : null;
+    // Wide screens: the title only (no description above the content, as the web).
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (back != null) ...[back!, const SizedBox(height: 6)],
         Text(title, style: Ex.heading(size: 28, weight: FontWeight.w800)),
-        if (short != null) ...[const SizedBox(height: 4), Text(short, style: Ex.text(size: 14.5, color: Ex.muted))],
       ],
     );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(child: head),
-          if (actions.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
-        ],
+    return PageFab(
+      fab: fab,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: head),
+            if (rest.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: rest)],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Puts [tip] in [pageFab] while this is on screen.
-class _Fab extends StatefulWidget {
-  const _Fab({required this.tip, required this.child});
-  final Tip? tip;
+/// Puts [fab] in [pageFab] while this is on screen (null clears it).
+class PageFab extends StatefulWidget {
+  const PageFab({super.key, required this.fab, this.child = const SizedBox.shrink()});
+  final Widget? fab;
   final Widget child;
   @override
-  State<_Fab> createState() => _FabState();
+  State<PageFab> createState() => _PageFabState();
 }
 
-class _FabState extends State<_Fab> {
+class _PageFabState extends State<PageFab> {
+  Widget? _last;
+
+  /// Sets its button; with none, clears only a button it set itself (another on the page may own the slot).
   void _set() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted) pageFab.value = widget.tip;
+    if (!mounted) return;
+    final fab = widget.fab;
+    if (fab != null) {
+      pageFab.value = _last = fab;
+    } else if (_last != null) {
+      if (identical(pageFab.value, _last)) pageFab.value = null;
+      _last = null;
+    }
   });
 
   @override
@@ -311,16 +352,16 @@ class _FabState extends State<_Fab> {
   }
 
   @override
-  void didUpdateWidget(_Fab oldWidget) {
+  void didUpdateWidget(PageFab oldWidget) {
     super.didUpdateWidget(oldWidget);
     _set();
   }
 
   @override
   void dispose() {
-    final mine = widget.tip;
+    final mine = _last ?? widget.fab;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (identical(pageFab.value, mine)) pageFab.value = null;
+      if (mine != null && identical(pageFab.value, mine)) pageFab.value = null;
     });
     super.dispose();
   }
@@ -628,12 +669,10 @@ class PageBody extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: max),
         // Phones with a floating button: room under the last row so the button never covers it.
-        child: ValueListenableBuilder<Tip?>(
+        child: ValueListenableBuilder<Widget?>(
           valueListenable: pageFab,
-          builder: (context, fab, _) => Padding(
-            padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 16, wide ? 32 : 16, !wide && fab != null ? 96 : 32),
-            child: child,
-          ),
+          builder: (context, fab, _) =>
+              Padding(padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 16, wide ? 32 : 16, fab != null ? 96 : 32), child: child),
         ),
       ),
     );
@@ -708,9 +747,12 @@ InputDecoration searchDecoration(String hint, {Widget? suffix}) {
 /// with more, the + turns into × and small round buttons drop below it (staggered), each with its
 /// tooltip on the left. A tap outside or Escape closes it. With none it shows nothing.
 class SpeedDial extends StatefulWidget {
-  const SpeedDial({super.key, required this.actions, this.label = 'Add'});
+  const SpeedDial({super.key, required this.actions, this.label = 'Add', this.fab = false});
   final List<(IconData, String, VoidCallback)> actions;
   final String label;
+
+  /// As the page's floating button: a 56 px + that opens its buttons upward, each with its label.
+  final bool fab;
   @override
   State<SpeedDial> createState() => _SpeedDialState();
 }
@@ -746,8 +788,13 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final a = widget.actions;
     if (a.isEmpty) return const SizedBox.shrink();
-    if (a.length == 1) return Tip(icon: Icons.add, label: a.first.$2, primary: true, onPressed: a.first.$3);
+    if (a.length == 1) {
+      return widget.fab
+          ? FabButton(icon: Icons.add, label: a.first.$2, onPressed: a.first.$3)
+          : Tip(icon: Icons.add, label: a.first.$2, primary: true, onPressed: a.first.$3);
+    }
     final open = _portal.isShowing;
+    final up = widget.fab;
     return CompositedTransformTarget(
       link: _link,
       child: OverlayPortal(
@@ -759,9 +806,9 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
             ),
             CompositedTransformFollower(
               link: _link,
-              targetAnchor: Alignment.bottomCenter,
-              followerAnchor: Alignment.topCenter,
-              offset: const Offset(0, 8),
+              targetAnchor: up ? Alignment.topRight : Alignment.bottomCenter,
+              followerAnchor: up ? Alignment.bottomRight : Alignment.topCenter,
+              offset: up ? const Offset(-8, -12) : const Offset(0, 8),
               child: CallbackShortcuts(
                 bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
                 child: Focus(
@@ -770,8 +817,9 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
                     animation: _c,
                     builder: (context, _) => Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: up ? CrossAxisAlignment.end : CrossAxisAlignment.center,
                       children: [
-                        for (final (i, (icon, label, run)) in a.indexed)
+                        for (final (i, (icon, label, run)) in (up ? a.reversed : a).indexed)
                           Builder(
                             builder: (context) {
                               // Each button follows the one above it by 40 ms.
@@ -783,26 +831,64 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
                                   offset: Offset(0, (1 - t) * -12),
                                   child: Padding(
                                     padding: const EdgeInsets.only(bottom: 8),
-                                    child: Tooltip(
-                                      message: label,
-                                      preferBelow: false,
-                                      verticalOffset: 0,
-                                      margin: const EdgeInsets.only(right: 56),
-                                      child: Material(
-                                        color: Ex.white,
-                                        shape: const CircleBorder(side: BorderSide(color: Ex.line)),
-                                        elevation: 3,
-                                        shadowColor: Ex.ink.withValues(alpha: 0.25),
-                                        child: InkWell(
-                                          customBorder: const CircleBorder(),
-                                          onTap: () {
-                                            _close();
-                                            run();
-                                          },
-                                          child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 18, color: Ex.ink)),
-                                        ),
-                                      ),
-                                    ),
+                                    child: up
+                                        ? Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Material(
+                                                color: Ex.white,
+                                                elevation: 2,
+                                                shadowColor: Ex.ink.withValues(alpha: 0.2),
+                                                borderRadius: BorderRadius.circular(8),
+                                                child: InkWell(
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  onTap: () {
+                                                    _close();
+                                                    run();
+                                                  },
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                    child: Text(label, style: Ex.text(size: 14, weight: FontWeight.w600)),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Material(
+                                                color: Ex.white,
+                                                shape: const CircleBorder(side: BorderSide(color: Ex.line)),
+                                                elevation: 3,
+                                                shadowColor: Ex.ink.withValues(alpha: 0.25),
+                                                child: InkWell(
+                                                  customBorder: const CircleBorder(),
+                                                  onTap: () {
+                                                    _close();
+                                                    run();
+                                                  },
+                                                  child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 18, color: Ex.ink)),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : Tooltip(
+                                            message: label,
+                                            preferBelow: false,
+                                            verticalOffset: 0,
+                                            margin: const EdgeInsets.only(right: 56),
+                                            child: Material(
+                                              color: Ex.white,
+                                              shape: const CircleBorder(side: BorderSide(color: Ex.line)),
+                                              elevation: 3,
+                                              shadowColor: Ex.ink.withValues(alpha: 0.25),
+                                              child: InkWell(
+                                                customBorder: const CircleBorder(),
+                                                onTap: () {
+                                                  _close();
+                                                  run();
+                                                },
+                                                child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 18, color: Ex.ink)),
+                                              ),
+                                            ),
+                                          ),
                                   ),
                                 ),
                               );
@@ -819,7 +905,9 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, child) => Transform.rotate(angle: _c.value * math.pi / 4, child: child),
-          child: Tip(icon: Icons.add, label: open ? 'Close' : widget.label, primary: true, onPressed: _toggle),
+          child: up
+              ? FabButton(icon: Icons.add, label: open ? 'Close' : widget.label, onPressed: _toggle)
+              : Tip(icon: Icons.add, label: open ? 'Close' : widget.label, primary: true, onPressed: _toggle),
         ),
       ),
     );

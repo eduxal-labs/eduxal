@@ -77,6 +77,7 @@ class _ShellState extends State<Shell> {
   Widget _desktop(BuildContext context, String? current) {
     final visible = visibleSections();
     return Scaffold(
+      floatingActionButton: const Padding(padding: EdgeInsets.all(16), child: _PageFab()),
       body: Row(
         children: [
           AnimatedContainer(
@@ -161,8 +162,8 @@ class _ShellState extends State<Shell> {
 
   Widget _phone(BuildContext context, String? current) {
     final visible = visibleSections();
-    final bottom = visible.take(4).toList();
-    final rest = visible.skip(4).toList();
+    final bottom = bottomSections(visible);
+    final rest = visible.skip(bottom.length).toList();
     final account = session.account;
     final path = widget.location;
     // As the web: Profile and sections reached from More open with a back button and no bottom bar.
@@ -234,29 +235,14 @@ class _ShellState extends State<Shell> {
           ],
         ),
         body: widget.child,
-        // The page's main action (its + on wide screens) floats at the bottom right on phones.
-        floatingActionButton: ValueListenableBuilder<Tip?>(
-          valueListenable: pageFab,
-          builder: (context, tip, _) => tip == null
-              ? const SizedBox.shrink()
-              : Tooltip(
-                  message: tip.label,
-                  child: FloatingActionButton(
-                    onPressed: tip.onPressed,
-                    backgroundColor: Ex.ink,
-                    foregroundColor: Colors.white,
-                    elevation: 3,
-                    shape: const CircleBorder(),
-                    child: Icon(tip.icon, size: 24),
-                  ),
-                ),
-        ),
+        // The page's main action floats at the bottom right.
+        floatingActionButton: const _PageFab(),
         bottomNavigationBar: sub != null
             ? null
             : CurveBar(
-                selected: idx >= 0 ? idx : bottom.length,
+                selected: idx >= 0 ? idx : (rest.isNotEmpty ? bottom.length : 0),
                 onSelected: (i) => context.go(i < bottom.length ? bottom[i].path : '/more'),
-                items: [for (final s in bottom) (s.icon, s.short), (Icons.more_horiz, 'More')],
+                items: [for (final s in bottom) (s.icon, s.short), if (rest.isNotEmpty) (Icons.more_horiz, 'More')],
               ),
       ),
     );
@@ -276,7 +262,7 @@ class MorePage extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final visible = visibleSections();
-    final rest = visible.skip(4).toList();
+    final rest = visible.skip(bottomSections(visible).length).toList();
     Entry item(IconData icon, String label, VoidCallback onTap) => Entry(icon: icon, title: label, onTap: onTap);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
@@ -416,4 +402,11 @@ class _AccountButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The current page's floating button ([pageFab]), if it has one.
+class _PageFab extends StatelessWidget {
+  const _PageFab();
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Widget?>(valueListenable: pageFab, builder: (context, fab, _) => fab ?? const SizedBox.shrink());
 }
