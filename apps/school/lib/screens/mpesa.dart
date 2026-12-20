@@ -443,10 +443,10 @@ class _ChannelFormState extends State<_ChannelForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (ch == null) ...[
-          SegmentedButton<int>(
-            segments: const [ButtonSegment(value: 0, label: Text('Paybill')), ButtonSegment(value: 1, label: Text('Till (Buy Goods)'))],
-            selected: {_kind},
-            onSelectionChanged: (v) => setState(() => _kind = v.first),
+          Segments<int>(
+            items: const [(0, 'Paybill'), (1, 'Till (Buy Goods)')],
+            value: _kind,
+            onChanged: (v) => setState(() => _kind = v),
           ),
           const SizedBox(height: 12),
           TextField(controller: _number, keyboardType: TextInputType.number, decoration: dec(_kind == 0 ? 'Paybill (business) number' : 'Till number')),

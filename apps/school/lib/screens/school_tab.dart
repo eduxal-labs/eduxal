@@ -83,7 +83,7 @@ class SchoolTab extends StatelessWidget {
                 ]
               : const [],
           children: [
-            Heading('School', subtitle: s.name),
+            const Heading('School'),
             const NoticesGroup(top: 18, all: true),
             if (!wide) ...side,
           ],

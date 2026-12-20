@@ -15,7 +15,11 @@ import '../ui/scope.dart';
 /// An Office area's own page: heading, the main action (phone: fixed at the bottom; desktop:
 /// top right), lists, and on desktop a right rail.
 class AreaPage extends StatelessWidget {
-  const AreaPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.icon = Icons.add});
+  const AreaPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.icon = Icons.add, this.asFab = true});
+
+  /// Phone: a create action is the round + button at the bottom right; other main actions (e.g.
+  /// publish) keep the full-width button at the bottom.
+  final bool asFab;
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -29,7 +33,8 @@ class AreaPage extends StatelessWidget {
     final wide = isWide(context);
     return SectionPage(
       rail: wide ? rail : const [],
-      bottom: action == null
+      fab: action == null || !asFab ? null : AddFab(tooltip: action!, onPressed: onAction),
+      bottom: action == null || asFab
           ? null
           : FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),

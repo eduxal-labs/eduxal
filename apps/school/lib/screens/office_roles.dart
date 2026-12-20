@@ -173,10 +173,10 @@ class RolesArea extends StatelessWidget {
                 ],
               );
         return SectionPage(
-          bottom: canGive ? areaBottom(context, 'Give a role', give) : null,
+          fab: canGive ? areaFab(context, 'Give a role', give) : null,
           rail: wide ? narrow([ending, const SizedBox(height: 14), note]) : const [],
           children: [
-            AreaHead('Roles and access', subtitle: 'Who can do what at ${s.name}', action: canGive ? 'Give a role' : null, onAction: give, more: [?newRole]),
+            AreaHead('Roles and access', action: canGive ? 'Give a role' : null, onAction: give, more: [?newRole]),
             list,
             if (!wide) ...[ending, const SizedBox(height: 14), note],
           ],

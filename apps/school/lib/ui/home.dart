@@ -64,14 +64,14 @@ class _HomePageState extends State<HomePage> {
         final wide = isWide(context);
         return Scaffold(
           appBar: AppBar(
-            titleSpacing: 16,
-            title: Row(
-              children: [
-                ClipRRect(borderRadius: BorderRadius.circular(8), child: const Image(image: Ex.logo, width: 30, height: 30)),
-                const SizedBox(width: 10),
-                Text('eduxal', style: Ex.heading(size: 22, weight: FontWeight.w800)),
-              ],
+            // logo at the left edge, the name centred in the whole bar (Geek)
+            leadingWidth: 62,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Center(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: const Image(image: Ex.logo, width: 30, height: 30))),
             ),
+            centerTitle: true,
+            title: Text('Eduxal', style: Ex.heading(size: 20, weight: FontWeight.w700)),
             actions: [
               ListenableBuilder(
                 listenable: session,

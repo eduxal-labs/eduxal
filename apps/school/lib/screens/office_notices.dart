@@ -58,7 +58,6 @@ class NoticesArea extends StatelessWidget {
         );
         return AreaPage(
           title: 'Notices',
-          subtitle: 'Announcements to guardians and staff',
           action: canWrite ? 'Write a notice' : null,
           onAction: () => go(context, const WriteNoticePage()),
           rail: [draftGroup],

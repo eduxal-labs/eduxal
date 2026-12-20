@@ -183,16 +183,11 @@ class _GrantPageState extends State<GrantPage> {
     final form = FormCard(
       top: wide ? 18 : 0,
       children: [
-        SegmentedButton<int>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(value: Holder.user, label: const Text('A person'), icon: wide ? const Icon(Icons.person_outline) : null),
-              if (depts.isNotEmpty) ButtonSegment(value: Holder.department, label: const Text('Department'), icon: wide ? const Icon(Icons.apartment_outlined) : null),
-              ButtonSegment(value: Holder.everyone, label: const Text('Everyone'), icon: wide ? const Icon(Icons.groups_outlined) : null),
-            ],
-            selected: {_kind},
-            onSelectionChanged: (v) => _set(() {
-              _kind = v.first;
+        Segments<int>(
+            items: [(Holder.user, 'A person'), if (depts.isNotEmpty) (Holder.department, 'Department'), (Holder.everyone, 'Everyone')],
+            value: _kind,
+            onChanged: (v) => _set(() {
+              _kind = v;
               _holder = null;
             }),
           ),

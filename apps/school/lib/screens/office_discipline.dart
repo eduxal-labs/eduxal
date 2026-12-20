@@ -75,7 +75,6 @@ class DisciplineArea extends StatelessWidget {
         String sub(Event e) => '${plural(e.rows.length, 'student')} · reported by ${e.first['reporter'] ?? 'a teacher'} · ${when(e.created)}';
         return AreaPage(
           title: 'Discipline',
-          subtitle: 'Incidents reported by teachers',
           action: s.access.anywhere('incidents', 'report') ? 'Report an incident' : null,
           onAction: () => go(context, const IncidentPage()),
           rail: [

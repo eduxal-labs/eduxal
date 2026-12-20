@@ -106,34 +106,86 @@ class _StudentsAreaState extends State<StudentsArea> {
           ),
           TileData('Classes', '${classes.length}', note: '${(all.length / (classes.isEmpty ? 1 : classes.length)).round()} students each on average'),
         ]);
+        final sortedClasses = classes.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+        final active = (_class != null ? 1 : 0) + (_noGuardian ? 1 : 0);
+        Future<void> pickFilter() async {
+          await openSheet<void>(
+            context,
+            title: 'Filter students',
+            builder: (c) => StatefulBuilder(
+              builder: (c, set) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(padding: EdgeInsets.only(left: 6, bottom: 10), child: GroupTitle('Class')),
+                  CardList([
+                    for (final e in [const MapEntry<String?, String>(null, 'All classes'), ...sortedClasses])
+                      Item(
+                        icon: _class == e.key ? LucideIcons.circleCheck : LucideIcons.circle,
+                        tint: _class == e.key ? Tint.teal : Tint.muted,
+                        title: e.value,
+                        onTap: () {
+                          setState(() => _class = e.key);
+                          Navigator.of(c).pop();
+                        },
+                      ),
+                  ]),
+                  const SizedBox(height: 18),
+                  CardList([
+                    SwitchListTile(
+                      value: _noGuardian,
+                      title: Text('Only students with no guardian in the app', style: Ex.text(size: 15, color: Ex.ink)),
+                      onChanged: (v) {
+                        setState(() => _noGuardian = v);
+                        set(() {});
+                      },
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+          );
+        }
+
+        // search with a filter button beside it; chosen filters show as removable chips, nothing otherwise
         final filters = Padding(
           padding: const EdgeInsets.only(top: 18),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: wide ? 300 : double.infinity,
-                child: TextField(
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 20), hintText: 'Name or admission number', isDense: true),
-                  onChanged: (v) => setState(() => _q = v.trim()),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: wide ? 360 : double.infinity,
+                        child: TextField(
+                          decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 20), hintText: 'Name or admission number', isDense: true),
+                          onChanged: (v) => setState(() => _q = v.trim()),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    tooltip: 'Filter',
+                    onPressed: pickFilter,
+                    icon: Badge(isLabelVisible: active > 0, label: Text('$active'), backgroundColor: Ex.tealInk, child: const Icon(LucideIcons.listFilter, size: 20)),
+                  ),
+                ],
               ),
-              SizedBox(
-                width: wide ? 200 : double.infinity,
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _class,
-                  isExpanded: true,
-                  decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.groups_outlined, size: 20)),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All classes')),
-                    for (final e in (classes.entries.toList()..sort((a, b) => a.value.compareTo(b.value)))) DropdownMenuItem(value: e.key, child: Text(e.value)),
-                  ],
-                  onChanged: (v) => setState(() => _class = v),
+              if (active > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (_class != null) InputChip(label: Text(classes[_class] ?? 'Class'), onDeleted: () => setState(() => _class = null)),
+                      if (_noGuardian) InputChip(label: const Text('No guardian in the app'), onDeleted: () => setState(() => _noGuardian = false)),
+                    ],
+                  ),
                 ),
-              ),
-              if (_noGuardian) InputChip(label: const Text('No guardian in the app'), onDeleted: () => setState(() => _noGuardian = false)),
             ],
           ),
         );
@@ -186,7 +238,7 @@ class _StudentsAreaState extends State<StudentsArea> {
         );
         const note = Note('Students do not sign in; their guardians do. Admitting a student invites the first guardian in the same step.', tint: Tint.muted);
         return SectionPage(
-          bottom: canAdmit ? areaBottom(context, 'Admit a student', admit) : null,
+          fab: canAdmit ? areaFab(context, 'Admit a student', admit) : null,
           rail: wide ? narrow([const TransfersGroup(top: 0), const SizedBox(height: 8), recent, const SizedBox(height: 14), note]) : const [],
           children: [
             AreaHead(

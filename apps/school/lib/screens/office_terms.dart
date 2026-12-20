@@ -153,7 +153,7 @@ class TermsArea extends StatelessWidget {
         return SectionPage(
           rail: wide ? narrow([classes, bells]) : const [],
           children: [
-            AreaHead('Terms and timetable', subtitle: current == null ? 'Calendar, classes, bell times and the timetable' : '${current['name']} · ${termWhen(current).split(' · ').last}'),
+            AreaHead('Terms and timetable', subtitle: current == null ? null : '${current['name']} · ${termWhen(current).split(' · ').last}'),
             terms,
             tts,
             if (!wide) ...[classes, bells],

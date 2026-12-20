@@ -198,13 +198,13 @@ class _CommentsPageState extends State<CommentsPage> {
     final toggle = _classTeacher && set?.subject != null
         ? Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: SegmentedButton<bool>(
-              segments: [const ButtonSegment(value: true, label: Text('Class teacher')), ButtonSegment(value: false, label: Text(set!.subject!.name))],
-              selected: {_class},
-              onSelectionChanged: (v) async {
+            child: Segments<bool>(
+              items: [(true, 'Class teacher'), (false, set!.subject!.name)],
+              value: _class,
+              onChanged: (v) async {
                 if (_dirty && !await _askLeave(context, 'comments')) return;
                 setState(() {
-                  _class = v.first;
+                  _class = v;
                   _load();
                 });
               },

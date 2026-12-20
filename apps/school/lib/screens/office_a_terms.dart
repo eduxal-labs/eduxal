@@ -461,13 +461,9 @@ class _TimetablePageState extends State<TimetablePage> {
           final t = (sl['teacher'] as String?) ?? '';
           return [if (t.isNotEmpty) first ? t.split(' ').first : t, if (sl['room'] != null) sl['room']].join(' · ');
         }
-        final chips = Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final st in d.streams) ChoiceChip(label: Text(st.$2), selected: st.$1 == d.stream, onSelected: (_) => setState(() => _stream = st.$1)),
-          ],
-        );
+        final chips = d.streams.isEmpty
+            ? const SizedBox.shrink()
+            : Segments<String?>(items: [for (final st in d.streams) (st.$1, st.$2)], value: d.stream, onChanged: (v) => setState(() => _stream = v), expand: false);
         Widget lessonCell(Map<String, Object?>? sl) => sl == null
             ? Text('—', style: Ex.text(size: 13, color: Ex.faint))
             : Column(
@@ -521,11 +517,10 @@ class _TimetablePageState extends State<TimetablePage> {
           body = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: [for (var i = 0; i < 5; i++) ButtonSegment(value: i, label: Text(_days[i]))],
-                selected: {_day},
-                onSelectionChanged: (v) => setState(() => _day = v.first),
+              Segments<int>(
+                items: [for (var i = 0; i < 5; i++) (i, _days[i])],
+                value: _day,
+                onChanged: (v) => setState(() => _day = v),
               ),
               Group(
                 title: _days[_day],

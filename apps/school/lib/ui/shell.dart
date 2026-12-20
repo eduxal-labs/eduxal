@@ -248,7 +248,14 @@ class _SchoolShellState extends State<SchoolShell> {
             children: [
               SchoolLogo(name: ctx.name, id: ctx.id, size: 30),
               const SizedBox(width: 10),
-              Expanded(child: Text(ctx.name, style: Ex.heading(size: 16.5), overflow: TextOverflow.ellipsis)),
+              // inside an Office area the bar names the area (the page itself has no second title)
+              Expanded(
+                child: Text(
+                  _openArea == null ? ctx.name : (areas.where((a) => a.key == _openArea).map((a) => a.title).firstOrNull ?? ctx.name),
+                  style: Ex.heading(size: 16.5),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),

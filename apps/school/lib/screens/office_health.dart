@@ -62,7 +62,6 @@ class HealthArea extends StatelessWidget {
         );
         return AreaPage(
           title: 'Health',
-          subtitle: 'Sick bay and conditions',
           action: canLog ? 'Log a visit' : null,
           onAction: () => go(context, const VisitPage()),
           rail: [criticalGroup],

@@ -123,6 +123,7 @@ class ExamsArea extends StatelessWidget {
           action: canPublish && ready.isNotEmpty ? 'Publish the ready reports' : null,
           onAction: () => publishSets(context, ready),
           icon: Icons.campaign_outlined,
+          asFab: false,
           rail: [note],
           children: [
             Group(

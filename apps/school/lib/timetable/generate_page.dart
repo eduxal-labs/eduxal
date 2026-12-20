@@ -390,14 +390,10 @@ class _GeneratePageState extends State<GeneratePage> {
     final teacherIds = d.teachers.keys.toList()..sort((a, b) => d.teachers[a]!.compareTo(d.teachers[b]!));
     final st = streamIds.contains(stream) ? stream : streamIds.firstOrNull;
     final te = teacherIds.contains(teacher) ? teacher : teacherIds.firstOrNull;
-    final switcher = SegmentedButton<bool>(
-      showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(value: false, label: Text('By class'), icon: Icon(Icons.groups_outlined, size: 18)),
-        ButtonSegment(value: true, label: Text('By teacher'), icon: Icon(Icons.person_outline, size: 18)),
-      ],
-      selected: {byTeacher},
-      onSelectionChanged: (v) => setState(() => byTeacher = v.first),
+    final switcher = Segments<bool>(
+      items: const [(false, 'By class'), (true, 'By teacher')],
+      value: byTeacher,
+      onChanged: (v) => setState(() => byTeacher = v),
     );
     final picker = Field(
       label: byTeacher ? 'Teacher' : 'Class',

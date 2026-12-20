@@ -323,12 +323,31 @@ class Tiles extends StatelessWidget {
 
 /// Page heading inside a school section.
 class Heading extends StatelessWidget {
-  const Heading(this.title, {super.key, this.subtitle, this.trailing});
+  const Heading(this.title, {super.key, this.subtitle, this.trailing, this.keepOnPhone = false});
   final String title;
+
+  /// Show the title on phones too (when nothing else on screen names it, e.g. a child's name).
+  final bool keepOnPhone;
   final String? subtitle;
   final Widget? trailing;
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    // Phones: the app bar (or the selected tab) already names the page, so no second big title;
+    // a short fact under it (a date, a class) stays as one small line.
+    if (!isWide(context) && !keepOnPhone) {
+      final sub = subtitle ?? '';
+      if (sub.isEmpty && trailing == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(
+          children: [
+            Expanded(child: Text(sub, style: Ex.text(size: 14, color: kMuted))),
+            ?trailing,
+          ],
+        ),
+      );
+    }
+    return Padding(
     padding: const EdgeInsets.only(bottom: 4),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -337,7 +356,7 @@ class Heading extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Ex.heading(size: isWide(context) ? 26 : 28, weight: FontWeight.w800)),
+              Text(title, style: Ex.heading(size: isWide(context) ? 24 : 22, weight: FontWeight.w700)),
               if (subtitle != null && subtitle!.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(subtitle!, style: Ex.text(size: 14.5, color: kMuted)),
@@ -349,13 +368,17 @@ class Heading extends StatelessWidget {
       ],
     ),
   );
+  }
 }
 
 /// Scrolling page body with the app's padding; on desktop an optional right rail (360 px).
 class SectionPage extends StatelessWidget {
-  const SectionPage({super.key, required this.children, this.rail = const [], this.bottom});
+  const SectionPage({super.key, required this.children, this.rail = const [], this.bottom, this.fab});
   final List<Widget> children;
   final List<Widget> rail;
+
+  /// Phone only: the page's add/create action as a round button at the bottom right (see [AddFab]).
+  final Widget? fab;
 
   /// Phone only: a main action fixed at the bottom (e.g. Save register).
   final Widget? bottom;
@@ -364,7 +387,15 @@ class SectionPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     if (!wide) {
-      final list = ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [...children, ...rail]);
+      final list0 = ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, fab == null ? 28 : 96), children: [...children, ...rail]);
+      final list = fab == null
+          ? list0
+          : Stack(
+              children: [
+                Positioned.fill(child: list0),
+                Positioned(right: 16, bottom: 16, child: fab!),
+              ],
+            );
       if (bottom == null) return list;
       return Column(
         children: [
@@ -683,4 +714,101 @@ ThemeData schoolTheme() {
     ),
     cardTheme: t.cardTheme.copyWith(color: Ex.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: kCardBorder))),
   );
+}
+
+/// The round add button at the bottom right of a phone page.
+class AddFab extends StatelessWidget {
+  const AddFab({super.key, required this.tooltip, required this.onPressed, this.icon = Icons.add});
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => FloatingActionButton(
+    heroTag: null,
+    tooltip: tooltip,
+    onPressed: onPressed,
+    backgroundColor: Ex.ink,
+    foregroundColor: Ex.white,
+    elevation: 3,
+    shape: const CircleBorder(),
+    child: Icon(icon, size: 24),
+  );
+}
+
+/// Tabs as a button group (a light track with the chosen option as a raised white button), in
+/// place of underlined tabs and Material segmented buttons. Scrolls sideways when the options
+/// don't fit.
+class Segments<T> extends StatelessWidget {
+  const Segments({super.key, required this.items, required this.value, required this.onChanged, this.expand = true});
+  final List<(T, String)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  /// Share the width equally (when they fit); otherwise size to the labels and scroll.
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg((T, String) it) {
+      final on = it.$1 == value;
+      return Semantics(
+        selected: on,
+        button: true,
+        child: GestureDetector(
+          onTap: () => onChanged(it.$1),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? Ex.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+              boxShadow: on ? [BoxShadow(color: Ex.ink.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 1))] : null,
+            ),
+            child: Text(it.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14, weight: on ? FontWeight.w600 : FontWeight.w500, color: on ? Ex.ink : kMuted)),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final track = BoxDecoration(color: const Color(0xFFEBEDF1), borderRadius: BorderRadius.circular(12));
+        // equal shares only when every label fits its share; otherwise size to the labels and scroll
+        double widthOf(String t) {
+          final tp = TextPainter(text: TextSpan(text: t, style: Ex.text(size: 14, weight: FontWeight.w600)), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+          return tp.width + 28;
+        }
+        final share = (box.maxWidth - 8) / items.length;
+        if (expand && items.every((it) => widthOf(it.$2) <= share)) {
+          return Container(
+            padding: const EdgeInsets.all(4),
+            decoration: track,
+            child: Row(children: [for (final it in items) Expanded(child: seg(it))]),
+          );
+        }
+        // they fit side by side, just not in equal shares: each gets its label's share of the row
+        final total = items.fold<double>(0, (w, it) => w + widthOf(it.$2));
+        if (expand && total <= box.maxWidth - 8) {
+          return Container(
+            padding: const EdgeInsets.all(4),
+            decoration: track,
+            child: Row(children: [for (final it in items) Expanded(flex: widthOf(it.$2).round(), child: seg(it))]),
+          );
+        }
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: track,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [for (final it in items) seg(it)]),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

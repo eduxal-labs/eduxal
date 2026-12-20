@@ -39,7 +39,7 @@ class ClassesScreen extends StatelessWidget {
             title: 'My streams',
             empty: 'You have no classes at this school yet.',
             children: [
-              if (v.canSetWork)
+              if (v.canSetWork && wide)
                 Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework for a class you teach', action: 'New', onTap: () => openNewWork(context)),
               for (final r in v.streams)
                 Item(
@@ -101,9 +101,10 @@ class ClassesScreen extends StatelessWidget {
             ],
           );
           return SectionPage(
+            fab: v.canSetWork && !wide ? AddFab(tooltip: 'Set new work', onPressed: () => openNewWork(context)) : null,
             rail: wide ? [Narrow(marking), Narrow(exams), Narrow(comments)] : const [],
             children: [
-              const Heading('Classes', subtitle: 'What you teach, and any cover you hold'),
+              const Heading('Classes'),
               if (v.streams.isNotEmpty) ...[const SizedBox(height: 16), Tiles(v.tiles(context))],
               streams,
               if (!wide) ...[marking, exams, comments],

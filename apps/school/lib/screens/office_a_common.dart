@@ -304,9 +304,8 @@ class AreaHead extends StatelessWidget {
   }
 }
 
-/// The phone's fixed bottom button for an area's main action.
-Widget? areaBottom(BuildContext context, String? action, VoidCallback? onAction) =>
-    isWide(context) || action == null ? null : FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: onAction, child: Text(action));
+/// The phone's round + button (bottom right) for an area's add action.
+Widget? areaFab(BuildContext context, String? action, VoidCallback? onAction) => isWide(context) || action == null ? null : AddFab(tooltip: action, onPressed: onAction);
 
 /// A white card holding form fields, with a title above (like a Group).
 class FormCard extends StatelessWidget {

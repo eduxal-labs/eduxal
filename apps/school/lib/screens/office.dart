@@ -73,7 +73,7 @@ class OfficeScreen extends StatelessWidget {
         return SectionPage(
           rail: wide ? [activity] : const [],
           children: [
-            const Heading('Office', subtitle: 'Only the areas your roles allow'),
+            const Heading('Office'),
             const SizedBox(height: 18),
             if (!wide) ...[
               GridView.count(
