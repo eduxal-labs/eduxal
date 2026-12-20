@@ -35,7 +35,9 @@ class DetailSplit extends StatelessWidget {
       color: Ex.paper,
       child: Stack(
         children: [
-          Positioned.fill(child: Semantics(label: detailTitle, container: true, child: detail!)),
+          Positioned.fill(
+            child: Semantics(label: detailTitle, container: true, child: detail!),
+          ),
           Positioned(
             top: wide ? 22 : 12,
             right: wide ? 22 : 12,
@@ -63,7 +65,10 @@ class DetailSplit extends StatelessWidget {
       children: [
         Positioned.fill(child: page),
         Positioned.fill(
-          child: GestureDetector(onTap: onClose, child: ColoredBox(color: Ex.ink.withValues(alpha: 0.18))),
+          child: GestureDetector(
+            onTap: onClose,
+            child: ColoredBox(color: Ex.ink.withValues(alpha: 0.18)),
+          ),
         ),
         Align(
           alignment: Alignment.centerRight,
@@ -231,26 +236,36 @@ class FactGrid extends StatelessWidget {
     builder: (context, box) {
       final cols = box.maxWidth >= 480 ? 4 : 2;
       final w = (box.maxWidth - (cols - 1) * 12) / cols;
-      return Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: [
-          for (final f in facts)
-            SizedBox(
-              width: w,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
-                  const SizedBox(height: 3),
-                  DefaultTextStyle.merge(
-                    style: Ex.text(size: 15, weight: FontWeight.w600),
-                    child: f.$2,
-                  ),
-                ],
+      // Ruled above and below, as the web's .facts.bill-facts.
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(color: Ex.line),
+            bottom: BorderSide(color: Ex.line),
+          ),
+        ),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final f in facts)
+              SizedBox(
+                width: w,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
+                    const SizedBox(height: 3),
+                    DefaultTextStyle.merge(
+                      style: Ex.text(size: 15, weight: FontWeight.w600),
+                      child: f.$2,
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     },
   );

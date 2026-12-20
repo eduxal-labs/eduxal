@@ -212,7 +212,18 @@ class _SchoolPickerState extends State<SchoolPicker> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text('School', style: Ex.text(size: 14, weight: FontWeight.w600)),
+      ),
+      _field(context),
+    ],
+  );
+
+  Widget _field(BuildContext context) {
     final v = widget.value;
     if (v != null) {
       return Container(
@@ -224,7 +235,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
         ),
         child: Row(
           children: [
-            SchoolMark(name: v.name.isEmpty ? '?' : v.name, size: 32),
+            SchoolMark(name: v.name.isEmpty ? '?' : v.name, id: v.id, size: 32),
             const SizedBox(width: 10),
             Expanded(
               child: Text(v.name.isEmpty ? 'Selected school' : v.name, style: Ex.strong, overflow: TextOverflow.ellipsis),
@@ -242,11 +253,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
         TextField(
           enabled: may,
           onChanged: _onInput,
-          decoration: InputDecoration(
-            labelText: 'School',
-            hintText: may ? 'Search schools by name' : 'You cannot search schools',
-            prefixIcon: const Icon(Icons.search, size: 20),
-          ),
+          decoration: InputDecoration(hintText: may ? 'Search schools by name' : 'You cannot search schools'),
         ),
         if (r != null && r.isNotEmpty)
           Container(
