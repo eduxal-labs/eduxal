@@ -266,37 +266,95 @@ Widget _h3(String t) => Padding(
   child: Text(t, style: Ex.heading(size: 16)),
 );
 
+/// The web's .state-bar: a white card with the status on the left and the actions on the right
+/// (under the status, still on the right, on phones).
+class StateBar extends StatelessWidget {
+  const StateBar({super.key, required this.status, this.actions = const []});
+  final Widget status;
+  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    final acts = Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: actions);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Ex.line)),
+      child: wide || actions.isEmpty
+          ? Row(children: [Expanded(child: status), if (actions.isNotEmpty) ...[const SizedBox(width: 14), acts]])
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [status, const SizedBox(height: 10), Align(alignment: Alignment.centerRight, child: acts)],
+            ),
+    );
+  }
+}
+
+/// The web's .cv: the shown version in a white card.
+class DocCard extends StatelessWidget {
+  const DocCard({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+    decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Ex.line)),
+    child: child,
+  );
+}
+
 /// Keys this editor does not show, kept as they are.
-class _Extra extends StatelessWidget {
+class _Extra extends StatefulWidget {
   const _Extra(this.extra);
   final Map<String, dynamic> extra;
   @override
+  State<_Extra> createState() => _ExtraState();
+}
+
+/// As the web's details element: a small turning mark before the summary; the JSON shows when open.
+class _ExtraState extends State<_Extra> {
+  bool _open = false;
+  @override
   Widget build(BuildContext context) {
+    final extra = widget.extra;
     if (extra.isEmpty) return const SizedBox.shrink();
-    return Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        showTrailingIcon: false,
-        tilePadding: EdgeInsets.zero,
-        title: Text(
-          'Also in this version: ${extra.keys.join(', ')}',
-          style: Ex.text(size: 13.5, color: Ex.muted, weight: FontWeight.w600),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedRotation(
+                  turns: _open ? 0.25 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: const Icon(LucideIcons.chevronRight, size: 14, color: Ex.muted),
+                ),
+                const SizedBox(width: 4),
+                Flexible(child: Text('Also in this version: ${extra.keys.join(', ')}', style: Ex.text(size: 13.5, color: Ex.muted))),
+              ],
+            ),
+          ),
         ),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        if (_open) ...[
+          const SizedBox(height: 6),
           Text('Fields this editor does not show. They are kept as they are when a new version is saved.', style: Ex.mutedSmall),
           const SizedBox(height: 6),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Ex.paper2, borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
             child: SelectableText(
               const JsonEncoder.withIndent('  ').convert(extra),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: Ex.ink),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Ex.ink),
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -319,7 +377,7 @@ class LessonView extends StatelessWidget {
       children: [
         _Block2(
           changed: o != null && o.title != doc.title,
-          child: Text(doc.title.isEmpty ? 'Untitled lesson' : doc.title, style: Ex.heading(size: 21, weight: FontWeight.w800)),
+          child: Text(doc.title.isEmpty ? 'Untitled lesson' : doc.title, style: Ex.heading(size: 22, weight: FontWeight.w800)),
         ),
         if (doc.objectives.isNotEmpty)
           _Block2(
@@ -435,9 +493,11 @@ class ContentView extends StatelessWidget {
   final int? qkind;
   final int? marks;
   @override
-  Widget build(BuildContext context) => kind == 'lessons'
-      ? LessonView(doc: readLesson(content, title ?? ''), other: other == null ? null : readLesson(other, title ?? ''))
-      : QuestionView(doc: readQuestion(content), other: other == null ? null : readQuestion(other), kind: qkind ?? 0, marks: marks);
+  Widget build(BuildContext context) => DocCard(
+    child: kind == 'lessons'
+        ? LessonView(doc: readLesson(content, title ?? ''), other: other == null ? null : readLesson(other, title ?? ''))
+        : QuestionView(doc: readQuestion(content), other: other == null ? null : readQuestion(other), kind: qkind ?? 0, marks: marks),
+  );
 }
 
 /// Two versions next to each other (stacked on narrow screens); parts that differ are marked.

@@ -345,26 +345,16 @@ class _QuestionPanelState extends State<QuestionPanel> {
     final showPublish = _may('publish') && it.pending && _status != 3;
     final showSubmit = _may('submit for review') && it.pending && _status == 0;
     return [
-      StatusLine(status: _status, item: it),
-      if (showPublish || showSubmit)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          // On the right, as the web's state bar actions.
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (showSubmit)
-                  FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 18), label: const Text('Submit for review')),
-                if (showPublish)
-                  OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 18), label: const Text('Publish now')),
-              ],
-            ),
-          ),
-        ),
+      // As the web's state bar: status on the left, publish and submit on the right.
+      StateBar(
+        status: StatusLine(status: _status, item: it),
+        actions: [
+          if (showPublish)
+            OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
+          if (showSubmit)
+            FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit for review')),
+        ],
+      ),
       if (it.verdicts.isNotEmpty) ...[const SizedBox(height: 10), VerdictList(reviews: it.verdicts)],
       if (canReview(widget.chain, _status, it.review))
         ReviewBox(kind: 'questions', object: widget.id, version: it.review!.str('version'), chain: widget.chain, onDone: (_) => _changed()),

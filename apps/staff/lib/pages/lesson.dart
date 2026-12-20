@@ -28,17 +28,14 @@ class LessonDetail extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 28,
-          runSpacing: 12,
-          children: [
-            _FactCell('Status', StatusChip(label(contentStatus, l.i('status')))),
-            _FactCell('Planned length', Text(l.i('minutes') > 0 ? '${l.i('minutes')} min' : '—')),
-            _FactCell('Live version', content == null ? const Text('None yet') : Tooltip(message: content, child: Text(date(versionTime(content))))),
-            _FactCell('Created', Text(date(l.n('created')))),
-            _FactCell('Updated', Text(dateTime(l.n('updated')))),
-          ],
-        ),
+        // As the web's .facts.wide: one row of cells between two lines (two columns on phones).
+        FactsRow([
+          ('Status', StatusChip(label(contentStatus, l.i('status')))),
+          ('Planned length', Text(l.i('minutes') > 0 ? '${l.i('minutes')} min' : '—')),
+          ('Live version', content == null ? const Text('None yet') : Tooltip(message: content, child: Text(date(versionTime(content))))),
+          ('Created', Text(date(l.n('created')))),
+          ('Updated', Text(dateTime(l.n('updated')))),
+        ]),
         const SizedBox(height: 18),
         LessonWorkspace(lesson: l, chain: chain, args: args, onChanged: onChanged),
       ],
@@ -46,22 +43,48 @@ class LessonDetail extends StatelessWidget {
   }
 }
 
-class _FactCell extends StatelessWidget {
-  const _FactCell(this.k, this.v);
-  final String k;
-  final Widget v;
+/// The web's .facts.wide: cells at least 160 wide in one band between two lines; phones get two
+/// columns with a line under each cell (the web's .facts).
+class FactsRow extends StatelessWidget {
+  const FactsRow(this.facts, {super.key});
+  final List<(String, Widget)> facts;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(k, style: Ex.text(size: 12.5, color: Ex.muted)),
-      const SizedBox(height: 4),
-      DefaultTextStyle.merge(
-        style: Ex.text(size: 14.5, weight: FontWeight.w600),
-        child: v,
-      ),
-    ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final phone = !isWide(context);
+      final cols = phone ? 2 : (box.maxWidth / 160).floor().clamp(1, facts.length);
+      Widget cell((String, Widget) f) => Container(
+        padding: const EdgeInsets.fromLTRB(0, 12, 8, 12),
+        decoration: phone ? const BoxDecoration(border: Border(bottom: BorderSide(color: Ex.line2))) : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
+            const SizedBox(height: 4),
+            DefaultTextStyle.merge(style: Ex.text(size: 15, weight: FontWeight.w600), child: f.$2),
+          ],
+        ),
+      );
+      return Container(
+        decoration: BoxDecoration(
+          border: Border(top: const BorderSide(color: Ex.line), bottom: phone ? BorderSide.none : const BorderSide(color: Ex.line)),
+        ),
+        child: Column(
+          children: [
+            for (var r = 0; r * cols < facts.length; r++)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var j = 0; j < cols; j++) Expanded(child: r * cols + j < facts.length ? cell(facts[r * cols + j]) : const SizedBox.shrink()),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -140,7 +163,7 @@ class _LessonWorkspaceState extends State<LessonWorkspace> {
           ],
           onChanged: (v) => setQuery(context, {'tab': v == 'content' ? null : v, 'q': null}),
         ),
-        const Divider(height: 24),
+        const SizedBox(height: 16),
         switch (tab) {
           'questions' => QuestionsTab(
             key: ValueKey('q$_id'),
@@ -271,43 +294,22 @@ class _ContentTabState extends State<ContentTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: StatusLine(status: _status, item: it),
-            ),
+        // As the web's state bar: status on the left; edit, publish and submit on the right.
+        StateBar(
+          status: StatusLine(status: _status, item: it),
+          actions: [
             if (_may('edit') && _status != 3)
               Tip(
                 icon: Icons.edit_outlined,
                 label: it.latest != null ? 'Edit (saves a new version)' : 'Write the lesson',
                 onPressed: () => setState(() => _editing = true),
               ),
+            if (showPublish)
+              OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
+            if (showSubmit)
+              FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit for review')),
           ],
         ),
-        if (showPublish || showSubmit)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            // On the right, as the web's state bar actions.
-            child: SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (showSubmit)
-                    FilledButton.icon(
-                      onPressed: _busy ? null : _submit,
-                      icon: const Icon(Icons.send_outlined, size: 18),
-                      label: const Text('Submit for review'),
-                    ),
-                  if (showPublish)
-                    OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 18), label: const Text('Publish now')),
-                ],
-              ),
-            ),
-          ),
         if (it.verdicts.isNotEmpty) ...[
           SectionTitle('Reviews of the ${_status == 1 ? 'version in review' : 'latest draft'}'),
           VerdictList(reviews: it.verdicts),

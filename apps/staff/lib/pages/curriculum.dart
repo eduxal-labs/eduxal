@@ -348,19 +348,17 @@ class _CurriculumPageState extends State<CurriculumPage> {
     final child = curriculumLevels[d];
     final childLabel = child[0].toUpperCase() + child.substring(1);
     return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      // As the web: the tab line runs the full width, with the + sitting on it at the right.
+      Stack(
+        alignment: Alignment.centerRight,
         children: [
-          Expanded(
-            child: FilterTabs<bool>(
-              value: _staffTab,
-              options: [(false, childLabel, _rows?.length), (true, 'Staff', _people)],
-              onChanged: (v) => setState(() => _staffTab = v),
-            ),
+          FilterTabs<bool>(
+            value: _staffTab,
+            options: [(false, childLabel, _rows?.length), (true, 'Staff', _people)],
+            onChanged: (v) => setState(() => _staffTab = v),
           ),
-          const SizedBox(width: 12),
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: 2),
             child: SpeedDial(
               actions: [
                 if (canPerson)
@@ -419,7 +417,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
             : null,
       );
     }
-    return Column(children: [if (_depth == 0 || _depth > 4) const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
+    return Column(children: [const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
   }
 
   Widget _row(String l, List<Json> rows, int i, Json r) {
@@ -456,7 +454,8 @@ class _CurriculumPageState extends State<CurriculumPage> {
         ],
         if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
         if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
-        const SizedBox(width: 22, child: Icon(Icons.chevron_right, size: 18, color: Ex.faint)),
+        // Phones open the row with a tap, no chevron (as the web).
+        if (isWide(context)) const SizedBox(width: 22, child: Icon(Icons.chevron_right, size: 18, color: Ex.faint)),
       ],
     );
     return LineTile(onTap: () => context.go('${_href(_depth)}/$id'), title: Text(r.str('name')), subtitle: Text(sub), trailing: trailing);
