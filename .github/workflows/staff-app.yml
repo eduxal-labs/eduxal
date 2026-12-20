@@ -88,6 +88,8 @@ jobs:
           disable-animations: true
           script: |
             adb install -r apk/eduxal-staff-android.apk
+            # Phones not set to US English once stopped the app before its first frame; start it as a Kenyan phone.
+            adb shell cmd locale set-app-locales com.eduxal.staff --locales en-KE || true
             adb logcat -c
             adb shell monkey -p com.eduxal.staff -c android.intent.category.LAUNCHER 1
             sleep 40
@@ -98,6 +100,7 @@ jobs:
             adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml > /dev/null 2>&1 || true
             grep -E "E/flutter|I/flutter|AndroidRuntime|FATAL|Unhandled Exception|Displayed com.eduxal|ANR" logcat.txt | grep -v "RuntimeInit\|Monkey\|boot image\|lock profiling\|VM exiting" | head -80 || true
             [ -n "$PID" ] && grep " $PID " logcat.txt | grep -E " (E|W) " | head -60 || true
+            if grep -q "E/flutter.*Unhandled Exception" logcat.txt; then echo "::error::The app threw an uncaught error at start-up"; exit 1; fi
       # The screenshot also goes on a "staff-smoke" pre-release (readable where artifacts are not).
       - if: always()
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }

@@ -118,8 +118,16 @@ Label label(Map<int, Label> map, int? v) => map[v] ?? ('${v ?? '—'}', Tone.off
 
 /// Formats dates and numbers in the device's locale (falls back to en_KE, as the web does).
 Future<void> useDeviceLocale() async {
-  final tag = WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag().replaceAll('-', '_');
-  final loc = Intl.verifiedLocale(tag, DateFormat.localeExists, onFailure: (_) => 'en_KE');
-  Intl.defaultLocale = loc;
-  await initializeDateFormatting(loc);
+  // Load every locale's date data first: before that only en_US "exists", and asking for a locale without
+  // data (e.g. en_KE) throws, which stopped the app before its first frame on any phone not set to US English.
+  try {
+    await initializeDateFormatting();
+    final tag = WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag().replaceAll('-', '_');
+    final loc = Intl.verifiedLocale(tag, DateFormat.localeExists, onFailure: (_) => 'en_GB');
+    Intl.defaultLocale = loc;
+    DateFormat.yMMMd().format(DateTime(2026)); // throws now, not later in a page, if the data is missing
+    NumberFormat.decimalPattern().format(1);
+  } catch (_) {
+    Intl.defaultLocale = 'en_US';
+  }
 }
