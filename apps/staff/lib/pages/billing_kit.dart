@@ -13,7 +13,10 @@ String withQuery(String path, Map<String, String> query, [Map<String, String?> c
 
 /// A list, and the open item's detail: beside it on desktop, as a full page on phones (back closes it).
 class DetailSplit extends StatelessWidget {
-  const DetailSplit({super.key, required this.list, this.detail, required this.detailTitle, required this.onClose});
+  const DetailSplit({super.key, required this.list, this.detail, required this.detailTitle, required this.onClose, this.wideDetail = false});
+
+  /// A 760px detail, as the web's `<Drawer wide>` (invoices, subscriptions); 460 otherwise.
+  final bool wideDetail;
 
   /// The page's head, filters and rows; laid out in one scrolling column.
   final List<Widget> list;
@@ -65,7 +68,7 @@ class DetailSplit extends StatelessWidget {
         Align(
           alignment: Alignment.centerRight,
           child: Container(
-            width: 460,
+            width: wideDetail ? 760 : 460,
             height: double.infinity,
             decoration: BoxDecoration(
               border: const Border(left: BorderSide(color: Ex.line)),

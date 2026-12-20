@@ -153,6 +153,7 @@ class _InvoicesSectionState extends State<InvoicesSection> {
 
     final id = widget.id;
     return DetailSplit(
+      wideDetail: true,
       list: list,
       detailTitle: 'Invoice',
       onClose: _close,

@@ -11,7 +11,6 @@ import '../route_args.dart';
 import '../session.dart';
 import 'billing_common.dart';
 import 'billing_kit.dart';
-import 'staff_shared.dart' show Toolbar;
 
 const _tabs = [('', 'All'), ('1', 'Active'), ('0', 'Trial'), ('2', 'Past due'), ('3', 'Cancelled')];
 
@@ -149,6 +148,7 @@ class _SubscriptionsSectionState extends State<SubscriptionsSection> {
 
     final id = widget.id;
     return DetailSplit(
+      wideDetail: true,
       list: list,
       detailTitle: 'Subscription',
       onClose: _close,
@@ -336,7 +336,7 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SchoolLink(id: s.str('school'), name: s.str('school_name'), style: Ex.heading(size: 20)),
+                  SchoolLink(id: s.str('school'), name: s.str('school_name'), style: Ex.heading(size: 20), plain: true),
                   const SizedBox(height: 3),
                   Text('${s.str('plan_name')} · ${priceText(s)}', style: Ex.text(size: 13.5, color: Ex.muted)),
                   const SizedBox(height: 6),
@@ -347,8 +347,11 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
           ],
         ),
         const SizedBox(height: 16),
-        Toolbar(
+        // As the web's bill toolbar: icon buttons on the left, the main action pushed to the right (all right on phones).
+        Row(
+          spacing: 8,
           children: [
+            if (!isWide(context)) const Spacer(),
             if (_canEdit && status != 3) Tip(icon: Icons.edit_outlined, label: 'Edit seats, discount and dates', onPressed: _busy ? null : () => _edit(s)),
             if (can('subscriptions', 'change grades') && can('plans', 'view') && status != 3 && (pg?.isNotEmpty ?? false))
               Tip(icon: Icons.layers_outlined, label: 'Change grades', onPressed: _busy ? null : () => _grades(s)),
@@ -360,6 +363,7 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
               ),
             if (can('subscriptions', 'cancel') && status != 3)
               Tip(icon: Icons.block, label: 'Cancel subscription', danger: true, onPressed: _busy ? null : () => _cancel(s)),
+            if (isWide(context)) const Spacer(),
             if (status == 0 && mayActivate)
               FilledButton.icon(
                 onPressed: _busy ? null : () => _setStatus(s, 1, 'Subscription active'),

@@ -235,7 +235,11 @@ class PageHead extends StatelessWidget {
         ),
         if (sub != null) ...[
           const SizedBox(height: 6),
-          Text(sub!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5)),
+          // The web caps the title column at 760px; Flutter sets this font about 3% wider, so 776 wraps the same lines.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 776),
+            child: Text(sub!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5)),
+          ),
         ],
       ],
     );

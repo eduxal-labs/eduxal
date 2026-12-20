@@ -115,6 +115,9 @@ class _SectionTabs extends StatelessWidget {
           for (final s in sections)
             InkWell(
               onTap: () => context.go('/billing/${s.value}'),
+              hoverColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+              splashFactory: NoSplash.splashFactory,
               child: Container(
                 padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
                 margin: const EdgeInsets.only(right: 20),
