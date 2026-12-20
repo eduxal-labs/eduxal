@@ -367,7 +367,8 @@ class _HireState extends State<_Hire> {
         _field('Job title', _title, hint: _teacher ? 'Mathematics reviewer' : 'Support lead', autofocus: _user != null),
         if (_teacher && !_hasLicence)
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            // Inputs line up when the longer label wraps on a phone.
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(child: _field('Teaching licence number', _license, max: 60)),
               const SizedBox(width: 10),
