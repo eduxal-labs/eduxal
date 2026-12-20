@@ -74,10 +74,11 @@ void main() {
 
   test('edit name and email, and clear the email', () async {
     session.setAccount(await api.updateAccount(name: 'Amina Y. Hassan'));
-    session.setAccount(await api.updateAccount(email: 'amina@example.com'));
+    final email = 'amina${_rand.nextInt(1 << 30)}@example.com';
+    session.setAccount(await api.updateAccount(email: email));
     var a = await api.account();
     expect(a.str('name'), 'Amina Y. Hassan');
-    expect(a.str('email'), 'amina@example.com');
+    expect(a.str('email'), email);
     expect(session.account.str('name'), 'Amina Y. Hassan');
     session.setAccount(await api.updateAccount(email: null));
     a = await api.account();
