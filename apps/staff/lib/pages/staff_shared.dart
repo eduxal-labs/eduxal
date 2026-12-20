@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
+import '../nav.dart';
 
 const day = 86400000;
 
@@ -132,7 +133,8 @@ class RoutePanel {
       _seq++;
       _id = null;
       _route = null;
-      host.context.go(closeTo());
+      // Back to where the person opened it from (e.g. Home), else the list.
+      host.context.go(trailBack() ?? closeTo());
     });
   }
 
@@ -225,6 +227,7 @@ class FormFrame extends StatelessWidget {
     this.danger = false,
     this.footer,
   });
+
   /// Shown under the buttons (e.g. a link to another way of doing it).
   final Widget? footer;
   final String title;
@@ -377,7 +380,11 @@ class SelectBox<T> extends StatelessWidget {
       children: [
         if (label != null) FieldLabel(label!),
         box,
-        if (hint != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(hint!, style: Ex.mutedSmall)),
+        if (hint != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(hint!, style: Ex.mutedSmall),
+          ),
       ],
     );
   }
@@ -395,7 +402,11 @@ class FieldLabel extends StatelessWidget {
       TextSpan(
         children: [
           TextSpan(text: text),
-          if (optional) TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted)),
+          if (optional)
+            TextSpan(
+              text: ' (optional)',
+              style: Ex.text(size: 14, color: Ex.muted),
+            ),
         ],
       ),
       style: Ex.text(size: 14, weight: FontWeight.w600),
@@ -452,7 +463,11 @@ class RadioRow<T> extends StatelessWidget {
                         border: Border.all(color: o.$1 == value ? Ex.ink : Ex.line3, width: o.$1 == value ? 2 : 1.5),
                       ),
                       child: o.$1 == value
-                          ? Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.ink))
+                          ? Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.ink),
+                            )
                           : null,
                     ),
                     const SizedBox(width: 8),

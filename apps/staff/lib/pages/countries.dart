@@ -415,7 +415,7 @@ class CountryPicker extends StatelessWidget {
             useRootNavigator: true,
             isScrollControlled: true,
             useSafeArea: true,
-            builder: (c) => SizedBox(height: MediaQuery.sizeOf(c).height * 0.75, child: body),
+            builder: (c) => KeyboardSheet(fraction: 0.75, child: body),
           );
     if (code != null) onChanged(code);
   }

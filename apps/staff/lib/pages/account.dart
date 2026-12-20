@@ -6,10 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
-import '../labels.dart';
 import '../names.dart';
 import '../permissions.dart';
 import '../read_path.dart';
@@ -244,11 +242,6 @@ class _ProfileState extends State<_Profile> {
                 },
               ),
               Entry(icon: LucideIcons.shield, title: 'Permissions', onTap: () => openPermissions(context)),
-              Entry(
-                icon: LucideIcons.download,
-                title: 'Get the app',
-                onTap: () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication),
-              ),
             ],
           ),
           const SizedBox(height: 22),
@@ -427,44 +420,7 @@ class _SessionsState extends State<_Sessions> {
               return c != 0 ? c : b.i('created').compareTo(a.i('created'));
             });
           return Group(
-            children: [
-              for (final s in sorted)
-                // A device tile, name and details, and a small sign-out button.
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
-                    children: [
-                      RowIcon(_deviceIcon(s.i('platform')), size: 36, tone: s.b('current') ? Tone.info : Tone.off),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(s.str('name'), style: Ex.text(size: 15)),
-                                if (s.b('current')) const ToneChip('This device', tone: Tone.ok),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${platformName[s.i('platform')] ?? 'Device'} · signed in ${ago(s.n('created'))} · ends ${dateTime(s.n('expires'))} if not used',
-                              style: Ex.mutedSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      // The current session ends with Sign out, not from here.
-                      if (!s.b('current')) ...[
-                        const SizedBox(width: 10),
-                        Tip(icon: Icons.logout, size: 16, label: 'Sign out ${s.str('name')}', onPressed: () => _revoke(s)),
-                      ],
-                    ],
-                  ),
-                ),
-            ],
+            children: [for (final s in sorted) _SessionRow(s: s, onRevoke: () => _revoke(s))],
           );
         },
       ),
@@ -472,5 +428,149 @@ class _SessionsState extends State<_Sessions> {
   );
 }
 
-// The web uses one phone-shaped device icon for every session.
-IconData _deviceIcon(int platform) => LucideIcons.smartphone;
+/// One session on one line (device icon, name, "This device" or a short date, chevron); tap to see the details
+/// and, for other devices, Sign out this device. As the customer app's SessionRow.
+class _SessionRow extends StatefulWidget {
+  const _SessionRow({required this.s, required this.onRevoke});
+  final Json s;
+  final VoidCallback onRevoke;
+  @override
+  State<_SessionRow> createState() => _SessionRowState();
+}
+
+class _SessionRowState extends State<_SessionRow> {
+  bool _open = false;
+
+  static String _name(String n) {
+    final t = n.replaceFirst(RegExp(r'^(Eduxal|Console) on '), '').replaceFirst(RegExp(r'^Console \((web)\)$'), 'Web');
+    return t.isEmpty ? 'Unknown device' : t;
+  }
+
+  static String _type(Json s) {
+    final n = s.str('name').toLowerCase();
+    return switch (s.i('platform')) {
+      0 => 'Android',
+      1 => 'iPhone or iPad',
+      2 => 'Web browser',
+      _ => n.contains('linux') ? 'Linux' : (n.contains('mac') ? 'Mac' : 'Windows'),
+    };
+  }
+
+  static IconData _icon(int platform) => switch (platform) {
+    0 || 1 => LucideIcons.smartphone,
+    2 => LucideIcons.globe,
+    _ => LucideIcons.laptop,
+  };
+
+  static String _short(int? ms) {
+    if (ms == null || ms == 0) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    final now = DateTime.now();
+    final day = DateTime(d.year, d.month, d.day);
+    final today = DateTime(now.year, now.month, now.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return d.year == now.year ? '${d.day} ${m[d.month - 1]}' : '${d.day} ${m[d.month - 1]} ${d.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final current = s.b('current');
+    Widget pair(String label, String value) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(label, style: Ex.text(size: 14, color: Ex.muted)),
+          ),
+          Expanded(child: Text(value, style: Ex.text(size: 14))),
+        ],
+      ),
+    );
+    return Material(
+      color: _open ? Ex.paper : Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _open = !_open),
+        hoverColor: Ex.paper,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  SizedBox(width: 28, child: Icon(_icon(s.i('platform')), size: 20, color: current ? Ex.tealInk : Ex.muted)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _name(s.str('name')),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Ex.text(size: 15.5, weight: FontWeight.w500),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 96,
+                    child: current
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: const BoxDecoration(color: Ex.teal, shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'This device',
+                                style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.tealInk),
+                              ),
+                            ],
+                          )
+                        : Text(
+                            _short(s.n('created')),
+                            textAlign: TextAlign.right,
+                            style: Ex.text(size: 13, color: Ex.muted),
+                          ),
+                  ),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(LucideIcons.chevronDown, size: 18, color: Ex.faint),
+                  ),
+                ],
+              ),
+              if (_open)
+                Padding(
+                  padding: const EdgeInsets.only(left: 40, top: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      pair('Type', _type(s)),
+                      pair('Signed in', dateTime(s.n('created'))),
+                      pair('Expires', date(s.n('expires'))),
+                      if (!current) ...[
+                        const SizedBox(height: 10),
+                        TextButton.icon(
+                          onPressed: widget.onRevoke,
+                          icon: const Icon(LucideIcons.logOut, size: 16),
+                          label: const Text('Sign out this device'),
+                          style: TextButton.styleFrom(foregroundColor: Ex.redInk, backgroundColor: Ex.redSoft, shape: const StadiumBorder()),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

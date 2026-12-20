@@ -64,3 +64,38 @@ Section? sectionOf(String path) {
   }
   return null;
 }
+
+// ---------- where the person came from ----------
+
+/// Where the person has been, so Back and closing a detail return there (go() keeps no stack). Full locations,
+/// one per page: a filter change on the same page replaces its entry. A bottom-bar tab (or Home, More) starts afresh.
+final List<String> _trail = [];
+
+String _path(String l) => Uri.parse(l).path;
+
+void trailRecord(String loc) {
+  final p = _path(loc);
+  final tops = {'/', '/more', for (final s in visibleSections().take(4)) s.path};
+  if (tops.contains(p)) {
+    // A top page: keep only it, unless it is where the person already is in the trail.
+    _trail
+      ..clear()
+      ..add(loc);
+    return;
+  }
+  final at = _trail.indexWhere((l) => _path(l) == p);
+  if (at >= 0) {
+    _trail
+      ..removeRange(at, _trail.length)
+      ..add(loc);
+  } else {
+    _trail.add(loc);
+  }
+}
+
+/// The page before the current one (and steps back to it), or null when there is none.
+String? trailBack() {
+  if (_trail.length < 2) return null;
+  _trail.removeLast();
+  return _trail.last;
+}

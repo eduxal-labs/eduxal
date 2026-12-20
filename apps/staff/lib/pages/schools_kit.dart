@@ -8,6 +8,8 @@ import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../nav.dart';
+
 /// `path` with the current query, after applying `changes` (null or '' removes a key).
 String withQuery(String path, Map<String, String> query, [Map<String, String?> changes = const {}]) {
   final q = {...query};
@@ -183,7 +185,9 @@ class DetailBlock extends StatelessWidget {
         padding: const EdgeInsets.only(top: 22, bottom: 8),
         child: Row(
           children: [
-            Expanded(child: Text(title, style: Ex.heading(size: 16, weight: FontWeight.w700))),
+            Expanded(
+              child: Text(title, style: Ex.heading(size: 16, weight: FontWeight.w700)),
+            ),
             ?trailing,
           ],
         ),
@@ -322,7 +326,8 @@ class RoutedPanel {
       if (_id != id) return; // replaced, or left through a link
       _id = null;
       _route = null;
-      if (host.mounted) GoRouter.of(host.context).go(closeTo());
+      // Back to where the person opened it from (e.g. Home), else the list.
+      if (host.mounted) GoRouter.of(host.context).go(trailBack() ?? closeTo());
     });
   }
 

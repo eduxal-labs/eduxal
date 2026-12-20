@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../nav.dart';
 import '../labels.dart';
 import '../names.dart';
 import '../route_args.dart';
@@ -308,7 +309,7 @@ class _TicketsPageState extends State<TicketsPage> {
                               key: ValueKey(id),
                               id: id,
                               assignee: _assigneeOf(id),
-                              onBack: () => context.go(withQuery('/tickets', a.query)),
+                              onBack: () => context.go(trailBack() ?? withQuery('/tickets', a.query)),
                               onChanged: () => _load(quiet: true),
                               leave: (p) => context.go(p),
                             ),

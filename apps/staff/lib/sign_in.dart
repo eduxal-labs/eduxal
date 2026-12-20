@@ -362,8 +362,8 @@ class _CountrySheetState extends State<_CountrySheet> {
   Widget build(BuildContext context) {
     final q = _q.toLowerCase();
     final list = widget.countries.where((c) => q.isEmpty || c.str('name').toLowerCase().contains(q) || c.str('prefix').contains(q)).toList();
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.7,
+    return KeyboardSheet(
+      fraction: 0.7,
       child: Column(
         children: [
           Padding(

@@ -115,8 +115,9 @@ Future<bool> openForm(
           useSafeArea: true,
           isDismissible: false,
           enableDrag: false,
-          builder: (_) => Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          // The sheet's own context: it rebuilds when the keyboard opens, so the form rises above it.
+          builder: (c) => Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
             child: body,
           ),
         );
@@ -260,7 +261,11 @@ class FieldInput extends StatelessWidget {
           TextSpan(
             children: [
               TextSpan(text: f.label),
-              if (!f.required) TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted)),
+              if (!f.required)
+                TextSpan(
+                  text: ' (optional)',
+                  style: Ex.text(size: 14, color: Ex.muted),
+                ),
             ],
           ),
           style: Ex.text(size: 14, weight: FontWeight.w600),
@@ -414,7 +419,9 @@ Future<T?> openPanel<T>(
           body: SafeArea(
             child: Stack(
               children: [
-                Positioned.fill(child: Semantics(label: title, container: true, child: builder(c))),
+                Positioned.fill(
+                  child: Semantics(label: title, container: true, child: builder(c)),
+                ),
                 Positioned(
                   top: 12,
                   right: 12,
@@ -487,7 +494,13 @@ Future<T?> openPanel<T>(
 
 /// A modal sheet: slides in from the right on desktop, up from the bottom on phones.
 /// Used for the account menu (Profile, Sessions, Permissions) so none of them leaves the page.
-Future<T?> openModalSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, List<Widget> Function(BuildContext)? actions, double width = 480}) {
+Future<T?> openModalSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+  List<Widget> Function(BuildContext)? actions,
+  double width = 480,
+}) {
   // As the web's .msheet: a head with the title (20px) and a round close button, then the body.
   Widget sheet(BuildContext c, EdgeInsets pad) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -544,7 +557,9 @@ Future<T?> openModalSheet<T>(BuildContext context, {required String title, requi
         child: SizedBox(
           width: width.clamp(0, MediaQuery.sizeOf(c).width).toDouble(),
           height: double.infinity,
-          child: SafeArea(child: Padding(padding: const EdgeInsets.only(top: 20), child: sheet(c, const EdgeInsets.fromLTRB(22, 0, 16, 12)))),
+          child: SafeArea(
+            child: Padding(padding: const EdgeInsets.only(top: 20), child: sheet(c, const EdgeInsets.fromLTRB(22, 0, 16, 12))),
+          ),
         ),
       ),
     ),
@@ -586,4 +601,20 @@ Future<T?> pickOne<T>(BuildContext context, {required String title, required Lis
       ],
     ),
   );
+}
+
+/// A bottom sheet body of [fraction] of the screen that stays above the keyboard (for sheets with a search field).
+class KeyboardSheet extends StatelessWidget {
+  const KeyboardSheet({super.key, this.fraction = 0.7, required this.child});
+  final double fraction;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final room = mq.size.height - mq.viewInsets.bottom - mq.padding.top - 24;
+    return Padding(
+      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+      child: SizedBox(height: (mq.size.height * fraction).clamp(160.0, room < 160 ? 160.0 : room), child: child),
+    );
+  }
 }

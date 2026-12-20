@@ -4,7 +4,6 @@
 
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,8 +17,11 @@ import 'permissions.dart';
 import 'session.dart';
 
 class Shell extends StatefulWidget {
-  const Shell({super.key, required this.location, required this.child});
+  const Shell({super.key, required this.location, required this.full, required this.child});
   final String location;
+
+  /// The location with its query (filters), for the Back trail.
+  final String full;
   final Widget child;
   @override
   State<Shell> createState() => _ShellState();
@@ -28,9 +30,19 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   bool _rail = false;
 
+  /// Back: the page before this one, else [fallback].
+  void _back(String fallback) => context.go(trailBack() ?? fallback);
+
+  @override
+  void didUpdateWidget(Shell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.full != widget.full) trailRecord(widget.full);
+  }
+
   @override
   void initState() {
     super.initState();
+    trailRecord(widget.full);
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _rail = p.getBool('eduxal.staff.rail') ?? false);
     });
@@ -162,51 +174,71 @@ class _ShellState extends State<Shell> {
         : null;
     final idx = path == '/more' ? bottom.length : bottom.indexWhere((s) => s.id == current);
     // As the web's .tk.open .tk-pane: an open review covers the whole screen, with its own back button.
-    if (RegExp(r'^/reviews/[^/]+/[^/]+').hasMatch(path)) return Scaffold(body: widget.child);
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: sub == null ? 16 : 4,
-        automaticallyImplyLeading: false,
-        title: sub == null
-            ? Row(
-                children: [
-                  const Image(image: Ex.logo, width: 30, height: 30),
-                  const SizedBox(width: 8),
-                  Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
-                ],
-              )
-            : Row(
-                children: [
-                  IconButton(tooltip: 'Back', onPressed: () => context.go(sub.$2), icon: const Icon(LucideIcons.chevronLeft, size: 24)),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    child: Text(sub.$1, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis),
+    if (RegExp(r'^/reviews/[^/]+/[^/]+').hasMatch(path)) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) context.go(trailBack() ?? '/reviews');
+        },
+        child: Scaffold(body: widget.child),
+      );
+    }
+    // The phone's own back: the same as the Back arrow; on a tab other than Home, go Home; on Home, leave.
+    return PopScope(
+      canPop: sub == null && path == '/',
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (sub != null) {
+          _back(sub.$2);
+        } else {
+          context.go('/');
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          titleSpacing: sub == null ? 16 : 4,
+          automaticallyImplyLeading: false,
+          title: sub == null
+              ? Row(
+                  children: [
+                    const Image(image: Ex.logo, width: 30, height: 30),
+                    const SizedBox(width: 8),
+                    Text('eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800)),
+                  ],
+                )
+              : Row(
+                  children: [
+                    IconButton(tooltip: 'Back', onPressed: () => _back(sub.$2), icon: const Icon(LucideIcons.chevronLeft, size: 24)),
+                    const SizedBox(width: 2),
+                    Expanded(
+                      child: Text(sub.$1, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+          actions: [
+            if (path != '/profile')
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: InkResponse(
+                  onTap: () => context.go('/profile'),
+                  child: Semantics(
+                    label: 'Profile',
+                    button: true,
+                    child: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 36),
                   ),
-                ],
-              ),
-        actions: [
-          if (path != '/profile')
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: InkResponse(
-                onTap: () => context.go('/profile'),
-                child: Semantics(
-                  label: 'Profile',
-                  button: true,
-                  child: PersonAvatar(name: account?.str('name') ?? '?', id: account?.s('id'), photo: account?.n('photo'), size: 36),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
+        body: widget.child,
+        bottomNavigationBar: sub != null
+            ? null
+            : CurveBar(
+                selected: idx >= 0 ? idx : bottom.length,
+                onSelected: (i) => context.go(i < bottom.length ? bottom[i].path : '/more'),
+                items: [for (final s in bottom) (s.icon, s.short), (Icons.more_horiz, 'More')],
+              ),
       ),
-      body: widget.child,
-      bottomNavigationBar: sub != null
-          ? null
-          : CurveBar(
-              selected: idx >= 0 ? idx : bottom.length,
-              onSelected: (i) => context.go(i < bottom.length ? bottom[i].path : '/more'),
-              items: [for (final s in bottom) (s.icon, s.short), (Icons.more_horiz, 'More')],
-            ),
     );
   }
 }
@@ -234,12 +266,6 @@ class MorePage extends StatelessWidget {
             Caps(g),
             Group(children: [for (final s in rest.where((s) => s.group == g)) item(s.icon, s.label, () => context.go(s.path))]),
           ],
-        const Caps('App'),
-        Group(
-          children: [
-            item(LucideIcons.download, 'Get the app', () => launchUrl(Uri.parse('https://app.eduxal.com/downloads'), mode: LaunchMode.externalApplication)),
-          ],
-        ),
       ],
     );
   }

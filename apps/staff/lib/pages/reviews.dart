@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
+import '../nav.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'content_widgets.dart';
@@ -131,7 +132,7 @@ class _ReviewQueueState extends State<ReviewQueue> {
   Json? get _selected => widget.id == null ? null : _items?.where((x) => x.str('id') == widget.id && x.str('kind') == widget.kind).firstOrNull;
 
   void _open(Json x) => context.go('/reviews/${x.str('kind')}/${x.str('id')}');
-  void _back() => context.go('/reviews');
+  void _back() => context.go(trailBack() ?? '/reviews');
 
   /// After a verdict: drop it, and on desktop move to the next one.
   void _done(Json x) {

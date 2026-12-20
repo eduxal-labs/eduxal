@@ -45,7 +45,7 @@ final router = GoRouter(
   initialLocation: '/',
   routes: [
     ShellRoute(
-      builder: (c, s, child) => Shell(location: s.uri.path, child: child),
+      builder: (c, s, child) => Shell(location: s.uri.path, full: s.uri.toString(), child: child),
       routes: [
         ..._opt('/', [], (a) => OverviewPage(args: a)),
         ..._opt('/schools', ['id'], (a) => SchoolsPage(args: a)),
