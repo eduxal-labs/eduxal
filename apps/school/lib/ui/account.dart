@@ -21,9 +21,14 @@ import 'scope.dart';
 
 Future<void> openAccount(BuildContext context, {SchoolCtx? school}) {
   Widget body(BuildContext c) => school == null ? const AccountBody() : School(ctx: school, child: AccountBody(school: school));
-  if (isWide(context)) return openPanel<void>(context, title: 'Your account', builder: body);
+  // a full page on every screen size (Geek: no sheet), centred and readable on wide screens
   return Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(builder: (c) => Scaffold(appBar: AppBar(title: Text(session.account.str('name'))), body: body(c))),
+    MaterialPageRoute(
+      builder: (c) => Scaffold(
+        appBar: AppBar(title: const Text('Your account')),
+        body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: body(c))),
+      ),
+    ),
   );
 }
 

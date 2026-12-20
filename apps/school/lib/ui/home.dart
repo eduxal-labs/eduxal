@@ -74,9 +74,14 @@ class _HomePageState extends State<HomePage> {
               ListenableBuilder(
                 listenable: session,
                 builder: (context, _) => IconButton(
-                  tooltip: session.offline ? 'Offline. Open your account to see what waits to sync.' : 'Sync and account',
+                  tooltip: session.offline ? 'Your account · offline' : 'Your account',
                   onPressed: () => openAccount(context),
-                  icon: Badge(isLabelVisible: session.offline, backgroundColor: Ex.amberInk, smallSize: 8, child: const Icon(Icons.sync)),
+                  icon: Badge(
+                    isLabelVisible: session.offline,
+                    backgroundColor: Ex.amberInk,
+                    smallSize: 9,
+                    child: Initials(name: session.account.str('name').isEmpty ? '?' : session.account.str('name'), size: 32),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
