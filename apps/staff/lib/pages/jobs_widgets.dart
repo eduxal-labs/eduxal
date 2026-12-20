@@ -21,6 +21,7 @@ import 'package:go_router/go_router.dart';
 import '../api.dart';
 import '../session.dart';
 import 'billing_kit.dart';
+import 'content_widgets.dart' show Details;
 
 // ---------- labels and formatting ----------
 
@@ -693,11 +694,12 @@ class MarkingResult extends StatelessWidget {
                               : 'No answer',
                           style: Ex.mutedSmall,
                         ),
+                        // Phones: the confidence goes under the point, as the web.
+                        if (!isWide(context)) ...[const SizedBox(height: 8), Confidence(answers.obj(k)?['confidence'])],
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Confidence(answers.obj(k)?['confidence']),
+                  if (isWide(context)) ...[const SizedBox(width: 8), Confidence(answers.obj(k)?['confidence'])],
                 ],
               );
             }(),
@@ -858,7 +860,7 @@ class _JobDetailViewState extends State<JobDetailView> {
         : null;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+      padding: wide ? const EdgeInsets.fromLTRB(22, 18, 22, 32) : const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -900,6 +902,7 @@ class _JobDetailViewState extends State<JobDetailView> {
                       ],
                     ),
                   ),
+                  if (!wide && headAction != null) Padding(padding: const EdgeInsets.only(top: 8), child: headAction),
                 ],
               ),
             ),
@@ -908,11 +911,6 @@ class _JobDetailViewState extends State<JobDetailView> {
             const SizedBox(width: 48),
           ],
         ),
-        if (!wide && headAction != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Align(alignment: Alignment.centerRight, child: headAction),
-          ),
         const SizedBox(height: 14),
         Ticking(
           on: active,
@@ -993,59 +991,26 @@ class _JsonBlock extends StatefulWidget {
 }
 
 class _JsonBlockState extends State<_JsonBlock> {
-  bool _open = false;
+  // As the web's details.details: a line above, a turning triangle, the JSON when open.
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(top: 8),
-    padding: const EdgeInsets.only(top: 8),
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: Ex.line2)),
+  Widget build(BuildContext context) => Details(
+    summary: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: widget.title),
+          if (widget.count != null) TextSpan(text: ' ${widget.count}', style: Ex.text(size: 14, weight: FontWeight.w600, color: Ex.muted)),
+        ],
+      ),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          onTap: () => setState(() => _open = !_open),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: widget.title,
-                          style: Ex.text(size: 14, weight: FontWeight.w600),
-                        ),
-                        if (widget.count != null)
-                          TextSpan(
-                            text: ' ${widget.count}',
-                            style: Ex.text(size: 14, weight: FontWeight.w600, color: Ex.muted),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_open)
-          Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(maxHeight: 420),
-            margin: const EdgeInsets.only(top: 6, bottom: 4),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Ex.paper2, borderRadius: BorderRadius.circular(10)),
-            child: SingleChildScrollView(
-              child: SelectableText(
-                widget.text,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Ex.ink2, height: 1.4),
-              ),
-            ),
-          ),
-      ],
+    child: Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(maxHeight: 420),
+      margin: const EdgeInsets.only(top: 6, bottom: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Ex.paper2, borderRadius: BorderRadius.circular(10)),
+      child: SingleChildScrollView(
+        child: SelectableText(widget.text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Ex.ink2, height: 1.4)),
+      ),
     ),
   );
 }

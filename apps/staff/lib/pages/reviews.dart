@@ -273,7 +273,7 @@ class _ReviewQueueState extends State<ReviewQueue> {
         children: [
           Padding(
             padding: const EdgeInsets.all(8),
-            child: IconButton(tooltip: 'Back to the queue', onPressed: _back, icon: const Icon(Icons.arrow_back)),
+            child: IconButton(tooltip: 'Back to the queue', onPressed: _back, icon: const Icon(LucideIcons.chevronLeft, size: 22)),
           ),
           const Expanded(
             child: EmptyState(icon: Icons.check, title: 'Not in your queue', body: 'It was decided, you reviewed it already, or it is not yours to review.'),

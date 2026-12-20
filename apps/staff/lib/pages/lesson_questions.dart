@@ -326,33 +326,30 @@ class _QuestionPanelState extends State<QuestionPanel> {
           ),
         ),
         if (live && _may('edit') && !widget.lessonRetired) ...[
-          const SizedBox(width: 14),
+          SizedBox(width: wide ? 14 : 8),
           Tip(icon: Icons.edit_outlined, label: 'Edit (saves a new version)', onPressed: it == null ? null : _edit),
         ],
         if (live && _may('retire')) ...[
-          const SizedBox(width: 14),
+          SizedBox(width: wide ? 14 : 8),
           Tip(icon: Icons.delete_outline, label: 'Retire question', danger: true, onPressed: _retire),
         ],
         if (live && it?.latest != null && session.can('jobs', 'start AI run', widget.chain)) ...[
-          const SizedBox(width: 14),
-          Tooltip(
-            message: 'Try marking a sample answer',
-            child: OutlinedButton(
-              onPressed: () => openTryMarking(context, q),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 9),
-                visualDensity: VisualDensity.compact,
+          SizedBox(width: wide ? 14 : 8),
+          // Phones: a 40px round button, as the web's .ai-try-btn; wider screens show the label.
+          if (wide)
+            Tooltip(
+              message: 'Try marking a sample answer',
+              child: OutlinedButton(
+                onPressed: () => openTryMarking(context, q),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 14), visualDensity: VisualDensity.compact),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [Icon(Icons.auto_awesome_outlined, size: 16), SizedBox(width: 8), Text('Try marking')],
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.auto_awesome_outlined, size: 16),
-                  if (wide) ...[const SizedBox(width: 8), const Text('Try marking')],
-                ],
-              ),
-            ),
-          ),
+            )
+          else
+            Tip(icon: Icons.auto_awesome_outlined, label: 'Try marking a sample answer', onPressed: () => openTryMarking(context, q)),
         ],
         // Room for the panel's floating close button.
         const SizedBox(width: 50),

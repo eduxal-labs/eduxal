@@ -161,6 +161,8 @@ class _ShellState extends State<Shell> {
         ? (inRest.label, '/more')
         : null;
     final idx = path == '/more' ? bottom.length : bottom.indexWhere((s) => s.id == current);
+    // As the web's .tk.open .tk-pane: an open review covers the whole screen, with its own back button.
+    if (RegExp(r'^/reviews/[^/]+/[^/]+').hasMatch(path)) return Scaffold(body: widget.child);
     return Scaffold(
       appBar: AppBar(
         titleSpacing: sub == null ? 16 : 4,
