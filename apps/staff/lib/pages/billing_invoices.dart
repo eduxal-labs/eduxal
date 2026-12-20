@@ -605,7 +605,7 @@ class _DraftInvoiceState extends State<DraftInvoice> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FieldInput(
-          spec: FieldSpec('school', 'School', type: FieldType.select, required: true, options: [for (final s in schools) (s.id, s.name)]),
+          spec: FieldSpec('school', 'School', type: FieldType.select, required: true, placeholder: 'Pick a school…', options: [for (final s in schools) (s.id, s.name)]),
           value: _schoolId,
           onChanged: (v) => setState(() => _schoolId = '$v'),
         ),

@@ -90,7 +90,7 @@ Future<T?> openModal<T>(BuildContext context, WidgetBuilder builder) {
       barrierDismissible: false,
       builder: (c) => Dialog(
         insetPadding: const EdgeInsets.all(24),
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: builder(c)),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: builder(c)),
       ),
     );
   }

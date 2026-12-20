@@ -279,13 +279,42 @@ class FieldInput extends StatelessWidget {
     final deco = InputDecoration(hintText: f.placeholder, counterText: '');
     switch (f.type) {
       case FieldType.checkbox:
-        return CheckboxListTile(
-          value: value == true,
-          onChanged: (v) => onChanged(v ?? false),
-          title: Text(f.label, style: Ex.text(size: 14.5)),
-          subtitle: f.hint == null ? null : Text(f.hint!, style: Ex.mutedSmall),
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
+        // As the web's .check: the box flush with the fields' left edge, the label and its hint beside it.
+        return InkWell(
+          borderRadius: BorderRadius.circular(8),
+          hoverColor: Colors.transparent,
+          onTap: () => onChanged(value != true),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: Checkbox(
+                      value: value == true,
+                      onChanged: (v) => onChanged(v ?? false),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(f.label, style: Ex.text(size: 14)),
+                      if (f.hint != null) ...[const SizedBox(height: 2), Text(f.hint!, style: Ex.mutedSmall)],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       case FieldType.select:
         final v = value is String && f.options.any((o) => o.$1 == value) ? value as String : null;
@@ -295,6 +324,8 @@ class FieldInput extends StatelessWidget {
           decoration: deco,
           validator: (x) => f.required && (x == null || x.isEmpty) ? 'Choose ${f.label.toLowerCase()}.' : null,
           icon: const Icon(Icons.expand_more, size: 18, color: Ex.muted),
+          hint: f.placeholder == null ? null : Text(f.placeholder!, style: Ex.text(size: 15)),
+          disabledHint: f.placeholder == null ? null : Text(f.placeholder!, style: Ex.text(size: 15, color: Ex.muted)),
           style: Ex.text(size: 15),
           borderRadius: BorderRadius.circular(12),
           dropdownColor: Ex.white,
