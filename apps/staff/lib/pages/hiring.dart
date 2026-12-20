@@ -214,7 +214,7 @@ class _OpeningsState extends State<_Openings> {
               body: filtered ? 'Try other filters.' : (creatable.isNotEmpty ? 'Draft one with the + button, then publish it to the careers page.' : null),
             );
           }
-          return Column(children: [for (final o in shown) _row(o, wide)]);
+          return Column(children: [const Divider(height: 1, color: Ex.line), for (final o in shown) _row(o, wide)]);
         },
       ),
     ];
@@ -360,11 +360,17 @@ class _OpeningFormState extends State<OpeningForm> with SheetForm {
       submit: o != null ? 'Save' : 'Save draft',
       onSubmit: _submit,
       children: [
-        TextField(
-          controller: _title,
-          maxLength: 120,
-          autofocus: isWide(context),
-          decoration: const InputDecoration(labelText: 'Title', hintText: 'Mathematics reviewer, Grade 7'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const FieldLabel('Title'),
+            TextField(
+              controller: _title,
+              maxLength: 120,
+              autofocus: isWide(context),
+              decoration: const InputDecoration(hintText: 'Mathematics reviewer, Grade 7', counterText: ''),
+            ),
+          ],
         ),
         if (o == null)
           SelectBox<String>(
@@ -374,18 +380,24 @@ class _OpeningFormState extends State<OpeningForm> with SheetForm {
             options: [('', 'Pick a department…'), ...widget.departments],
             onChanged: (v) => setState(() => _department = v),
           ),
-        TextField(
-          controller: _description,
-          maxLength: 8000,
-          minLines: 4,
-          maxLines: 10,
-          keyboardType: TextInputType.multiline,
-          decoration: const InputDecoration(labelText: 'Description', hintText: 'What the role does, who it suits, how it is paid.', alignLabelWithHint: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const FieldLabel('Description'),
+            TextField(
+              controller: _description,
+              maxLength: 8000,
+              minLines: 5,
+              maxLines: 10,
+              keyboardType: TextInputType.multiline,
+              decoration: const InputDecoration(hintText: 'What the role does, who it suits, how it is paid.', counterText: ''),
+            ),
+          ],
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const GroupLabel('Subject (optional)'),
+            const FieldLabel('Subject', optional: true),
             if (!_picking)
               _PickedSubject(
                 name: _subjectChanged ? (_subject?.name ?? '') : subjectLine(o ?? const {}),
@@ -416,10 +428,12 @@ class _OpeningFormState extends State<OpeningForm> with SheetForm {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: TextField(
-                controller: _seats,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Seats'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const FieldLabel('Seats'),
+                  TextField(controller: _seats, keyboardType: TextInputType.number),
+                ],
               ),
             ),
             const SizedBox(width: 12),

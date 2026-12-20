@@ -11,7 +11,7 @@ final _num = NumberFormat.decimalPattern();
 // The device's locale decides the order, as on the web (Intl with navigator.language):
 // "Dec 19, 2026, 9:02 AM" in the US, "19 Dec 2026, 09:02" in Kenya. Call [useDeviceLocale] at start-up.
 final _day = DateFormat.yMMMd();
-final _dayTime = DateFormat.yMMMd().add_jm();
+final _dayTime = DateFormat('MMM d, y, h:mm a'); // As the web's toLocaleString: "Dec 20, 2026, 9:02 AM".
 final _time = DateFormat.jm();
 final _monthYear = DateFormat.yMMM();
 

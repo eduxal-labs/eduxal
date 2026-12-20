@@ -196,7 +196,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
                   child: TipGroup(
                   tips: [
                     Tip(
-                      icon: LucideIcons.file,
+                      icon: LucideIcons.fileText,
                       label: 'View CV',
                       onPressed: () => showSheet<void>(context, (c) => CvView(app: a), maxWidth: 760),
                     ),
@@ -694,12 +694,18 @@ class _ScorecardFormState extends State<ScorecardForm> with SheetForm {
           ),
         ],
       ),
-      TextField(
-        controller: _notes,
-        maxLength: 4000,
-        minLines: 3,
-        maxLines: 6,
-        decoration: const InputDecoration(labelText: 'Notes (optional)', hintText: 'What stood out, for the rest of the panel.', alignLabelWithHint: true),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const FieldLabel('Notes', optional: true),
+          TextField(
+            controller: _notes,
+            maxLength: 4000,
+            minLines: 3,
+            maxLines: 6,
+            decoration: const InputDecoration(hintText: 'What stood out, for the rest of the panel.', counterText: ''),
+          ),
+        ],
       ),
     ],
   );
@@ -825,19 +831,27 @@ class _InterviewFormState extends State<InterviewForm> with SheetForm {
             const SizedBox(width: 12),
             Expanded(
               flex: 2,
-              child: TextField(
-                controller: _minutes,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Minutes'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const FieldLabel('Minutes'),
+                  TextField(controller: _minutes, keyboardType: TextInputType.number),
+                ],
               ),
             ),
           ],
         ),
-        TextField(
-          controller: _link,
-          maxLength: 500,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(labelText: 'Meeting link', hintText: 'https://meet.google.com/…'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const FieldLabel('Meeting link'),
+            TextField(
+              controller: _link,
+              maxLength: 500,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(hintText: 'https://meet.google.com/…', counterText: ''),
+            ),
+          ],
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

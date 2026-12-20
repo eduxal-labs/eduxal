@@ -174,7 +174,6 @@ class _PresetCascadeState extends State<_PresetCascade> {
                 final rows = s.data ?? const <Json>[];
                 final known = rows.any((r) => r.str('id') == _ids[i]);
                 return SelectBox<String>(
-                  label: levelLabel[_levels[i].$1],
                   value: known ? _ids[i] : '',
                   options: [
                     (
