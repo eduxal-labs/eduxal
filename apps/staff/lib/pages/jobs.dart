@@ -162,7 +162,10 @@ class _JobsPageState extends State<JobsPage> {
               key: ValueKey('kind-$_kind'),
               initialValue: _kind == null ? '' : '$_kind',
               isDense: true,
-              decoration: const InputDecoration(isDense: true, hintText: 'Kind'),
+              // As the web's select: 42 high, plain text, a small chevron.
+              icon: const Icon(LucideIcons.chevronDown, size: 16, color: Ex.muted),
+              style: Ex.text(size: 15),
+              decoration: const InputDecoration(isDense: true, hintText: 'Kind', contentPadding: EdgeInsets.fromLTRB(12, 11, 10, 11)),
               items: [
                 const DropdownMenuItem(value: '', child: Text('Every kind')),
                 for (final k in [0, 1, 2]) DropdownMenuItem(value: '$k', child: Text(jobKind[k]!.$1)),

@@ -237,7 +237,7 @@ class JobRow extends StatelessWidget {
           num('Cost', usd(j.i('cost'))),
           num('Duration', duration(took(j, now)), icon: LucideIcons.clock, color: Ex.muted),
         ];
-        if (!wide) return Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [JobChip(j), ...cells]);
+        if (!wide) return Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [JobChip(j), ...cells]);
         return Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
@@ -291,7 +291,7 @@ class JobRow extends StatelessWidget {
               ],
             ),
           ),
-          if (!wide) Padding(padding: const EdgeInsets.only(top: 4), child: nums),
+          if (!wide) Padding(padding: const EdgeInsets.only(top: 10), child: nums),
         ],
       ),
       trailing: wide ? nums : null,
@@ -1133,6 +1133,12 @@ class LessonAi extends StatefulWidget {
 }
 
 class _LessonAiState extends State<LessonAi> {
+  // As the web's .btn.sm.
+  static final _sm = ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
+    textStyle: WidgetStatePropertyAll(Ex.text(size: 13.5, weight: FontWeight.w600)),
+  );
   List<Json> _items = [];
   String? _next;
   late bool _loading = _mayList;
@@ -1220,38 +1226,42 @@ class _LessonAiState extends State<LessonAi> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // As the web's .state-bar.ai-start: a white card, the words across, the buttons on the right.
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: Ex.paper2,
+            color: Ex.white,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Ex.line),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Check with AI', style: Ex.strong),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
                 'Gemini answers yes, no or a level for each check, with how sure it is. It reads the latest saved version. Each run costs a fraction of a cent.',
                 style: Ex.mutedSmall,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               if (!start)
                 Text('You can read runs here but not start them.', style: Ex.mutedSmall)
               else
                 Wrap(
+                  alignment: WrapAlignment.end,
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     FilledButton.icon(
+                      style: _sm,
                       onPressed: _starting != null ? null : () => _start(0),
-                      icon: _starting == 0 ? const _Spin(size: 16, color: Colors.white) : const Icon(Icons.auto_awesome_outlined, size: 18),
+                      icon: _starting == 0 ? const _Spin(size: 16, color: Colors.white) : const Icon(Icons.auto_awesome_outlined, size: 16),
                       label: Text(_starting == 0 ? 'Starting…' : 'Check the lesson'),
                     ),
                     OutlinedButton.icon(
+                      style: _sm,
                       onPressed: _starting != null ? null : () => _start(1),
-                      icon: _starting == 1 ? const _Spin(size: 16) : const Icon(Icons.layers_outlined, size: 18),
+                      icon: _starting == 1 ? const _Spin(size: 16) : const Icon(Icons.layers_outlined, size: 16),
                       label: Text(_starting == 1 ? 'Starting…' : 'Check the questions'),
                     ),
                   ],
@@ -1262,7 +1272,13 @@ class _LessonAiState extends State<LessonAi> {
         SectionTitle(
           'Recent runs',
           trailing: _mayList && _items.isNotEmpty
-              ? TextButton(onPressed: () => context.go('/ai?lesson=${widget.lesson}'), child: const Text('All runs on this lesson'))
+              ? InkWell(
+                  onTap: () => context.go('/ai?lesson=${widget.lesson}'),
+                  child: Text(
+                    'All runs on this lesson',
+                    style: Ex.text(size: 13, color: Ex.tealInk, weight: FontWeight.w500).copyWith(decoration: TextDecoration.underline, decorationColor: Ex.tealInk),
+                  ),
+                )
               : null,
         ),
         if (_error != null)
@@ -1278,6 +1294,7 @@ class _LessonAiState extends State<LessonAi> {
                 : 'Nobody has checked this lesson with AI yet.',
           )
         else ...[
+          const Divider(),
           for (final j in _items) JobRow(job: j, showLesson: false, onTap: () => _open(j.str('id'))),
           if (_next != null)
             Padding(
