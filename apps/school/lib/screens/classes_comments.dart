@@ -76,14 +76,14 @@ class _CommentsPageState extends State<CommentsPage> {
     final s = School.of(context);
     final db = s.db;
     final st = bytesOf(widget.stream);
-    final latest = db.first('SELECT term FROM reports WHERE stream = ? ORDER BY updated DESC LIMIT 1', [st]);
+    final latest = db.first('SELECT term, exam FROM reports WHERE stream = ? ORDER BY updated DESC LIMIT 1', [st]);
     final sub = _set?.subject;
     final out = <_Entry>[];
     if (latest != null) {
       for (final r in db.select(
         '''SELECT r.id, r.student, r.mean, r.rank, r.cohort, r.comment, st.name FROM reports r JOIN students st ON st.id = r.student
-           WHERE r.stream = ? AND r.term = ? ORDER BY st.name''',
-        [st, latest['term']],
+           WHERE r.stream = ? AND r.term = ? AND r.exam IS ? ORDER BY st.name''',
+        [st, latest['term'], latest['exam']],
       )) {
         final student = hexOf(r['student']);
         final mean = r['mean'] == null ? null : (r['mean'] as int) / 100;

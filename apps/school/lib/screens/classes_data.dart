@@ -12,7 +12,7 @@ import '../ui/today_items.dart' show dayStart;
 /// Tables the Classes screens read, so they refresh when any of them change.
 const classTables = {
   'streams', 'grades', 'placements', 'students', 'allocations', 'subjects', 'registers', 'attendance', 'assessments', 'homeworks',
-  'results', 'answers', 'reports', 'lines', 'progress', 'topics', 'lessons', 'terms', 'bands', 'guardians', 'users', 'conditions', 'changes',
+  'results', 'answers', 'reports', 'lines', 'progress', 'topics', 'lessons', 'terms', 'bands', 'guardians', 'users', 'conditions', 'changes', 'papers', 'exams',
 };
 
 /// Attendance statuses (attendance stores only exceptions; no row means present).
@@ -297,8 +297,9 @@ ReportSet? reportSet(Db db, Access a, String stream) {
   final latest = db.first('SELECT term, exam FROM reports WHERE stream = ? ORDER BY updated DESC LIMIT 1', [st]);
   if (latest == null) return null;
   final term = latest['term'];
-  final total = db.count('SELECT count(*) FROM reports WHERE stream = ? AND term = ?', [st, term]);
-  final written = db.count("SELECT count(*) FROM reports WHERE stream = ? AND term = ? AND coalesce(comment, '') != ''", [st, term]);
+  // one set at a time: the exam's reports, or the term report (a student has one of each)
+  final total = db.count('SELECT count(*) FROM reports WHERE stream = ? AND term = ? AND exam IS ?', [st, term, latest['exam']]);
+  final written = db.count("SELECT count(*) FROM reports WHERE stream = ? AND term = ? AND exam IS ? AND coalesce(comment, '') != ''", [st, term, latest['exam']]);
   final termName = (db.value('SELECT name FROM terms WHERE id = ?', [term]) as String?) ?? 'Term';
   final exam = latest['exam'] == null ? null : db.value('SELECT name FROM exams WHERE id = ?', [latest['exam']]) as String?;
   final mine = a.teaching.where((t) => t.stream == stream).firstOrNull;
@@ -309,8 +310,8 @@ ReportSet? reportSet(Db db, Access a, String stream) {
     subject = (id: mine.subject, name: name);
     lt = total;
     lw = db.count(
-      "SELECT count(*) FROM lines l JOIN reports r ON r.id = l.report WHERE r.stream = ? AND r.term = ? AND l.subject = ? AND coalesce(l.comment, '') != ''",
-      [st, term, bytesOf(mine.subject)],
+      "SELECT count(*) FROM lines l JOIN reports r ON r.id = l.report WHERE r.stream = ? AND r.term = ? AND r.exam IS ? AND l.subject = ? AND coalesce(l.comment, '') != ''",
+      [st, term, latest['exam'], bytesOf(mine.subject)],
     );
   }
   return ReportSet(exam == null ? '$termName reports' : '$exam reports', total, written, subject, lt, lw);

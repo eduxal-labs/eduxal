@@ -11,10 +11,11 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'exam_marks.dart';
 import 'office.dart';
+import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
 
-const _examStates = ['Draft', 'Scheduled', 'Running', 'Marking', 'Published'];
 
 /// Reports of one class for one exam (or the term report when exam is null).
 class ReportSet {
@@ -108,6 +109,7 @@ class ExamsArea extends StatelessWidget {
       },
       builder: (context, v) {
         final (term, exams, sets) = v;
+        final termId = currentTerm(s.db)?.id;
         final ready = sets.where((x) => x.ready).toList();
         final canPublish = s.access.anywhere('reports', 'publish_all');
         final byExam = <String, List<ReportSet>>{};
@@ -126,6 +128,7 @@ class ExamsArea extends StatelessWidget {
             Group(
               title: 'Exams',
               empty: 'No exams this term yet.',
+              trailing: s.access.anywhere('exams', 'create') ? PlusButton(tooltip: 'New exam', onPressed: () => newExam(context, term: termId, termName: term)) : null,
               children: [
                 for (final e in exams)
                   Item(
@@ -133,15 +136,15 @@ class ExamsArea extends StatelessWidget {
                     tint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.ink,
                     title: (e['name'] as String?) ?? 'Exam',
                     meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}',
-                    right: _examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
+                    right: examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
                     rightTint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.muted,
-                    onTap: () => openPapers(context, hexOf(e['id'])),
+                    onTap: () => go(context, ExamPage(exam: hexOf(e['id']))),
                   ),
               ],
             ),
             for (final ex in byExam.entries)
               TableGroup(
-                title: '${ex.key} reports by class',
+                title: ex.key == 'Term report' ? 'Term reports by class' : '${ex.key} reports by class',
                 cols: const [Col('Class', 2), Col('Results in', 2), Col('Comments', 2), Col('State', 3)],
                 rows: [
                   for (final x in ex.value)
@@ -158,7 +161,6 @@ class ExamsArea extends StatelessWidget {
                 ],
               ),
             if (byExam.isEmpty) const Group(title: 'Reports by class', empty: 'No reports have been made this term yet.', children: []),
-            if (!isWide(context)) ...[const SizedBox(height: 22), note],
           ],
         );
       },
@@ -215,7 +217,7 @@ void openPapers(BuildContext context, String exam) {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Line('Dates', dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)),
-        Line('State', _examStates[((e['status'] as int?) ?? 0).clamp(0, 4)]),
+        Line('State', examStates[((e['status'] as int?) ?? 0).clamp(0, 4)]),
         SubTitle(plural(papers.length, 'paper')),
         if (papers.isEmpty) Text('No papers scheduled yet.', style: Ex.text(size: 14, color: kMuted)),
         if (papers.isNotEmpty)

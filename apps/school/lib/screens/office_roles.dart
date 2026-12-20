@@ -13,12 +13,14 @@ import '../data/access.dart';
 import '../data/catalogue.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../env.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_grant.dart';
 import 'office_a_role.dart';
+import 'office_a_where.dart';
 
 const roleTables = {'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'users', 'departments', 'changes'};
 
@@ -30,12 +32,23 @@ Set<int> roleConditions(Db db, String id) => {
   for (final r in db.select('SELECT DISTINCT relation FROM permissions WHERE role = ? AND relation IS NOT NULL', [bytesOf(id)])) r['relation'] as int,
 };
 
+/// The relationships of the open "only where" conditions on a role's lines (permissions.path).
+Set<String> roleRelationships(Db db, String id) => {
+  for (final r in db.select('SELECT DISTINCT path FROM permissions WHERE role = ? AND path IS NOT NULL', [bytesOf(id)])) Paths.relationship(r['path'] as String),
+};
+
 /// How a role is held, in words: for a role held by everyone, its condition.
 String roleKind(Db db, String id, String? parent) {
   if (heldByEveryone(db, id)) {
     final c = roleConditions(db, id);
-    final label = c.length == 1 ? Catalogue.current?.conditions[c.first]?.label : null;
-    return label != null ? cap(label) : c.isEmpty ? 'Everyone, no conditions' : 'Everyone, with conditions';
+    final p = roleRelationships(db, id);
+    final cat = Catalogue.current;
+    final label = c.length == 1 && p.isEmpty
+        ? cat?.conditions[c.first]?.label
+        : c.isEmpty && p.length == 1 && cat != null
+        ? cat.pathWords('@${p.first}')
+        : null;
+    return label != null ? cap(label) : c.isEmpty && p.isEmpty ? 'Everyone, no conditions' : 'Everyone, with conditions';
   }
   return parent == null ? 'Given by hand' : 'Copy of $parent';
 }
@@ -191,6 +204,23 @@ void devRoles(BuildContext c, SchoolCtx s, String key) {
     case 'role3':
       final r = s.db.first("SELECT id FROM roles WHERE name = 'Subject teacher'");
       if (r != null) devGo(c, s, RolePage(id: hexOf(r['id'])));
+    case 'where' || 'where2':
+      // The open "only where" builder: Guardian gets incidents "only where I am guardian of a
+      // student" (demo data only), then (where) the picker opens on it.
+      final r = s.db.first("SELECT id FROM roles WHERE name = 'Guardian'");
+      final res = Catalogue.current!.table('incidents')!;
+      if (r == null) return;
+      const path = 'student>students@guardians.user.student';
+      if (demoMode) {
+        for (final a in ['list', 'view']) {
+          final act = res.action(a);
+          if (act == null) continue;
+          s.db.execute('INSERT OR REPLACE INTO permissions (role, resource, action, created, path) VALUES (?, ?, ?, ?, ?)', [r['id'], res.id, act.id, DateTime.now().millisecondsSinceEpoch, path]);
+        }
+        s.db.touch({'permissions'});
+      }
+      devGo(c, s, RolePage(id: hexOf(r['id'])));
+      if (key == 'where') Future.delayed(const Duration(milliseconds: 900), () => c.mounted ? pickLimits(c, res: res, title: 'Where list, view applies', path: path) : null);
     case 'grant':
       devGo(c, s, const GrantPage());
     case 'grant2':

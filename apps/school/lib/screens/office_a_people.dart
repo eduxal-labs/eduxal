@@ -287,7 +287,8 @@ class _InvitePageState extends State<InvitePage> {
       );
     }
     final roleName = _role == null ? null : roles.firstWhere((r) => r.$1 == _role).$2;
-    final later = knownHex == null && _role != null;
+    // a new person gets an id from the school: track the placeholder so it is swapped for the real row
+    final later = knownHex == null;
     if (_role != null && knownHex != null) {
       giveRole(s, role: _role!, scope: _scope, object: _object!, kind: 0, holder: knownHex, expires: expires, what: 'Give $roleName to $shown');
     }

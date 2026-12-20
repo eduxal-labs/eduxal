@@ -15,6 +15,7 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office.dart';
+import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
 
 abstract final class Outcome {
@@ -105,7 +106,12 @@ class HealthArea extends StatelessWidget {
                   ),
               ],
             ),
-            Group(title: 'All conditions', children: [for (final c in conditions.where((c) => c['severity'] != 2)) _condition(context, c)]),
+            Group(
+              title: 'All conditions',
+              empty: critical.isEmpty ? 'No conditions recorded.' : 'None besides the critical ones.',
+              trailing: s.access.anywhere('conditions', 'add') ? PlusButton(tooltip: 'Add a condition', onPressed: () => openCondition(context)) : null,
+              children: [for (final c in conditions.where((c) => c['severity'] != 2)) _condition(context, c)],
+            ),
           ],
         );
       },
@@ -127,6 +133,139 @@ class HealthArea extends StatelessWidget {
       tag: isWide(context) ? null : _severity[sev],
       tagTint: sev == 2 ? Tint.red : Tint.muted,
       right: isWide(context) ? '${_conditionKinds[((c['kind'] as int?) ?? 0).clamp(0, 3)]} · ${_severity[sev].toLowerCase()}' : null,
+      // The nurse reviews what guardians report and decides what is critical (teachers see only those).
+      onTap: s.access.anywhere('conditions', 'edit') ? () => openCondition(context, row: c) : null,
+    );
+  }
+}
+
+/// Add a health condition for a student, or review one (kind, severity, notes; remove). Marking it
+/// critical is what lets teachers see it.
+Future<void> openCondition(BuildContext context, {Map<String, Object?>? row}) async {
+  final s = School.of(context);
+  String? student = row == null ? null : hexOf(row['student']);
+  var sname = (row?['sname'] as String?) ?? '';
+  if (row == null) {
+    final h = await pickStudent(context, title: 'Whose condition?');
+    if (h == null || !context.mounted) return;
+    student = h.id;
+    sname = h.name;
+  }
+  if (!context.mounted) return;
+  return sheet<void>(
+    context,
+    title: row == null ? 'Add a condition for $sname' : '$sname · condition',
+    builder: (c) => _ConditionSheet(row: row, student: student!, sname: sname, school: s),
+  );
+}
+
+class _ConditionSheet extends StatefulWidget {
+  const _ConditionSheet({required this.row, required this.student, required this.sname, required this.school});
+  final Map<String, Object?>? row;
+  final String student;
+  final String sname;
+  final SchoolCtx school;
+  @override
+  State<_ConditionSheet> createState() => _ConditionSheetState();
+}
+
+class _ConditionSheetState extends State<_ConditionSheet> {
+  late final name = TextEditingController(text: (widget.row?['name'] as String?) ?? '');
+  late final notes = TextEditingController(text: (widget.row?['notes'] as String?) ?? '');
+  late int kind = ((widget.row?['kind'] as int?) ?? 0).clamp(0, 3);
+  late int severity = ((widget.row?['severity'] as int?) ?? 0).clamp(0, 2);
+
+  @override
+  void dispose() {
+    name.dispose();
+    notes.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final s = widget.school;
+    final n = name.text.trim();
+    if (n.isEmpty) {
+      toast('Write the condition first.');
+      return;
+    }
+    final nav = Navigator.of(context);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final first = widget.sname.split(' ').first;
+    final r = widget.row;
+    if (r == null) {
+      final id = newId();
+      s.sync.act(
+        'conditions',
+        'add',
+        ConditionsAdd(id: id, student: bytesOf(widget.student), kind: Int64(kind), name: n, severity: Int64(severity), notes: notes.text.trim()),
+        what: 'Added $first\'s $n',
+        local: (l) => l.put('conditions', {
+          'id': id,
+          'student': bytesOf(widget.student),
+          'kind': kind,
+          'name': n,
+          'severity': severity,
+          'notes': notes.text.trim(),
+          'staff': s.meBytes,
+          'created': now,
+          'updated': now,
+        }),
+      );
+      nav.pop();
+      done('Condition added for $first.', offline: !s.sync.online);
+      return;
+    }
+    s.sync.act(
+      'conditions',
+      'edit',
+      ConditionsEdit(id: r['id'] as List<int>, kind: Int64(kind), name: n, severity: Int64(severity), notes: notes.text.trim()),
+      what: 'Updated $first\'s $n',
+      local: (l) => upd(l, s.db, 'conditions', {'id': r['id'], 'kind': kind, 'name': n, 'severity': severity, 'notes': notes.text.trim(), 'updated': now}),
+    );
+    nav.pop();
+    done(severity == 2 ? 'Saved. Teachers of $first can now see it.' : 'Saved.', offline: !s.sync.online);
+  }
+
+  Future<void> _remove() async {
+    final s = widget.school;
+    final r = widget.row!;
+    final nav = Navigator.of(context);
+    final ok = await confirm(context, title: 'Remove this condition?', body: 'It is taken off ${widget.sname}\'s health record for everyone.', yes: 'Remove', danger: true);
+    if (!ok) return;
+    s.sync.act(
+      'conditions',
+      'remove',
+      ConditionsRemove(id: r['id'] as List<int>),
+      what: 'Removed ${widget.sname}\'s ${r['name']}',
+      local: (l) => l.remove('conditions', {'id': r['id']}),
+    );
+    nav.pop();
+    done('Condition removed.', offline: !s.sync.online);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canRemove = widget.row != null && widget.school.access.anywhere('conditions', 'remove');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Field(
+          label: 'Condition',
+          child: TextField(controller: name, decoration: box(hint: 'For example: peanut allergy, asthma')),
+        ),
+        Field(
+          label: 'What the school should know',
+          child: TextField(controller: notes, minLines: 2, maxLines: 4, decoration: box(hint: 'Medicine, what to do in an emergency')),
+        ),
+        const SubTitle('Kind', top: 0),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (var i = 0; i < _conditionKinds.length; i++) Toggle(_conditionKinds[i], on: kind == i, onTap: () => setState(() => kind = i))]),
+        const SubTitle('Severity'),
+        Choice(title: 'Mild', meta: 'Only the nurse and the head see it', selected: severity == 0, onTap: () => setState(() => severity = 0)),
+        Choice(title: 'Moderate', meta: 'Only the nurse and the head see it', selected: severity == 1, onTap: () => setState(() => severity = 1)),
+        Choice(title: 'Critical', meta: 'Teachers see it too, for emergencies', selected: severity == 2, onTap: () => setState(() => severity = 2)),
+        SheetButtons(primary: widget.row == null ? 'Add condition' : 'Save', onPrimary: _save, secondary: canRemove ? 'Remove' : null, onSecondary: canRemove ? _remove : null),
+      ],
     );
   }
 }

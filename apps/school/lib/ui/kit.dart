@@ -254,9 +254,12 @@ class Tiles extends StatelessWidget {
   Widget build(BuildContext context) {
     if (tiles.isEmpty) return const SizedBox.shrink();
     final wide = isWide(context);
-    final per = wide ? tiles.length.clamp(1, 4) : 2;
     return LayoutBuilder(
       builder: (context, box) {
+        // One row on desktop when each tile still gets room for an amount (KSh 120,000) and its
+        // label; otherwise two per row, as on phones.
+        var per = wide ? tiles.length.clamp(1, 4) : 2;
+        if (per > 2 && (box.maxWidth - (per - 1) * 10) / per < 160) per = 2;
         final w = (box.maxWidth - (per - 1) * 10) / per;
         return Wrap(
           spacing: 10,
@@ -278,7 +281,11 @@ class Tiles extends StatelessWidget {
                         children: [
                           Text(t.label, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 4),
-                          Text(t.value, style: Ex.heading(size: 22, weight: FontWeight.w800, color: t.tint == Tint.muted ? Ex.ink : t.tint.fg)),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(t.value, maxLines: 1, style: Ex.heading(size: 22, weight: FontWeight.w800, color: t.tint == Tint.muted ? Ex.ink : t.tint.fg)),
+                          ),
                           if (t.note != null) ...[
                             const SizedBox(height: 2),
                             Text(t.note!, style: Ex.text(size: 12.5, color: kMuted), maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -467,7 +474,21 @@ Future<T?> openSheet<T>(BuildContext context, {required String title, required W
   final school = School.maybeOf(context);
   final inner = body;
   Widget body2(BuildContext c) => school == null ? inner(c) : School(ctx: school, child: Builder(builder: inner));
-  if (isWide(context)) return openPanel<T>(context, title: title, builder: body2);
+  // The desktop panel has no title bar of its own (only a close button at the top right), so the
+  // sheet's title is drawn here, clear of that button.
+  if (isWide(context)) {
+    return openPanel<T>(
+      context,
+      title: title,
+      builder: (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(20, 28, 72, 8), child: Text(title, style: Ex.heading(size: 19))),
+          Expanded(child: body2(c)),
+        ],
+      ),
+    );
+  }
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: true,

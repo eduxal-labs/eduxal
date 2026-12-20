@@ -20,6 +20,7 @@ import 'classes_scan.dart';
 import 'classes_stream.dart';
 import 'classes_ui.dart';
 import 'classes_work.dart';
+import 'exam_marks.dart';
 
 class ClassesScreen extends StatelessWidget {
   const ClassesScreen({super.key});
@@ -71,6 +72,20 @@ class ClassesScreen extends StatelessWidget {
                 ),
             ],
           );
+          final exams = Group(
+            title: 'Exam marks',
+            children: [
+              for (final p in papersToMark(s))
+                Item(
+                  icon: Icons.fact_check_outlined,
+                  tint: p.entered >= p.students ? Tint.teal : Tint.amber,
+                  title: p.title,
+                  meta: '${p.streamName} · ${p.entered} of ${p.students} marks in',
+                  action: p.entered >= p.students ? 'Open' : 'Enter',
+                  onTap: () => go(context, PaperMarksPage(paper: p.paper, stream: p.stream)),
+                ),
+            ],
+          );
           final comments = Group(
             title: 'Report comments',
             children: [
@@ -86,12 +101,12 @@ class ClassesScreen extends StatelessWidget {
             ],
           );
           return SectionPage(
-            rail: wide ? [Narrow(marking), Narrow(comments)] : const [],
+            rail: wide ? [Narrow(marking), Narrow(exams), Narrow(comments)] : const [],
             children: [
               const Heading('Classes', subtitle: 'What you teach, and any cover you hold'),
               if (v.streams.isNotEmpty) ...[const SizedBox(height: 16), Tiles(v.tiles(context))],
               streams,
-              if (!wide) ...[marking, comments],
+              if (!wide) ...[marking, exams, comments],
             ],
           );
         },

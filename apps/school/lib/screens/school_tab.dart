@@ -12,6 +12,7 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
+import 'office_b_notices.dart' show saveNoticeFile;
 import 'school_directory.dart';
 import 'school_timetable.dart';
 
@@ -35,9 +36,13 @@ class SchoolTab extends StatelessWidget {
         db.count('SELECT count(*) FROM staff WHERE status != 2'),
       ),
       builder: (context, v) {
-        final (tts, nStudents, nClasses, nStaff) = v;
+        final (all, nStudents, nClasses, nStaff) = v;
+        // Published timetables reach every member, but their lessons only reach those who may see
+        // classes: a timetable with no lessons here would open empty, so it is left out.
+        final tts = [for (final t in all) if (((t['classes'] as int?) ?? 0) > 0) t];
+        final timetables = all.isEmpty || tts.isNotEmpty;
         final side = <Widget>[
-          Group(
+          if (timetables) Group(
             title: 'Timetables',
             top: wide ? 0 : 22,
             empty: 'No timetable has been published yet.',
@@ -56,6 +61,7 @@ class SchoolTab extends StatelessWidget {
           if (students || staff)
             Group(
               title: 'People',
+              top: wide && !timetables ? 0 : 22,
               children: [
                 if (students)
                   Item(
@@ -128,7 +134,15 @@ void openNotice(BuildContext context, String notice) {
       children: [
         Line('From', from),
         Line('Message', (n['body'] as String?) ?? ''),
-        if (files.isNotEmpty) Line('Attached', files.join(', ')),
+        for (final (i, f) in files.indexed)
+          Item(
+            icon: Icons.attach_file,
+            tint: Tint.muted,
+            title: 'Attachment ${i + 1}',
+            meta: 'Save it on this device',
+            action: 'Save',
+            onAction: () => saveNoticeFile(s, n['id'], f, (n['title'] as String?) ?? 'Notice', i + 1),
+          ),
         if (n['expires'] != null) Line('Until', longDate(n['expires'] as int)),
         const SizedBox(height: 10),
         Note(

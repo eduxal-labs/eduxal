@@ -7,13 +7,16 @@ import 'catalogue.dart';
 import 'db.dart';
 
 class TableDef {
-  TableDef(this.name, this.resource, this.columns, this.pk);
+  TableDef(this.name, this.resource, this.columns, this.pk, [this.required = const {}]);
   final String name;
   final int resource;
 
   /// column number -> (name, SQL type)
   final Map<int, (String, String)> columns;
   final List<String> pk;
+
+  /// Columns that may not be null (a new local row gets a stand-in until the school's row arrives).
+  final Set<String> required;
 }
 
 class Schema {
@@ -39,6 +42,7 @@ class Schema {
         r['n'] as int,
         {for (final c in table['columns'] as List) (c as Map)['n'] as int: (c['name'] as String, sqlType(c['type'] as String))},
         [for (final k in table['pk'] as List) k as String],
+        {for (final c in table['columns'] as List) if ((c as Map)['nullable'] == false) c['name'] as String},
       );
     }
     return current = Schema(t, [for (final d in j['ddl'] as List) d as String]);

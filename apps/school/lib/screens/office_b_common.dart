@@ -368,7 +368,14 @@ class Field extends StatelessWidget {
 /// A white input box.
 InputDecoration box({String? hint, String? prefix}) => InputDecoration(
   hintText: hint,
-  prefixText: prefix,
+  // Always shown (prefixText only shows once the field has focus, and leaves a gap before the hint).
+  prefixIcon: prefix == null
+      ? null
+      : Padding(
+          padding: const EdgeInsets.only(left: 12, right: 6),
+          child: Text(prefix.trim(), style: Ex.text(size: 15, color: kMuted)),
+        ),
+  prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
   filled: true,
   fillColor: Ex.white,
   isDense: true,

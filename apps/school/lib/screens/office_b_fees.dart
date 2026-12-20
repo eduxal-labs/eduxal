@@ -274,7 +274,7 @@ class _RecordSheetState extends State<_RecordSheet> {
           child: TextField(
             controller: amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: box(prefix: '${s.currency} ', hint: '${s.currency} 0'),
+            decoration: box(prefix: s.currency, hint: '0'),
             onChanged: (_) => setState(() {}),
           ),
         ),
@@ -486,6 +486,20 @@ String appliesTo(Db db, Map<String, Object?> st) => switch (st['resource']) {
   _ => 'Whole school',
 };
 
+/// Active students a published structure applies to who have no invoice from it yet: those who
+/// joined after it was published (the engine's `targeted`, less those already invoiced).
+int uninvoiced(Db db, Map<String, Object?> st) {
+  const open = 'NOT EXISTS (SELECT 1 FROM invoices i WHERE i.student = t.id AND i.structure = ?)';
+  return switch (st['resource']) {
+    0 || null => db.count('SELECT count(*) FROM students t WHERE t.status = 0 AND $open', [st['id']]),
+    _ => db.count(
+      '''SELECT count(DISTINCT t.id) FROM placements p JOIN streams s ON s.id = p.stream JOIN students t ON t.id = p.student
+         WHERE p."left" IS NULL AND t.status = 0 AND ${st['resource'] == 1 ? 's.grade' : 's.id'} = ? AND $open''',
+      [st['object'], st['id']],
+    ),
+  };
+}
+
 int perStudent(Db db, Object? structure) => (db.value('SELECT sum(amount) FROM fees WHERE structure = ? AND optional = 0', [structure]) as int?) ?? 0;
 
 class StructurePage extends StatelessWidget {
@@ -496,7 +510,7 @@ class StructurePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<Map<String, Object?>?>(
-      tables: const {'structures', 'fees', 'invoices', 'terms'},
+      tables: const {'structures', 'fees', 'invoices', 'terms', 'students', 'placements'},
       query: (db, s) {
         final st = db.first('SELECT st.*, t.name AS tname, t.starts AS tstarts FROM structures st LEFT JOIN terms t ON t.id = st.term WHERE st.id = ?', [bytesOf(id)]);
         if (st == null) return null;
@@ -508,6 +522,7 @@ class StructurePage extends StatelessWidget {
           'next': db.first('SELECT id, name, starts FROM terms WHERE starts > ? ORDER BY starts LIMIT 1', [st['tstarts'] ?? 0]),
           'applies': appliesTo(db, st),
           'per': perStudent(db, bytesOf(id)),
+          'missing': st['status'] == 1 ? uninvoiced(db, st) : 0,
         };
       },
       builder: (context, st) {
@@ -551,6 +566,18 @@ class StructurePage extends StatelessWidget {
                 ],
               ),
             ),
+            if ((st['missing'] as int) > 0 && s.access.anywhere('structures', 'refresh'))
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Note('${plural(st['missing'] as int, 'student')} joined after this was published and ${(st['missing'] as int) == 1 ? 'has' : 'have'} no invoice from it yet.', tint: Tint.amber),
+                    const SizedBox(height: 10),
+                    OutlinedButton(onPressed: () => _refresh(context, st), child: Text('Invoice ${plural(st['missing'] as int, 'new student')}')),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Note(
@@ -603,6 +630,13 @@ class StructurePage extends StatelessWidget {
       local: (l) => upd(l, s.db, 'structures', {'id': st['id'], 'status': 1, 'updated': DateTime.now().millisecondsSinceEpoch}),
     );
     done('Published. Invoices are being made.', offline: !s.sync.online);
+  }
+
+  void _refresh(BuildContext context, Map<String, Object?> st) {
+    final s = School.of(context);
+    // The server makes the invoices (numbers, items, credit), so nothing changes here until it has.
+    s.sync.act('structures', 'refresh', StructuresRefresh(id: st['id'] as List<int>), what: 'Invoiced new students for ${st['name']}');
+    done('Invoices are being made. Guardians see them shortly.', offline: !s.sync.online);
   }
 
   Future<void> _close(BuildContext context, Map<String, Object?> st) async {

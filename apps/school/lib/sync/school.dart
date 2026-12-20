@@ -56,8 +56,9 @@ class Local {
     final pk = _pk(table, row0);
     final before = _before(table, pk);
     undo.add({'t': table, 'pk': _enc(pk), 'before': _enc(before)});
-    // partial rows update an existing row: merge so NOT NULL columns keep their values
-    final row = before == null ? row0 : {...before, ...row0};
+    // partial rows update an existing row: merge so NOT NULL columns keep their values; a new row
+    // gets stand-ins for required columns the screen did not set (the school's row replaces it)
+    final row = before == null ? {..._standIns(table, row0), ...row0} : {...before, ...row0};
     final cols = row.keys.map((k) => '"$k"').join(', ');
     final qs = List.filled(row.length, '?').join(', ');
     final upd = row.keys.where((k) => !pk.containsKey(k)).map((k) => '"$k" = excluded."$k"').join(', ');
@@ -66,6 +67,16 @@ class Local {
       row.values.toList(),
     );
     touched.add(table);
+  }
+
+  Map<String, Object?> _standIns(String table, Map<String, Object?> row) {
+    final t = _schema.tables[table]!;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return {
+      for (final c in t.columns.values)
+        if (t.required.contains(c.$1) && row[c.$1] == null && c.$2 != 'BLOB')
+          c.$1: c.$2 == 'TEXT' ? '' : (c.$1 == 'created' || c.$1 == 'updated' ? now : 0),
+    };
   }
 
   void remove(String table, Map<String, Object?> pk) {
@@ -89,6 +100,15 @@ class SchoolSync extends ChangeNotifier {
     final schema = Schema.current!;
     schema.apply(db);
     return SchoolSync._(id, db, tokens, schema, store);
+  }
+
+  /// A stand-in that keeps nothing on disk: what screens still on their way out get after
+  /// signing out, so they cannot create the school's file again once it was wiped.
+  static SchoolSync memory(String id, TokenStore tokens, UserStore store) {
+    final db = Db.memory();
+    final schema = Schema.current!;
+    schema.apply(db);
+    return SchoolSync._(id, db, tokens, schema, store).._closed = true;
   }
 
   static Future<void> deleteFiles(String id, String dir) async {
@@ -274,7 +294,7 @@ class SchoolSync extends ChangeNotifier {
       'time': r.time.toInt(),
       'can': [
         for (final g in r.can)
-          Grant(g.resource.toInt(), g.action.toInt(), g.scope.toInt(), g.hasObject() ? hexOf(g.object) : null, g.hasGuard() ? g.guard.toInt() : null, g.hasRule() ? g.rule.toInt() : null).toJson(),
+          Grant(g.resource.toInt(), g.action.toInt(), g.scope.toInt(), g.hasObject() ? hexOf(g.object) : null, g.hasGuard() ? g.guard.toInt() : null, g.hasRule() ? g.rule.toInt() : null, path: g.hasPath() ? g.path : null).toJson(),
       ],
     });
     link = Link.live;
@@ -291,7 +311,7 @@ class SchoolSync extends ChangeNotifier {
         _rollback(c);
         db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [
           r.error,
-          r.message.isNotEmpty ? r.message : _plain(r.error),
+          plainReason(r.error, r.message),
           c['id'],
         ]);
       }
@@ -301,7 +321,6 @@ class SchoolSync extends ChangeNotifier {
     db.execute('DELETE FROM changes WHERE status = 2 AND created < ?', [DateTime.now().millisecondsSinceEpoch - 86400000]);
   }
 
-  String _plain(String code) => code.isEmpty ? 'The school refused this change.' : '${code[0].toUpperCase()}${code.substring(1).replaceAll('_', ' ')}.';
 
   void _rollback(Map<String, Object?> change) {
     final v = jsonDecode((change['values'] as String?) ?? '{}') as Map;
@@ -333,7 +352,13 @@ class SchoolSync extends ChangeNotifier {
     assert(res != null && act != null, 'unknown action $table.$action');
     final l = Local._(db, schema);
     db.tx(() {
-      local?.call(l);
+      try {
+        local?.call(l);
+      } catch (e) {
+        // the local preview could not be written (e.g. a row the device does not have yet): the
+        // action still goes to the school, and its rows arrive from there
+        debugPrint('local effect of $table.$action failed: $e');
+      }
       db.execute('INSERT INTO changes (id, "table", action, "values", status, created) VALUES (?, ?, ?, ?, 0, ?)', [
         newId(),
         res?.id ?? -1,
@@ -404,4 +429,48 @@ class SchoolSync extends ChangeNotifier {
     await _ch?.sink.close();
     db.close();
   }
+}
+
+/// Why the school refused a change, in words for people: the school's message when it gave one,
+/// otherwise words for the code (never the code itself).
+String plainReason(String code, String message) {
+  String sentence(String m) {
+    final t = m.trim();
+    if (t.isEmpty) return t;
+    final c = '${t[0].toUpperCase()}${t.substring(1)}';
+    return RegExp(r'[.!?]$').hasMatch(c) ? c : '$c.';
+  }
+
+  const known = {
+    'forbidden': 'You do not have permission to do this.',
+    'owners_only': 'Only an owner of the school can do this.',
+    'not_a_member': 'This person is not a member of the school.',
+    'bad_args': 'Something in this change was not filled in correctly.',
+    'unknown_action': 'This version of the app sent something the school does not know. Update the app.',
+    'version': 'This version of the app is too old for the school. Update the app.',
+    'unavailable': 'This is not available yet.',
+    'not_built_yet': 'This is not available yet.',
+    'register_taken': 'The register for that day was already taken. Reopen it to change it.',
+    'exam_wrong_status': 'The exam is not at the right stage for this.',
+    'not_a_draft': 'Only a draft can be changed.',
+    'invoice_closed': 'This invoice is already paid or cancelled.',
+    'stream_closed': 'This class is closed.',
+    'term_in_use': 'The term is in use and cannot be removed.',
+    'period_in_use': 'The period is in use on a timetable.',
+    'schedule_in_use': 'Classes still follow these bell times.',
+    'already_member': 'They are already a member of the school.',
+    'invite_expired': 'The invitation has expired.',
+    'not_invited': 'There is no invitation to answer.',
+    'name_required': 'Nobody has this number yet: enter their name.',
+    'phone_invalid': 'The phone number is not valid.',
+    'score_invalid': 'The score is more than the marks for this work.',
+    'not_a_teacher': 'Register them as a teacher first.',
+  };
+  final k = known[code];
+  if (k != null && (message.isEmpty || code == 'forbidden')) return k;
+  if (message.isNotEmpty) return sentence(message);
+  if (code.endsWith('_exists')) return 'Something with the same name or number is already there. It may have been added from another device.';
+  if (code.endsWith('_not_found')) return 'What this change refers to is no longer there.';
+  if (code.isEmpty) return 'The school refused this change.';
+  return sentence(code.replaceAll('_', ' '));
 }

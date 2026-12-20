@@ -20,6 +20,8 @@ class SchoolApi {
   Future<Json> setup(String setupToken, {required String name, String? email, required Json device}) async =>
       await c.request<Json>('POST', '/auth/setup', bearer: setupToken, body: {'name': name, 'email': ?email, 'terms': true, 'device': device});
   Future<void> logout() => c.request<Object?>('POST', '/auth/logout');
+  /// The open "only where" choices for one resource (public, the same for every school).
+  Future<Json> wheres(String table) async => await c.request<Json>('GET', '/schools/catalogue/wheres/$table', auth: false);
   Future<List<Json>> countries() async => listOf((await c.request<Json>('GET', '/public/countries', auth: false))['items']);
 
   // account
@@ -50,6 +52,9 @@ class SchoolApi {
   Future<void> putStudentPhoto(String school, String student, Uint8List bytes, String mime) =>
       c.request<Object?>('PUT', '/schools/$school/files/students/$student/photo', raw: bytes, rawType: mime);
   Future<void> deleteStudentPhoto(String school, String student) => c.request<Object?>('DELETE', '/schools/$school/files/students/$student/photo');
+  Future<void> putNoticeFile(String school, String notice, String file, Uint8List bytes, String mime) =>
+      c.request<Object?>('PUT', '/schools/$school/files/notices/$notice/$file', raw: bytes, rawType: mime);
+  Future<Uint8List> noticeFile(String school, String notice, String file) => c.bytes('/schools/$school/files/notices/$notice/$file');
   Future<void> putScan(String school, String scan, Uint8List bytes, String mime) => c.request<Object?>('PUT', '/schools/$school/files/scans/$scan', raw: bytes, rawType: mime);
 
   /// A transfer's package (the student's records as the new school receives them), from either school.

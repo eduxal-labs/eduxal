@@ -43,8 +43,97 @@ class Condition {
   final String label;
 }
 
+/// A relationship the open "only where" builder can use (catalogue.relationships), e.g.
+/// guardians.user.student "I am guardian of a student". `of` is the resource it is about.
+class Relationship {
+  const Relationship(this.key, this.name, this.of, this.ofName, this.label);
+  final String key;
+
+  /// "guardian", "head", "teacher", "author".
+  final String name;
+  final int of;
+
+  /// The table it is about, e.g. students.
+  final String ofName;
+  final String label;
+}
+
+/// An open "only where" condition (permissions.path): `route@relationship`. The route is the way
+/// from the line's resource to what the relationship is about, steps joined by "/": `col>table`
+/// follows this row's key, `<table.col` takes rows of another table that point here; it is empty
+/// when the resource is what the relationship is about.
+abstract final class Paths {
+  /// The relationship key: "guardians.user.student".
+  static String relationship(String path) {
+    final i = path.lastIndexOf('@');
+    return i < 0 ? path : path.substring(i + 1);
+  }
+
+  /// The route part: "student>students".
+  static String route(String path) {
+    final i = path.lastIndexOf('@');
+    return i < 0 ? '' : path.substring(0, i);
+  }
+
+  static List<String> steps(String path) => [for (final s in route(path).split('/')) if (s.isNotEmpty) s];
+
+  /// How many links the route follows (the school allows at most 4).
+  static int links(String path) => steps(path).length;
+}
+
+/// Singular words for a table, for "only where they are guardian of the student".
+const _nouns = {
+  'streams': 'class', 'allocations': 'class and subject', 'conditions': 'health condition', 'visits': 'sick-bay visit',
+  'structures': 'fee structure', 'requests': 'M-Pesa request', 'placements': 'class placement', 'users': 'person',
+  'attendance': 'attendance record', 'progress': 'progress record', 'coverage': 'coverage record', 'audit': 'change',
+  'fees': 'fee line', 'items': 'invoice line', 'targets': 'notice audience', 'reads': 'notice read', 'lines': 'report line',
+  'reports': 'report card', 'answers': 'scanned answer', 'curriculums': 'curriculum', 'staff': 'staff member',
+  'memberships': 'membership', 'categories': 'category', 'classes': 'class',
+};
+
+/// Plural words for a table in a route ("its class placements").
+const _plurals = {
+  'streams': 'classes', 'allocations': 'classes and subjects', 'conditions': 'health conditions', 'visits': 'sick-bay visits',
+  'structures': 'fee structures', 'requests': 'M-Pesa requests', 'placements': 'class placements', 'users': 'people',
+  'items': 'invoice lines', 'fees': 'fee lines', 'reads': 'notice reads', 'targets': 'notice audiences', 'lines': 'report lines',
+  'reports': 'report cards', 'answers': 'scanned answers', 'staff': 'staff',
+};
+
+/// "student" for students, "class" for streams.
+String nounOf(String table) {
+  final n = _nouns[table];
+  if (n != null) return n;
+  if (table.endsWith('ies')) return '${table.substring(0, table.length - 3)}y';
+  if (table.endsWith('sses') || table.endsWith('ches') || table.endsWith('shes')) return table.substring(0, table.length - 2);
+  if (table.endsWith('s')) return table.substring(0, table.length - 1);
+  return table;
+}
+
+String pluralOf(String table) => _plurals[table] ?? table;
+
+/// "a" or "an" before `word`.
+String articleFor(String word) => RegExp(r'^[aeiouAEIOU]').hasMatch(word) || word.startsWith('M-') ? 'an' : 'a';
+
+/// A route in words: "its student, then its class placements, then its class".
+String routeWords(String path) {
+  final parts = <String>[];
+  for (final s in Paths.steps(path)) {
+    if (s.startsWith('<')) {
+      final t = s.substring(1).split('.').first;
+      parts.add('its ${pluralOf(t)}');
+    } else {
+      final i = s.indexOf('>');
+      final col = i < 0 ? s : s.substring(0, i);
+      final t = i < 0 ? '' : s.substring(i + 1);
+      // "stream>streams" reads "its class"; "staff>users" keeps the column: "its staff".
+      parts.add('its ${t.isNotEmpty && t.startsWith(col) ? nounOf(t) : col}');
+    }
+  }
+  return parts.join(', then ');
+}
+
 class Catalogue {
-  Catalogue(this.version, this.resources, this.relations, {this.conditions = const {}, this.guards = const [0, 4, 9]})
+  Catalogue(this.version, this.resources, this.relations, {this.conditions = const {}, this.guards = const [0, 4, 9], this.relationships = const {}})
     : _byTable = {for (final r in resources) r.table: r},
       _byId = {for (final r in resources) r.id: r};
   final int version;
@@ -60,6 +149,9 @@ class Catalogue {
 
   /// Row guards a line may carry (0 own row, 4 rows they authored, 9 colleagues).
   final List<int> guards;
+
+  /// Relationships the open "only where" builder can use, by key (catalogue.relationships).
+  final Map<String, Relationship> relationships;
   final Map<String, ResourceDef> _byTable;
   final Map<int, ResourceDef> _byId;
 
@@ -69,10 +161,23 @@ class Catalogue {
     return d == null ? 'only some rows' : 'only ${d[0].toLowerCase()}${d.substring(1)}';
   }
 
+  /// An open condition in words, about the holder: "only where they are guardian of the
+  /// student", with the way there when it is not the plain one ("… of the class (through its
+  /// student, then its class placements, then its class)").
+  String pathWords(String path) {
+    final rel = relationships[Paths.relationship(path)];
+    if (rel == null) return 'only where they are linked to it';
+    final noun = nounOf(rel.ofName);
+    final steps = Paths.steps(path);
+    final plain = steps.isEmpty || (steps.length == 1 && steps.first.endsWith('>${rel.ofName}'));
+    return 'only where they are ${rel.name} of the $noun${plain ? '' : ' (through ${routeWords(path)})'}';
+  }
+
   /// Words for a line's limits, or null when it applies wherever the role is held:
   /// "only in classes and subjects they teach · only things they created or recorded".
-  String? limitWords(int? relation, int? guard) {
+  String? limitWords(int? relation, int? guard, {String? path}) {
     final parts = [
+      if (path != null && path.isNotEmpty) pathWords(path),
       if (relation != null) conditions[relation]?.label ?? 'only where ${relations[relation]?.toLowerCase() ?? 'some places'}',
       if (guard != null) guardWords(guard),
     ];
@@ -102,5 +207,15 @@ class Catalogue {
         (c as Map)['relation'] as int: Condition(c['relation'] as int, (c['anchor'] as num?)?.toInt() ?? 0, (c['label'] as String?) ?? ''),
     },
     guards: [for (final g in (j['guards'] as List? ?? const [0, 4, 9])) (g as num).toInt()],
+    relationships: {
+      for (final r in (j['relationships'] as List? ?? const []))
+        (r as Map)['key'] as String: Relationship(
+          r['key'] as String,
+          (r['name'] as String?) ?? '',
+          (r['of'] as num?)?.toInt() ?? -1,
+          (r['of_name'] as String?) ?? '',
+          (r['label'] as String?) ?? '',
+        ),
+    },
   );
 }

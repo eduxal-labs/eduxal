@@ -403,8 +403,9 @@ class _TermsLine extends StatelessWidget {
   }
 }
 
-/// Six boxes, one digit each. Typing moves on, backspace moves back, pasting or the
-/// one-time-code autofill fills all six, and `onComplete` runs when the sixth digit is in.
+/// Six boxes, one digit each. One text field behind them takes the typing, so fast typing,
+/// pasting and the one-time-code autofill all land in order; backspace removes the last digit, and
+/// `onComplete` runs when the sixth digit is in.
 class CodeBoxes extends StatefulWidget {
   const CodeBoxes({super.key, required this.onComplete, this.enabled = true});
   final ValueChanged<String> onComplete;
@@ -414,91 +415,94 @@ class CodeBoxes extends StatefulWidget {
 }
 
 class CodeBoxesState extends State<CodeBoxes> {
-  final _c = List.generate(6, (_) => TextEditingController());
-  final _f = List.generate(6, (_) => FocusNode());
+  final _c = TextEditingController();
+  final _f = FocusNode();
 
-  String get value => _c.map((c) => c.text).join();
+  String get value => _c.text;
 
   void clear() {
-    for (final c in _c) {
-      c.clear();
-    }
-    _f.first.requestFocus();
+    _c.clear();
+    _f.requestFocus();
     setState(() {});
   }
 
   @override
   void initState() {
     super.initState();
-    for (var i = 0; i < 6; i++) {
-      final i0 = i;
-      _f[i].onKeyEvent = (node, e) {
-        if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.backspace && _c[i0].text.isEmpty && i0 > 0) {
-          _c[i0 - 1].clear();
-          _f[i0 - 1].requestFocus();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      };
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _f.first.requestFocus());
+    _f.addListener(() => setState(() {}));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _f.requestFocus());
   }
 
   @override
   void dispose() {
-    for (final c in _c) {
-      c.dispose();
-    }
-    for (final f in _f) {
-      f.dispose();
-    }
+    _c.dispose();
+    _f.dispose();
     super.dispose();
   }
 
-  void _changed(int i, String v) {
+  void _changed(String v) {
     final digits = v.replaceAll(RegExp(r'\D'), '');
-    if (digits.length > 1) {
-      // paste or autofill: spread from this box on
-      for (var k = 0; k < digits.length && i + k < 6; k++) {
-        _c[i + k].text = digits[k];
-      }
-      final next = (i + digits.length).clamp(0, 5);
-      _f[next].requestFocus();
-    } else {
-      _c[i].text = digits;
-      _c[i].selection = TextSelection.collapsed(offset: digits.length);
-      if (digits.isNotEmpty && i < 5) _f[i + 1].requestFocus();
+    final code = digits.length > 6 ? digits.substring(0, 6) : digits;
+    if (code != v) {
+      _c.value = TextEditingValue(text: code, selection: TextSelection.collapsed(offset: code.length));
     }
     setState(() {});
-    if (value.length == 6) widget.onComplete(value);
+    if (code.length == 6) widget.onComplete(code);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AutofillGroup(
-      child: Row(
-        children: [
-          for (var i = 0; i < 6; i++) ...[
-            if (i > 0) SizedBox(width: i == 3 ? 14 : 8),
-            Expanded(
-              child: Semantics(
-                label: 'Digit ${i + 1}',
-                child: TextField(
-                  controller: _c[i],
-                  focusNode: _f[i],
-                  enabled: widget.enabled,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  autofillHints: i == 0 ? const [AutofillHints.oneTimeCode] : null,
-                  style: Ex.heading(size: 26, weight: FontWeight.w700),
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(vertical: 16)),
-                  onChanged: (v) => _changed(i, v),
+    final text = _c.text;
+    final focused = _f.hasFocus && widget.enabled;
+    Widget box(int i) {
+      final on = focused && (i == text.length || (i == 5 && text.length == 6));
+      return Expanded(
+        child: Container(
+          height: 60,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: widget.enabled ? Ex.white : const Color(0xFFF2F1EC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: on ? Ex.teal : const Color(0xFFD5D2C8), width: on ? 2 : 1),
+          ),
+          child: Text(i < text.length ? text[i] : '', style: Ex.heading(size: 26, weight: FontWeight.w700)),
+        ),
+      );
+    }
+
+    return Semantics(
+      label: 'Six-digit code',
+      child: GestureDetector(
+        onTap: widget.enabled ? () => _f.requestFocus() : null,
+        child: Stack(
+          children: [
+            Row(
+              children: [
+                for (var i = 0; i < 6; i++) ...[if (i > 0) SizedBox(width: i == 3 ? 14 : 8), box(i)],
+              ],
+            ),
+            // the field that takes the typing: covers the boxes, draws nothing itself
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0,
+                child: AutofillGroup(
+                  child: TextField(
+                    controller: _c,
+                    focusNode: _f,
+                    enabled: widget.enabled,
+                    showCursor: false,
+                    enableInteractiveSelection: false,
+                    keyboardType: TextInputType.number,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                    decoration: const InputDecoration(border: InputBorder.none, counterText: ''),
+                    onChanged: _changed,
+                  ),
                 ),
               ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }

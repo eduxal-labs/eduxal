@@ -3,11 +3,15 @@
 
 import 'dart:typed_data';
 
+import 'dart:convert';
+
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:file_picker/file_picker.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../api.dart';
 import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
@@ -100,6 +104,11 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
   bool dirty = false;
   bool loaded = false;
 
+  /// Files chosen here, uploaded once the draft is with the school; and the ones it already has.
+  final files = <({String id, String name, Uint8List bytes, String mime})>[];
+  List<String> kept = [];
+  bool busy = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -117,6 +126,7 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
         expires = n['expires'] as int?;
         final t = targetsOf(s.db, n['id']);
         if (t.isNotEmpty) targets = t;
+        kept = noticeFiles(n['files']);
       }
     }
   }
@@ -195,9 +205,12 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
     return id;
   }
 
-  void _draft() {
+  Future<void> _draft() async {
     final s = School.of(context);
-    _saveDraft(s);
+    if (files.isNotEmpty && !s.sync.online) return toast('Attaching files needs a connection. Remove the files or try again when online.', bad: true);
+    final id = _saveDraft(s);
+    if (files.isNotEmpty && !await _upload(s, id)) return;
+    if (!mounted) return;
     setState(() => dirty = false);
     done('Saved as a draft. Nobody is told until you publish.', offline: !s.sync.online);
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
@@ -214,7 +227,10 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
       yes: 'Publish',
     );
     if (!ok || !mounted) return;
+    if (files.isNotEmpty && !s.sync.online) return toast('Attaching files needs a connection. Remove the files or try again when online.', bad: true);
     final id = _saveDraft(s);
+    if (files.isNotEmpty && !await _upload(s, id)) return;
+    if (!mounted) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     s.sync.act(
       'notices',
@@ -235,6 +251,51 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
     setState(() => dirty = false);
     done('Notice published to ${plural(count, 'person', 'people')}.', offline: !s.sync.online);
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
+  }
+
+  /// Waits for the school to have the draft, then sends the chosen files. False when it failed
+  /// (the draft is kept; the files stay chosen so the user can try again).
+  Future<bool> _upload(SchoolCtx s, Uint8List id) async {
+    setState(() => busy = true);
+    try {
+      final end = DateTime.now().add(const Duration(seconds: 20));
+      while (s.sync.waiting > 0 && DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      if (s.sync.waiting > 0 || s.db.count('SELECT count(*) FROM notices WHERE id = ?', [id]) == 0) {
+        toast('The school has not taken the draft yet, so the files were not sent. Open the draft and try again.', bad: true);
+        return false;
+      }
+      for (final f in [...files]) {
+        await api.putNoticeFile(s.id, hexOf(id), f.id, f.bytes, f.mime);
+        files.remove(f);
+      }
+      return true;
+    } catch (e) {
+      toast('A file could not be sent: ${errorText(e)}', bad: true);
+      return false;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _attach() async {
+    final r = await FilePicker.platform.pickFiles(dialogTitle: 'Attach to the notice', allowMultiple: true, type: FileType.custom, allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic'], withData: true);
+    if (r == null || !mounted) return;
+    var skipped = 0;
+    setState(() {
+      for (final f in r.files) {
+        final b = f.bytes;
+        final mime = fileMime(f.name);
+        if (b == null || mime == null || b.length > 15 * 1024 * 1024) {
+          skipped++;
+          continue;
+        }
+        files.add((id: hexOf(newId()), name: f.name, bytes: b, mime: mime));
+      }
+      dirty = true;
+    });
+    if (skipped > 0) toast('${plural(skipped, 'file')} not attached: only PDF or photos up to 15 MB.', bad: true);
   }
 
   Future<void> _delete() async {
@@ -312,11 +373,11 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
       child: DrillPage(
         title: widget.draft == null ? 'Write a notice' : 'Edit draft',
         subtitle: 'Plain text. People are told as soon as you publish.',
-        action: 'Publish notice',
-        onAction: ok ? _publish : null,
+        action: busy ? 'Sending files…' : 'Publish notice',
+        onAction: ok && !busy ? _publish : null,
         actions: [
           if (widget.draft != null) IconButton(tooltip: 'Delete draft', onPressed: _delete, icon: Icon(actionIcon('delete'))),
-          TextButton(onPressed: ok && (dirty || widget.draft == null) ? _draft : null, child: const Text('Save draft')),
+          TextButton(onPressed: ok && !busy && (dirty || widget.draft == null) ? _draft : null, child: const Text('Save draft')),
         ],
         rail: [
           Padding(
@@ -386,6 +447,29 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
                   child: PickField(value: expires == null ? null : longDate(expires), placeholder: 'Never', icon: Icons.event, onTap: _pickExpiry),
                 ),
                 if (expires != null) IconButton(tooltip: 'No end date', onPressed: () => setState(() => expires = null), icon: const Icon(Icons.close)),
+              ],
+            ),
+          ),
+          Field(
+            label: 'Files',
+            hint: 'PDF or photos, up to 15 MB each. Sent when you save or publish.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, _) in kept.indexed) Item(icon: Icons.attach_file, tint: Tint.muted, title: 'Attachment ${i + 1}', meta: 'Already with the school'),
+                for (final f in files)
+                  Item(
+                    icon: Icons.attach_file,
+                    tint: Tint.teal,
+                    title: f.name,
+                    meta: '${(f.bytes.length / 1024).ceil()} KB',
+                    action: 'Remove',
+                    onAction: () => setState(() => files.remove(f)),
+                  ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(onPressed: busy ? null : _attach, icon: const Icon(Icons.attach_file, size: 18), label: const Text('Attach a file')),
+                ),
               ],
             ),
           ),
@@ -653,4 +737,49 @@ void pin(BuildContext context, Map<String, Object?> n, bool on) {
     local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'pinned': on ? 1 : 0}),
   );
   done(on ? 'Pinned. It stays first until people read it.' : 'Unpinned.', offline: !s.sync.online);
+}
+
+/// The file ids of a notice (notices.files is a JSON list).
+List<String> noticeFiles(Object? json) {
+  if (json is! String || json.isEmpty) return const [];
+  try {
+    return [for (final x in jsonDecode(json) as List) '$x'.split('/').last];
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// The upload type the school accepts for a file name, or null.
+String? fileMime(String name) => switch (name.split('.').last.toLowerCase()) {
+  'pdf' => 'application/pdf',
+  'jpg' || 'jpeg' => 'image/jpeg',
+  'png' => 'image/png',
+  'webp' => 'image/webp',
+  'heic' => 'image/heic',
+  _ => null,
+};
+
+/// A file extension from the first bytes (what the school sent back).
+String fileExtension(Uint8List b) {
+  bool at(int i, List<int> m) => b.length >= i + m.length && [for (var k = 0; k < m.length; k++) b[i + k] == m[k]].every((x) => x);
+  if (at(0, [0x25, 0x50, 0x44, 0x46])) return 'pdf';
+  if (at(0, [0x89, 0x50, 0x4E, 0x47])) return 'png';
+  if (at(0, [0xFF, 0xD8, 0xFF])) return 'jpg';
+  if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return 'webp';
+  if (at(4, [0x66, 0x74, 0x79, 0x70])) return 'heic';
+  return 'bin';
+}
+
+/// Fetches one of a notice's files and lets the user save it on the device.
+Future<void> saveNoticeFile(SchoolCtx s, Object? notice, String file, String title, int n) async {
+  if (!s.sync.online) return toast('Opening a file needs a connection.', bad: true);
+  try {
+    final b = await api.noticeFile(s.id, hexOf(notice), file);
+    final safe = title.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim();
+    final name = '${safe.isEmpty ? 'Notice' : safe} $n.${fileExtension(b)}';
+    final path = await FilePicker.platform.saveFile(dialogTitle: 'Save $name', fileName: name, bytes: b);
+    if (path != null) done('Saved $name.');
+  } catch (e) {
+    toast('The file could not be fetched: ${errorText(e)}', bad: true);
+  }
 }

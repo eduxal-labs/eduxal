@@ -16,6 +16,7 @@ import '../session.dart';
 import '../sync/school.dart';
 import '../screens/office_a_common.dart' show actionKey, cap, resourceLabel, tableIcon;
 import 'kit.dart';
+import 'summary.dart' show streamName;
 import 'scope.dart';
 
 Future<void> openAccount(BuildContext context, {SchoolCtx? school}) {
@@ -340,11 +341,11 @@ class _CanDo extends StatelessWidget {
   static String _you(String t) => t.replaceAll(RegExp(r'\bthey are\b'), 'you are').replaceAll(RegExp(r'\bthey\b'), 'you').replaceAll(RegExp(r'\btheir\b'), 'your');
 
   String _place(SchoolCtx s, Grant g, Catalogue cat) {
-    final limits = cat.limitWords(g.rule, g.guard);
+    final limits = cat.limitWords(g.rule, g.guard, path: g.path);
     final o = g.object == null ? null : bytesOf(g.object!);
     final where = switch (g.scope) {
       Scope.school => 'whole school',
-      Scope.stream => (s.db.value('SELECT name FROM streams WHERE id = ?', [o]) as String?) ?? 'a class',
+      Scope.stream => g.object == null ? 'a class' : streamName(s.db, g.object!),
       Scope.grade => (s.db.value('SELECT name FROM grades WHERE id = ?', [o]) as String?) ?? 'a grade',
       Scope.student => (s.db.value('SELECT name FROM students WHERE id = ?', [o]) as String?) ?? 'a student',
       Scope.department => (s.db.value('SELECT name FROM departments WHERE id = ?', [o]) as String?) ?? 'a department',

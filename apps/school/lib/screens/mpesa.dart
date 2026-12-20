@@ -59,6 +59,8 @@ String requestResult(String? result) {
   }
   final text = r.replaceFirst(RegExp(r'^\d+\s*'), '');
   if (text.isEmpty) return 'M-Pesa could not complete the payment.';
+  if (RegExp(r'invalid\s*phone', caseSensitive: false).hasMatch(text)) return 'M-Pesa did not accept this phone number. Check it is a Safaricom number.';
+  if (RegExp(r'invalid\s*amount', caseSensitive: false).hasMatch(text)) return 'M-Pesa did not accept this amount.';
   return '${text[0].toUpperCase()}${text.substring(1)}${text.endsWith('.') ? '' : '.'}';
 }
 
@@ -243,7 +245,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
     setState(() => _loading = true);
     try {
       final items = await api.channels(s.id);
-      if (mounted) setState(() => (_items = items, _error = null));
+      if (mounted) setState(() => (_items = channelItems(items), _error = null));
     } catch (e) {
       if (mounted) setState(() => (_items = _synced(), _error = e));
     } finally {
@@ -267,7 +269,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
     // the demo opens the form (to see it) and stops at Save
     if (!demoMode && _offline()) return;
     final items = await openSheet<List<Json>>(context, title: ch == null ? 'Add a paybill or till' : 'Edit ${_kinds[ch['kind']] ?? 'channel'} ${ch['number']}', builder: (c) => _ChannelForm(school: s, channel: ch));
-    if (items != null && mounted) setState(() => _items = items);
+    if (items != null && mounted) setState(() => _items = channelItems(items));
   }
 
   Future<void> _remove(Json ch) async {
@@ -282,7 +284,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
     if (!ok) return;
     try {
       final r = await api.removeChannel(s.id, ch['id'] as String);
-      if (mounted) setState(() => _items = listOf(r['items']));
+      if (mounted) setState(() => _items = channelItems(listOf(r['items'])));
       done('Removed.');
     } catch (e) {
       toast(channelError(e), bad: true);
@@ -359,6 +361,7 @@ class _ChannelFormState extends State<_ChannelForm> {
   final _key = TextEditingController();
   final _secret = TextEditingController();
   final _passkey = TextEditingController();
+  final _store = TextEditingController();
   late bool _primary = ch == null ? true : ch?['primary'] == true;
   late bool _active = ch == null || ch?['status'] != 3;
   bool _sandbox = false;
@@ -368,7 +371,7 @@ class _ChannelFormState extends State<_ChannelForm> {
 
   @override
   void dispose() {
-    for (final c in [_number, _name, _account, _key, _secret, _passkey]) {
+    for (final c in [_number, _name, _account, _key, _secret, _passkey, _store]) {
       c.dispose();
     }
     super.dispose();
@@ -379,6 +382,8 @@ class _ChannelFormState extends State<_ChannelForm> {
     if (demoMode) return toast('Saving payment details works when connected. This demo has no server.');
     final number = _number.text.replaceAll(RegExp(r'\s'), '');
     if (ch == null && !RegExp(r'^\d{5,7}$').hasMatch(number)) return setState(() => _error = 'Type the ${_kind == 0 ? 'paybill (business)' : 'till'} number: 5 to 7 digits.');
+    final store = _store.text.replaceAll(RegExp(r'\s'), '');
+    if (ch == null && _kind == 1 && store.isNotEmpty && !RegExp(r'^\d{5,8}$').hasMatch(store)) return setState(() => _error = 'The store number has 5 to 8 digits.');
     if (_name.text.trim().isEmpty) return setState(() => _error = 'Give the name guardians see on M-Pesa.');
     if (_newKeys && [_key, _secret, _passkey].any((c) => c.text.trim().isEmpty)) return setState(() => _error = 'Fill in the consumer key, consumer secret and passkey.');
     setState(() => (_busy = true, _error = null));
@@ -392,6 +397,7 @@ class _ChannelFormState extends State<_ChannelForm> {
           'number': number,
           'name': _name.text.trim(),
           if (_kind == 0 && account.isNotEmpty) 'account': account,
+          if (_kind == 1 && store.isNotEmpty) 'store': store,
           'primary': _primary,
           ...keys,
           if (_sandbox) 'sandbox': true,
@@ -444,6 +450,10 @@ class _ChannelFormState extends State<_ChannelForm> {
           ),
           const SizedBox(height: 12),
           TextField(controller: _number, keyboardType: TextInputType.number, decoration: dec(_kind == 0 ? 'Paybill (business) number' : 'Till number')),
+          if (_kind == 1) ...[
+            const SizedBox(height: 12),
+            TextField(controller: _store, keyboardType: TextInputType.number, decoration: dec('Store number', 'Issued with the till (head office number); prompts are sent in its name')),
+          ],
           const SizedBox(height: 12),
         ],
         TextField(controller: _name, decoration: dec('Name on M-Pesa', 'What guardians see when they pay')),
@@ -474,3 +484,8 @@ class _ChannelFormState extends State<_ChannelForm> {
     );
   }
 }
+
+/// Channels as the API answers them (`primary` is 0/1 there) in the shape the screen uses.
+List<Json> channelItems(List<Json> items) => [
+  for (final i in items) {...i, 'primary': i['primary'] == true || i['primary'] == 1},
+];

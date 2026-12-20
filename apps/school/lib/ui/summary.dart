@@ -60,6 +60,10 @@ String rolesLine(Db db, Access a) {
     final names = [for (final c in a.children) ((db.value('SELECT name FROM students WHERE id = ?', [bytesOf(c)]) as String?) ?? '').split(' ').first];
     parts.add('Parent of ${_names(names.where((n) => n.isNotEmpty).toList())}');
   }
-  if (parts.isEmpty) return 'Member';
-  return parts.join(' · ');
+  if (parts.isEmpty) {
+    // no role yet: say what the school calls them (Librarian, Cook …) rather than "Member"
+    final title = db.value('SELECT title FROM staff WHERE user = ?', [bytesOf(a.me)]) as String?;
+    return title == null || title.trim().isEmpty ? 'Member' : title.trim();
+  }
+  return parts.toSet().join(' · ');
 }

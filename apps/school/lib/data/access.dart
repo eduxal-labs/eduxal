@@ -7,6 +7,16 @@
 // allocations, placements, relations, assignments, teachers and staff. Row guards (own row,
 // author, colleague) are left to the school. Sections come from this, never from role names,
 // because schools edit and clone roles.
+//
+// A line can instead carry an open condition (`path`, "route@relationship": "only where I am
+// guardian of a student"). The device does not walk arbitrary routes. It judges such a line by its
+// relationship alone, mapped onto the same facts as the older conditions: guardians.user.student
+// (and its primary/fees/pickup kinds) like "guardian of the student", allocations.teacher.* like
+// "teaches the class / subject / class and subject", assignments.staff.department(+head) like
+// "member / head of the department". Relationships it cannot judge here (author of a row, reader
+// of a notice, anything new) count as "may apply": actions show and the school, which enforces
+// every route exactly, refuses what does not hold. A path line never counts as school-wide for
+// Office sections or role management.
 
 import 'catalogue.dart';
 import 'db.dart';
@@ -122,7 +132,7 @@ const areas = [
 /// e.g. only students they are a guardian of), narrowed to single rows by the row `guard` (own
 /// row, rows they authored, colleagues).
 class Grant {
-  const Grant(this.resource, this.action, this.scope, this.object, this.guard, this.rule);
+  const Grant(this.resource, this.action, this.scope, this.object, this.guard, this.rule, {this.path});
   final int resource;
   final int action;
   final int scope;
@@ -130,12 +140,18 @@ class Grant {
   final int? guard;
   final int? rule;
 
-  factory Grant.fromJson(Map j) => Grant(j['r'] as int, j['a'] as int, j['s'] as int, j['o'] as String?, j['g'] as int?, j['u'] as int?);
-  Map<String, Object?> toJson() => {'r': resource, 'a': action, 's': scope, 'o': object, 'g': guard, 'u': rule};
+  /// The open "only where" condition (Ready.can[].path), "route@relationship".
+  final String? path;
+
+  /// Has an "only where" condition of either kind.
+  bool get conditioned => rule != null || path != null;
+
+  factory Grant.fromJson(Map j) => Grant(j['r'] as int, j['a'] as int, j['s'] as int, j['o'] as String?, j['g'] as int?, j['u'] as int?, path: j['p'] as String?);
+  Map<String, Object?> toJson() => {'r': resource, 'a': action, 's': scope, 'o': object, 'g': guard, 'u': rule, if (path != null) 'p': path};
 }
 
 class Access {
-  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel);
+  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths);
 
   final String me;
   final bool owner;
@@ -160,6 +176,9 @@ class Access {
 
   /// What each relationship covers for this user, by relation id.
   final Map<int, RelFacts> _rel;
+
+  /// What each open condition's relationship covers for this user, by relationship key.
+  final Map<String, RelFacts> _paths;
 
   /// `ready` is the stored Ready frame ({owner, can: [grant json]}); null before the first sync.
   static Access compute(Db db, String meHex, Catalogue catalogue, [Map<String, dynamic>? ready]) {
@@ -188,8 +207,10 @@ class Access {
 
     // Only the relationships the grants use.
     final used = {for (final g in grants) ?g.rule};
+    final usedPaths = {for (final g in grants) if (g.path != null) Paths.relationship(g.path!)};
     final rel = <int, RelFacts>{};
-    if (used.isNotEmpty) {
+    final paths = <String, RelFacts>{};
+    if (used.isNotEmpty || usedPaths.isNotEmpty) {
       final streamGrade = {for (final r in db.select('SELECT id, grade FROM streams')) hexOf(r['id']): r['grade'] == null ? null : hexOf(r['grade'])};
       final studentStreams = <String, List<String>>{};
       final streamStudents = <String, List<String>>{};
@@ -240,15 +261,57 @@ class Access {
             f.universal = true;
         }
       }
+
+      // Open conditions, by relationship (see the note at the top).
+      for (final key in usedPaths) {
+        final f = paths[key] = RelFacts();
+        final plus = key.indexOf('+');
+        final base = plus < 0 ? key : key.substring(0, plus);
+        final flag = plus < 0 ? null : key.substring(plus + 1);
+        switch (base) {
+          case 'guardians.user.student':
+            final kids = flag == null || !const {'primary', 'fees', 'pickup'}.contains(flag)
+                ? children
+                : [for (final g in db.select('SELECT student FROM guardians WHERE user = ? AND "$flag" = 1', [me])) hexOf(g['student'])];
+            f.students.addAll(kids);
+            for (final c in kids) {
+              for (final st in studentStreams[c] ?? const <String>[]) {
+                f.streams.add(st);
+                final g = streamGrade[st];
+                if (g != null) f.grades.add(g);
+              }
+            }
+          case 'allocations.teacher.id':
+            f.pairs = {for (final t in teaching) '${t.stream}|${t.subject}'};
+            f.subjects.addAll(teaching.map((t) => t.subject));
+            addStreams(f, {for (final t in teaching) t.stream});
+          case 'allocations.teacher.stream':
+            addStreams(f, {for (final t in teaching) t.stream});
+          case 'allocations.teacher.subject':
+            f.subjects.addAll(teaching.map((t) => t.subject));
+          case 'assignments.staff.department':
+            f.departments.addAll([
+              for (final r in db.select('SELECT department FROM assignments WHERE staff = ?${flag == 'head' ? ' AND head = 1' : ''}', [me])) hexOf(r['department']),
+            ]);
+          default:
+            // Author of a row, reader of a notice, or a relationship this app does not know yet:
+            // may apply; the school decides row by row.
+            f.universal = true;
+        }
+      }
     }
-    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel);
+    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths);
   }
 
   /// What relationship `id` covers for this user (empty when no grant uses it).
   RelFacts relation(int id) => _rel[id] ?? RelFacts();
 
+  /// What an open condition's relationship covers for this user (judged by relationship only;
+  /// unknown relationships may apply).
+  RelFacts pathFacts(String path) => _paths[Paths.relationship(path)] ?? (RelFacts()..universal = true);
+
   /// A grant can apply somewhere: no condition, or the user has that relationship somewhere.
-  bool applies(Grant g) => g.rule == null || relation(g.rule!).any;
+  bool applies(Grant g) => (g.rule == null || relation(g.rule!).any) && (g.path == null || pathFacts(g.path!).any);
 
   Iterable<Grant> _for(String table, String action) {
     final r = catalogue.table(table);
@@ -269,16 +332,24 @@ class Access {
     return _for(table, action).any(
       (g) =>
           (g.scope == Scope.school || chain.any((c) => c.scope == g.scope && c.object == g.object)) &&
-          (g.rule == null || relation(g.rule!).on(chain)),
+          (g.rule == null || relation(g.rule!).on(chain)) &&
+          (g.path == null || pathFacts(g.path!).on(chain)),
     );
   }
 
   /// Holds `action` on `resource` over the whole school, unconditionally or with the same
   /// condition and guard, so they may put it on a role or hand on a role that has it (the
   /// school's own rule).
-  bool holdsFully(int resource, int action, {int? guard, int? relation}) =>
+  bool holdsFully(int resource, int action, {int? guard, int? relation, String? path}) =>
       owner ||
-      grants.any((g) => g.resource == resource && g.action == action && g.scope == Scope.school && (g.rule == null || g.rule == relation) && (g.guard == null || g.guard == guard));
+      grants.any(
+        (g) =>
+            g.resource == resource &&
+            g.action == action &&
+            g.scope == Scope.school &&
+            (!g.conditioned || (g.rule != null && g.rule == relation && path == null) || (g.path != null && g.path == path && relation == null)) &&
+            (g.guard == null || g.guard == guard),
+      );
 
   /// Holds a write on any of `tables` for the whole school, with no guard and no condition that
   /// narrows it to some places.
@@ -287,7 +358,7 @@ class Access {
       final r = catalogue.table(t);
       if (r == null) continue;
       for (final g in grants) {
-        if (g.resource != r.id || g.scope != Scope.school || g.guard != null) continue;
+        if (g.resource != r.id || g.scope != Scope.school || g.guard != null || g.path != null) continue;
         if (g.rule != null && relation(g.rule!).universal != true) continue;
         if (!(r.actionId(g.action)?.read ?? true)) return true;
       }

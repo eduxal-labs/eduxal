@@ -24,14 +24,14 @@ List<(String, String)> giveableRoles(SchoolCtx s) {
   final a = s.access;
   if (!a.owner && !a.anywhere('relations', 'assign')) return const [];
   final lines = <String, List<Map<String, Object?>>>{};
-  for (final p in s.db.select('SELECT role, resource, action, guard, relation FROM permissions')) {
+  for (final p in s.db.select('SELECT role, resource, action, guard, relation, path FROM permissions')) {
     lines.putIfAbsent(hexOf(p['role']), () => []).add(p);
   }
   return [
     for (final r in s.db.select('SELECT id, name FROM roles WHERE enabled = 1 ORDER BY name'))
       if (a.owner ||
           (lines[hexOf(r['id'])] ?? const []).every(
-            (p) => a.holdsFully(p['resource'] as int, p['action'] as int, guard: p['guard'] as int?, relation: p['relation'] as int?),
+            (p) => a.holdsFully(p['resource'] as int, p['action'] as int, guard: p['guard'] as int?, relation: p['relation'] as int?, path: p['path'] as String?),
           ))
         (hexOf(r['id']), r['name'] as String),
   ];
@@ -67,9 +67,10 @@ bool losesRoleManagement(SchoolCtx s, {String? role, Set<int> lose = const {}, b
       if (h.scope != Scope.school) continue;
       if (after && gone && h.role == role) continue;
       if (after && revoke != null && revoke.$1 == h.role && revoke.$2 == h.scope && revoke.$3 == h.object && revoke.$4 == h.kind) continue;
-      for (final p in s.db.select('SELECT resource, action, guard, relation FROM permissions WHERE role = ?', [bytesOf(h.role)])) {
+      for (final p in s.db.select('SELECT resource, action, guard, relation, path FROM permissions WHERE role = ?', [bytesOf(h.role)])) {
         final k = (p['resource'] as int) * 1000 + (p['action'] as int);
-        if (p['guard'] != null) continue;
+        // A line with a guard or an open "only where" condition never covers the whole school.
+        if (p['guard'] != null || p['path'] != null) continue;
         final rel = p['relation'] as int?;
         if (rel != null && a.relation(rel).universal != true) continue;
         if (after && h.role == role && lose.contains(k)) continue;

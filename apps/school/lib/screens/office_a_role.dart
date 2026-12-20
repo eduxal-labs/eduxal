@@ -2,10 +2,11 @@
 // - only the resources that have access set are listed;
 // - a + icon button at the top adds a resource (then its actions);
 // - each listed resource has its own + to add actions, each with an optional "only where"
-//   condition (catalogue.conditions: guardian of the student, teaches the class, class teacher,
-//   department head, a teacher here, on the staff) and an optional row guard (catalogue.guards:
-//   own record, what they recorded, colleagues); the limits are shown under the resource and can
-//   be changed or removed;
+//   condition and an optional row guard (catalogue.guards: own record, what they recorded,
+//   colleagues). The condition is a ready-made one (catalogue.conditions: guardian of the student,
+//   teaches the class, class teacher, department head, a teacher here, on the staff) or one built
+//   in words, "only where I am [guardian] of a [student]" (permissions.path, see
+//   office_a_where.dart); the limits are shown under the resource and can be changed or removed;
 // - every action is its icon (ActionBadge) with its name as the tooltip; tapping one changes its
 //   limits or removes it.
 // Also who holds it (people, departments or everyone in the school; where, until; remove), give
@@ -25,6 +26,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_a_common.dart';
 import 'office_a_grant.dart';
+import 'office_a_where.dart';
 import 'office_roles.dart';
 
 void openRole(BuildContext context, String id) => go(context, RolePage(id: id));
@@ -57,7 +59,7 @@ Future<void> createRole(BuildContext context) async {
 }
 
 class _Perm {
-  const _Perm(this.action, this.guard, this.relation);
+  const _Perm(this.action, this.guard, this.relation, this.path);
   final ActionDef action;
 
   /// Row guard (0 own record, 4 author, 9 colleague).
@@ -66,7 +68,10 @@ class _Perm {
   /// "Only where" condition (a relation id from catalogue.conditions).
   final int? relation;
 
-  bool get limited => guard != null || relation != null;
+  /// Open "only where" condition, "route@relationship".
+  final String? path;
+
+  bool get limited => guard != null || relation != null || path != null;
 }
 
 class RolePage extends StatelessWidget {
@@ -84,9 +89,9 @@ class RolePage extends StatelessWidget {
         final now = DateTime.now().millisecondsSinceEpoch;
         final role = db.first('SELECT r.*, p.name AS parent_name FROM roles r LEFT JOIN roles p ON p.id = r.parent WHERE r.id = ?', [rid]);
         final perms = <int, List<_Perm>>{};
-        for (final p in db.select('SELECT resource, action, guard, relation FROM permissions WHERE role = ? ORDER BY resource, action', [rid])) {
+        for (final p in db.select('SELECT resource, action, guard, relation, path FROM permissions WHERE role = ? ORDER BY resource, action', [rid])) {
           final a = cat.id(p['resource'] as int)?.actionId(p['action'] as int);
-          if (a != null) perms.putIfAbsent(p['resource'] as int, () => []).add(_Perm(a, p['guard'] as int?, p['relation'] as int?));
+          if (a != null) perms.putIfAbsent(p['resource'] as int, () => []).add(_Perm(a, p['guard'] as int?, p['relation'] as int?, p['path'] as String?));
         }
         return (
           role: role,
@@ -247,11 +252,20 @@ class RolePage extends StatelessWidget {
     if (res == null || !context.mounted) return;
     final chosen = await pickActions(context, title: resourceLabel(res.table), res: res, actions: givable(s, res));
     if (chosen == null || chosen.isEmpty || !context.mounted) return;
-    // A role held by everyone keeps its condition by default, so a new line does not reach everyone.
+    // A role held by everyone keeps its condition by default, so a new line does not reach everyone:
+    // the same ready-made condition, or the same relationship by its nearest way from this resource.
     final conds = roleConditions(s.db, id);
-    final lim = await pickLimits(context, title: 'Where ${resourceLabel(res.table).toLowerCase()} applies', relation: conds.length == 1 ? conds.first : null, button: 'Add');
+    final rels = roleRelationships(s.db, id);
+    final lim = await pickLimits(
+      context,
+      res: res,
+      title: 'Where ${resourceLabel(res.table).toLowerCase()} applies',
+      relation: conds.length == 1 && rels.isEmpty ? conds.first : null,
+      prefer: conds.isEmpty && rels.length == 1 ? rels.first : null,
+      button: 'Add',
+    );
     if (lim == null) return;
-    addPerms(s, id, res, chosen, guard: lim.guard, relation: lim.relation, what: 'Allow ${resourceLabel(res.table).toLowerCase()} in this role');
+    addPerms(s, id, res, chosen, guard: lim.guard, relation: lim.relation, path: lim.path, what: 'Allow ${resourceLabel(res.table).toLowerCase()} in this role');
     done('${resourceLabel(res.table)} added.', offline: !s.sync.online);
   }
 
@@ -299,7 +313,7 @@ class RolePage extends StatelessWidget {
             l.put('roles', {'id': copy, 'name': v.text('name'), 'locked': 0, 'enabled': 1, 'source': 0, 'parent': bytesOf(id), 'created': now});
             perms.forEach((res, list) {
               for (final p in list) {
-                l.put('permissions', {'role': copy, 'resource': res, 'action': p.action.id, 'guard': p.guard, 'anchor': _anchor(p.relation), 'relation': p.relation, 'created': now});
+                l.put('permissions', {'role': copy, 'resource': res, 'action': p.action.id, 'guard': p.guard, 'anchor': _anchor(p.relation), 'relation': p.relation, 'path': p.path, 'created': now});
               }
             });
           },
@@ -368,17 +382,19 @@ List<ActionDef> givable(SchoolCtx s, ResourceDef res) => [
     if (a.kind != 'local' && (s.access.owner || s.access.grants.any((g) => g.resource == res.id && g.action == a.id && g.scope == Scope.school))) a,
 ];
 
-/// Puts actions on a role (or changes their limits), one permissions.add each. `relation` is the
-/// "only where" condition, `guard` the row guard.
-void addPerms(SchoolCtx s, String role, ResourceDef res, Iterable<ActionDef> actions, {int? guard, int? relation, required String what}) {
+/// Puts actions on a role (or changes their limits), one permissions.add each. `relation` (a
+/// ready-made condition) or `path` (an open one, "route@relationship") is the "only where"
+/// condition, never both; `guard` the row guard.
+void addPerms(SchoolCtx s, String role, ResourceDef res, Iterable<ActionDef> actions, {int? guard, int? relation, String? path, required String what}) {
+  if (path != null) relation = null;
   final now = DateTime.now().millisecondsSinceEpoch;
   for (final a in actions) {
     s.sync.act(
       'permissions',
       'add',
-      PermissionsAdd(role: bytesOf(role), resource: Int64(res.id), action: Int64(a.id), guard: guard == null ? null : Int64(guard), relation: relation == null ? null : Int64(relation)),
+      PermissionsAdd(role: bytesOf(role), resource: Int64(res.id), action: Int64(a.id), guard: guard == null ? null : Int64(guard), relation: relation == null ? null : Int64(relation), path: path),
       what: '$what (${a.label.toLowerCase()})',
-      local: (l) => l.put('permissions', {'role': bytesOf(role), 'resource': res.id, 'action': a.id, 'guard': guard, 'anchor': _anchor(relation), 'relation': relation, 'created': now}),
+      local: (l) => l.put('permissions', {'role': bytesOf(role), 'resource': res.id, 'action': a.id, 'guard': guard, 'anchor': _anchor(relation), 'relation': relation, 'path': path, 'created': now}),
     );
   }
 }
@@ -433,59 +449,6 @@ Future<List<ActionDef>?> pickActions(BuildContext context, {required String titl
   );
 }
 
-typedef Limits = ({int? relation, int? guard});
-
-/// Where a line applies: an optional "only where" condition and an optional row guard, both from
-/// the catalogue. Answers null when closed.
-Future<Limits?> pickLimits(BuildContext context, {required String title, int? relation, int? guard, String button = 'Save'}) {
-  final cat = Catalogue.current!;
-  var rel = relation;
-  var g = guard;
-  Widget head(String t, String sub) => Padding(
-    padding: const EdgeInsets.only(top: 8, bottom: 8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(t, style: Ex.text(size: 14.5, weight: FontWeight.w600)),
-        Text(sub, style: Ex.text(size: 12.5, color: kMuted)),
-      ],
-    ),
-  );
-  return openSheet<Limits>(
-    context,
-    title: title,
-    action: button,
-    onAction: (c) async => (relation: rel, guard: g),
-    builder: (c) => StatefulBuilder(
-      builder: (c, set) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          head('Only where', 'Leave it on "anywhere" to allow it wherever the role is held.'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(label: const Text('Anywhere'), selected: rel == null, onSelected: (_) => set(() => rel = null)),
-              for (final e in cat.conditions.values)
-                ChoiceChip(label: Text(cap(e.label)), selected: rel == e.relation, onSelected: (_) => set(() => rel = e.relation)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          head('Which records', 'Optionally narrow it to single records.'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(label: const Text('All of them'), selected: g == null, onSelected: (_) => set(() => g = null)),
-              for (final x in cat.guards) ChoiceChip(label: Text(cap(cat.guardWords(x))), selected: g == x, onSelected: (_) => set(() => g = x)),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 /// One resource in a role: icon and name, its actions as icons, their limits in words; + adds
 /// actions (with their limits), the bin removes the resource.
 class _ResourceBlock extends StatelessWidget {
@@ -500,9 +463,9 @@ class _ResourceBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cat = Catalogue.current!;
-    final limits = <(int?, int?), List<_Perm>>{};
+    final limits = <(int?, String?, int?), List<_Perm>>{};
     for (final p in perms) {
-      if (p.limited) limits.putIfAbsent((p.relation, p.guard), () => []).add(p);
+      if (p.limited) limits.putIfAbsent((p.relation, p.path, p.guard), () => []).add(p);
     }
     final label = resourceLabel(res.table);
     return Padding(
@@ -543,7 +506,7 @@ class _ResourceBlock extends StatelessWidget {
                   action: actionKey(p.action),
                   resource: res.table,
                   guarded: p.limited,
-                  tooltip: '${p.action.label}${p.limited ? ' · ${cat.limitWords(p.relation, p.guard)}' : ''}',
+                  tooltip: '${p.action.label}${p.limited ? ' · ${cat.limitWords(p.relation, p.guard, path: p.path)}' : ''}',
                   onTap: canAdd || canRemove ? () => _tapAction(context, p) : null,
                 ),
             ],
@@ -553,7 +516,7 @@ class _ResourceBlock extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
-                onTap: canAdd ? () => _editLimits(context, l.key.$1, l.key.$2, l.value) : null,
+                onTap: canAdd ? () => _editLimits(context, l.key.$1, l.key.$2, l.key.$3, l.value) : null,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(color: const Color(0xFFF6F4EE), borderRadius: BorderRadius.circular(10)),
@@ -566,7 +529,7 @@ class _ResourceBlock extends StatelessWidget {
                         child: Text.rich(
                           TextSpan(
                             children: [
-                              TextSpan(text: cap(cat.limitWords(l.key.$1, l.key.$2) ?? ''), style: Ex.text(size: 13, weight: FontWeight.w600)),
+                              TextSpan(text: cap(cat.limitWords(l.key.$1, l.key.$3, path: l.key.$2) ?? ''), style: Ex.text(size: 13, weight: FontWeight.w600)),
                               TextSpan(text: '\nFor ${l.value.map((p) => p.action.label.toLowerCase()).join(', ')}', style: Ex.text(size: 12.5, color: kMuted)),
                             ],
                           ),
@@ -587,7 +550,7 @@ class _ResourceBlock extends StatelessWidget {
 
   /// Would changing these lines to `lim` (or removing them, `lim` null) lock the user out of roles?
   bool _locks(SchoolCtx s, Iterable<_Perm> list, [Limits? lim]) {
-    if (lim != null && lim.relation == null && lim.guard == null) return false;
+    if (lim != null && lim.relation == null && lim.path == null && lim.guard == null) return false;
     return refuseLockout(s, role: role, lose: {for (final p in list) _key(p.action)});
   }
 
@@ -600,10 +563,11 @@ class _ResourceBlock extends StatelessWidget {
     final chosen = await pickActions(context, title: 'Add to $label', res: res, actions: missing);
     if (chosen == null || chosen.isEmpty || !context.mounted) return;
     // New lines start with the condition the resource's lines already share.
-    final conds = {for (final p in perms) p.relation};
-    final lim = await pickLimits(context, title: 'Where ${plural(chosen.length, 'action')} apply', relation: conds.length == 1 ? conds.first : null, button: 'Add');
+    final conds = {for (final p in perms) (p.relation, p.path)};
+    final one = conds.length == 1 ? conds.first : null;
+    final lim = await pickLimits(context, res: res, title: 'Where ${plural(chosen.length, 'action')} apply', relation: one?.$1, path: one?.$2, button: 'Add');
     if (lim == null) return;
-    addPerms(s, role, res, chosen, guard: lim.guard, relation: lim.relation, what: 'Change what $roleName allows on $label');
+    addPerms(s, role, res, chosen, guard: lim.guard, relation: lim.relation, path: lim.path, what: 'Change what $roleName allows on $label');
     done('${plural(chosen.length, 'action')} added.', offline: !s.sync.online);
   }
 
@@ -612,7 +576,7 @@ class _ResourceBlock extends StatelessWidget {
     final cat = Catalogue.current!;
     final pick = await pickOne<int>(
       context,
-      title: '${p.action.label} · ${cat.limitWords(p.relation, p.guard) ?? 'wherever the role is held'}',
+      title: '${p.action.label} · ${cat.limitWords(p.relation, p.guard, path: p.path) ?? 'wherever the role is held'}',
       options: [
         if (canAdd) (-3, 'Change where it applies', 'An "only where" condition and which records'),
         if (canRemove) (-2, 'Remove this action', 'Holders can no longer ${p.action.label.toLowerCase()}'),
@@ -625,16 +589,16 @@ class _ResourceBlock extends StatelessWidget {
       done('${p.action.label} removed.', offline: !s.sync.online);
       return;
     }
-    await _editLimits(context, p.relation, p.guard, [p]);
+    await _editLimits(context, p.relation, p.path, p.guard, [p]);
   }
 
-  Future<void> _editLimits(BuildContext context, int? relation, int? guard, List<_Perm> list) async {
+  Future<void> _editLimits(BuildContext context, int? relation, String? path, int? guard, List<_Perm> list) async {
     final s = School.of(context);
-    final lim = await pickLimits(context, title: 'Where ${list.map((p) => p.action.label.toLowerCase()).join(', ')} applies', relation: relation, guard: guard);
-    if (lim == null || (lim.relation == relation && lim.guard == guard) || !context.mounted) return;
+    final lim = await pickLimits(context, res: res, title: 'Where ${list.map((p) => p.action.label.toLowerCase()).join(', ')} applies', relation: relation, path: path, guard: guard);
+    if (lim == null || (lim.relation == relation && lim.path == path && lim.guard == guard) || !context.mounted) return;
     if (_locks(s, list, lim)) return;
-    addPerms(s, role, res, [for (final p in list) p.action], guard: lim.guard, relation: lim.relation, what: 'Change where $roleName applies');
-    done(lim.relation == null && lim.guard == null ? 'Now applies wherever the role is held.' : 'Limits changed.', offline: !s.sync.online);
+    addPerms(s, role, res, [for (final p in list) p.action], guard: lim.guard, relation: lim.relation, path: lim.path, what: 'Change where $roleName applies');
+    done(lim.relation == null && lim.path == null && lim.guard == null ? 'Now applies wherever the role is held.' : 'Limits changed.', offline: !s.sync.online);
   }
 
   Future<void> _removeAll(BuildContext context) async {

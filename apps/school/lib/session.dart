@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
@@ -51,6 +52,10 @@ class Session extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    for (final g in _ghosts.values) {
+      g.close();
+    }
+    _ghosts.clear();
     if (t.session != _loadedFor) {
       _loadedFor = t.session;
       refresh();
@@ -83,8 +88,14 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The sync engine for one school (opened on first use).
-  SchoolSync school(String id) => _schools.putIfAbsent(id, () => SchoolSync.open(id, dir, tokens, user)..onTokenExpired = api.c.refresh);
+  /// The sync engine for one school (opened on first use). Signed out, screens that are still
+  /// closing get an empty stand-in, so a wiped school file is not created again.
+  SchoolSync school(String id) {
+    if (tokens.value == null && !demoMode) return _ghosts.putIfAbsent(id, () => SchoolSync.memory(id, tokens, user));
+    return _schools.putIfAbsent(id, () => SchoolSync.open(id, dir, tokens, user)..onTokenExpired = api.c.refresh);
+  }
+
+  final Map<String, SchoolSync> _ghosts = {};
 
   Iterable<SchoolSync> get openSchools => _schools.values;
 
@@ -107,11 +118,15 @@ class Session extends ChangeNotifier {
     try {
       await api.logout();
     } catch (_) {}
-    for (final id in _schools.keys.toList()) {
+    final ids = {..._schools.keys, for (final s in user.schools()) s['id'] as String};
+    // leave the school screens first, so nothing opens a school file again while it is wiped
+    await tokens.set(null);
+    await SchedulerBinding.instance.endOfFrame;
+    for (final id in ids) {
       await dropSchool(id);
     }
     user.clear();
-    await tokens.set(null);
+    notifyListeners();
   }
 }
 

@@ -1,0 +1,417 @@
+// Exams from start to finish: create an exam for the term, add its papers (grade, subject, marks),
+// move it on (scheduled, open for marking, finished), and enter each paper's marks class by class.
+// Marks are results with kind 2 (paper); the school derives the report means and positions.
+// Office > Exams and reports opens ExamPage; Classes lists the papers a teacher can mark.
+
+import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:protobuf/protobuf.dart' show GeneratedMessage;
+import 'package:eduxal_school/ui/icons.dart';
+
+import '../data/access.dart';
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../proto/actions.pb.dart';
+import '../ui/kit.dart';
+import '../ui/scope.dart';
+import 'classes_data.dart' show patch, streamName;
+import 'office_a_common.dart' show PlusButton;
+import 'office_b_common.dart' show dateRange, longDate;
+
+const examStates = ['Draft', 'Scheduled', 'Running', 'Marking', 'Finished'];
+const _day = 86400000;
+
+/// The streams of a grade that are open now.
+List<Map<String, Object?>> _gradeStreams(Db db, Object? grade) => db.select('SELECT id, name FROM streams WHERE grade = ? AND closed IS NULL ORDER BY name', [grade]);
+
+/// Streams of a paper this user may enter marks for: every stream of the grade for whoever may
+/// score there (owner, exams officer), else the ones they teach the subject in.
+List<String> markableStreams(SchoolCtx s, Map<String, Object?> paper) {
+  final a = s.access;
+  final subject = hexOf(paper['subject']);
+  final grade = hexOf(paper['grade']);
+  return [
+    for (final st in _gradeStreams(s.db, paper['grade']))
+      if (a.teaching.any((t) => t.stream == hexOf(st['id']) && t.subject == subject) ||
+          a.can('results', 'score', [(scope: Scope.stream, object: hexOf(st['id'])), (scope: Scope.subject, object: subject), (scope: Scope.grade, object: grade)]))
+        hexOf(st['id']),
+  ];
+}
+
+/// One paper in one class, waiting for marks (Classes > Exam marks).
+class PaperToMark {
+  PaperToMark(this.paper, this.stream, this.title, this.streamName, this.entered, this.students);
+  final String paper;
+  final String stream;
+  final String title;
+  final String streamName;
+  final int entered;
+  final int students;
+}
+
+/// Papers of exams open for marking that this user can mark, class by class.
+List<PaperToMark> papersToMark(SchoolCtx s) {
+  final out = <PaperToMark>[];
+  for (final p in s.db.select(
+    '''SELECT p.id, p.grade, p.subject, e.name AS exam, sub.name AS subject_name FROM papers p
+       JOIN exams e ON e.id = p.exam LEFT JOIN subjects sub ON sub.id = p.subject
+       WHERE e.status IN (2, 3) ORDER BY e.starts, sub.position''',
+  )) {
+    for (final st in markableStreams(s, p)) {
+      final kids = s.db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(st)]);
+      final got = s.db.count(
+        'SELECT count(*) FROM results r JOIN placements pl ON pl.student = r.student AND pl.stream = ? AND pl."left" IS NULL WHERE r.item = ?',
+        [bytesOf(st), p['id']],
+      );
+      out.add(PaperToMark(hexOf(p['id']), st, '${p['exam']} · ${p['subject_name'] ?? 'Paper'}', streamName(s.db, st), got, kids));
+    }
+  }
+  return out;
+}
+
+/// exams.create for the current (or given) term.
+Future<void> newExam(BuildContext context, {required Object? term, required String termName}) async {
+  final s = School.of(context);
+  if (term == null) return toast('Create the term first, under Terms and timetable.', bad: true);
+  final today = DateTime.now();
+  final start = DateTime.utc(today.year, today.month, today.day).millisecondsSinceEpoch + 7 * _day;
+  var name = '';
+  final ok = await openForm(
+    context,
+    title: 'New exam',
+    intro: 'For $termName. Add its papers next; guardians see nothing until reports are published.',
+    submit: 'Create exam',
+    fields: [
+      const FieldSpec('name', 'Name', required: true, placeholder: 'For example: End of term', max: 60),
+      FieldSpec('starts', 'First day', type: FieldType.date, required: true, value: start),
+      FieldSpec('ends', 'Last day', type: FieldType.date, required: true, value: start + 2 * _day),
+    ],
+    onSubmit: (v) async {
+      final starts = v.ms('starts')!, ends = v.ms('ends')! + _day - 1;
+      if (ends <= starts) throw ApiError(0, 'bad_args', 'The last day must be on or after the first day.');
+      name = v.text('name')!;
+      final id = newId();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      s.sync.act(
+        'exams',
+        'create',
+        ExamsCreate(id: id, name: name, term: term as List<int>, starts: Int64(starts), ends: Int64(ends)),
+        what: 'Create the exam $name',
+        local: (l) => l.put('exams', {'id': id, 'name': name, 'term': term, 'starts': starts, 'ends': ends, 'status': 0, 'staff': s.meBytes, 'created': now, 'updated': now}),
+      );
+    },
+  );
+  if (ok) done('$name created. Add its papers.', offline: !s.sync.online);
+}
+
+/// One exam: its papers, where it stands, and the next step.
+class ExamPage extends StatelessWidget {
+  const ExamPage({super.key, required this.exam});
+  final String exam;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return SchoolWatch<(Map<String, Object?>?, List<Map<String, Object?>>)>(
+      tables: const {'exams', 'papers', 'results', 'placements', 'streams', 'subjects', 'grades'},
+      query: (db, s) => (
+        db.first('SELECT * FROM exams WHERE id = ?', [bytesOf(exam)]),
+        db.select(
+          '''SELECT p.*, g.name AS grade_name, sub.name AS subject_name,
+                    (SELECT count(*) FROM results r WHERE r.item = p.id) AS got,
+                    (SELECT count(*) FROM placements pl JOIN streams st ON st.id = pl.stream
+                       WHERE st.grade = p.grade AND st.closed IS NULL AND pl."left" IS NULL) AS kids
+             FROM papers p LEFT JOIN grades g ON g.id = p.grade LEFT JOIN subjects sub ON sub.id = p.subject
+             WHERE p.exam = ? ORDER BY g.position, sub.position''',
+          [bytesOf(exam)],
+        ),
+      ),
+      builder: (context, v) {
+        final (e, papers) = v;
+        if (e == null) return const DrillPage(title: 'Exam', children: [SizedBox(height: 16), Note('This exam is no longer on this device.', tint: Tint.muted)]);
+        final a = s.access;
+        final status = ((e['status'] as int?) ?? 0).clamp(0, 4);
+        final name = (e['name'] as String?) ?? 'Exam';
+        final (String? step, String? key) = switch (status) {
+          0 when papers.isNotEmpty && a.anywhere('exams', 'schedule') => ('Schedule the exam', 'schedule'),
+          1 || 2 when a.anywhere('exams', 'mark') => ('Open marking', 'mark'),
+          3 when a.anywhere('exams', 'publish') => ('Finish marking', 'publish'),
+          _ => (null, null),
+        };
+        final canAdd = status == 0 && a.anywhere('papers', 'add');
+        final note = Note(switch (status) {
+          0 => 'A draft: add a paper for each grade and subject, then schedule it. Papers can only be added while it is a draft.',
+          1 || 2 => 'Scheduled. Open marking when the papers are written; teachers then enter marks for their classes.',
+          3 => 'Open for marking. Report means and positions follow each mark. Publish the reports from Exams and reports.',
+          _ => 'Finished. Marks can still be corrected; reports update by themselves.',
+        }, tint: Tint.muted);
+        return DrillPage(
+          title: name,
+          subtitle: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${examStates[status]}',
+          action: step,
+          onAction: key == null ? null : () => _step(context, e, key),
+          actions: [
+            if (status == 0 && a.anywhere('exams', 'delete'))
+              IconButton(tooltip: 'Delete the exam', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context, e)),
+          ],
+          rail: isWide(context) ? [note] : const [],
+          children: [
+            if (!isWide(context)) ...[const SizedBox(height: 4), note],
+            Group(
+              title: 'Papers',
+              empty: canAdd ? 'No papers yet. Add one for each grade and subject.' : 'No papers.',
+              trailing: canAdd ? PlusButton(tooltip: 'Add a paper', onPressed: () => addPaper(context, exam: e)) : null,
+              children: [
+                for (final p in papers)
+                  Item(
+                    icon: Icons.article_outlined,
+                    tint: Tint.muted,
+                    title: '${p['grade_name'] ?? ''} · ${p['subject_name'] ?? ''}',
+                    meta: [
+                      '${p['marks']} marks',
+                      if (p['date'] != null) longDate(p['date'] as int),
+                      if (status >= 2) '${p['got']} of ${p['kids']} marks in',
+                    ].join(' · '),
+                    onTap: status >= 2 && markableStreams(s, p).isNotEmpty ? () => _openMarks(context, p) : null,
+                    action: status == 0 && a.anywhere('papers', 'remove') ? 'Remove' : (status >= 2 && markableStreams(s, p).isNotEmpty ? 'Marks' : null),
+                    onAction: status == 0 ? () => _removePaper(context, p) : () => _openMarks(context, p),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _openMarks(BuildContext context, Map<String, Object?> p) async {
+    final s = School.of(context);
+    final streams = markableStreams(s, p);
+    if (streams.isEmpty) return;
+    String? pick = streams.length == 1 ? streams.first : null;
+    pick ??= await pickOne<String>(context, title: 'Marks for which class?', options: [for (final st in streams) (st, streamName(s.db, st), null)]);
+    if (pick == null || !context.mounted) return;
+    go(context, PaperMarksPage(paper: hexOf(p['id']), stream: pick));
+  }
+
+  Future<void> _step(BuildContext context, Map<String, Object?> e, String key) async {
+    final s = School.of(context);
+    final name = (e['name'] as String?) ?? 'the exam';
+    final (title, body, to) = switch (key) {
+      'schedule' => ('Schedule $name?', 'Its papers are then fixed. Teachers see it on the calendar.', 1),
+      'mark' => ('Open $name for marking?', 'Teachers can then enter marks for the classes they teach.', 3),
+      _ => ('Finish marking $name?', 'Marks can still be corrected afterwards. Reports are published separately.', 4),
+    };
+    if (!await confirm(context, title: title, body: body, yes: switch (key) { 'schedule' => 'Schedule', 'mark' => 'Open marking', _ => 'Finish' })) return;
+    final id = e['id'] as List<int>;
+    final GeneratedMessage args = switch (key) {
+      'schedule' => ExamsSchedule(id: id),
+      'mark' => ExamsMark(id: id),
+      _ => ExamsPublish(id: id),
+    };
+    s.sync.act('exams', key, args, what: '${switch (key) { 'schedule' => 'Schedule', 'mark' => 'Open marking for', _ => 'Finish marking' }} $name', local: (l) {
+      patch(l, s.db, 'exams', {'id': id}, {'status': to, 'updated': DateTime.now().millisecondsSinceEpoch});
+    });
+    done('${examStates[to]}: $name.', offline: !s.sync.online);
+  }
+
+  Future<void> _delete(BuildContext context, Map<String, Object?> e) async {
+    final s = School.of(context);
+    final name = (e['name'] as String?) ?? 'the exam';
+    if (!await confirm(context, title: 'Delete $name?', body: 'Its papers go too. Only a draft can be deleted.', yes: 'Delete', danger: true)) return;
+    final id = e['id'] as List<int>;
+    s.sync.act('exams', 'delete', ExamsDelete(id: id), what: 'Delete the exam $name', local: (l) {
+      for (final p in s.db.select('SELECT id FROM papers WHERE exam = ?', [id])) {
+        l.remove('papers', {'id': p['id']});
+      }
+      l.remove('exams', {'id': id});
+    });
+    done('$name deleted.', offline: !s.sync.online);
+    if (context.mounted) Navigator.of(context).maybePop();
+  }
+
+  Future<void> _removePaper(BuildContext context, Map<String, Object?> p) async {
+    final s = School.of(context);
+    final what = '${p['grade_name'] ?? ''} ${p['subject_name'] ?? ''}'.trim();
+    if (!await confirm(context, title: 'Remove the $what paper?', body: 'Only while the exam is a draft.', yes: 'Remove', danger: true)) return;
+    s.sync.act('papers', 'remove', PapersRemove(id: p['id'] as List<int>), what: 'Remove the $what paper', local: (l) => l.remove('papers', {'id': p['id']}));
+    done('Paper removed.', offline: !s.sync.online);
+  }
+}
+
+/// papers.add: grade, subject, marks and (optionally) the day it is written.
+Future<void> addPaper(BuildContext context, {required Map<String, Object?> exam}) async {
+  final s = School.of(context);
+  final grades = s.db.select('SELECT id, name FROM grades ORDER BY position, name');
+  if (grades.isEmpty) return toast('The school has no grades yet.', bad: true);
+  final subjects = s.db.select('SELECT s.id, s.name, g.name AS grade FROM subjects s JOIN grades g ON g.id = s.grade ORDER BY g.position, s.position');
+  final ok = await openForm(
+    context,
+    title: 'Add a paper',
+    intro: 'One paper per grade and subject.',
+    submit: 'Add paper',
+    fields: [
+      FieldSpec('subject', 'Grade and subject', type: FieldType.select, required: true, options: [for (final x in subjects) (hexOf(x['id']), '${x['grade']} · ${x['name']}')]),
+      const FieldSpec('marks', 'Out of', type: FieldType.number, required: true, value: '100'),
+      FieldSpec('date', 'Written on (optional)', type: FieldType.date, value: exam['starts'] as int?),
+    ],
+    onSubmit: (v) async {
+      final sub = v.text('subject');
+      final marks = int.tryParse(v.text('marks') ?? '') ?? 0;
+      if (sub == null) throw ApiError(0, 'bad_args', 'Choose the grade and subject.');
+      if (marks < 1 || marks > 1000) throw ApiError(0, 'bad_args', 'Marks must be between 1 and 1000.');
+      final row = s.db.first('SELECT grade FROM subjects WHERE id = ?', [bytesOf(sub)]);
+      final grade = row?['grade'];
+      if (s.db.count('SELECT count(*) FROM papers WHERE exam = ? AND subject = ?', [exam['id'], bytesOf(sub)]) > 0) {
+        throw ApiError(0, 'papers_exists', 'This exam already has that paper.');
+      }
+      final id = newId();
+      final date = v.ms('date');
+      s.sync.act(
+        'papers',
+        'add',
+        PapersAdd(id: id, exam: exam['id'] as List<int>, grade: grade as List<int>, subject: bytesOf(sub), marks: Int64(marks), date: date == null ? null : Int64(date)),
+        what: 'Add a paper to ${exam['name']}',
+        local: (l) => l.put('papers', {'id': id, 'exam': exam['id'], 'grade': grade, 'subject': bytesOf(sub), 'marks': marks, 'date': date}),
+      );
+    },
+  );
+  if (ok) done('Paper added.', offline: !s.sync.online);
+}
+
+/// Marks for one paper in one class: one box per student; empty means not sat (no result).
+class PaperMarksPage extends StatefulWidget {
+  const PaperMarksPage({super.key, required this.paper, required this.stream});
+  final String paper;
+  final String stream;
+  @override
+  State<PaperMarksPage> createState() => _PaperMarksPageState();
+}
+
+class _PaperMarksPageState extends State<PaperMarksPage> {
+  final _ctrl = <String, TextEditingController>{};
+  final _was = <String, int?>{};
+  Map<String, Object?>? _p;
+  List<Map<String, Object?>> _kids = const [];
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    final db = School.of(context).db;
+    _p = db.first(
+      '''SELECT p.id, p.marks, e.name AS exam, sub.name AS subject FROM papers p JOIN exams e ON e.id = p.exam
+         LEFT JOIN subjects sub ON sub.id = p.subject WHERE p.id = ?''',
+      [bytesOf(widget.paper)],
+    );
+    _kids = db.select(
+      '''SELECT st.id, st.name, st.number, r.score FROM placements pl JOIN students st ON st.id = pl.student
+         LEFT JOIN results r ON r.student = st.id AND r.item = ?
+         WHERE pl.stream = ? AND pl."left" IS NULL ORDER BY st.name''',
+      [bytesOf(widget.paper), bytesOf(widget.stream)],
+    );
+    for (final k in _kids) {
+      final id = hexOf(k['id']);
+      _was[id] = k['score'] as int?;
+      _ctrl[id] = TextEditingController(text: k['score'] == null ? '' : '${k['score']}');
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _ctrl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  int? _value(String id) => int.tryParse(_ctrl[id]!.text.trim());
+  List<String> get _changed => [for (final id in _ctrl.keys) if (_value(id) != null && _value(id) != _was[id]) id];
+
+  void _save() {
+    final p = _p!;
+    final marks = p['marks'] as int;
+    final bad = [for (final k in _kids) if ((_value(hexOf(k['id'])) ?? 0) > marks) k['name']];
+    if (bad.isNotEmpty) return toast('Marks are out of $marks. Check ${bad.first}.', bad: true);
+    final ids = _changed;
+    if (ids.isEmpty) return toast('Nothing changed.');
+    final s = School.of(context);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final item = bytesOf(widget.paper);
+    for (final id in ids) {
+      final name = _kids.firstWhere((k) => hexOf(k['id']) == id)['name'];
+      final score = _value(id)!;
+      s.sync.act('results', 'score', ResultsScore(student: bytesOf(id), item: item, score: Int64(score)), what: 'Entered $name\'s mark for ${p['exam']} ${p['subject']}', local: (l) {
+        patch(l, s.db, 'results', {'student': bytesOf(id), 'item': item}, {'kind': 2, 'score': score, 'marker': 1, 'status': 1, 'updated': now});
+      });
+      _was[id] = score;
+    }
+    done('${plural(ids.length, 'mark')} saved.', offline: !s.sync.online);
+    Navigator.of(context).maybePop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _p;
+    if (p == null) return const DrillPage(title: 'Marks', children: [SizedBox(height: 16), Note('This paper is no longer on this device.', tint: Tint.muted)]);
+    final s = School.of(context);
+    final n = _changed.length;
+    return DrillPage(
+      title: '${p['exam']} · ${p['subject'] ?? 'Paper'}',
+      subtitle: '${streamName(s.db, widget.stream)} · out of ${p['marks']}',
+      action: n == 0 ? 'Save marks' : 'Save ${plural(n, 'mark')}',
+      onAction: _save,
+      children: [
+        const SizedBox(height: 4),
+        const Note('Leave a box empty if the student did not sit the paper.', tint: Tint.muted),
+        Group(
+          title: 'Students · ${_kids.length}',
+          top: 16,
+          empty: 'No students are placed in this class.',
+          children: [
+            for (final k in _kids)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${k['name']}', style: Ex.text(size: 15, weight: FontWeight.w600)),
+                          Text('Adm ${k['number']}', style: Ex.text(size: 12.5, color: kMuted)),
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      width: 96,
+                      child: TextField(
+                        controller: _ctrl[hexOf(k['id'])],
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: '—',
+                          suffixText: '/${p['marks']}',
+                          filled: true,
+                          fillColor: Ex.white,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

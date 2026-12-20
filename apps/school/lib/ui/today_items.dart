@@ -136,7 +136,26 @@ TodayData computeToday(Db db, Access a) {
       updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Payment received', meta: n(((p['amount'] as int?) ?? 0) / 100), tag: e.value, go: Go.child, target: e.key, when: (p['paid'] as int?) ?? 0));
     }
     if (db.hasTable('transfers')) {
-      for (final t in db.select('SELECT status, created, updated, expires FROM transfers WHERE student = ? AND way = 0 AND status IN (0, 3) ORDER BY created DESC LIMIT 1', [kid])) {
+      for (final t in db.select('SELECT status, created, updated, expires FROM transfers WHERE student = ? AND way = 0 AND status IN (0, 1, 3) ORDER BY created DESC LIMIT 1', [kid])) {
+        if (t['status'] == 1) {
+          // released by the school but held until the fees are paid (or the school lifts the hold)
+          needs.add(TodayItem(
+            icon: Icons.swap_horiz,
+            tint: Tint.red,
+            title: '${e.value}\'s transfer is held',
+            meta: 'Fees are owed · pay them, or ask the school to lift the hold',
+            tag: e.value,
+            action: 'Pay',
+            primary: true,
+            go: Go.pay,
+            target: (() {
+              final inv = db.first('SELECT id FROM invoices WHERE student = ? AND status IN (0, 1) ORDER BY due LIMIT 1', [kid]);
+              return inv == null ? null : hexOf(inv['id']);
+            })(),
+            when: (t['updated'] as int?) ?? now,
+          ));
+          continue;
+        }
         final ready = t['status'] == 3;
         if (!ready && !a.can('transfers', 'approve', [(scope: Scope.student, object: e.key)])) continue;
         needs.add(TodayItem(
@@ -242,13 +261,13 @@ TodayData computeToday(Db db, Access a) {
     if (adm > 0) updates.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.ink, title: '${plural(adm, 'new admission')}', meta: 'In the last 7 days', tag: 'Students', when: now));
   }
 
-  // Everyone: pinned notices not read; new notices
+  // Everyone: pinned notices not read (new ones are listed under Notices on the same page)
   for (final nt in db.select(
     'SELECT id, title, pinned, published FROM notices n WHERE published IS NOT NULL AND (expires IS NULL OR expires > ?) AND (published > ? OR pinned = 1) AND NOT EXISTS (SELECT 1 FROM reads r WHERE r.notice = n.id AND r.user = ?) ORDER BY published DESC',
     [now, week, me],
   )) {
     final item = TodayItem(icon: Icons.campaign_outlined, tint: Tint.ink, title: nt['title'] as String? ?? 'Notice', meta: 'New notice · ${ago(nt['published'] as int?)}', tag: 'Notice', action: 'Read', go: Go.notice, target: hexOf(nt['id']), when: (nt['published'] as int?) ?? 0);
-    (nt['pinned'] == 1 ? needs : updates).add(item);
+    if (nt['pinned'] == 1) needs.add(item);
   }
 
   needs.sort((x, y) => x.when.compareTo(y.when));

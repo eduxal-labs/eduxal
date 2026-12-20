@@ -54,6 +54,7 @@ abstract final class Icons {
   static const IconData ads_click = LucideIcons.mousePointerClick;
   static const IconData apps = LucideIcons.layoutGrid;
   static const IconData article_outlined = LucideIcons.fileText;
+  static const IconData attach_file = LucideIcons.paperclip;
   static const IconData assignment_ind_outlined = LucideIcons.squareUser;
   static const IconData cake_outlined = LucideIcons.cake;
   static const IconData calendar_month_outlined = LucideIcons.calendarDays;

@@ -42,7 +42,7 @@ class TermsArea extends StatelessWidget {
       query: (db, s) => (
         terms: db.select('SELECT * FROM terms ORDER BY starts DESC'),
         tts: db.select(
-          'SELECT t.*, te.name AS term_name, (SELECT count(*) FROM slots sl WHERE sl.timetable = t.id) AS n FROM timetables t LEFT JOIN terms te ON te.id = t.term '
+          'SELECT t.*, te.name AS term_name, (SELECT coalesce(sum(coalesce(sl.span, 1)), 0) FROM slots sl WHERE sl.timetable = t.id) AS n FROM timetables t LEFT JOIN terms te ON te.id = t.term '
           'WHERE t.status != 2 ORDER BY t.status, t.updated DESC',
         ),
         streams: db.select(
