@@ -66,5 +66,5 @@ class PersonAvatar extends StatelessWidget {
   final int? photo;
   final double size;
   @override
-  Widget build(BuildContext context) => Avatar(name: name, id: id, photo: photo, size: size, load: api.photo);
+  Widget build(BuildContext context) => Avatar(name: name, id: id, photo: photo, size: size, load: (u) => api.photo(u, photo));
 }

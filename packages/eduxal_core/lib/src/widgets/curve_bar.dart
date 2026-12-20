@@ -116,7 +116,10 @@ class _CurveBarState extends State<CurveBar> with SingleTickerProviderStateMixin
                         label: widget.items[i].$2,
                         child: InkResponse(
                           onTap: () => widget.onSelected(i),
-                          radius: 36,
+                          // Kept inside the tab's slot: a hover or splash circle must not bulge above the bar.
+                          containedInkWell: true,
+                          highlightShape: BoxShape.rectangle,
+                          hoverColor: Colors.transparent,
                           child: Stack(
                             clipBehavior: Clip.none,
                             alignment: Alignment.topCenter,

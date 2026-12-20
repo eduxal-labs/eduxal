@@ -188,8 +188,8 @@ class _Resource extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ToneChip('$held of ${all.length}', tone: any ? Tone.ok : Tone.off),
-              const SizedBox(width: 6),
-              const Icon(Icons.expand_more, color: Ex.muted),
+              // Phones: a tap opens the row, so no arrow (as the web).
+              if (isWide(context)) ...[const SizedBox(width: 6), const Icon(Icons.expand_more, color: Ex.muted)],
             ],
           ),
           expandedAlignment: Alignment.centerLeft,

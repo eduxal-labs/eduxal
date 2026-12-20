@@ -40,7 +40,8 @@ class StaffApi {
   /// Session: { id, name, platform, status, expires, created, current? }
   Future<List<Json>> sessions() => c.items('/account/sessions');
   Future<Json> revokeSession(String id) => c.delete('/account/sessions/$id');
-  Future<Uint8List> photo(String user) => c.bytes('/users/$user/photo');
+  /// ?v= is the upload stamp, so a new photo never comes from the browser's cache (as the web).
+  Future<Uint8List> photo(String user, [int? stamp]) => c.bytes('/users/$user/photo${stamp == null ? '' : '?v=$stamp'}');
 
   // ---------- access ----------
   /// { roles: [{role, scope, object}], can: { resource: { action: [{scope, object}] } } }
