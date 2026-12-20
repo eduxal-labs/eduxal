@@ -1,4 +1,4 @@
-// Overview: a greeting with today's summary, picture tiles (rings, sparklines, day bars) built from real
+// Overview: today's summary, picture tiles (rings, sparklines, day bars) built from real
 // totals and recent rows, what needs the caller, and who joined lately.
 
 import 'package:eduxal_core/eduxal_core.dart';
@@ -281,16 +281,7 @@ class _OverviewPageState extends State<OverviewPage> {
   }
 }
 
-String _greeting() {
-  final h = DateTime.now().hour;
-  return h < 12
-      ? 'Good morning'
-      : h < 17
-      ? 'Good afternoon'
-      : 'Good evening';
-}
-
-/// Greeting, today's date, and one line on what is waiting.
+/// The page title with today's date, and one line on what is waiting (no greeting: Geek, Dec 20).
 class _Hero extends StatelessWidget {
   const _Hero({required this.needs});
   final List<_Need>? needs;
@@ -298,7 +289,6 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final acct = session.account;
-    final first = (acct?.str('name') ?? '').split(RegExp(r'\s+')).first;
     final roles = session.me?.list('roles') ?? [];
     final title = acct?.obj('staff')?.str('title') ?? 'Eduxal staff';
     final urgent = needs?.where((x) => x.tone == Tone.bad).length ?? 0;
@@ -334,7 +324,7 @@ class _Hero extends StatelessWidget {
       children: [
         Text(DateFormat('EEEE, d MMMM').format(DateTime.now()).toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w700, color: Ex.tealInk).copyWith(letterSpacing: 1.1)),
         const SizedBox(height: 6),
-        Text('${_greeting()}, $first', style: Ex.heading(size: wide ? 34 : 28, weight: FontWeight.w800).copyWith(letterSpacing: -0.6, height: 1.1)),
+        Text('Overview', style: Ex.heading(size: wide ? 34 : 28, weight: FontWeight.w800).copyWith(letterSpacing: -0.6, height: 1.1)),
         const SizedBox(height: 6),
         Text('$title · ${plural(roles.length, 'role')}', style: Ex.text(size: 15, color: Ex.muted)),
       ],
@@ -518,7 +508,7 @@ List<_TileSpec> _tiles(_Data? d) {
     final failedN = bad.fold(0, (a, b) => a + b);
     out.add(
       _TileSpec(
-        icon: LucideIcons.sparkles,
+        icon: LucideIcons.cpu,
         tone: failedN > 0 ? Tone.wait : Tone.info,
         label: 'AI runs, last 7 days',
         path: '/ai',

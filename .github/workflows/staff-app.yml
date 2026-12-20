@@ -45,12 +45,20 @@ jobs:
           if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/upload.jks" 2>/dev/null; then
             echo "::error::STAFF_KEYSTORE is not valid base64 (${#CLEAN} characters; it should start with MII and be the .jks encoded with base64 -w0)"; exit 1
           fi
-          if ! keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
-            echo "::error::STAFF keystore, STAFF_KEYSTORE_PASSWORD or STAFF_KEY_ALIAS do not match"; exit 1
+          # Passwords and alias are only letters and digits (make-android-keys.sh): drop anything a paste added.
+          STORE_PASSWORD=$(printf '%s' "$STORE_PASSWORD" | tr -cd 'A-Za-z0-9'); KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -cd 'A-Za-z0-9'); KEY_PASSWORD=$(printf '%s' "$KEY_PASSWORD" | tr -cd 'A-Za-z0-9')
+          keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASSWORD" >/dev/null || { echo "::error::STAFF_KEYSTORE_PASSWORD (${#STORE_PASSWORD} characters) does not open the keystore"; exit 1; }
+          if ! keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+            ALIASES=$(keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASSWORD" | sed -n 's/^Alias name: //p' | tr '\n' ' ')
+            echo "::error::STAFF_KEY_ALIAS does not match; the keystore holds: $ALIASES"; exit 1
           fi
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "${KEY_PASSWORD:-$STORE_PASSWORD}" > android/key.properties
       - run: flutter build apk --release
       - run: flutter build appbundle --release
+      # Show which certificate signed the APK (a debug build says "Android Debug").
+      - run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E "Signer #1 certificate (DN|SHA-256)" | tee -a "$GITHUB_STEP_SUMMARY"
       - run: |
           cp build/app/outputs/flutter-apk/app-release.apk eduxal-staff-android.apk
           cp build/app/outputs/bundle/release/app-release.aab eduxal-console-android.aab

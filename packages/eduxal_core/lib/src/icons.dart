@@ -16,7 +16,7 @@ abstract final class Icons {
   static const IconData arrow_drop_down = LucideIcons.chevronDown;
   static const IconData arrow_forward = LucideIcons.arrowRight;
   static const IconData assignment_outlined = LucideIcons.clipboardList;
-  static const IconData auto_awesome_outlined = LucideIcons.sparkles;
+  static const IconData auto_awesome_outlined = LucideIcons.cpu;
   static const IconData badge_outlined = LucideIcons.user;
   static const IconData block = LucideIcons.ban;
   static const IconData calendar_today_outlined = LucideIcons.calendar;
