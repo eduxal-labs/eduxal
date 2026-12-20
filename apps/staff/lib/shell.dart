@@ -212,6 +212,13 @@ class MorePage extends StatelessWidget {
   const MorePage({super.key});
   @override
   Widget build(BuildContext context) {
+    // Wide screens have the sidebar instead (as the web, /more goes home there).
+    if (isWide(context)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go('/');
+      });
+      return const SizedBox.shrink();
+    }
     final visible = visibleSections();
     final rest = visible.skip(4).toList();
     Widget item(IconData icon, String label, VoidCallback onTap) => Material(
