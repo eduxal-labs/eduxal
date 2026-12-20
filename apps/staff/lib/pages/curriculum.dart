@@ -407,7 +407,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
     if (rows == null) return const Skeleton(rows: 5, height: 60);
     final l = _childLevel!;
     if (rows.isEmpty) {
-      return EmptyState(
+      final empty = EmptyState(
         icon: Icons.menu_book_outlined,
         title: 'No ${curriculumLevels[_depth]} yet',
         body: _canCreate
@@ -416,6 +416,8 @@ class _CurriculumPageState extends State<CurriculumPage> {
             ? 'You hold no curriculum roles that let you see one.'
             : null,
       );
+      // As the web: the list's line under the tabs stays when it is empty.
+      return _depth == 0 ? empty : Column(children: [const Divider(), empty]);
     }
     return Column(children: [const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
   }

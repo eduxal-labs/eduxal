@@ -559,13 +559,27 @@ class PeopleHereState extends State<PeopleHere> {
                     const SizedBox(width: 8),
                     if (canChange)
                       SizedBox(
-                        width: 132,
-                        child: SelectBox<int>(
-                          value: m.i('relation'),
-                          options: [for (final r in _rels) (r.i('id'), relName(r))],
-                          onChanged: (v) {
-                            if (v != m.i('relation')) _change(m, v);
-                          },
+                        width: 100,
+                        // As the web's small pill select.
+                        child: Container(
+                          height: 32,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+                          decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: Ex.line3)),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<int>(
+                              value: m.i('relation'),
+                              isExpanded: true,
+                              isDense: true,
+                              icon: const Icon(LucideIcons.chevronDown, size: 14, color: Ex.ink),
+                              style: Ex.text(size: 13.5),
+                              borderRadius: BorderRadius.circular(12),
+                              dropdownColor: Ex.white,
+                              items: [for (final r in _rels) DropdownMenuItem(value: r.i('id'), child: Text(relName(r), overflow: TextOverflow.ellipsis))],
+                              onChanged: (v) {
+                                if (v != null && v != m.i('relation')) _change(m, v);
+                              },
+                            ),
+                          ),
                         ),
                       )
                     else
