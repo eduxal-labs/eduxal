@@ -9,6 +9,7 @@ import '../api.dart';
 import '../labels.dart';
 import '../route_args.dart';
 import '../session.dart';
+import 'school_register.dart';
 import 'schools_kit.dart';
 import 'staff_shared.dart' show Toolbar;
 
@@ -80,40 +81,13 @@ class _SchoolsPageState extends State<SchoolsPage> {
 
   void _set(Map<String, String?> changes) => context.go(withQuery('/schools', a.query, changes));
 
-  Future<void> _register() => openForm(
-    context,
-    title: 'Register a school',
-    intro: 'The owner gets access when they next sign in with this phone number. Someone new is invited.',
-    submit: 'Register school',
-    fields: [
-      const FieldSpec('name', 'School name', required: true, max: 120, placeholder: 'Hillcrest Academy'),
-      const FieldSpec(
-        'slug',
-        'Short name',
-        max: 40,
-        hint: 'Used in links and sign-in. Lowercase letters, digits and dashes. Left empty, it is made from the name.',
-      ),
-      FieldSpec('country', 'Country', type: FieldType.select, required: true, value: 'KE', options: _countryOptions()),
-      const FieldSpec('county', 'County or region', max: 80),
-      const FieldSpec('kind', 'Kind', type: FieldType.select, value: '0', required: true, options: _kinds),
-      const FieldSpec('phone', "Owner's phone", type: FieldType.tel, required: true, placeholder: '+254712345678', hint: 'With the country code.'),
-      const FieldSpec('owner', "Owner's name", max: 100, hint: 'Needed when the owner has no Eduxal account yet.'),
-    ],
-    onSubmit: (v) async {
-      final name = v.text('name')!;
-      final s = await api.registerSchool({
-        'name': name,
-        'slug': v.text('slug') ?? slugify(name),
-        'country': v.text('country'),
-        'county': ?v.text('county'),
-        'kind': int.parse(v.text('kind') ?? '0'),
-        'owner': {'phone': v.text('phone'), 'name': ?v.text('owner')},
-      });
-      toast('${s.str('name')} registered');
-      _list.load(quiet: true);
-      if (mounted) context.go(withQuery('/schools/${s.str('id')}', a.query));
-    },
-  );
+  Future<void> _register() async {
+    final s = await showRegisterSchool(context);
+    if (s == null) return;
+    toast('${s.str('name')} registered');
+    _list.load(quiet: true);
+    if (mounted) context.go(withQuery('/schools/${s.str('id')}', a.query));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -292,22 +266,12 @@ class _SchoolDetailState extends State<SchoolDetail> {
     );
   }
 
-  Future<void> _addOwner(Json s) => openForm(
-    context,
-    title: 'Add an owner',
-    intro: 'Owners run the school in the Eduxal app. Someone without an account is invited and joins when they sign in.',
-    submit: 'Add owner',
-    fields: const [
-      FieldSpec('phone', 'Phone', type: FieldType.tel, required: true, placeholder: '+254712345678'),
-      FieldSpec('name', 'Name', max: 100, hint: 'Needed for someone without an account.'),
-    ],
-    onSubmit: (v) async {
-      await api.addOwner(s.str('id'), phone: v.text('phone')!, name: v.text('name'));
-      toast('Owner added');
-      await _load();
-      _loadMembers();
-    },
-  );
+  Future<void> _addOwner(Json s) async {
+    if (await showAddOwner(context, s.str('id')) != true) return;
+    toast('Owner added');
+    await _load();
+    _loadMembers();
+  }
 
   Future<void> _removeOwner(Json s, Json o) => confirmAction(
     context,
