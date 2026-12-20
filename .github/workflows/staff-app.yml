@@ -94,7 +94,16 @@ jobs:
             adb exec-out screencap -p > smoke.png
             adb logcat -d > logcat.txt
             adb shell dumpsys activity top | head -40 > top.txt || true
-            grep -E "E/flutter|AndroidRuntime|FATAL|Unhandled Exception" logcat.txt | head -60 || true
+            PID=$(adb shell pidof com.eduxal.staff || true); echo "app pid: $PID"
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml > /dev/null 2>&1 || true
+            grep -E "E/flutter|I/flutter|AndroidRuntime|FATAL|Unhandled Exception|Displayed com.eduxal|ANR" logcat.txt | grep -v "RuntimeInit\|Monkey\|boot image\|lock profiling\|VM exiting" | head -80 || true
+            [ -n "$PID" ] && grep " $PID " logcat.txt | grep -E " (E|W) " | head -60 || true
+      # The screenshot also goes on a "staff-smoke" pre-release (readable where artifacts are not).
+      - if: always()
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh release delete staff-smoke --yes --cleanup-tag || true
+          gh release create staff-smoke smoke.png logcat.txt --prerelease --target "${{ github.sha }}" --title "Console start-up check" --notes "Screenshot and log of the release APK 40 s after launch on an Android 14 emulator (${GITHUB_SHA::7})." || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
