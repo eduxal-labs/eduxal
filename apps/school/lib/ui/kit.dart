@@ -26,8 +26,8 @@ enum Tint {
 // The app's look (Geek, Dec 20 reference): a cool light background, white cards with large
 // rounded corners and soft borders, plain line icons, uppercase group labels, roomy rows.
 const kBg = Color(0xFFF5F6F8);
-const kLine = Color(0xFFEDEFF2);
-const kCardBorder = Color(0xFFE4E7EC);
+const kLine = Color(0xFFF0F1F4);
+const kCardBorder = Color(0xFFEAECF0);
 const kMuted = Color(0xFF5B6075);
 const kBody = Color(0xFF3D4366);
 
@@ -93,14 +93,14 @@ class Item extends StatelessWidget {
         leading ??
         SizedBox(
           width: 28,
-          child: Icon(icon, size: 22, color: tint == Tint.ink ? kBody : tint.fg),
+          child: Icon(icon, size: 20, color: tint == Tint.ink ? kBody : tint.fg),
         );
     final titleLine = Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(title, style: Ex.text(size: wide ? 15 : 16, weight: FontWeight.w500, height: 1.3, color: danger ? Ex.redInk : Ex.ink)),
+        Text(title, style: Ex.text(size: wide ? 14.5 : 15, weight: FontWeight.w400, height: 1.3, color: danger ? Ex.redInk : Ex.ink)),
         if (tag != null) Pill(tag!, tint: tagTint),
         if (waiting) const Pill('Waiting to sync', tint: Tint.amber),
       ],
@@ -122,7 +122,9 @@ class Item extends StatelessWidget {
                     child: Text(action!),
                   ),
           );
-    final rightText = right == null ? null : Text(right!, style: Ex.text(size: 13, weight: FontWeight.w600, color: rightTint.fg));
+    final rightText = right == null
+        ? null
+        : Text(right!, style: rightTint == Tint.muted ? Ex.text(size: 14, color: kMuted) : Ex.text(size: 13, weight: FontWeight.w600, color: rightTint.fg));
 
     final Widget body = wide
         ? ConstrainedBox(
@@ -144,11 +146,11 @@ class Item extends StatelessWidget {
             ),
           )
         : Padding(
-            padding: EdgeInsets.fromLTRB(18, 15, trailing == null ? 16 : 6, 15),
+            padding: EdgeInsets.fromLTRB(16, 12, trailing == null ? 14 : 4, 12),
             child: Row(
               children: [
                 lead,
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +160,7 @@ class Item extends StatelessWidget {
                 if (rightText != null) ...[const SizedBox(width: 10), rightText],
                 if (button != null) ...[const SizedBox(width: 10), button],
                 if (trailing != null) ...[const SizedBox(width: 4), trailing!],
-                if (button == null && trailing == null && (rightText == null || chevron) && onTap != null && !danger) ...[const SizedBox(width: 6), const Icon(Icons.chevron_right, color: Ex.faint)],
+                if (button == null && trailing == null && (rightText == null || chevron) && onTap != null && !danger) ...[const SizedBox(width: 6), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
               ],
             ),
           );
@@ -232,7 +234,7 @@ class GroupTitle extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: Ex.text(size: 13, weight: FontWeight.w700, color: kMuted).copyWith(letterSpacing: 0.9));
+      Text(text.toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w600, color: const Color(0xFF6B7186)).copyWith(letterSpacing: 0.8));
 }
 
 /// White card with hairlines between children.
@@ -242,7 +244,7 @@ class CardList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(20)),
+    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -622,22 +624,22 @@ class ValueRow extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
+        padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
         child: Row(
           children: [
-            SizedBox(width: 28, child: Icon(icon, size: 22, color: kBody)),
+            SizedBox(width: 28, child: Icon(icon, size: 20, color: kBody)),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: Ex.text(size: 13.5, color: kMuted)),
-                  const SizedBox(height: 2),
-                  Text(value.isEmpty ? (empty ?? '') : value, style: Ex.text(size: 16.5, weight: FontWeight.w500, color: value.isEmpty ? kMuted : Ex.ink)),
+                  Text(label, style: Ex.text(size: 12.5, color: kMuted)),
+                  const SizedBox(height: 1),
+                  Text(value.isEmpty ? (empty ?? '') : value, style: Ex.text(size: 15, color: value.isEmpty ? kMuted : Ex.ink)),
                 ],
               ),
             ),
-            if (onTap != null) const Icon(Icons.chevron_right, color: Ex.faint),
+            if (onTap != null) const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
           ],
         ),
       ),

@@ -75,13 +75,13 @@ class _AccountBodyState extends State<AccountBody> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
           children: [
             Center(child: _PhotoHeader(busy: _photoBusy, onTap: _photoMenu)),
-            const SizedBox(height: 16),
-            Text(a.str('name'), textAlign: TextAlign.center, style: Ex.heading(size: 26, weight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            Text(a.str('name'), textAlign: TextAlign.center, style: Ex.heading(size: 22, weight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text(a.str('phone'), textAlign: TextAlign.center, style: Ex.text(size: 16, color: kMuted)),
+            Text(a.str('phone'), textAlign: TextAlign.center, style: Ex.text(size: 15, color: kMuted)),
             Group(
               title: 'Profile',
-              top: 28,
+              top: 24,
               children: [
                 ValueRow(icon: LucideIcons.user, label: 'Name', value: a.str('name'), onTap: _editName),
                 ValueRow(icon: LucideIcons.phone, label: 'Phone', value: a.str('phone'), onTap: _changePhone),
@@ -420,14 +420,14 @@ class _PhotoHeader extends StatelessWidget {
     child: GestureDetector(
       onTap: busy ? null : onTap,
       child: SizedBox(
-        width: 124,
-        height: 124,
+        width: 112,
+        height: 112,
         child: Stack(
           children: [
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(color: Ex.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))]),
-              child: const MyPhoto(size: 116),
+              child: const MyPhoto(size: 104),
             ),
             if (busy) const Positioned.fill(child: Center(child: SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3)))),
             Positioned(
@@ -436,10 +436,10 @@ class _PhotoHeader extends StatelessWidget {
               child: Tooltip(
                 message: 'Change your photo',
                 child: Container(
-                  width: 38,
-                  height: 38,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(color: Ex.tealInk, shape: BoxShape.circle, border: Border.all(color: Ex.white, width: 3)),
-                  child: const Icon(LucideIcons.camera, size: 17, color: Ex.white),
+                  child: const Icon(LucideIcons.camera, size: 15, color: Ex.white),
                 ),
               ),
             ),

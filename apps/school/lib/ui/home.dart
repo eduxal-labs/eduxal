@@ -4,6 +4,7 @@
 // active school opens straight into it; the school name in its header comes back here.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
@@ -108,23 +109,25 @@ class _HomePageState extends State<HomePage> {
                                 )
                               : const SizedBox.shrink(),
                         ),
-                        Text('Your schools', style: Ex.heading(size: 28, weight: FontWeight.w800)),
+                        Text('Your schools', style: Ex.heading(size: 26, weight: FontWeight.w700)),
                         const SizedBox(height: 14),
                         for (final i in invites) _Invite(row: i),
-                        if (active.isEmpty && invites.isEmpty) _NoSchools(),
+                        if (active.isEmpty && invites.isEmpty) const _NoSchools(),
                         if (wide)
                           Wrap(
                             spacing: 14,
                             runSpacing: 14,
                             children: [for (final s in active) SizedBox(width: 340, child: _SchoolCard(row: s, onOpen: () => _open(s)))],
                           )
-                        else
+                        else if (active.isNotEmpty)
                           CardList([for (final s in active) _SchoolRow(row: s, onOpen: () => _open(s))]),
+                        if (active.isNotEmpty) ...[
                         const SizedBox(height: 22),
                         Text(
                           'Missing a school? Ask them to add ${session.account.str('phone').isEmpty ? 'your phone number' : session.account.str('phone')}. It shows here as an invitation.',
                           style: Ex.text(size: 13.5, color: kMuted, height: 1.45),
                         ),
+                        ],
                       ],
                     ),
                   ),
@@ -138,26 +141,136 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+/// No schools and no invitations yet: what to do, with your number ready to give the school.
 class _NoSchools extends StatelessWidget {
+  const _NoSchools();
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: CardList([
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('No schools yet', style: Ex.heading(size: 18)),
-            const SizedBox(height: 6),
-            Text(
-              'When a school adds your phone number, the invitation appears here. Pull down to check again.',
-              style: Ex.text(size: 14.5, color: kMuted, height: 1.45),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) {
+    final phone = session.account.str('phone');
+    Widget step(int n, String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: Ex.tealSoft, shape: BoxShape.circle),
+            child: Text('$n', style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.tealInk)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: Text(text, style: Ex.text(size: 15, color: Ex.ink, height: 1.35))),
+        ],
       ),
-    ]),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 18),
+        const Center(child: _EmptyArt()),
+        const SizedBox(height: 22),
+        Text('No schools yet', textAlign: TextAlign.center, style: Ex.heading(size: 21, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            'When a school adds your number, its invitation shows up here and you join in one tap.',
+            textAlign: TextAlign.center,
+            style: Ex.text(size: 15, color: kMuted, height: 1.5),
+          ),
+        ),
+        const SizedBox(height: 26),
+        if (phone.isNotEmpty) ...[
+          CardList([
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
+              child: Row(
+                children: [
+                  const SizedBox(width: 24, child: Icon(LucideIcons.phone, size: 20, color: kBody)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Your number', style: Ex.text(size: 12.5, color: kMuted)),
+                        Text(phone, style: Ex.text(size: 15.5, color: Ex.ink)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy your number',
+                    icon: const Icon(LucideIcons.copy, size: 19),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: phone));
+                      toast('Number copied.');
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ]),
+          const SizedBox(height: 22),
+        ],
+        const Padding(padding: EdgeInsets.only(left: 6, bottom: 10), child: GroupTitle('How to join')),
+        CardList([
+          step(1, 'Give the school office your number'),
+          step(2, 'Accept the invitation when it appears here'),
+          step(3, 'The school opens, and keeps working offline'),
+        ]),
+        const SizedBox(height: 22),
+        Center(
+          child: TextButton.icon(
+            onPressed: () async {
+              await session.refresh();
+              if (session.offline) toast('You are offline. Pull down to check again when you are back online.', bad: true);
+            },
+            icon: const Icon(LucideIcons.refreshCw, size: 17),
+            label: const Text('Check again'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A school in a soft circle with an invitation landing on it: the empty home's picture.
+class _EmptyArt extends StatelessWidget {
+  const _EmptyArt();
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 150,
+    height: 132,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(width: 132, height: 132, decoration: BoxDecoration(shape: BoxShape.circle, color: Ex.tealSoft.withValues(alpha: 0.55))),
+        Container(width: 96, height: 96, decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.tealSoft)),
+        Container(
+          width: 60,
+          height: 60,
+          decoration: BoxDecoration(
+            color: Ex.white,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 6))],
+          ),
+          child: const Icon(LucideIcons.school, size: 30, color: Ex.tealInk),
+        ),
+        Positioned(
+          right: 6,
+          top: 14,
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Ex.white,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))],
+            ),
+            child: const Icon(LucideIcons.mail, size: 17, color: Ex.ink),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
