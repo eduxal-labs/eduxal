@@ -32,7 +32,7 @@ class PageScroll extends StatelessWidget {
 
 /// A search box that reports the trimmed text 300 ms after typing stops.
 class SearchField extends StatefulWidget {
-  const SearchField({super.key, required this.initial, required this.hint, required this.onSearch, this.width = 340});
+  const SearchField({super.key, required this.initial, required this.hint, required this.onSearch, this.width = 460});
   final String initial;
   final String hint;
   final ValueChanged<String> onSearch;
@@ -87,8 +87,11 @@ class _SearchFieldState extends State<SearchField> {
 
 /// A compact dropdown filter; '' is the "any" value.
 class SelectFilter extends StatelessWidget {
-  const SelectFilter({super.key, required this.label, required this.value, required this.options, required this.onChanged});
+  const SelectFilter({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.expand = false});
   final String label;
+
+  /// Fill the width given (only inside a bounded parent, e.g. Expanded).
+  final bool expand;
   final String value;
   final List<(String, String)> options;
   final ValueChanged<String> onChanged;
@@ -98,8 +101,9 @@ class SelectFilter extends StatelessWidget {
     return Semantics(
       label: label,
       child: Container(
-        height: 44,
-        padding: const EdgeInsets.only(left: 14, right: 8),
+        height: 42,
+        constraints: const BoxConstraints(minWidth: 150),
+        padding: const EdgeInsets.only(left: 12, right: 8),
         decoration: BoxDecoration(
           color: Ex.white,
           borderRadius: BorderRadius.circular(12),
@@ -109,10 +113,11 @@ class SelectFilter extends StatelessWidget {
           child: DropdownButton<String>(
             value: v,
             isDense: true,
+            isExpanded: expand,
             borderRadius: BorderRadius.circular(12),
             dropdownColor: Ex.white,
-            style: Ex.text(size: 14),
-            icon: const Icon(Icons.expand_more, size: 20, color: Ex.muted),
+            style: Ex.text(size: 15),
+            icon: const Icon(Icons.expand_more, size: 18, color: Ex.muted),
             items: [
               for (final o in options)
                 DropdownMenuItem(

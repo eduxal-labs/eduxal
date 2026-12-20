@@ -468,8 +468,9 @@ class _SchoolDetailState extends State<SchoolDetail> {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Flexible(
+                    Expanded(
                       child: SelectFilter(
+                        expand: true,
                         label: 'Curriculum to adopt',
                         value: _adopting,
                         options: [('', 'Add a curriculum…'), for (final c in catalog) (c.str('id'), c.str('name'))],

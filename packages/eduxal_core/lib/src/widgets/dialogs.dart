@@ -17,8 +17,14 @@ void toast(String text, {bool bad = false}) {
   final m = messengerKey.currentState;
   if (m == null) return;
   m.hideCurrentSnackBar();
+  // As the web: at the bottom right on wide screens, at most 420 wide; across the bottom on phones.
+  final w = MediaQuery.maybeSizeOf(m.context)?.width ?? 0;
+  final wide = w >= 760;
   m.showSnackBar(
     SnackBar(
+      margin: wide ? EdgeInsets.only(left: (w - 444).clamp(24, double.infinity).toDouble(), right: 24, bottom: 24) : const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       backgroundColor: bad ? Ex.redInk : Ex.ink,
       duration: Duration(milliseconds: bad ? 6000 : 3500),
       content: Row(
@@ -261,13 +267,16 @@ class FieldInput extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         input,
+        // The hint sits under the input, flush with it (as the web's .hint), not indented inside the field.
+        if (f.hint != null) ...[const SizedBox(height: 6), Text(f.hint!, style: Ex.text(size: 13, color: Ex.muted))],
       ],
     );
   }
 
   Widget _input(BuildContext context) {
     final f = spec;
-    final deco = InputDecoration(helperText: f.hint, hintText: f.placeholder);
+    // No character counter: the web shows none (maxLength still limits input).
+    final deco = InputDecoration(hintText: f.placeholder, counterText: '');
     switch (f.type) {
       case FieldType.checkbox:
         return CheckboxListTile(
@@ -285,6 +294,10 @@ class FieldInput extends StatelessWidget {
           isExpanded: true,
           decoration: deco,
           validator: (x) => f.required && (x == null || x.isEmpty) ? 'Choose ${f.label.toLowerCase()}.' : null,
+          icon: const Icon(Icons.expand_more, size: 18, color: Ex.muted),
+          style: Ex.text(size: 15),
+          borderRadius: BorderRadius.circular(12),
+          dropdownColor: Ex.white,
           items: [
             for (final o in f.options)
               DropdownMenuItem(

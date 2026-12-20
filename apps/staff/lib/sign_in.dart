@@ -219,7 +219,9 @@ class _SignInPageState extends State<SignInPage> {
           child: OutlinedButton(
             onPressed: _countriesLoading && _countries.isEmpty ? null : _pickCountry,
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 52),
+              minimumSize: const Size(0, 46),
+              backgroundColor: Ex.white,
+              side: const BorderSide(color: Ex.line3),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -258,6 +260,8 @@ class _SignInPageState extends State<SignInPage> {
     _errorLine(),
     const SizedBox(height: 20),
     FilledButton(onPressed: _busy ? null : _sendCode, child: Text(_busy ? 'Sending…' : 'Send code')),
+    const SizedBox(height: 22),
+    Text('For Eduxal staff. Schools and families use the Eduxal app.', style: Ex.mutedSmall, textAlign: TextAlign.center),
   ];
 
   List<Widget> _codeStep() => [

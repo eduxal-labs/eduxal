@@ -147,8 +147,10 @@ ThemeData eduxalTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Ex.white,
+      // As the web: inputs keep their white fill on hover.
+      hoverColor: Colors.transparent,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: border(Ex.line3),
       enabledBorder: border(Ex.line3),
       focusedBorder: border(Ex.teal, 2),

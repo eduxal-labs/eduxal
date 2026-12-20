@@ -139,20 +139,8 @@ class _ShellState extends State<Shell> {
             ),
           ),
           Expanded(
-            child: Column(
-              children: [
-                Container(
-                  height: 67,
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Ex.line)),
-                  ),
-                  alignment: Alignment.centerLeft,
-                  child: _SearchTrigger(onTap: () => openPalette(context)),
-                ),
-                Expanded(child: widget.child),
-              ],
-            ),
+            // As the web: no top bar; Ctrl/Cmd+K opens the palette.
+            child: widget.child,
           ),
         ],
       ),
@@ -338,46 +326,6 @@ class _NavItem extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SearchTrigger extends StatelessWidget {
-  const _SearchTrigger({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(999),
-    child: Container(
-      width: 480,
-      height: 42,
-      padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
-      decoration: BoxDecoration(
-        color: Ex.white,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Ex.line),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.search, size: 18, color: Ex.muted),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text('Search or jump to…', style: Ex.text(size: 15, color: Ex.muted)),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(
-              border: Border.all(color: Ex.line3),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              Theme.of(context).platform == TargetPlatform.macOS ? '⌘K' : 'Ctrl K',
-              style: Ex.text(size: 11.5, weight: FontWeight.w600, color: Ex.muted),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class _AccountButton extends StatelessWidget {

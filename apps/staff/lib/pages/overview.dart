@@ -86,7 +86,7 @@ List<_Need> _needs(_Data d) {
     final meta = [if (mine > 0) '${n(mine)} assigned to you', if (nobody > 0) '${n(nobody)} unassigned'].join(' · ');
     out.add(
       _Need(
-        Icons.confirmation_number_outlined,
+        LucideIcons.appWindow,
         '${n(open.length)}${d.moreTickets ? '+' : ''} open ticket${open.length == 1 ? '' : 's'}',
         meta.isEmpty ? 'Users are waiting for a reply' : meta,
         '/tickets',
@@ -128,7 +128,7 @@ List<_Need> _needs(_Data d) {
     final meta = '${owed.entries.map((e) => money(e.value, e.key)).join(' + ')} outstanding';
     out.add(
       _Need(
-        Icons.account_balance_wallet_outlined,
+        LucideIcons.creditCard,
         '${n(late.length)} overdue invoice${late.length == 1 ? '' : 's'}',
         meta,
         '/billing/invoices?status=3',
@@ -330,7 +330,7 @@ class _Hero extends StatelessWidget {
       ],
     );
     if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [text, const SizedBox(height: 14), status]);
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: text), status]);
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: text), status]);
   }
 }
 
@@ -487,7 +487,7 @@ List<_TileSpec> _tiles(_Data? d) {
     final overdue = list.where((i) => i.i('status') == 3).length;
     out.add(
       _TileSpec(
-        icon: LucideIcons.wallet,
+        icon: LucideIcons.creditCard,
         tone: overdue > 0 ? Tone.bad : Tone.ok,
         label: 'Outstanding',
         path: '/billing/invoices',
@@ -853,7 +853,7 @@ class _NeedsBlock extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text('Needs you', style: Ex.heading(size: 20, weight: FontWeight.w800)),
+            Expanded(child: Text('Needs you', style: Ex.heading(size: 20, weight: FontWeight.w800))),
             const SizedBox(width: 10),
             if (list != null && list.isNotEmpty)
               Container(
@@ -872,7 +872,7 @@ class _NeedsBlock extends StatelessWidget {
             decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(16)),
             child: Row(
               children: [
-                const Icon(LucideIcons.partyPopper, color: Ex.tealInk),
+                const Icon(LucideIcons.circleCheck, color: Ex.tealInk),
                 const SizedBox(width: 14),
                 Expanded(child: Text('All clear. Nothing is waiting on you right now.', style: Ex.text(weight: FontWeight.w600, color: Ex.tealInk))),
               ],
@@ -993,10 +993,14 @@ class _Recent extends StatelessWidget {
         Row(
           children: [
             Expanded(child: Text('Joined lately', style: Ex.heading(size: 20, weight: FontWeight.w800))),
-            TextButton(onPressed: () => context.go('/users'), child: const Text('All people')),
+            TextButton(
+              onPressed: () => context.go('/users'),
+              style: TextButton.styleFrom(minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              child: const Text('All people'),
+            ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
         Container(
           decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Ex.line)),
           padding: const EdgeInsets.symmetric(vertical: 6),
