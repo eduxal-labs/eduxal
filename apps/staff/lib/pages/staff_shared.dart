@@ -159,7 +159,7 @@ class RoutePanel {
 // ---------- custom forms ----------
 
 /// A form that needs more than [openForm] offers: a dialog on desktop, a bottom sheet on phones.
-Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder, {double maxWidth = 560}) {
+Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder, {double maxWidth = 520}) {
   if (isWide(context)) {
     return showDialog<T>(
       context: context,
@@ -338,12 +338,15 @@ class SelectBox<T> extends StatelessWidget {
   final String? hint;
   @override
   Widget build(BuildContext context) => InputDecorator(
-    decoration: InputDecoration(labelText: label, helperText: hint, contentPadding: const EdgeInsets.fromLTRB(14, 6, 8, 6)),
+    decoration: InputDecoration(labelText: label, helperText: hint, contentPadding: const EdgeInsets.fromLTRB(12, 11, 10, 11)),
     child: DropdownButtonHideUnderline(
       child: DropdownButton<T>(
         value: options.any((o) => o.$1 == value) ? value : null,
         isExpanded: true,
         isDense: true,
+        // As the web's select: plain 15px text and a small chevron.
+        style: Ex.text(size: 15),
+        icon: const Icon(LucideIcons.chevronDown, size: 18, color: Ex.muted),
         borderRadius: BorderRadius.circular(12),
         dropdownColor: Ex.white,
         items: [
