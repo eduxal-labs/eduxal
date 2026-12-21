@@ -10,6 +10,7 @@ import 'dart:math' as math;
 
 import '../api.dart';
 import '../names.dart';
+import 'jobs_widgets.dart' show usd;
 import 'overview_widgets.dart';
 import '../route_args.dart';
 import '../session.dart';
@@ -550,7 +551,8 @@ List<_TileSpec> _tiles(_Data? d) {
         value: loading ? null : recent.length,
         sub: recent.isEmpty
             ? 'No runs this week'
-            : '${((recent.length - failedN) * 100 / recent.length).round()}% finished${failedN > 0 ? ' · $failedN failed' : ''}',
+            : '${((recent.length - failedN) * 100 / recent.length).round()}% finished${failedN > 0 ? ' · $failedN failed' : ''}'
+                  '${recent.any((j) => j['cost'] != null) ? ' · ${usd(recent.fold<int>(0, (a, j) => a + j.i('cost')))}' : ''}',
         picture: d == null ? null : DayBars(good: good, bad: bad),
       ),
     );

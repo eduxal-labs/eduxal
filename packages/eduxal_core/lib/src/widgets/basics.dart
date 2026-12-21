@@ -581,36 +581,125 @@ class LineTile extends StatelessWidget {
 
 /// Tabs as a segmented button group (as shadcn's Tabs): a soft grey track with the chosen one on a white
 /// raised button, optional counts in muted text; scrolls sideways when it does not fit.
-class FilterTabs<T> extends StatelessWidget {
+class FilterTabs<T> extends StatefulWidget {
   const FilterTabs({super.key, required this.value, required this.options, required this.onChanged});
   final T value;
   final List<(T, String, Object?)> options;
   final ValueChanged<T> onChanged;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(12)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [for (final o in options) _Tab(label: o.$2, count: o.$3, on: o.$1 == value, onTap: () => onChanged(o.$1))],
+  State<FilterTabs<T>> createState() => _FilterTabsState<T>();
+}
+
+/// The white thumb glides from the old tab to the new one (and resizes) with a soft ease, instead of the
+/// old tab fading out while the new one pops in (Geek, Dec 21: "clean and smooth", not fast and shaky).
+class _FilterTabsState<T> extends State<FilterTabs<T>> {
+  static const _move = Duration(milliseconds: 320);
+  static const _curve = Curves.easeInOutCubic;
+  final _row = GlobalKey();
+  List<GlobalKey> _keys = [];
+
+  /// Left and width of each tab inside the track, once laid out.
+  List<(double, double)>? _rects;
+
+  /// Pages often rebuild their tabs in a new place when the tab changes (another list under the same
+  /// tabs), which makes a new state. The thumb then starts where the same tab set last showed it.
+  static final _last = <String, (double, double)>{};
+  String get _id => widget.options.map((o) => o.$2).join('|');
+  (double, double)? _start;
+
+  @override
+  void initState() {
+    super.initState();
+    _start = _last[_id];
+  }
+
+  void _measure() {
+    final row = _row.currentContext?.findRenderObject() as RenderBox?;
+    if (row == null || !row.hasSize) return;
+    final rects = <(double, double)>[];
+    for (final k in _keys) {
+      final b = k.currentContext?.findRenderObject() as RenderBox?;
+      if (b == null || !b.hasSize) return;
+      rects.add((b.localToGlobal(Offset.zero, ancestor: row).dx, b.size.width));
+    }
+    final old = _rects;
+    final same = old != null && old.length == rects.length && [for (var k = 0; k < rects.length; k++) old[k] == rects[k]].every((x) => x);
+    if (!same && mounted) setState(() => _rects = rects);
+    if (_start != null) {
+      // Show the old spot for one frame, then glide to the chosen tab.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _start = null);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_keys.length != widget.options.length) _keys = [for (final _ in widget.options) GlobalKey()];
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final at = widget.options.indexWhere((o) => o.$1 == widget.value);
+    final rects = _rects;
+    final target = rects != null && at >= 0 && at < rects.length ? rects[at] : null;
+    if (target != null) _last[_id] = target;
+    final thumb = target == null ? null : _start ?? target;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(12)),
+            child: Stack(
+              children: [
+                if (thumb != null)
+                  AnimatedPositioned(
+                    duration: _move,
+                    curve: _curve,
+                    left: thumb.$1,
+                    width: thumb.$2,
+                    top: 0,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Ex.white,
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 3, offset: const Offset(0, 1))],
+                      ),
+                    ),
+                  ),
+                Row(
+                  key: _row,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (i, o) in widget.options.indexed)
+                      _Tab(
+                        key: _keys[i],
+                        label: o.$2,
+                        count: o.$3,
+                        on: o.$1 == widget.value,
+                        // Until measured, the chosen tab paints its own white background.
+                        solo: thumb == null && _start == null,
+                        onTap: () => widget.onChanged(o.$1),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Tab extends StatefulWidget {
-  const _Tab({required this.label, required this.count, required this.on, required this.onTap});
+  const _Tab({super.key, required this.label, required this.count, required this.on, required this.onTap, this.solo = false});
   final String label;
   final Object? count;
   final bool on;
+  final bool solo;
   final VoidCallback onTap;
   @override
   State<_Tab> createState() => _TabState();
@@ -629,27 +718,27 @@ class _TabState extends State<_Tab> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+        child: Container(
           constraints: const BoxConstraints(minHeight: 34),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            color: widget.on ? Ex.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            boxShadow: widget.on ? [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 3, offset: const Offset(0, 1))] : null,
-          ),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: widget.label),
-                if (widget.count != null)
-                  TextSpan(
-                    text: ' ${widget.count}',
-                    style: Ex.text(size: 13.5, weight: FontWeight.w500, color: Ex.muted),
-                  ),
-              ],
-            ),
+          decoration: widget.on && widget.solo ? BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(9)) : null,
+          // Same weight on and off, so no tab changes width while the thumb moves; only the colour eases.
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeInOut,
             style: Ex.text(size: 14, weight: FontWeight.w600, color: widget.on || _hover ? Ex.ink : Ex.muted),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: widget.label),
+                  if (widget.count != null)
+                    TextSpan(
+                      text: ' ${widget.count}',
+                      style: Ex.text(size: 13.5, weight: FontWeight.w500, color: Ex.muted),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

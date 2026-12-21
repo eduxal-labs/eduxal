@@ -60,7 +60,10 @@ class _UsersPageState extends State<UsersPage> {
       PageHead(
         title: 'Users',
         sub: 'Everyone with an Eduxal account. Staff see contact details only; learner records stay inside each school.',
-        actions: [if (session.can('users', 'invite')) Tip(icon: LucideIcons.userPlus, label: 'Invite someone', primary: true, onPressed: _invite)],
+        // The + belongs to People: suspensions are not added from here.
+        actions: [
+          if (session.can('users', 'invite') && !_suspensionsTab) Tip(icon: LucideIcons.userPlus, label: 'Invite someone', primary: true, onPressed: _invite),
+        ],
       ),
       if (session.canAny('users', 'search') && session.canAny('suspensions', 'list'))
         Padding(
@@ -194,6 +197,9 @@ class _SuspensionList extends StatefulWidget {
 }
 
 class _SuspensionListState extends State<_SuspensionList> {
+  String _q = '';
+  List<Json> _shown(List<Json> l) =>
+      _q.isEmpty ? l : l.where((s) => s.str('name').toLowerCase().contains(_q) || s.str('phone').replaceAll(' ', '').contains(_q.replaceAll(' ', ''))).toList();
   String _status = '';
 
   @override
@@ -209,8 +215,9 @@ class _SuspensionListState extends State<_SuspensionList> {
             ...widget.head,
             FilterBar(
               children: [
+                SearchField(initial: _q, hint: 'Name or phone', onSearch: (v) => setState(() => _q = v.trim().toLowerCase())),
                 SelectFilter(
-                  label: 'Suspension status',
+                  label: 'Status',
                   value: _status,
                   options: [
                     ('', 'Open (active, disputed or in review)'),
@@ -224,10 +231,12 @@ class _SuspensionListState extends State<_SuspensionList> {
               ErrorState(error: error, retry: reload)
             else if (list == null)
               const Skeleton(rows: 4)
-            else if (list.isEmpty)
-              const EmptyState(icon: Icons.block, title: 'No suspensions here')
+            else if (_shown(list).isEmpty)
+              EmptyState(icon: Icons.block, title: _q.isEmpty ? 'No suspensions here' : 'No suspensions match')
             else
-              for (final s in list) _SuspensionRow(s: s, open: widget.open, onDone: reload),
+              Group(
+                children: [for (final s in _shown(list)) _SuspensionRow(s: s, open: widget.open, onDone: reload)],
+              ),
           ],
         ),
       ),
@@ -294,11 +303,7 @@ class _SuspensionRow extends StatelessWidget {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LinkText(
-          s.str('name'),
-          style: Ex.text(size: 15, weight: FontWeight.w600),
-          onTap: () => open(s.str('user')),
-        ),
+        Text(s.str('name'), style: Ex.text(size: 15, weight: FontWeight.w500)),
         const SizedBox(height: 2),
         Text('${s.str('phone')} · ${ago(s.n('created'))}${s.i('ends') > 0 ? ' · ends ${date(s.n('ends'))}' : ''}', style: Ex.mutedSmall),
         const SizedBox(height: 4),
@@ -307,28 +312,28 @@ class _SuspensionRow extends StatelessWidget {
       ],
     );
     final side = [StatusChip(label(suspensionStatus, s.n('status'))), ...resolveButtons(context, s, onDone)];
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Ex.line2)),
+    return InkWell(
+      onTap: () => open(s.str('user')),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+        child: wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: text),
+                  const SizedBox(width: 12),
+                  Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: side),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  text,
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: side),
+                ],
+              ),
       ),
-      child: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: text),
-                const SizedBox(width: 12),
-                Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: side),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text,
-                const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: side),
-              ],
-            ),
     );
   }
 }

@@ -35,7 +35,6 @@ class JobsPage extends StatefulWidget {
 class _JobsPageState extends State<JobsPage> {
   List<Json> _items = [];
   String? _next;
-  Json? _totals;
   bool _loading = true;
   bool _more = false;
   Object? _error;
@@ -86,7 +85,6 @@ class _JobsPageState extends State<JobsPage> {
       setState(() {
         _items = items;
         _next = r.s('next');
-        _totals = r.obj('totals');
         if (lesson != null && items.isNotEmpty) _lessonName = items.first.str('lesson_name');
         _error = null;
       });
@@ -108,7 +106,6 @@ class _JobsPageState extends State<JobsPage> {
       setState(() {
         _items = [..._items, ...r.list('items').where((x) => !have.contains(x['id']))];
         _next = r.s('next');
-        _totals = r.obj('totals');
       });
     } catch (e) {
       toastError(e);
@@ -147,8 +144,7 @@ class _JobsPageState extends State<JobsPage> {
         title: 'AI runs',
         sub: 'Lesson checks, question checks and marking trials on Gemini (gemini-decision-2). Only input tokens are billed, at \$0.10 per million.',
       ),
-      _Totals(totals: _totals),
-      const SizedBox(height: 18),
+      // Totals live on Home (Geek, Dec 21: stats belong on the home page, list pages show content).
       FilterTabs<String>(value: tab, options: [for (final t in _tabs) (t, _tabLabel[t]!, null)], onChanged: (v) => _go({'status': v == 'all' ? null : v})),
       const SizedBox(height: 12),
       Wrap(
@@ -247,65 +243,3 @@ class _JobsPageState extends State<JobsPage> {
 }
 
 /// Runs, input tokens and cost of every run matching the filters.
-class _Totals extends StatelessWidget {
-  const _Totals({required this.totals});
-  final Json? totals;
-  @override
-  Widget build(BuildContext context) {
-    final t = totals;
-    final kpis = [
-      ('Runs', t == null ? null : n(t.i('runs')), 'matching filters'),
-      ('Input tokens', t == null ? null : n(t.i('input')), 'output is free'),
-      ('Cost', t == null ? null : usd(t.i('cost')), 'USD, matching filters'),
-    ];
-    // As the web's .kpis.ai-kpis: three cells in one strip between two lines, a thin line between cells.
-    return LayoutBuilder(
-      builder: (context, box) {
-        final phone = box.maxWidth < 560;
-        final w = box.maxWidth / 3;
-        return Container(
-          decoration: const BoxDecoration(
-            border: Border.symmetric(horizontal: BorderSide(color: Ex.line)),
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, k) in kpis.indexed)
-                  Container(
-                    width: w,
-                    constraints: BoxConstraints(minHeight: phone ? 88 : 96),
-                    padding: EdgeInsets.fromLTRB(i == 0 ? 0 : (phone ? 12 : 16), phone ? 14 : 16, phone ? 12 : 16, phone ? 14 : 16),
-                    decoration: BoxDecoration(
-                      border: Border(left: i == 0 ? BorderSide.none : const BorderSide(color: Ex.line2)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Text(
-                          k.$1,
-                          style: Ex.text(size: 13, color: Ex.muted, weight: FontWeight.w500),
-                        ),
-                        k.$2 == null
-                            ? const SizedBox(width: 90, child: Skeleton(rows: 1, height: 34))
-                            : FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  k.$2!,
-                                  style: Ex.heading(size: phone ? 24 : 30, weight: FontWeight.w800),
-                                ),
-                              ),
-                        Text(k.$3, style: Ex.text(size: 12.5, color: Ex.muted)),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}

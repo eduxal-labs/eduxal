@@ -370,38 +370,41 @@ class _CurriculumPageState extends State<CurriculumPage> {
           onChanged: (v) => setState(() => _tab = v),
         ),
       PageFab(
-        fab: SpeedDial(
-          fab: true,
-          actions: [
-            if (canPerson)
-              (
-                LucideIcons.userPlus,
-                'Add a person',
-                () {
-                  setState(() => _tab = 2);
-                  _peopleKey.currentState?.add();
-                },
+        // One + per tab: it adds what that tab lists (Geek, Dec 21).
+        fab: (tab == 2 && !canPerson) || (tab == 1 && !canUpload) || (tab == 0 && !_canCreate)
+            ? null
+            : SpeedDial(
+                fab: true,
+                actions: [
+                  if (canPerson && tab == 2)
+                    (
+                      LucideIcons.userPlus,
+                      'Add a person',
+                      () {
+                        setState(() => _tab = 2);
+                        _peopleKey.currentState?.add();
+                      },
+                    ),
+                  if (canUpload && tab == 1)
+                    (
+                      LucideIcons.upload,
+                      'Upload a file',
+                      () {
+                        setState(() => _tab = 1);
+                        WidgetsBinding.instance.addPostFrameCallback((_) => _filesKey.currentState?.upload());
+                      },
+                    ),
+                  if (_canCreate && tab == 0)
+                    (
+                      LucideIcons.book,
+                      'Add a ${levelSingular[_childLevel]}',
+                      () {
+                        setState(() => _tab = 0);
+                        _add();
+                      },
+                    ),
+                ],
               ),
-            if (canUpload)
-              (
-                LucideIcons.upload,
-                'Upload a file',
-                () {
-                  setState(() => _tab = 1);
-                  WidgetsBinding.instance.addPostFrameCallback((_) => _filesKey.currentState?.upload());
-                },
-              ),
-            if (_canCreate)
-              (
-                LucideIcons.book,
-                'Add a ${levelSingular[_childLevel]}',
-                () {
-                  setState(() => _tab = 0);
-                  _add();
-                },
-              ),
-          ],
-        ),
       ),
       if (seePeople || seeFiles) const SizedBox(height: 12),
       if (seeFiles)

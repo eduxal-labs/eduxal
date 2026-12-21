@@ -11,7 +11,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'school_register.dart';
 import 'schools_kit.dart';
-import 'staff_shared.dart' show Toolbar;
+import 'staff_shared.dart' show Toolbar, showSheet;
 
 const _statusTabs = [('', 'All', null), ('1', 'Active', null), ('0', 'Trial', null), ('2', 'Suspended', null), ('3', 'Closed', null)];
 const _kinds = [('0', 'School'), ('1', 'Eduxal online school')];
@@ -182,7 +182,6 @@ class _SchoolDetailState extends State<SchoolDetail> {
   Object? _error;
   List<Json>? _members;
   List<Json>? _catalog;
-  String _adopting = '';
 
   @override
   void initState() {
@@ -330,12 +329,38 @@ class _SchoolDetailState extends State<SchoolDetail> {
     );
   }
 
-  Future<void> _adopt(Json s) async {
-    final cid = _adopting;
-    if (cid.isEmpty) return;
+  /// Pick a curriculum to adopt (the + at the section's edge).
+  Future<void> _adopt(Json s, List<Json> catalog) async {
+    final picked = await showSheet<String>(
+      context,
+      (c) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Add a curriculum', style: Ex.heading(size: 19))),
+                Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: () => Navigator.of(c).pop()),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (catalog.isEmpty)
+              const Muted('Every curriculum is already adopted.')
+            else
+              Group(
+                children: [
+                  for (final x in catalog) Entry(icon: LucideIcons.book, title: x.str('name'), chevron: false, onTap: () => Navigator.of(c).pop(x.str('id'))),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
     try {
-      await api.adopt(s.str('id'), cid);
-      setState(() => _adopting = '');
+      await api.adopt(s.str('id'), picked);
       toast('Curriculum added');
       await _load();
     } catch (e) {
@@ -412,6 +437,10 @@ class _SchoolDetailState extends State<SchoolDetail> {
           // Curriculums
           DetailBlock(
             title: 'Curriculums',
+            // Actions sit at the section's edge as icon buttons, not as a form inside it (Geek, Dec 21).
+            trailing: session.can('adoptions', 'adopt curriculum') && _catalog != null
+                ? Tip(icon: LucideIcons.plus, label: 'Add a curriculum', size: 18, onPressed: () => _adopt(s, catalog))
+                : null,
             children: [
               if (curriculums.isEmpty)
                 const Muted('None adopted yet.')
@@ -431,24 +460,6 @@ class _SchoolDetailState extends State<SchoolDetail> {
                       ),
                   ],
                 ),
-              if (session.can('adoptions', 'adopt curriculum') && _catalog != null) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SelectFilter(
-                        expand: true,
-                        label: 'Curriculum to adopt',
-                        value: _adopting,
-                        options: [('', 'Add a curriculum…'), for (final c in catalog) (c.str('id'), c.str('name'))],
-                        onChanged: (v) => setState(() => _adopting = v),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Tip(icon: Icons.add, label: 'Adopt curriculum', onPressed: _adopting.isEmpty ? null : () => _adopt(s)),
-                  ],
-                ),
-              ],
             ],
           ),
 
@@ -548,8 +559,26 @@ class _SchoolBillingState extends State<SchoolBilling> {
     final subs = _subs ?? const <Json>[];
     final invoices = _invoices ?? const <Json>[];
     final school = widget.school;
+    final canSub = session.can('subscriptions', 'subscribe');
+    final canInvoice = session.can('invoices', 'issue') && subs.any((s) => s.i('status') == 1 || s.i('status') == 2);
     return DetailBlock(
       title: 'Billing',
+      trailing: canSub || canInvoice
+          ? TipGroup(
+              spacing: 6,
+              tips: [
+                if (canSub)
+                  Tip(
+                    icon: LucideIcons.plus,
+                    label: 'Add a subscription',
+                    size: 18,
+                    onPressed: () => widget.leave('/billing/subscriptions?school=$school&new=1'),
+                  ),
+                if (canInvoice)
+                  Tip(icon: LucideIcons.receipt, label: 'Draft an invoice', size: 18, onPressed: () => widget.leave('/billing/invoices?school=$school&new=1')),
+              ],
+            )
+          : null,
       children: [
         if (_canSubs)
           if (_subs == null)
@@ -591,25 +620,6 @@ class _SchoolBillingState extends State<SchoolBilling> {
                 ),
               ),
           ],
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (session.can('subscriptions', 'subscribe'))
-              OutlinedButton.icon(
-                onPressed: () => widget.leave('/billing/subscriptions?school=$school&new=1'),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Subscription'),
-              ),
-            if (session.can('invoices', 'issue') && subs.any((s) => s.i('status') == 1 || s.i('status') == 2))
-              OutlinedButton.icon(
-                onPressed: () => widget.leave('/billing/invoices?school=$school&new=1'),
-                icon: const Icon(Icons.receipt_long_outlined, size: 16),
-                label: const Text('Draft invoice'),
-              ),
-          ],
-        ),
       ],
     );
   }
