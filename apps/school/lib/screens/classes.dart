@@ -36,7 +36,7 @@ class ClassesScreen extends StatelessWidget {
         builder: (context, v) {
           final wide = isWide(context);
           final streams = Group(
-            title: 'My streams',
+            title: 'My classes',
             empty: 'You have no classes at this school yet.',
             children: [
               if (v.canSetWork && wide)
@@ -147,7 +147,7 @@ class _Overview {
   final int students;
 
   List<TileData> tiles(BuildContext context) => [
-    TileData('Streams', '${streams.length}', note: plural(students, 'student')),
+    TileData('Classes', '${streams.length}', note: plural(students, 'student')),
     if (DateTime.now().weekday > 5)
       const TileData('Registers', 'None', note: 'No school today')
     else

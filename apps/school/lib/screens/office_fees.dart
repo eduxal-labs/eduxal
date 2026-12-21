@@ -208,7 +208,11 @@ class FeesArea extends StatelessWidget {
 
 AreaSummary feesSummary(SchoolCtx s) {
   final d = FeesData(s.db);
-  final count = d.toApply.length + d.waivers.length + d.structures.where((x) => x['status'] == 0).length + d.failed.length;
+  final a = s.access;
+  final count = (a.anywhere('payments', 'apply') ? d.toApply.length : 0) +
+      (a.anywhere('waivers', 'approve') ? d.waivers.length : 0) +
+      (a.anywhere('structures', 'publish') ? d.structures.where((x) => x['status'] == 0).length : 0) +
+      (a.anywhere('requests', 'push') ? d.failed.length : 0);
   final parts = [
     if (d.toApply.isNotEmpty) '${plural(d.toApply.length, 'credit')} to apply',
     if (d.waivers.isNotEmpty) '${plural(d.waivers.length, 'waiver')} to approve',

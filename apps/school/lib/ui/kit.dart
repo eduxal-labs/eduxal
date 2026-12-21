@@ -680,7 +680,7 @@ class ValueRow extends StatelessWidget {
 
 /// The back button of full pages: a white rounded square, as in the reference.
 class BackSquare extends StatelessWidget {
-  const BackSquare({super.key, this.onPressed, this.tooltip = 'Back', this.size = 46});
+  const BackSquare({super.key, this.onPressed, this.tooltip = 'Back', this.size = 40});
   final VoidCallback? onPressed;
   final String tooltip;
   final double size;
@@ -694,7 +694,7 @@ class BackSquare extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(size * 0.3),
         onTap: onPressed ?? () => Navigator.of(context).maybePop(),
-        child: Tooltip(message: tooltip, child: Icon(Icons.chevron_left, size: 24, color: Ex.ink)),
+        child: Tooltip(message: tooltip, child: Icon(Icons.chevron_left, size: size * 0.55, color: Ex.ink)),
       ),
     ),
   );

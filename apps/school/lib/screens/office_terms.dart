@@ -174,8 +174,8 @@ AreaSummary termsSummary(SchoolCtx s) {
   final now = DateTime.now().millisecondsSinceEpoch;
   final cur = s.db.first('SELECT name FROM terms WHERE starts <= ? AND ends >= ? LIMIT 1', [now, now]);
   final streams = s.db.count('SELECT count(*) FROM streams WHERE closed IS NULL');
-  final next = s.db.count('SELECT count(*) FROM terms WHERE starts > ?', [now]) == 0 ? 1 : 0;
-  final drafts = s.db.count('SELECT count(*) FROM timetables WHERE status = 0');
+  final next = s.access.anywhere('terms', 'create') && s.db.count('SELECT count(*) FROM terms WHERE starts > ?', [now]) == 0 ? 1 : 0;
+  final drafts = s.access.anywhere('timetables', 'publish') ? s.db.count('SELECT count(*) FROM timetables WHERE status = 0') : 0;
   return AreaSummary('${cur?['name'] ?? 'No term now'} · ${plural(streams, 'class', 'classes')}', next + drafts);
 }
 

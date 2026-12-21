@@ -35,7 +35,7 @@ class TodayScreen extends StatelessWidget {
           final mins = now.hour * 60 + now.minute;
           final cur = day.where((l) => l.starts <= mins && mins < l.ends).firstOrNull;
           final next = day.where((l) => l.starts > mins).firstOrNull;
-          return (computeToday(db, s.access), cur, next, day, single ? null : computeGlance(db, s, s.openSection));
+          return (computeToday(db, s.access, cash: s.cash), cur, next, day, single ? null : computeGlance(db, s, s.openSection));
         },
         builder: (context, v) {
           final (data, cur, next, day, glance) = v;
@@ -62,6 +62,8 @@ class TodayScreen extends StatelessWidget {
             if (glance != null && !glance.isEmpty) ...[const SizedBox(height: 16), GlanceView(glance: glance)],
             Group(title: 'Not applied', children: rows(data.rejected)),
             Group(title: 'Needs you', children: rows(data.needs)),
+            // a parent's page: the chosen child's numbers come before the stream of updates
+            if (single && s.access.hasChildren) const children.ChildSummary(),
             Group(title: 'Updates', children: rows(data.updates)),
             // nothing waiting and nothing to glance at: one quiet line, not a big card
             if (data.empty && (glance == null || glance.isEmpty))
@@ -75,7 +77,6 @@ class TodayScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            if (single && s.access.hasChildren) const children.ChildSummary(),
           ];
           final rail = <Widget>[
             if (day.isNotEmpty)

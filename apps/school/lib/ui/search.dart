@@ -89,7 +89,7 @@ class _SearchBodyState extends State<_SearchBody> {
             autofocus: true,
             decoration: InputDecoration(
               hintText: 'Search students, staff, classes, notices…',
-              prefixIcon: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Close', onPressed: () => Navigator.of(context).pop()),
+              prefixIcon: IconButton(icon: const Icon(Icons.chevron_left), tooltip: 'Close', onPressed: () => Navigator.of(context).pop()),
             ),
             onChanged: (v) => setState(() => _q = v),
           ),

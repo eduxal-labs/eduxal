@@ -166,7 +166,7 @@ Glance computeGlance(Db db, SchoolCtx s, void Function(String key) open) {
     final bay = db.count('SELECT count(*) FROM visits WHERE outcome = 3');
     tiles.add(Stat('Sick bay', '$bay', icon: LucideIcons.heartPulse, note: bay == 0 ? 'Nobody resting now' : 'Resting now', tint: bay > 0 ? Tint.red : Tint.muted, onTap: () => open('health')));
   }
-  if (areas.contains('discipline')) {
+  if (areas.contains('discipline') && a.anywhere('incidents', 'decide')) {
     final open0 = db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NULL');
     tiles.add(
       Stat('Incidents', '$open0', icon: LucideIcons.flag, note: open0 == 0 ? 'Nothing to decide' : 'Waiting for a decision', tint: open0 > 0 ? Tint.red : Tint.muted, onTap: () => open('discipline')),

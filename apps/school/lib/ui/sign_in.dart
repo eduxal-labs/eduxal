@@ -1,6 +1,7 @@
 // Sign in with a phone number and a 6-digit code (sent on WhatsApp). No password.
 // A new number sets up an account.
 
+import 'kit.dart' show BackSquare;
 import 'dart:async';
 
 import 'package:country_flags/country_flags.dart';
@@ -246,13 +247,11 @@ class _SignInPageState extends State<SignInPage> {
   List<Widget> _codeStep() => [
     Align(
       alignment: Alignment.centerLeft,
-      child: IconButton(
-        tooltip: 'Back',
+      child: BackSquare(
         onPressed: () => setState(() {
           _step = _Step.phone;
           _error = null;
         }),
-        icon: const Icon(Icons.arrow_back),
       ),
     ),
     const SizedBox(height: 20),

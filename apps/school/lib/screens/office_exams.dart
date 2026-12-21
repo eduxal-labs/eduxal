@@ -356,7 +356,8 @@ AreaSummary examsSummary(SchoolCtx s) {
     if (ready > 0) '${plural(ready, 'class', 'classes')} ready to publish',
     if (ready == 0 && waiting > 0) '${plural(waiting, 'class', 'classes')} waiting for comments',
   ];
-  return AreaSummary(parts.join(' · '), ready);
+  final mayPublish = s.access.anywhere('reports', 'publish_all') || s.access.anywhere('reports', 'publish');
+  return AreaSummary(parts.join(' · '), mayPublish ? ready : 0);
 }
 
 /// START screens for this area: exams (one class's reports), papers.

@@ -284,7 +284,7 @@ Future<void> cancelInvite(BuildContext context, InviteRow i) async {
 AreaSummary peopleSummary(SchoolCtx s) {
   final staff = s.db.count('SELECT count(*) FROM staff st LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1');
   final inv = s.db.count('SELECT count(*) FROM memberships m WHERE m.status = 0 AND $notGuardian');
-  return AreaSummary('${plural(staff, 'staff member')}${inv > 0 ? ' · ${plural(inv, 'invite')} waiting' : ''}', inv);
+  return AreaSummary('${plural(staff, 'staff member')}${inv > 0 ? ' · ${plural(inv, 'invite')} waiting' : ''}', s.access.anywhere('memberships', 'resend') ? inv : 0);
 }
 
 /// START screens for this area.

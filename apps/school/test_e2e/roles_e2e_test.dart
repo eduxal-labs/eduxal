@@ -1,0 +1,516 @@
+// Roles and relations, app against the real school engine. For every person (each default role,
+// combinations of roles, custom roles, "only where" conditions of both kinds) this checks:
+//   1. what the app shows: its sections, bar and More, computed from what the school synced;
+//   2. that the app and the school agree: for each probe action the app's own check (Access.can)
+//      says yes exactly when the school accepts it, and no exactly when the school refuses it
+//      with "forbidden". A yes the school refuses is a button that fails; a no the school would
+//      accept is a feature the person cannot reach. Both fail this test.
+//   3. changes while the person is online: a role revoked, disabled, expired or a line removed
+//      takes the sections away at once, and work queued offline under the old access is refused
+//      and rolled back.
+// Not part of `flutter test`: see test_e2e/README.md (needs the engine on localhost:8790).
+
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:eduxal_school/data/access.dart';
+import 'package:eduxal_school/data/catalogue.dart';
+import 'package:eduxal_school/data/ids.dart';
+import 'package:eduxal_school/data/schema.dart';
+import 'package:eduxal_school/env.dart';
+import 'package:eduxal_school/proto/actions.pb.dart';
+import 'package:eduxal_school/sync/school.dart';
+import 'package:eduxal_school/ui/shell.dart' show sectionsFor, moreDestsFor;
+import 'package:eduxal_school/ui/today_items.dart' show computeToday;
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/protobuf.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'sync_e2e_test.dart' show base, adminPhone, call, randomPhone, signIn, until, Device;
+
+const day = 86400000;
+final today = DateTime.now().millisecondsSinceEpoch ~/ day * day;
+const teachPath = 'student>students/<placements.student/stream>streams@allocations.teacher.stream';
+const guardPath = 'student>students@guardians.user.student';
+
+late String school, grade, maths, english, term;
+late String blue, red;
+late String amina, brian, chege, dora;
+final ids = <String, String>{}; // person -> user id (hex)
+final signed = <String, Map>{}; // person -> tokens
+final phones = <String, String>{};
+late Device ownerDev;
+
+String id() => hexOf(newId());
+
+/// PHONES=<prefix> gives people fixed numbers (prefix + 2 digits), to sign in as them in the app
+/// afterwards; otherwise random numbers.
+const _fixed = String.fromEnvironment('PHONES');
+var _n = 0;
+String phoneFor(String person) => _fixed.isEmpty ? randomPhone() : '$_fixed${(++_n).toString().padLeft(2, '0')}';
+List<int> b(String hex) => bytesOf(hex);
+
+/// The app's view of one person's access, from their own device's synced rows.
+Access accessOf(Device d, String person) => Access.compute(d.sync.db, ids[person]!, Catalogue.current!, d.sync.ready);
+
+List<Place> studentChain(Device viewer, String student) {
+  // the chain the student page builds: the student, their class (from the owner's full copy, the
+  // viewer's own copy may hide it) and its grade
+  final p = ownerDev.sync.db.first('SELECT stream FROM placements WHERE student = ? AND "left" IS NULL', [b(student)]);
+  final st = p == null ? null : hexOf(p['stream']);
+  return [(scope: Scope.student, object: student), if (st != null) (scope: Scope.stream, object: st), (scope: Scope.grade, object: grade)];
+}
+
+List<Place> streamChain(String stream) => [(scope: Scope.stream, object: stream), (scope: Scope.grade, object: grade)];
+
+/// Sends one action and waits for the school's answer: null when applied, else the refusal code.
+Future<String?> send(Device d, String table, String action, GeneratedMessage args) async {
+  d.sync.act(table, action, args, what: '$table.$action');
+  await d.settled();
+  final row = d.sync.db.first('SELECT status, code FROM changes ORDER BY rowid DESC LIMIT 1');
+  return row!['status'] == 3 ? (row['code'] as String? ?? 'refused') : null;
+}
+
+Future<void> ok(Device d, String table, String action, GeneratedMessage args) async {
+  final code = await send(d, table, action, args);
+  expect(code, isNull, reason: '$table.$action should apply');
+}
+
+bool _forbidden(String? code) => code == 'forbidden' || code == 'owners_only';
+
+/// One probe: an action the app guards, on a target.
+class Probe {
+  Probe(this.name, this.table, this.action, this.chain, this.args);
+  final String name;
+  final String table;
+  final String action;
+  final List<Place> Function(Device d) chain;
+  final GeneratedMessage Function() args;
+}
+
+List<Probe> probes() => [
+  Probe('admit a student', 'students', 'admit', (_) => const [], () => StudentsAdmit(id: newId(), name: 'Probe Kid', number: Int64(0), gender: Int64(0))),
+  Probe('edit Amina', 'students', 'edit', (d) => studentChain(d, amina), () => StudentsEdit(id: b(amina), name: 'Amina Ali')),
+  Probe('edit Chege', 'students', 'edit', (d) => studentChain(d, chege), () => StudentsEdit(id: b(chege), name: 'Chege Kamau')),
+  Probe('mark Amina late', 'attendance', 'mark', (d) => studentChain(d, amina), () => AttendanceMark(student: b(amina), day: Int64(today - 20 * day), status: Int64(1), reason: 'Probe')),
+  Probe('mark Chege late', 'attendance', 'mark', (d) => studentChain(d, chege), () => AttendanceMark(student: b(chege), day: Int64(today - 20 * day), status: Int64(1), reason: 'Probe')),
+  Probe('health note for Amina', 'conditions', 'add', (d) => studentChain(d, amina), () => ConditionsAdd(id: newId(), student: b(amina), kind: Int64(0), name: 'Probe', severity: Int64(0))),
+  Probe('health note for Chege', 'conditions', 'add', (d) => studentChain(d, chege), () => ConditionsAdd(id: newId(), student: b(chege), kind: Int64(0), name: 'Probe', severity: Int64(0))),
+  Probe('sick-bay visit for Amina', 'visits', 'log', (d) => studentChain(d, amina), () => VisitsLog(id: newId(), student: b(amina), complaint: 'Probe', outcome: Int64(0), time: Int64(DateTime.now().millisecondsSinceEpoch))),
+  Probe('cash for Amina', 'payments', 'cash', (d) => studentChain(d, amina), () => PaymentsCash(id: newId(), student: b(amina), amount: Int64(100), paid: Int64(DateTime.now().millisecondsSinceEpoch))),
+  Probe('a fee structure', 'structures', 'create', (_) => const [], () => StructuresCreate(id: newId(), name: 'Probe fees', term: b(term), scope: Int64(Scope.grade), object: b(grade), due: Int64(today + 30 * day))),
+  Probe('a notice', 'notices', 'draft', (_) => const [], () => NoticesDraft(id: newId(), title: 'Probe', body: 'Probe', audience: Int64(3), targets: [NoticesDraft_TargetsItem(scope: Int64(0))])),
+  Probe('a role', 'roles', 'create', (_) => const [], () => RolesCreate(id: newId(), name: 'Probe ${id().substring(16)}')),
+  Probe('a term', 'terms', 'create', (_) => const [], () {
+    final y = 2100 + DateTime.now().microsecond % 800;
+    return TermsCreate(id: newId(), year: Int64(y), number: Int64(1), name: 'T $y', starts: Int64(DateTime.utc(y).millisecondsSinceEpoch), ends: Int64(DateTime.utc(y, 3).millisecondsSinceEpoch));
+  }),
+  Probe('incident about Amina', 'incidents', 'report', (d) => studentChain(d, amina), () => IncidentsReport(event: newId(), kind: Int64(0), description: 'Probe', ids: [newId()], students: [b(amina)])),
+];
+
+/// For each probe: the app's answer and the school's. Returns the disagreements in words.
+Future<List<String>> disagreements(Device d, String person, {Set<String> only = const {}}) async {
+  final out = <String>[];
+  for (final p in probes()) {
+    if (only.isNotEmpty && !only.contains(p.name)) continue;
+    final app = accessOf(d, person).can(p.table, p.action, p.chain(d));
+    final code = await send(d, p.table, p.action, p.args());
+    final school = !_forbidden(code);
+    if (app != school) out.add('$person / ${p.name}: app ${app ? 'shows it' : 'hides it'}, school ${school ? 'accepts' : 'refuses'}${code == null ? '' : ' ($code)'}');
+  }
+  return out;
+}
+
+/// Every "Needs you" item on Home asks for something this person may do.
+const _asks = {
+  'Apply ': ('payments', 'apply'),
+  'Publish ': ('structures', 'publish'),
+  'Decide on ': ('incidents', 'decide'),
+  'Take register': ('registers', 'take'),
+  'Create next term': ('terms', 'create'),
+  'Timetable draft': ('timetables', 'publish'),
+  'Publish reports': ('reports', 'publish_all'),
+};
+List<String> needsTheyCannotDo(Device d, String person) {
+  final a = accessOf(d, person);
+  return [
+    for (final it in computeToday(d.sync.db, a).needs)
+      for (final e in _asks.entries)
+        if (it.title.startsWith(e.key) && !(e.key == 'Publish ' && it.title.startsWith('Publish reports')) && !a.anywhere(e.value.$1, e.value.$2) && !(e.key == 'Publish reports' && a.anywhere('reports', 'publish'))) '$person: "${it.title}" but no ${e.value.$1}.${e.value.$2}',
+  ];
+}
+
+({List<String> bar, List<String> more, List<String> office, bool single}) view(Device d, String person) {
+  final a = accessOf(d, person);
+  final single = !a.hasClasses && !a.hasOffice;
+  return (
+    bar: [for (final s in sectionsFor(a)) s.key],
+    more: [for (final m in moreDestsFor(a)) m.key],
+    office: [for (final x in a.officeAreas) x.key],
+    single: single,
+  );
+}
+
+Future<Device> join(String person) async {
+  final d = await Device.make(school, signed[person]!);
+  d.sync.connect();
+  await d.live();
+  final me = b(ids[person]!);
+  if (d.count('memberships', 'status = 0 AND user = ?', [me]) > 0) {
+    d.sync.act('memberships', 'accept', MembershipsAccept(), what: 'Joined');
+    await until(() => d.count('memberships', 'status = 1 AND user = ?', [me]) > 0, what: '$person joined', seconds: 20);
+    await until(() => d.sync.link == Link.live && !d.sync.downloading, what: '$person ready');
+    await d.settled();
+  }
+  return d;
+}
+
+String roleId(String name) => hexOf(ownerDev.sync.db.value('SELECT id FROM roles WHERE name = ?', [name]));
+
+Future<void> give(String role, String person, {int scope = Scope.school, String? object, int? expires}) => ok(
+  ownerDev,
+  'relations',
+  'assign',
+  RelationsAssign(role: b(role), scope: Int64(scope), object: object == null ? null : b(object), kind: Int64(Holder.user), holder: b(ids[person]!), expires: expires == null ? null : Int64(expires)),
+);
+
+/// Waits until `person`'s device has taken in an access change (a reset and a new Ready).
+Future<void> changed(Device d, bool Function() done, String what) async {
+  await until(() => d.sync.link == Link.live && !d.sync.downloading && done(), what: what, seconds: 20);
+}
+
+void main() {
+  setUpAll(() async {
+    expect(syncBase, startsWith('ws://localhost'), reason: 'run with --dart-define=SYNC=ws://localhost:8790');
+    expect(base, startsWith('http://localhost'));
+    SharedPreferences.setMockInitialValues({});
+    final j = jsonDecode(File('assets/catalogue.json').readAsStringSync()) as Map<String, dynamic>;
+    Catalogue.parse(j);
+    Schema.from(j);
+
+    final admin = await signIn(adminPhone, 'Admin Person');
+    final a = admin['access'] as String;
+    final stamp = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
+    final (_, cur) = await call('POST', '/system/curriculums', token: a, json: {'name': 'Roles $stamp', 'description': 'test'});
+    final (_, g) = await call('POST', '/system/curriculums/${cur['id']}/grades', token: a, json: {'name': 'Grade 7'});
+    grade = g['id'] as String;
+    maths = (await call('POST', '/system/grades/$grade/subjects', token: a, json: {'name': 'Mathematics'})).$2['id'] as String;
+    english = (await call('POST', '/system/grades/$grade/subjects', token: a, json: {'name': 'English'})).$2['id'] as String;
+    phones['owner'] = phoneFor('owner');
+    final (s, sch) = await call('POST', '/system/schools', token: a, json: {
+      'name': 'Roles Test School',
+      'slug': 'roles-$stamp',
+      'country': 'KE',
+      'owner': {'phone': phones['owner'], 'name': 'Olive Owner'},
+    });
+    expect(s, 201, reason: '$sch');
+    school = sch['id'] as String;
+    await call('PUT', '/system/schools/$school/curriculums/${cur['id']}', token: a);
+    signed['owner'] = await signIn(phones['owner']!, 'Olive Owner');
+
+    ownerDev = await Device.make(school, signed['owner']!);
+    ownerDev.sync.connect();
+    await ownerDev.live();
+    final o = ownerDev;
+    term = id();
+    blue = id();
+    red = id();
+    await ok(o, 'terms', 'create', TermsCreate(id: b(term), year: Int64(2027), number: Int64(1), name: 'Term 1 2027', starts: Int64(DateTime.utc(2027, 1, 4).millisecondsSinceEpoch), ends: Int64(DateTime.utc(2027, 4, 2).millisecondsSinceEpoch)));
+    await ok(o, 'streams', 'create', StreamsCreate(id: b(blue), grade: b(grade), name: 'Blue', year: Int64(2027)));
+    await ok(o, 'streams', 'create', StreamsCreate(id: b(red), grade: b(grade), name: 'Red', year: Int64(2027)));
+
+    // people: name -> (title, teacher)
+    const staff = {
+      'tom': ('Teacher', true), // subject teacher of Blue maths + class teacher of Blue
+      'tina': ('Teacher', true), // subject teacher only (Blue English)
+      'gary': ('Teacher', true), // teaches Red maths, guardian of Dora
+      'ben': ('Bursar', false), // bursar, guardian of Brian
+      'nina': ('Nurse', false),
+      'cara': ('Clerk', false), // custom role
+      'dee': ('Deputy', false), // Deputy Principal
+      'kim': ('Cook', false), // staff with no role
+    };
+    for (final e in staff.entries) {
+      phones[e.key] = phoneFor(e.key);
+      await ok(o, 'staff', 'add', StaffAdd(phone: phones[e.key], name: e.key, title: e.value.$1, teacher: e.value.$2));
+    }
+    amina = id();
+    brian = id();
+    chege = id();
+    dora = id();
+    await ok(o, 'students', 'admit', StudentsAdmit(id: b(amina), name: 'Amina Ali', number: Int64(0), gender: Int64(1), stream: b(blue)));
+    await ok(o, 'students', 'admit', StudentsAdmit(id: b(brian), name: 'Brian Bett', number: Int64(0), gender: Int64(0), stream: b(blue)));
+    await ok(o, 'students', 'admit', StudentsAdmit(id: b(chege), name: 'Chege Kamau', number: Int64(0), gender: Int64(0), stream: b(red)));
+    await ok(o, 'students', 'admit', StudentsAdmit(id: b(dora), name: 'Dora Dida', number: Int64(0), gender: Int64(1), stream: b(red)));
+    phones['pat'] = phoneFor('pat');
+    await ok(o, 'guardians', 'link', GuardiansLink(student: b(amina), phone: phones['pat'], name: 'Pat Parent', kind: Int64(0), primary: true, fees: true, pickup: true));
+    await ok(o, 'guardians', 'link', GuardiansLink(student: b(dora), phone: phones['gary'], name: '', kind: Int64(1), primary: true, fees: true, pickup: true));
+    await ok(o, 'guardians', 'link', GuardiansLink(student: b(brian), phone: phones['ben'], name: '', kind: Int64(1), primary: true, fees: true, pickup: true));
+    for (final p in phones.keys) {
+      if (p == 'owner') continue;
+      final u = o.sync.db.value('SELECT id FROM users WHERE phone = ?', [phones[p]]);
+      expect(u, isNotNull, reason: '$p is a user');
+      ids[p] = hexOf(u);
+    }
+    ids['owner'] = hexOf(o.sync.db.value('SELECT user FROM memberships WHERE owner = 1'));
+    await ok(o, 'allocations', 'allocate', AllocationsAllocate(id: newId(), stream: b(blue), subject: b(maths), teacher: b(ids['tom']!), weekly: Int64(5), doubles: Int64(0)));
+    await ok(o, 'allocations', 'allocate', AllocationsAllocate(id: newId(), stream: b(blue), subject: b(english), teacher: b(ids['tina']!), weekly: Int64(5), doubles: Int64(0)));
+    await ok(o, 'allocations', 'allocate', AllocationsAllocate(id: newId(), stream: b(red), subject: b(maths), teacher: b(ids['gary']!), weekly: Int64(5), doubles: Int64(0)));
+    await give(roleId('Class teacher'), 'tom', scope: Scope.stream, object: blue);
+    await give(roleId('Bursar'), 'ben');
+    await give(roleId('Nurse'), 'nina');
+    await give(roleId('Deputy Principal'), 'dee');
+    for (final p in phones.keys) {
+      if (p != 'owner') signed[p] = await signIn(phones[p]!, p);
+    }
+    // ignore: avoid_print
+    if (_fixed.isNotEmpty) print('PHONES $phones');
+  });
+
+  tearDownAll(() async {
+    await ownerDev.sync.close();
+  });
+
+  // ---- 1 + 2: each default role and combination ----
+
+  final expected = <String, ({List<String> bar, List<String> office, bool single})>{
+    // owner with no children: the busiest office work in the bar, the rest under More
+    'owner': (bar: ['today', 'students', 'fees', 'exams', 'more'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline'], single: false),
+    // every teacher may report incidents, which they do (and follow up) in Discipline
+    'tom': (bar: ['today', 'classes', 'discipline', 'school'], office: ['discipline'], single: false),
+    'tina': (bar: ['today', 'classes', 'discipline', 'school'], office: ['discipline'], single: false),
+    'gary': (bar: ['today', 'children', 'classes', 'discipline', 'school'], office: ['discipline'], single: false),
+    'ben': (bar: ['today', 'children', 'fees', 'school'], office: ['fees'], single: false),
+    'nina': (bar: ['today', 'health', 'school'], office: ['health'], single: false),
+    'pat': (bar: ['today', 'children', 'school'], office: [], single: true),
+    'kim': (bar: ['today', 'school'], office: [], single: true),
+  };
+
+  for (final person in expected.keys) {
+    test('$person: sections, bar and More match their roles; app and school agree on every probe', () async {
+      final d = person == 'owner' ? ownerDev : await join(person);
+      final v = view(d, person);
+      final want = expected[person]!;
+      // ignore: avoid_print
+      print('$person  bar=${v.bar}  more=${v.more}  office=${v.office}  single=${v.single}');
+      expect(v.office, want.office, reason: '$person office areas');
+      expect(v.single, want.single, reason: '$person single page');
+      if (!want.single) expect(v.bar, want.bar, reason: '$person bar');
+      final asks = needsTheyCannotDo(d, person);
+      expect(asks, isEmpty, reason: asks.join('\n'));
+      final bad = await disagreements(d, person);
+      expect(bad, isEmpty, reason: bad.join('\n'));
+      if (d != ownerDev) await d.sync.close();
+    });
+  }
+
+  test('dee (Deputy Principal): the app and the school agree', () async {
+    final d = await join('dee');
+    // ignore: avoid_print
+    print('dee  ${view(d, 'dee')}');
+    expect(view(d, 'dee').office, containsAll(['students', 'discipline']));
+    final bad = await disagreements(d, 'dee');
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    await d.sync.close();
+  });
+
+  // ---- custom roles and conditions ----
+
+  test('custom role: a clerk who only records cash sees Fees, and only that works', () async {
+    final role = id();
+    await ok(ownerDev, 'roles', 'create', RolesCreate(id: b(role), name: 'Cash clerk'));
+    final cat = Catalogue.current!;
+    Future<void> line(String t, String a, {int? relation, String? path}) => ok(
+      ownerDev,
+      'permissions',
+      'add',
+      PermissionsAdd(role: b(role), resource: Int64(cat.table(t)!.id), action: Int64(cat.table(t)!.action(a)!.id), relation: relation == null ? null : Int64(relation), path: path),
+    );
+    await line('payments', 'cash');
+    await line('students', 'list');
+    await line('invoices', 'list');
+    await give(role, 'cara');
+    final d = await join('cara');
+    final v = view(d, 'cara');
+    expect(v.office, ['fees']);
+    expect(v.bar, ['today', 'fees', 'school']);
+    final bad = await disagreements(d, 'cara');
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    expect(accessOf(d, 'cara').can('payments', 'cash', studentChain(d, amina)), isTrue);
+    expect(accessOf(d, 'cara').anywhere('structures', 'create'), isFalse);
+
+    // the owner takes the line away while Cara is online: Fees goes, cash is refused
+    await ok(ownerDev, 'permissions', 'remove', PermissionsRemove(role: b(role), resource: Int64(cat.table('payments')!.id), action: Int64(cat.table('payments')!.action('cash')!.id)));
+    await changed(d, () => view(d, 'cara').office.isEmpty, 'Fees gone after the line is removed');
+    expect(view(d, 'cara').bar, ['today', 'school']);
+    expect(await send(d, 'payments', 'cash', PaymentsCash(id: newId(), student: b(amina), amount: Int64(100), paid: Int64(DateTime.now().millisecondsSinceEpoch))), 'forbidden');
+    await d.sync.close();
+  });
+
+  test('"only where I am guardian" (older condition): parents add health notes for their own child only', () async {
+    final role = id();
+    final cat = Catalogue.current!;
+    await ok(ownerDev, 'roles', 'create', RolesCreate(id: b(role), name: 'Parent health'));
+    await ok(ownerDev, 'permissions', 'add', PermissionsAdd(role: b(role), resource: Int64(cat.table('conditions')!.id), action: Int64(cat.table('conditions')!.action('add')!.id), relation: Int64(Rel.guardian)));
+    await ok(ownerDev, 'relations', 'assign', RelationsAssign(role: b(role), scope: Int64(Scope.school), kind: Int64(Holder.everyone), holder: b(school)));
+    for (final person in ['pat', 'gary', 'tina']) {
+      final d = await join(person);
+      final bad = await disagreements(d, person, only: {'health note for Amina', 'health note for Chege'});
+      expect(bad, isEmpty, reason: bad.join('\n'));
+      await d.sync.close();
+    }
+    // Pat (Amina's guardian) yes for Amina, no for Chege; checked above against the school
+    final pat = await join('pat');
+    expect(accessOf(pat, 'pat').can('conditions', 'add', studentChain(pat, amina)), isTrue);
+    expect(accessOf(pat, 'pat').can('conditions', 'add', studentChain(pat, chege)), isFalse);
+    // a condition never makes an Office section
+    expect(view(pat, 'pat').office, isEmpty);
+    await pat.sync.close();
+    await ok(ownerDev, 'roles', 'delete', RolesDelete(id: b(role)));
+  });
+
+  test('"only where I am teacher of the class" (open builder, three links): only students in classes they teach', () async {
+    final role = id();
+    final cat = Catalogue.current!;
+    await ok(ownerDev, 'roles', 'create', RolesCreate(id: b(role), name: 'Teacher health'));
+    await ok(ownerDev, 'permissions', 'add', PermissionsAdd(role: b(role), resource: Int64(cat.table('conditions')!.id), action: Int64(cat.table('conditions')!.action('add')!.id), path: teachPath));
+    await ok(ownerDev, 'permissions', 'add', PermissionsAdd(role: b(role), resource: Int64(cat.table('visits')!.id), action: Int64(cat.table('visits')!.action('log')!.id), path: guardPath));
+    await ok(ownerDev, 'relations', 'assign', RelationsAssign(role: b(role), scope: Int64(Scope.school), kind: Int64(Holder.everyone), holder: b(school)));
+    for (final person in ['tom', 'gary', 'pat', 'nina', 'kim']) {
+      final d = await join(person);
+      final bad = await disagreements(d, person, only: {'health note for Amina', 'health note for Chege', 'sick-bay visit for Amina'});
+      expect(bad, isEmpty, reason: bad.join('\n'));
+      await d.sync.close();
+    }
+    final tom = await join('tom'), gary = await join('gary');
+    expect(accessOf(tom, 'tom').can('conditions', 'add', studentChain(tom, amina)), isTrue, reason: 'Tom teaches Blue');
+    expect(accessOf(tom, 'tom').can('conditions', 'add', studentChain(tom, chege)), isFalse);
+    expect(accessOf(gary, 'gary').can('conditions', 'add', studentChain(gary, chege)), isTrue, reason: 'Gary teaches Red');
+    expect(accessOf(gary, 'gary').can('conditions', 'add', studentChain(gary, amina)), isFalse);
+    await tom.sync.close();
+    await gary.sync.close();
+    await ok(ownerDev, 'roles', 'delete', RolesDelete(id: b(role)));
+  });
+
+  // ---- 3: changes while online ----
+
+  test('role revoked while online: Fees goes at once; cash queued offline under the old role is refused and rolled back', () async {
+    final d = await join('ben');
+    expect(view(d, 'ben').office, ['fees']);
+    await d.sync.close();
+    // offline: Ben records cash
+    final off = d.restarted();
+    final pay = newId();
+    off.sync.act('payments', 'cash', PaymentsCash(id: pay, student: b(amina), amount: Int64(500), paid: Int64(DateTime.now().millisecondsSinceEpoch)), what: 'Cash from Pat', local: (l) {
+      l.put('payments', {'id': pay, 'student': b(amina), 'amount': 500, 'status': 0});
+    });
+    expect(off.sync.waiting, 1);
+    // meanwhile the bursar role is taken away
+    await ok(ownerDev, 'relations', 'revoke', RelationsRevoke(role: b(roleId('Bursar')), scope: Int64(Scope.school), kind: Int64(Holder.user), holder: b(ids['ben']!)));
+    off.sync.connect();
+    await off.live();
+    await off.settled();
+    expect(off.sync.db.value('SELECT code FROM changes WHERE status = 3 ORDER BY rowid DESC LIMIT 1'), 'forbidden');
+    expect(off.count('payments', 'id = ?', [pay]), 0, reason: 'the local copy is rolled back');
+    expect(view(off, 'ben').office, isEmpty);
+    expect(view(off, 'ben').bar, ['today', 'children', 'school'], reason: 'still a parent');
+
+    // given back while online: Fees returns without a restart
+    await give(roleId('Bursar'), 'ben');
+    await changed(off, () => view(off, 'ben').office.contains('fees'), 'Fees back');
+    final bad = await disagreements(off, 'ben', only: {'cash for Amina', 'a fee structure', 'admit a student'});
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    await off.sync.close();
+  });
+
+  test('role disabled while online: the nurse loses Health, and gets it back when enabled', () async {
+    final d = await join('nina');
+    expect(view(d, 'nina').office, ['health']);
+    final nurse = roleId('Nurse');
+    await ok(ownerDev, 'roles', 'enable', RolesEnable(id: b(nurse), enabled: false));
+    await changed(d, () => view(d, 'nina').office.isEmpty, 'Health gone');
+    expect(await send(d, 'visits', 'log', VisitsLog(id: newId(), student: b(amina), complaint: 'x', outcome: Int64(0), time: Int64(DateTime.now().millisecondsSinceEpoch))), 'forbidden');
+    await ok(ownerDev, 'roles', 'enable', RolesEnable(id: b(nurse), enabled: true));
+    await changed(d, () => view(d, 'nina').office.contains('health'), 'Health back');
+    expect(await send(d, 'visits', 'log', VisitsLog(id: newId(), student: b(amina), complaint: 'x', outcome: Int64(0), time: Int64(DateTime.now().millisecondsSinceEpoch))), isNull);
+    await d.sync.close();
+  });
+
+  test('a temporary role: register cover for Red works until it expires, then the app and school both say no', () async {
+    final d = await join('tina');
+    final until0 = DateTime.now().millisecondsSinceEpoch + 8000;
+    await give(roleId('Class teacher'), 'tina', scope: Scope.stream, object: red, expires: until0);
+    await changed(d, () => accessOf(d, 'tina').can('registers', 'take', streamChain(red)), 'cover arrives');
+    expect(await send(d, 'registers', 'take', RegistersTake(stream: b(red), day: Int64(today - 30 * day), absent: [])), isNull);
+    await Future<void>.delayed(Duration(milliseconds: until0 - DateTime.now().millisecondsSinceEpoch + 500));
+    expect(accessOf(d, 'tina').can('registers', 'take', streamChain(red)), isFalse, reason: 'the app drops it at expiry');
+    // the school refuses it from that moment too (engine 7cb5a54)
+    final after = await send(d, 'registers', 'take', RegistersTake(stream: b(red), day: Int64(today - 31 * day), absent: []));
+    expect(_forbidden(after), isTrue, reason: 'the school too (answered ${after ?? 'applied'})');
+    await d.sync.close();
+  });
+
+  test('role held by everyone: every member gains it, and loses it when the holder is removed', () async {
+    final role = id();
+    final cat = Catalogue.current!;
+    await ok(ownerDev, 'roles', 'create', RolesCreate(id: b(role), name: 'Notices for all'));
+    await ok(ownerDev, 'permissions', 'add', PermissionsAdd(role: b(role), resource: Int64(cat.table('notices')!.id), action: Int64(cat.table('notices')!.action('draft')!.id)));
+    final kim = await join('kim');
+    expect(view(kim, 'kim').office, isEmpty);
+    await ok(ownerDev, 'relations', 'assign', RelationsAssign(role: b(role), scope: Int64(Scope.school), kind: Int64(Holder.everyone), holder: b(school)));
+    await changed(kim, () => view(kim, 'kim').office.contains('notices'), 'Notices for the cook');
+    expect(view(kim, 'kim').single, isFalse);
+    var bad = await disagreements(kim, 'kim', only: {'a notice'});
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    await ok(ownerDev, 'relations', 'revoke', RelationsRevoke(role: b(role), scope: Int64(Scope.school), kind: Int64(Holder.everyone), holder: b(school)));
+    await changed(kim, () => view(kim, 'kim').office.isEmpty, 'Notices gone');
+    bad = await disagreements(kim, 'kim', only: {'a notice'});
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    await kim.sync.close();
+    await ok(ownerDev, 'roles', 'delete', RolesDelete(id: b(role)));
+  });
+
+  test('role held by a department: members gain it, and lose it when they leave the department', () async {
+    final dept = id(), role = id();
+    final cat = Catalogue.current!;
+    await ok(ownerDev, 'departments', 'create', DepartmentsCreate(id: b(dept), name: 'Kitchen'));
+    await ok(ownerDev, 'roles', 'create', RolesCreate(id: b(role), name: 'Kitchen health'));
+    await ok(ownerDev, 'permissions', 'add', PermissionsAdd(role: b(role), resource: Int64(cat.table('visits')!.id), action: Int64(cat.table('visits')!.action('log')!.id)));
+    await ok(ownerDev, 'relations', 'assign', RelationsAssign(role: b(role), scope: Int64(Scope.school), kind: Int64(Holder.department), holder: b(dept)));
+    final kim = await join('kim');
+    expect(view(kim, 'kim').office, isEmpty);
+    await ok(ownerDev, 'assignments', 'add', AssignmentsAdd(staff: b(ids['kim']!), department: b(dept)));
+    await changed(kim, () => view(kim, 'kim').office.contains('health'), 'Health through the department');
+    var bad = await disagreements(kim, 'kim', only: {'sick-bay visit for Amina'});
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    await ok(ownerDev, 'assignments', 'remove', AssignmentsRemove(staff: b(ids['kim']!), department: b(dept)));
+    await changed(kim, () => view(kim, 'kim').office.isEmpty, 'Health gone after leaving');
+    bad = await disagreements(kim, 'kim', only: {'sick-bay visit for Amina'});
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    await kim.sync.close();
+    await ok(ownerDev, 'roles', 'delete', RolesDelete(id: b(role)));
+  });
+
+  test('many roles at once: a teacher who is also class teacher, nurse, bursar and a parent', () async {
+    await give(roleId('Nurse'), 'gary');
+    await give(roleId('Bursar'), 'gary');
+    await give(roleId('Class teacher'), 'gary', scope: Scope.stream, object: red);
+    final d = await join('gary');
+    final v = view(d, 'gary');
+    // ignore: avoid_print
+    print('gary (all)  $v');
+    expect(v.office, ['fees', 'health', 'discipline']);
+    expect(v.bar, ['today', 'children', 'classes', 'fees', 'more']);
+    expect(v.more, ['health', 'discipline', 'school']);
+    final asks = needsTheyCannotDo(d, 'gary');
+    expect(asks, isEmpty, reason: asks.join('\n'));
+    final bad = await disagreements(d, 'gary');
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    expect(accessOf(d, 'gary').can('registers', 'take', streamChain(red)), isTrue);
+    expect(accessOf(d, 'gary').can('registers', 'take', streamChain(blue)), isFalse);
+    await d.sync.close();
+  });
+}

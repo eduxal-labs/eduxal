@@ -80,16 +80,22 @@ class RelFacts {
     final subject = chain.where((c) => c.scope == Scope.subject).map((c) => c.object).firstOrNull;
     final inStreams = chain.where((c) => c.scope == Scope.stream).map((c) => c.object).toList();
     if (pairs != null && subject != null && inStreams.isNotEmpty) return inStreams.any((st) => pairs!.contains('$st|$subject'));
-    return chain.any(
-      (c) => switch (c.scope) {
-        Scope.student => students.contains(c.object),
-        Scope.stream => streams.contains(c.object),
-        Scope.grade => grades.contains(c.object),
-        Scope.subject => subjects.contains(c.object),
-        Scope.department => departments.contains(c.object),
-        _ => false,
-      },
-    );
+    // Decided at the most specific place given: a student is judged as that student (being the
+    // guardian of a child in the same grade must not count), a class as that class, and so on.
+    // The places above the target only matter when nothing more specific is named.
+    for (final level in const [Scope.student, Scope.stream, Scope.subject, Scope.grade, Scope.department]) {
+      final at = chain.where((c) => c.scope == level).map((c) => c.object).toList();
+      if (at.isEmpty) continue;
+      final set = switch (level) {
+        Scope.student => students,
+        Scope.stream => streams,
+        Scope.subject => subjects,
+        Scope.grade => grades,
+        _ => departments,
+      };
+      return at.any(set.contains);
+    }
+    return false;
   }
 }
 
@@ -185,7 +191,7 @@ class Access {
     final me = bytesOf(meHex);
     final now = DateTime.now().millisecondsSinceEpoch;
     final owner = ready?['owner'] == true || db.count('SELECT count(*) FROM memberships WHERE user = ? AND owner = 1 AND status = 1', [me]) > 0;
-    final grants = [for (final g in (ready?['can'] as List? ?? const [])) Grant.fromJson(g as Map)];
+    final sent = [for (final g in (ready?['can'] as List? ?? const [])) Grant.fromJson(g as Map)];
 
     final held = <Held>[];
     for (final r in db.select(
@@ -195,6 +201,11 @@ class Access {
     )) {
       held.add(Held(hexOf(r['role']), r['resource'] as int, hexOf(r['object']), r['expires'] as int?, kind: (r['kind'] as int?) ?? 0));
     }
+    // A grant on a place (a class, a grade) comes from a role held there. The Ready frame does not
+    // say until when, so drop those whose holding has ended since (register cover that expired);
+    // the school refuses them already, and sends a fresh Ready on the next connect.
+    final places = {for (final h in held) '${h.scope}|${h.object}'};
+    final grants = [for (final g in sent) if (g.scope == Scope.school || places.contains('${g.scope}|${g.object}')) g];
     final teaching = [
       for (final a in db.select('SELECT id, stream, subject FROM allocations WHERE teacher = ?', [me]))
         (allocation: hexOf(a['id']), stream: hexOf(a['stream']), subject: hexOf(a['subject'])),

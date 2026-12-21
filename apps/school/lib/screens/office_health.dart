@@ -520,7 +520,7 @@ class _VisitPageState extends State<VisitPage> {
 AreaSummary healthSummary(SchoolCtx s) {
   final inBay = s.db.count('SELECT count(*) FROM visits WHERE outcome = ?', [Outcome.resting]);
   final week = s.db.count('SELECT count(*) FROM visits WHERE time > ?', [DateTime.now().millisecondsSinceEpoch - 7 * 86400000]);
-  return AreaSummary([inBay == 0 ? 'Nobody in the sick bay' : '${plural(inBay, 'student')} in the sick bay', '${plural(week, 'visit')} this week'].join(' · '), inBay);
+  return AreaSummary([inBay == 0 ? 'Nobody in the sick bay' : '${plural(inBay, 'student')} in the sick bay', '${plural(week, 'visit')} this week'].join(' · '), s.access.anywhere('visits', 'edit') ? inBay : 0);
 }
 
 /// START screens for this area: health (outcome sheet), visit (log a visit).

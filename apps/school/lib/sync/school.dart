@@ -299,6 +299,23 @@ class SchoolSync extends ChangeNotifier {
     });
     link = Link.live;
     db.touch({'_ready'});
+    _watchExpiry(r.user);
+  }
+
+  /// A role held until a time (register cover, a temporary bursar): when it ends, recompute what
+  /// the app shows and ask the school for a fresh Ready, which no longer lists it.
+  Timer? _expiry;
+  void _watchExpiry(List<int> me) {
+    _expiry?.cancel();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final next = db.value('SELECT min(expires) FROM relations WHERE kind = 0 AND holder = ? AND expires > ?', [me, now]) as int?;
+    if (next == null) return;
+    _expiry = Timer(Duration(milliseconds: next - now + 250), () {
+      if (_closed) return;
+      db.touch({'_ready'});
+      _backoff = 1;
+      _ch?.sink.close();
+    });
   }
 
   void _answer(pb.Result r, {required bool ok}) {
@@ -425,6 +442,7 @@ class SchoolSync extends ChangeNotifier {
   Future<void> close() async {
     _closed = true;
     _retry?.cancel();
+    _expiry?.cancel();
     await _sub?.cancel();
     await _ch?.sink.close();
     db.close();

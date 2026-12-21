@@ -56,19 +56,24 @@ class DisciplineArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<(List<Event>, List<Event>, List<Event>, List<Map<String, Object?>>)>(
+    return SchoolWatch<(List<Event>, List<Event>, List<Event>, List<Map<String, Object?>>, int)>(
       tables: const {'incidents', 'students', 'placements'},
       query: (db, s) {
+        // the current term; before the first term starts (or between terms), the last 90 days
         final term = currentTerm(db);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final since = term == null || term.starts > now ? now - 90 * 86400000 : term.starts;
         return (
           events(db, 'i.status = 0 AND i.action IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NOT NULL'),
-          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE i.created >= ? ORDER BY i.created DESC', [term?.starts ?? 0]),
+          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE i.created >= ? ORDER BY i.created DESC', [since]),
+          since,
         );
       },
       builder: (context, v) {
-        final (waiting, untold, open, term) = v;
+        final (waiting, untold, open, term, since) = v;
+        final inTerm = currentTerm(s.db)?.starts == since;
         final canDecide = s.access.anywhere('incidents', 'decide');
         final canNotify = s.access.anywhere('incidents', 'notify');
         final canClose = s.access.anywhere('incidents', 'close');
@@ -80,7 +85,7 @@ class DisciplineArea extends StatelessWidget {
           rail: [
             Padding(
               padding: EdgeInsets.only(top: isWide(context) ? 0 : 22),
-              child: const Note('Guardians are not told until a decision is made and you choose to tell them.', tint: Tint.muted),
+              child: Note(canNotify ? 'Guardians are not told until a decision is made and you choose to tell them.' : 'The school decides what happens and tells guardians.', tint: Tint.muted),
             ),
           ],
           children: [
@@ -96,7 +101,7 @@ class DisciplineArea extends StatelessWidget {
                     meta: sub(waiting[i]),
                     action: canDecide ? 'Decide' : null,
                     primary: i == 0,
-                    onTap: () => openDecide(context, hexOf(waiting[i].id)),
+                    onTap: canDecide ? () => openDecide(context, hexOf(waiting[i].id)) : null,
                   ),
               ],
             ),
@@ -110,7 +115,7 @@ class DisciplineArea extends StatelessWidget {
                     title: '${e.description} · ${joinNames(e.names)}',
                     meta: '${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)]} · ${when(e.created)}',
                     action: canNotify ? 'Tell guardians' : null,
-                    onTap: () => notifyGuardians(context, e),
+                    onTap: canNotify ? () => notifyGuardians(context, e) : null,
                   ),
               ],
             ),
@@ -124,14 +129,14 @@ class DisciplineArea extends StatelessWidget {
                     title: '${e.description} · ${joinNames(e.names)}',
                     meta: '${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)]} · guardians told ${when(e.first['notified'] as int?)}',
                     action: canClose ? 'Close' : null,
-                    onTap: () => closeEvent(context, e),
+                    onTap: canClose ? () => closeEvent(context, e) : null,
                   ),
               ],
             ),
             TableGroup(
-              title: 'This term',
+              title: inTerm ? 'This term' : 'Last 90 days',
               cols: const [Col('Date', 1), Col('What', 3), Col('Student', 3), Col('Decision', 2)],
-              empty: 'No incidents this term.',
+              empty: inTerm ? 'No incidents this term.' : 'No incidents in the last 90 days.',
               rows: [
                 for (final r in term)
                   Row4(
@@ -430,8 +435,13 @@ class _IncidentPageState extends State<IncidentPage> {
 }
 
 AreaSummary disciplineSummary(SchoolCtx s) {
-  final waiting = s.db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NULL');
-  final untold = s.db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NOT NULL AND notified IS NULL');
+  // counts only what this person can act on: a teacher who only reports sees no "to decide"
+  if (!s.access.anywhere('incidents', 'decide') && !s.access.anywhere('incidents', 'notify')) {
+    final mine = s.db.count('SELECT count(DISTINCT event) FROM incidents WHERE staff = ?', [bytesOf(s.access.me)]);
+    return AreaSummary(mine == 0 ? 'Report an incident' : '${plural(mine, 'incident')} you reported');
+  }
+  final waiting = s.access.anywhere('incidents', 'decide') ? s.db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NULL') : 0;
+  final untold = s.access.anywhere('incidents', 'notify') ? s.db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NOT NULL AND notified IS NULL') : 0;
   final parts = [waiting == 0 ? 'Nothing waiting for a decision' : '${plural(waiting, 'incident')} to decide', if (untold > 0) '$untold to tell guardians'];
   return AreaSummary(parts.join(' · '), waiting + untold);
 }

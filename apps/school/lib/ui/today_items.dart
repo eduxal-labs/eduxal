@@ -68,7 +68,9 @@ String firstName(String? n) => (n ?? '').split(' ').first;
 
 int needsCount(Db db, Access a) => computeToday(db, a).needs.length;
 
-TodayData computeToday(Db db, Access a) {
+/// [cash] formats cents in the school's currency (SchoolCtx.cash); without it, plain numbers.
+TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash}) {
+  String money(int cents) => cash?.call(cents) ?? n(cents / 100);
   final now = DateTime.now().millisecondsSinceEpoch;
   final week = now - 7 * 86400000;
   final today = dayStart();
@@ -110,7 +112,7 @@ TodayData computeToday(Db db, Access a) {
         icon: Icons.account_balance_wallet_outlined,
         tint: due < now ? Tint.red : Tint.amber,
         title: (inv['sname'] as String?) ?? 'School fees',
-        meta: '${n(bal / 100)} ${due < now ? 'overdue since' : 'due'} ${date(due)}',
+        meta: '${money(bal)} ${due < now ? 'overdue since' : 'due'} ${date(due)}',
         tag: e.value,
         action: 'Pay',
         primary: true,
@@ -133,7 +135,7 @@ TodayData computeToday(Db db, Access a) {
       updates.add(TodayItem(icon: Icons.description_outlined, tint: Tint.teal, title: 'Report is out', meta: '$mean$pos', tag: e.value, go: Go.child, target: e.key, when: (r['updated'] as int?) ?? 0));
     }
     for (final p in db.select('SELECT amount, paid, method FROM payments WHERE student = ? AND status != 2 AND paid > ? ORDER BY paid DESC', [kid, week])) {
-      updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Payment received', meta: n(((p['amount'] as int?) ?? 0) / 100), tag: e.value, go: Go.child, target: e.key, when: (p['paid'] as int?) ?? 0));
+      updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Payment received', meta: money((p['amount'] as int?) ?? 0), tag: e.value, go: Go.child, target: e.key, when: (p['paid'] as int?) ?? 0));
     }
     if (db.hasTable('transfers')) {
       for (final t in db.select('SELECT status, created, updated, expires FROM transfers WHERE student = ? AND way = 0 AND status IN (0, 1, 3) ORDER BY created DESC LIMIT 1', [kid])) {
@@ -182,7 +184,7 @@ TodayData computeToday(Db db, Access a) {
   if (wd <= 5) {
     for (final s in a.classStreams.keys) {
       final taken = db.count('SELECT count(*) FROM registers WHERE stream = ? AND day = ?', [bytesOf(s), today]) > 0;
-      if (taken) continue;
+      if (taken || !a.can('registers', 'take', [(scope: Scope.stream, object: s)])) continue;
       final name = _stream(db, s);
       final size = db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(s)]);
       needs.add(TodayItem(icon: Icons.fact_check_outlined, tint: Tint.red, title: 'Take register', meta: plural(size, 'student'), tag: name, action: 'Take', primary: true, go: Go.register, target: s, when: today + 9 * 3600000));
@@ -207,52 +209,53 @@ TodayData computeToday(Db db, Access a) {
     }
   }
 
-  // Office areas
+  // Office areas: each item only when this person may do what it asks (holding an area through
+  // one action, e.g. teachers reporting incidents, must not ask them to decide on incidents)
   final areaKeys = {for (final x in a.officeAreas) x.key};
   if (areaKeys.contains('fees')) {
     final credit = db.count('SELECT count(*) FROM payments p WHERE p.status = 1 AND EXISTS (SELECT 1 FROM invoices i WHERE i.student = p.student AND i.status IN (0, 1))');
-    if (credit > 0) needs.add(TodayItem(icon: Icons.link, tint: Tint.amber, title: 'Apply ${plural(credit, 'credit')}', meta: 'Unused credit for students who owe on an invoice', tag: 'Fees', action: 'Apply', go: Go.payments, when: now));
+    if (credit > 0 && a.anywhere('payments', 'apply')) needs.add(TodayItem(icon: Icons.link, tint: Tint.amber, title: 'Apply ${plural(credit, 'credit')}', meta: 'Unused credit for students who owe on an invoice', tag: 'Fees', action: 'Apply', go: Go.payments, when: now));
     final drafts = db.count('SELECT count(*) FROM structures WHERE status = 0');
-    if (drafts > 0) needs.add(TodayItem(icon: Icons.receipt_long_outlined, tint: Tint.ink, title: 'Publish ${plural(drafts, 'fee structure')}', meta: 'Drafts are not billed yet', tag: 'Fees', action: 'Open', go: Go.payments, when: now + 86400000));
+    if (drafts > 0 && a.anywhere('structures', 'publish')) needs.add(TodayItem(icon: Icons.receipt_long_outlined, tint: Tint.ink, title: 'Publish ${plural(drafts, 'fee structure')}', meta: 'Drafts are not billed yet', tag: 'Fees', action: 'Open', go: Go.payments, when: now + 86400000));
     final failed = db.count(
       "SELECT count(*) FROM requests r WHERE r.status IN (3, 4) AND r.updated > ? AND NOT EXISTS (SELECT 1 FROM requests n WHERE n.student = r.student AND coalesce(n.invoice, x'00') = coalesce(r.invoice, x'00') AND n.created > r.created)",
       [now - 86400000],
     );
-    if (failed > 0) needs.add(TodayItem(icon: Icons.sms_failed_outlined, tint: Tint.amber, title: '${plural(failed, 'M-Pesa prompt')} did not go through', meta: 'Send again or share the paybill', tag: 'Fees', action: 'Open', go: Go.payments, when: now));
+    if (failed > 0 && a.anywhere('requests', 'push')) needs.add(TodayItem(icon: Icons.sms_failed_outlined, tint: Tint.amber, title: '${plural(failed, 'M-Pesa prompt')} did not go through', meta: 'Send again or share the paybill', tag: 'Fees', action: 'Open', go: Go.payments, when: now));
     final sum = (db.value('SELECT sum(amount) FROM payments WHERE status != 2 AND paid >= ?', [today]) as int?) ?? 0;
     final cnt = db.count('SELECT count(*) FROM payments WHERE status != 2 AND paid >= ?', [today]);
-    if (cnt > 0) updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: '${n(sum / 100)} collected today', meta: plural(cnt, 'payment'), tag: 'Fees', go: Go.payments, when: now));
+    if (cnt > 0) updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: '${money(sum)} collected today', meta: plural(cnt, 'payment'), tag: 'Fees', go: Go.payments, when: now));
   }
   if (areaKeys.contains('people')) {
     final old = db.count('SELECT count(*) FROM memberships WHERE status = 0 AND created < ?', [now - 3 * 86400000]);
-    if (old > 0) needs.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.amber, title: '${plural(old, 'invite')} not accepted', meta: 'Sent more than 3 days ago', tag: 'People', action: 'Resend', go: Go.invites, when: now));
+    if (old > 0 && a.anywhere('memberships', 'resend')) needs.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.amber, title: '${plural(old, 'invite')} not accepted', meta: 'Sent more than 3 days ago', tag: 'People', action: 'Resend', go: Go.invites, when: now));
   }
   if (areaKeys.contains('discipline')) {
     final open = db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NULL');
-    if (open > 0) needs.add(TodayItem(icon: Icons.flag_outlined, tint: Tint.red, title: 'Decide on ${plural(open, 'incident')}', meta: 'Reported and waiting for an action', tag: 'Discipline', action: 'Decide', go: Go.incident, when: now));
+    if (open > 0 && a.anywhere('incidents', 'decide')) needs.add(TodayItem(icon: Icons.flag_outlined, tint: Tint.red, title: 'Decide on ${plural(open, 'incident')}', meta: 'Reported and waiting for an action', tag: 'Discipline', action: 'Decide', go: Go.incident, when: now));
   }
   if (areaKeys.contains('exams')) {
     final ready = db.count('SELECT count(*) FROM reports WHERE status = 0');
-    if (ready > 0) needs.add(TodayItem(icon: Icons.description_outlined, tint: Tint.amber, title: 'Publish reports', meta: '${plural(ready, 'report')} in draft', tag: 'Reports', action: 'Publish', primary: true, go: Go.reports, when: now));
+    if (ready > 0 && (a.anywhere('reports', 'publish') || a.anywhere('reports', 'publish_all'))) needs.add(TodayItem(icon: Icons.description_outlined, tint: Tint.amber, title: 'Publish reports', meta: '${plural(ready, 'report')} in draft', tag: 'Reports', action: 'Publish', primary: true, go: Go.reports, when: now));
   }
   if (areaKeys.contains('terms')) {
     final next = db.count('SELECT count(*) FROM terms WHERE starts > ?', [now]);
     final current = db.count('SELECT count(*) FROM terms WHERE starts <= ? AND ends >= ?', [now, now]);
-    if (next == 0 && current > 0) needs.add(TodayItem(icon: Icons.event_outlined, tint: Tint.amber, title: 'Create next term', meta: 'Fee structures and the timetable need it', tag: 'Terms', action: 'Create', go: Go.term, when: now + 7 * 86400000));
+    if (next == 0 && current > 0 && a.anywhere('terms', 'create')) needs.add(TodayItem(icon: Icons.event_outlined, tint: Tint.amber, title: 'Create next term', meta: 'Fee structures and the timetable need it', tag: 'Terms', action: 'Create', go: Go.term, when: now + 7 * 86400000));
     final drafts = db.count('SELECT count(*) FROM timetables WHERE status = 0');
-    if (drafts > 0) needs.add(TodayItem(icon: Icons.calendar_view_week_outlined, tint: Tint.ink, title: 'Timetable draft waiting', meta: 'Publish it so teachers and guardians see it', tag: 'Timetable', action: 'Open', go: Go.timetable, when: now + 86400000));
+    if (drafts > 0 && a.anywhere('timetables', 'publish')) needs.add(TodayItem(icon: Icons.calendar_view_week_outlined, tint: Tint.ink, title: 'Timetable draft waiting', meta: 'Publish it so teachers and guardians see it', tag: 'Timetable', action: 'Open', go: Go.timetable, when: now + 86400000));
   }
   if (areaKeys.contains('health')) {
     final inBay = db.count('SELECT count(*) FROM visits WHERE outcome = 3');
-    if (inBay > 0) needs.add(TodayItem(icon: Icons.medical_services_outlined, tint: Tint.red, title: '${plural(inBay, 'student')} in the sick bay', meta: 'Record an outcome for each', tag: 'Health', action: 'Open', go: Go.visit, when: now));
+    if (inBay > 0 && a.anywhere('visits', 'edit')) needs.add(TodayItem(icon: Icons.medical_services_outlined, tint: Tint.red, title: '${plural(inBay, 'student')} in the sick bay', meta: 'Record an outcome for each', tag: 'Health', action: 'Open', go: Go.visit, when: now));
   }
   if (areaKeys.contains('students') && db.hasTable('transfers')) {
     final held = db.count('SELECT count(*) FROM transfers WHERE way = 0 AND status = 1');
-    if (held > 0) {
+    if (held > 0 && (a.anywhere('transfers', 'release') || a.anywhere('transfers', 'override'))) {
       needs.add(TodayItem(icon: Icons.swap_horiz, tint: Tint.red, title: '${plural(held, 'transfer')} held for fees', meta: a.anywhere('transfers', 'override') ? 'Fees are owed · settle them or lift the hold' : 'Fees are owed before the student can leave', tag: 'Students', action: 'Open', go: Go.transfers, when: now));
     }
     final ready = db.count('SELECT count(*) FROM transfers WHERE way = 0 AND status = 3');
-    if (ready > 0) {
+    if (ready > 0 && a.anywhere('transfers', 'release')) {
       needs.add(TodayItem(icon: Icons.qr_code, tint: Tint.teal, title: '${plural(ready, 'transfer code')} ready', meta: 'The new school uses the code to receive the student', tag: 'Students', action: 'Open', go: Go.transfers, when: now + 86400000));
     }
   }

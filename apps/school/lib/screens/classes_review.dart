@@ -245,7 +245,8 @@ class _ReviewPageState extends State<ReviewPage> {
   Widget _phone(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(tooltip: 'Back, keeping what you confirmed', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back)),
+        leadingWidth: 62,
+        leading: const Center(child: BackSquare(tooltip: 'Back, keeping what you confirmed')),
         titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
