@@ -346,16 +346,20 @@ class _CurriculumPageState extends State<CurriculumPage> {
     }
     final chain = _segs.take(d).toList();
     final places = [for (final (i, x) in chain.indexed) (scope: levelScopes[i], object: x)];
-    final canPerson = session.can('members', 'add', places);
+    // Who works here is only shown to those who may see it (members.view); others get the plain list.
+    final seePeople = session.can('members', 'view', places);
+    final canPerson = seePeople && session.can('members', 'add', places);
     final child = curriculumLevels[d];
     final childLabel = child[0].toUpperCase() + child.substring(1);
+    final staffTab = seePeople && _staffTab;
     return [
       // The tabs, and the + as the page's floating button opening upward: add a person, add a child (as the web).
-      FilterTabs<bool>(
-        value: _staffTab,
-        options: [(false, childLabel, _rows?.length), (true, 'Staff', _people)],
-        onChanged: (v) => setState(() => _staffTab = v),
-      ),
+      if (seePeople)
+        FilterTabs<bool>(
+          value: _staffTab,
+          options: [(false, childLabel, _rows?.length), (true, 'Staff', _people)],
+          onChanged: (v) => setState(() => _staffTab = v),
+        ),
       PageFab(
         fab: SpeedDial(
           fab: true,
@@ -381,21 +385,23 @@ class _CurriculumPageState extends State<CurriculumPage> {
           ],
         ),
       ),
-      const SizedBox(height: 12),
-      Offstage(
-        offstage: !_staffTab,
-        child: PeopleHere(
-          key: _peopleKey,
-          scope: levelScopes[d - 1],
-          object: id,
-          path: chain,
-          name: cur.str('name'),
-          onCount: (n) {
-            if (mounted && n != _people) setState(() => _people = n);
-          },
+      if (seePeople) ...[
+        const SizedBox(height: 12),
+        Offstage(
+          offstage: !staffTab,
+          child: PeopleHere(
+            key: _peopleKey,
+            scope: levelScopes[d - 1],
+            object: id,
+            path: chain,
+            name: cur.str('name'),
+            onCount: (n) {
+              if (mounted && n != _people) setState(() => _people = n);
+            },
+          ),
         ),
-      ),
-      if (!_staffTab) _list(),
+      ],
+      if (!staffTab) _list(),
     ];
   }
 
