@@ -12,7 +12,7 @@
 //    and without an error state;
 //  - add buttons only show when the persona holds the matching create permission;
 //  - sections it may not use are not reachable by URL with data on them.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 // playwright: from the project, or a global install (NODE_PATH).
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -22,6 +22,11 @@ const APP = process.env.APP ?? 'http://localhost:8080';
 const ADMIN = process.env.ADMIN ?? '+254700000001';
 const only = process.env.ONLY?.split(',');
 const failures = [];
+// Every button each persona sees on each page (written to BUTTONS, for review).
+const buttons = {};
+const grab = (persona, page, t) => {
+  (buttons[persona] ??= {})[page] = [...new Set([...t.matchAll(/button "([^"]+)"/g)].map((m) => m[1].replace(/\d[\d,.:% ]*/g, '#').slice(0, 60)))];
+};
 let checks = 0;
 const check = (ok, persona, what, extra) => {
   checks++;
@@ -171,6 +176,7 @@ for (const [name, make] of Object.entries(personas)) {
       await open(p, s.path);
       const t = await textOf(p);
       const where = `${s.path} @${vp.width}`;
+      grab(name, where, t);
       check(!/You do not have access to this|Could not load this|Nothing here/.test(t), name, `error state on ${where}`, t.match(/(You do not have access to this|Could not load this|Nothing here)[^\n]*/)?.[0]);
       check(bad.length === 0, name, `API refused on ${where}`, [...new Set(bad)]);
       for (const [label, [r, a]] of Object.entries(adds)) {
@@ -194,6 +200,7 @@ for (const [name, make] of Object.entries(personas)) {
       bad.length = 0;
       await open(p, d[1] + first.id);
       const t = await textOf(p);
+      grab(name, `${d[1]}<first> @${vp.width}`, t);
       check(!/You do not have access to this|Could not load this|Nothing here/.test(t), name, `error state on ${d[1]}<first> @${vp.width}`, t.match(/(You do not have access to this|Could not load this|Nothing here)[^\n]*/)?.[0]);
       check(bad.length === 0, name, `API refused on ${d[1]}<first> @${vp.width}`, [...new Set(bad)]);
     }
@@ -209,6 +216,7 @@ for (const [name, make] of Object.entries(personas)) {
       bad.length = 0;
       await open(p, path);
       const t = await textOf(p);
+      grab(name, path.replace(/[0-9a-f]{24}/g, '<id>'), t);
       if (allowed) {
         check(!/You do not have access to this|Could not load this/.test(t), name, `error state on ${path}`);
         check(bad.filter((b) => !b.startsWith('403 GET /system/' + kinds[api - 2])).length === 0, name, `API refused on ${path}`, [...new Set(bad)]);
@@ -234,5 +242,6 @@ for (const [name, make] of Object.entries(personas)) {
   await ctx.close();
 }
 await browser.close();
+if (process.env.BUTTONS) writeFileSync(process.env.BUTTONS, JSON.stringify(buttons, null, 1));
 console.log(failures.length ? `\n${failures.length} problems:\n- ` + failures.join('\n- ') : `\nok: ${checks} checks passed`);
 process.exit(failures.length ? 1 : 0);

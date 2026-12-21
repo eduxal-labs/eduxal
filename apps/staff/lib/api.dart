@@ -40,6 +40,7 @@ class StaffApi {
   /// Session: { id, name, platform, status, expires, created, current? }
   Future<List<Json>> sessions() => c.items('/account/sessions');
   Future<Json> revokeSession(String id) => c.delete('/account/sessions/$id');
+
   /// ?v= is the upload stamp, so a new photo never comes from the browser's cache (as the web).
   Future<Uint8List> photo(String user, [int? stamp]) => c.bytes('/users/$user/photo${stamp == null ? '' : '?v=$stamp'}');
 
@@ -93,6 +94,14 @@ class StaffApi {
   /// People on a curriculum node ([level]: curriculums, grades, subjects, topics):
   /// [{ user, name, photo, title, relation, relationship, grantor_name, expires, created }].
   Future<List<Json>> nodeMembers(String level, String id) => c.items('/system/$level/$id/members');
+
+  // Curriculum source files (books, past papers, syllabuses, marking schemes) on a node and those above it.
+  Future<List<Json>> nodeFiles(String level, String id) => c.items('/system/$level/$id/files');
+  Future<Json> uploadNodeFile(String level, String id, Uint8List bytes, String mime, {required String name, required int kind}) async =>
+      await c.request<Json>('POST', '/system/$level/$id/files', query: {'name': name, 'kind': kind}, raw: bytes, rawType: mime);
+  Future<Json> editFile(String id, {String? name, int? kind}) => c.patch('/system/files/$id', {'name': ?name, 'kind': ?kind});
+  Future<void> deleteFile(String id) => c.delete('/system/files/$id');
+  Future<Uint8List> fileBytes(String id) => c.bytes('/system/files/$id/download');
 
   /// Adds a staff member to a node or changes their relationship (0 member, 1 head, …). Answers the member row.
   Future<Json> setNodeMember(String level, String id, String user, {int? relationship, int? expires}) =>

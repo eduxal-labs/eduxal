@@ -865,7 +865,10 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
                                                     _close();
                                                     run();
                                                   },
-                                                  child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 18, color: Ex.ink)),
+                                                  child: Semantics(
+                                                    label: label,
+                                                    child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 18, color: Ex.ink)),
+                                                  ),
                                                 ),
                                               ),
                                             ],

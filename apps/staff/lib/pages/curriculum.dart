@@ -12,6 +12,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'content_doc.dart';
 import 'content_widgets.dart';
+import 'curriculum_files.dart';
 import 'curriculum_parts.dart';
 import 'lesson.dart';
 import 'staff_shared.dart' show showSheet;
@@ -78,8 +79,10 @@ class _CurriculumPageState extends State<CurriculumPage> {
   int _seq = 0;
 
   /// Inside a node: which tab shows, the child items or the node's staff (as the web).
-  bool _staffTab = false;
+  int _tab = 0;
   int? _people;
+  int? _files;
+  final _filesKey = GlobalKey<NodeFilesState>();
   String? _peopleOf;
   final _peopleKey = GlobalKey<PeopleHereState>();
 
@@ -336,29 +339,35 @@ class _CurriculumPageState extends State<CurriculumPage> {
     );
   }
 
-  /// Inside a curriculum, grade, subject or topic: tabs "{Children} | Staff" with one + at the right
-  /// that adds a person or a child item (a speed dial when both are allowed), as the web.
+  /// Inside a curriculum, grade, subject or topic: tabs "{Children} | Files | Staff" with one + at the
+  /// bottom right that adds a child item, uploads a file or adds a person (a speed dial when several are
+  /// allowed), as the web. Files and Staff only show to those who may see them.
   List<Widget> _nodeTabs(int d, Json cur) {
     final id = cur.str('id');
     if (_peopleOf != id) {
       _peopleOf = id;
       _people = null;
+      _files = null;
     }
     final chain = _segs.take(d).toList();
     final places = [for (final (i, x) in chain.indexed) (scope: levelScopes[i], object: x)];
-    // Who works here is only shown to those who may see it (members.view); others get the plain list.
     final seePeople = session.can('members', 'view', places);
+    final seeFiles = session.can('files', 'view', places);
     final canPerson = seePeople && session.can('members', 'add', places);
+    final canUpload = seeFiles && session.can('files', 'upload', places);
     final child = curriculumLevels[d];
     final childLabel = child[0].toUpperCase() + child.substring(1);
-    final staffTab = seePeople && _staffTab;
+    final tab = switch (_tab) {
+      1 when seeFiles => 1,
+      2 when seePeople => 2,
+      _ => 0,
+    };
     return [
-      // The tabs, and the + as the page's floating button opening upward: add a person, add a child (as the web).
-      if (seePeople)
-        FilterTabs<bool>(
-          value: _staffTab,
-          options: [(false, childLabel, _rows?.length), (true, 'Staff', _people)],
-          onChanged: (v) => setState(() => _staffTab = v),
+      if (seePeople || seeFiles)
+        FilterTabs<int>(
+          value: tab,
+          options: [(0, childLabel, _rows?.length), if (seeFiles) (1, 'Files', _files), if (seePeople) (2, 'Staff', _people)],
+          onChanged: (v) => setState(() => _tab = v),
         ),
       PageFab(
         fab: SpeedDial(
@@ -369,8 +378,17 @@ class _CurriculumPageState extends State<CurriculumPage> {
                 LucideIcons.userPlus,
                 'Add a person',
                 () {
-                  setState(() => _staffTab = true);
+                  setState(() => _tab = 2);
                   _peopleKey.currentState?.add();
+                },
+              ),
+            if (canUpload)
+              (
+                LucideIcons.upload,
+                'Upload a file',
+                () {
+                  setState(() => _tab = 1);
+                  WidgetsBinding.instance.addPostFrameCallback((_) => _filesKey.currentState?.upload());
                 },
               ),
             if (_canCreate)
@@ -378,17 +396,31 @@ class _CurriculumPageState extends State<CurriculumPage> {
                 LucideIcons.book,
                 'Add a ${levelSingular[_childLevel]}',
                 () {
-                  setState(() => _staffTab = false);
+                  setState(() => _tab = 0);
                   _add();
                 },
               ),
           ],
         ),
       ),
-      if (seePeople) ...[
-        const SizedBox(height: 12),
+      if (seePeople || seeFiles) const SizedBox(height: 12),
+      if (seeFiles)
         Offstage(
-          offstage: !staffTab,
+          offstage: tab != 1,
+          child: NodeFiles(
+            key: _filesKey,
+            scope: levelScopes[d - 1],
+            object: id,
+            path: chain,
+            name: cur.str('name'),
+            onCount: (n) {
+              if (mounted && n != _files) setState(() => _files = n);
+            },
+          ),
+        ),
+      if (seePeople)
+        Offstage(
+          offstage: tab != 2,
           child: PeopleHere(
             key: _peopleKey,
             scope: levelScopes[d - 1],
@@ -400,8 +432,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
             },
           ),
         ),
-      ],
-      if (!staffTab) _list(),
+      if (tab == 0) _list(),
     ];
   }
 

@@ -27,6 +27,8 @@ String errorText(Object? e) {
     if (e.code == 'last_admin') {
       return 'Not changed: nobody else could manage roles afterwards. Give another active staff member role management first.';
     }
+    // The server's 403 text names internal resources ("may not view on jobs"): say it plainly.
+    if (e.status == 403 && e.message.startsWith('you may not ')) return 'Your roles do not allow this. Ask an Admin if you need it.';
     final m = e.message.isNotEmpty ? e.message : e.code.replaceAll('_', ' ');
     return m.isEmpty ? 'Something went wrong. Try again.' : m[0].toUpperCase() + m.substring(1);
   }
