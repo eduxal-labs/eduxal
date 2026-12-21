@@ -11,6 +11,56 @@ import 'kit.dart';
 import 'scope.dart';
 import 'today_items.dart';
 
+/// Kinds of notification a person can turn off (Account > Notifications), kept on this device.
+const notifyKinds = [
+  ('fees', 'Fees and payments', LucideIcons.wallet),
+  ('attendance', 'Attendance', LucideIcons.calendarX),
+  ('results', 'Marks and reports', LucideIcons.fileText),
+  ('health', 'Health and sick bay', LucideIcons.heartPulse),
+  ('discipline', 'Discipline', LucideIcons.flag),
+  ('school', 'Classes, cover and admissions', LucideIcons.school),
+];
+
+/// Which kind an update is, from what it is about.
+String kindOf(TodayItem it) {
+  final i = it.icon;
+  if (i == Icons.payments_outlined || it.go == Go.pay || it.go == Go.payments || it.go == Go.waivers) return 'fees';
+  if (i == Icons.event_busy_outlined) return 'attendance';
+  if (i == Icons.description_outlined || i == LucideIcons.circleCheckBig) return 'results';
+  if (i == Icons.medical_services_outlined) return 'health';
+  if (i == Icons.flag_outlined) return 'discipline';
+  return 'school';
+}
+
+bool notifyOn(String kind) => session.user.get('mute:$kind') == null;
+
+/// Turn kinds of notification on and off.
+Future<void> openNotificationKinds(BuildContext context) => openSheet<void>(
+  context,
+  title: 'Notifications',
+  builder: (c) => StatefulBuilder(
+    builder: (c, set) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Choose what shows under the bell on this device. Things that need you always show on Home.', style: Ex.text(size: 13.5, color: kMuted, height: 1.4)),
+        const SizedBox(height: 12),
+        CardList([
+          for (final k in notifyKinds)
+            Item(
+              icon: k.$3,
+              title: k.$2,
+              trailing: Switch(
+                value: notifyOn(k.$1),
+                onChanged: (v) => set(() => session.user.put('mute:${k.$1}', v ? null : '1')),
+              ),
+              onTap: () => set(() => session.user.put('mute:${k.$1}', notifyOn(k.$1) ? '1' : null)),
+            ),
+        ]),
+      ],
+    ),
+  ),
+);
+
 class NotificationsButton extends StatelessWidget {
   const NotificationsButton({super.key, required this.ctx});
   final SchoolCtx ctx;
@@ -19,7 +69,7 @@ class NotificationsButton extends StatelessWidget {
     final seen = int.tryParse(session.user.get('seen:${ctx.id}') ?? '') ?? 0;
     return SchoolWatch<int>(
       tables: todayTables,
-      query: (db, s) => computeToday(db, s.access, cash: s.cash).updates.where((u) => u.when > seen).length,
+      query: (db, s) => computeToday(db, s.access, cash: s.cash).updates.where((u) => u.when > seen && notifyOn(kindOf(u))).length,
       builder: (context, fresh) => IconButton(
         tooltip: fresh > 0 ? 'Notifications, $fresh new' : 'Notifications',
         onPressed: () => openNotifications(context),
@@ -41,7 +91,7 @@ Future<void> openNotifications(BuildContext context) {
         tables: todayTables,
         query: (db, s) => computeToday(db, s.access, cash: s.cash),
         builder: (c2, d) {
-          final items = [...d.rejected, ...d.updates];
+          final items = [...d.rejected, ...d.updates.where((u) => notifyOn(kindOf(u)))];
           if (items.isEmpty) return Padding(padding: const EdgeInsets.all(8), child: Text('Nothing in the last 7 days.', style: Ex.text(color: kMuted)));
           final today = dayStart();
           final groups = <String, List<TodayItem>>{};

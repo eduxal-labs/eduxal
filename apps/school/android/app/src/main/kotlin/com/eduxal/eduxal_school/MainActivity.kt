@@ -1,5 +1,6 @@
 package com.eduxal.eduxal_school
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity: the app lock (local_auth) shows the system fingerprint / screen-lock prompt.
+class MainActivity : FlutterFragmentActivity()

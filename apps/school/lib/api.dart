@@ -24,6 +24,9 @@ class SchoolApi {
   Future<Json> wheres(String table) async => await c.request<Json>('GET', '/schools/catalogue/wheres/$table', auth: false);
   Future<List<Json>> countries() async => listOf((await c.request<Json>('GET', '/public/countries', auth: false))['items']);
 
+  /// The school protocol the server speaks now (its catalogue's version).
+  Future<int> serverProtocol() async => ((await c.request<Json>('GET', '/schools/catalogue', auth: false))['version'] as num?)?.toInt() ?? 1;
+
   // account
   Future<Json> account() => c.get('/account');
   Future<Json> updateAccount({String? name, Object? email = _keep}) => c.patch('/account', {'name': ?name, if (email != _keep) 'email': email});

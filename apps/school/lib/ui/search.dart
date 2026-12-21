@@ -10,7 +10,18 @@ import '../screens/children.dart' as children;
 import '../screens/classes.dart' as classes;
 import '../screens/office.dart' as office;
 import '../screens/school_tab.dart' as school;
+import '../data/access.dart' show Scope;
+import '../screens/classes_data.dart' show streamName;
+import '../screens/office_a_grant.dart' show GrantPage;
+import '../screens/office_a_people.dart' show InvitePage;
+import '../screens/office_a_students.dart' show AdmitPage;
+import '../screens/office_a_terms.dart' show createTerm;
+import '../screens/office_b_fees.dart' show openRecord;
+import '../screens/office_b_notices.dart' show WriteNoticePage;
+import '../screens/office_discipline.dart' show IncidentPage;
+import '../screens/office_health.dart' show VisitPage;
 import 'kit.dart';
+import 'shell.dart' show destsFor;
 import 'scope.dart';
 
 class Hit {
@@ -41,13 +52,27 @@ List<Hit> search(SchoolCtx s, String q) {
     out.add(Hit(Icons.campaign_outlined, r['title'] as String? ?? 'Notice', 'Notice', (c) => school.openNotice(c, hexOf(r['id']))));
   }
   final ql = q.toLowerCase();
-  final acts = <(String, IconData, void Function(BuildContext))>[
-    if (s.access.hasChildren) ('Pay fees', Icons.account_balance_wallet_outlined, (c) => children.openPay(c)),
-    for (final a in s.access.officeAreas) ('Open ${a.title}', Icons.grid_view_outlined, (c) => s.openSection(a.key)),
-    ('School notices', Icons.campaign_outlined, (c) => s.openSection('school')),
+  final a = s.access;
+  // Actions: what this person may do, found by their words or the plain words people use for them
+  // (e.g. "attendance" finds Take register). Each opens the same screen its button does.
+  final acts = <(String, String, IconData, void Function(BuildContext))>[
+    if (a.hasChildren) ('Pay fees', 'mpesa money', Icons.account_balance_wallet_outlined, (c) => children.openPay(c)),
+    for (final st in a.classStreams.keys)
+      if (a.can('registers', 'take', [(scope: Scope.stream, object: st)])) ('Take register · ${streamName(db, st)}', 'attendance roll call absent late', Icons.fact_check_outlined, (c) => classes.openRegister(c, st)),
+    if (a.teaching.isNotEmpty && (a.anywhere('assessments', 'create') || a.anywhere('homeworks', 'set'))) ('Set new work', 'assessment homework test quiz assignment', Icons.add, (c) => classes.openNewWork(c)),
+    if (a.anywhere('students', 'admit')) ('Admit a student', 'new student enrol enroll admission', Icons.person_add_alt, (c) => go(c, const AdmitPage())),
+    if (a.anywhere('memberships', 'invite')) ('Invite someone', 'add staff teacher invite member', Icons.person_add_alt, (c) => go(c, const InvitePage())),
+    if (a.anywhere('payments', 'cash') || a.anywhere('payments', 'bank')) ('Record a payment', 'cash bank cheque fees receipt', Icons.payments_outlined, (c) => openRecord(c)),
+    if (a.anywhere('visits', 'log')) ('Log a sick-bay visit', 'health nurse sick', Icons.medical_services_outlined, (c) => go(c, const VisitPage())),
+    if (a.anywhere('incidents', 'report')) ('Report an incident', 'discipline behaviour behavior', Icons.flag_outlined, (c) => go(c, const IncidentPage())),
+    if (a.anywhere('notices', 'draft')) ('Write a notice', 'announcement message parents', Icons.campaign_outlined, (c) => go(c, const WriteNoticePage())),
+    if (a.anywhere('terms', 'create')) ('Create a term', 'new term dates calendar', Icons.event_outlined, (c) => createTerm(c, s)),
+    if (a.anywhere('relations', 'assign')) ('Give a role', 'access permission cover role', Icons.key_outlined, (c) => go(c, const GrantPage())),
+    for (final d in destsFor(a)) ('Open ${d.label}', d.group, d.icon, (c) => s.openSection(d.key)),
+    ('School notices', 'announcements', Icons.campaign_outlined, (c) => s.openSection('school')),
   ];
-  for (final a in acts) {
-    if (a.$1.toLowerCase().contains(ql)) out.add(Hit(a.$2, a.$1, 'Action', a.$3));
+  for (final x in acts) {
+    if (x.$1.toLowerCase().contains(ql) || x.$2.contains(ql)) out.add(Hit(x.$3, x.$1, 'Action', x.$4));
   }
   return out;
 }

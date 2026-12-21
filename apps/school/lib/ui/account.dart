@@ -17,7 +17,9 @@ import '../data/ids.dart';
 import '../session.dart';
 import '../sync/school.dart';
 import '../screens/office_a_common.dart' show actionKey, cap, resourceLabel, tableIcon;
+import 'app_lock.dart';
 import 'kit.dart';
+import 'notifications.dart' show notifyKinds, notifyOn, openNotificationKinds;
 import 'photo.dart';
 import 'sign_in.dart' show CodeBoxes, CodeBoxesState, CountrySheet, fallbackCountries;
 import 'summary.dart' show streamName;
@@ -97,7 +99,26 @@ class _AccountBodyState extends State<AccountBody> {
             Group(
               title: 'Preferences',
               children: [
-                Item(icon: LucideIcons.bell, title: 'Notifications', meta: 'Fees, attendance, results, notices and sick-bay visits', chevron: true, onTap: () => toast('Notification choices are set per kind on each device.')),
+                Item(
+                  icon: LucideIcons.bell,
+                  title: 'Notifications',
+                  meta: (() {
+                    final off = notifyKinds.where((k) => !notifyOn(k.$1)).length;
+                    return off == 0 ? 'All kinds on' : '$off of ${notifyKinds.length} kinds off';
+                  })(),
+                  chevron: true,
+                  onTap: () async {
+                    await openNotificationKinds(context);
+                    if (mounted) setState(() {});
+                  },
+                ),
+                Item(
+                  icon: LucideIcons.lock,
+                  title: 'App lock',
+                  meta: AppLock.on ? (AppLock.usesPin ? 'On · app PIN' : 'On · this device\'s lock') : 'Off',
+                  trailing: Switch(value: AppLock.on, onChanged: (v) => _toggleLock(v)),
+                  onTap: () => _toggleLock(!AppLock.on),
+                ),
                 Item(icon: LucideIcons.languages, title: 'Language', right: 'English', chevron: true, onTap: () => toast('More languages are coming.')),
               ],
             ),
@@ -276,6 +297,16 @@ class _AccountBodyState extends State<AccountBody> {
       onSubmit: (v) async => api.confirmDelete(v.str('code')),
     );
     if (done0) await session.signOut();
+  }
+
+  Future<void> _toggleLock(bool on) async {
+    if (on) {
+      if (await AppLock.enable(context)) toast('App lock is on.');
+    } else {
+      AppLock.turnOff();
+      toast('App lock is off.');
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _signOut() async {

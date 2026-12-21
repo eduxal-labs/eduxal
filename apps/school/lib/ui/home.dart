@@ -108,6 +108,7 @@ class _HomePageState extends State<HomePage> {
                                 )
                               : const SizedBox.shrink(),
                         ),
+                        const StorageBar(),
                         Text('Your schools', style: Ex.heading(size: 22, weight: FontWeight.w600)),
                         const SizedBox(height: 14),
                         for (final i in invites) _Invite(row: i),

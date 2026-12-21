@@ -8,6 +8,8 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/db.dart' show storageFull;
+
 import 'scope.dart';
 
 /// Tints from the mockups: background, foreground.
@@ -814,4 +816,31 @@ class Segments<T> extends StatelessWidget {
       },
     );
   }
+}
+
+
+/// A warning strip when the device ran out of room for the school's data (see db.dart).
+class StorageBar extends StatelessWidget {
+  const StorageBar({super.key});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: storageFull,
+    builder: (context, full, _) => !full
+        ? const SizedBox.shrink()
+        : Container(
+            width: double.infinity,
+            color: Tint.red.bg,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Icon(LucideIcons.hardDrive, size: 18, color: Tint.red.fg),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('This device is full. Free some space so new work can be saved and your schools can keep syncing.', style: Ex.text(size: 13, color: Tint.red.fg, height: 1.35)),
+                ),
+                IconButton(tooltip: 'Hide', visualDensity: VisualDensity.compact, onPressed: () => storageFull.value = false, icon: Icon(Icons.close, size: 18, color: Tint.red.fg)),
+              ],
+            ),
+          ),
+  );
 }

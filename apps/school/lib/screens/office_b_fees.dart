@@ -435,8 +435,16 @@ class _WaiversSheetState extends State<_WaiversSheet> {
     );
   }
 
-  void _approve(List<Map<String, Object?>> picked) {
+  Future<void> _approve(List<Map<String, Object?>> picked) async {
     final s = School.of(context);
+    // guardians see the new balance at once: confirm first (requirements section 7)
+    final ok = await confirm(
+      context,
+      title: 'Approve ${plural(picked.length, 'waiver')}?',
+      body: 'They come off the invoices they cover, and guardians see the new balance.',
+      yes: 'Approve',
+    );
+    if (!ok || !mounted) return;
     for (final w in picked) {
       s.sync.act(
         'waivers',

@@ -14,6 +14,8 @@ import '../ui/shell.dart';
 import '../ui/today_items.dart';
 import 'children.dart' as children;
 import 'glance.dart';
+import '../env.dart';
+import '../session.dart';
 import 'routes.dart';
 import 'school_tab.dart' as school;
 
@@ -58,6 +60,7 @@ class TodayScreen extends StatelessWidget {
           final main = <Widget>[
             Heading(single ? s.name : 'Today', subtitle: hello),
             if (single && s.access.hasChildren) ...[const SizedBox(height: 14), const children.ChildChips()],
+            const FirstRunTips(),
             if (cur != null || next != null) ...[const SizedBox(height: 16), NowCard(current: cur, next: next)],
             if (glance != null && !glance.isEmpty) ...[const SizedBox(height: 16), GlanceView(glance: glance)],
             Group(title: 'Not applied', children: rows(data.rejected)),
@@ -215,3 +218,57 @@ class NowCard extends StatelessWidget {
 }
 
 String _dur(int m) => m >= 60 ? '${m ~/ 60} h ${m % 60} min' : '$m min';
+
+
+/// Three short tips the first time someone opens a school; gone for good once dismissed.
+class FirstRunTips extends StatefulWidget {
+  const FirstRunTips({super.key});
+  @override
+  State<FirstRunTips> createState() => _FirstRunTipsState();
+}
+
+class _FirstRunTipsState extends State<FirstRunTips> {
+  bool _shown = session.user.get('tips:done') == null && !demoMode;
+  @override
+  Widget build(BuildContext context) {
+    if (!_shown) return const SizedBox.shrink();
+    Widget tip(IconData i, String t) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(i, size: 18, color: Tint.teal.fg),
+          const SizedBox(width: 10),
+          Expanded(child: Text(t, style: Ex.text(size: 13.5, color: kBody, height: 1.4))),
+        ],
+      ),
+    );
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 14),
+      decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kCardBorder)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Getting started', style: Ex.text(size: 15, weight: FontWeight.w600))),
+              IconButton(
+                tooltip: 'Got it',
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  session.user.put('tips:done', '1');
+                  setState(() => _shown = false);
+                },
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            ],
+          ),
+          tip(LucideIcons.wifiOff, 'Everything works without internet. What you do sends when you are back online.'),
+          tip(LucideIcons.search, 'Search finds people, classes and things to do, like "register" or "pay".'),
+          tip(LucideIcons.bell, 'The bell keeps the last 7 days. Choose what it shows in your account.'),
+        ],
+      ),
+    );
+  }
+}

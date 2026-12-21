@@ -11,8 +11,10 @@ import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import 'kit.dart';
+import '../screens/classes_data.dart' show reportSet, isClassTeacher;
+import '../session.dart';
 
-enum Go { pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, none }
+enum Go { home, pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, none }
 
 class TodayItem {
   TodayItem({
@@ -134,6 +136,23 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash}) {
       final pos = r['rank'] == null ? '' : ' · ${r['rank']} of ${r['cohort']}';
       updates.add(TodayItem(icon: Icons.description_outlined, tint: Tint.teal, title: 'Report is out', meta: '$mean$pos', tag: e.value, go: Go.child, target: e.key, when: (r['updated'] as int?) ?? 0));
     }
+    final marks = db.select(
+      'SELECT r.released, coalesce(a.title, h.title, (SELECT e.name FROM papers p JOIN exams e ON e.id = p.exam WHERE p.id = r.item)) AS title '
+      'FROM results r LEFT JOIN assessments a ON a.id = r.item LEFT JOIN homeworks h ON h.id = r.item WHERE r.student = ? AND r.released > ? ORDER BY r.released DESC',
+      [kid, week],
+    );
+    if (marks.isNotEmpty) {
+      updates.add(TodayItem(
+        icon: LucideIcons.circleCheckBig,
+        tint: Tint.teal,
+        title: marks.length == 1 ? 'New mark' : '${marks.length} new marks',
+        meta: [for (final m in marks.take(3)) (m['title'] as String?) ?? 'Work'].join(', '),
+        tag: e.value,
+        go: Go.child,
+        target: e.key,
+        when: (marks.first['released'] as int?) ?? now,
+      ));
+    }
     for (final p in db.select('SELECT amount, paid, method FROM payments WHERE student = ? AND status != 2 AND paid > ? ORDER BY paid DESC', [kid, week])) {
       updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Payment received', meta: money((p['amount'] as int?) ?? 0), tag: e.value, go: Go.child, target: e.key, when: (p['paid'] as int?) ?? 0));
     }
@@ -191,6 +210,29 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash}) {
     }
   }
 
+  // Register cover: starting (given in the last 7 days) and ending (within a day)
+  for (final c in a.classStreams.entries) {
+    final until = c.value;
+    if (until == null) continue;
+    final name = _stream(db, c.key);
+    final given = db.value('SELECT max(created) FROM relations WHERE kind = 0 AND holder = ? AND resource = ? AND object = ? AND expires = ?', [bytesOf(a.me), Scope.stream, bytesOf(c.key), until]) as int?;
+    if (until - now < 86400000) {
+      updates.add(TodayItem(icon: LucideIcons.timer, tint: Tint.amber, title: 'Register cover ends ${time(until)}', meta: 'After that $name leaves your Classes', tag: name, go: Go.stream, target: c.key, when: now));
+    } else if (given != null && given > week) {
+      updates.add(TodayItem(icon: LucideIcons.calendarCheck, tint: Tint.teal, title: 'You cover $name', meta: 'Register until ${date(until)}', tag: name, go: Go.stream, target: c.key, when: given));
+    }
+  }
+
+  // Report comments missing once a class's reports exist (class comment and subject lines)
+  for (final st in a.streams) {
+    final r = reportSet(db, a, st);
+    if (r == null) continue;
+    final missing = (isClassTeacher(a, st) ? r.total - r.classWritten : 0) + (r.lineTotal - r.lineWritten);
+    if (missing <= 0) continue;
+    final name = _stream(db, st);
+    needs.add(TodayItem(icon: Icons.edit_note, tint: Tint.amber, title: 'Write ${plural(missing, 'report comment')}', meta: r.title, tag: name, action: 'Write', go: Go.comments, target: st, when: now + 2 * 86400000));
+  }
+
   // Subject teacher: AI marks to review, scans to upload
   for (final t in a.teaching) {
     final alloc = bytesOf(t.allocation);
@@ -217,6 +259,8 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash}) {
     if (credit > 0 && a.anywhere('payments', 'apply')) needs.add(TodayItem(icon: Icons.link, tint: Tint.amber, title: 'Apply ${plural(credit, 'credit')}', meta: 'Unused credit for students who owe on an invoice', tag: 'Fees', action: 'Apply', go: Go.payments, when: now));
     final drafts = db.count('SELECT count(*) FROM structures WHERE status = 0');
     if (drafts > 0 && a.anywhere('structures', 'publish')) needs.add(TodayItem(icon: Icons.receipt_long_outlined, tint: Tint.ink, title: 'Publish ${plural(drafts, 'fee structure')}', meta: 'Drafts are not billed yet', tag: 'Fees', action: 'Open', go: Go.payments, when: now + 86400000));
+    final waivers = db.count('SELECT count(*) FROM waivers WHERE staff IS NULL AND ended IS NULL');
+    if (waivers > 0 && a.anywhere('waivers', 'approve')) needs.add(TodayItem(icon: Icons.volunteer_activism_outlined, tint: Tint.amber, title: 'Approve ${plural(waivers, 'waiver')}', meta: 'Discounts and sponsorships waiting', tag: 'Fees', action: 'Open', go: Go.waivers, when: now));
     final failed = db.count(
       "SELECT count(*) FROM requests r WHERE r.status IN (3, 4) AND r.updated > ? AND NOT EXISTS (SELECT 1 FROM requests n WHERE n.student = r.student AND coalesce(n.invoice, x'00') = coalesce(r.invoice, x'00') AND n.created > r.created)",
       [now - 86400000],
@@ -262,6 +306,11 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash}) {
   if (areaKeys.contains('students')) {
     final adm = db.count('SELECT count(*) FROM students WHERE created > ?', [week]);
     if (adm > 0) updates.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.ink, title: '${plural(adm, 'new admission')}', meta: 'In the last 7 days', tag: 'Students', when: now));
+  }
+
+  // Everyone: invitations to other schools (answered on the schools list)
+  for (final inv in session.user.schools().where((x) => x['membership'] == 0)) {
+    needs.add(TodayItem(icon: LucideIcons.mail, tint: Tint.teal, title: 'Invited to ${inv['name']}', meta: 'Accept or decline on your schools list', action: 'Open', go: Go.home, when: now));
   }
 
   // Everyone: pinned notices not read (new ones are listed under Notices on the same page)

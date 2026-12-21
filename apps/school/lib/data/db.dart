@@ -8,6 +8,9 @@ import 'package:sqlite3/sqlite3.dart';
 
 typedef Rec = Map<String, Object?>;
 
+/// Set when a write failed because the device's storage is full.
+final storageFull = ValueNotifier<bool>(false);
+
 class Db {
   Db(this.raw) {
     raw.execute('PRAGMA journal_mode = WAL');
@@ -40,7 +43,15 @@ class Db {
 
   int count(String sql, [List<Object?> args = const []]) => (value(sql, args) as int?) ?? 0;
 
-  void execute(String sql, [List<Object?> args = const []]) => raw.execute(sql, args);
+  void execute(String sql, [List<Object?> args = const []]) {
+    try {
+      raw.execute(sql, args);
+    } on SqliteException catch (e) {
+      // SQLITE_FULL: the device has no room left; screens show a warning (storageFull)
+      if (e.resultCode == 13 || e.extendedResultCode & 0xff == 13) storageFull.value = true;
+      rethrow;
+    }
+  }
 
   /// Runs `f` in one transaction; table notifications go out once, after commit.
   T tx<T>(T Function() f) {

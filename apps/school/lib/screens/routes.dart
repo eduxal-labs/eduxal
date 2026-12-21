@@ -57,6 +57,8 @@ void openItem(BuildContext context, TodayItem item) {
       s.openSection('terms');
     case Go.visit:
       s.openSection('health');
+    case Go.home:
+      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     case Go.none:
       break;
   }

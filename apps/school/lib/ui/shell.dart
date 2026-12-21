@@ -150,6 +150,9 @@ class _SchoolShellState extends State<SchoolShell> {
 
   /// Set each build: the bar's destinations (phone), and this school's context for pushed pages.
   Set<String> _barKeys = const {};
+
+  /// Destinations at the last Ready, to notice one that goes away.
+  Set<String>? _known;
   SchoolCtx? _ctx;
 
   @override
@@ -170,6 +173,9 @@ class _SchoolShellState extends State<SchoolShell> {
       _section = 'today';
     }
   }
+
+  /// A context below this school's scope (search actions open sheets that need it).
+  BuildContext get _inner => (isWide(context) ? _content.currentContext : _pageKey.currentContext) ?? context;
 
   Spot get _here => (section: _section, area: null);
 
@@ -233,12 +239,21 @@ class _SchoolShellState extends State<SchoolShell> {
         final single = !access.hasClasses && !access.hasOffice;
         final valid = {'today', 'more', for (final d in destsFor(access)) d.key};
         _barKeys = {for (final x in sections) x.key};
+        // a role or cover that ends while the app is open: say so once, by name
+        // (only between downloads: during a fresh download the rows are still arriving)
+        final settled = _sync.ready != null && !_sync.downloading && !_sync.resetting;
+        final lost = _known == null || !settled ? const <String>{} : _known!.difference(valid);
+        if (settled) _known = valid;
+        if (lost.isNotEmpty) {
+          final names = [for (final k in lost) destLabel(k)].join(', ');
+          WidgetsBinding.instance.addPostFrameCallback((_) => toast('Your access to $names ended, so its data has left this device. Work you did before is still sent.'));
+        }
         if (!valid.contains(_section) || (!isWide(context) && !_barKeys.contains(_section))) {
           final was = _section;
           _section = 'today';
           _history.tab();
           if (!valid.contains(was)) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => toast('Your access changed, so that section is no longer here. Work you did before is still sent.'));
+            // said above, by name
           } else if (!_started) {
             // START into a destination that lives under More: open it as its own page
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -267,8 +282,8 @@ class _SchoolShellState extends State<SchoolShell> {
           ctx: ctx,
           child: CallbackShortcuts(
             bindings: {
-              const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => openSearch(context, ctx),
-              const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => openSearch(context, ctx),
+              const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => openSearch(_inner, ctx),
+              const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => openSearch(_inner, ctx),
             },
             child: Focus(
               autofocus: true,
@@ -318,7 +333,7 @@ class _SchoolShellState extends State<SchoolShell> {
           ],
         ),
         actions: [
-          IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),
+          IconButton(tooltip: 'Search', onPressed: () => openSearch(_inner, ctx), icon: const Icon(Icons.search)),
           NotificationsButton(ctx: ctx),
           _SyncAvatar(sync: _sync),
           const SizedBox(width: 6),
@@ -327,6 +342,7 @@ class _SchoolShellState extends State<SchoolShell> {
       body: Column(
         children: [
           _OfflineBar(sync: _sync),
+          const StorageBar(),
           Expanded(child: KeyedSubtree(key: _pageKey, child: page)),
         ],
       ),
@@ -403,7 +419,7 @@ class _SchoolShellState extends State<SchoolShell> {
                                 foregroundColor: kMuted,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
-                              onPressed: () => openSearch(context, ctx),
+                              onPressed: () => openSearch(_inner, ctx),
                               icon: const Icon(Icons.search, size: 19),
                               label: Row(
                                 children: [
@@ -423,6 +439,7 @@ class _SchoolShellState extends State<SchoolShell> {
                   ),
                 ),
                 _OfflineBar(sync: _sync),
+          const StorageBar(),
                 Expanded(child: _nested(ctx, page)),
               ],
             ),

@@ -149,6 +149,9 @@ class SchoolSync extends ChangeNotifier {
   /// True until the first full download of this school's share has arrived.
   bool get downloading => _cursor == null && !demoMode;
 
+  /// Between a reset and its Ready (access changed): rows are being sent again.
+  bool get resetting => _snapshot;
+
   // ---------- connection ----------
 
   void connect() {

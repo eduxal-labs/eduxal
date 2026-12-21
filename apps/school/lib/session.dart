@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
+import 'data/catalogue.dart';
 import 'data/user_store.dart';
 import 'env.dart';
 import 'sync/school.dart';
@@ -40,6 +41,9 @@ class Session extends ChangeNotifier {
   /// True while the last call to the System API failed to connect.
   bool offline = false;
 
+  /// The server speaks a newer protocol than this app: nothing more may sync until it is updated.
+  bool updateRequired = false;
+
   Status get status => tokens.value == null ? Status.signedOut : Status.ready;
 
   Json get account => user.getJson('account') ?? const {};
@@ -63,6 +67,24 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  Timer? _again;
+  int _retryIn = 10;
+
+  /// Invitations accepted while offline (home.dart marks them `accept:<school>`): sent now.
+  Future<void> _sendQueuedAccepts() async {
+    for (final s in user.schools()) {
+      final id = s['id'] as String;
+      if (s['membership'] != 0 || user.get('accept:$id') == null) continue;
+      try {
+        await api.accept(id);
+        user.setMembership(id, 1);
+      } on ApiError {
+        // no longer pending (withdrawn or already answered): forget it; the list says the rest
+      }
+      user.put('accept:$id', null);
+    }
+  }
+
   /// Account and memberships from the System API; keeps the cached copies when offline.
   Future<void> refresh() async {
     if (demoMode) {
@@ -78,12 +100,27 @@ class Session extends ChangeNotifier {
         await dropSchool(g);
       }
       offline = false;
+      _retryIn = 10;
+      await _sendQueuedAccepts();
+      // a newer protocol than this app speaks: block with "update required" (unsent work is kept)
+      try {
+        final v = await api.serverProtocol();
+        final mine = Catalogue.current?.version ?? v;
+        updateRequired = v != mine;
+      } catch (_) {}
     } catch (e) {
       offline = e is! ApiError;
       if (e is ApiError && e.status == 401) await tokens.set(null);
     }
+    // offline: try again later (10 s, doubling to 2 min), so the account, new invites and
+    // invitations accepted offline go through without the user doing anything
+    _again?.cancel();
+    if (offline && tokens.value != null && !demoMode) {
+      _again = Timer(Duration(seconds: _retryIn), refresh);
+      _retryIn = (_retryIn * 2).clamp(10, 120);
+    }
     for (final s in user.schools()) {
-      if (s['membership'] == 1) school(s['id'] as String).connect();
+      if (s['membership'] == 1 && !updateRequired) school(s['id'] as String).connect();
     }
     notifyListeners();
   }
