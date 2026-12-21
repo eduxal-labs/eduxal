@@ -67,11 +67,6 @@ class HealthArea extends StatelessWidget {
           rail: [criticalGroup],
           children: [
             const SizedBox(height: 10),
-            Tiles([
-              TileData('In the sick bay', '${inBay.length}', note: 'Right now', tint: inBay.isEmpty ? Tint.teal : Tint.red),
-              TileData('Visits this week', '$weekCount'),
-              TileData('Critical conditions', '${critical.length}', note: 'Across the school'),
-            ]),
             Group(
               title: 'In the sick bay now',
               empty: 'Nobody is in the sick bay.',

@@ -289,10 +289,11 @@ class AreaHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
+    final hasTrailing = more.isNotEmpty || (wide && action != null);
     return Heading(
       title,
       subtitle: subtitle,
-      trailing: Row(
+      trailing: !hasTrailing ? null : Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ...more,

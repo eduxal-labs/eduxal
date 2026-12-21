@@ -105,7 +105,6 @@ class ClassesScreen extends StatelessWidget {
             rail: wide ? [Narrow(marking), Narrow(exams), Narrow(comments)] : const [],
             children: [
               const Heading('Classes'),
-              if (v.streams.isNotEmpty) ...[const SizedBox(height: 16), Tiles(v.tiles(context))],
               streams,
               if (!wide) ...[marking, exams, comments],
             ],
@@ -145,16 +144,6 @@ class _Overview {
   final int registersDue;
   final int toReview;
   final int students;
-
-  List<TileData> tiles(BuildContext context) => [
-    TileData('Classes', '${streams.length}', note: plural(students, 'student')),
-    if (DateTime.now().weekday > 5)
-      const TileData('Registers', 'None', note: 'No school today')
-    else
-      TileData('Registers', registersDue == 0 ? 'Done' : '$registersDue due', note: registersDue == 0 ? 'All taken today' : 'Take them before 9:00', tint: registersDue == 0 ? Tint.teal : Tint.red),
-    TileData('To review', '$toReview', note: toReview == 0 ? 'All caught up' : 'Answers the AI was unsure about', tint: toReview == 0 ? Tint.teal : Tint.amber),
-    TileData('Comments', comments.fold(0, (a, c) => a + c.missing) == 0 ? 'Done' : '${comments.fold(0, (a, c) => a + c.missing)} missing', note: 'Report comments', tint: comments.fold(0, (a, c) => a + c.missing) == 0 ? Tint.teal : Tint.amber),
-  ];
 
   static _Overview load(SchoolCtx s) {
     final db = s.db;

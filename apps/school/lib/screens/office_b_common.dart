@@ -15,7 +15,10 @@ import '../ui/scope.dart';
 /// An Office area's own page: heading, the main action (phone: fixed at the bottom; desktop:
 /// top right), lists, and on desktop a right rail.
 class AreaPage extends StatelessWidget {
-  const AreaPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.icon = Icons.add, this.asFab = true});
+  const AreaPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.icon = Icons.add, this.asFab = true, this.tools = const []});
+
+  /// Small icon buttons at the right edge of the heading line (e.g. payment details).
+  final List<Widget> tools;
 
   /// Phone: a create action is the round + button at the bottom right; other main actions (e.g.
   /// publish) keep the full-width button at the bottom.
@@ -45,7 +48,15 @@ class AreaPage extends StatelessWidget {
         Heading(
           title,
           subtitle: subtitle,
-          trailing: wide && action != null ? FilledButton.icon(onPressed: onAction, icon: Icon(icon, size: 18), label: Text(action!)) : null,
+          trailing: tools.isEmpty && !(wide && action != null)
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final t in tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                    if (wide && action != null) ...[const SizedBox(width: 8), FilledButton.icon(onPressed: onAction, icon: Icon(icon, size: 18), label: Text(action!))],
+                  ],
+                ),
         ),
         const SizedBox(height: 6),
         ...children,

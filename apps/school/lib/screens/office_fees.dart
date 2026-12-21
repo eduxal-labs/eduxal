@@ -1,8 +1,8 @@
-// Office > Fees: collected and outstanding, credit to apply, fee structures (published ones are
-// locked; copy to next term), waivers to approve, M-Pesa prompts that did not go through (send
-// again), payment details (M-Pesa channels, for holders of channels.manage) and the latest
-// payments (each can be reversed). The sheets and the structure page are in office_b_fees.dart;
-// prompts and payment details in mpesa.dart.
+// Office > Fees: content and actions only (the numbers live on Home). Tabs: To do (waivers to
+// approve, credit to apply, M-Pesa prompts that did not go through), Payments (latest, each can be
+// reversed), Structures (published ones are locked; copy to next term) and Credit held. Payment
+// details (M-Pesa channels, channels.manage) is an icon button beside the tabs. The sheets and the
+// structure page are in office_b_fees.dart; prompts and payment details in mpesa.dart.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -40,8 +40,16 @@ class FeesData {
       ORDER BY p.paid DESC LIMIT 8''');
 }
 
-class FeesArea extends StatelessWidget {
+class FeesArea extends StatefulWidget {
   const FeesArea({super.key});
+  @override
+  State<FeesArea> createState() => _FeesAreaState();
+}
+
+/// Fees is content and actions only (the numbers are on Home): tabs for what needs doing, the
+/// payments, the fee structures and credit held; payment details is an icon button at the edge.
+class _FeesAreaState extends State<FeesArea> {
+  String? _tab;
 
   @override
   Widget build(BuildContext context) {
@@ -51,71 +59,44 @@ class FeesArea extends StatelessWidget {
       query: (db, s) => FeesData(db),
       builder: (context, d) {
         final wide = isWide(context);
-        final toApplySum = d.toApply.fold<int>(0, (a, p) => a + ((p['free'] as int?) ?? 0));
-        final pct = d.billed == 0 ? 0 : (d.collected * 100 / d.billed).round();
         final canRecord = s.access.anywhere('payments', 'cash') || s.access.anywhere('payments', 'bank');
         final canPush = s.access.anywhere('requests', 'push');
         final ch = d.channel;
-        final details = s.access.anywhere('channels', 'manage')
-            ? Narrow(
-                child: Group(
-                  title: 'Payment details',
-                  children: [
-                    Item(
-                      icon: Icons.credit_card,
-                      tint: ch == null ? Tint.amber : Tint.teal,
-                      title: ch == null ? 'No M-Pesa paybill or till yet' : '${ch['kind'] == 1 ? 'Till' : 'Paybill'} ${ch['number']}',
-                      meta: ch == null ? 'Add one so guardians get prompts in the app' : '${ch['name']} · where guardians pay',
-                      onTap: () => openChannels(context),
-                    ),
-                  ],
-                ),
-              )
-            : null;
-        final waivers = Narrow(
-          child: Group(
-            title: 'Needs a decision',
-            top: wide ? 0 : 22,
-            children: [
-              if (d.waivers.isNotEmpty)
-                Item(
-                  icon: Icons.volunteer_activism_outlined,
-                  tint: Tint.amber,
-                  title: 'Approve ${plural(d.waivers.length, 'waiver')}',
-                  meta: joinNames([for (final w in d.waivers) (w['sname'] as String?) ?? '']),
-                  action: 'Review',
-                  onTap: () => openWaivers(context),
-                ),
-            ],
-          ),
-        );
-        return AreaPage(
-          title: 'Fees',
-          subtitle: d.term?.name,
-          action: canRecord ? 'Record a payment' : null,
-          onAction: () => openRecord(context),
-          rail: [waivers, ?details],
+        final todo = d.waivers.length + d.toApply.length + d.failed.length;
+        final tabs = <(String, String)>[
+          ('todo', todo > 0 ? 'To do · $todo' : 'To do'),
+          ('payments', 'Payments'),
+          ('structures', 'Structures'),
+          if (d.credit.isNotEmpty) ('credit', 'Credit'),
+        ];
+        final tab = _tab != null && tabs.any((t) => t.$1 == _tab) ? _tab! : (todo > 0 ? 'todo' : 'payments');
+
+        final todoBody = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 10),
-            Tiles([
-              TileData('Collected', cashShort(s, d.collected), note: d.billed == 0 ? null : '$pct% of ${cashShort(s, d.billed)}', tint: Tint.teal),
-              TileData('Outstanding', cashShort(s, d.outstanding), note: plural(d.owingStudents, 'student'), tint: d.outstanding > 0 ? Tint.amber : Tint.muted),
-              TileData(
-                'Credit to apply',
-                '${d.toApply.length}',
-                note: d.toApply.isEmpty ? 'All applied' : cashShort(s, toApplySum),
-                tint: d.toApply.isEmpty ? Tint.teal : Tint.amber,
+            if (todo == 0)
+              const Padding(
+                padding: EdgeInsets.only(top: 18),
+                child: Note('Nothing to do. Credit to apply, waivers to approve and M-Pesa prompts that did not go through show here.', tint: Tint.teal),
               ),
-              TileData(
-                'Waivers to approve',
-                '${d.waivers.length}',
-                note: d.waivers.isEmpty ? 'None waiting' : 'Waiting for you',
-                tint: d.waivers.isEmpty ? Tint.muted : Tint.amber,
-                onTap: d.waivers.isEmpty ? null : () => openWaivers(context),
+            if (d.waivers.isNotEmpty)
+              Group(
+                title: 'Needs a decision',
+                top: 18,
+                children: [
+                  Item(
+                    icon: Icons.volunteer_activism_outlined,
+                    tint: Tint.amber,
+                    title: 'Approve ${plural(d.waivers.length, 'waiver')}',
+                    meta: joinNames([for (final w in d.waivers) (w['sname'] as String?) ?? '']),
+                    action: 'Review',
+                    onTap: () => openWaivers(context),
+                  ),
+                ],
               ),
-            ]),
             Group(
               title: 'Credit to apply',
+              top: 18,
               children: [
                 for (final p in d.toApply)
                   Item(
@@ -132,6 +113,7 @@ class FeesArea extends StatelessWidget {
             if (d.failed.isNotEmpty)
               Group(
                 title: 'M-Pesa prompts that did not go through',
+                top: 18,
                 trailing: canPush && d.failed.length > 1 ? TextButton(onPressed: () => resendRequests(context, d.failed), child: const Text('Send all again')) : null,
                 children: [
                   for (final r in d.failed)
@@ -145,59 +127,97 @@ class FeesArea extends StatelessWidget {
                     ),
                 ],
               ),
-            TableGroup(
-              title: 'Fee structures',
-              cols: const [Col('Structure', 4), Col('Applies to', 2), Col('Per student', 2), Col('State', 2)],
-              empty: 'No fee structures yet.',
-              rows: [
-                for (final st in d.structures)
-                  Row4(
-                    [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), structureState(st['status'])],
-                    title: (st['name'] as String?) ?? '',
-                    meta: '${appliesTo(d.db, st)} · ${cash(s, perStudent(d.db, st['id']))} per student',
-                    right: structureState(st['status']),
-                    rightTint: st['status'] == 0
-                        ? Tint.amber
-                        : st['status'] == 1
-                        ? Tint.teal
-                        : Tint.muted,
-                    icon: Icons.receipt_long_outlined,
-                    tint: st['status'] == 0 ? Tint.amber : Tint.ink,
-                    onTap: () => go(context, StructurePage(id: hexOf(st['id']))),
-                  ),
-              ],
-            ),
-            if (d.credit.isNotEmpty)
-              Group(
-                title: 'Credit held',
-                children: [
-                  for (final p in d.credit)
-                    Item(
-                      icon: Icons.savings_outlined,
-                      tint: Tint.muted,
-                      title: '${cash(s, p['free'] as int?)} · ${p['sname']}',
-                      meta: 'Goes to their next invoice · ${paymentMeta(p)}',
-                      onTap: () => openPayment(context, hexOf(p['id'])),
-                    ),
-                ],
+          ],
+        );
+        final paymentsBody = TableGroup(
+          title: 'Latest payments',
+          top: 18,
+          cols: const [Col('Student', 3), Col('Amount', 2), Col('How', 2), Col('Received', 2)],
+          empty: 'No payments yet.',
+          rows: [
+            for (final p in d.recent)
+              Row4(
+                [(p['sname'] as String?) ?? '—', cash(s, p['amount'] as int?), methodName(p['method']), p['status'] == 2 ? 'Reversed' : when(p['paid'] as int?)],
+                title: (p['sname'] as String?) ?? 'Payment',
+                meta: '${methodName(p['method'])} · ${when(p['paid'] as int?)}${p['status'] == 2 ? ' · reversed' : ''}',
+                right: cash(s, p['amount'] as int?),
+                rightTint: p['status'] == 2 ? Tint.muted : Tint.teal,
+                icon: Icons.payments_outlined,
+                tint: p['status'] == 2 ? Tint.muted : Tint.teal,
+                onTap: () => openPayment(context, hexOf(p['id'])),
               ),
-            TableGroup(
-              title: 'Latest payments',
-              cols: const [Col('Student', 3), Col('Amount', 2), Col('How', 2), Col('Received', 2)],
-              empty: 'No payments yet.',
-              rows: [
-                for (final p in d.recent)
-                  Row4(
-                    [(p['sname'] as String?) ?? '—', cash(s, p['amount'] as int?), methodName(p['method']), p['status'] == 2 ? 'Reversed' : when(p['paid'] as int?)],
-                    title: (p['sname'] as String?) ?? 'Payment',
-                    meta: '${methodName(p['method'])} · ${when(p['paid'] as int?)}${p['status'] == 2 ? ' · reversed' : ''}',
-                    right: cash(s, p['amount'] as int?),
-                    rightTint: p['status'] == 2 ? Tint.muted : Tint.teal,
-                    icon: Icons.payments_outlined,
-                    tint: p['status'] == 2 ? Tint.muted : Tint.teal,
-                    onTap: () => openPayment(context, hexOf(p['id'])),
-                  ),
-              ],
+          ],
+        );
+        final structuresBody = TableGroup(
+          title: 'Fee structures',
+          top: 18,
+          cols: const [Col('Structure', 4), Col('Applies to', 2), Col('Per student', 2), Col('State', 2)],
+          empty: 'No fee structures yet.',
+          rows: [
+            for (final st in d.structures)
+              Row4(
+                [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), structureState(st['status'])],
+                title: (st['name'] as String?) ?? '',
+                meta: '${appliesTo(d.db, st)} · ${cash(s, perStudent(d.db, st['id']))} per student',
+                right: structureState(st['status']),
+                rightTint: st['status'] == 0
+                    ? Tint.amber
+                    : st['status'] == 1
+                    ? Tint.teal
+                    : Tint.muted,
+                icon: Icons.receipt_long_outlined,
+                tint: st['status'] == 0 ? Tint.amber : Tint.ink,
+                onTap: () => go(context, StructurePage(id: hexOf(st['id']))),
+              ),
+          ],
+        );
+        final creditBody = Group(
+          title: 'Credit held',
+          top: 18,
+          empty: 'No credit held.',
+          children: [
+            for (final p in d.credit)
+              Item(
+                icon: Icons.savings_outlined,
+                tint: Tint.muted,
+                title: '${cash(s, p['free'] as int?)} · ${p['sname']}',
+                meta: 'Goes to their next invoice · ${paymentMeta(p)}',
+                onTap: () => openPayment(context, hexOf(p['id'])),
+              ),
+          ],
+        );
+        final canChannels = s.access.anywhere('channels', 'manage');
+        return AreaPage(
+          title: 'Fees',
+          subtitle: d.term?.name,
+          // the + adds to what the tab lists: payments
+          action: canRecord && tab == 'payments' ? 'Record a payment' : null,
+          onAction: () => openRecord(context),
+          tools: [
+            if (canChannels)
+              IconButton.outlined(
+                tooltip: ch == null ? 'Add your M-Pesa paybill or till' : 'Payment details · ${ch['kind'] == 1 ? 'Till' : 'Paybill'} ${ch['number']}',
+                onPressed: () => openChannels(context),
+                icon: Badge(isLabelVisible: ch == null, smallSize: 8, backgroundColor: Tint.amber.fg, child: const Icon(LucideIcons.creditCard, size: 20)),
+              ),
+          ],
+          children: [
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: wide ? 560 : double.infinity),
+                child: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
+              ),
+            ),
+            TabBody(
+              id: tab,
+              child: switch (tab) {
+                'todo' => todoBody,
+                'structures' => structuresBody,
+                'credit' => creditBody,
+                _ => paymentsBody,
+              },
             ),
           ],
         );
@@ -209,7 +229,8 @@ class FeesArea extends StatelessWidget {
 AreaSummary feesSummary(SchoolCtx s) {
   final d = FeesData(s.db);
   final a = s.access;
-  final count = (a.anywhere('payments', 'apply') ? d.toApply.length : 0) +
+  final count =
+      (a.anywhere('payments', 'apply') ? d.toApply.length : 0) +
       (a.anywhere('waivers', 'approve') ? d.waivers.length : 0) +
       (a.anywhere('structures', 'publish') ? d.structures.where((x) => x['status'] == 0).length : 0) +
       (a.anywhere('requests', 'push') ? d.failed.length : 0);

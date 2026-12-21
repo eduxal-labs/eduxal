@@ -1,6 +1,6 @@
 // Office > Students: every enrolled student with class, guardians and balance; search and a class
-// filter. Phone: tiles, a search field, stacked rows, "Admit a student" fixed at the bottom.
-// Desktop: tiles, a real table, recent admissions and notes in the rail. The admit form and one
+// filter. Content and actions only (the numbers are on Home): search, a filter button and a
+// transfers button at its edge, then the list (phone rows, desktop table); admit is the + button. The admit form and one
 // student's staff page are in office_a_students.dart; transfers (in progress, receive a student)
 // in transfers.dart.
 
@@ -85,27 +85,16 @@ class _StudentsAreaState extends State<StudentsArea> {
       query: (db, s) => studentRows(db),
       builder: (context, all) {
         final wide = isWide(context);
-        final week = DateTime.now().millisecondsSinceEpoch - 7 * 86400000;
-        final fresh = all.where((r) => r.created > week).toList()..sort((a, b) => b.created.compareTo(a.created));
-        final noApp = all.where((r) => r.inApp == 0).length;
-        final classes = {for (final r in all) if (r.stream != null) r.stream!: r.klass};
+        final classes = {
+          for (final r in all)
+            if (r.stream != null) r.stream!: r.klass,
+        };
         final q = _q.toLowerCase();
         final rows = [
           for (final r in all)
             if ((q.isEmpty || r.name.toLowerCase().contains(q) || '${r.number}'.contains(q)) && (_class == null || r.stream == _class) && (!_noGuardian || r.inApp == 0)) r,
         ];
         void admit() => go(context, const AdmitPage());
-        final tiles = Tiles([
-          TileData('Enrolled', '${all.length}', note: fresh.isEmpty ? 'None new this week' : '${fresh.length} new this week'),
-          TileData(
-            'No guardian in the app',
-            '$noApp',
-            note: _noGuardian ? 'Showing only these' : 'Tap to see them',
-            tint: noApp > 0 ? Tint.amber : Tint.muted,
-            onTap: () => setState(() => _noGuardian = !_noGuardian),
-          ),
-          TileData('Classes', '${classes.length}', note: '${(all.length / (classes.isEmpty ? 1 : classes.length)).round()} students each on average'),
-        ]);
         final sortedClasses = classes.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
         final active = (_class != null ? 1 : 0) + (_noGuardian ? 1 : 0);
         Future<void> pickFilter() async {
@@ -148,7 +137,7 @@ class _StudentsAreaState extends State<StudentsArea> {
 
         // search with a filter button beside it; chosen filters show as removable chips, nothing otherwise
         final filters = Padding(
-          padding: const EdgeInsets.only(top: 18),
+          padding: const EdgeInsets.only(top: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -172,6 +161,8 @@ class _StudentsAreaState extends State<StudentsArea> {
                     onPressed: pickFilter,
                     icon: Badge(isLabelVisible: active > 0, label: Text('$active'), backgroundColor: Ex.tealInk, child: const Icon(LucideIcons.listFilter, size: 20)),
                   ),
+                  const SizedBox(width: 8),
+                  const TransfersButton(),
                 ],
               ),
               if (active > 0)
@@ -198,16 +189,13 @@ class _StudentsAreaState extends State<StudentsArea> {
                   empty: 'No student matches.',
                   rows: [
                     for (final r in rows)
-                      ARow(
-                        [
-                          nameCell(r.name, waiting: r.waiting),
-                          cell('${r.number}', muted: true),
-                          cell(r.klass),
-                          cell(guardians(r), tint: r.guardians.isEmpty ? Tint.amber : null, muted: r.guardians.isNotEmpty),
-                          cell(s.cash(r.balance), tint: r.balance > 0 ? Tint.red : null, muted: r.balance <= 0),
-                        ],
-                        onTap: () => openStudentPage(context, r.id),
-                      ),
+                      ARow([
+                        nameCell(r.name, waiting: r.waiting),
+                        cell('${r.number}', muted: true),
+                        cell(r.klass),
+                        cell(guardians(r), tint: r.guardians.isEmpty ? Tint.amber : null, muted: r.guardians.isNotEmpty),
+                        cell(s.cash(r.balance), tint: r.balance > 0 ? Tint.red : null, muted: r.balance <= 0),
+                      ], onTap: () => openStudentPage(context, r.id)),
                   ],
                 ),
               )
@@ -229,31 +217,12 @@ class _StudentsAreaState extends State<StudentsArea> {
                     ),
                 ],
               );
-        final canClaim = s.access.anywhere('transfers', 'claim');
-        final recent = Group(
-          title: 'New this week',
-          top: wide ? 0 : 22,
-          empty: 'Nobody admitted this week.',
-          children: [for (final r in fresh.take(5)) Item(icon: Icons.person_add_alt, title: r.name, meta: '${r.klass} · ${ago(r.created)}', onTap: () => openStudentPage(context, r.id))],
-        );
-        const note = Note('Students do not sign in; their guardians do. Admitting a student invites the first guardian in the same step.', tint: Tint.muted);
         return SectionPage(
           fab: canAdmit ? areaFab(context, 'Admit a student', admit) : null,
-          rail: wide ? narrow([const TransfersGroup(top: 0), const SizedBox(height: 8), recent, const SizedBox(height: 14), note]) : const [],
           children: [
-            AreaHead(
-              'Students',
-              subtitle: '${plural(all.length, 'student')} · ${plural(classes.length, 'class', 'classes')}',
-              action: canAdmit ? 'Admit a student' : null,
-              onAction: admit,
-              more: [if (wide && canClaim) OutlinedButton.icon(onPressed: () => openReceive(context), icon: const Icon(Icons.login, size: 18), label: const Text('Receive a student'))],
-            ),
-            const SizedBox(height: 18),
-            tiles,
-            if (!wide) const TransfersGroup(),
+            AreaHead('Students', action: canAdmit ? 'Admit a student' : null, onAction: admit),
             filters,
             list,
-            if (!wide) ...[recent, const SizedBox(height: 14), note],
           ],
         );
       },
@@ -281,7 +250,9 @@ void devStudents(BuildContext c, SchoolCtx s, String key) {
       final r = s.db.first('SELECT id FROM transfers WHERE way = 0 ORDER BY status = 1 DESC, created DESC LIMIT 1');
       if (r != null) devGo(c, s, TransferOfficePage(transfer: hexOf(r['id'])));
     case 'release':
-      final r = s.db.first("SELECT id, name FROM students WHERE status = 0 AND NOT EXISTS (SELECT 1 FROM transfers t WHERE t.student = students.id AND t.status <= 3) ORDER BY name LIMIT 1");
+      final r = s.db.first(
+        "SELECT id, name FROM students WHERE status = 0 AND NOT EXISTS (SELECT 1 FROM transfers t WHERE t.student = students.id AND t.status <= 3) ORDER BY name LIMIT 1",
+      );
       if (r != null) devGo(c, s, StudentPage(student: hexOf(r['id']), release: true));
     case 'guardian':
       final r = s.db.first("SELECT id, name FROM students WHERE name = 'Amina Achieng'") ?? s.db.first('SELECT id, name FROM students LIMIT 1');

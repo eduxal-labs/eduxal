@@ -741,8 +741,9 @@ class AddFab extends StatelessWidget {
 }
 
 /// Tabs as a button group (a light track with the chosen option as a raised white button), in
-/// place of underlined tabs and Material segmented buttons. Scrolls sideways when the options
-/// don't fit.
+/// place of underlined tabs and Material segmented buttons. One white thumb glides from the old
+/// option to the new one (no per-option flashing, no label weight change, so nothing jumps).
+/// Scrolls sideways when the options don't fit.
 class Segments<T> extends StatelessWidget {
   const Segments({super.key, required this.items, required this.value, required this.onChanged, this.expand = true});
   final List<(T, String)> items;
@@ -752,70 +753,118 @@ class Segments<T> extends StatelessWidget {
   /// Share the width equally (when they fit); otherwise size to the labels and scroll.
   final bool expand;
 
+  static const _glide = Duration(milliseconds: 280);
+  static const _curve = Curves.easeOutCubic;
+
   @override
   Widget build(BuildContext context) {
-    Widget seg((T, String) it) {
-      final on = it.$1 == value;
-      return Semantics(
-        selected: on,
-        button: true,
-        child: GestureDetector(
-          onTap: () => onChanged(it.$1),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: on ? Ex.white : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              boxShadow: on ? [BoxShadow(color: Ex.ink.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 1))] : null,
-            ),
-            child: Text(it.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14, weight: on ? FontWeight.w600 : FontWeight.w500, color: on ? Ex.ink : kMuted)),
-          ),
-        ),
-      );
+    final label = Ex.text(size: 14, weight: FontWeight.w600);
+    double widthOf(String t) {
+      final tp = TextPainter(text: TextSpan(text: t, style: label), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+      return tp.width + 28;
     }
 
     return LayoutBuilder(
       builder: (context, box) {
-        final track = BoxDecoration(color: const Color(0xFFEBEDF1), borderRadius: BorderRadius.circular(12));
-        // equal shares only when every label fits its share; otherwise size to the labels and scroll
-        double widthOf(String t) {
-          final tp = TextPainter(text: TextSpan(text: t, style: Ex.text(size: 14, weight: FontWeight.w600)), textDirection: TextDirection.ltr, maxLines: 1)..layout();
-          return tp.width + 28;
+        final room = box.maxWidth.isFinite ? box.maxWidth - 8 : double.infinity;
+        final natural = [for (final it in items) widthOf(it.$2)];
+        final total = natural.fold<double>(0, (a, b) => a + b);
+        List<double> widths;
+        var scroll = false;
+        if (expand && natural.every((w) => w <= room / items.length)) {
+          widths = List.filled(items.length, room / items.length); // equal shares
+        } else if (expand && total <= room) {
+          widths = [for (final w in natural) w * room / total]; // each its label's share of the row
+        } else {
+          widths = natural;
+          scroll = true;
         }
-        final share = (box.maxWidth - 8) / items.length;
-        if (expand && items.every((it) => widthOf(it.$2) <= share)) {
-          return Container(
-            padding: const EdgeInsets.all(4),
-            decoration: track,
-            child: Row(children: [for (final it in items) Expanded(child: seg(it))]),
-          );
-        }
-        // they fit side by side, just not in equal shares: each gets its label's share of the row
-        final total = items.fold<double>(0, (w, it) => w + widthOf(it.$2));
-        if (expand && total <= box.maxWidth - 8) {
-          return Container(
-            padding: const EdgeInsets.all(4),
-            decoration: track,
-            child: Row(children: [for (final it in items) Expanded(flex: widthOf(it.$2).round(), child: seg(it))]),
-          );
-        }
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: track,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [for (final it in items) seg(it)]),
+        final at = items.indexWhere((it) => it.$1 == value);
+        final left = at <= 0 ? 0.0 : widths.take(at).fold<double>(0, (a, b) => a + b);
+        final track = Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: const Color(0xFFEBEDF1), borderRadius: BorderRadius.circular(12)),
+          child: SizedBox(
+            height: 36,
+            width: widths.fold<double>(0, (a, b) => a + b),
+            child: Stack(
+              children: [
+                if (at >= 0)
+                  AnimatedPositioned(
+                    duration: _glide,
+                    curve: _curve,
+                    left: left,
+                    top: 0,
+                    bottom: 0,
+                    width: widths[at],
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Ex.white,
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 1))],
+                      ),
+                    ),
+                  ),
+                Row(
+                  children: [
+                    for (final (i, it) in items.indexed)
+                      Semantics(
+                        selected: i == at,
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onChanged(it.$1),
+                          child: SizedBox(
+                            width: widths[i],
+                            height: 36,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: AnimatedDefaultTextStyle(
+                                  duration: _glide,
+                                  curve: _curve,
+                                  style: label.copyWith(color: i == at ? Ex.ink : kMuted),
+                                  child: Text(it.$2, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
+        );
+        if (!scroll) return track;
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: track),
         );
       },
     );
   }
+}
+
+/// Switches a tab's body with a short, calm cross-fade and a small rise, so changing tabs
+/// never snaps. Give each body a different [id].
+class TabBody extends StatelessWidget {
+  const TabBody({super.key, required this.id, required this.child});
+  final Object id;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 260),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+    transitionBuilder: (child, a) => FadeTransition(
+      opacity: a,
+      child: SlideTransition(position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(a), child: child),
+    ),
+    child: KeyedSubtree(key: ValueKey(id), child: child),
+  );
 }
 
 

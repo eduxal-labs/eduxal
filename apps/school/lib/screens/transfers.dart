@@ -94,11 +94,8 @@ Tint transferTint(int status) => switch (status) {
   _ => Tint.muted,
 };
 
-String goingWith(bool health, bool incidents) => [
-  'school records',
-  if (health) 'health records',
-  if (incidents) 'discipline records',
-].join(', ').replaceFirst(RegExp(r', (?=[^,]*$)'), ' and ');
+String goingWith(bool health, bool incidents) =>
+    ['school records', if (health) 'health records', if (incidents) 'discipline records'].join(', ').replaceFirst(RegExp(r', (?=[^,]*$)'), ' and ');
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
@@ -223,16 +220,26 @@ class TransferCode extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(top: 14),
     padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-    decoration: BoxDecoration(color: Tint.teal.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: Tint.teal.fg.withValues(alpha: 0.25))),
+    decoration: BoxDecoration(
+      color: Tint.teal.bg,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Tint.teal.fg.withValues(alpha: 0.25)),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Code for the new school', style: Ex.text(size: 13, weight: FontWeight.w600, color: Tint.teal.fg)),
+        Text(
+          'Code for the new school',
+          style: Ex.text(size: 13, weight: FontWeight.w600, color: Tint.teal.fg),
+        ),
         const SizedBox(height: 6),
         Row(
           children: [
             Expanded(
-              child: SelectableText(code, style: Ex.text(size: 28, weight: FontWeight.w800, color: Tint.teal.fg).copyWith(letterSpacing: 2, fontFeatures: const [FontFeature.tabularFigures()])),
+              child: SelectableText(
+                code,
+                style: Ex.text(size: 28, weight: FontWeight.w800, color: Tint.teal.fg).copyWith(letterSpacing: 2, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
             ),
             IconButton(
               tooltip: 'Copy the code',
@@ -292,7 +299,11 @@ class RecordsChoice extends StatelessWidget {
 Future<void> openRelease(BuildContext context, {required String student, required String name}) async {
   final s = School.of(context);
   final owed = owedBy(s.db, student);
-  final r = await openSheet<(bool, bool)>(context, title: 'Transfer $name to another school', builder: (c) => _ReleaseSheet(name: name, owed: owed == 0 ? null : s.cash(owed)));
+  final r = await openSheet<(bool, bool)>(
+    context,
+    title: 'Transfer $name to another school',
+    builder: (c) => _ReleaseSheet(name: name, owed: owed == 0 ? null : s.cash(owed)),
+  );
   if (r == null) return;
   releaseTransfer(s, student: student, name: name, health: r.$1, incidents: r.$2);
   done(owed > 0 ? 'Transfer started. It is held until the fees are settled or the hold is lifted.' : 'Transfer started. A guardian approves it next.', offline: !s.sync.online);
@@ -321,9 +332,20 @@ class _ReleaseSheetState extends State<_ReleaseSheet> {
         ),
         if (widget.owed != null) ...[
           const SizedBox(height: 12),
-          Note('$first owes ${widget.owed}. The transfer is held until the fees are settled, or until someone who can lifts the hold.', tint: Tint.amber, icon: Icons.warning_amber_rounded),
+          Note(
+            '$first owes ${widget.owed}. The transfer is held until the fees are settled, or until someone who can lifts the hold.',
+            tint: Tint.amber,
+            icon: Icons.warning_amber_rounded,
+          ),
         ],
-        RecordsChoice(first: first, health: _health, incidents: _incidents, onHealth: (v) => setState(() => _health = v), onIncidents: (v) => setState(() => _incidents = v), top: 14),
+        RecordsChoice(
+          first: first,
+          health: _health,
+          incidents: _incidents,
+          onHealth: (v) => setState(() => _health = v),
+          onIncidents: (v) => setState(() => _incidents = v),
+          top: 14,
+        ),
         const SizedBox(height: 18),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
@@ -364,7 +386,8 @@ Future<void> liftHold(BuildContext context, Transfer t) async {
   final ok = await confirm(
     context,
     title: 'Lift the fee hold?',
-    body: '${t.first}${owed > 0 ? ' still owes ${s.cash(owed)}' : '\'s fees are settled'}. Lifting the hold lets a guardian approve the transfer. What is owed stays on ${t.first}\'s account here.',
+    body:
+        '${t.first}${owed > 0 ? ' still owes ${s.cash(owed)}' : '\'s fees are settled'}. Lifting the hold lets a guardian approve the transfer. What is owed stays on ${t.first}\'s account here.',
     yes: 'Lift hold',
   );
   if (!ok) return;
@@ -377,7 +400,9 @@ Future<void> _cancel(BuildContext context, Transfer t) async {
   final ok = await confirm(
     context,
     title: 'Cancel ${t.first}\'s transfer?',
-    body: t.status == 3 ? 'The code stops working, and ${t.first} stays at ${s.name}. Start again if they still move.' : '${t.first} stays at ${s.name}. Start again if they still move.',
+    body: t.status == 3
+        ? 'The code stops working, and ${t.first} stays at ${s.name}. Start again if they still move.'
+        : '${t.first} stays at ${s.name}. Start again if they still move.',
     yes: 'Cancel transfer',
     no: 'Keep it',
     danger: true,
@@ -412,7 +437,11 @@ class TransferOfficePage extends StatelessWidget {
       return r == null ? null : _of(r, waitingIds(db, 'transfers'));
     },
     builder: (context, t) {
-      if (t == null) return const DrillPage(title: 'Transfer', children: [Note('This transfer is no longer on this device.', tint: Tint.muted)]);
+      if (t == null)
+        return const DrillPage(
+          title: 'Transfer',
+          children: [Note('This transfer is no longer on this device.', tint: Tint.muted)],
+        );
       final s = School.of(context);
       final a = s.access;
       final chain = <Place>[(scope: Scope.student, object: t.student)];
@@ -445,18 +474,31 @@ class TransferOfficePage extends StatelessWidget {
             title: 'Details',
             children: [
               Item(icon: Icons.swap_horiz, tint: transferTint(t.status), title: transferState(t), waiting: t.waiting, meta: 'Last change ${ago(t.updated)}'),
-              Item(icon: Icons.school_outlined, title: t.leaving ? 'To ${t.school ?? 'a school not known yet'}' : 'From ${t.school ?? 'another school'}', meta: t.leaving ? 'Filled in when the new school uses the code' : 'Received at ${s.name}'),
+              Item(
+                icon: Icons.school_outlined,
+                title: t.leaving ? 'To ${t.school ?? 'a school not known yet'}' : 'From ${t.school ?? 'another school'}',
+                meta: t.leaving ? 'Filled in when the new school uses the code' : 'Received at ${s.name}',
+              ),
               Item(icon: Icons.folder_outlined, title: 'Going with ${t.first}', meta: goingWith(t.health, t.incidents)),
               Item(icon: Icons.person_outline, title: 'Started by $who', meta: date(t.created)),
-              if (t.status == 3 && t.expires > 0) Item(icon: Icons.schedule, title: 'Code works until ${date(t.expires)}', meta: 'Codes last 30 days, then a new transfer is needed'),
+              if (t.status == 3 && t.expires > 0)
+                Item(icon: Icons.schedule, title: 'Code works until ${date(t.expires)}', meta: 'Codes last 30 days, then a new transfer is needed'),
             ],
           ),
           if (canSave || canCancel)
             Group(
               title: 'More',
               children: [
-                if (canSave) Item(icon: Icons.download_outlined, title: 'Save the records', meta: 'The package the new school receives, as a file', onTap: () => savePackage(context, t)),
-                if (canCancel) Item(icon: Icons.cancel_outlined, tint: Tint.red, title: 'Cancel the transfer', meta: t.status == 3 ? 'The code stops working' : '${t.first} stays here', onTap: () => _cancel(context, t)),
+                if (canSave)
+                  Item(icon: Icons.download_outlined, title: 'Save the records', meta: 'The package the new school receives, as a file', onTap: () => savePackage(context, t)),
+                if (canCancel)
+                  Item(
+                    icon: Icons.cancel_outlined,
+                    tint: Tint.red,
+                    title: 'Cancel the transfer',
+                    meta: t.status == 3 ? 'The code stops working' : '${t.first} stays here',
+                    onTap: () => _cancel(context, t),
+                  ),
               ],
             ),
         ],
@@ -498,7 +540,14 @@ class TransfersGroup extends StatelessWidget {
               onTap: () => go(context, TransferOfficePage(transfer: t.id)),
             ),
           if (claims > 0)
-            Item(icon: Icons.hourglass_empty, tint: Tint.amber, title: plural(claims, 'code'), waiting: true, meta: 'Typed here, the student arrives once the school accepts', onTap: () => openReceive(context)),
+            Item(
+              icon: Icons.hourglass_empty,
+              tint: Tint.amber,
+              title: plural(claims, 'code'),
+              waiting: true,
+              meta: 'Typed here, the student arrives once the school accepts',
+              onTap: () => openReceive(context),
+            ),
           if (canClaim) Item(icon: Icons.login, tint: Tint.teal, title: 'Receive a student', meta: 'Type the code from their old school', onTap: () => openReceive(context)),
         ],
       );
@@ -507,6 +556,35 @@ class TransfersGroup extends StatelessWidget {
 }
 
 void openReceive(BuildContext context) => go(context, const ReceivePage());
+
+/// All transfers on one page, opened from the icon button on Students.
+class TransfersPage extends StatelessWidget {
+  const TransfersPage({super.key});
+  @override
+  Widget build(BuildContext context) => const DrillPage(title: 'Transfers', children: [TransfersGroup(top: 8)]);
+}
+
+/// Students' icon button for transfers; a dot counts the ones in progress.
+class TransfersButton extends StatelessWidget {
+  const TransfersButton({super.key});
+  @override
+  Widget build(BuildContext context) => SchoolWatch<(int, bool)>(
+    tables: transferTables,
+    query: (db, s) {
+      final list = transfersList(db);
+      return (list.where((t) => t.open).length + pendingClaims(db).length, list.isNotEmpty || s.access.anywhere('transfers', 'claim'));
+    },
+    builder: (context, v) {
+      final (open, shown) = v;
+      if (!shown) return const SizedBox.shrink();
+      return IconButton.outlined(
+        tooltip: open > 0 ? 'Transfers · $open in progress' : 'Transfers',
+        onPressed: () => go(context, const TransfersPage()),
+        icon: Badge(isLabelVisible: open > 0, label: Text('$open'), backgroundColor: Ex.tealInk, child: const Icon(LucideIcons.arrowLeftRight, size: 20)),
+      );
+    },
+  );
+}
 
 /// The arriving school types the code from the old school and picks a class.
 class ReceivePage extends StatefulWidget {
@@ -555,7 +633,10 @@ class _ReceivePageState extends State<ReceivePage> {
       tables: transferTables,
       query: (db, s) => (
         pendingClaims(db),
-        [for (final t in transfersList(db)) if (!t.leaving) t],
+        [
+          for (final t in transfersList(db))
+            if (!t.leaving) t,
+        ],
         db.select('SELECT id, "values", error, code FROM changes WHERE status = 3 AND "values" LIKE \'%"name":"claim"%\' ORDER BY created DESC LIMIT 3'),
       ),
       builder: (context, v) {
@@ -569,7 +650,11 @@ class _ReceivePageState extends State<ReceivePage> {
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(
+                color: Ex.white,
+                border: Border.all(color: kCardBorder),
+                borderRadius: BorderRadius.circular(18),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -578,7 +663,12 @@ class _ReceivePageState extends State<ReceivePage> {
                     textCapitalization: TextCapitalization.characters,
                     autocorrect: false,
                     style: Ex.text(size: 18, weight: FontWeight.w700).copyWith(letterSpacing: 1.5),
-                    decoration: InputDecoration(labelText: 'Transfer code', hintText: 'As printed, for example K7QM-3XRP', errorText: _error, prefixIcon: const Icon(Icons.qr_code, size: 20)),
+                    decoration: InputDecoration(
+                      labelText: 'Transfer code',
+                      hintText: 'As printed, for example K7QM-3XRP',
+                      errorText: _error,
+                      prefixIcon: const Icon(Icons.qr_code, size: 20),
+                    ),
                     onChanged: (_) => _error == null ? null : setState(() => _error = null),
                     onSubmitted: (_) => _submit(),
                   ),
@@ -611,7 +701,9 @@ class _ReceivePageState extends State<ReceivePage> {
                       tint: Tint.amber,
                       title: 'Code ${c.code.toUpperCase()}',
                       waiting: true,
-                      meta: c.stream == null ? 'Waiting for the school' : 'Into ${classes.where((x) => x.$1 == c.stream).firstOrNull?.$2.split(' · ').first ?? 'a class'} · waiting for the school',
+                      meta: c.stream == null
+                          ? 'Waiting for the school'
+                          : 'Into ${classes.where((x) => x.$1 == c.stream).firstOrNull?.$2.split(' · ').first ?? 'a class'} · waiting for the school',
                     ),
                 ],
               ),
@@ -634,7 +726,14 @@ class _ReceivePageState extends State<ReceivePage> {
               Group(
                 title: 'Arrived lately',
                 children: [
-                  for (final t in arrived) Item(icon: Icons.login, tint: Tint.teal, title: t.name, meta: '${transferState(t)} · ${ago(t.updated)}', onTap: () => go(context, TransferOfficePage(transfer: t.id))),
+                  for (final t in arrived)
+                    Item(
+                      icon: Icons.login,
+                      tint: Tint.teal,
+                      title: t.name,
+                      meta: '${transferState(t)} · ${ago(t.updated)}',
+                      onTap: () => go(context, TransferOfficePage(transfer: t.id)),
+                    ),
                 ],
               ),
           ]),

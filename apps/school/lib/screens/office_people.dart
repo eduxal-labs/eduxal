@@ -1,6 +1,6 @@
-// Office > People: staff with their titles and roles in plain words, invites still waiting (resend
-// or cancel), guardians counted (they are invited from the student). Phone: tiles, stacked rows,
-// "Invite someone" fixed at the bottom. Desktop: tiles, a staff table, invites in the rail.
+// Office > People: content and actions only (the numbers are on Home). Tabs: Staff (titles and
+// roles in plain words; phone rows, desktop table) and Invites waiting (resend or cancel), shown
+// while any wait. Add someone is the + button.
 // The invite form and one person's page are in office_a_people.dart.
 
 import 'dart:async';
@@ -67,7 +67,9 @@ String rolesOf(Db db, Object user) {
     final until = r['expires'] == null ? '' : ' until ${date(r['expires'] as int)}';
     parts.add('${r['name']}$where$until');
   }
-  final subjects = [for (final r in db.select('SELECT DISTINCT s.name FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? ORDER BY s.name', [user])) r['name'] as String];
+  final subjects = [
+    for (final r in db.select('SELECT DISTINCT s.name FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? ORDER BY s.name', [user])) r['name'] as String,
+  ];
   if (subjects.isNotEmpty) parts.add('Teaches ${subjects.join(', ')}');
   return parts.isEmpty ? 'No role' : parts.join(' · ');
 }
@@ -79,7 +81,15 @@ PeopleData peopleData(Db db) {
       'SELECT u.id, u.name, u.phone, st.title, st.status FROM staff st JOIN users u ON u.id = st.user '
       'LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1 ORDER BY u.name',
     ))
-      StaffRow(hexOf(r['id']), r['name'] as String, (r['phone'] as String?) ?? '', (r['title'] as String?) ?? '', (r['status'] as int?) ?? 0, rolesOf(db, r['id']!), waitUsers.contains(hexOf(r['id']))),
+      StaffRow(
+        hexOf(r['id']),
+        r['name'] as String,
+        (r['phone'] as String?) ?? '',
+        (r['title'] as String?) ?? '',
+        (r['status'] as int?) ?? 0,
+        rolesOf(db, r['id']!),
+        waitUsers.contains(hexOf(r['id'])),
+      ),
   ];
   final invites = [
     for (final r in db.select(
@@ -110,6 +120,7 @@ class PeopleArea extends StatefulWidget {
 }
 
 class _PeopleAreaState extends State<PeopleArea> {
+  String _tab = 'staff';
   StreamSubscription<Set<String>>? _sub;
   Db? _db;
 
@@ -143,41 +154,31 @@ class _PeopleAreaState extends State<PeopleArea> {
       builder: (context, d) {
         final wide = isWide(context);
         void invite() => go(context, const InvitePage());
-        final oldest = d.invites.isEmpty ? null : d.invites.first.created;
-        final tiles = Tiles([
-          TileData('Staff', '${d.staff.length}', note: '${d.teachers} teach'),
-          TileData('Guardians', '${d.guardians}', note: '${d.guardiansIn} use the app', tint: Tint.teal, onTap: () => s.openSection('students')),
-          TileData('Invites waiting', '${d.invites.length}', note: oldest == null ? 'None waiting' : 'Oldest sent ${ago(oldest)}', tint: d.invites.isEmpty ? Tint.muted : Tint.amber),
-          if (wide) TileData('Owners', '${d.owners.length}', note: d.owners.join(', ')),
-        ]);
-        final invites = Group(
-          title: 'Invites waiting',
-          top: wide ? 0 : 22,
-          empty: 'No invites waiting.',
-          children: [for (final i in d.invites) _InviteItem(i)],
-        );
+        final invites = Group(title: 'Invites waiting', top: 18, empty: 'No invites waiting.', children: [for (final i in d.invites) _InviteItem(i)]);
         final staff = wide
             ? Padding(
-                padding: const EdgeInsets.only(top: 22),
+                padding: const EdgeInsets.only(top: 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Padding(padding: EdgeInsets.only(bottom: 8), child: GroupTitle('Staff')),
                     ATable(
                       columns: const [('Name', 14), ('Title', 10), ('Roles', 18), ('Status', 6)],
                       rows: [
                         for (final p in d.staff)
-                          ARow(
-                            [nameCell(p.name, waiting: p.waiting), cell(p.title, muted: true), cell(p.roles), cell(staffStatus[p.status] ?? 'Active', tint: p.status == 0 ? null : Tint.amber)],
-                            onTap: () => openPersonPage(context, p.id),
-                          ),
+                          ARow([
+                            nameCell(p.name, waiting: p.waiting),
+                            cell(p.title, muted: true),
+                            cell(p.roles),
+                            cell(staffStatus[p.status] ?? 'Active', tint: p.status == 0 ? null : Tint.amber),
+                          ], onTap: () => openPersonPage(context, p.id)),
                       ],
                     ),
                   ],
                 ),
               )
             : Group(
-                title: 'Staff',
+                title: plural(d.staff.length, 'member') + ' of staff',
+                top: 18,
                 children: [
                   for (final p in d.staff)
                     Item(
@@ -192,17 +193,22 @@ class _PeopleAreaState extends State<PeopleArea> {
                     ),
                 ],
               );
-        const guardNote = Note('Guardians are invited from a student\'s page, with whether they are the main contact, pay fees and may collect.', tint: Tint.muted);
+        final tab = d.invites.isEmpty ? 'staff' : _tab;
         return SectionPage(
           fab: canInvite ? areaFab(context, 'Add someone', invite) : null,
-          rail: wide ? narrow([invites, const SizedBox(height: 14), guardNote]) : const [],
           children: [
             AreaHead('People', action: canInvite ? 'Add someone' : null, onAction: invite),
-            const SizedBox(height: 18),
-            tiles,
-            if (!wide) invites,
-            staff,
-            if (!wide) ...[const SizedBox(height: 14), guardNote],
+            if (d.invites.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide ? 420 : double.infinity),
+                  child: Segments<String>(items: [('staff', 'Staff'), ('invites', 'Invites · ${d.invites.length}')], value: tab, onChanged: (v) => setState(() => _tab = v)),
+                ),
+              ),
+            ],
+            TabBody(id: tab, child: tab == 'invites' ? invites : staff),
           ],
         );
       },
@@ -251,8 +257,18 @@ class _InviteItem extends StatelessWidget {
               ],
             ),
           ),
-          if (canResend) OutlinedButton(onPressed: () => resendInvite(context, i), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 36)), child: const Text('Resend')),
-          if (canCancel) IconButton(tooltip: 'Cancel invite', icon: const Icon(Icons.close, size: 20, color: kMuted), onPressed: () => cancelInvite(context, i)),
+          if (canResend)
+            OutlinedButton(
+              onPressed: () => resendInvite(context, i),
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 36)),
+              child: const Text('Resend'),
+            ),
+          if (canCancel)
+            IconButton(
+              tooltip: 'Cancel invite',
+              icon: const Icon(Icons.close, size: 20, color: kMuted),
+              onPressed: () => cancelInvite(context, i),
+            ),
         ],
       ),
     );
@@ -261,7 +277,12 @@ class _InviteItem extends StatelessWidget {
 
 Future<void> resendInvite(BuildContext context, InviteRow i) async {
   final s = School.of(context);
-  final ok = await confirm(context, title: 'Resend the invite?', body: '${i.name} (${phoneShort(i.phone)}) will see it again in their app when they sign in with this number. The invite expires in 7 days.', yes: 'Resend');
+  final ok = await confirm(
+    context,
+    title: 'Resend the invite?',
+    body: '${i.name} (${phoneShort(i.phone)}) will see it again in their app when they sign in with this number. The invite expires in 7 days.',
+    yes: 'Resend',
+  );
   if (!ok) return;
   s.sync.act(
     'memberships',
@@ -277,7 +298,13 @@ Future<void> cancelInvite(BuildContext context, InviteRow i) async {
   final s = School.of(context);
   final ok = await confirm(context, title: 'Cancel this invite?', body: '${i.name} will no longer be able to join with it.', yes: 'Cancel invite', no: 'Keep it', danger: true);
   if (!ok) return;
-  s.sync.act('memberships', 'cancel', MembershipsCancel(user: bytesOf(i.id)), what: 'Cancel the invite to ${i.name}', local: (l) => l.remove('memberships', {'user': bytesOf(i.id)}));
+  s.sync.act(
+    'memberships',
+    'cancel',
+    MembershipsCancel(user: bytesOf(i.id)),
+    what: 'Cancel the invite to ${i.name}',
+    local: (l) => l.remove('memberships', {'user': bytesOf(i.id)}),
+  );
   done('Invite cancelled.', offline: !s.sync.online);
 }
 

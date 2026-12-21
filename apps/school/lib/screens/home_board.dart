@@ -18,6 +18,7 @@ import 'children_data.dart' show todayUtc;
 import 'glance.dart' show Glance, Stat;
 import 'office_b_common.dart' show cashShort;
 import 'office_fees.dart' show FeesData;
+import 'office_students.dart' show studentRows;
 import 'routes.dart' show openItem;
 
 const boardTables = {
@@ -114,9 +115,7 @@ Board computeBoard(Db db, SchoolCtx s, Glance glance, void Function(String key) 
 
   if (areas.contains('students')) {
     final n = db.count('SELECT count(*) FROM students WHERE status = 0');
-    final placed = db.count(
-      'SELECT count(DISTINCT p.student) FROM placements p JOIN students st ON st.id = p.student WHERE p."left" IS NULL AND st.status = 0',
-    );
+    final placed = db.count('SELECT count(DISTINCT p.student) FROM placements p JOIN students st ON st.id = p.student WHERE p."left" IS NULL AND st.status = 0');
     final girls = db.count('SELECT count(*) FROM students WHERE status = 0 AND gender = 1');
     final fresh = db.count('SELECT count(*) FROM students WHERE created > ?', [now - 30 * day]);
     final weeks = buckets([
@@ -135,12 +134,12 @@ Board computeBoard(Db db, SchoolCtx s, Glance glance, void Function(String key) 
         ),
         picture: n == 0
             ? null
-            : (weeks.any((w) => w > 0)
-                  ? Spark(values: weeks, color: Ex.teal, height: 34)
-                  : _legend([Slice(n - girls, Ex.ink2, 'Boys'), Slice(girls, Ex.teal, 'Girls')])),
+            : (weeks.any((w) => w > 0) ? Spark(values: weeks, color: Ex.teal, height: 34) : _legend([Slice(n - girls, Ex.ink2, 'Boys'), Slice(girls, Ex.teal, 'Girls')])),
         onTap: () => open('students'),
       ),
     );
+    final noApp = studentRows(db).where((r) => r.inApp == 0).length;
+    if (n > 0) minis.add(Mini(LucideIcons.userX, noApp > 0 ? Tint.amber : Tint.teal, '$noApp', 'No guardian in the app', () => open('students')));
     // attendance: registers record who was not present
     final since = _weekdaysBack(7);
     final days = <int>[
@@ -163,9 +162,7 @@ Board computeBoard(Db db, SchoolCtx s, Glance glance, void Function(String key) 
         tint: (away ?? 0) > 0 ? Tint.amber : Tint.ink,
         label: 'Attendance today',
         value: pct == null ? '—' : '$pct%',
-        sub: pct == null
-            ? (n == 0 ? 'Registers start once students are in classes' : 'No registers taken yet today')
-            : '${plural(away!, 'student')} not in today',
+        sub: pct == null ? (n == 0 ? 'Registers start once students are in classes' : 'No registers taken yet today') : '${plural(away!, 'student')} not in today',
         side: pct == null
             ? null
             : Donut(
@@ -230,9 +227,7 @@ Board computeBoard(Db db, SchoolCtx s, Glance glance, void Function(String key) 
         tint: Tint.ink,
         label: 'People',
         value: '$active',
-        sub: invited > 0
-            ? '${plural(invited, 'invite')} not accepted yet'
-            : (staff <= 1 ? 'Invite your teachers and staff' : '${plural(staff, 'member')} of staff'),
+        sub: invited > 0 ? '${plural(invited, 'invite')} not accepted yet' : (staff <= 1 ? 'Invite your teachers and staff' : '${plural(staff, 'member')} of staff'),
         side: Donut(
           slices: [Slice(active, Ex.teal, 'Joined'), Slice(invited, Ex.ink2, 'Invited')],
           center: Icon(LucideIcons.idCard, size: 16, color: Tint.ink.fg),
@@ -263,30 +258,16 @@ Board computeBoard(Db db, SchoolCtx s, Glance glance, void Function(String key) 
   final classes = db.count('SELECT count(*) FROM streams WHERE closed IS NULL');
   if (areas.contains('terms') || a.hasClasses)
     minis.add(
-      Mini(
-        LucideIcons.school,
-        Tint.ink,
-        '$classes',
-        a.hasClasses && !areas.contains('terms') ? 'Classes here' : 'Classes',
-        () => open(a.hasClasses ? 'classes' : 'terms'),
-      ),
+      Mini(LucideIcons.school, Tint.ink, '$classes', a.hasClasses && !areas.contains('terms') ? 'Classes here' : 'Classes', () => open(a.hasClasses ? 'classes' : 'terms')),
     );
   final live = db.count('SELECT count(*) FROM notices WHERE published IS NOT NULL AND (expires IS NULL OR expires > ?)', [now]);
   minis.add(
-    Mini(
-      LucideIcons.megaphone,
-      live > 0 ? Tint.teal : Tint.muted,
-      '$live',
-      live == 1 ? 'Notice up' : 'Notices up',
-      () => open(areas.contains('notices') ? 'notices' : 'school'),
-    ),
+    Mini(LucideIcons.megaphone, live > 0 ? Tint.teal : Tint.muted, '$live', live == 1 ? 'Notice up' : 'Notices up', () => open(areas.contains('notices') ? 'notices' : 'school')),
   );
   final term = db.first('SELECT name, ends FROM terms WHERE starts <= ? AND ends >= ? ORDER BY starts DESC LIMIT 1', [now, now]);
   if (term != null) {
     final left = (((term['ends'] as int?) ?? now) - now) ~/ (7 * day);
-    minis.add(
-      Mini(LucideIcons.calendarDays, Tint.ink, '$left', 'Weeks left in ${term['name'] ?? 'term'}', () => open(areas.contains('terms') ? 'terms' : 'school')),
-    );
+    minis.add(Mini(LucideIcons.calendarDays, Tint.ink, '$left', 'Weeks left in ${term['name'] ?? 'term'}', () => open(areas.contains('terms') ? 'terms' : 'school')));
   } else if (areas.contains('terms')) {
     minis.add(Mini(LucideIcons.calendarDays, Tint.amber, '—', 'No term running', () => open('terms')));
   }
@@ -312,47 +293,17 @@ List<SetupStep> _steps(Db db, SchoolCtx s, Set<String> areas, void Function(Stri
   final a = s.access;
   final out = <SetupStep>[
     if (a.anywhere('terms', 'create'))
-      SetupStep(
-        'Create the current term',
-        'Dates for registers, fees and reports',
-        db.count('SELECT count(*) FROM terms') > 0,
-        LucideIcons.calendarDays,
-        () => open('terms'),
-      ),
+      SetupStep('Create the current term', 'Dates for registers, fees and reports', db.count('SELECT count(*) FROM terms') > 0, LucideIcons.calendarDays, () => open('terms')),
     if (a.anywhere('streams', 'create'))
       SetupStep('Add your classes', 'Grades and their streams', db.count('SELECT count(*) FROM streams') > 0, LucideIcons.school, () => open('terms')),
     if (a.anywhere('students', 'admit'))
-      SetupStep(
-        'Admit students',
-        'Guardians are invited in the same step',
-        db.count('SELECT count(*) FROM students') > 0,
-        LucideIcons.userPlus,
-        () => open('students'),
-      ),
+      SetupStep('Admit students', 'Guardians are invited in the same step', db.count('SELECT count(*) FROM students') > 0, LucideIcons.userPlus, () => open('students')),
     if (a.anywhere('staff', 'add'))
-      SetupStep(
-        'Invite your staff',
-        'Teachers, bursar, nurse and others',
-        db.count('SELECT count(*) FROM memberships') > 1,
-        LucideIcons.idCard,
-        () => open('people'),
-      ),
+      SetupStep('Invite your staff', 'Teachers, bursar, nurse and others', db.count('SELECT count(*) FROM memberships') > 1, LucideIcons.idCard, () => open('people')),
     if (a.anywhere('structures', 'publish'))
-      SetupStep(
-        'Publish fees',
-        'Students are billed by themselves',
-        db.count('SELECT count(*) FROM structures WHERE status >= 1') > 0,
-        LucideIcons.wallet,
-        () => open('fees'),
-      ),
+      SetupStep('Publish fees', 'Students are billed by themselves', db.count('SELECT count(*) FROM structures WHERE status >= 1') > 0, LucideIcons.wallet, () => open('fees')),
     if (a.anywhere('channels', 'manage'))
-      SetupStep(
-        'Add your paybill or till',
-        'Parents pay by M-Pesa and it is matched',
-        db.count('SELECT count(*) FROM channels') > 0,
-        LucideIcons.smartphone,
-        () => open('fees'),
-      ),
+      SetupStep('Add your paybill or till', 'Parents pay by M-Pesa and it is matched', db.count('SELECT count(*) FROM channels') > 0, LucideIcons.smartphone, () => open('fees')),
     if (a.anywhere('timetables', 'publish'))
       SetupStep(
         'Publish a timetable',
@@ -411,11 +362,8 @@ List<Event> _events(Db db, SchoolCtx s, Set<String> areas) {
   return out.take(6).toList();
 }
 
-Widget _legend(List<Slice> slices, [String Function(num)? fmt]) => Wrap(
-  spacing: 14,
-  runSpacing: 4,
-  children: [for (final x in slices.where((x) => x.value > 0)) LegendDot(x.color, '${x.label} ${fmt == null ? x.value : fmt(x.value)}')],
-);
+Widget _legend(List<Slice> slices, [String Function(num)? fmt]) =>
+    Wrap(spacing: 14, runSpacing: 4, children: [for (final x in slices.where((x) => x.value > 0)) LegendDot(x.color, '${x.label} ${fmt == null ? x.value : fmt(x.value)}')]);
 
 // ---------- widgets ----------
 
@@ -587,11 +535,7 @@ class _TileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = t.tint == Tint.muted ? Tint.ink : t.tint;
-    final number = Ex.heading(
-      size: 32,
-      weight: FontWeight.w800,
-      color: t.tint == Tint.teal ? Tint.teal.fg : Ex.ink,
-    ).copyWith(letterSpacing: -0.8, height: 1.05);
+    final number = Ex.heading(size: 32, weight: FontWeight.w800, color: t.tint == Tint.teal ? Tint.teal.fg : Ex.ink).copyWith(letterSpacing: -0.8, height: 1.05);
     return Container(
       height: 196,
       decoration: BoxDecoration(
@@ -718,10 +662,7 @@ class _MiniCard extends StatelessWidget {
               Container(
                 width: stacked ? 32 : 38,
                 height: stacked ? 32 : 38,
-                decoration: BoxDecoration(
-                  color: m.tint == Tint.muted ? const Color(0xFFEEF0F4) : tone.bg,
-                  borderRadius: BorderRadius.circular(stacked ? 10 : 12),
-                ),
+                decoration: BoxDecoration(color: m.tint == Tint.muted ? const Color(0xFFEEF0F4) : tone.bg, borderRadius: BorderRadius.circular(stacked ? 10 : 12)),
                 child: Icon(m.icon, size: stacked ? 16 : 18, color: m.tint == Tint.muted ? kMuted : tone.fg),
               ),
               SizedBox(width: 12, height: stacked ? 10 : 0),
@@ -785,11 +726,7 @@ class BoardTitle extends StatelessWidget {
         if (link != null)
           TextButton(
             onPressed: onLink,
-            style: TextButton.styleFrom(
-              minimumSize: Size.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
+            style: TextButton.styleFrom(minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             child: Text(link!),
           ),
       ],
@@ -952,7 +889,10 @@ class _NeedCardsState extends State<NeedCards> {
             padding: const EdgeInsets.only(top: 10),
             child: Material(
               color: Ex.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kCardBorder)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: kCardBorder),
+              ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => setState(() => _all = true),
