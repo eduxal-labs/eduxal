@@ -146,8 +146,36 @@ class _FormBodyState extends State<_FormBody> {
     for (final f in widget.fields)
       f.name: f.value ?? (f.type == FieldType.checkbox ? false : (f.type == FieldType.date || f.type == FieldType.dateTime ? null : '')),
   };
+  late final Values _start = Map.of(_values);
   bool _busy = false;
   String? _error;
+
+  bool get _dirty => widget.fields.any((f) => _values[f.name] != _start[f.name]);
+
+  /// Close or Back: a form with typed changes asks before throwing them away.
+  Future<void> _leave() async {
+    if (_busy) return;
+    if (!_dirty) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Discard your changes?', style: Ex.heading(size: 18)),
+        content: Text('What you typed in "${widget.title}" is not saved.', style: Ex.text(size: 14, color: Ex.muted, height: 1.45)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Keep editing')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Ex.redInk),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) Navigator.of(context).pop(false);
+  }
 
   Future<void> _go() async {
     if (_busy || !(_key.currentState?.validate() ?? true)) return;
@@ -170,57 +198,63 @@ class _FormBodyState extends State<_FormBody> {
 
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: _key,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
-                IconButton(tooltip: 'Close', onPressed: _busy ? null : () => Navigator.of(context).pop(false), icon: const Icon(Icons.close)),
-              ],
-            ),
-            if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
-            const SizedBox(height: 10),
-            for (final (i, f) in widget.fields.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: FieldInput(spec: f, value: _values[f.name], autofocus: i == 0, onChanged: (v) => setState(() => _values[f.name] = v), onSubmit: _go),
+    return PopScope(
+      canPop: !_busy && !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Form(
+        key: _key,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
+                  IconButton(tooltip: 'Close', onPressed: _busy ? null : _leave, icon: const Icon(Icons.close)),
+                ],
               ),
-            if (_error != null)
-              Container(
-                margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Ex.redSoft, borderRadius: BorderRadius.circular(10)),
-                child: Row(
-                  children: [
-                    const Icon(Icons.error_outline, size: 18, color: Ex.redInk),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(_error!, style: Ex.text(size: 13.5, color: Ex.redInk)),
-                    ),
-                  ],
+              if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
+              const SizedBox(height: 10),
+              for (final (i, f) in widget.fields.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: FieldInput(spec: f, value: _values[f.name], autofocus: i == 0, onChanged: (v) => setState(() => _values[f.name] = v), onSubmit: _go),
                 ),
+              if (_error != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Ex.redSoft, borderRadius: BorderRadius.circular(10)),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline, size: 18, color: Ex.redInk),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(_error!, style: Ex.text(size: 13.5, color: Ex.redInk)),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  OutlinedButton(onPressed: _busy ? null : _leave, child: const Text('Cancel')),
+                  FilledButton(
+                    onPressed: _busy ? null : _go,
+                    style: widget.danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
+                    child: Text(_busy ? 'Working…' : widget.submit),
+                  ),
+                ],
               ),
-            const SizedBox(height: 16),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-                FilledButton(
-                  onPressed: _busy ? null : _go,
-                  style: widget.danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
-                  child: Text(_busy ? 'Working…' : widget.submit),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -255,7 +289,11 @@ class FieldInput extends StatelessWidget {
           TextSpan(
             children: [
               TextSpan(text: f.label),
-              if (!f.required) TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted)),
+              if (!f.required)
+                TextSpan(
+                  text: ' (optional)',
+                  style: Ex.text(size: 14, color: Ex.muted),
+                ),
             ],
           ),
           style: Ex.text(size: 14, weight: FontWeight.w600),
@@ -371,7 +409,9 @@ Future<T?> openPanel<T>(
           body: SafeArea(
             child: Stack(
               children: [
-                Positioned.fill(child: Semantics(label: title, container: true, child: builder(c))),
+                Positioned.fill(
+                  child: Semantics(label: title, container: true, child: builder(c)),
+                ),
                 Positioned(
                   top: 12,
                   right: 12,
@@ -444,7 +484,13 @@ Future<T?> openPanel<T>(
 
 /// A modal sheet: slides in from the right on desktop, up from the bottom on phones.
 /// Used for the account menu (Profile, Sessions, Permissions) so none of them leaves the page.
-Future<T?> openModalSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, List<Widget> Function(BuildContext)? actions, double width = 480}) {
+Future<T?> openModalSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+  List<Widget> Function(BuildContext)? actions,
+  double width = 480,
+}) {
   // As the web's .msheet: a head with the title (20px) and a round close button, then the body.
   Widget sheet(BuildContext c, EdgeInsets pad) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -501,7 +547,9 @@ Future<T?> openModalSheet<T>(BuildContext context, {required String title, requi
         child: SizedBox(
           width: width.clamp(0, MediaQuery.sizeOf(c).width).toDouble(),
           height: double.infinity,
-          child: SafeArea(child: Padding(padding: const EdgeInsets.only(top: 20), child: sheet(c, const EdgeInsets.fromLTRB(22, 0, 16, 12)))),
+          child: SafeArea(
+            child: Padding(padding: const EdgeInsets.only(top: 20), child: sheet(c, const EdgeInsets.fromLTRB(22, 0, 16, 12))),
+          ),
         ),
       ),
     ),
