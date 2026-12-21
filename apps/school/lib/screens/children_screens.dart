@@ -11,6 +11,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/photo.dart' show ScanView;
 import '../ui/scope.dart';
 import 'children.dart' show openPay, teacherRow;
 import 'children_data.dart';
@@ -356,7 +357,10 @@ class ResultPage extends StatelessWidget {
             Group(
               title: 'Scanned paper',
               top: isWide(context) ? 0 : 22,
-              children: const [Item(icon: Icons.document_scanner_outlined, title: 'The marked paper', meta: 'Scanned by the teacher · kept by the school')],
+              children: [
+                if (w.scanId != null) Padding(padding: const EdgeInsets.all(10), child: ScanView(scan: w.scanId!)),
+                const Item(icon: Icons.document_scanner_outlined, title: 'The marked paper', meta: 'Scanned by the teacher · tap to zoom'),
+              ],
             ),
           const SizedBox(height: 14),
           const Note('Marks and feedback come from the teacher. Call them from the child\'s page if something looks wrong.', tint: Tint.teal),

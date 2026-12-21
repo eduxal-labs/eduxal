@@ -217,6 +217,9 @@ class Work {
   final int marks;
   final int when;
   final bool scan;
+
+  /// results.scan (hex), when the work was marked from a scanned paper.
+  String? scanId;
   final int marker;
   int get pct => marks == 0 ? 0 : (score * 100 / marks).round();
 }
@@ -248,7 +251,7 @@ List<Work> resultsOf(Db db, Kid k) => [
       (r['released'] as int?) ?? (r['updated'] as int?) ?? 0,
       r['scan'] != null,
       (r['marker'] as int?) ?? 0,
-    ),
+    )..scanId = r['scan'] == null ? null : hexOf(r['scan']),
 ];
 
 class Answer {

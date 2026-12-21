@@ -225,3 +225,65 @@ Future<bool> removeMyPhoto(BuildContext context) async {
     return false;
   }
 }
+
+
+final _scans = <String, Future<Uint8List?>>{};
+
+/// A scanned paper (results.scan), kept on the device once fetched (scans do not change).
+Future<Uint8List?> scanBytes(String school, String scan) => _scans.putIfAbsent(scan, () async {
+  final file = File('${session.dir}/scans/$school/$scan');
+  if (await file.exists()) return file.readAsBytes();
+  if (demoMode) return null;
+  try {
+    final bytes = await api.scan(school, scan);
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes);
+    return bytes;
+  } catch (_) {
+    _scans.remove(scan);
+    return null;
+  }
+});
+
+/// The scanned paper behind a result: a thumbnail that opens full screen with zoom.
+class ScanView extends StatelessWidget {
+  const ScanView({super.key, required this.scan, this.height = 220});
+  final String scan;
+  final double height;
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return FutureBuilder<Uint8List?>(
+      future: scanBytes(s.id, scan),
+      builder: (context, snap) {
+        final b = snap.data;
+        Widget box(Widget child) => Container(
+          height: height,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kCardBorder)),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        );
+        if (snap.connectionState != ConnectionState.done) return box(const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)));
+        final pdf = b != null && b.length > 4 && b[0] == 0x25 && b[1] == 0x50 && b[2] == 0x44 && b[3] == 0x46;
+        if (b == null || pdf) {
+          return box(Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(b == null ? 'The scanned paper shows here when you are online.' : 'This paper was scanned as a PDF. Ask the teacher for a printed copy.', textAlign: TextAlign.center, style: Ex.text(size: 13.5, color: kMuted)),
+          ));
+        }
+        return InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              backgroundColor: Colors.black,
+              appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, leading: const CloseButton(), title: const Text('Scanned paper')),
+              body: InteractiveViewer(maxScale: 5, child: Center(child: Image.memory(b))),
+            ),
+          )),
+          child: box(Image.memory(b, fit: BoxFit.cover, width: double.infinity, errorBuilder: (_, _, _) => Text('This scan could not be shown.', style: Ex.text(size: 13.5, color: kMuted)))),
+        );
+      },
+    );
+  }
+}
