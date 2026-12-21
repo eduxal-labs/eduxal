@@ -16,6 +16,7 @@ import '../data/past.dart';
 import '../session.dart';
 import 'past.dart';
 import 'device_notify.dart';
+import 'push.dart';
 import '../sync/school.dart';
 import 'account.dart';
 import 'kit.dart';
@@ -38,7 +39,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     DeviceNotify.opened.addListener(_fromNotification);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      DeviceNotify.askOnce();
+      DeviceNotify.askOnce().then((_) => Push.start());
       _fromNotification();
     });
   }

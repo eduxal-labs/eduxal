@@ -45,6 +45,12 @@ abstract final class DeviceNotify {
         onDidReceiveNotificationResponse: (r) => _open(r.payload),
       );
       _ready = true;
+      if (Platform.isAndroid) {
+        // the channel push messages also use (FCM android.notification.channel_id "updates")
+        await _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(
+          const AndroidNotificationChannel('updates', 'Updates', description: 'Marks, fees, attendance, notices and other news from your schools', importance: Importance.high),
+        );
+      }
       final launch = await _p.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) _open(launch!.notificationResponse?.payload);
     } catch (e) {

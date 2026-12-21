@@ -36,7 +36,8 @@ class SchoolApi {
   Future<Json> verifyPhone(String phone, String code) => c.post('/account/phone/verify', {'phone': phone, 'code': code});
   Future<List<Json>> sessions() => c.items('/account/sessions');
   Future<Json> revokeSession(String id) => c.delete('/account/sessions/$id');
-  Future<Json> setPush(String? token) => c.patch('/account/sessions/current', {'push': token});
+  /// This device's push token, and the kinds of news it does not want (server skips them).
+  Future<Json> setPush(String? token, {List<String> mute = const []}) => c.patch('/account/sessions/current', {'push': token, 'mute': mute});
   Future<Uint8List> photo(String user) => c.bytes('/users/$user/photo');
   Future<Json> exportData() => c.get('/account/export');
   Future<Json> deleteAccount() => c.post('/account/delete');

@@ -9,6 +9,7 @@ import '../screens/routes.dart';
 import '../session.dart';
 import 'kit.dart';
 import 'scope.dart';
+import 'push.dart';
 import 'today_items.dart';
 
 /// Kinds of notification a person can turn off (Account > Notifications), kept on this device.
@@ -42,7 +43,7 @@ Future<void> openNotificationKinds(BuildContext context) => openSheet<void>(
     builder: (c, set) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Choose what shows under the bell on this device. Things that need you always show on Home.', style: Ex.text(size: 13.5, color: kMuted, height: 1.4)),
+        Text('Choose what this device tells you about, under the bell and as notifications. Things that need you always show on Home.', style: Ex.text(size: 13.5, color: kMuted, height: 1.4)),
         const SizedBox(height: 12),
         CardList([
           for (final k in notifyKinds)
@@ -51,9 +52,15 @@ Future<void> openNotificationKinds(BuildContext context) => openSheet<void>(
               title: k.$2,
               trailing: Switch(
                 value: notifyOn(k.$1),
-                onChanged: (v) => set(() => session.user.put('mute:${k.$1}', v ? null : '1')),
+                onChanged: (v) {
+                  set(() => session.user.put('mute:${k.$1}', v ? null : '1'));
+                  Push.muteChanged();
+                },
               ),
-              onTap: () => set(() => session.user.put('mute:${k.$1}', notifyOn(k.$1) ? '1' : null)),
+              onTap: () {
+                set(() => session.user.put('mute:${k.$1}', notifyOn(k.$1) ? '1' : null));
+                Push.muteChanged();
+              },
             ),
         ]),
       ],
