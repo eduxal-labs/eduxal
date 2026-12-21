@@ -128,6 +128,9 @@ class SchoolSync extends ChangeNotifier {
 
   /// Called after transfers or guardians rows arrive (the session remembers children who leave).
   void Function(SchoolSync)? onTransfers;
+
+  /// Called after live changes (not a fresh download) are stored.
+  void Function(SchoolSync)? onLive;
   WebSocketChannel? _ch;
   StreamSubscription? _sub;
   Timer? _retry;
@@ -290,6 +293,7 @@ class SchoolSync extends ChangeNotifier {
     });
     if (!_snapshot && _cursor != null) store.putJson('sync:$id', {..._cursor!, 'seq': seq});
     if (touched.contains('transfers') || touched.contains('guardians')) onTransfers?.call(this);
+    if (!_snapshot) onLive?.call(this);
   }
 
   void _ready(pb.Ready r, int seq) {
@@ -307,6 +311,7 @@ class SchoolSync extends ChangeNotifier {
     link = Link.live;
     db.touch({'_ready'});
     _watchExpiry(r.user);
+    onLive?.call(this);
   }
 
   /// A role held until a time (register cover, a temporary bursar): when it ends, recompute what

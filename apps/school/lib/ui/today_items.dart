@@ -126,9 +126,9 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
         when: due,
       ));
     }
-    for (final at in db.select('SELECT status, reason FROM attendance WHERE student = ? AND day = ?', [kid, today])) {
+    for (final at in db.select('SELECT status, reason, updated FROM attendance WHERE student = ? AND day = ?', [kid, today])) {
       const words = ['Absent today', 'Late today', 'Excused today', 'Off sick today', 'Left early today'];
-      updates.add(TodayItem(icon: Icons.event_busy_outlined, tint: Tint.amber, title: words[(at['status'] as int?)?.clamp(0, 4) ?? 0], meta: (at['reason'] as String?) ?? '', tag: e.value, go: Go.child, target: e.key, when: now));
+      updates.add(TodayItem(icon: Icons.event_busy_outlined, tint: Tint.amber, title: words[(at['status'] as int?)?.clamp(0, 4) ?? 0], meta: (at['reason'] as String?) ?? '', tag: e.value, go: Go.child, target: e.key, when: (at['updated'] as int?) ?? today));
     }
     for (final v in db.select('SELECT id, complaint, outcome, time FROM visits WHERE student = ? AND time > ? ORDER BY time DESC', [kid, week])) {
       final out = switch (v['outcome']) { 1 => 'Sent home', 2 => 'Taken to hospital', 0 => 'Back in class', _ => 'In the sick bay' };
@@ -220,7 +220,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
     final name = _stream(db, c.key);
     final given = db.value('SELECT max(created) FROM relations WHERE kind = 0 AND holder = ? AND resource = ? AND object = ? AND expires = ?', [bytesOf(a.me), Scope.stream, bytesOf(c.key), until]) as int?;
     if (until - now < 86400000) {
-      updates.add(TodayItem(icon: LucideIcons.timer, tint: Tint.amber, title: 'Register cover ends ${time(until)}', meta: 'After that $name leaves your Classes', tag: name, go: Go.stream, target: c.key, when: now));
+      updates.add(TodayItem(icon: LucideIcons.timer, tint: Tint.amber, title: 'Register cover ends ${time(until)}', meta: 'After that $name leaves your Classes', tag: name, go: Go.stream, target: c.key, when: until - 86400000));
     } else if (given != null && given > week) {
       updates.add(TodayItem(icon: LucideIcons.calendarCheck, tint: Tint.teal, title: 'You cover $name', meta: 'Register until ${date(until)}', tag: name, go: Go.stream, target: c.key, when: given));
     }
@@ -271,7 +271,8 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
     if (failed > 0 && a.anywhere('requests', 'push')) needs.add(TodayItem(icon: Icons.sms_failed_outlined, tint: Tint.amber, title: '${plural(failed, 'M-Pesa prompt')} did not go through', meta: 'Send again or share the paybill', tag: 'Fees', action: 'Open', go: Go.payments, when: now));
     final sum = (db.value('SELECT sum(amount) FROM payments WHERE status != 2 AND paid >= ?', [today]) as int?) ?? 0;
     final cnt = db.count('SELECT count(*) FROM payments WHERE status != 2 AND paid >= ?', [today]);
-    if (cnt > 0) updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: '${money(sum)} collected today', meta: plural(cnt, 'payment'), tag: 'Fees', go: Go.payments, when: now));
+    final last = (db.value('SELECT max(paid) FROM payments WHERE status != 2 AND paid >= ?', [today]) as int?) ?? today;
+    if (cnt > 0) updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: '${money(sum)} collected today', meta: plural(cnt, 'payment'), tag: 'Fees', go: Go.payments, when: last));
   }
   if (areaKeys.contains('people')) {
     final old = db.count('SELECT count(*) FROM memberships WHERE status = 0 AND created < ?', [now - 3 * 86400000]);
@@ -308,7 +309,8 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
   }
   if (areaKeys.contains('students')) {
     final adm = db.count('SELECT count(*) FROM students WHERE created > ?', [week]);
-    if (adm > 0) updates.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.ink, title: '${plural(adm, 'new admission')}', meta: 'In the last 7 days', tag: 'Students', when: now));
+    final newest = (db.value('SELECT max(created) FROM students WHERE created > ?', [week]) as int?) ?? week;
+    if (adm > 0) updates.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.ink, title: '${plural(adm, 'new admission')}', meta: 'In the last 7 days', tag: 'Students', when: newest));
   }
 
   // Everyone: invitations to other schools (answered on the schools list)

@@ -15,6 +15,7 @@ import '../env.dart';
 import '../data/past.dart';
 import '../session.dart';
 import 'past.dart';
+import 'device_notify.dart';
 import '../sync/school.dart';
 import 'account.dart';
 import 'kit.dart';
@@ -31,6 +32,34 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool _autoOpened = false;
+
+  @override
+  void initState() {
+    super.initState();
+    DeviceNotify.opened.addListener(_fromNotification);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      DeviceNotify.askOnce();
+      _fromNotification();
+    });
+  }
+
+  @override
+  void dispose() {
+    DeviceNotify.opened.removeListener(_fromNotification);
+    super.dispose();
+  }
+
+  /// A tapped notification: open its school (on top of whatever is open).
+  void _fromNotification() {
+    final id = DeviceNotify.opened.value;
+    if (id == null || !mounted) return;
+    DeviceNotify.opened.value = null;
+    final row = session.user.school(id);
+    if (row == null || row['membership'] != 1) return;
+    _autoOpened = true;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    _open(row);
+  }
 
   void _open(Rec s) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => SchoolShell(schoolId: s['id'] as String)));

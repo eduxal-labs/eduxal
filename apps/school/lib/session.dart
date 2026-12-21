@@ -15,6 +15,7 @@ import 'data/past.dart';
 import 'data/user_store.dart';
 import 'env.dart';
 import 'sync/school.dart';
+import 'ui/device_notify.dart';
 
 enum Status { signedOut, ready }
 
@@ -134,7 +135,8 @@ class Session extends ChangeNotifier {
       id,
       () => SchoolSync.open(id, dir, tokens, user)
         ..onTokenExpired = api.c.refresh
-        ..onTransfers = _notePast,
+        ..onTransfers = _notePast
+        ..onLive = DeviceNotify.changed,
     );
   }
 

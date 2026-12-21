@@ -1,6 +1,8 @@
 // Eduxal: the app for everyone who belongs to a school (owners, staff, guardians), on phones and
 // desktops. Offline-first: each school's share lives on the device and syncs with the school.
 
+import 'dart:async';
+
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +12,7 @@ import 'data/demo.dart';
 import 'data/schema.dart';
 import 'env.dart';
 import 'session.dart';
+import 'ui/device_notify.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,4 +22,6 @@ Future<void> main() async {
   session = await Session.open(tokens);
   if (demoMode) await Demo.install(session);
   runApp(const EduxalApp());
+  // after runApp: nothing that can fail may run before the first frame
+  unawaited(DeviceNotify.init());
 }

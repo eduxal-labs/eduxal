@@ -29,6 +29,7 @@ import 'package:eduxal_school/proto/actions.pb.dart';
 import 'package:eduxal_school/sync/school.dart';
 import 'package:eduxal_school/ui/shell.dart' show sectionsFor, moreDestsFor;
 import 'package:eduxal_school/ui/today_items.dart' show computeToday;
+import 'package:eduxal_school/ui/device_notify.dart' show newUpdates;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/protobuf.dart';
@@ -610,6 +611,26 @@ void main() {
     } finally {
       await fake.close(force: true);
     }
+  });
+
+  test('device notifications: news that syncs in is announced once, never the first download, and muted kinds stay quiet', () async {
+    final gary = await join('gary');
+    final cat = Catalogue.current!;
+    expect(newUpdates(gary.sync, ids['gary']!, cat), isNull, reason: 'the first download announces nothing');
+    Future<void> cashForDora(int cents) async {
+      final before = gary.count('payments', 'student = ?', [b(dora)]);
+      await ok(ownerDev, 'payments', 'cash', PaymentsCash(id: newId(), student: b(dora), amount: Int64(cents), paid: Int64(DateTime.now().millisecondsSinceEpoch)));
+      await until(() => gary.count('payments', 'student = ?', [b(dora)]) > before, what: 'payment reaches the parent');
+    }
+    await cashForDora(5000);
+    final first = newUpdates(gary.sync, ids['gary']!, cat)!;
+    expect(first.map((n) => n.$1), contains('Payment received'));
+    expect(newUpdates(gary.sync, ids['gary']!, cat), isEmpty, reason: 'announced once');
+    gary.store.put('mute:fees', '1');
+    await cashForDora(6000);
+    expect(newUpdates(gary.sync, ids['gary']!, cat), isEmpty, reason: 'fees are muted');
+    gary.store.put('mute:fees', null);
+    await gary.sync.close();
   });
 
   test('a child moves school: the guardian approves, the app keeps a note and the records, and lists the child under Past', () async {
