@@ -13,6 +13,7 @@ import '../api.dart';
 import '../route_args.dart';
 import 'billing_kit.dart';
 import 'jobs_widgets.dart';
+import 'schools_kit.dart' show FilterBar, SelectFilter;
 
 const _tabs = ['all', 'running', 'queued', 'done', 'failed'];
 const _tabStatus = <String, int?>{'all': null, 'queued': 0, 'running': 1, 'done': 2, 'failed': 3};
@@ -147,39 +148,30 @@ class _JobsPageState extends State<JobsPage> {
       // Totals live on Home (Geek, Dec 21: stats belong on the home page, list pages show content).
       FilterTabs<String>(value: tab, options: [for (final t in _tabs) (t, _tabLabel[t]!, null)], onChanged: (v) => _go({'status': v == 'all' ? null : v})),
       const SizedBox(height: 12),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      // Filters behind the filter icon, as every list (no always-on dropdowns).
+      FilterBar(
         children: [
-          SizedBox(
-            width: 160,
-            child: DropdownButtonFormField<String>(
-              key: ValueKey('kind-$_kind'),
-              initialValue: _kind == null ? '' : '$_kind',
-              isDense: true,
-              // As the web's select: 42 high, plain text, a small chevron.
-              icon: const Icon(LucideIcons.chevronDown, size: 16, color: Ex.muted),
-              style: Ex.text(size: 15),
-              decoration: const InputDecoration(isDense: true, hintText: 'Kind', contentPadding: EdgeInsets.fromLTRB(12, 11, 10, 11)),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Every kind')),
-                for (final k in [0, 1, 2]) DropdownMenuItem(value: '$k', child: Text(jobKind[k]!.$1)),
-              ],
-              onChanged: (v) => _go({'kind': v}),
-            ),
+          SelectFilter(
+            label: 'Kind',
+            value: _kind == null ? '' : '$_kind',
+            options: [
+              ('', 'Every kind'),
+              for (final k in [0, 1, 2]) ('$k', jobKind[k]!.$1),
+            ],
+            onChanged: (v) => _go({'kind': v}),
           ),
-          if (_lesson != null)
-            InputChip(
-              avatar: const Icon(Icons.menu_book_outlined, size: 16),
-              label: Text(_lessonName ?? 'One lesson'),
-              deleteButtonTooltipMessage: 'Show every lesson',
-              onDeleted: () => _go({'lesson': null}),
-            )
-          else
-            Text('Open a run to filter by its lesson.', style: Ex.mutedSmall),
         ],
       ),
+      if (_lesson != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: InputChip(
+            avatar: const Icon(Icons.menu_book_outlined, size: 16),
+            label: Text(_lessonName ?? 'One lesson'),
+            deleteButtonTooltipMessage: 'Show every lesson',
+            onDeleted: () => _go({'lesson': null}),
+          ),
+        ),
       const SizedBox(height: 16),
       if (_error != null)
         ErrorState(error: _error, retry: _load)
