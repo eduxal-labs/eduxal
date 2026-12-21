@@ -242,7 +242,6 @@ class _RoleList extends StatelessWidget {
                   children: [Text(r.str('name')), if (_hasChips(r)) _RoleChips(r)],
                 ),
                 subtitle: Text('${r.s('description') ?? 'No description'}${nameOf(r.s('parent')) != null ? ' · cloned from ${nameOf(r.s('parent'))}' : ''}'),
-                trailing: const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
               ),
           ],
         ),
@@ -1252,9 +1251,9 @@ class _AddDialogState extends State<_AddDialog> {
           Row(
             children: [
               if (res != null && widget.start == null) ...[
-                IconButton(
+                BackSquare(
+                  size: 36,
                   tooltip: 'Back to resources',
-                  icon: const Icon(LucideIcons.chevronLeft, size: 18),
                   onPressed: () => setState(() {
                     _res = null;
                     _mode = 'actions';
@@ -1262,7 +1261,7 @@ class _AddDialogState extends State<_AddDialog> {
                     _reset();
                   }),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 10),
               ],
               if (res != null) ...[_ResIcon(res.str('name')), const SizedBox(width: 10)],
               Expanded(child: Text(res == null ? 'Add a resource' : readable(res.str('name')), style: Ex.heading(size: 19))),
@@ -1312,8 +1311,6 @@ class _AddDialogState extends State<_AddDialog> {
                     const SizedBox(width: 12),
                   ],
                   Text('${r.list('actions').length} action${r.list('actions').length == 1 ? '' : 's'}', style: Ex.mutedSmall),
-                  const SizedBox(width: 12),
-                  const Icon(LucideIcons.chevronRight, size: 16, color: Ex.faint),
                 ],
               ),
             ),

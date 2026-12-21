@@ -304,7 +304,10 @@ class GradePicks extends StatelessWidget {
           if (e.key.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 6),
-              child: Text(e.key, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted)),
+              child: Text(
+                e.key,
+                style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted),
+              ),
             ),
           LayoutBuilder(
             builder: (context, box) {
@@ -335,7 +338,9 @@ class GradePicks extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Expanded(child: Text(g.str('name'), overflow: TextOverflow.ellipsis, style: Ex.text(size: 13.5))),
+                              Expanded(
+                                child: Text(g.str('name'), overflow: TextOverflow.ellipsis, style: Ex.text(size: 13.5)),
+                              ),
                             ],
                           ),
                         ),
@@ -454,7 +459,6 @@ class BillRow extends StatelessWidget {
                   width: 96,
                   child: Align(alignment: Alignment.centerLeft, child: StatusChip(status)),
                 ),
-                const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
               ],
             )
           : null,

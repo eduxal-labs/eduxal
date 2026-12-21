@@ -284,7 +284,7 @@ class _ReviewQueueState extends State<ReviewQueue> {
         children: [
           Padding(
             padding: const EdgeInsets.all(8),
-            child: IconButton(tooltip: 'Back to the queue', onPressed: _back, icon: const Icon(LucideIcons.chevronLeft, size: 22)),
+            child: BackSquare(tooltip: 'Back to the queue', onPressed: _back),
           ),
           const Expanded(
             child: EmptyState(icon: Icons.check, title: 'Not in your queue', body: 'It was decided, you reviewed it already, or it is not yours to review.'),
@@ -295,4 +295,3 @@ class _ReviewQueueState extends State<ReviewQueue> {
     return ReviewPane(key: ValueKey('${x.str('kind')}:${x.str('id')}:${x.str('version')}'), item: x, onBack: _back, onDone: () => _done(x));
   }
 }
-

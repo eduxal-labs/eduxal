@@ -168,7 +168,7 @@ class _PaletteState extends State<_Palette> {
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
           child: Row(
             children: [
-              if (!isWide(context)) IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back)),
+              if (!isWide(context)) ...[BackSquare(tooltip: 'Close'), const SizedBox(width: 10)],
               Expanded(
                 child: TextField(
                   controller: _q,

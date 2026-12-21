@@ -462,7 +462,6 @@ class _CurriculumPageState extends State<CurriculumPage> {
         if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
         if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
         // Phones open the row with a tap, no chevron (as the web).
-        if (isWide(context)) const SizedBox(width: 22, child: Icon(Icons.chevron_right, size: 18, color: Ex.faint)),
       ],
     );
     return LineTile(onTap: () => context.go('${_href(_depth)}/$id'), title: Text(r.str('name')), subtitle: Text(sub), trailing: trailing);

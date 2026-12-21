@@ -291,10 +291,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           children: [
             Row(
               children: [
-                if (open != null) ...[
-                  IconButton(tooltip: 'Back', onPressed: () => setState(() => _open = null), icon: const Icon(LucideIcons.chevronLeft, size: 20)),
-                  const SizedBox(width: 4),
-                ],
+                if (open != null) ...[BackSquare(size: 36, onPressed: () => setState(() => _open = null)), const SizedBox(width: 10)],
                 Expanded(child: Text(open == null ? 'Filters' : widget.filters[open].label, style: Ex.heading(size: 20))),
                 if (open == null && any)
                   TextButton(

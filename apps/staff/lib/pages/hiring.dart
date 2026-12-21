@@ -228,11 +228,6 @@ class _OpeningsState extends State<_Openings> {
                   const SizedBox(width: 16),
                 ],
                 StatusChip(label(openingStatus, st)),
-                if (wide)
-                  const Padding(
-                    padding: EdgeInsets.only(left: 4),
-                    child: Icon(Icons.chevron_right, size: 20, color: Ex.faint),
-                  ),
               ],
             ),
     );

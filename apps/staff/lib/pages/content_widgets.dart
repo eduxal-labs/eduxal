@@ -942,7 +942,6 @@ class VersionList extends StatelessWidget {
             ),
         ],
       ),
-      trailing: isWide(context) ? const Icon(Icons.chevron_right, color: Ex.faint) : null,
     );
   }
 }

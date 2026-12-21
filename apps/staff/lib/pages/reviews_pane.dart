@@ -68,13 +68,23 @@ class _ReviewPaneState extends State<ReviewPane> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            decoration: const BoxDecoration(color: Ex.white, border: Border(bottom: BorderSide(color: Ex.line))),
+            decoration: const BoxDecoration(
+              color: Ex.white,
+              border: Border(bottom: BorderSide(color: Ex.line)),
+            ),
             padding: EdgeInsets.fromLTRB(wide ? 18 : 10, wide ? 14 : 8, wide ? 18 : 14, wide ? 12 : 10),
             child: SafeArea(
               bottom: false,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [_head(d), const SizedBox(height: 10), Padding(padding: EdgeInsets.only(left: wide ? 0 : 4), child: _meta(d))],
+                children: [
+                  _head(d),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: EdgeInsets.only(left: wide ? 0 : 4),
+                    child: _meta(d),
+                  ),
+                ],
               ),
             ),
           ),
@@ -83,9 +93,7 @@ class _ReviewPaneState extends State<ReviewPane> {
               color: Ex.paper,
               child: ListView(
                 padding: EdgeInsets.all(wide ? 16 : 12).copyWith(left: wide ? 18 : 12, right: wide ? 18 : 12),
-                children: [
-                  if (snap.hasError) ErrorState(error: snap.error) else if (d == null) const Skeleton(rows: 4, height: 70) else ..._content(d),
-                ],
+                children: [if (snap.hasError) ErrorState(error: snap.error) else if (d == null) const Skeleton(rows: 4, height: 70) else ..._content(d)],
               ),
             ),
           ),
@@ -101,12 +109,17 @@ class _ReviewPaneState extends State<ReviewPane> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!isWide(context)) IconButton(tooltip: 'Back to the queue', onPressed: widget.onBack, icon: const Icon(LucideIcons.chevronLeft, size: 22)),
+        if (!isWide(context)) ...[BackSquare(tooltip: 'Back to the queue', onPressed: widget.onBack), const SizedBox(width: 10)],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_kind == 'questions' ? 'Question in ${x.str('name')}' : x.str('name'), style: Ex.heading(size: 19, weight: FontWeight.w800), maxLines: isWide(context) ? 1 : null, overflow: isWide(context) ? TextOverflow.ellipsis : null),
+              Text(
+                _kind == 'questions' ? 'Question in ${x.str('name')}' : x.str('name'),
+                style: Ex.heading(size: 19, weight: FontWeight.w800),
+                maxLines: isWide(context) ? 1 : null,
+                overflow: isWide(context) ? TextOverflow.ellipsis : null,
+              ),
               const SizedBox(height: 2),
               Text(x.str('path'), style: Ex.mutedSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
@@ -168,8 +181,14 @@ class _ReviewPaneState extends State<ReviewPane> {
     return Container(
       // The web's .rv-decide: a white bar with a line above.
       padding: isWide(context) ? const EdgeInsets.fromLTRB(14, 10, 14, 12) : const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: const BoxDecoration(color: Ex.white, border: Border(top: BorderSide(color: Ex.line))),
-      child: SafeArea(top: false, child: ReviewBox(kind: _kind, object: _id, version: _version, chain: d.where.chain, bare: true, onDone: (_) => widget.onDone())),
+      decoration: const BoxDecoration(
+        color: Ex.white,
+        border: Border(top: BorderSide(color: Ex.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: ReviewBox(kind: _kind, object: _id, version: _version, chain: d.where.chain, bare: true, onDone: (_) => widget.onDone()),
+      ),
     );
   }
 }

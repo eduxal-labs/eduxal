@@ -6,8 +6,10 @@ import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'api.dart';
 import 'names.dart';
 import 'nav.dart';
 import 'notify.dart';
@@ -212,8 +214,8 @@ class _ShellState extends State<Shell> {
               ? Text('Eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800))
               : Row(
                   children: [
-                    IconButton(tooltip: 'Back', onPressed: () => _back(sub.$2), icon: const Icon(LucideIcons.chevronLeft, size: 24)),
-                    const SizedBox(width: 2),
+                    BackSquare(onPressed: () => _back(sub.$2)),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(sub.$1, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis),
                     ),
@@ -250,6 +252,9 @@ class _ShellState extends State<Shell> {
 }
 
 /// Phones: every section not in the bottom bar, grouped as in the sidebar, each opening its page.
+Future<Json?>? _counts;
+const _countKeys = {'schools': 'schools', 'support': 'users', 'curriculum': 'curriculums', 'testimonials': 'testimonials', 'staff': 'staff'};
+
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
   @override
@@ -263,16 +268,33 @@ class MorePage extends StatelessWidget {
     }
     final visible = visibleSections();
     final rest = visible.skip(bottomSections(visible).length).toList();
-    Entry item(IconData icon, String label, VoidCallback onTap) => Entry(icon: icon, title: label, onTap: onTap);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-      children: [
-        for (final g in groups)
-          if (rest.any((s) => s.group == g)) ...[
-            Caps(g),
-            Group(children: [for (final s in rest.where((s) => s.group == g)) item(s.icon, s.label, () => context.go(s.path))]),
+    // Counts beside each row, as in the customer app's More (Geek, Dec 21). Keys the caller may not
+    // list are absent, so those rows show no number.
+    _counts ??= api.counts().then<Json?>((v) => v, onError: (_) => null);
+    return FutureBuilder<Json?>(
+      future: _counts,
+      builder: (context, snap) {
+        String? count(Section s) {
+          final key = _countKeys[s.id];
+          final n = key == null ? null : snap.data?.n(key);
+          return n == null ? null : NumberFormat.decimalPattern().format(n);
+        }
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+          children: [
+            for (final g in groups)
+              if (rest.any((s) => s.group == g)) ...[
+                Caps(g),
+                Group(
+                  children: [
+                    for (final s in rest.where((s) => s.group == g)) Entry(icon: s.icon, title: s.label, value: count(s), onTap: () => context.go(s.path)),
+                  ],
+                ),
+              ],
           ],
-      ],
+        );
+      },
     );
   }
 }

@@ -539,9 +539,9 @@ class LineTile extends StatelessWidget {
               left: selected ? const BorderSide(color: Ex.teal, width: 3) : BorderSide.none,
             ),
           ),
-          constraints: BoxConstraints(minHeight: dense ? 52 : 64),
+          constraints: BoxConstraints(minHeight: dense ? 52 : 60),
           padding: grouped
-              ? EdgeInsets.fromLTRB(selected ? 13 : 16, dense ? 9 : 12, 14, dense ? 9 : 12)
+              ? EdgeInsets.fromLTRB(selected ? 13 : 16, dense ? 8 : 10, 14, dense ? 8 : 10)
               : EdgeInsets.fromLTRB(selected ? 5 : 8, dense ? 9 : 12, 8, dense ? 9 : 12),
           child: Row(
             children: [
@@ -552,8 +552,9 @@ class LineTile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DefaultTextStyle.merge(
-                      style: Ex.text(size: 15, weight: FontWeight.w600, height: 1.38),
-                      maxLines: 2,
+                      // Thin and compact (Geek, Dec 21): regular-medium weight, one line each.
+                      style: Ex.text(size: 15, weight: FontWeight.w500, height: 1.35),
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       child: title,
                     ),
@@ -561,7 +562,7 @@ class LineTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       DefaultTextStyle.merge(
                         style: Ex.text(size: 13, color: Ex.muted),
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         child: subtitle!,
                       ),
@@ -1031,4 +1032,33 @@ class Entry extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The back button everywhere (app bars, drill-downs, sheets): a white rounded square with a
+/// "<" chevron, never an arrow. Same look as the customer app (Geek, Dec 21).
+class BackSquare extends StatelessWidget {
+  const BackSquare({super.key, this.onPressed, this.tooltip = 'Back', this.size = 40});
+  final VoidCallback? onPressed;
+  final String tooltip;
+  final double size;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Ex.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(size * 0.3),
+          side: const BorderSide(color: Ex.line),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(size * 0.3),
+          onTap: onPressed ?? () => Navigator.of(context).maybePop(),
+          child: Icon(LucideIcons.chevronLeft, size: size * 0.55, color: Ex.ink),
+        ),
+      ),
+    ),
+  );
 }

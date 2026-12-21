@@ -175,7 +175,6 @@ class DepartmentRow extends StatelessWidget {
             Text(plural(d.i('members'), 'member'), style: Ex.mutedSmall),
             const SizedBox(width: 4),
           ],
-          if (isWide(context)) const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
         ],
       ),
     );

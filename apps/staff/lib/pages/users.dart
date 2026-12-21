@@ -168,7 +168,6 @@ class _PeopleListState extends State<_PeopleList> {
                             child: Text('joined ${date(u.n('created'))}', style: Ex.mutedSmall),
                           ),
                         StatusChip(label(userStatus, u.n('status'))),
-                        if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
                       ],
                     ),
                     onTap: () => widget.open(u.str('id')),

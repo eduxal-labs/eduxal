@@ -98,40 +98,12 @@ class _Billing extends StatelessWidget {
   }
 }
 
-/// Invoices · Subscriptions · Plans, underlined like the web's tabs.
+/// Invoices · Subscriptions · Plans as the segmented button group used for every tab set.
 class _SectionTabs extends StatelessWidget {
   const _SectionTabs({required this.sections, required this.value});
   final List<_Section> sections;
   final String value;
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: Ex.line)),
-    ),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final s in sections)
-            InkWell(
-              onTap: () => context.go('/billing/${s.value}'),
-              hoverColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              splashFactory: NoSplash.splashFactory,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
-                margin: const EdgeInsets.only(right: 20),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: s.value == value ? Ex.teal : Colors.transparent, width: 2.5)),
-                ),
-                child: Text(
-                  s.label,
-                  style: Ex.text(size: 14.5, weight: s.value == value ? FontWeight.w700 : FontWeight.w500, color: s.value == value ? Ex.ink : Ex.muted),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      FilterTabs<String>(value: value, options: [for (final s in sections) (s.value, s.label, null)], onChanged: (v) => context.go('/billing/$v'));
 }

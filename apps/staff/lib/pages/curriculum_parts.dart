@@ -126,7 +126,6 @@ class _YourPlacesState extends State<YourPlaces> {
                   ),
                   title: Text(l.name),
                   subtitle: Text('${l.trail} · ${l.role}'),
-                  trailing: const Icon(Icons.chevron_right, color: Ex.faint),
                 ),
             ],
           ),

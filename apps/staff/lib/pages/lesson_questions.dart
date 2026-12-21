@@ -160,13 +160,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                       ],
                     ),
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StatusChip(label(contentStatus, q.i('status'))),
-                      if (isWide(context)) const Icon(Icons.chevron_right, color: Ex.faint),
-                    ],
-                  ),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [StatusChip(label(contentStatus, q.i('status')))]),
                 ),
               ),
           ],
