@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
 import 'data/catalogue.dart';
+import 'data/past.dart';
 import 'data/user_store.dart';
 import 'env.dart';
 import 'sync/school.dart';
@@ -129,10 +130,23 @@ class Session extends ChangeNotifier {
   /// closing get an empty stand-in, so a wiped school file is not created again.
   SchoolSync school(String id) {
     if (tokens.value == null && !demoMode) return _ghosts.putIfAbsent(id, () => SchoolSync.memory(id, tokens, user));
-    return _schools.putIfAbsent(id, () => SchoolSync.open(id, dir, tokens, user)..onTokenExpired = api.c.refresh);
+    return _schools.putIfAbsent(
+      id,
+      () => SchoolSync.open(id, dir, tokens, user)
+        ..onTokenExpired = api.c.refresh
+        ..onTransfers = _notePast,
+    );
   }
 
   final Map<String, SchoolSync> _ghosts = {};
+
+  /// A child of the user's is leaving: keep a note and a copy of their records on this device
+  /// while the old school still lets the user read them.
+  void _notePast(SchoolSync s) {
+    for (final t in notePast(s, user)) {
+      unawaited(pastPackage(dir, user, t));
+    }
+  }
 
   Iterable<SchoolSync> get openSchools => _schools.values;
 
@@ -163,6 +177,11 @@ class Session extends ChangeNotifier {
       await dropSchool(id);
     }
     user.clear();
+    await wipePast(dir);
+    try {
+      final scans = Directory('$dir/scans');
+      if (await scans.exists()) await scans.delete(recursive: true);
+    } catch (_) {}
     notifyListeners();
   }
 }

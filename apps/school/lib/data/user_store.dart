@@ -92,6 +92,17 @@ class UserStore {
     db.touch(['kv']);
   }
 
+  /// Every kv entry whose key starts with [prefix], as JSON.
+  Map<String, Json> jsonWith(String prefix) {
+    final out = <String, Json>{};
+    for (final r in db.select('SELECT k, v FROM kv WHERE substr(k, 1, ?) = ?', [prefix.length, prefix])) {
+      try {
+        out[r['k'] as String] = (jsonDecode(r['v'] as String) as Map).cast<String, dynamic>();
+      } catch (_) {}
+    }
+    return out;
+  }
+
   Json? getJson(String k) {
     final s = get(k);
     if (s == null) return null;

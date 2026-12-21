@@ -12,7 +12,9 @@ import '../api.dart';
 import '../data/db.dart';
 import '../data/demo.dart';
 import '../env.dart';
+import '../data/past.dart';
 import '../session.dart';
+import 'past.dart';
 import '../sync/school.dart';
 import 'account.dart';
 import 'kit.dart';
@@ -114,6 +116,7 @@ class _HomePageState extends State<HomePage> {
                         for (final i in invites) _Invite(row: i),
                         if (active.isEmpty && invites.isEmpty) const _NoSchools(),
                         if (active.isNotEmpty) CardList([for (final s in active) _SchoolRow(row: s, onOpen: () => _open(s))]),
+                        PastGroup(kids: pastKids(session.user)),
                       ],
                     ),
                   ),

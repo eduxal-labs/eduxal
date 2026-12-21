@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:eduxal_school/data/access.dart';
 import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/ids.dart';
+import 'package:eduxal_school/data/past.dart';
 import 'package:eduxal_school/data/schema.dart';
 import 'package:eduxal_school/env.dart';
 import 'package:eduxal_school/proto/actions.pb.dart';
@@ -512,5 +513,35 @@ void main() {
     expect(accessOf(d, 'gary').can('registers', 'take', streamChain(red)), isTrue);
     expect(accessOf(d, 'gary').can('registers', 'take', streamChain(blue)), isFalse);
     await d.sync.close();
+  });
+
+  test('a child moves school: the guardian approves, the app keeps a note and the records, and lists the child under Past', () async {
+    final pat = await join('pat');
+    final t = id();
+    // only a guardian (or staff who hold it) may approve; the school releases
+    expect(accessOf(pat, 'pat').can('transfers', 'approve', studentChain(pat, amina)), isTrue);
+    expect(accessOf(pat, 'pat').can('transfers', 'release', studentChain(pat, amina)), isFalse);
+    await ok(ownerDev, 'transfers', 'release', TransfersRelease(student: b(amina), health: false, incidents: false, id: b(t)));
+    await until(() => pat.count('transfers', 'id = ?', [b(t)]) > 0, what: 'pat sees the transfer');
+    await ok(pat, 'transfers', 'approve', TransfersApprove(transfer: b(t), health: true));
+    await until(() => pat.count('transfers', 'id = ? AND status = 3', [b(t)]) > 0, what: 'transfer ready', seconds: 20);
+    // the session hook ran on the new rows: a note for Amina, records not saved yet
+    final missing = notePast(pat.sync, pat.store);
+    expect(missing, contains(t));
+    final note = pat.store.getJson('past:$t')!;
+    expect(note['name'], startsWith('Amina'));
+    expect(note['school'], school);
+    // Pat's device has no school list here, so Amina counts as "left a school I no longer belong to"
+    expect(pastKids(pat.store).map((k) => k.transfer), contains(t));
+    // the package the app saves: the records as the new school receives them
+    final (st, pkg) = await call('GET', '/schools/$school/files/transfers/$t/package', token: signed['pat']!['access'] as String);
+    expect(st, 200, reason: '$pkg');
+    expect(pkg['student']['name'], startsWith('Amina'));
+    expect(pkg['conditions'], isA<List>(), reason: 'health records go when the guardian says so');
+    expect(pkg.containsKey('incidents'), isFalse);
+    // another parent cannot read it
+    final (st2, _) = await call('GET', '/schools/$school/files/transfers/$t/package', token: signed['ben']!['access'] as String);
+    expect(st2, 404);
+    await pat.sync.close();
   });
 }

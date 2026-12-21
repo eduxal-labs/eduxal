@@ -125,6 +125,9 @@ class SchoolSync extends ChangeNotifier {
   final UserStore store;
 
   Link link = demoMode ? Link.live : Link.offline;
+
+  /// Called after transfers or guardians rows arrive (the session remembers children who leave).
+  void Function(SchoolSync)? onTransfers;
   WebSocketChannel? _ch;
   StreamSubscription? _sub;
   Timer? _retry;
@@ -286,6 +289,7 @@ class SchoolSync extends ChangeNotifier {
       db.touch(touched);
     });
     if (!_snapshot && _cursor != null) store.putJson('sync:$id', {..._cursor!, 'seq': seq});
+    if (touched.contains('transfers') || touched.contains('guardians')) onTransfers?.call(this);
   }
 
   void _ready(pb.Ready r, int seq) {
