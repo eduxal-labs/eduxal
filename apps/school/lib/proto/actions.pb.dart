@@ -13751,6 +13751,65 @@ class NoticesDelete extends $pb.GeneratedMessage {
   void clearId() => $_clearField(1);
 }
 
+class NoticesRemind extends $pb.GeneratedMessage {
+  factory NoticesRemind({
+    $core.List<$core.int>? notice,
+  }) {
+    final result = NoticesRemind._();
+    if (notice != null) result.notice = notice;
+    return result;
+  }
+
+  NoticesRemind._();
+
+  factory NoticesRemind.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NoticesRemind()..mergeFromBuffer(data, registry);
+  factory NoticesRemind.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NoticesRemind()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'NoticesRemind',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: NoticesRemind.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'notice', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NoticesRemind clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NoticesRemind copyWith(void Function(NoticesRemind) updates) =>
+      super.copyWith((message) => updates(message as NoticesRemind))
+          as NoticesRemind;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use NoticesRemind() / NoticesRemind.new instead')
+  static NoticesRemind create() => NoticesRemind._();
+  static $pb.GeneratedMessage $_createMessage() => NoticesRemind._();
+  @$core.override
+  NoticesRemind createEmptyInstance() => NoticesRemind._();
+  @$core.pragma('dart2js:noInline')
+  static NoticesRemind getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<NoticesRemind>(
+          NoticesRemind.$_createMessage);
+  static NoticesRemind? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get notice => $_getN(0);
+  @$pb.TagNumber(1)
+  set notice($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotice() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotice() => $_clearField(1);
+}
+
 class ReadsMark extends $pb.GeneratedMessage {
   factory ReadsMark({
     $core.List<$core.int>? notice,

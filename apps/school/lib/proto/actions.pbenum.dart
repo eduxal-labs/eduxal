@@ -1629,6 +1629,8 @@ class NoticesAction extends $pb.ProtobufEnum {
       NoticesAction._(6, _omitEnumNames ? '' : 'NOTICES_WITHDRAW');
   static const NoticesAction NOTICES_DELETE =
       NoticesAction._(7, _omitEnumNames ? '' : 'NOTICES_DELETE');
+  static const NoticesAction NOTICES_REMIND =
+      NoticesAction._(8, _omitEnumNames ? '' : 'NOTICES_REMIND');
 
   static const $core.List<NoticesAction> values = <NoticesAction>[
     NOTICES_LIST,
@@ -1639,10 +1641,11 @@ class NoticesAction extends $pb.ProtobufEnum {
     NOTICES_PIN,
     NOTICES_WITHDRAW,
     NOTICES_DELETE,
+    NOTICES_REMIND,
   ];
 
   static final $core.List<NoticesAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static NoticesAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

@@ -985,6 +985,7 @@ const NoticesAction$json = {
     {'1': 'NOTICES_PIN', '2': 5},
     {'1': 'NOTICES_WITHDRAW', '2': 6},
     {'1': 'NOTICES_DELETE', '2': 7},
+    {'1': 'NOTICES_REMIND', '2': 8},
   ],
 };
 
@@ -993,7 +994,7 @@ final $typed_data.Uint8List noticesActionDescriptor = $convert.base64Decode(
     'Cg1Ob3RpY2VzQWN0aW9uEhAKDE5PVElDRVNfTElTVBAAEhAKDE5PVElDRVNfVklFVxABEhEKDU'
     '5PVElDRVNfRFJBRlQQAhIQCgxOT1RJQ0VTX0VESVQQAxITCg9OT1RJQ0VTX1BVQkxJU0gQBBIP'
     'CgtOT1RJQ0VTX1BJThAFEhQKEE5PVElDRVNfV0lUSERSQVcQBhISCg5OT1RJQ0VTX0RFTEVURR'
-    'AH');
+    'AHEhIKDk5PVElDRVNfUkVNSU5EEAg=');
 
 @$core.Deprecated('Use readsActionDescriptor instead')
 const ReadsAction$json = {
@@ -4243,6 +4244,18 @@ const NoticesDelete$json = {
 /// Descriptor for `NoticesDelete`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List noticesDeleteDescriptor =
     $convert.base64Decode('Cg1Ob3RpY2VzRGVsZXRlEg4KAmlkGAEgASgMUgJpZA==');
+
+@$core.Deprecated('Use noticesRemindDescriptor instead')
+const NoticesRemind$json = {
+  '1': 'NoticesRemind',
+  '2': [
+    {'1': 'notice', '3': 1, '4': 1, '5': 12, '10': 'notice'},
+  ],
+};
+
+/// Descriptor for `NoticesRemind`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List noticesRemindDescriptor = $convert
+    .base64Decode('Cg1Ob3RpY2VzUmVtaW5kEhYKBm5vdGljZRgBIAEoDFIGbm90aWNl');
 
 @$core.Deprecated('Use readsMarkDescriptor instead')
 const ReadsMark$json = {

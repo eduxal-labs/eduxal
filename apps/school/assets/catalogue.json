@@ -5306,6 +5306,12 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "reminded",
+      "type": "time",
+      "nullable": true
      }
     ]
    },
@@ -5364,6 +5370,14 @@
      "label": "Delete draft",
      "kind": "write",
      "message": "NoticesDelete"
+    },
+    {
+     "n": 8,
+     "key": "remind",
+     "label": "Remind unread",
+     "kind": "write",
+     "message": "NoticesRemind",
+     "own": true
     }
    ]
   },
@@ -5714,7 +5728,7 @@
   "CREATE INDEX IF NOT EXISTS \"conditions_student\" ON \"conditions\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"visits\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"complaint\" TEXT NOT NULL, \"treatment\" TEXT, \"outcome\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"time\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"notified\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"visits_student\" ON \"visits\" (\"student\")",
-  "CREATE TABLE IF NOT EXISTS \"notices\" (\"id\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"body\" TEXT NOT NULL, \"files\" TEXT, \"audience\" INTEGER NOT NULL, \"pinned\" INTEGER NOT NULL, \"published\" INTEGER, \"expires\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"notices\" (\"id\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"body\" TEXT NOT NULL, \"files\" TEXT, \"audience\" INTEGER NOT NULL, \"pinned\" INTEGER NOT NULL, \"published\" INTEGER, \"expires\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"reminded\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"notices_published\" ON \"notices\" (\"published\")",
   "CREATE TABLE IF NOT EXISTS \"targets\" (\"notice\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB NOT NULL, PRIMARY KEY (\"notice\", \"resource\", \"object\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"reads\" (\"notice\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"read\" INTEGER NOT NULL, PRIMARY KEY (\"notice\", \"user\")) WITHOUT ROWID",

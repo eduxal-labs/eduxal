@@ -1303,6 +1303,7 @@ enum NoticesAction {
   NOTICES_PIN = 5; // Pin
   NOTICES_WITHDRAW = 6; // Withdraw
   NOTICES_DELETE = 7; // Delete draft
+  NOTICES_REMIND = 8; // Remind unread
 }
 message NoticesDraft {
   bytes id = 1; // 12-byte id
@@ -1341,6 +1342,9 @@ message NoticesWithdraw {
 }
 message NoticesDelete {
   bytes id = 1; // 12-byte id
+}
+message NoticesRemind {
+  bytes notice = 1; // 12-byte id
 }
 
 // ---- reads (56) ----

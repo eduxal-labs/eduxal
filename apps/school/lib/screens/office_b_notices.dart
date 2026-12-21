@@ -597,8 +597,8 @@ class ReadsPage extends StatelessWidget {
         final waiting = total - readers.length;
         return DrillPage(
           title: 'Who has read it',
-          subtitle: '${n['title']} · ${readers.length} of $total',
-          action: waiting > 0 && !ended ? 'Remind those who have not read' : null,
+          subtitle: ['${n['title']}', '${readers.length} of $total', if (n['reminded'] != null) 'reminded ${ago(n['reminded'] as int?)}'].join(' · '),
+          action: waiting > 0 && !ended && n['published'] != null && s.access.anywhere('notices', 'remind') ? 'Remind those who have not read' : null,
           onAction: () => _remind(context, n, waiting),
           actions: [
             if (!ended && s.access.anywhere('notices', 'pin'))
@@ -685,24 +685,29 @@ class ReadsPage extends StatelessWidget {
   }
 
   Future<void> _remind(BuildContext context, Map<String, Object?> n, int waiting) async {
-    final pinned = n['pinned'] == 1;
-    if (pinned) {
-      await inform(
-        context,
-        title: 'Reminders are not available yet',
-        body: 'Sending a reminder from here is not ready yet. The notice is pinned, so it stays first on their Today until they read it.',
-      );
+    final s = School.of(context);
+    final last = n['reminded'] as int?;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (last != null && now - last < 6 * 3600000) {
+      final at = DateTime.fromMillisecondsSinceEpoch(last + 6 * 3600000);
+      await inform(context, title: 'Reminded ${ago(last)}', body: 'You can remind again from ${TimeOfDay.fromDateTime(at).format(context)}, so people are not sent the same notice too often.');
       return;
     }
     final ok = await confirm(
       context,
-      title: 'Reminders are not available yet',
-      body:
-          'Sending a reminder from here is not ready yet. You can pin the notice instead: it then stays first on the Today of the ${plural(waiting, 'person', 'people')} who have not read it.',
-      yes: 'Pin it',
-      no: 'Not now',
+      title: 'Remind ${plural(waiting, 'person', 'people')}?',
+      body: 'Those who have not read "${n['title']}" get a notification about it again. You can remind once every 6 hours.',
+      yes: 'Remind',
     );
-    if (ok && context.mounted) pin(context, n, true);
+    if (!ok || !context.mounted) return;
+    s.sync.act(
+      'notices',
+      'remind',
+      NoticesRemind(notice: n['id'] as List<int>),
+      what: 'Reminded ${plural(waiting, 'person', 'people')} about "${n['title']}"',
+      local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'reminded': now}),
+    );
+    done('Reminder sent to ${plural(waiting, 'person', 'people')}.', offline: !s.sync.online);
   }
 
   Future<void> _withdraw(BuildContext context, Map<String, Object?> n) async {

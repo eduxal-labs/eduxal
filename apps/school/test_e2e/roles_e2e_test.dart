@@ -633,6 +633,59 @@ void main() {
     await gary.sync.close();
   });
 
+  test('push: the school sends to the parent\'s device token, and reminders reach only those who have not read', () async {
+    // a stand-in for Google (school/.dev.vars FCM_URL=http://localhost:8798, scripts/dev-vars.sh)
+    final sent = <Map>[];
+    final fake = await HttpServer.bind(InternetAddress.loopbackIPv4, 8798);
+    fake.listen((req) async {
+      final raw = await utf8.decodeStream(req);
+      req.response.headers.contentType = ContentType.json;
+      if (req.uri.path.endsWith('/token')) {
+        req.response.write(jsonEncode({'access_token': 'g', 'expires_in': 3599, 'token_type': 'Bearer'}));
+      } else {
+        sent.add(((jsonDecode(raw) as Map)['message'] as Map));
+        req.response.write(jsonEncode({'name': 'projects/eduxal-test/messages/${sent.length}'}));
+      }
+      await req.response.close();
+    });
+    // only members who have joined are notified
+    final pat = await join('pat');
+    try {
+      // what the app's Push.start sends after sign-in
+      final token = 'tok-pat-${DateTime.now().millisecondsSinceEpoch}';
+      final (st, _) = await call('PATCH', '/account/sessions/current', token: signed['pat']!['access'] as String, json: {'push': token, 'mute': <String>[]});
+      expect(st, anyOf(200, 204));
+      List<Map> toPat() => sent.where((m) => m['token'] == token).toList();
+      // a late mark for Amina reaches her guardian's phone, routed to the school and the child
+      await ok(ownerDev, 'attendance', 'mark', AttendanceMark(student: b(amina), day: Int64(today), status: Int64(1), reason: 'Bus'));
+      await until(() => toPat().any((m) => (m['data'] as Map)['kind'] == 'attendance'), what: 'attendance push to Pat');
+      final att = toPat().firstWhere((m) => (m['data'] as Map)['kind'] == 'attendance');
+      expect(att['data'], containsPair('school', school));
+      expect(att['data'], containsPair('go', 'attendance'));
+      expect(att['data'], containsPair('target', amina));
+      expect((att['android'] as Map)['notification']['channel_id'], 'updates');
+      // a notice to guardians, then a reminder for those who have not read it
+      final notice = id();
+      await ok(ownerDev, 'notices', 'draft', NoticesDraft(id: b(notice), title: 'Sports day', body: 'Friday, bring water.', audience: Int64(2), targets: [NoticesDraft_TargetsItem(scope: Int64(Scope.school))]));
+      await ok(ownerDev, 'notices', 'publish', NoticesPublish(id: b(notice)));
+      await until(() => toPat().any((m) => (m['data'] as Map)['go'] == 'notice' && (m['data'] as Map)['target'] == notice), what: 'notice push');
+      final before = toPat().length;
+      // the app offers Remind only to people who may: Pat may not
+      expect(accessOf(pat, 'pat').anywhere('notices', 'remind'), isFalse);
+      expect(await send(pat, 'notices', 'remind', NoticesRemind(notice: b(notice))), 'forbidden');
+      expect(accessOf(ownerDev, 'owner').anywhere('notices', 'remind'), isTrue);
+      await ok(ownerDev, 'notices', 'remind', NoticesRemind(notice: b(notice)));
+      await until(() => toPat().length > before, what: 'reminder push');
+      await until(() => ownerDev.sync.db.value('SELECT reminded FROM notices WHERE id = ?', [b(notice)]) != null, what: 'reminded synced');
+      expect(await send(ownerDev, 'notices', 'remind', NoticesRemind(notice: b(notice))), 'remind_too_soon');
+      // once Pat has read it, a later reminder would skip them: the read is recorded
+      await ok(pat, 'reads', 'mark', ReadsMark(notice: b(notice)));
+    } finally {
+      await pat.sync.close();
+      await fake.close(force: true);
+    }
+  });
+
   test('a child moves school: the guardian approves, the app keeps a note and the records, and lists the child under Past', () async {
     final pat = await join('pat');
     final t = id();
