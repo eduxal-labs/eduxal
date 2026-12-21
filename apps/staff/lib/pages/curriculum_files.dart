@@ -328,6 +328,7 @@ class _FileSheetState extends State<_FileSheet> with SheetForm {
     error: widget.problem ?? error,
     submit: widget.submit,
     busyText: widget.edit ? 'Saving…' : 'Uploading…',
+    dirty: _kind != widget.kind,
     onSubmit: _ready
         ? () => run(() async {
             await widget.onSubmit(_name.text.trim(), _kind);

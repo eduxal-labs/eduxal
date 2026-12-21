@@ -213,7 +213,7 @@ mixin SheetForm<W extends StatefulWidget> on State<W> {
 }
 
 /// Title, intro, fields, error and Cancel / submit, laid out like [openForm].
-class FormFrame extends StatelessWidget {
+class FormFrame extends StatefulWidget {
   const FormFrame({
     super.key,
     required this.title,
@@ -226,7 +226,11 @@ class FormFrame extends StatelessWidget {
     this.busyText = 'Working…',
     this.danger = false,
     this.footer,
+    this.dirty = false,
   });
+
+  /// Something was typed or chosen: Close, Cancel and Back ask before throwing it away (as openForm).
+  final bool dirty;
 
   /// Shown under the buttons (e.g. a link to another way of doing it).
   final Widget? footer;
@@ -241,7 +245,62 @@ class FormFrame extends StatelessWidget {
   final bool danger;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
+  State<FormFrame> createState() => _FormFrameState();
+}
+
+/// Every text typed in the form (any TextField inside it), to tell whether something would be lost.
+List<String> _texts(Element root) {
+  final out = <String>[];
+  void visit(Element e) {
+    final w = e.widget;
+    if (w is EditableText) out.add(w.controller.text);
+    e.visitChildren(visit);
+  }
+
+  root.visitChildren(visit);
+  return out;
+}
+
+class _FormFrameState extends State<FormFrame> {
+  List<String>? _start;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _start = _texts(context as Element);
+    });
+  }
+
+  bool get _dirty {
+    if (widget.dirty) return true;
+    final start = _start;
+    if (start == null) return false;
+    final now = _texts(context as Element);
+    if (now.length != start.length) return now.any((t) => t.trim().isNotEmpty);
+    for (var k = 0; k < now.length; k++) {
+      if (now[k] != start[k]) return true;
+    }
+    return false;
+  }
+
+  Future<void> _leave(BuildContext context) async {
+    if (widget.busy) return;
+    if (!_dirty || await confirmDiscard(context, widget.title)) {
+      if (context.mounted) Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _leave(context);
+    },
+    child: _body(context),
+  );
+
+  Widget _body(BuildContext context) => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -249,29 +308,29 @@ class FormFrame extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text(title, style: Ex.heading(size: 19))),
-            IconButton(tooltip: 'Close', onPressed: busy ? null : () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
+            Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
+            IconButton(tooltip: 'Close', onPressed: widget.busy ? null : () => _leave(context), icon: const Icon(Icons.close)),
           ],
         ),
-        if (intro != null) ...[const SizedBox(height: 6), Text(intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
+        if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
         const SizedBox(height: 10),
-        for (final c in children) Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: c),
-        if (error != null) ErrorBox(error!),
+        for (final c in widget.children) Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: c),
+        if (widget.error != null) ErrorBox(widget.error!),
         const SizedBox(height: 16),
         Wrap(
           alignment: WrapAlignment.end,
           spacing: 10,
           runSpacing: 10,
           children: [
-            OutlinedButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            OutlinedButton(onPressed: widget.busy ? null : () => _leave(context), child: const Text('Cancel')),
             FilledButton(
-              onPressed: busy ? null : onSubmit,
-              style: danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
-              child: Text(busy ? busyText : submit),
+              onPressed: widget.busy ? null : widget.onSubmit,
+              style: widget.danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
+              child: Text(widget.busy ? widget.busyText : widget.submit),
             ),
           ],
         ),
-        if (footer != null) ...[const SizedBox(height: 14), footer!],
+        if (widget.footer != null) ...[const SizedBox(height: 14), widget.footer!],
       ],
     ),
   );
