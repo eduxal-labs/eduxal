@@ -65,7 +65,6 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
   let t = await snap(p);
   check(/Syllabus\.txt/.test(t) && /from Src/.test(t), `inherited syllabus shown with its level @${w}`, t.slice(0, 600));
   // Upload through the + speed dial and the file picker.
-  await tap(p, /^Add( Add)?$/);
   const fab = p.getByRole('button', { name: 'Upload a file' }).first();
   if (!(await fab.isVisible().catch(() => false))) { await p.screenshot({ path: `/tmp/look/files-fab-${w}.png` }); }
   const chooser = p.waitForEvent('filechooser', { timeout: 10000 });
@@ -147,8 +146,6 @@ for (const [who, [tok, mayUpload]] of Object.entries(people)) {
     const t = await snap(p);
     const api = (await call('GET', `/system/subjects/${maths.id}/files`, { token: tok.access })).body.items ?? [];
     check(api.every((f) => t.includes(f.name)), `${who}: lists every file the API gives it`, api.map((f) => f.name));
-    await p.getByRole('button', { name: /^Add( Add)?$/ }).first().click({ timeout: 3000 }).catch(() => {});
-    await p.waitForTimeout(800);
     const fabShown = await p.getByRole('button', { name: 'Upload a file' }).count();
     // Start again from the page, with no dial open.
     await go(p, '/curriculum'); await go(p, subject); await tap(p, /^Files( [0-9]+)?$/);

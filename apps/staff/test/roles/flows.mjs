@@ -124,7 +124,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
     const head = await staff('Flow Head ' + w, { head: cur.id });
     const { p, ctx, bad } = await as(head, vp);
     await go(p, `/curriculum/${cur.id}`);
-    await tap(p, /^Add( Add)?$/);
+    // One + per tab: on the Grades tab it is "Add a grade" itself.
     await tap(p, /^Add a grade/);
     await p.getByRole('textbox').first().fill('Grade 9 ' + w);
     await tap(p, /^Add grade$/);
