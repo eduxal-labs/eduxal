@@ -69,7 +69,7 @@ class NotificationsButton extends StatelessWidget {
     final seen = int.tryParse(session.user.get('seen:${ctx.id}') ?? '') ?? 0;
     return SchoolWatch<int>(
       tables: todayTables,
-      query: (db, s) => computeToday(db, s.access, cash: s.cash).updates.where((u) => u.when > seen && notifyOn(kindOf(u))).length,
+      query: (db, s) => computeToday(db, s.access, cash: s.cash, invites: pendingInvites()).updates.where((u) => u.when > seen && notifyOn(kindOf(u))).length,
       builder: (context, fresh) => IconButton(
         tooltip: fresh > 0 ? 'Notifications, $fresh new' : 'Notifications',
         onPressed: () => openNotifications(context),
@@ -89,7 +89,7 @@ Future<void> openNotifications(BuildContext context) {
       ctx: s,
       child: SchoolWatch<TodayData>(
         tables: todayTables,
-        query: (db, s) => computeToday(db, s.access, cash: s.cash),
+        query: (db, s) => computeToday(db, s.access, cash: s.cash, invites: pendingInvites()),
         builder: (c2, d) {
           final items = [...d.rejected, ...d.updates.where((u) => notifyOn(kindOf(u)))];
           if (items.isEmpty) return Padding(padding: const EdgeInsets.all(8), child: Text('Nothing in the last 7 days.', style: Ex.text(color: kMuted)));

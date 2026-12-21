@@ -14,6 +14,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:eduxal_school/data/access.dart';
 import 'package:eduxal_school/data/catalogue.dart';
@@ -21,6 +22,9 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/past.dart';
 import 'package:eduxal_school/data/schema.dart';
 import 'package:eduxal_school/env.dart';
+import 'package:eduxal_school/screens/children_data.dart' show kidOf, invoicesOf;
+import 'package:eduxal_school/screens/children_pay.dart' show payHow;
+import 'package:eduxal_school/screens/office_fees.dart' show FeesData;
 import 'package:eduxal_school/proto/actions.pb.dart';
 import 'package:eduxal_school/sync/school.dart';
 import 'package:eduxal_school/ui/shell.dart' show sectionsFor, moreDestsFor;
@@ -515,6 +519,99 @@ void main() {
     await d.sync.close();
   });
 
+  test('fees and M-Pesa: an invoice reaches the parent, the paybill shows, a prompt is paid and the balance follows', () async {
+    // a stand-in for Safaricom, as in the engine's own suite
+    final daraja = <(String, Map)>[];
+    final fake = await HttpServer.bind(InternetAddress.loopbackIPv4, 8799);
+    fake.listen((req) async {
+      final raw = await utf8.decodeStream(req);
+      final body = raw.isEmpty ? <String, dynamic>{} : jsonDecode(raw) as Map;
+      daraja.add((req.uri.path, body));
+      req.response.headers.contentType = ContentType.json;
+      if (req.uri.path.startsWith('/oauth')) {
+        req.response.write(jsonEncode({'access_token': 'tok', 'expires_in': '3599'}));
+      } else if (req.uri.path.contains('stkpush')) {
+        req.response.write(jsonEncode({'MerchantRequestID': 'm1', 'CheckoutRequestID': 'ws_CO_app${daraja.length}', 'ResponseCode': '0', 'CustomerMessage': 'Success'}));
+      } else {
+        req.response.write(jsonEncode({'ResponseCode': '0', 'ResponseDescription': 'Success'}));
+      }
+      await req.response.close();
+    });
+    try {
+      final gary = await join('gary');
+      final structure = id(), tuition = id();
+      await ok(ownerDev, 'structures', 'create', StructuresCreate(id: b(structure), name: 'Grade 7 fees', term: b(term), scope: Int64(Scope.grade), object: b(grade), due: Int64(today + 30 * day)));
+      await ok(ownerDev, 'fees', 'add', FeesAdd(id: b(tuition), structure: b(structure), name: 'Tuition', amount: Int64(1000000), optional: false, position: Int64(1)));
+      await ok(ownerDev, 'structures', 'publish', StructuresPublish(id: b(structure)));
+      // the parent's app: one invoice for Dora, the whole amount owed; nothing about other children
+      await until(() => gary.count('invoices') > 0, what: 'invoice reaches the parent');
+      final kid = kidOf(gary.sync.db, dora)!;
+      var inv = invoicesOf(gary.sync.db, kid).single;
+      expect(inv.balance, 1000000);
+      // (Gary may also be Bursar by now, so another parent checks that parents see only their own)
+      final pat = await join('pat');
+      await until(() => pat.count('invoices') > 0, what: 'invoice reaches Pat');
+      expect(pat.count('invoices', 'student <> ?', [b(amina)]), 0, reason: 'a parent sees only their own child\'s invoices');
+      expect(accessOf(pat, 'pat').can('requests', 'push', studentChain(pat, dora)), isFalse, reason: 'and may not prompt for someone else\'s child');
+      await pat.sync.close();
+      // the office: the owner's Fees area counts it
+      await until(() => ownerDev.count('invoices') >= 4, what: 'invoices for the grade');
+      final fd = FeesData(ownerDev.sync.db);
+      final owed = (ownerDev.sync.db.value('SELECT sum(total - waived - coalesce((SELECT sum(amount) FROM settlements WHERE invoice = i.id), 0)) FROM invoices i WHERE status IN (0, 1)') as int?) ?? 0;
+      expect(fd.outstanding, owed, reason: 'credit from earlier probe payments is already applied');
+      expect(fd.owingStudents, 4);
+      // a paybill, set up over HTTP as the app's channel form does
+      final paybill = '${600000 + Random().nextInt(300000)}';
+      final (st, made) = await call('POST', '/schools/$school/channels', token: signed['owner']!['access'] as String, json: {'kind': 0, 'number': paybill, 'name': 'School fees', 'account': 'Invoice number', 'key': 'k', 'secret': 's', 'passkey': 'pk', 'sandbox': true});
+      expect(st, 201, reason: '$made');
+      await until(() => gary.count('channels', 'status = 2') > 0, what: 'paybill reaches the parent');
+      expect(payHow(gary.sync.db, inv.number), contains('Business $paybill'));
+      expect(payHow(gary.sync.db, inv.number), contains('Account ${inv.number}'));
+      // the parent may prompt for Dora, not for a child who is not theirs
+      expect(accessOf(gary, 'gary').can('requests', 'push', studentChain(gary, dora)), isTrue);
+      final want = id();
+      await ok(gary, 'requests', 'push', RequestsPush(id: b(want), student: b(dora), invoice: b(inv.id), phone: '+254712345678', amount: Int64(400000)));
+      await until(() => ((gary.sync.db.value('SELECT checkout FROM requests WHERE id = ?', [b(want)]) as String?) ?? '').startsWith('ws_CO_'), what: 'prompt sent');
+      final stk = daraja.lastWhere((d) => d.$1.contains('stkpush')).$2;
+      expect(stk['Amount'], 4000);
+      expect(stk['AccountReference'], '${inv.number}');
+      final checkout = gary.sync.db.value('SELECT checkout FROM requests WHERE id = ?', [b(want)]) as String;
+      final cb = await HttpClient().postUrl(Uri.parse(stk['CallBackURL'] as String));
+      cb.headers.contentType = ContentType.json;
+      cb.write(jsonEncode({
+        'Body': {
+          'stkCallback': {
+            'MerchantRequestID': 'm1',
+            'CheckoutRequestID': checkout,
+            'ResultCode': 0,
+            'ResultDesc': 'ok',
+            'CallbackMetadata': {
+              'Item': [
+                {'Name': 'Amount', 'Value': 4000},
+                {'Name': 'MpesaReceiptNumber', 'Value': 'APP${DateTime.now().millisecondsSinceEpoch}'},
+                {'Name': 'TransactionDate', 'Value': 20261221101500},
+                {'Name': 'PhoneNumber', 'Value': 254712345678},
+              ],
+            },
+          },
+        },
+      }));
+      expect((await cb.close()).statusCode, 200);
+      // the parent's app: the prompt is paid, the payment is listed and the balance drops
+      await until(() => gary.count('requests', 'id = ? AND status = 1', [b(want)]) > 0, what: 'prompt paid');
+      await until(() => invoicesOf(gary.sync.db, kid).single.balance == 600000, what: 'balance follows');
+      inv = invoicesOf(gary.sync.db, kid).single;
+      expect(inv.status, 1, reason: 'part paid');
+      expect(gary.count('payments', 'student = ? AND method = 1', [b(dora)]), 1);
+      // and pays the rest in cash at the office
+      await ok(ownerDev, 'payments', 'cash', PaymentsCash(id: newId(), student: b(dora), amount: Int64(600000), paid: Int64(DateTime.now().millisecondsSinceEpoch)));
+      await until(() => invoicesOf(gary.sync.db, kid).single.status == 2, what: 'paid in full');
+      await gary.sync.close();
+    } finally {
+      await fake.close(force: true);
+    }
+  });
+
   test('a child moves school: the guardian approves, the app keeps a note and the records, and lists the child under Past', () async {
     final pat = await join('pat');
     final t = id();
@@ -522,6 +619,11 @@ void main() {
     expect(accessOf(pat, 'pat').can('transfers', 'approve', studentChain(pat, amina)), isTrue);
     expect(accessOf(pat, 'pat').can('transfers', 'release', studentChain(pat, amina)), isFalse);
     await ok(ownerDev, 'transfers', 'release', TransfersRelease(student: b(amina), health: false, incidents: false, id: b(t)));
+    // Amina owes fees from the test above: held until someone allowed lifts it
+    if (ownerDev.count('transfers', 'id = ? AND status = 1', [b(t)]) > 0) {
+      expect(accessOf(pat, 'pat').can('transfers', 'override', studentChain(pat, amina)), isFalse);
+      await ok(ownerDev, 'transfers', 'override', TransfersOverride(transfer: b(t)));
+    }
     await until(() => pat.count('transfers', 'id = ?', [b(t)]) > 0, what: 'pat sees the transfer');
     await ok(pat, 'transfers', 'approve', TransfersApprove(transfer: b(t), health: true));
     await until(() => pat.count('transfers', 'id = ? AND status = 3', [b(t)]) > 0, what: 'transfer ready', seconds: 20);

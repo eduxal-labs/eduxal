@@ -68,10 +68,13 @@ int dayStart([DateTime? d]) {
 
 String firstName(String? n) => (n ?? '').split(' ').first;
 
-int needsCount(Db db, Access a) => computeToday(db, a).needs.length;
+int needsCount(Db db, Access a) => computeToday(db, a, invites: pendingInvites()).needs.length;
+
+List<Map<String, Object?>> pendingInvites() => session.user.schools().where((x) => x['membership'] == 0).toList();
 
 /// [cash] formats cents in the school's currency (SchoolCtx.cash); without it, plain numbers.
-TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash}) {
+/// [invites]: the user's invitations to other schools (from the user file), shown as Needs you.
+TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List<Map<String, Object?>> invites = const []}) {
   String money(int cents) => cash?.call(cents) ?? n(cents / 100);
   final now = DateTime.now().millisecondsSinceEpoch;
   final week = now - 7 * 86400000;
@@ -309,7 +312,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash}) {
   }
 
   // Everyone: invitations to other schools (answered on the schools list)
-  for (final inv in session.user.schools().where((x) => x['membership'] == 0)) {
+  for (final inv in invites) {
     needs.add(TodayItem(icon: LucideIcons.mail, tint: Tint.teal, title: 'Invited to ${inv['name']}', meta: 'Accept or decline on your schools list', action: 'Open', go: Go.home, when: now));
   }
 

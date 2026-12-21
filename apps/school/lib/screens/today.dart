@@ -37,7 +37,7 @@ class TodayScreen extends StatelessWidget {
           final mins = now.hour * 60 + now.minute;
           final cur = day.where((l) => l.starts <= mins && mins < l.ends).firstOrNull;
           final next = day.where((l) => l.starts > mins).firstOrNull;
-          return (computeToday(db, s.access, cash: s.cash), cur, next, day, single ? null : computeGlance(db, s, s.openSection));
+          return (computeToday(db, s.access, cash: s.cash, invites: pendingInvites()), cur, next, day, single ? null : computeGlance(db, s, s.openSection));
         },
         builder: (context, v) {
           final (data, cur, next, day, glance) = v;
