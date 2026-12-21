@@ -15,7 +15,8 @@ plugins {
 
 android {
     namespace = "com.eduxal.eduxal_school"
-    compileSdk = flutter.compileSdkVersion
+    // 37: flutter_local_notifications and androidx.core 1.19 compile against it (targetSdk is unchanged)
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
