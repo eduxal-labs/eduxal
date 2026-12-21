@@ -1,5 +1,5 @@
-// Scanning papers for an assessment or homework. Phone: the camera screen (a placeholder until
-// the camera scanner is built) and picking photos or a PDF. Desktop: choosing files (photos, a
+// Scanning papers for an assessment or homework. Phone: the system document scanner (auto
+// capture, edge finding, straightening) and picking photos or a PDF. Desktop: choosing files (photos, a
 // PDF from a sheet-fed scanner). Each sheet is one student's paper: the teacher says whose it is
 // (results.scan names the student). Sheets are kept on this device first (files under the app's
 // folder, listed in the user file), then upload by themselves when online: PUT
@@ -12,6 +12,9 @@ import 'dart:io';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:file_picker/file_picker.dart';
+import 'package:cunning_document_scanner/cunning_document_scanner.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -281,9 +284,7 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Future<void> _pick({Sheet? replace}) async {
-    final s = School.of(context);
     setState(() => _busy = true);
-    Sheet? only;
     try {
       final r = await FilePicker.platform.pickFiles(
         dialogTitle: 'Choose scanned sheets',
@@ -292,41 +293,77 @@ class _ScanPageState extends State<ScanPage> {
         allowedExtensions: _types,
       );
       if (r == null || r.files.isEmpty) return;
-      final base = await getApplicationSupportDirectory();
-      final dir = Directory(p.join(base.path, 'eduxal', 'scans', s.id, widget.item));
-      await dir.create(recursive: true);
-      final list = sheetsFor(s, widget.item);
-      if (replace != null) {
-        list.removeWhere((x) => x.scan == replace.scan);
-        await _delete(replace);
-      }
-      var added = 0;
-      for (final f in r.files) {
-        if (f.path == null) continue;
-        final now = DateTime.now().millisecondsSinceEpoch;
-        final dest = p.join(dir.path, '${now}_${added}_${f.name}');
-        await File(f.path!).copy(dest);
-        final ext = f.extension?.toLowerCase() ?? '';
-        final problem = !_types.contains(ext)
-            ? 'Not a photo or PDF · scan again'
-            : f.size < 20 * 1024
-            ? 'Too small to read · scan again'
-            : f.size > _maxBytes
-            ? 'Larger than 15 MB · scan it again smaller'
-            : null;
-        final x = Sheet(dest, f.name, f.size, now, problem, student: replace?.student);
-        list.add(x);
-        only = added == 0 ? x : null;
-        added++;
-      }
-      _saveSheets(s, widget.item, list);
-      ScanUploads.now(s.sync);
-      if (added > 1) toast('${plural(added, 'sheet')} kept on this device. Say whose each one is and they upload by themselves.');
+      await _keep([
+        for (final f in r.files)
+          if (f.path != null) (path: f.path!, name: f.name, size: f.size, ext: f.extension?.toLowerCase() ?? ''),
+      ], replace: replace);
     } catch (e) {
       toast('Could not open the files: $e', bad: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  // Phones: the system document scanner (ML Kit on Android, VisionKit on iOS) finds the page,
+  // takes the photo by itself when it is flat and sharp, and straightens it. Each page it returns
+  // is one student's sheet.
+  Future<void> _scan({Sheet? replace}) async {
+    setState(() => _busy = true);
+    try {
+      final r = await CunningDocumentScanner.scanDocuments(noOfPages: replace == null ? 100 : 1);
+      if (r == null || r.images.isEmpty) return;
+      final files = <({String path, String name, int size, String ext})>[];
+      for (final path in r.images) {
+        final ext = p.extension(path).replaceFirst('.', '').toLowerCase();
+        files.add((path: path, name: 'Scan ${files.length + 1}.$ext', size: await File(path).length(), ext: ext));
+      }
+      await _keep(files, replace: replace);
+      unawaited(CunningDocumentScanner.cleanCache().then((_) {}, onError: (_) {}));
+    } on CunningDocumentScannerException catch (e) {
+      toast(e.code == 'permission_denied' ? 'Eduxal needs the camera to scan. Allow it in your phone settings, or pick photos instead.' : 'The scanner did not open: ${e.message}', bad: true);
+    } on MissingPluginException {
+      await _pick(replace: replace);
+    } catch (e) {
+      toast('The scanner did not open: $e', bad: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  bool get _hasScanner => !kIsWeb && (Platform.isAndroid || Platform.isIOS) && !demoMode;
+
+  Future<void> _keep(List<({String path, String name, int size, String ext})> files, {Sheet? replace}) async {
+    if (files.isEmpty) return;
+    final s = School.of(context);
+    Sheet? only;
+    final base = await getApplicationSupportDirectory();
+    final dir = Directory(p.join(base.path, 'eduxal', 'scans', s.id, widget.item));
+    await dir.create(recursive: true);
+    final list = sheetsFor(s, widget.item);
+    if (replace != null) {
+      list.removeWhere((x) => x.scan == replace.scan);
+      await _delete(replace);
+    }
+    var added = 0;
+    for (final f in files) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final dest = p.join(dir.path, '${now}_${added}_${f.name}');
+      await File(f.path).copy(dest);
+      final problem = !_types.contains(f.ext)
+          ? 'Not a photo or PDF · scan again'
+          : f.size < 20 * 1024
+          ? 'Too small to read · scan again'
+          : f.size > _maxBytes
+          ? 'Larger than 15 MB · scan it again smaller'
+          : null;
+      final x = Sheet(dest, f.name, f.size, now, problem, student: replace?.student);
+      list.add(x);
+      only = added == 0 ? x : null;
+      added++;
+    }
+    _saveSheets(s, widget.item, list);
+    ScanUploads.now(s.sync);
+    if (added > 1) toast('${plural(added, 'sheet')} kept on this device. Say whose each one is and they upload by themselves.');
     // one new sheet: ask whose it is straight away
     if (only != null && only.problem == null && only.student == null && mounted) await _whose(only);
   }
@@ -505,7 +542,7 @@ class _ScanPageState extends State<ScanPage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(color: const Color(0xFF00BFA5), borderRadius: BorderRadius.circular(999)),
-                    child: Text('The camera scanner is coming', style: Ex.text(size: 13, weight: FontWeight.w700, color: const Color(0xFF062B26))),
+                    child: Text(_hasScanner ? 'Tap to scan · it takes the photo by itself' : 'Pick photos of the sheets', style: Ex.text(size: 13, weight: FontWeight.w700, color: const Color(0xFF062B26))),
                   ),
                 ),
               ),
@@ -521,10 +558,10 @@ class _ScanPageState extends State<ScanPage> {
                       SizedBox(width: 84, child: Text('$good of $size', style: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white))),
                       const Spacer(),
                       Tooltip(
-                        message: 'Pick photos',
+                        message: _hasScanner ? 'Scan sheets' : 'Pick photos',
                         child: InkWell(
                           customBorder: const CircleBorder(),
-                          onTap: _busy ? null : _pick,
+                          onTap: _busy ? null : (_hasScanner ? _scan : _pick),
                           child: Container(
                             width: 60,
                             height: 60,
@@ -533,7 +570,13 @@ class _ScanPageState extends State<ScanPage> {
                         ),
                       ),
                       const Spacer(),
-                      SizedBox(width: 84, child: Text('Files', textAlign: TextAlign.right, style: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white))),
+                      SizedBox(
+                        width: 84,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(onPressed: _busy ? null : _pick, style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text('Files')),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -544,7 +587,7 @@ class _ScanPageState extends State<ScanPage> {
       ),
       const SizedBox(height: 10),
       Text(
-        'Soon Eduxal takes the photo by itself when the page is flat and sharp. Until then, take photos with your camera and pick them here. Sheets can be in any order.',
+        _hasScanner ? 'Hold the phone over each paper: Eduxal finds the page, takes the photo when it is flat and sharp, and straightens it. Scan as many as you like in one go, in any order.' : 'Take photos of the papers and pick them here. Sheets can be in any order.',
         style: Ex.text(size: 13.5, color: kMuted, height: 1.45),
       ),
     ],
@@ -574,15 +617,10 @@ class _ScanPageState extends State<ScanPage> {
           alignment: WrapAlignment.center,
           children: [
             FilledButton.icon(onPressed: _busy ? null : _pick, icon: const Icon(Icons.folder_open_outlined, size: 18), label: const Text('Choose files')),
-            OutlinedButton.icon(
-              onPressed: () => toast('Scanning straight from a scanner comes later. Save the scan as a PDF and choose it here.'),
-              icon: const Icon(Icons.scanner_outlined, size: 18),
-              label: const Text('Scan from scanner'),
-            ),
           ],
         ),
         const SizedBox(height: 16),
-        Text('On a phone, Eduxal uses the camera.', style: Ex.text(size: 13, color: kMuted)),
+        Text('Using a scanner? Save the scans as photos or PDFs and choose them here. On a phone, Eduxal scans with the camera.', textAlign: TextAlign.center, style: Ex.text(size: 13, color: kMuted)),
       ],
     ),
   );
@@ -593,7 +631,7 @@ class _ScanPageState extends State<ScanPage> {
       final who = x.student == null ? null : names[x.student] ?? 'A student who left the class';
       final info = '${x.name} · ${_size(x.bytes)}';
       if (x.problem != null) {
-        return Item(icon: Icons.error_outline, tint: Tint.red, title: 'Sheet $n', meta: x.problem, action: 'Retake', onAction: () => _pick(replace: x), onTap: () => _options(x));
+        return Item(icon: Icons.error_outline, tint: Tint.red, title: 'Sheet $n', meta: x.problem, action: 'Retake', onAction: () => _hasScanner ? _scan(replace: x) : _pick(replace: x), onTap: () => _options(x));
       }
       if (who == null) {
         return Item(icon: Icons.person_search_outlined, tint: Tint.amber, title: 'Sheet $n · whose is it?', meta: '$info · uploads once you say', action: 'Choose', primary: true, onAction: () => _whose(x), onTap: () => _options(x));
@@ -601,7 +639,7 @@ class _ScanPageState extends State<ScanPage> {
       return switch (x.up) {
         SheetUp.uploaded => Item(icon: Icons.cloud_done_outlined, tint: Tint.teal, title: who, meta: 'Uploaded · AI marking starts', right: 'Uploaded', rightTint: Tint.teal, onTap: () => _options(x)),
         SheetUp.uploading => Item(icon: Icons.cloud_upload_outlined, tint: Tint.ink, title: who, meta: '$info · uploading…', right: 'Uploading', onTap: () => _options(x)),
-        SheetUp.failed when x.final_ => Item(icon: Icons.error_outline, tint: Tint.red, title: who, meta: x.error ?? 'The school did not take it', action: 'Retake', onAction: () => _pick(replace: x), onTap: () => _options(x)),
+        SheetUp.failed when x.final_ => Item(icon: Icons.error_outline, tint: Tint.red, title: who, meta: x.error ?? 'The school did not take it', action: 'Retake', onAction: () => _hasScanner ? _scan(replace: x) : _pick(replace: x), onTap: () => _options(x)),
         SheetUp.failed => Item(icon: Icons.sync_problem_outlined, tint: Tint.amber, title: who, meta: x.error ?? 'Upload failed · tries again', action: 'Retry', onAction: () => _retry(x), onTap: () => _options(x)),
         SheetUp.waiting => Item(icon: Icons.hourglass_empty, tint: Tint.muted, title: who, meta: '$info · ${online ? 'waiting to upload' : 'waiting to upload · when online'}', right: 'Waiting', onTap: () => _options(x)),
       };
