@@ -143,7 +143,12 @@ class _ReviewPaneState extends State<ReviewPane> {
     final x = widget.item;
     final info = d?.vs.list('items').where((v) => v.s('version') == _version).firstOrNull;
     final q = d?.where.qrow;
-    final by = info?.s('author_name') ?? (info != null ? sourceName(info['source']) : '…');
+    final ai = info != null && (info['source'] == 'ai' || info['source'] == 1);
+    final by = info == null
+        ? '…'
+        : ai
+        ? (info.s('author_name') == null ? 'Claude (AI)' : '${info.s('author_name')} with Claude (AI)')
+        : info.s('author_name') ?? sourceName(info['source']);
     return Wrap(
       spacing: 10,
       runSpacing: 8,

@@ -80,7 +80,9 @@ List<_Need> _needs(_Data d) {
   final out = <_Need>[];
   final me = session.account?.s('id');
   final open = d.openTickets ?? [];
-  if (open.isNotEmpty) {
+  // Only work the caller may actually do shows here (gated per action, as the customer app).
+  bool may(String r, String a) => session.canAny(r, a);
+  if (open.isNotEmpty && (may('tickets', 'reply') || may('tickets', 'assign'))) {
     final mine = open.where((t) => t['staff'] == me).length;
     final nobody = open.where((t) => t['staff'] == null).length;
     final meta = [if (mine > 0) '${n(mine)} assigned to you', if (nobody > 0) '${n(nobody)} unassigned'].join(' · ');
@@ -95,7 +97,7 @@ List<_Need> _needs(_Data d) {
     );
   }
   final w = d.counts?.n('testimonials') ?? 0;
-  if (w > 0) {
+  if (w > 0 && may('testimonials', 'approve')) {
     out.add(
       _Need(
         Icons.format_quote_outlined,
@@ -107,7 +109,7 @@ List<_Need> _needs(_Data d) {
     );
   }
   final disputed = (d.suspensions ?? []).where((s) => s.i('status') == 1 || s.i('status') == 2).length;
-  if (disputed > 0) {
+  if (disputed > 0 && (may('suspensions', 'lift') || may('suspensions', 'review'))) {
     out.add(
       _Need(
         Icons.block,
@@ -119,7 +121,7 @@ List<_Need> _needs(_Data d) {
     );
   }
   final late = d.overdue ?? [];
-  if (late.isNotEmpty) {
+  if (late.isNotEmpty && may('invoices', 'record payment')) {
     final owed = <String, int>{};
     for (final i in late) {
       final left = i.i('amount') - i.i('paid');
@@ -138,11 +140,11 @@ List<_Need> _needs(_Data d) {
   // AI runs: failures in the last 7 days (cancelled runs are not failures)
   final weekAgo = DateTime.now().millisecondsSinceEpoch - 7 * 86400000;
   final failed = (d.failedRuns ?? []).where((j) => j.i('created') >= weekAgo && j['error'] != 'cancelled').toList();
-  if (failed.isNotEmpty) {
+  if (failed.isNotEmpty && may('jobs', 'retry')) {
     final lessons = failed.map((j) => j['lesson']).toSet().length;
     out.add(
       _Need(
-        Icons.auto_awesome_outlined,
+        LucideIcons.clipboardCheck,
         '${n(failed.length)}${failed.length == 50 ? '+' : ''} AI run${failed.length == 1 ? '' : 's'} failed this week',
         'On ${plural(lessons, 'lesson')} · retry or check the error',
         '/ai?status=failed',
@@ -151,7 +153,7 @@ List<_Need> _needs(_Data d) {
     );
   }
   final fresh = (d.applied ?? []).where((a) => a.i('stage') == 0).toList();
-  if (fresh.isNotEmpty) {
+  if (fresh.isNotEmpty && (may('applications', 'shortlist') || may('applications', 'reject'))) {
     final openings = {for (final a in fresh) a.str('opening'): a.str('opening_title')};
     final one = openings.length == 1;
     out.add(
@@ -192,7 +194,7 @@ List<_Need> _needs(_Data d) {
     );
   }
   final trial = d.counts?.n('trials') ?? 0;
-  if (trial > 0) {
+  if (trial > 0 && may('schools', 'change status')) {
     out.add(
       _Need(
         Icons.school_outlined,

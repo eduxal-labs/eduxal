@@ -925,7 +925,7 @@ class VersionList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${v.s('author_name') ?? (ai ? 'AI run' : 'Unknown author')} · ${ago(v.n('created'))} · ${size < 1024 ? '${n(size)} B' : '${(size / 1024).toStringAsFixed(1)} KB'}',
+            '${ai ? (v.s('author_name') == null ? 'Claude (AI)' : '${v.s('author_name')} with Claude (AI)') : v.s('author_name') ?? 'Unknown author'} · ${ago(v.n('created'))} · ${size < 1024 ? '${n(size)} B' : '${(size / 1024).toStringAsFixed(1)} KB'}',
           ),
           if (reviewed)
             Padding(

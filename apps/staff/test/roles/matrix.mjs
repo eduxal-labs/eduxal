@@ -218,6 +218,8 @@ for (const [name, make] of Object.entries(personas)) {
       const t = await textOf(p);
       grab(name, path.replace(/[0-9a-f]{24}/g, '<id>'), t);
       if (allowed) {
+        const filesOk = api < 5 && (await call('GET', `/system/${kinds[api - 1]}/${ids2[api - 1]}/files`, { token: tok.access })).status === 200;
+        if (api < 5) check(/button "Files/.test(t) === filesOk, name, `Files tab ${filesOk ? 'missing' : 'shown without access'} on ${path}`);
         check(!/You do not have access to this|Could not load this/.test(t), name, `error state on ${path}`);
         check(bad.filter((b) => !b.startsWith('403 GET /system/' + kinds[api - 2])).length === 0, name, `API refused on ${path}`, [...new Set(bad)]);
       } else {
