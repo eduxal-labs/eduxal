@@ -240,7 +240,6 @@ class ATable extends StatelessWidget {
                   children: [
                     Expanded(child: line(r.cells)),
                     if (r.trailing != null) ...[const SizedBox(width: 10), r.trailing!],
-                    if (r.onTap != null && r.trailing == null) const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
                   ],
                 ),
               ),

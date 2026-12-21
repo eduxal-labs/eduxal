@@ -83,7 +83,7 @@ class Item extends StatelessWidget {
   /// A destructive row (delete, leave): the title is red too.
   final bool danger;
 
-  /// Shows the chevron even with right text.
+  /// Shows a chevron (only on settings-style rows such as the profile page; lists have none).
   final bool chevron;
 
   @override
@@ -160,7 +160,7 @@ class Item extends StatelessWidget {
                 if (rightText != null) ...[const SizedBox(width: 10), rightText],
                 if (button != null) ...[const SizedBox(width: 10), button],
                 if (trailing != null) ...[const SizedBox(width: 4), trailing!],
-                if (button == null && trailing == null && (rightText == null || chevron) && onTap != null && !danger) ...[const SizedBox(width: 6), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
+                if (chevron && button == null && trailing == null && onTap != null && !danger) ...[const SizedBox(width: 6), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
               ],
             ),
           );
@@ -680,18 +680,21 @@ class ValueRow extends StatelessWidget {
 
 /// The back button of full pages: a white rounded square, as in the reference.
 class BackSquare extends StatelessWidget {
-  const BackSquare({super.key});
+  const BackSquare({super.key, this.onPressed, this.tooltip = 'Back', this.size = 46});
+  final VoidCallback? onPressed;
+  final String tooltip;
+  final double size;
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 46,
-    height: 46,
+    width: size,
+    height: size,
     child: Material(
       color: Ex.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kCardBorder)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(size * 0.3), side: const BorderSide(color: kCardBorder)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => Navigator.of(context).maybePop(),
-        child: Tooltip(message: 'Back', child: Icon(Icons.chevron_left, size: 24, color: Ex.ink)),
+        borderRadius: BorderRadius.circular(size * 0.3),
+        onTap: onPressed ?? () => Navigator.of(context).maybePop(),
+        child: Tooltip(message: tooltip, child: Icon(Icons.chevron_left, size: 24, color: Ex.ink)),
       ),
     ),
   );

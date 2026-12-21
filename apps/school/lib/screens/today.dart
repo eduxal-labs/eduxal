@@ -1,5 +1,4 @@
-// Today: what needs the user now, from all their roles. Never blank: with nothing to do it says
-// "You are all caught up". Phone: Now card, then stacked groups. Desktop: main list plus a right
+// Today: live numbers for the user's roles (glance.dart), then what needs them now. Phone: Now card, then stacked groups. Desktop: main list plus a right
 // rail (your day, notices). Single page (guardians, staff with no role): child chips on top, the
 // Needs you strip, then notices, with no bar.
 
@@ -14,6 +13,7 @@ import '../ui/scope.dart';
 import '../ui/shell.dart';
 import '../ui/today_items.dart';
 import 'children.dart' as children;
+import 'glance.dart';
 import 'routes.dart';
 import 'school_tab.dart' as school;
 
@@ -27,18 +27,18 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return Ticker(
-      builder: (context) => SchoolWatch<(TodayData, Lesson?, Lesson?, List<Lesson>)>(
-        tables: {...todayTables, 'slots', 'periods', 'timetables'},
+      builder: (context) => SchoolWatch<(TodayData, Lesson?, Lesson?, List<Lesson>, Glance?)>(
+        tables: {...todayTables, ...glanceTables, 'slots', 'periods', 'timetables'},
         query: (db, s) {
           final day = myDay(db, s.access.teaching.map((t) => t.allocation).toSet());
           final now = DateTime.now();
           final mins = now.hour * 60 + now.minute;
           final cur = day.where((l) => l.starts <= mins && mins < l.ends).firstOrNull;
           final next = day.where((l) => l.starts > mins).firstOrNull;
-          return (computeToday(db, s.access), cur, next, day);
+          return (computeToday(db, s.access), cur, next, day, single ? null : computeGlance(db, s, s.openSection));
         },
         builder: (context, v) {
-          final (data, cur, next, day) = v;
+          final (data, cur, next, day, glance) = v;
           final wide = isWide(context);
           final hello = _greeting(s);
           List<Widget> rows(List<TodayItem> items) => [
@@ -59,38 +59,22 @@ class TodayScreen extends StatelessWidget {
             Heading(single ? s.name : 'Today', subtitle: hello),
             if (single && s.access.hasChildren) ...[const SizedBox(height: 14), const children.ChildChips()],
             if (cur != null || next != null) ...[const SizedBox(height: 16), NowCard(current: cur, next: next)],
+            if (glance != null && !glance.isEmpty) ...[const SizedBox(height: 16), GlanceView(glance: glance)],
             Group(title: 'Not applied', children: rows(data.rejected)),
             Group(title: 'Needs you', children: rows(data.needs)),
             Group(title: 'Updates', children: rows(data.updates)),
-            if (data.empty) ...[
-              const SizedBox(height: 22),
-              CardList([
-                Padding(
-                  padding: const EdgeInsets.all(22),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(color: Tint.teal.bg, borderRadius: BorderRadius.circular(12)),
-                        child: Icon(Icons.check, color: Tint.teal.fg),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('You are all caught up', style: Ex.heading(size: 17)),
-                            const SizedBox(height: 2),
-                            Text('New things from your school show here.', style: Ex.text(size: 13.5, color: kMuted)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+            // nothing waiting and nothing to glance at: one quiet line, not a big card
+            if (data.empty && (glance == null || glance.isEmpty))
+              Padding(
+                padding: const EdgeInsets.only(top: 22),
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle_outline, size: 18, color: Tint.teal.fg),
+                    const SizedBox(width: 8),
+                    Text('Nothing needs you right now', style: Ex.text(size: 14, color: kMuted)),
+                  ],
                 ),
-              ]),
-            ],
+              ),
             if (single && s.access.hasChildren) const children.ChildSummary(),
           ];
           final rail = <Widget>[

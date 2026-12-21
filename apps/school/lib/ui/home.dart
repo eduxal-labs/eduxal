@@ -61,7 +61,6 @@ class _HomePageState extends State<HomePage> {
             if (mounted && !session.school(only['id'] as String).downloading) _open(only);
           });
         }
-        final wide = isWide(context);
         return Scaffold(
           appBar: AppBar(
             // logo at the left edge, the name centred in the whole bar (Geek)
@@ -96,7 +95,7 @@ class _HomePageState extends State<HomePage> {
               children: [
                 Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1100),
+                    constraints: const BoxConstraints(maxWidth: 640),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -109,25 +108,11 @@ class _HomePageState extends State<HomePage> {
                                 )
                               : const SizedBox.shrink(),
                         ),
-                        Text('Your schools', style: Ex.heading(size: 26, weight: FontWeight.w700)),
+                        Text('Your schools', style: Ex.heading(size: 22, weight: FontWeight.w600)),
                         const SizedBox(height: 14),
                         for (final i in invites) _Invite(row: i),
                         if (active.isEmpty && invites.isEmpty) const _NoSchools(),
-                        if (wide)
-                          Wrap(
-                            spacing: 14,
-                            runSpacing: 14,
-                            children: [for (final s in active) SizedBox(width: 340, child: _SchoolCard(row: s, onOpen: () => _open(s)))],
-                          )
-                        else if (active.isNotEmpty)
-                          CardList([for (final s in active) _SchoolRow(row: s, onOpen: () => _open(s))]),
-                        if (active.isNotEmpty) ...[
-                        const SizedBox(height: 22),
-                        Text(
-                          'Missing a school? Ask them to add ${session.account.str('phone').isEmpty ? 'your phone number' : session.account.str('phone')}. It shows here as an invitation.',
-                          style: Ex.text(size: 13.5, color: kMuted, height: 1.45),
-                        ),
-                        ],
+                        if (active.isNotEmpty) CardList([for (final s in active) _SchoolRow(row: s, onOpen: () => _open(s))]),
                       ],
                     ),
                   ),
@@ -306,86 +291,47 @@ class _SchoolRow extends StatelessWidget {
       builder: (context, sync, sum) => InkWell(
         onTap: sync.downloading ? null : onOpen,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
             children: [
-              SchoolLogo(name: name, id: row['id'] as String, size: 52),
-              const SizedBox(width: 14),
+              SchoolLogo(name: name, id: row['id'] as String, size: 40),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: Ex.text(size: 16.5, weight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text(sum.roles, style: Ex.text(size: 13.5, color: kMuted, height: 1.35)),
+                    Text(name, style: Ex.text(size: 15, weight: FontWeight.w500, height: 1.3), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 1),
+                    Text(
+                      sync.downloading
+                          ? 'Getting ready on this device…'
+                          : sum.waiting > 0
+                          ? '${sum.roles} · ${sum.waiting} waiting to sync'
+                          : sum.roles,
+                      style: Ex.text(size: 13, color: kMuted, height: 1.35),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     if (sync.downloading) ...[
-                      const SizedBox(height: 8),
-                      Text('Getting your school ready on this device…', style: Ex.text(size: 12.5, color: kMuted)),
                       const SizedBox(height: 6),
-                      ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(minHeight: 5)),
-                    ] else if (sum.waiting > 0 || sum.needs > 0) ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          if (sum.needs > 0) Pill('${sum.needs} need you', tint: Tint.red),
-                          if (sum.waiting > 0) Pill('${sum.waiting} waiting to sync', tint: Tint.amber),
-                        ],
-                      ),
+                      ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(minHeight: 3)),
                     ],
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: Ex.faint),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SchoolCard extends StatelessWidget {
-  const _SchoolCard({required this.row, required this.onOpen});
-  final Rec row;
-  final VoidCallback onOpen;
-  @override
-  Widget build(BuildContext context) {
-    final name = row['name'] as String;
-    return _Live(
-      id: row['id'] as String,
-      builder: (context, sync, sum) => Material(
-        color: Ex.white,
-        shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(16)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: sync.downloading ? null : onOpen,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    SchoolLogo(name: name, id: row['id'] as String, size: 56),
-                    const Spacer(),
-                    if (sum.needs > 0) Pill('${sum.needs} need you', tint: Tint.red),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(name, style: Ex.heading(size: 18)),
-                const SizedBox(height: 4),
-                Text(sum.roles, style: Ex.text(size: 13.5, color: kMuted, height: 1.4), maxLines: 2, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 12),
-                if (sync.downloading)
-                  ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(minHeight: 5))
-                else
-                  Text(
-                    sum.waiting > 0 ? '${sum.waiting} waiting to sync' : 'Up to date',
-                    style: Ex.text(size: 12.5, weight: FontWeight.w600, color: sum.waiting > 0 ? Tint.amber.fg : Tint.teal.fg),
+              if (sum.needs > 0 && !sync.downloading) ...[
+                const SizedBox(width: 10),
+                Tooltip(
+                  message: '${sum.needs} need you',
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 22),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(999)),
+                    child: Text('${sum.needs}', textAlign: TextAlign.center, style: Ex.text(size: 12, weight: FontWeight.w600, color: Colors.white)),
                   ),
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),

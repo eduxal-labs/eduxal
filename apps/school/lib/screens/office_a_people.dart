@@ -359,7 +359,6 @@ class _KindChoice extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: kMuted),
           ],
         ),
       ),

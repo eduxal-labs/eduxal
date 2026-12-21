@@ -97,15 +97,15 @@ class _AccountBodyState extends State<AccountBody> {
             Group(
               title: 'Preferences',
               children: [
-                Item(icon: LucideIcons.bell, title: 'Notifications', meta: 'Fees, attendance, results, notices and sick-bay visits', onTap: () => toast('Notification choices are set per kind on each device.')),
-                Item(icon: LucideIcons.languages, title: 'Language', right: 'English', onTap: () => toast('More languages are coming.')),
+                Item(icon: LucideIcons.bell, title: 'Notifications', meta: 'Fees, attendance, results, notices and sick-bay visits', chevron: true, onTap: () => toast('Notification choices are set per kind on each device.')),
+                Item(icon: LucideIcons.languages, title: 'Language', right: 'English', chevron: true, onTap: () => toast('More languages are coming.')),
               ],
             ),
             if (sch != null)
               Group(
                 title: sch.name,
                 children: [
-                  Item(icon: LucideIcons.shieldCheck, title: 'What you can do here', onTap: () => openSheet<void>(context, title: 'What you can do at ${sch.name}', builder: (_) => _CanDo(ctx: sch))),
+                  Item(icon: LucideIcons.shieldCheck, title: 'What you can do here', chevron: true, onTap: () => openSheet<void>(context, title: 'What you can do at ${sch.name}', builder: (_) => _CanDo(ctx: sch))),
                   Item(icon: LucideIcons.doorOpen, title: 'Leave ${sch.name}', tint: Tint.red, danger: true, onTap: () => _leave(sch)),
                 ],
               ),
@@ -113,7 +113,7 @@ class _AccountBodyState extends State<AccountBody> {
               title: '',
               children: [
                 Item(icon: LucideIcons.laptop, title: 'Sessions', right: _sessions == null ? null : '${_sessions!.length}', chevron: true, onTap: _openSessions),
-                Item(icon: LucideIcons.fileText, title: 'Terms and privacy', meta: a['terms'] == null ? null : 'Accepted ${date(a['terms'] as int?)}', onTap: () => launchUrl(Uri.parse('https://eduxal.com/terms'))),
+                Item(icon: LucideIcons.fileText, title: 'Terms and privacy', meta: a['terms'] == null ? null : 'Accepted ${date(a['terms'] as int?)}', chevron: true, onTap: () => launchUrl(Uri.parse('https://eduxal.com/terms'))),
                 Item(icon: LucideIcons.download, title: 'Get a copy of your data', onTap: _export),
                 Item(icon: LucideIcons.logOut, title: 'Sign out', onTap: _signOut),
                 Item(icon: LucideIcons.trash2, title: 'Delete account', tint: Tint.red, danger: true, onTap: _delete),

@@ -1,9 +1,10 @@
 // Inside a school: one merged home built from what the user can do (not a role switcher).
-// Sections in a fixed order: Today, Children, Classes, Office, School (at most 5, so the phone
-// bar never needs More). A user holding exactly one Office area gets that area's name as the tab
-// (Fees, Health, Discipline). Guardians and staff with no role get a single page with no bar.
-// Phone: bottom bar, school name in the header goes back to all schools.
-// Desktop: sidebar with the school switcher on top and the account at the bottom, search on top.
+// Every place the user may open is a destination (Home, Children, Classes, each Office area,
+// School). Phone: Home plus the three most relevant for their roles in the bottom bar, and More
+// for the rest, grouped like the Console's More page; a destination opened from More (or a link)
+// is a full page with a back button and no bar. Guardians and staff with no role get a single page.
+// Desktop: sidebar with every destination in its group, the school switcher on top and the account
+// at the bottom, search on top.
 
 import 'dart:async';
 
@@ -56,19 +57,76 @@ const _areaIcons = {
 };
 IconData areaIcon(String key) => _areaIcons[key] ?? Icons.grid_view_outlined;
 
-List<Section> sectionsFor(Access a) {
-  final areas = a.officeAreas;
+/// A place inside a school: its key, short label (bar and More), icon and More group.
+class Dest {
+  const Dest(this.key, this.label, this.icon, this.group);
+  final String key;
+  final String label;
+  final IconData icon;
+  final String group;
+}
+
+const _destInfo = {
+  'children': Dest('children', 'Children', Icons.family_restroom_outlined, 'Family'),
+  'classes': Dest('classes', 'Classes', Icons.menu_book_outlined, 'Teaching'),
+  'students': Dest('students', 'Students', Icons.groups_outlined, 'People'),
+  'people': Dest('people', 'Staff', Icons.badge_outlined, 'People'),
+  'roles': Dest('roles', 'Roles and access', Icons.key_outlined, 'People'),
+  'terms': Dest('terms', 'Terms and timetable', Icons.event_outlined, 'Learning'),
+  'exams': Dest('exams', 'Exams and reports', Icons.description_outlined, 'Learning'),
+  'fees': Dest('fees', 'Fees', Icons.account_balance_wallet_outlined, 'Money'),
+  'health': Dest('health', 'Health', Icons.medical_services_outlined, 'Care'),
+  'discipline': Dest('discipline', 'Discipline', Icons.flag_outlined, 'Care'),
+  'notices': Dest('notices', 'Write notices', Icons.campaign_outlined, 'School'),
+  'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
+};
+
+/// Short bar labels where the full name is long.
+const _barLabel = {'terms': 'Timetable', 'exams': 'Exams', 'roles': 'Roles', 'notices': 'Notices'};
+
+/// Which destinations earn a bar slot first: the most personal, then the most used office work.
+const _priority = ['children', 'classes', 'students', 'fees', 'exams', 'people', 'terms', 'health', 'discipline', 'notices', 'roles', 'school'];
+
+const moreGroups = ['Family', 'Teaching', 'People', 'Learning', 'Money', 'Care', 'School'];
+
+/// Every destination this person may open, in priority order (Home not included).
+List<Dest> destsFor(Access a) {
+  final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
-    const Section('today', 'Today', Icons.home_outlined, Icons.home),
-    if (a.hasChildren) const Section('children', 'Children', Icons.family_restroom_outlined, Icons.family_restroom),
-    if (a.hasClasses) const Section('classes', 'Classes', Icons.menu_book_outlined, Icons.menu_book),
-    if (areas.length == 1)
-      Section('office', areas.first.title == 'Terms and timetable' ? 'Terms' : areas.first.title.split(' ').first, areaIcon(areas.first.key), areaIcon(areas.first.key))
-    else if (areas.isNotEmpty)
-      const Section('office', 'Office', Icons.grid_view_outlined, Icons.grid_view),
-    const Section('school', 'School', Icons.account_balance_outlined, Icons.account_balance),
+    for (final k in _priority)
+      if ((k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || k == 'school') _destInfo[k]!,
   ];
 }
+
+/// The phone bar: Home, up to three destinations, and More when anything is left over.
+List<Section> sectionsFor(Access a) {
+  final all = destsFor(a);
+  final bar = all.length <= 4 ? all : all.take(3).toList();
+  Section sec(Dest d) => Section(d.key, _barLabel[d.key] ?? d.label, d.icon, d.icon);
+  return [
+    const Section('today', 'Home', Icons.home_outlined, Icons.home),
+    for (final d in bar) sec(d),
+    if (all.length > bar.length) const Section('more', 'More', Icons.grid_view_outlined, Icons.grid_view),
+  ];
+}
+
+/// Destinations reached through More on phones.
+List<Dest> moreDestsFor(Access a) {
+  final bar = {for (final s in sectionsFor(a)) s.key};
+  return [for (final d in destsFor(a)) if (!bar.contains(d.key)) d];
+}
+
+String destLabel(String key) => key == 'today' ? 'Home' : key == 'more' ? 'More' : (_destInfo[key]?.label ?? key);
+
+/// The page for a destination (also used for full pages opened from More).
+Widget destPage(String key) => switch (key) {
+  'children' => const ChildrenScreen(),
+  'classes' => const ClassesScreen(),
+  'school' => const SchoolTab(),
+  'more' => const MorePage(),
+  'today' => const TodayScreen(),
+  _ => areaPage(key),
+};
 
 class SchoolShell extends StatefulWidget {
   const SchoolShell({super.key, required this.schoolId, this.initialSection, this.initialScreen});
@@ -83,7 +141,6 @@ class SchoolShell extends StatefulWidget {
 
 class _SchoolShellState extends State<SchoolShell> {
   String _section = 'today';
-  String? _openArea;
   final _history = SectionHistory();
   var _content = GlobalKey<NavigatorState>();
   final _pageKey = GlobalKey();
@@ -91,20 +148,17 @@ class _SchoolShellState extends State<SchoolShell> {
   late SchoolSync _sync = session.school(widget.schoolId);
   bool _started = false;
 
+  /// Set each build: the bar's destinations (phone), and this school's context for pushed pages.
+  Set<String> _barKeys = const {};
+  SchoolCtx? _ctx;
+
   @override
   void initState() {
     super.initState();
     // scanned sheets kept on this device upload whenever this school is online
     ScanUploads.watch(_sync);
     final s = widget.initialSection;
-    if (s != null) {
-      if (_areaKeys.contains(s)) {
-        _section = 'office';
-        _openArea = s;
-      } else {
-        _section = s;
-      }
-    }
+    if (s != null) _section = s == 'office' ? 'more' : s;
   }
 
   @override
@@ -117,46 +171,54 @@ class _SchoolShellState extends State<SchoolShell> {
     }
   }
 
-  Spot get _here => (section: _section, area: _openArea);
+  Spot get _here => (section: _section, area: null);
 
-  Spot _placeOf(String key) => _areaKeys.contains(key) ? (section: 'office', area: key) : (section: key, area: null);
-
-  void _go(Spot p) => setState(() {
-    _section = p.section;
-    _openArea = p.area;
+  void _go(String key) => setState(() {
+    _section = key;
     _content = GlobalKey<NavigatorState>();
   });
 
   /// A tab in the bottom bar or sidebar: starts fresh; tapping the open tab goes to its top.
   void _tab(String key) {
     _history.tab();
-    if (key == _section && _openArea == null) {
+    if (key == _section) {
       _content.currentState?.popUntil((r) => r.isFirst);
       return;
     }
-    _go(_placeOf(key));
+    _go(key);
   }
 
-  /// A jump from inside a page: Back returns to where it came from.
+  /// A jump from inside a page (a Home item, a More row, a link). Phone: a bar destination
+  /// switches tab (Back returns), anything else opens as a full page with a back button.
+  /// Desktop: switches the content (Back returns).
   void _select(String key) {
-    final to = _placeOf(key);
-    if (to == _here) {
+    final wide = isWide(context);
+    final onTop = ModalRoute.of(context)?.isCurrent ?? true;
+    if (!wide && (!_barKeys.contains(key) || !onTop)) {
+      _push(key);
+      return;
+    }
+    if (key == _section) {
       _content.currentState?.popUntil((r) => r.isFirst);
       return;
     }
-    _history.jump(_here, to);
-    _go(to);
+    _history.jump(_here, (section: key, area: null));
+    _go(key);
+  }
+
+  void _push(String key) {
+    final ctx = _ctx;
+    if (ctx == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => School(ctx: ctx, child: DestPage(dest: key))));
   }
 
   /// Back inside the school: true when it went to an earlier screen.
   bool _back() {
     final p = _history.back();
     if (p == null) return false;
-    _go(p);
+    _go(p.section);
     return true;
   }
-
-  Set<String> get _areaKeys => {for (final a in areas) a.key};
 
   @override
   Widget build(BuildContext context) {
@@ -169,13 +231,19 @@ class _SchoolShellState extends State<SchoolShell> {
       builder: (context, access) {
         final sections = sectionsFor(access);
         final single = !access.hasClasses && !access.hasOffice;
-        if (!sections.any((s) => s.key == _section)) {
+        final valid = {'today', 'more', for (final d in destsFor(access)) d.key};
+        _barKeys = {for (final x in sections) x.key};
+        if (!valid.contains(_section) || (!isWide(context) && !_barKeys.contains(_section))) {
           final was = _section;
           _section = 'today';
-          _openArea = null;
           _history.tab();
-          if (was != 'today') {
+          if (!valid.contains(was)) {
             WidgetsBinding.instance.addPostFrameCallback((_) => toast('Your access changed, so that section is no longer here. Work you did before is still sent.'));
+          } else if (!_started) {
+            // START into a destination that lives under More: open it as its own page
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _push(was);
+            });
           }
         }
         final ctx = SchoolCtx(
@@ -186,6 +254,7 @@ class _SchoolShellState extends State<SchoolShell> {
           currency: _currency(school?['country'] as String?),
           openSection: _select,
         );
+        _ctx = ctx;
         final page = _page(single, access);
         if (!_started && widget.initialScreen != null) {
           _started = true;
@@ -213,13 +282,7 @@ class _SchoolShellState extends State<SchoolShell> {
 
   Widget _page(bool single, Access access) {
     if (single) return const TodayScreen(single: true);
-    return switch (_section) {
-      'children' => const ChildrenScreen(),
-      'classes' => const ClassesScreen(),
-      'office' => OfficeScreen(openArea: _openArea),
-      'school' => const SchoolTab(),
-      _ => const TodayScreen(),
-    };
+    return destPage(_section);
   }
 
   /// Desktop drill-downs stack inside the content area; switching section starts fresh.
@@ -238,26 +301,21 @@ class _SchoolShellState extends State<SchoolShell> {
       },
       child: Scaffold(
       appBar: AppBar(
-        titleSpacing: 0,
-        leading: _history.canGoBack
-            ? IconButton(tooltip: 'Back', onPressed: _back, icon: const Icon(Icons.arrow_back))
-            : IconButton(tooltip: 'All your schools', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back)),
-        title: InkWell(
-          onTap: () => Navigator.of(context).maybePop(),
-          child: Row(
-            children: [
-              SchoolLogo(name: ctx.name, id: ctx.id, size: 30),
-              const SizedBox(width: 10),
-              // inside an Office area the bar names the area (the page itself has no second title)
-              Expanded(
-                child: Text(
-                  _openArea == null ? ctx.name : (areas.where((a) => a.key == _openArea).map((a) => a.title).firstOrNull ?? ctx.name),
-                  style: Ex.heading(size: 16.5),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+        titleSpacing: 4,
+        leadingWidth: 62,
+        leading: Center(
+          child: BackSquare(
+            size: 40,
+            tooltip: _history.canGoBack ? 'Back' : 'All your schools',
+            onPressed: _history.canGoBack ? _back : () => Navigator.of(context).maybePop(),
           ),
+        ),
+        title: Row(
+          children: [
+            SchoolLogo(name: ctx.name, id: ctx.id, size: 28),
+            const SizedBox(width: 10),
+            Expanded(child: Text(ctx.name, style: Ex.heading(size: 16.5), overflow: TextOverflow.ellipsis)),
+          ],
         ),
         actions: [
           IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),
@@ -297,12 +355,22 @@ class _SchoolShellState extends State<SchoolShell> {
                   _SchoolSwitcher(current: ctx),
                   const SizedBox(height: 8),
                   if (!single)
-                    for (final s in sections) ...[
-                      _NavItem(icon: s.key == _section ? s.selectedIcon : s.icon, label: s.label, selected: s.key == _section && _openArea == null || s.key == 'office' && _section == 'office', onTap: () => _tab(s.key)),
-                      if (s.key == 'office' && _section == 'office' && ctx.access.officeAreas.length > 1)
-                        for (final a in ctx.access.officeAreas) _NavItem(icon: areaIcon(a.key), label: a.title, selected: _openArea == a.key, onTap: () => _tab(a.key), indent: true),
-                    ],
-                  const Spacer(),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        children: [
+                          _NavItem(icon: _section == 'today' ? Icons.home : Icons.home_outlined, label: 'Home', selected: _section == 'today', onTap: () => _tab('today')),
+                          for (final g in moreGroups)
+                            if (destsFor(ctx.access).any((d) => d.group == g)) ...[
+                              Padding(padding: const EdgeInsets.fromLTRB(22, 16, 16, 6), child: GroupTitle(g)),
+                              for (final d in destsFor(ctx.access).where((d) => d.group == g))
+                                _NavItem(icon: d.icon, label: d.label, selected: _section == d.key, onTap: () => _tab(d.key)),
+                            ],
+                        ],
+                      ),
+                    )
+                  else
+                    const Spacer(),
                   const Divider(height: 1, color: kLine),
                   _AccountTile(sync: _sync),
                 ],
@@ -319,8 +387,8 @@ class _SchoolShellState extends State<SchoolShell> {
                   child: Row(
                     children: [
                       if (_history.canGoBack) ...[
-                        IconButton(tooltip: 'Back', onPressed: _back, icon: const Icon(Icons.arrow_back)),
-                        const SizedBox(width: 8),
+                        BackSquare(size: 38, onPressed: _back),
+                        const SizedBox(width: 12),
                       ],
                       Expanded(
                         child: Align(
@@ -378,15 +446,14 @@ String _currency(String? country) => switch (country) {
 };
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap, this.indent = false});
+  const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap});
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final bool indent;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(indent ? 26 : 10, 1, 10, 1),
+    padding: const EdgeInsets.fromLTRB(10, 1, 10, 1),
     child: Material(
       color: selected ? const Color(0xFFEEF0F6) : Colors.transparent,
       borderRadius: BorderRadius.circular(10),
@@ -394,13 +461,13 @@ class _NavItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: indent ? 8 : 11),
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             children: [
-              Icon(icon, size: indent ? 18 : 21, color: selected ? Ex.ink : kMuted),
+              Icon(icon, size: 20, color: selected ? Ex.ink : kMuted),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(label, style: Ex.text(size: indent ? 13.5 : 14.5, weight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? Ex.ink : kBody)),
+                child: Text(label, style: Ex.text(size: 14.5, weight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? Ex.ink : kBody)),
               ),
             ],
           ),
@@ -571,3 +638,61 @@ class _TickerState extends State<Ticker> {
   Widget build(BuildContext context) => widget.builder(context);
 }
 
+
+
+/// A destination opened on its own (from More or a link on a phone): back button, its name, no bar.
+class DestPage extends StatelessWidget {
+  const DestPage({super.key, required this.dest});
+  final String dest;
+  @override
+  Widget build(BuildContext context) {
+    final ctx = School.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 4,
+        leadingWidth: 62,
+        leading: const Center(child: BackSquare(size: 40)),
+        title: Text(destLabel(dest), style: Ex.heading(size: 17)),
+        actions: [
+          IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: destPage(dest),
+    );
+  }
+}
+
+/// Phone More: every destination not in the bar, grouped and sectioned like the Console's More.
+class MorePage extends StatelessWidget {
+  const MorePage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final dests = moreDestsFor(s.access);
+    return SchoolWatch<Map<String, AreaSummary>>(
+      tables: const {'students', 'invoices', 'payments', 'visits', 'incidents', 'notices', 'memberships', 'roles', 'terms', 'exams'},
+      query: (db, s) => {for (final d in dests) d.key: areaSummary(s, d.key)},
+      builder: (context, sums) => SectionPage(
+        children: [
+          for (final g in moreGroups)
+            Group(
+              title: g,
+              top: g == moreGroups.firstWhere((x) => dests.any((d) => d.group == x), orElse: () => g) ? 6 : 22,
+              children: [
+                for (final d in dests.where((d) => d.group == g))
+                  Item(
+                    icon: d.icon,
+                    title: d.label,
+                    meta: (sums[d.key]?.meta.isEmpty ?? true) ? null : sums[d.key]!.meta,
+                    tag: (sums[d.key]?.count ?? 0) > 0 ? '${sums[d.key]!.count}' : null,
+                    tagTint: Tint.red,
+                    onTap: () => s.openSection(d.key),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
