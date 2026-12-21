@@ -14,6 +14,7 @@ import '../ui/shell.dart';
 import '../ui/today_items.dart';
 import 'children.dart' as children;
 import 'glance.dart';
+import 'home_board.dart';
 import '../env.dart';
 import '../session.dart';
 import 'routes.dart';
@@ -29,18 +30,19 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return Ticker(
-      builder: (context) => SchoolWatch<(TodayData, Lesson?, Lesson?, List<Lesson>, Glance?)>(
-        tables: {...todayTables, ...glanceTables, 'slots', 'periods', 'timetables'},
+      builder: (context) => SchoolWatch<(TodayData, Lesson?, Lesson?, List<Lesson>, Glance?, Board?)>(
+        tables: {...todayTables, ...glanceTables, if (!single) ...boardTables, 'slots', 'periods', 'timetables'},
         query: (db, s) {
           final day = myDay(db, s.access.teaching.map((t) => t.allocation).toSet());
           final now = DateTime.now();
           final mins = now.hour * 60 + now.minute;
           final cur = day.where((l) => l.starts <= mins && mins < l.ends).firstOrNull;
           final next = day.where((l) => l.starts > mins).firstOrNull;
-          return (computeToday(db, s.access, cash: s.cash, invites: pendingInvites()), cur, next, day, single ? null : computeGlance(db, s, s.openSection));
+          final glance = single ? null : computeGlance(db, s, s.openSection);
+          return (computeToday(db, s.access, cash: s.cash, invites: pendingInvites()), cur, next, day, glance, glance == null ? null : computeBoard(db, s, glance, s.openSection));
         },
         builder: (context, v) {
-          final (data, cur, next, day, glance) = v;
+          final (data, cur, next, day, glance, board) = v;
           final wide = isWide(context);
           final hello = _greeting(s);
           List<Widget> rows(List<TodayItem> items) => [
@@ -57,30 +59,32 @@ class TodayScreen extends StatelessWidget {
                 onTap: () => openItem(context, it),
               ),
           ];
-          final main = <Widget>[
-            Heading(single ? s.name : 'Today', subtitle: hello),
-            if (single && s.access.hasChildren) ...[const SizedBox(height: 14), const children.ChildChips()],
-            const FirstRunTips(),
-            if (cur != null || next != null) ...[const SizedBox(height: 16), NowCard(current: cur, next: next)],
-            if (glance != null && !glance.isEmpty) ...[const SizedBox(height: 16), GlanceView(glance: glance)],
-            Group(title: 'Not applied', children: rows(data.rejected)),
-            Group(title: 'Needs you', children: rows(data.needs)),
-            // a parent's page: the chosen child's numbers come before the stream of updates
-            if (single && s.access.hasChildren) const children.ChildSummary(),
-            Group(title: 'Updates', children: rows(data.updates)),
-            // nothing waiting and nothing to glance at: one quiet line, not a big card
-            if (data.empty && (glance == null || glance.isEmpty))
-              Padding(
-                padding: const EdgeInsets.only(top: 22),
-                child: Row(
-                  children: [
-                    Icon(Icons.check_circle_outline, size: 18, color: Tint.teal.fg),
-                    const SizedBox(width: 8),
-                    Text('Nothing needs you right now', style: Ex.text(size: 14, color: kMuted)),
-                  ],
-                ),
-              ),
-          ];
+          final main = board != null
+              ? _board(context, s, data, cur, next, glance!, board, rows)
+              : <Widget>[
+                  Heading(single ? s.name : 'Today', subtitle: hello),
+                  if (single && s.access.hasChildren) ...[const SizedBox(height: 14), const children.ChildChips()],
+                  const FirstRunTips(),
+                  if (cur != null || next != null) ...[const SizedBox(height: 16), NowCard(current: cur, next: next)],
+                  if (glance != null && !glance.isEmpty) ...[const SizedBox(height: 16), GlanceView(glance: glance)],
+                  Group(title: 'Not applied', children: rows(data.rejected)),
+                  Group(title: 'Needs you', children: rows(data.needs)),
+                  // a parent's page: the chosen child's numbers come before the stream of updates
+                  if (single && s.access.hasChildren) const children.ChildSummary(),
+                  Group(title: 'Updates', children: rows(data.updates)),
+                  // nothing waiting and nothing to glance at: one quiet line, not a big card
+                  if (data.empty && (glance == null || glance.isEmpty))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 22),
+                      child: Row(
+                        children: [
+                          Icon(Icons.check_circle_outline, size: 18, color: Tint.teal.fg),
+                          const SizedBox(width: 8),
+                          Text('Nothing needs you right now', style: Ex.text(size: 14, color: kMuted)),
+                        ],
+                      ),
+                    ),
+                ];
           final rail = <Widget>[
             if (day.isNotEmpty)
               Group(
@@ -93,7 +97,11 @@ class TodayScreen extends StatelessWidget {
                       tint: identical(l, cur) ? Tint.teal : Tint.muted,
                       title: l.title,
                       meta: '${hm(l.starts)} to ${hm(l.ends)}${l.room == null ? '' : ' · ${l.room}'}',
-                      right: identical(l, cur) ? 'Now' : identical(l, next) ? 'Next' : null,
+                      right: identical(l, cur)
+                          ? 'Now'
+                          : identical(l, next)
+                          ? 'Next'
+                          : null,
                       rightTint: identical(l, cur) ? Tint.teal : Tint.ink,
                       onTap: () => _openStream(context, l),
                     ),
@@ -105,6 +113,32 @@ class TodayScreen extends StatelessWidget {
         },
       ),
     );
+  }
+
+  /// Home for anyone with sections: what needs them, a deck of live numbers, small numbers,
+  /// set-up steps for a new school, the needs as cards, updates, then what happened lately.
+  List<Widget> _board(BuildContext context, SchoolCtx s, TodayData data, Lesson? cur, Lesson? next, Glance glance, Board board, List<Widget> Function(List<TodayItem>) rows) {
+    final needs = [...data.rejected, ...data.needs];
+    final urgent = needs.where((n) => n.tint == Tint.red).length;
+    final kids = Glance(kids: glance.kids, tiles: const []);
+    return [
+      Heading('Today', subtitle: _greeting(s)),
+      const SizedBox(height: 6),
+      NeedsPill(count: needs.length, urgent: urgent),
+      const FirstRunTips(),
+      if (cur != null || next != null) ...[const SizedBox(height: 16), NowCard(current: cur, next: next)],
+      if (!kids.isEmpty) ...[const SizedBox(height: 16), GlanceView(glance: kids)],
+      if (board.tiles.isNotEmpty) ...[const SizedBox(height: 16), TileDeck(tiles: board.tiles)],
+      if (board.minis.isNotEmpty) ...[const SizedBox(height: 12), MiniRow(minis: board.minis)],
+      if (board.steps.isNotEmpty) ...[const SizedBox(height: 16), SetupCard(steps: board.steps, school: s.name)],
+      BoardTitle('Needs you', count: needs.length),
+      NeedCards(items: needs),
+      Group(title: 'Updates', children: rows(data.updates)),
+      if (board.events.isNotEmpty || board.tiles.isNotEmpty) ...[
+        const BoardTitle('Lately'),
+        Lately(events: board.events, empty: 'Admissions, payments, new people and notices from the last 30 days show here.'),
+      ],
+    ];
   }
 
   void _openStream(BuildContext context, Lesson l) {
@@ -138,7 +172,8 @@ List<Lesson> myDay(Db db, Set<String> allocations) {
   if (allocations.isEmpty) return const [];
   final wd = DateTime.now().weekday;
   final out = <Lesson>[];
-  final rows = db.select('''
+  final rows = db.select(
+    '''
     SELECT sl.allocation, sl.span, sl.room, p.starts, p.ends, p.position, p.schedule, sub.name AS subject, st.id AS stream, st.name AS sname, g.name AS grade
     FROM slots sl
     JOIN timetables t ON t.id = sl.timetable AND t.status = 1
@@ -148,13 +183,19 @@ List<Lesson> myDay(Db db, Set<String> allocations) {
     LEFT JOIN streams st ON st.id = a.stream
     LEFT JOIN grades g ON g.id = st.grade
     WHERE sl.day = ?
-    ORDER BY p.starts''', [wd]);
+    ORDER BY p.starts''',
+    [wd],
+  );
   for (final r in rows) {
     if (!allocations.contains(hexOf(r['allocation']))) continue;
     var ends = (r['ends'] as int?) ?? 0;
     final span = (r['span'] as int?) ?? 1;
     if (span > 1) {
-      final last = db.first('SELECT ends FROM periods WHERE schedule = ? AND kind = 0 AND position >= ? ORDER BY position LIMIT 1 OFFSET ?', [r['schedule'], r['position'], span - 1]);
+      final last = db.first('SELECT ends FROM periods WHERE schedule = ? AND kind = 0 AND position >= ? ORDER BY position LIMIT 1 OFFSET ?', [
+        r['schedule'],
+        r['position'],
+        span - 1,
+      ]);
       if (last != null) ends = last['ends'] as int;
     }
     final g = (r['grade'] as String?) ?? '';
@@ -174,7 +215,11 @@ class NowCard extends StatelessWidget {
     final mins = now.hour * 60 + now.minute;
     final c = current;
     final pct = c == null ? 0.0 : ((mins - c.starts) / (c.ends - c.starts)).clamp(0.0, 1.0);
-    final left = c != null ? '${c.ends - mins} min left' : next != null ? 'Starts in ${_dur(next!.starts - mins)}' : '';
+    final left = c != null
+        ? '${c.ends - mins} min left'
+        : next != null
+        ? 'Starts in ${_dur(next!.starts - mins)}'
+        : '';
     final title = c?.title ?? next!.title;
     final meta = c != null
         ? '${c.room ?? ''}${c.room == null ? '' : ' · '}until ${hm(c.ends)}'
@@ -190,14 +235,23 @@ class NowCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(color: Ex.teal, borderRadius: BorderRadius.circular(999)),
-                child: Text(c != null ? 'NOW' : 'NEXT', style: Ex.text(size: 11.5, weight: FontWeight.w800, color: Ex.ink)),
+                child: Text(
+                  c != null ? 'NOW' : 'NEXT',
+                  style: Ex.text(size: 11.5, weight: FontWeight.w800, color: Ex.ink),
+                ),
               ),
               const Spacer(),
-              Text(left, style: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white70)),
+              Text(
+                left,
+                style: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white70),
+              ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(title, style: Ex.heading(size: 22, weight: FontWeight.w800, color: Colors.white)),
+          Text(
+            title,
+            style: Ex.heading(size: 22, weight: FontWeight.w800, color: Colors.white),
+          ),
           const SizedBox(height: 2),
           Text(meta, style: Ex.text(size: 13.5, color: Colors.white70)),
           if (c != null) ...[
@@ -219,7 +273,6 @@ class NowCard extends StatelessWidget {
 
 String _dur(int m) => m >= 60 ? '${m ~/ 60} h ${m % 60} min' : '$m min';
 
-
 /// Three short tips the first time someone opens a school; gone for good once dismissed.
 class FirstRunTips extends StatefulWidget {
   const FirstRunTips({super.key});
@@ -239,20 +292,28 @@ class _FirstRunTipsState extends State<FirstRunTips> {
         children: [
           Icon(i, size: 18, color: Tint.teal.fg),
           const SizedBox(width: 10),
-          Expanded(child: Text(t, style: Ex.text(size: 13.5, color: kBody, height: 1.4))),
+          Expanded(
+            child: Text(t, style: Ex.text(size: 13.5, color: kBody, height: 1.4)),
+          ),
         ],
       ),
     );
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 14),
-      decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kCardBorder)),
+      decoration: BoxDecoration(
+        color: Ex.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kCardBorder),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(child: Text('Getting started', style: Ex.text(size: 15, weight: FontWeight.w600))),
+              Expanded(
+                child: Text('Getting started', style: Ex.text(size: 15, weight: FontWeight.w600)),
+              ),
               IconButton(
                 tooltip: 'Got it',
                 visualDensity: VisualDensity.compact,
