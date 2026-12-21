@@ -15,6 +15,7 @@ import '../ui/photo.dart' show ScanView;
 import '../ui/scope.dart';
 import 'children.dart' show openPay, teacherRow;
 import 'children_data.dart';
+import 'report_pdf.dart';
 import 'children_kit.dart';
 
 void openAttendance(BuildContext c, String kid, {bool explain = false}) => go(c, AttendancePage(kid: kid, explain: explain));
@@ -217,6 +218,14 @@ class ReportPage extends StatelessWidget {
       return DrillPage(
         title: r.title,
         subtitle: [k.name, k.cls, if (r.term.isNotEmpty) r.term].join(' · '),
+        actions: [
+          IconButton(
+            tooltip: 'Save as PDF',
+            icon: const Icon(Icons.download_outlined),
+            onPressed: () => saveReportPdf(school: School.of(context).name, kid: k, r: r, lines: lines, att: att, classTeacher: classTeacher?.name),
+          ),
+          const SizedBox(width: 8),
+        ],
         rail: railOf(context, [
           Group(
             title: 'Comments',
