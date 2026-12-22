@@ -1,0 +1,707 @@
+// Assessment and homework papers, built by the app (not the backend), one personal paper per
+// student in a single PDF. A4, 15 mm margins. Answer spaces print at their exact sizes from
+// space_geom.dart (lines 8 mm apart, grid squares 5 mm, graphs in cm). QR codes (layout agreed with
+// the school engine, school/docs/protocol.md "Lessons, questions and papers"; binary, level M):
+//   page:     1 (layout) · student (12) · assessment or homework id (12) · page number (1) = 26 bytes
+//   question: 1 (layout) · question id (12) · version id (12)                              = 25 bytes
+// The first page names the student and their admission number.
+
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:barcode/barcode.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../data/ids.dart';
+import 'package:eduxal_core/content.dart';
+import 'store.dart';
+
+const qrLayout = 1;
+
+Uint8List pageCode(String student, String item, int page) => Uint8List.fromList([qrLayout, ...bytesOf(student), ...bytesOf(item), page.clamp(1, 255)]);
+
+Uint8List questionCode(String question, String version) => Uint8List.fromList([qrLayout, ...bytesOf(question), ...bytesOf(version)]);
+
+/// One question on a paper: the published version pinned for marking.
+class PaperQuestion {
+  PaperQuestion(this.id, this.version, this.lesson, this.q);
+  final String id;
+  final String version;
+  final String? lesson;
+  final Question q;
+}
+
+class StudentPaper {
+  StudentPaper({required this.student, required this.name, required this.number, required this.klass, required this.questions});
+  final String student;
+  final String name;
+  final String number; // admission number
+  final String klass;
+  final List<PaperQuestion> questions;
+  int get marks => questions.fold(0, (a, q) => a + q.q.marks);
+}
+
+class PaperInfo {
+  PaperInfo({required this.school, required this.title, required this.subject, required this.item, this.due, this.minutes});
+  final String school;
+  final String title;
+  final String subject;
+  final String item; // assessment or homework id
+  final String? due;
+  final int? minutes;
+}
+
+const _mm = PdfPageFormat.mm;
+const _ink = PdfColor.fromInt(0xFF141A4A);
+const _muted = PdfColor.fromInt(0xFF5B6272);
+const _fs = 11.0; // body size, pt
+
+PdfColor _tone(double t) => PdfColor(0.08 + 0.92 * t, 0.10 + 0.90 * t, 0.29 + 0.71 * t);
+
+/// Builds every student's paper into one PDF.
+Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store) async {
+  final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
+  final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
+  final doc = pw.Document(
+    theme: pw.ThemeData.withFont(base: base, bold: bold, italic: base, boldItalic: bold),
+    title: info.title,
+    author: info.school,
+  );
+  final r = _Renderer(store);
+  await r.prepare(papers);
+  for (final p in papers) {
+    int? first;
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 15 * _mm, marginRight: 15 * _mm, marginTop: 14 * _mm, marginBottom: 12 * _mm),
+        header: (c) {
+          first ??= c.pageNumber;
+          final page = c.pageNumber - first! + 1;
+          return page == 1 ? _firstHead(info, p) : _runningHead(info, p);
+        },
+        footer: (c) {
+          final page = c.pageNumber - (first ?? c.pageNumber) + 1;
+          return pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              pw.Expanded(
+                child: pw.Text('${p.name} · ${p.number} · page $page', style: pw.TextStyle(fontSize: 8, color: _muted)),
+              ),
+              pw.BarcodeWidget.fromBytes(
+                barcode: Barcode.qrCode(errorCorrectLevel: BarcodeQRCorrectionLevel.medium),
+                data: pageCode(p.student, info.item, page),
+                width: 15 * _mm,
+                height: 15 * _mm,
+                drawText: false,
+              ),
+            ],
+          );
+        },
+        build: (c) => [
+          for (final (i, q) in p.questions.indexed) r.question(i + 1, q),
+          pw.SizedBox(height: 6 * _mm),
+          pw.Center(
+            child: pw.Text('End of paper', style: pw.TextStyle(fontSize: 9, color: _muted)),
+          ),
+        ],
+      ),
+    );
+  }
+  return doc.save();
+}
+
+/// The teacher's marking scheme: every question used on any paper once, with its answer and
+/// rubric points (the same version the papers pinned).
+Future<Uint8List> buildScheme(PaperInfo info, List<StudentPaper> papers, ContentStore store) async {
+  final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
+  final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
+  final doc = pw.Document(
+    theme: pw.ThemeData.withFont(base: base, bold: bold, italic: base, boldItalic: bold),
+    title: '${info.title} marking scheme',
+  );
+  final r = _Renderer(store);
+  final seen = <String>{};
+  final qs = [
+    for (final p in papers)
+      for (final q in p.questions)
+        if (seen.add('${q.id}/${q.version}')) q,
+  ];
+  // answers and rubric points carry maths too
+  await r.prepare([
+    StudentPaper(
+      student: '',
+      name: '',
+      number: '',
+      klass: '',
+      questions: [
+        for (final q in qs)
+          PaperQuestion(
+            'answers-${q.id}',
+            q.version,
+            q.lesson,
+            Question(
+              stem: [
+                for (final p in q.q.parts) ...['${p.answer ?? ''}', for (final x in p.rubric) x.point],
+              ].join('\n\n'),
+              media: q.q.media,
+            ),
+          ),
+        ...qs,
+      ],
+    ),
+  ]);
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 15 * _mm, marginRight: 15 * _mm, marginTop: 14 * _mm, marginBottom: 12 * _mm),
+      header: (c) => pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: 5 * _mm),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text('${info.school} · marking scheme, for the teacher', style: pw.TextStyle(fontSize: 9, color: _muted)),
+            pw.Text(
+              info.title,
+              style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: _ink),
+            ),
+            pw.Text('${qs.length} questions across ${papers.length} papers · page ${c.pageNumber}', style: pw.TextStyle(fontSize: 9, color: _muted)),
+          ],
+        ),
+      ),
+      build: (c) => [for (final (i, q) in qs.indexed) r.scheme(i + 1, q)],
+    ),
+  );
+  return doc.save();
+}
+
+pw.Widget _firstHead(PaperInfo info, StudentPaper p) {
+  pw.Widget field(String label, String value, {int flex = 1}) => pw.Expanded(
+    flex: flex,
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(label.toUpperCase(), style: pw.TextStyle(fontSize: 7, color: _muted, letterSpacing: 0.6)),
+        pw.SizedBox(height: 1.5),
+        pw.Text(
+          value,
+          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink),
+        ),
+      ],
+    ),
+  );
+  return pw.Padding(
+    padding: const pw.EdgeInsets.only(bottom: 6 * _mm),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(info.school, style: pw.TextStyle(fontSize: 9, color: _muted)),
+                  pw.SizedBox(height: 1.5),
+                  pw.Text(
+                    info.title,
+                    style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: _ink),
+                  ),
+                  pw.Text(
+                    [info.subject, '${p.marks} marks', if (info.minutes != null) '${info.minutes} minutes', if (info.due != null) 'due ${info.due}'].join(' · '),
+                    style: pw.TextStyle(fontSize: 9.5, color: _muted),
+                  ),
+                ],
+              ),
+            ),
+            pw.Container(
+              width: 22 * _mm,
+              height: 13 * _mm,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: _tone(0.3), width: 0.8),
+                borderRadius: pw.BorderRadius.circular(1.5 * _mm),
+              ),
+              padding: const pw.EdgeInsets.all(1.5 * _mm),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text('SCORE', style: pw.TextStyle(fontSize: 6.5, color: _muted, letterSpacing: 0.6)),
+                  pw.Spacer(),
+                  pw.Align(
+                    alignment: pw.Alignment.bottomRight,
+                    child: pw.Text('/ ${p.marks}', style: pw.TextStyle(fontSize: 10, color: _muted)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 4 * _mm),
+        pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 4 * _mm, vertical: 3 * _mm),
+          decoration: pw.BoxDecoration(color: const PdfColor.fromInt(0xFFF3F5F8), borderRadius: pw.BorderRadius.circular(2 * _mm)),
+          child: pw.Row(children: [field('Name', p.name, flex: 3), field('Admission number', p.number, flex: 2), field('Class', p.klass, flex: 2)]),
+        ),
+        pw.SizedBox(height: 2.5 * _mm),
+        pw.Text('Answer every question in the space under it. Do not write on the QR codes.', style: pw.TextStyle(fontSize: 8.5, color: _muted)),
+      ],
+    ),
+  );
+}
+
+pw.Widget _runningHead(PaperInfo info, StudentPaper p) => pw.Container(
+  margin: const pw.EdgeInsets.only(bottom: 4 * _mm),
+  padding: const pw.EdgeInsets.only(bottom: 1.5 * _mm),
+  decoration: pw.BoxDecoration(
+    border: pw.Border(bottom: pw.BorderSide(color: _tone(0.75), width: 0.5)),
+  ),
+  child: pw.Row(
+    children: [
+      pw.Expanded(
+        child: pw.Text(info.title, style: pw.TextStyle(fontSize: 8.5, color: _muted)),
+      ),
+      pw.Text('${p.name} · ${p.number}', style: pw.TextStyle(fontSize: 8.5, color: _muted)),
+    ],
+  ),
+);
+
+class _Renderer {
+  _Renderer(this.store);
+  final ContentStore store;
+  final _tex = <String, TexImage?>{};
+  final _img = <String, pw.Widget>{};
+
+  // Formulas and images are made ahead (the pdf layout is synchronous).
+  Future<void> prepare(List<StudentPaper> papers) async {
+    final seen = <String>{};
+    for (final p in papers) {
+      for (final pq in p.questions) {
+        if (!seen.add('${pq.id}/${pq.version}')) continue;
+        final q = pq.q;
+        final texts = [
+          q.stem,
+          for (final part in q.parts) ...[part.text, ...part.options],
+        ];
+        for (final t in texts) {
+          for (final para in parseRich(t)) {
+            for (final m in _maths(para)) {
+              _tex.putIfAbsent(_k(m.tex, m.display), () => null);
+              _tex[_k(m.tex, m.display)] = await texImage(m.tex, size: _fs, display: m.display);
+            }
+          }
+        }
+        for (final f in [...q.figures, for (final part in q.parts) ...part.figures]) {
+          final m = q.media[f];
+          if (m == null || pq.lesson == null || _img.containsKey(f)) continue;
+          final b = await store.media(pq.lesson!, f);
+          if (b == null) continue;
+          _img[f] = await _image(m, b);
+        }
+      }
+    }
+  }
+
+  static String _k(String tex, bool display) => '$display|$tex';
+
+  Iterable<Maths> _maths(Para p) sync* {
+    switch (p) {
+      case TextPara t:
+        yield* t.inlines.whereType<Maths>();
+      case MathPara m:
+        yield Maths(m.tex, display: true);
+      case ListPara l:
+        for (final it in l.items) {
+          yield* it.whereType<Maths>();
+        }
+      case TablePara t:
+        for (final c in t.head) {
+          yield* c.whereType<Maths>();
+        }
+        for (final r in t.rows) {
+          for (final c in r) {
+            yield* c.whereType<Maths>();
+          }
+        }
+    }
+  }
+
+  Future<pw.Widget> _image(Media m, Uint8List b) async {
+    final maxW = 120 * _mm, maxH = 60 * _mm;
+    if (m.isSvg) return pw.SvgImage(svg: String.fromCharCodes(b), width: maxW, height: maxH, fit: pw.BoxFit.contain);
+    var bytes = b;
+    if (!m.type.contains('png') && !m.type.contains('jpeg') && !m.type.contains('jpg')) {
+      // WebP and GIF: decode to PNG first
+      final codec = await ui.instantiateImageCodec(b);
+      final frame = await codec.getNextFrame();
+      final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      bytes = png!.buffer.asUint8List();
+    }
+    return pw.Image(pw.MemoryImage(bytes), width: maxW, height: maxH, fit: pw.BoxFit.contain);
+  }
+
+  List<pw.InlineSpan> _spans(List<Inline> xs, {double size = _fs}) => [
+    for (final x in xs)
+      switch (x) {
+        Words w => pw.TextSpan(
+          text: w.text,
+          style: pw.TextStyle(fontSize: size, fontWeight: w.bold ? pw.FontWeight.bold : null, fontStyle: w.italic ? pw.FontStyle.italic : null),
+        ),
+        Maths m => _texSpan(m.tex, m.display, size),
+      },
+  ];
+
+  pw.InlineSpan _texSpan(String tex, bool display, double size) {
+    final t = _tex[_k(tex, display)];
+    if (t == null)
+      return pw.TextSpan(
+        text: tex,
+        style: pw.TextStyle(fontSize: size),
+      );
+    final k = size / _fs;
+    return pw.WidgetSpan(
+      child: pw.Image(pw.MemoryImage(t.png), width: t.width * k, height: t.height * k),
+      baseline: -(t.height - t.baseline) * k,
+    );
+  }
+
+  pw.Widget rich(String src, {double size = _fs}) {
+    final paras = parseRich(src);
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        for (final (i, p) in paras.indexed)
+          pw.Padding(
+            padding: pw.EdgeInsets.only(top: i == 0 ? 0 : 2 * _mm),
+            child: switch (p) {
+              TextPara t => pw.RichText(
+                text: pw.TextSpan(
+                  children: _spans(t.inlines, size: size),
+                  style: pw.TextStyle(fontSize: size, color: _ink, lineSpacing: 2),
+                ),
+              ),
+              MathPara m => pw.Center(
+                child: pw.RichText(text: pw.TextSpan(children: [_texSpan(m.tex, true, size)])),
+              ),
+              ListPara l => pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  for (final (k, it) in l.items.indexed)
+                    pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.SizedBox(
+                          width: 6 * _mm,
+                          child: pw.Text(
+                            l.ordered ? '${l.start + k}.' : '•',
+                            style: pw.TextStyle(fontSize: size, color: _muted),
+                          ),
+                        ),
+                        pw.Expanded(
+                          child: pw.RichText(
+                            text: pw.TextSpan(
+                              children: _spans(it, size: size),
+                              style: pw.TextStyle(fontSize: size, color: _ink),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+              TablePara t => pw.Table(
+                border: pw.TableBorder.all(color: _tone(0.6), width: 0.5),
+                defaultColumnWidth: const pw.IntrinsicColumnWidth(),
+                children: [
+                  pw.TableRow(children: [for (final c in t.head) _cell(c, size, bold: true)]),
+                  for (final r in t.rows) pw.TableRow(children: [for (var k = 0; k < t.head.length; k++) _cell(k < r.length ? r[k] : const [], size)]),
+                ],
+              ),
+            },
+          ),
+      ],
+    );
+  }
+
+  pw.Widget _cell(List<Inline> xs, double size, {bool bold = false}) => pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 2.5 * _mm, vertical: 1.5 * _mm),
+    child: pw.RichText(
+      text: pw.TextSpan(
+        children: _spans(xs, size: size),
+        style: pw.TextStyle(fontSize: size, color: _ink, fontWeight: bold ? pw.FontWeight.bold : null),
+      ),
+    ),
+  );
+
+  static const _indent = 8 * _mm;
+  static const _qr = 11 * _mm;
+
+  /// Numbered question with its QR at the right; kept on one page (moved whole to the next).
+  pw.Widget question(int n, PaperQuestion pq) {
+    final q = pq.q;
+    final single = q.parts.length == 1 && q.parts.first.label == null;
+    const width = 180.0 - _indent / _mm; // mm for the spaces
+    pw.Widget marks(int m) => pw.Padding(
+      padding: const pw.EdgeInsets.only(left: 3 * _mm),
+      child: pw.Text('[$m]', style: pw.TextStyle(fontSize: 9.5, color: _muted)),
+    );
+    pw.Widget figures(List<String> ids) => pw.Column(
+      children: [
+        for (final f in ids)
+          if (_img[f] != null)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 2 * _mm),
+              child: pw.Align(alignment: pw.Alignment.centerLeft, child: _img[f]!),
+            ),
+      ],
+    );
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(bottom: 7 * _mm),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.SizedBox(
+                width: _indent,
+                child: pw.Text(
+                  '$n.',
+                  style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink),
+                ),
+              ),
+              pw.Expanded(child: rich(q.stem)),
+              if (single) marks(q.marks),
+              pw.SizedBox(width: 3 * _mm),
+              pw.BarcodeWidget.fromBytes(
+                barcode: Barcode.qrCode(errorCorrectLevel: BarcodeQRCorrectionLevel.medium),
+                data: questionCode(pq.id, pq.version),
+                width: _qr,
+                height: _qr,
+                drawText: false,
+              ),
+            ],
+          ),
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(left: _indent),
+            child: figures(q.figures),
+          ),
+          for (final p in q.parts)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(left: _indent, top: 3 * _mm),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  if (p.text.isNotEmpty || p.label != null)
+                    pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        if (p.label != null)
+                          pw.SizedBox(
+                            width: 7 * _mm,
+                            child: pw.Text(
+                              '(${p.label})',
+                              style: pw.TextStyle(fontSize: _fs, color: _ink),
+                            ),
+                          ),
+                        pw.Expanded(child: rich(p.text)),
+                        if (!single) marks(p.marks),
+                      ],
+                    ),
+                  figures(p.figures),
+                  for (final sp in p.spaces)
+                    if (sp.kind == 'choice')
+                      _choices(p)
+                    else if (sp.kind != 'none')
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(top: 2.5 * _mm),
+                        child: _space(sp, width),
+                      ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// A question in the marking scheme: wording, then each part's answer and rubric points.
+  pw.Widget scheme(int n, PaperQuestion pq) {
+    final q = pq.q;
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 5 * _mm),
+      padding: const pw.EdgeInsets.all(3.5 * _mm),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: _tone(0.7), width: 0.5),
+        borderRadius: pw.BorderRadius.circular(2 * _mm),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.SizedBox(
+                width: _indent,
+                child: pw.Text(
+                  '$n.',
+                  style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: _ink),
+                ),
+              ),
+              pw.Expanded(child: rich(q.stem, size: 10)),
+              pw.Text('[${q.marks}]', style: pw.TextStyle(fontSize: 9.5, color: _muted)),
+            ],
+          ),
+          for (final p in q.parts)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(left: _indent, top: 2.5 * _mm),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  if (p.label != null || p.text.isNotEmpty)
+                    pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        if (p.label != null)
+                          pw.SizedBox(
+                            width: 7 * _mm,
+                            child: pw.Text('(${p.label})', style: pw.TextStyle(fontSize: 10, color: _ink)),
+                          ),
+                        pw.Expanded(child: rich(p.text, size: 10)),
+                      ],
+                    ),
+                  pw.SizedBox(height: 1.5 * _mm),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.all(2.5 * _mm),
+                    color: const PdfColor.fromInt(0xFFE7F6F3),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                      children: [
+                        if (p.answer != null) rich(p.answer is int && p.options.isNotEmpty ? '**Answer:** ${letter(p.answer as int)}' : '**Answer:** ${p.answer}', size: 10),
+                        for (final x in p.rubric)
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.only(top: 1.2 * _mm),
+                            child: rich('**${x.marks}** · ${x.point}${x.accept.isEmpty ? '' : ' · also accept ${x.accept.join(', ')}'}', size: 10),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _choices(Part p) => pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 2 * _mm),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        for (final (i, o) in p.options.indexed)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 1.8 * _mm),
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: [
+                pw.Container(
+                  width: 5.5 * _mm,
+                  height: 5.5 * _mm,
+                  alignment: pw.Alignment.center,
+                  decoration: pw.BoxDecoration(
+                    shape: pw.BoxShape.circle,
+                    border: pw.Border.all(color: _tone(0.25), width: 0.7),
+                  ),
+                  child: pw.Text(letter(i), style: pw.TextStyle(fontSize: 7.5, color: _tone(0.35))),
+                ),
+                pw.SizedBox(width: 3 * _mm),
+                pw.Expanded(child: rich(o)),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+
+  pw.Widget _space(Space s, double width) {
+    final shape = spaceShape(s, width);
+    final texts = shape.prims.whereType<PText>().toList();
+    return pw.SizedBox(
+      width: width * _mm,
+      height: shape.height * _mm,
+      child: pw.Stack(
+        overflow: pw.Overflow.visible,
+        children: [
+          pw.Positioned.fill(
+            child: pw.CustomPaint(
+              size: PdfPoint(width * _mm, shape.height * _mm),
+              painter: (g, size) {
+                // pdf space: origin bottom-left; geometry: top-left
+                double y(double v) => size.y - v * _mm;
+                for (final p in shape.prims) {
+                  switch (p) {
+                    case PLine l:
+                      g
+                        ..setStrokeColor(_tone(l.tone))
+                        ..setLineWidth(l.weight * _mm)
+                        ..drawLine(l.x1 * _mm, y(l.y1), l.x2 * _mm, y(l.y2))
+                        ..strokePath();
+                    case PRect r:
+                      g
+                        ..setStrokeColor(_tone(r.tone))
+                        ..setLineWidth(r.weight * _mm);
+                      if (r.radius > 0) {
+                        g.drawRRect(r.x * _mm, y(r.y + r.h), r.w * _mm, r.h * _mm, r.radius * _mm, r.radius * _mm);
+                      } else {
+                        g.drawRect(r.x * _mm, y(r.y + r.h), r.w * _mm, r.h * _mm);
+                      }
+                      g.strokePath();
+                    case PCircle c:
+                      g.drawEllipse(c.x * _mm, y(c.y), c.r * _mm, c.r * _mm);
+                      if (c.weight >= c.r) {
+                        g
+                          ..setFillColor(_tone(c.tone))
+                          ..fillPath();
+                      } else {
+                        g
+                          ..setStrokeColor(_tone(c.tone))
+                          ..setLineWidth(c.weight * _mm)
+                          ..strokePath();
+                      }
+                    case PText _:
+                      break;
+                  }
+                }
+              },
+            ),
+          ),
+          for (final t in texts)
+            pw.Positioned(
+              left: t.centre || t.right ? null : t.x * _mm,
+              top: t.y * _mm,
+              child: t.centre
+                  ? pw.Transform.translate(
+                      offset: PdfPoint(t.x * _mm - (t.width ?? 30) * _mm / 2, 0),
+                      child: pw.SizedBox(
+                        width: (t.width ?? 30) * _mm,
+                        child: pw.Text(t.text, textAlign: pw.TextAlign.center, maxLines: 1, style: _ts(t)),
+                      ),
+                    )
+                  : t.right
+                  ? pw.Transform.translate(
+                      offset: PdfPoint(t.x * _mm - 40 * _mm, 0),
+                      child: pw.SizedBox(
+                        width: 40 * _mm,
+                        child: pw.Text(t.text, textAlign: pw.TextAlign.right, maxLines: 1, style: _ts(t)),
+                      ),
+                    )
+                  : pw.Text(t.text, maxLines: 1, style: _ts(t)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  pw.TextStyle _ts(PText t) => pw.TextStyle(fontSize: t.size, color: const PdfColor.fromInt(0xFF3A4152), fontWeight: t.bold ? pw.FontWeight.bold : null);
+}
