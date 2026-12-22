@@ -10,6 +10,7 @@ late final StaffApi api;
 
 class StaffApi {
   StaffApi(this.c);
+  final _media = <String, Future<Uint8List>>{};
   final ApiClient c;
 
   // ---------- auth (no access token) ----------
@@ -301,6 +302,20 @@ class StaffApi {
   Future<Json> saveVersion(String kind, String id, Json content) => c.post('/system/$kind/$id/versions', {'content': content});
   Future<Json> submit(String kind, String id, [String? version]) => c.post('/system/$kind/$id/submit', {'version': ?version});
   Future<Json> publish(String kind, String id, [String? version]) => c.post('/system/$kind/$id/publish', {'version': ?version});
+
+  /// Uploads an image or video for a lesson and its questions: { id, kind, type, size }.
+  Future<Json> uploadMedia(String lesson, Uint8List bytes, String mime) async =>
+      await c.request<Json>('POST', '/system/lessons/$lesson/media', raw: bytes, rawType: mime);
+
+  /// A lesson's image or video. Files never change, so they are kept in memory once fetched.
+  Future<Uint8List> media(String lesson, String id) {
+    final f = _media.putIfAbsent('$lesson/$id', () => c.bytes('/system/lessons/$lesson/media/$id'));
+    f.catchError((Object _) {
+      _media.remove('$lesson/$id');
+      return Uint8List(0);
+    });
+    return f;
+  }
 
   /// Question: { id, lesson, kind, marks, difficulty, source, status, content, created, updated, stem }
   Future<List<Json>> questions(String lesson) => c.items('/system/lessons/$lesson/questions');

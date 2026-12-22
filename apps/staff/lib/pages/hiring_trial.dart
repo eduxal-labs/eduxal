@@ -8,78 +8,17 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../session.dart';
+import 'content_doc.dart' show QuestionDoc, readQuestion, writeQuestion;
+import 'content_media.dart';
+import 'content_widgets.dart' show DocCard, QuestionView;
 import 'hiring.dart' show treePlaceholder;
+import 'question_editor.dart';
 import 'staff_shared.dart';
 
 const _questionKind = <int, String>{0: 'Multiple choice', 1: 'Short answer', 2: 'Structured', 3: 'Essay', 4: 'Practical'};
-const _where = ['Stem', 'Options', 'Answer', 'Marking scheme'];
-
-// ---------- question JSON (mirrors dashboard content.tsx readQuestion / writeQuestion) ----------
-
-class QuestionDoc {
-  QuestionDoc({this.stem = '', this.options = const [], this.correct, this.answer = '', this.scheme = '', this.extra = const {}});
-  final String stem;
-  final List<String> options;
-  final int? correct;
-  final String answer;
-  final String scheme;
-
-  /// Keys this reader does not know, kept as they were.
-  final Json extra;
-
-  QuestionDoc copyWith({String? stem, List<String>? options, String? scheme}) =>
-      QuestionDoc(stem: stem ?? this.stem, options: options ?? this.options, correct: correct, answer: answer, scheme: scheme ?? this.scheme, extra: extra);
-}
+const _where = ['Question', 'Figure', 'Part text', 'Options', 'Model answer', 'Marking points', 'Answer space'];
 
 String _str(Object? v) => v is String ? v : (v is num ? '$v' : '');
-
-/// { stem, options?, answer?, scheme }: for multiple choice, answer is the index of the correct option.
-QuestionDoc readQuestion(Json? content) {
-  final c = content ?? const {};
-  final extra = Map<String, dynamic>.of(c)..removeWhere((k, _) => const {'stem', 'options', 'answer', 'scheme'}.contains(k));
-  final rawOpts = c['options'];
-  final opts = rawOpts is List ? [for (final o in rawOpts) o is Map ? _str(o['text'] ?? o['label']) : _str(o)] : <String>[];
-  final answer = c['answer'];
-  int? correct;
-  var ans = '';
-  if (answer is num && opts.isNotEmpty) {
-    final i = answer.toInt();
-    correct = i >= 0 && i < opts.length ? i : null;
-  } else if (answer is String && opts.isNotEmpty) {
-    final a = answer.trim();
-    final i = RegExp(r'^[A-Za-z]$').hasMatch(a) ? a.toUpperCase().codeUnitAt(0) - 65 : opts.indexWhere((o) => o.trim().toLowerCase() == a.toLowerCase());
-    if (i >= 0 && i < opts.length) {
-      correct = i;
-    } else {
-      ans = answer;
-    }
-  } else if (answer is String) {
-    ans = answer;
-  } else if (answer != null) {
-    ans = jsonEncode(answer);
-  }
-  final scheme = c['scheme'];
-  return QuestionDoc(
-    stem: _str(c['stem']),
-    options: opts,
-    correct: correct,
-    answer: ans,
-    scheme: scheme is List ? scheme.map(_str).join('\n') : _str(scheme),
-    extra: extra,
-  );
-}
-
-Json writeQuestion(QuestionDoc d, int kind) {
-  final out = <String, dynamic>{...d.extra, 'stem': d.stem.trim()};
-  if (kind == 0) {
-    out['options'] = d.options.map((o) => o.trim()).toList();
-    out['answer'] = d.correct;
-  } else if (d.answer.trim().isNotEmpty) {
-    out['answer'] = d.answer.trim();
-  }
-  out['scheme'] = d.scheme.trim();
-  return out;
-}
 
 // ---------- a trial on the application ----------
 
@@ -257,20 +196,17 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
 
   /// The question's saved content, the starting point of what the candidate sees.
   Future<Json?>? _saved;
-  Json? _savedContent;
-  final _stem = TextEditingController();
-  final _options = TextEditingController();
-  final _scheme = TextEditingController();
-  final _planted = <(TextEditingController, TextEditingController)>[(TextEditingController(text: 'Stem'), TextEditingController())];
+
+  /// What the candidate sees: the saved question with the planted errors.
+  QuestionDoc? _shown;
+  bool _edited = false;
+  final _planted = <(TextEditingController, TextEditingController)>[(TextEditingController(text: 'Question'), TextEditingController())];
 
   Json? get _question => _qs.where((q) => q.str('id') == _questionId).firstOrNull;
 
   @override
   void dispose() {
     for (final c in [
-      _stem,
-      _options,
-      _scheme,
       for (final p in _planted) ...[p.$1, p.$2],
     ]) {
       c.dispose();
@@ -294,7 +230,8 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
 
   void _pickQuestion(String id) => setState(() {
     _questionId = id;
-    _savedContent = null;
+    _shown = null;
+    _edited = false;
     _saved = id.isEmpty ? null : _loadSaved(id);
   });
 
@@ -303,11 +240,7 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
     final ver = v.s('current') ?? v.list('items').firstOrNull?.s('version');
     final content = ver == null ? null : (await api.version('questions', id, ver)).obj('content');
     if (mounted && _questionId == id) {
-      final d = readQuestion(content);
-      _stem.text = d.stem;
-      _options.text = d.options.join('\n');
-      _scheme.text = d.scheme;
-      _savedContent = content;
+      setState(() => _shown = readQuestion(content));
     }
     return content;
   }
@@ -321,12 +254,11 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
     ];
     if (rows.isEmpty) return fail('List at least one planted error');
     if (rows.any((p) => p['where']!.isEmpty || p['error']!.isEmpty)) return fail('Each planted error needs where it is and what is wrong');
-    if (_stem.text.trim().isEmpty) return fail('The question the candidate sees needs a stem');
+    final shown = _shown;
+    if (shown == null || shown.stem.trim().isEmpty) return fail('The question the candidate sees needs a stem');
+    if (!_edited) return fail('Edit what the candidate sees to plant the errors');
     await run(() async {
-      final d = readQuestion(
-        _savedContent,
-      ).copyWith(stem: _stem.text, options: _options.text.split('\n').map((o) => o.trim()).where((o) => o.isNotEmpty).toList(), scheme: _scheme.text);
-      final content = writeQuestion(d, q.i('kind'));
+      final content = writeQuestion(shown);
       final r = await api.assignTrial(widget.app.str('id'), {'question': q.str('id'), 'planted': rows, 'content': content});
       if (mounted) Navigator.of(context).pop(r);
     });
@@ -380,13 +312,40 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
           future: _saved,
           builder: (c, s) {
             if (s.connectionState != ConnectionState.done) return const Skeleton(rows: 1, height: 120);
+            final shown = _shown;
+            if (shown == null) return const Hint('This question has no saved version yet.');
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _area(_stem, 'What the candidate sees: question', hint: 'Edit it to plant the errors. The saved question itself does not change.'),
-                if (_question?.i('kind') == 0) ...[const SizedBox(height: 14), _area(_options, 'Options, one per line')],
-                const SizedBox(height: 14),
-                _area(_scheme, 'Marking scheme'),
+                Row(
+                  children: [
+                    const Expanded(child: GroupLabel('What the candidate sees')),
+                    Tip(
+                      icon: LucideIcons.pencil,
+                      label: 'Edit what the candidate sees',
+                      onPressed: () async {
+                        final d = await openQuestionDraft(context, lesson: _lesson!, initial: shown, title: 'What the candidate sees');
+                        if (d != null && mounted) {
+                          setState(() {
+                            _shown = d;
+                            _edited = true;
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                MediaScope(
+                  lesson: _lesson,
+                  child: DocCard(dense: true, child: QuestionView(doc: shown)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _edited ? 'Edited. The saved question itself does not change.' : 'Edit it to plant the errors. The saved question itself does not change.',
+                    style: Ex.mutedSmall,
+                  ),
+                ),
               ],
             );
           },
@@ -416,15 +375,6 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
     final short = stem.isEmpty ? 'No text yet' : (stem.length > 70 ? '${stem.substring(0, 70)}…' : stem);
     return '${k + 1}. $short · ${_questionKind[q.i('kind')] ?? 'Question'} · ${plural(q.i('marks'), 'mark')}';
   }
-
-  Widget _area(TextEditingController c, String label, {String? hint}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      FieldLabel(label),
-      TextField(controller: c, minLines: 3, maxLines: 8, keyboardType: TextInputType.multiline),
-      if (hint != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(hint, style: Ex.mutedSmall)),
-    ],
-  );
 
   /// Where the error is (with the usual places to pick from) and what is wrong.
   Widget _plantRow(int k, (TextEditingController, TextEditingController) p) {

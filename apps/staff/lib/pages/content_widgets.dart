@@ -2,8 +2,9 @@
 // rendering the version JSON, side by side compare, approvals, verdicts, the review box, version lists,
 // plus small helpers (a dialog-or-sheet opener, query-string updates) used by Curriculum and Reviews.
 
-import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:eduxal_core/content.dart' as cx;
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -11,6 +12,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../api.dart';
 import '../session.dart';
 import 'content_doc.dart';
+import 'content_media.dart';
 
 // ---------- helpers ----------
 
@@ -77,6 +79,33 @@ class FormError extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(text, style: Ex.text(size: 13.5, color: Ex.redInk)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Under a version reviewers sent back: it can't be submitted again; a new version can.
+class SentBackNote extends StatelessWidget {
+  const SentBackNote({super.key, required this.canEdit});
+  final bool canEdit;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: Ex.amberSoft, borderRadius: BorderRadius.circular(12)),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(LucideIcons.undo2, size: 18, color: Ex.amberInk),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            canEdit
+                ? 'Reviewers sent this version back. Save a new version with the changes to submit again.'
+                : 'Reviewers sent this version back. It needs a new version before it can be reviewed again.',
+            style: Ex.text(size: 13.5, color: Ex.amberInk),
+          ),
         ),
       ],
     ),
@@ -150,99 +179,6 @@ class Difficulty extends StatelessWidget {
   );
 }
 
-// ---------- rendering plain text with light structure ----------
-
-sealed class _Block {}
-
-class _Para extends _Block {
-  _Para(this.text, {this.head = false});
-  final String text;
-  final bool head;
-}
-
-class _List extends _Block {
-  _List(this.ordered, this.items);
-  final bool ordered;
-  final List<String> items;
-}
-
-final _bullet = RegExp(r'^\s*[-*•]\s+'), _number = RegExp(r'^\s*\d+[.)]\s+'), _head = RegExp(r'^#{1,4}\s+');
-
-/// Splits plain text into paragraphs, "- " and "1. " lists and "# " headings.
-List<_Block> _blocks(String text) {
-  final out = <_Block>[];
-  var para = <String>[];
-  void flush() {
-    if (para.isNotEmpty) out.add(_Para(para.join('\n')));
-    para = [];
-  }
-
-  for (final line in text.split('\n')) {
-    final last = out.isEmpty ? null : out.last;
-    if (line.trim().isEmpty) {
-      flush();
-    } else if (_bullet.hasMatch(line) || _number.hasMatch(line)) {
-      flush();
-      final ordered = !_bullet.hasMatch(line);
-      final item = line.replaceFirst(ordered ? _number : _bullet, '');
-      if (last is _List && last.ordered == ordered) {
-        last.items.add(item);
-      } else {
-        out.add(_List(ordered, [item]));
-      }
-    } else if (_head.hasMatch(line)) {
-      flush();
-      out.add(_Para(line.replaceFirst(_head, ''), head: true));
-    } else {
-      para.add(line);
-    }
-  }
-  flush();
-  return out;
-}
-
-class Prose extends StatelessWidget {
-  const Prose(this.text, {super.key, this.style});
-  final String text;
-  final TextStyle? style;
-  @override
-  Widget build(BuildContext context) {
-    final body = style ?? Ex.text(size: 15, height: 1.55);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final b in _blocks(text))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: switch (b) {
-              _Para(head: true) => Text(b.text, style: Ex.heading(size: 15)),
-              _Para() => SelectableText(b.text, style: body),
-              _List() => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (i, item) in b.items.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 3),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            child: Text(b.ordered ? '${i + 1}.' : '•', style: body.copyWith(color: Ex.muted)),
-                          ),
-                          Expanded(child: SelectableText(item, style: body)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            },
-          ),
-      ],
-    );
-  }
-}
-
 /// A block of content, marked when it differs from the other side of a compare.
 class _Block2 extends StatelessWidget {
   const _Block2({required this.child, this.changed = false});
@@ -264,11 +200,6 @@ class _Block2 extends StatelessWidget {
     child: child,
   );
 }
-
-Widget _h3(String t) => Padding(
-  padding: const EdgeInsets.only(bottom: 6),
-  child: Text(t, style: Ex.heading(size: 16)),
-);
 
 /// The web's .state-bar: a white card with the status on the left and the actions on the right
 /// (under the status, still on the right, on phones).
@@ -380,8 +311,8 @@ class _DetailsState extends State<Details> {
 }
 
 class _Triangle extends CustomPainter {
-  const _Triangle({this.color = Ex.ink});
-  final Color color;
+  const _Triangle();
+  final Color color = Ex.ink;
   @override
   void paint(Canvas canvas, Size size) => canvas.drawPath(
     Path()
@@ -395,65 +326,27 @@ class _Triangle extends CustomPainter {
   bool shouldRepaint(_Triangle old) => old.color != color;
 }
 
-class _Extra extends StatefulWidget {
-  const _Extra(this.extra);
-  final Map<String, dynamic> extra;
-  @override
-  State<_Extra> createState() => _ExtraState();
-}
-
-/// As the web's details element: a small turning mark before the summary; the JSON shows when open.
-class _ExtraState extends State<_Extra> {
-  bool _open = false;
-  @override
-  Widget build(BuildContext context) {
-    final extra = widget.extra;
-    if (extra.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => setState(() => _open = !_open),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedRotation(
-                  turns: _open ? 0.25 : 0,
-                  duration: const Duration(milliseconds: 150),
-                  child: const CustomPaint(
-                    size: Size(8, 9),
-                    painter: _Triangle(color: Ex.muted),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text('Also in this version: ${extra.keys.join(', ')}', style: Ex.text(size: 13.5, color: Ex.muted)),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_open) ...[
-          const SizedBox(height: 6),
-          Text('Fields this editor does not show. They are kept as they are when a new version is saved.', style: Ex.mutedSmall),
-          const SizedBox(height: 6),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
-            child: SelectableText(
-              const JsonEncoder.withIndent('  ').convert(extra),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Ex.ink),
-            ),
-          ),
-        ],
-      ],
-    );
+/// Lesson and question content are drawn by the shared renderer in eduxal_core (package:eduxal_core/content.dart),
+/// so Console, the school app and the papers look the same. Media come from the lesson's media files.
+Future<Uint8List?> loadMedia(String lesson, String id) async {
+  try {
+    return await api.media(lesson, id);
+  } catch (_) {
+    return null;
   }
 }
+
+/// Videos open in the device's player (Console has no inline player).
+Widget videoTile(BuildContext context, String lesson, cx.Media video, cx.Media? poster) => MediaScope(
+  lesson: lesson,
+  child: MediaVideo(
+    id: video.id,
+    info: {'type': video.type, 'size': ?video.size, 'seconds': ?video.seconds, 'poster': ?poster?.id},
+    media: {
+      if (poster != null) poster.id: {'type': poster.type, 'width': ?poster.width, 'height': ?poster.height},
+    },
+  ),
+);
 
 class LessonView extends StatelessWidget {
   const LessonView({super.key, required this.doc, this.other});
@@ -462,12 +355,10 @@ class LessonView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final o = other;
-    bool changed(int i) {
-      if (o == null) return false;
-      final x = i < o.sections.length ? o.sections[i] : null, s = doc.sections[i];
-      return x == null || x.heading != s.heading || x.body != s.body;
-    }
-
+    final json = writeLesson(doc);
+    final blocks = json['blocks'] as List;
+    final oblocks = o == null ? null : writeLesson(o)['blocks'] as List;
+    final lesson = MediaScope.of(context) ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -475,103 +366,64 @@ class LessonView extends StatelessWidget {
           changed: o != null && o.title != doc.title,
           child: Text(doc.title.isEmpty ? 'Untitled lesson' : doc.title, style: Ex.heading(size: 22, weight: FontWeight.w800)),
         ),
-        if (doc.objectives.isNotEmpty)
-          _Block2(
-            changed: o != null && o.objectives.join('\n') != doc.objectives.join('\n'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [_h3('Learning objectives'), Prose(doc.objectives.map((x) => '- $x').join('\n'))],
-            ),
+        if (doc.blocks.isEmpty && doc.objectives.isEmpty) Text('Nothing in this version yet.', style: Ex.text(color: Ex.muted)),
+        cx.LessonView(
+          lesson: cx.Lesson.of(json),
+          id: lesson,
+          load: loadMedia,
+          video: videoTile,
+          changed: oblocks == null
+              ? const {}
+              : {
+                  for (var i = 0; i < blocks.length; i++)
+                    if (i >= oblocks.length || !sameJson(blocks[i], oblocks[i])) i,
+                },
+        ),
+        if (o != null && o.blocks.length > doc.blocks.length)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('${n(o.blocks.length - doc.blocks.length)} more block(s) on the other side.', style: Ex.mutedSmall),
           ),
-        if (doc.sections.isEmpty) Text('No sections in this version.', style: Ex.text(color: Ex.muted)),
-        for (final (i, s) in doc.sections.indexed)
-          _Block2(
-            changed: changed(i),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (s.heading.isNotEmpty) _h3(s.heading), Prose(s.body)]),
-          ),
-        if (o != null && o.sections.length > doc.sections.length)
-          Text('${n(o.sections.length - doc.sections.length)} more section(s) on the other side.', style: Ex.mutedSmall),
-        _Extra(doc.extra),
       ],
     );
   }
 }
 
 class QuestionView extends StatelessWidget {
-  const QuestionView({super.key, required this.doc, required this.kind, this.marks, this.other});
+  const QuestionView({super.key, required this.doc, this.other, this.answers = true});
   final QuestionDoc doc;
-  final int kind;
-  final int? marks;
   final QuestionDoc? other;
+
+  /// Show model answers and marking points (reviewers and authors); off for a candidate's view.
+  final bool answers;
   @override
   Widget build(BuildContext context) {
     final o = other;
-    bool diff(Object? a, Object? b) => o != null && !sameJson(a, b);
+    final json = writeQuestion(doc), oj = o == null ? null : writeQuestion(o);
+    final parts = json['parts'] as List, oparts = oj?['parts'] as List?;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Block2(
-          changed: diff(doc.stem, o?.stem),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // As the web's .cv-stem.
-              Prose(doc.stem.isEmpty ? '(no question text)' : doc.stem, style: Ex.text(size: 16, weight: FontWeight.w500, height: 1.55)),
-              if (marks != null && marks! > 0) ...[const SizedBox(height: 8), Text(marksText(marks!), style: Ex.mutedSmall)],
-            ],
-          ),
+        cx.QuestionView(
+          q: cx.Question.of(json),
+          lesson: MediaScope.of(context),
+          load: loadMedia,
+          answers: answers,
+          stemChanged: oj != null && !sameJson([json['stem'], json['figures']], [oj['stem'], oj['figures']]),
+          changedParts: oparts == null
+              ? const {}
+              : {
+                  for (var i = 0; i < parts.length; i++)
+                    if (i >= oparts.length || !sameJson(parts[i], oparts[i])) i,
+                },
         ),
-        if (kind == 0 || doc.options.isNotEmpty) ...[
-          _Block2(
-            changed: diff([doc.options, doc.correct], [o?.options, o?.correct]),
-            child: Column(
-              children: [
-                for (final (i, opt) in doc.options.indexed)
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: doc.correct == i ? Ex.tealSoft.withValues(alpha: 0.6) : null,
-                      border: const Border(bottom: BorderSide(color: Ex.line2)),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 26,
-                          height: 26,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: doc.correct == i ? Ex.tealInk : Ex.paper3, shape: BoxShape.circle),
-                          child: Text(
-                            letter(i),
-                            style: Ex.text(size: 12.5, weight: FontWeight.w700, color: doc.correct == i ? Colors.white : Ex.ink),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(child: SelectableText(opt, style: Ex.text())),
-                        if (doc.correct == i) const ToneChip('Correct', tone: Tone.ok, icon: Icons.check),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (kind == 0 && doc.correct == null) const FormError('No correct option is marked.'),
-        ],
-        if (doc.answer.isNotEmpty)
-          _Block2(
-            changed: diff(doc.answer, o?.answer),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_h3('Answer'), Prose(doc.answer)]),
-          ),
-        _Block2(
-          changed: diff(doc.scheme, o?.scheme),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _h3('Marking scheme'),
-              if (doc.scheme.isEmpty) Text('None written.', style: Ex.text(color: Ex.muted)) else Prose(doc.scheme),
-            ],
-          ),
+        if (o != null && o.parts.length > doc.parts.length)
+          Text('${n(o.parts.length - doc.parts.length)} more part(s) on the other side.', style: Ex.mutedSmall),
+        const SizedBox(height: 10),
+        Text(
+          'Total: ${marksText(doc.marks)}',
+          style: Ex.text(size: 13.5, weight: FontWeight.w700, color: Ex.ink2),
         ),
-        _Extra(doc.extra),
       ],
     );
   }
@@ -579,7 +431,10 @@ class QuestionView extends StatelessWidget {
 
 /// Either kind of content, optionally against another version (changed parts are marked).
 class ContentView extends StatelessWidget {
-  const ContentView({super.key, required this.kind, required this.content, this.other, this.title, this.qkind, this.marks, this.dense = false});
+  const ContentView({super.key, required this.kind, required this.content, this.other, this.title, this.qkind, this.marks, this.dense = false, this.lesson});
+
+  /// The lesson whose media the content uses (the item itself for lessons).
+  final String? lesson;
   final bool dense;
   final String kind;
   final Json? content;
@@ -588,17 +443,21 @@ class ContentView extends StatelessWidget {
   final int? qkind;
   final int? marks;
   @override
-  Widget build(BuildContext context) => DocCard(
-    dense: dense,
-    child: kind == 'lessons'
-        ? LessonView(doc: readLesson(content, title ?? ''), other: other == null ? null : readLesson(other, title ?? ''))
-        : QuestionView(doc: readQuestion(content), other: other == null ? null : readQuestion(other), kind: qkind ?? 0, marks: marks),
+  Widget build(BuildContext context) => MediaScope(
+    lesson: lesson ?? MediaScope.of(context),
+    child: DocCard(
+      dense: dense,
+      child: kind == 'lessons'
+          ? LessonView(doc: readLesson(content, title ?? ''), other: other == null ? null : readLesson(other, title ?? ''))
+          : QuestionView(doc: readQuestion(content), other: other == null ? null : readQuestion(other)),
+    ),
   );
 }
 
 /// Two versions next to each other (stacked on narrow screens); parts that differ are marked.
 class SideBySide extends StatelessWidget {
-  const SideBySide({super.key, required this.kind, required this.left, required this.right, this.title, this.qkind});
+  const SideBySide({super.key, required this.kind, required this.left, required this.right, this.title, this.qkind, this.lesson});
+  final String? lesson;
   final String kind;
   final (String, Json?) left;
   final (String, Json?) right;
@@ -615,7 +474,7 @@ class SideBySide extends StatelessWidget {
           style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.muted).copyWith(letterSpacing: 0.75),
         ),
         const SizedBox(height: 6),
-        ContentView(kind: kind, content: a.$2, other: b.$2, title: title, qkind: qkind, dense: true),
+        ContentView(kind: kind, content: a.$2, other: b.$2, title: title, qkind: qkind, dense: true, lesson: lesson),
       ],
     );
     if (!isWide(context)) return Column(children: [col(left, right), const SizedBox(height: 14), col(right, left)]);

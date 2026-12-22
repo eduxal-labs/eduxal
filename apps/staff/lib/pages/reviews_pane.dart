@@ -170,11 +170,19 @@ class _ReviewPaneState extends State<ReviewPane> {
     final title = _kind == 'lessons' ? widget.item.str('name') : null;
     final q = d.where.qrow;
     final reviews = d.ver.list('reviews');
+    final lesson = _kind == 'lessons' ? _id : (q?.s('lesson') ?? d.where.chain.where((p) => p.scope == 7).firstOrNull?.object);
     return [
       if (_compare && d.liveDoc != null)
-        SideBySide(kind: _kind, title: title, qkind: q?.n('kind'), left: ('Live now', d.liveDoc!.obj('content')), right: ('For review', d.ver.obj('content')))
+        SideBySide(
+          kind: _kind,
+          title: title,
+          lesson: lesson,
+          qkind: q?.n('kind'),
+          left: ('Live now', d.liveDoc!.obj('content')),
+          right: ('For review', d.ver.obj('content')),
+        )
       else
-        ContentView(kind: _kind, content: d.ver.obj('content'), title: title, qkind: q?.n('kind'), marks: q?.n('marks')),
+        ContentView(kind: _kind, content: d.ver.obj('content'), title: title, lesson: lesson, qkind: q?.n('kind'), marks: q?.n('marks')),
       if (reviews.isNotEmpty) ...[const SectionTitle('Reviews so far'), VerdictList(reviews: reviews)],
     ];
   }

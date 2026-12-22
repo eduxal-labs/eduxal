@@ -1,5 +1,6 @@
 // "My reviews" and the monthly leaderboard of the Reviews page (reviews.dart).
 
+import 'package:eduxal_core/content.dart' show RichLine;
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -72,7 +73,7 @@ class MyReviews extends StatelessWidget {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (r.str('stem').isNotEmpty) Text(r.str('stem'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 13)),
+          if (r.str('stem').isNotEmpty) RichLine(r.str('stem'), style: Ex.text(size: 13)),
           Text(r.s('path') ?? 'No longer in the curriculum', maxLines: 1, overflow: TextOverflow.ellipsis),
           if (r.str('comment').isNotEmpty)
             Padding(

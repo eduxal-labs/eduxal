@@ -481,9 +481,13 @@ class TipGroup extends StatelessWidget {
 
 /// A ⋯ button whose menu lists the given tips by icon and label.
 class MoreTips extends StatelessWidget {
-  const MoreTips({super.key, required this.tips, this.small = false});
+  const MoreTips({super.key, required this.tips, this.small = false, this.icon = LucideIcons.ellipsis, this.label = 'More actions'});
   final List<Tip> tips;
   final bool small;
+
+  /// The button that opens the menu (⋯ by default; + for an "add which kind" menu).
+  final IconData icon;
+  final String label;
   @override
   Widget build(BuildContext context) => MenuAnchor(
     alignmentOffset: const Offset(0, 6),
@@ -506,7 +510,7 @@ class MoreTips extends StatelessWidget {
         ),
     ],
     builder: (context, ctl, _) =>
-        Tip(icon: LucideIcons.ellipsis, label: 'More actions', size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
+        Tip(icon: icon, label: label, size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
   );
 }
 

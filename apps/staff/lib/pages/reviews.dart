@@ -5,6 +5,7 @@
 
 import 'dart:async';
 
+import 'package:eduxal_core/content.dart' show RichLine;
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -259,7 +260,7 @@ class _ReviewQueueState extends State<ReviewQueue> {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (x.str('stem').isNotEmpty) Text(x.str('stem'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 13)),
+          if (x.str('stem').isNotEmpty) RichLine(x.str('stem'), style: Ex.text(size: 13)),
           Text(x.str('path'), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 4),
           Approvals(count: x.i('approvals'), needed: x.n('needed')),

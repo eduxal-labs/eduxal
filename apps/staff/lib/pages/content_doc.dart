@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:eduxal_core/eduxal_core.dart';
+import 'package:material_ui/material_ui.dart' show IconData;
 
 import '../api.dart';
 import '../labels.dart';
@@ -77,6 +78,13 @@ class ItemData {
     return l != null && l.s('version') != live ? l.s('version') : null;
   }
 
+  /// Reviewers sent the latest draft back (changes requested or rejected): it can't go to review again.
+  bool get sentBack {
+    final l = latest;
+    if (draftV == null || l == null) return false;
+    return (l.n('changes') ?? 0) > 0 || (l.n('rejections') ?? 0) > 0 || (draft?.list('reviews').any((r) => (r.n('verdict') ?? 0) > 0) ?? false);
+  }
+
   /// A saved version newer than the live one.
   bool get pending => latest != null && latest!.s('version') != live;
 
@@ -93,10 +101,11 @@ class ItemData {
 Future<ItemData> loadItem(String kind, String id) async {
   final vs = await api.versions(kind, id);
   final probe = ItemData(vs: vs);
+  // The draft and the version in review carry reviews that others add at any time: always fetch them fresh.
   final r = await Future.wait<Json?>([
-    probe.draftV == null ? Future.value(null) : fetchVersion(kind, id, probe.draftV!),
+    probe.draftV == null ? Future.value(null) : api.version(kind, id, probe.draftV!),
     probe.live == null ? Future.value(null) : fetchVersion(kind, id, probe.live!),
-    probe.reviewV == null ? Future.value(null) : fetchVersion(kind, id, probe.reviewV!),
+    probe.reviewV == null ? Future.value(null) : api.version(kind, id, probe.reviewV!),
   ]);
   return ItemData(vs: vs, draft: r[0], liveDoc: r[1], review: r[2]);
 }
@@ -109,135 +118,330 @@ bool canReview(List<Place> chain, int status, Json? version) {
   return ['approve', 'request changes', 'reject'].any((a) => session.can('reviews', a, chain));
 }
 
-// ---------- lesson JSON ----------
+/// The hint under a field that takes wording (restricted Markdown with LaTeX maths).
+const richHint = '**bold**, *italic*, - lists, | tables |, maths between \$ \$';
+
+// ---------- lesson JSON (design/content-format.md) ----------
 
 String _str(Object? v) => v is String ? v : (v is num ? _num(v) : '');
 String _num(num v) => v is int || v == v.roundToDouble() && v.abs() < 1e15 ? '${v.toInt()}' : '$v';
 Map<String, dynamic> _obj(Object? v) => v is Map ? v.cast<String, dynamic>() : <String, dynamic>{};
+List<String> _strs(Object? v) => v is List ? v.map(_str).toList() : <String>[];
 
-class Section {
-  Section({this.heading = '', this.body = '', Map<String, dynamic>? extra}) : extra = extra ?? {};
-  String heading;
-  String body;
-  final Map<String, dynamic> extra;
+/// Lesson block types, in menu order: (type, name, icon).
+const blockTypes = <(String, String, IconData)>[
+  ('heading', 'Heading', LucideIcons.heading),
+  ('text', 'Text', LucideIcons.text),
+  ('example', 'Worked example', LucideIcons.notebookPen),
+  ('note', 'Note', LucideIcons.stickyNote),
+  ('image', 'Image', LucideIcons.image),
+  ('video', 'Video', LucideIcons.video),
+];
+(String, String, IconData) blockType(String t) => blockTypes.firstWhere((b) => b.$1 == t, orElse: () => blockTypes[1]);
+
+class ContentBlock {
+  ContentBlock(this.type, {this.text = '', this.title = '', this.level = 1, this.media, this.caption = ''});
+  String type;
+  String text;
+  String title;
+  int level;
+  String? media;
+  String caption;
+
+  bool get isMedia => type == 'image' || type == 'video';
+  ContentBlock copy() => ContentBlock(type, text: text, title: title, level: level, media: media, caption: caption);
+
+  Map<String, dynamic> toJson() => switch (type) {
+    'heading' => {'type': type, 'text': text.trim(), if (level != 1) 'level': level},
+    'example' => {'type': type, if (title.trim().isNotEmpty) 'title': title.trim(), 'text': text.trim()},
+    'image' || 'video' => {'type': type, 'media': media, if (caption.trim().isNotEmpty) 'caption': caption.trim()},
+    _ => {'type': type, 'text': text.trim()},
+  };
+
+  static ContentBlock fromJson(Map<String, dynamic> o) {
+    final t = _str(o['type']);
+    final level = o['level'];
+    return ContentBlock(
+      blockTypes.any((b) => b.$1 == t) ? t : 'text',
+      text: _str(o['text']),
+      title: _str(o['title']),
+      level: level is int && level >= 1 && level <= 3 ? level : 1,
+      media: o['media'] is String ? o['media'] as String : null,
+      caption: _str(o['caption']),
+    );
+  }
 }
 
 class LessonDoc {
-  LessonDoc({required this.title, required this.objectives, required this.sections, required this.extra});
+  LessonDoc({required this.title, required this.objectives, required this.blocks, Map<String, Json>? media}) : media = media ?? {};
   final String title;
   final List<String> objectives;
-  final List<Section> sections;
-  final Map<String, dynamic> extra;
+  final List<ContentBlock> blocks;
+
+  /// Every uploaded file the doc knows: { id: { kind, type, size, width?, height?, seconds?, alt?, poster? } }.
+  final Map<String, Json> media;
 }
 
-/// Reads any lesson JSON into title, objectives and sections; keys it does not know are kept in extra.
+/// Reads lesson JSON (old { sections } drafts are read as heading and text blocks).
 LessonDoc readLesson(Map<String, dynamic>? content, [String fallbackTitle = '']) {
-  final extra = {...?content}
-    ..remove('title')
-    ..remove('objectives')
-    ..remove('sections');
-  final title = content?['title'], objectives = content?['objectives'], sections = content?['sections'];
-  final objs = objectives is List
-      ? objectives.map(_str).toList()
-      : objectives is String
-      ? objectives.split('\n')
-      : <String>[];
-  var secs = sections is List
-      ? sections.map((s) {
-          if (s is String) return Section(body: s);
-          final o = _obj(s);
-          final rest = {...o}
-            ..remove('heading')
-            ..remove('title')
-            ..remove('body')
-            ..remove('text');
-          return Section(heading: _str(o['heading'] ?? o['title']), body: _str(o['body'] ?? o['text']), extra: rest);
-        }).toList()
-      : <Section>[];
-  if (secs.isEmpty && extra['body'] is String) {
-    secs = [Section(body: extra['body'] as String)];
-    extra.remove('body');
+  final c = content ?? const <String, dynamic>{};
+  final blocks = <ContentBlock>[];
+  if (c['blocks'] is List) {
+    for (final b in c['blocks'] as List) {
+      blocks.add(ContentBlock.fromJson(_obj(b)));
+    }
+  } else if (c['sections'] is List) {
+    for (final s in c['sections'] as List) {
+      final o = s is String ? {'body': s} : _obj(s);
+      final h = _str(o['heading'] ?? o['title']), b = _str(o['body'] ?? o['text']);
+      if (h.trim().isNotEmpty) blocks.add(ContentBlock('heading', text: h));
+      if (b.trim().isNotEmpty) blocks.add(ContentBlock('text', text: b));
+    }
   }
-  final t = _str(title);
+  final objectives = c['objectives'];
+  final t = _str(c['title']);
   return LessonDoc(
     title: t.isNotEmpty ? t : fallbackTitle,
-    objectives: objs.map((o) => o.trim()).where((o) => o.isNotEmpty).toList(),
-    sections: secs,
-    extra: extra,
+    objectives: (objectives is String ? objectives.split('\n') : _strs(objectives)).map((o) => o.trim()).where((o) => o.isNotEmpty).toList(),
+    blocks: blocks,
+    media: {for (final e in _obj(c['media']).entries) e.key: _obj(e.value)},
   );
 }
 
-Map<String, dynamic> writeLesson(LessonDoc d) => {
-  ...d.extra,
-  'title': d.title.trim(),
-  'objectives': d.objectives.map((o) => o.trim()).where((o) => o.isNotEmpty).toList(),
-  'sections': d.sections
-      .map((s) => <String, dynamic>{...s.extra, 'heading': s.heading.trim(), 'body': s.body.trim()})
-      .where((s) => (s['heading'] as String).isNotEmpty || (s['body'] as String).isNotEmpty || s.length > 2)
-      .toList(),
-};
+Map<String, dynamic> writeLesson(LessonDoc d) {
+  final blocks = [for (final b in d.blocks) b.toJson()];
+  // Only media a block (or a used video's cover) uses: the API refuses unused files.
+  final used = <String>{
+    for (final b in d.blocks)
+      if (b.isMedia && b.media != null) b.media!,
+  };
+  for (final id in [...used]) {
+    final poster = d.media[id]?['poster'];
+    if (poster is String) used.add(poster);
+  }
+  return {
+    'title': d.title.trim(),
+    'objectives': d.objectives.map((o) => o.trim()).where((o) => o.isNotEmpty).toList(),
+    if (used.isNotEmpty)
+      'media': {
+        for (final id in used)
+          if (d.media[id] != null) id: d.media[id],
+      },
+    'blocks': blocks,
+  };
+}
+
+/// What a lesson still needs before it can be saved, or null.
+String? lessonProblem(LessonDoc d) {
+  if (d.title.trim().isEmpty) return 'Give the lesson a title.';
+  if (d.blocks.isEmpty) return 'Add at least one block.';
+  for (final (i, b) in d.blocks.indexed) {
+    final name = '${blockType(b.type).$2} (block ${i + 1})';
+    if (b.isMedia && b.media == null) return '$name has no file yet.';
+    if (!b.isMedia && b.text.trim().isEmpty) return '$name is empty.';
+  }
+  return null;
+}
 
 // ---------- question JSON ----------
 
-class QuestionDoc {
-  QuestionDoc({this.stem = '', List<String>? options, this.correct, this.answer = '', this.scheme = '', Map<String, dynamic>? extra})
-    : options = options ?? [],
-      extra = extra ?? {};
-  final String stem;
-  final List<String> options;
-  final int? correct;
-  final String answer;
-  final String scheme;
-  final Map<String, dynamic> extra;
+/// Answer space kinds, in menu order: (kind, name, icon).
+const spaceKinds = <(String, String, IconData)>[
+  ('lines', 'Lines', LucideIcons.alignJustify),
+  ('answer', 'Answer line', LucideIcons.penLine),
+  ('digits', 'Digit boxes', LucideIcons.binary),
+  ('grid', 'Squares', LucideIcons.grid3x3),
+  ('graph', 'Graph paper', LucideIcons.chartSpline),
+  ('box', 'Box', LucideIcons.square),
+  ('table', 'Table', LucideIcons.table),
+  ('numberline', 'Number line', LucideIcons.ruler),
+  ('choice', 'Choice bubbles', LucideIcons.circleDot),
+  ('none', 'No space', LucideIcons.ban),
+];
+(String, String, IconData) spaceKind(String k) => spaceKinds.firstWhere((s) => s.$1 == k, orElse: () => spaceKinds.first);
+
+/// A new answer space of a kind, with sensible settings.
+Json newSpace(String kind) => switch (kind) {
+  'lines' => {'kind': kind, 'lines': 4},
+  'answer' => {'kind': kind},
+  'digits' => {'kind': kind, 'count': 4},
+  'grid' => {'kind': kind, 'rows': 10},
+  'graph' => {'kind': kind, 'width': 12, 'height': 10},
+  'box' => {'kind': kind, 'height': 6},
+  'table' => {
+    'kind': kind,
+    'columns': ['', ''],
+    'rows': 3,
+  },
+  'numberline' => {'kind': kind, 'min': 0, 'max': 10, 'step': 1},
+  _ => {'kind': kind},
+};
+
+class Rubric {
+  Rubric({this.marks = 1, this.point = '', List<String>? accept}) : accept = accept ?? [];
+  int marks;
+  String point;
+  List<String> accept;
+  Rubric copy() => Rubric(marks: marks, point: point, accept: [...accept]);
 }
 
-/// { stem, options?, answer?, scheme }: for multiple choice, answer is the index of the correct option.
-QuestionDoc readQuestion(Map<String, dynamic>? content) {
-  final c = content ?? const <String, dynamic>{};
-  final extra = {...c}
-    ..remove('stem')
-    ..remove('options')
-    ..remove('answer')
-    ..remove('scheme');
-  final options = c['options'], answer = c['answer'], scheme = c['scheme'];
-  final opts = options is List ? options.map((o) => o is Map ? _str(_obj(o)['text'] ?? _obj(o)['label']) : _str(o)).toList() : <String>[];
+class Part {
+  Part({this.label = '', this.text = '', List<String>? figures, this.options, this.correct, this.answer = '', List<Rubric>? rubric, List<Json>? space})
+    : figures = figures ?? [],
+      rubric = rubric ?? [Rubric()],
+      space = space ?? [];
+  String label;
+  String text;
+  List<String> figures;
+
+  /// Choices (2-8), or null for a written answer.
+  List<String>? options;
   int? correct;
-  var ans = '';
-  if (answer is num && opts.isNotEmpty) {
-    correct = answer >= 0 && answer < opts.length && answer == answer.roundToDouble() ? answer.toInt() : null;
-  } else if (answer is String && opts.isNotEmpty) {
-    final a = answer.trim();
-    final i = RegExp(r'^[A-Za-z]$').hasMatch(a) ? a.toUpperCase().codeUnitAt(0) - 65 : opts.indexWhere((o) => o.trim().toLowerCase() == a.toLowerCase());
-    if (i >= 0 && i < opts.length) {
-      correct = i;
-    } else {
-      ans = answer;
-    }
-  } else if (answer is String) {
-    ans = answer;
-  } else if (answer != null) {
-    ans = jsonEncode(answer);
-  }
-  return QuestionDoc(
-    stem: _str(c['stem']),
-    options: opts,
+  String answer;
+  List<Rubric> rubric;
+  List<Json> space;
+
+  /// A part's marks are the sum of its marking points.
+  int get marks => rubric.fold(0, (m, r) => m + r.marks);
+
+  Part copy() => Part(
+    label: label,
+    text: text,
+    figures: [...figures],
+    options: options == null ? null : [...options!],
     correct: correct,
-    answer: ans,
-    scheme: scheme is List ? scheme.map(_str).join('\n') : _str(scheme),
-    extra: extra,
+    answer: answer,
+    rubric: [for (final r in rubric) r.copy()],
+    space: [for (final s in space) Map<String, dynamic>.of(s)],
   );
 }
 
-Map<String, dynamic> writeQuestion(QuestionDoc d, int kind) {
-  final out = <String, dynamic>{...d.extra, 'stem': d.stem.trim()};
-  if (kind == 0) {
-    out['options'] = d.options.map((o) => o.trim()).toList();
-    out['answer'] = d.correct;
-  } else if (d.answer.trim().isNotEmpty) {
-    out['answer'] = d.answer.trim();
+class QuestionDoc {
+  QuestionDoc({this.stem = '', Map<String, Json>? media, List<String>? figures, List<Part>? parts})
+    : media = media ?? {},
+      figures = figures ?? [],
+      parts = parts ?? [Part()];
+  String stem;
+  final Map<String, Json> media;
+  List<String> figures;
+  List<Part> parts;
+
+  int get marks => parts.fold(0, (m, p) => m + p.marks);
+  QuestionDoc copy() => QuestionDoc(stem: stem, media: {...media}, figures: [...figures], parts: [for (final p in parts) p.copy()]);
+}
+
+QuestionDoc readQuestion(Map<String, dynamic>? content) {
+  final c = content ?? const <String, dynamic>{};
+  final parts = <Part>[];
+  if (c['parts'] is List) {
+    for (final x in c['parts'] as List) {
+      final o = _obj(x);
+      final options = o['options'] is List ? _strs(o['options']) : null;
+      final answer = o['answer'];
+      parts.add(
+        Part(
+          label: _str(o['label']),
+          text: _str(o['text']),
+          figures: _strs(o['figures']),
+          options: options,
+          correct: options != null && answer is int && answer >= 0 && answer < options.length ? answer : null,
+          answer: options == null ? _str(answer) : '',
+          rubric: o['rubric'] is List
+              ? [
+                  for (final r in o['rubric'] as List)
+                    Rubric(marks: _obj(r)['marks'] is int ? _obj(r)['marks'] as int : 1, point: _str(_obj(r)['point']), accept: _strs(_obj(r)['accept'])),
+                ]
+              : [],
+          space: [for (final s in (o['space'] is List ? o['space'] as List : const [])) _obj(s)],
+        ),
+      );
+    }
+  } else {
+    // An old { stem, options?, answer?, scheme } draft: one part.
+    final options = c['options'] is List ? _strs(c['options']) : null;
+    final answer = c['answer'];
+    parts.add(
+      Part(
+        options: options,
+        correct: options != null && answer is int ? answer : null,
+        answer: options == null ? _str(answer) : '',
+        rubric: [if (_str(c['scheme']).trim().isNotEmpty) Rubric(point: _str(c['scheme']))],
+      ),
+    );
   }
-  out['scheme'] = d.scheme.trim();
-  return out;
+  return QuestionDoc(
+    stem: _str(c['stem']),
+    media: {for (final e in _obj(c['media']).entries) e.key: _obj(e.value)},
+    figures: _strs(c['figures']),
+    parts: parts.isEmpty ? [Part()] : parts,
+  );
+}
+
+Map<String, dynamic> writeQuestion(QuestionDoc d) {
+  final single = d.parts.length == 1;
+  final used = <String>{...d.figures, for (final p in d.parts) ...p.figures};
+  return {
+    'stem': d.stem.trim(),
+    if (used.isNotEmpty)
+      'media': {
+        for (final id in used)
+          if (d.media[id] != null) id: d.media[id],
+      },
+    if (d.figures.isNotEmpty) 'figures': d.figures,
+    'parts': [
+      for (final p in d.parts)
+        {
+          if (!single || p.label.trim().isNotEmpty) 'label': p.label.trim(),
+          if (p.text.trim().isNotEmpty) 'text': p.text.trim(),
+          if (p.figures.isNotEmpty) 'figures': p.figures,
+          'marks': p.marks,
+          if (p.options != null) ...{'options': p.options!.map((o) => o.trim()).toList(), 'answer': p.correct},
+          if (p.options == null && p.answer.trim().isNotEmpty) 'answer': p.answer.trim(),
+          'rubric': [
+            for (final r in p.rubric)
+              {
+                'marks': r.marks,
+                'point': r.point.trim(),
+                if (r.accept.any((a) => a.trim().isNotEmpty)) 'accept': r.accept.map((a) => a.trim()).where((a) => a.isNotEmpty).toList(),
+              },
+          ],
+          if (p.space.isNotEmpty) 'space': p.space,
+        },
+    ],
+  };
+}
+
+/// Next part label after the ones used: a, b, c…
+String nextLabel(List<Part> parts) {
+  for (var i = 0; i < 26; i++) {
+    final l = String.fromCharCode(97 + i);
+    if (!parts.any((p) => p.label == l)) return l;
+  }
+  return '';
+}
+
+/// What a question still needs before it can be saved, or null.
+String? questionProblem(QuestionDoc d) {
+  if (d.stem.trim().isEmpty) return 'Write the question.';
+  final many = d.parts.length > 1;
+  final labels = <String>{};
+  for (final (i, p) in d.parts.indexed) {
+    final name = many ? 'Part ${p.label.isEmpty ? i + 1 : '(${p.label})'}' : 'The question';
+    if (many) {
+      if (!RegExp(r'^[a-z0-9ivx]{1,4}$', caseSensitive: false).hasMatch(p.label)) return '$name needs a short label (a, b, i, ii…).';
+      if (!labels.add(p.label)) return 'Two parts are labelled (${p.label}).';
+    }
+    if (p.options != null) {
+      if (p.options!.length < 2) return '$name needs at least 2 options.';
+      if (p.options!.any((o) => o.trim().isEmpty)) return '$name has an empty option.';
+      if (p.correct == null) return 'Mark the right option in ${name.toLowerCase()}.';
+    }
+    if (p.rubric.isEmpty) return '$name needs at least one marking point.';
+    if (p.rubric.any((r) => r.point.trim().isEmpty)) return '$name has an empty marking point.';
+    if (p.rubric.any((r) => r.marks < 1)) return 'Each marking point in ${name.toLowerCase()} is worth at least 1 mark.';
+    if (p.space.length > 6) return '$name can have at most 6 answer spaces.';
+  }
+  return null;
 }
 
 /// Same JSON, for "unchanged" checks.

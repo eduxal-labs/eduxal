@@ -1,6 +1,7 @@
 // The lesson's question bank (mirrors the questions half of dashboard/src/pages/Lesson.tsx): the list,
 // one question (?q=<id>) in a side panel on desktop or a page on phones, and the question editor.
 
+import 'package:eduxal_core/content.dart' show RichLine;
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -9,6 +10,7 @@ import '../session.dart';
 import 'content_doc.dart';
 import 'content_widgets.dart';
 import 'jobs_widgets.dart';
+import 'question_editor.dart';
 
 class QuestionsTab extends StatefulWidget {
   const QuestionsTab({super.key, required this.lesson, required this.chain, required this.questions, required this.error, required this.reload, this.openId});
@@ -140,12 +142,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                   ),
                   title: q.str('stem').isEmpty
                       ? Text('No text yet', style: Ex.text(color: Ex.muted))
-                      : Text(
-                          q.str('stem'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Ex.text(weight: FontWeight.w500),
-                        ),
+                      : RichLine(q.str('stem'), maxLines: 2, style: Ex.text(weight: FontWeight.w500)),
                   subtitle: Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Wrap(
@@ -370,7 +367,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
 
   List<Widget> _body(Json q, ItemData it) {
     final showPublish = _may('publish') && it.pending && _status != 3;
-    final showSubmit = _may('submit for review') && it.pending && _status == 0;
+    final showSubmit = _may('submit for review') && it.pending && _status == 0 && !it.sentBack;
     return [
       // As the web's state bar: status on the left, publish and submit on the right.
       StateBar(
@@ -381,6 +378,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
             FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit for review')),
         ],
       ),
+      if (it.sentBack && _status == 0) SentBackNote(canEdit: _may('edit')),
       if (it.verdicts.isNotEmpty) ...[const SizedBox(height: 10), VerdictList(reviews: it.verdicts)],
       if (canReview(widget.chain, _status, it.review))
         ReviewBox(kind: 'questions', object: widget.id, version: it.review!.str('version'), chain: widget.chain, onDone: (_) => _changed()),
@@ -430,7 +428,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
           future: _old,
           builder: (context, snap) => snap.data == null
               ? (snap.hasError ? ErrorState(error: snap.error) : const Skeleton(rows: 2))
-              : ContentView(kind: 'questions', content: snap.data!.obj('content'), qkind: q.i('kind'), marks: q.i('marks')),
+              : ContentView(kind: 'questions', content: snap.data!.obj('content'), qkind: q.i('kind'), marks: q.i('marks'), lesson: widget.lessonId),
         ),
       ],
     );
@@ -443,7 +441,13 @@ class _QuestionPanelState extends State<QuestionPanel> {
       return Column(
         children: [
           switcher!,
-          SideBySide(kind: 'questions', qkind: q.i('kind'), left: ('Live', it.liveDoc?.obj('content')), right: ('Latest draft', it.draft?.obj('content'))),
+          SideBySide(
+            kind: 'questions',
+            qkind: q.i('kind'),
+            lesson: widget.lessonId,
+            left: ('Live', it.liveDoc?.obj('content')),
+            right: ('Latest draft', it.draft?.obj('content')),
+          ),
         ],
       );
     }
@@ -455,281 +459,8 @@ class _QuestionPanelState extends State<QuestionPanel> {
         if (v == null)
           Text('No version saved yet.', style: Ex.text(color: Ex.muted))
         else
-          ContentView(kind: 'questions', content: v.obj('content'), qkind: q.i('kind'), marks: q.i('marks')),
+          ContentView(kind: 'questions', content: v.obj('content'), qkind: q.i('kind'), marks: q.i('marks'), lesson: widget.lessonId),
       ],
     );
   }
-}
-
-// ---------- the question editor ----------
-
-/// Adds a question, or edits one (saving a new version when the content changed). Resolves to its id once saved.
-Future<String?> openQuestionEditor(BuildContext context, {required String lesson, Json? question, QuestionDoc? initial, required bool canSubmit}) =>
-    openSheet<String>(
-      context,
-      builder: (_) => _QuestionEditor(lesson: lesson, question: question, initial: initial, canSubmit: canSubmit),
-    );
-
-class _QuestionEditor extends StatefulWidget {
-  const _QuestionEditor({required this.lesson, this.question, this.initial, required this.canSubmit});
-  final String lesson;
-  final Json? question;
-  final QuestionDoc? initial;
-  final bool canSubmit;
-  @override
-  State<_QuestionEditor> createState() => _QuestionEditorState();
-}
-
-class _QuestionEditorState extends State<_QuestionEditor> {
-  late final QuestionDoc _start = widget.initial ?? QuestionDoc(options: ['', '', '', '']);
-  late int _kind = widget.question?.i('kind') ?? 0;
-  late final _marks = TextEditingController(text: '${widget.question?.n('marks') ?? 1}');
-  late int _difficulty = widget.question?.n('difficulty') ?? 2;
-  late final _stem = TextEditingController(text: _start.stem);
-  late final List<TextEditingController> _options = (_start.options.isNotEmpty ? _start.options : ['', '', '', ''])
-      .map((o) => TextEditingController(text: o))
-      .toList();
-  late int? _correct = _start.correct;
-  late final _answer = TextEditingController(text: _start.answer);
-  late final _scheme = TextEditingController(text: _start.scheme);
-  bool _busy = false;
-  String _error = '';
-  bool _duplicate = false;
-
-  @override
-  void dispose() {
-    for (final c in [_marks, _stem, _answer, _scheme, ..._options]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  void _setKind(int k) => setState(() {
-    _kind = k;
-    if (k == 0 && _options.length < 2) {
-      for (final c in _options) {
-        c.dispose();
-      }
-      _options
-        ..clear()
-        ..addAll(List.generate(4, (_) => TextEditingController()));
-    }
-  });
-
-  QuestionDoc get _doc => QuestionDoc(
-    stem: _stem.text,
-    options: _options.map((c) => c.text).toList(),
-    correct: _correct,
-    answer: _answer.text,
-    scheme: _scheme.text,
-    extra: _start.extra,
-  );
-
-  Future<void> _save(bool submit) async {
-    setState(() {
-      _error = '';
-      _duplicate = false;
-    });
-    final m = int.tryParse(_marks.text.trim());
-    if (_stem.text.trim().isEmpty) return setState(() => _error = 'Write the question.');
-    if (m == null || m < 1 || m > 200) return setState(() => _error = 'Marks must be a whole number from 1 to 200.');
-    if (_kind == 0) {
-      final filled = _options.map((c) => c.text.trim()).toList();
-      if (filled.where((o) => o.isNotEmpty).length < 2 || filled.any((o) => o.isEmpty)) {
-        return setState(() => _error = 'Give at least two options and fill or remove the empty ones.');
-      }
-      if (_correct == null || _correct! >= _options.length) return setState(() => _error = 'Mark the correct option.');
-    }
-    final content = writeQuestion(_doc, _kind);
-    setState(() => _busy = true);
-    try {
-      final q = widget.question;
-      String id;
-      String? version;
-      if (q == null) {
-        final r = await api.createQuestion(widget.lesson, {'kind': _kind, 'marks': m, 'difficulty': _difficulty, 'content': content});
-        id = r.str('id');
-        version = r.s('version');
-      } else {
-        id = q.str('id');
-        if (q.i('kind') != _kind || q.i('marks') != m || q.i('difficulty') != _difficulty) {
-          await api.updateQuestion(id, {'kind': _kind, 'marks': m, 'difficulty': _difficulty});
-        }
-        final before = widget.initial == null ? null : writeQuestion(widget.initial!, q.i('kind'));
-        if (before == null || !sameJson(content, before) || q.i('kind') != _kind) version = (await api.saveVersion('questions', id, content)).s('version');
-      }
-      if (submit) await api.submit('questions', id, version);
-      toast(q != null ? (version != null ? 'Saved as a new version' : 'Saved') : 'Question added');
-      if (submit) toast('Sent for review');
-      if (mounted) Navigator.of(context).pop(id);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        if (e is ApiError && e.code == 'duplicate') {
-          _duplicate = true;
-          _error = 'This lesson already has a question with the same wording. Change the wording, or edit the one that exists.';
-        } else {
-          _error = errorText(e);
-        }
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final editing = widget.question != null;
-    final title = editing ? 'Edit question' : 'Add a question';
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SheetHead(title, onClose: _busy ? null : () => Navigator.of(context).pop()),
-          if (editing)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Saving makes a new version for review. The live version stays until a new one is approved.',
-                style: Ex.text(size: 14, color: Ex.muted),
-              ),
-            ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: DropdownButtonFormField<int>(
-                  initialValue: _kind,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Kind'),
-                  items: [
-                    for (final k in [0, 1, 2, 3, 4]) DropdownMenuItem(value: k, child: Text(questionKind[k]!.$1)),
-                  ],
-                  onChanged: (k) => k == null ? null : _setKind(k),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  controller: _marks,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Marks'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text('Difficulty', style: Ex.text(size: 13.5, weight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          FilterTabs<int>(value: _difficulty, options: [for (var d = 1; d <= 5; d++) (d, '$d', null)], onChanged: (d) => setState(() => _difficulty = d)),
-          Text('1 is easiest, 5 hardest.', style: Ex.text(size: 12.5, color: Ex.muted)),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _stem,
-            minLines: 3,
-            maxLines: 8,
-            onChanged: (_) => _duplicate ? setState(() => _duplicate = false) : null,
-            decoration: InputDecoration(labelText: 'Question', alignLabelWithHint: true, errorText: _duplicate ? 'Same wording as another question' : null),
-          ),
-          if (_kind == 0) _optionsField(),
-          if (_kind != 0) ...[
-            const SizedBox(height: 14),
-            TextField(
-              controller: _answer,
-              minLines: 3,
-              maxLines: 8,
-              decoration: const InputDecoration(labelText: 'Model answer (optional)', alignLabelWithHint: true),
-            ),
-          ],
-          const SizedBox(height: 14),
-          TextField(
-            controller: _scheme,
-            minLines: 3,
-            maxLines: 8,
-            decoration: InputDecoration(
-              labelText: 'Marking scheme',
-              alignLabelWithHint: true,
-              hintText: _kind == 0 ? 'e.g. 1 mark for the correct option' : 'Where each mark is earned, one point per line',
-            ),
-          ),
-          if (_error.isNotEmpty) FormError(_error),
-          const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
-              if (widget.canSubmit) OutlinedButton(onPressed: _busy ? null : () => _save(true), child: const Text('Save and submit')),
-              FilledButton(
-                onPressed: _busy ? null : () => _save(false),
-                child: Text(
-                  _busy
-                      ? 'Saving…'
-                      : editing
-                      ? 'Save'
-                      : 'Add question',
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _optionsField() => Padding(
-    padding: const EdgeInsets.only(top: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Options (pick the correct one)', style: Ex.text(size: 13.5, weight: FontWeight.w600)),
-        RadioGroup<int>(
-          groupValue: _correct,
-          onChanged: (v) => setState(() => _correct = v),
-          child: Column(
-            children: [
-              for (final (i, c) in _options.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    children: [
-                      Tooltip(
-                        message: 'Option ${letter(i)} is correct',
-                        child: Radio<int>(value: i),
-                      ),
-                      SizedBox(
-                        width: 20,
-                        child: Text(letter(i), style: Ex.text(weight: FontWeight.w700)),
-                      ),
-                      Expanded(
-                        child: TextField(
-                          controller: c,
-                          decoration: InputDecoration(hintText: 'Option ${letter(i)}', isDense: true),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Remove option',
-                        onPressed: _options.length <= 2
-                            ? null
-                            : () => setState(() {
-                                _options.removeAt(i).dispose();
-                                final cur = _correct;
-                                _correct = cur == null || cur == i ? null : (cur > i ? cur - 1 : cur);
-                              }),
-                        icon: const Icon(Icons.close, size: 18),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        if (_options.length < 8) TextButton(onPressed: () => setState(() => _options.add(TextEditingController())), child: const Text('Add an option')),
-      ],
-    ),
-  );
 }

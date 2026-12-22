@@ -10,7 +10,9 @@ import '../api.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'content_doc.dart';
+import 'content_media.dart';
 import 'content_widgets.dart';
+import 'lesson_editor.dart';
 import 'jobs_widgets.dart';
 import 'lesson_questions.dart';
 
@@ -61,13 +63,19 @@ class FactsRow extends StatelessWidget {
           children: [
             Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
             const SizedBox(height: 4),
-            DefaultTextStyle.merge(style: Ex.text(size: 15, weight: FontWeight.w600), child: f.$2),
+            DefaultTextStyle.merge(
+              style: Ex.text(size: 15, weight: FontWeight.w600),
+              child: f.$2,
+            ),
           ],
         ),
       );
       return Container(
         decoration: BoxDecoration(
-          border: const Border(top: BorderSide(color: Ex.line), bottom: BorderSide(color: Ex.line)),
+          border: const Border(
+            top: BorderSide(color: Ex.line),
+            bottom: BorderSide(color: Ex.line),
+          ),
         ),
         child: Column(
           children: [
@@ -75,9 +83,7 @@ class FactsRow extends StatelessWidget {
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var j = 0; j < cols; j++) Expanded(child: r * cols + j < facts.length ? cell(facts[r * cols + j]) : const SizedBox.shrink()),
-                  ],
+                  children: [for (var j = 0; j < cols; j++) Expanded(child: r * cols + j < facts.length ? cell(facts[r * cols + j]) : const SizedBox.shrink())],
                 ),
               ),
           ],
@@ -163,20 +169,23 @@ class _LessonWorkspaceState extends State<LessonWorkspace> {
           onChanged: (v) => setQuery(context, {'tab': v == 'content' ? null : v, 'q': null}),
         ),
         const SizedBox(height: 16),
-        switch (tab) {
-          'questions' => QuestionsTab(
-            key: ValueKey('q$_id'),
-            lesson: widget.lesson,
-            chain: widget.chain,
-            questions: _qs,
-            error: _qsError,
-            reload: _loadQuestions,
-            openId: widget.args.q('q'),
-          ),
-          'versions' => VersionsTab(key: ValueKey('v$_id'), kind: 'lessons', id: _id, title: widget.lesson.str('name')),
-          'ai' => LessonAi(key: ValueKey('ai$_id'), lesson: _id, chain: widget.chain),
-          _ => ContentTab(key: ValueKey('c$_id'), lesson: widget.lesson, chain: widget.chain, onChanged: widget.onChanged),
-        },
+        MediaScope(
+          lesson: _id,
+          child: switch (tab) {
+            'questions' => QuestionsTab(
+              key: ValueKey('q$_id'),
+              lesson: widget.lesson,
+              chain: widget.chain,
+              questions: _qs,
+              error: _qsError,
+              reload: _loadQuestions,
+              openId: widget.args.q('q'),
+            ),
+            'versions' => VersionsTab(key: ValueKey('v$_id'), kind: 'lessons', id: _id, title: widget.lesson.str('name')),
+            'ai' => LessonAi(key: ValueKey('ai$_id'), lesson: _id, chain: widget.chain),
+            _ => ContentTab(key: ValueKey('c$_id'), lesson: widget.lesson, chain: widget.chain, onChanged: widget.onChanged),
+          },
+        ),
       ],
     );
   }
@@ -280,6 +289,7 @@ class _ContentTabState extends State<ContentTab> {
     final name = widget.lesson.str('name');
     if (_editing) {
       return LessonEditor(
+        lesson: _id,
         initial: readLesson(it.draft?.obj('content') ?? it.liveDoc?.obj('content'), name),
         inReview: _status == 1,
         canSubmit: _may('submit for review'),
@@ -288,7 +298,7 @@ class _ContentTabState extends State<ContentTab> {
       );
     }
     final showPublish = _may('publish') && it.pending && _status != 3;
-    final showSubmit = _may('submit for review') && it.pending && _status == 0;
+    final showSubmit = _may('submit for review') && it.pending && _status == 0 && !it.sentBack;
     final reviewing = canReview(widget.chain, _status, it.review);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,12 +313,12 @@ class _ContentTabState extends State<ContentTab> {
                 label: it.latest != null ? 'Edit (saves a new version)' : 'Write the lesson',
                 onPressed: () => setState(() => _editing = true),
               ),
-            if (showPublish)
-              OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
+            if (showPublish) OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
             if (showSubmit)
               FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit for review')),
           ],
         ),
+        if (it.sentBack && _status == 0) SentBackNote(canEdit: _may('edit')),
         if (it.verdicts.isNotEmpty) ...[
           SectionTitle('Reviews of the ${_status == 1 ? 'version in review' : 'latest draft'}'),
           VerdictList(reviews: it.verdicts),
@@ -336,7 +346,7 @@ class _ContentTabState extends State<ContentTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ModeSwitch(value: _mode, onChanged: (m) => setState(() => _mode = m)),
-          SideBySide(kind: 'lessons', title: name, left: ('Live', it.liveDoc?.obj('content')), right: ('Latest draft', it.draft?.obj('content'))),
+          SideBySide(kind: 'lessons', title: name, lesson: _id, left: ('Live', it.liveDoc?.obj('content')), right: ('Latest draft', it.draft?.obj('content'))),
         ],
       );
     }
@@ -352,195 +362,11 @@ class _ContentTabState extends State<ContentTab> {
             style: Ex.mutedSmall,
           ),
           const SizedBox(height: 12),
-          ContentView(kind: 'lessons', content: v.obj('content'), title: name),
+          ContentView(kind: 'lessons', content: v.obj('content'), title: name, lesson: _id),
         ],
       ],
     );
   }
-}
-
-// ---------- the lesson editor ----------
-
-class _SectionCtl {
-  _SectionCtl(Section s) : heading = TextEditingController(text: s.heading), body = TextEditingController(text: s.body), extra = s.extra;
-  final TextEditingController heading;
-  final TextEditingController body;
-  final Map<String, dynamic> extra;
-  void dispose() {
-    heading.dispose();
-    body.dispose();
-  }
-}
-
-class LessonEditor extends StatefulWidget {
-  const LessonEditor({super.key, required this.initial, required this.inReview, required this.canSubmit, required this.onCancel, required this.onSave});
-  final LessonDoc initial;
-  final bool inReview;
-  final bool canSubmit;
-  final VoidCallback onCancel;
-  final Future<void> Function(LessonDoc doc, bool submit) onSave;
-  @override
-  State<LessonEditor> createState() => _LessonEditorState();
-}
-
-class _LessonEditorState extends State<LessonEditor> {
-  late final _title = TextEditingController(text: widget.initial.title)..addListener(_touch);
-  late final _objectives = TextEditingController(text: widget.initial.objectives.join('\n'))..addListener(_touch);
-  late final List<_SectionCtl> _sections = (widget.initial.sections.isEmpty ? [Section()] : widget.initial.sections).map(_ctl).toList();
-  bool _busy = false;
-  String _error = '';
-
-  _SectionCtl _ctl(Section s) => _SectionCtl(s)
-    ..heading.addListener(_touch)
-    ..body.addListener(_touch);
-
-  void _touch() => setState(() {});
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _objectives.dispose();
-    for (final s in _sections) {
-      s.dispose();
-    }
-    super.dispose();
-  }
-
-  LessonDoc get _doc => LessonDoc(
-    title: _title.text,
-    objectives: _objectives.text.split('\n'),
-    sections: [for (final s in _sections) Section(heading: s.heading.text, body: s.body.text, extra: s.extra)],
-    extra: widget.initial.extra,
-  );
-
-  bool get _unchanged => sameJson(writeLesson(_doc), writeLesson(widget.initial));
-
-  Future<void> _go(bool submit) async {
-    if (_title.text.trim().isEmpty) return setState(() => _error = 'Give the lesson a title.');
-    if (!_sections.any((s) => s.body.text.trim().isNotEmpty)) return setState(() => _error = 'Write at least one section.');
-    setState(() {
-      _busy = true;
-      _error = '';
-    });
-    try {
-      await widget.onSave(_doc, submit);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = errorText(e);
-        });
-      }
-    }
-  }
-
-  void _move(int i, int d) => setState(() {
-    final x = _sections[i];
-    _sections[i] = _sections[i + d];
-    _sections[i + d] = x;
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final disabled = _busy || _unchanged;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Edit lesson', style: Ex.heading(size: 19)),
-        const SizedBox(height: 4),
-        Text(
-          'Saving makes a new version. The live version stays live until a new one is approved.'
-          '${widget.inReview ? ' This lesson is in review: saving takes it out, and the approvals so far no longer count.' : ''}',
-          style: Ex.mutedSmall,
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _title,
-          maxLength: 200,
-          decoration: const InputDecoration(labelText: 'Title', counterText: ''),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _objectives,
-          minLines: 3,
-          maxLines: 8,
-          decoration: const InputDecoration(
-            labelText: 'Learning objectives (one per line)',
-            hintText: 'By the end of the lesson, the learner should be able to…',
-            alignLabelWithHint: true,
-          ),
-        ),
-        for (final (i, s) in _sections.indexed) _section(i, s),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => setState(() => _sections.add(_ctl(Section()))),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add a section'),
-          ),
-        ),
-        if (_error.isNotEmpty) FormError(_error),
-        const SizedBox(height: 14),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            OutlinedButton(onPressed: _busy ? null : widget.onCancel, child: const Text('Cancel')),
-            if (widget.canSubmit) OutlinedButton(onPressed: disabled ? null : () => _go(true), child: const Text('Save and submit')),
-            FilledButton(onPressed: disabled ? null : () => _go(false), child: Text(_busy ? 'Saving…' : 'Save version')),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _section(int i, _SectionCtl s) => Container(
-    margin: const EdgeInsets.only(top: 16),
-    padding: const EdgeInsets.only(top: 6),
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: Ex.line)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Section ${i + 1}',
-                style: Ex.text(size: 13, color: Ex.muted, weight: FontWeight.w700),
-              ),
-            ),
-            IconButton(tooltip: 'Move up', onPressed: i == 0 ? null : () => _move(i, -1), icon: const Icon(Icons.keyboard_arrow_up)),
-            IconButton(tooltip: 'Move down', onPressed: i == _sections.length - 1 ? null : () => _move(i, 1), icon: const Icon(Icons.keyboard_arrow_down)),
-            IconButton(
-              tooltip: 'Remove section',
-              onPressed: _sections.length == 1 ? null : () => setState(() => _sections.removeAt(i).dispose()),
-              icon: const Icon(Icons.delete_outline),
-            ),
-          ],
-        ),
-        TextField(
-          controller: s.heading,
-          maxLength: 200,
-          decoration: InputDecoration(hintText: 'Heading, e.g. Introduction', labelText: 'Section ${i + 1} heading', counterText: ''),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: s.body,
-          minLines: 7,
-          maxLines: 20,
-          keyboardType: TextInputType.multiline,
-          decoration: InputDecoration(
-            labelText: 'Section ${i + 1} text',
-            alignLabelWithHint: true,
-            hintText: 'Write the notes. A blank line starts a new paragraph; lines starting with "- " make a list.',
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 // ---------- versions ----------
@@ -585,16 +411,22 @@ Future<void> openVersion(
   String? live,
   required String title,
   int? qkind,
-}) => openPanel(
-  context,
-  wide: true,
-  title: info.b('current')
-      ? 'Live version'
-      : info.b('in_review')
-      ? 'Version in review'
-      : 'Version',
-  builder: (_) => VersionPanel(kind: kind, id: id, info: info, live: live, title: title, qkind: qkind),
-);
+}) {
+  final lesson = MediaScope.of(context);
+  return openPanel(
+    context,
+    wide: true,
+    title: info.b('current')
+        ? 'Live version'
+        : info.b('in_review')
+        ? 'Version in review'
+        : 'Version',
+    builder: (_) => MediaScope(
+      lesson: lesson,
+      child: VersionPanel(kind: kind, id: id, info: info, live: live, title: title, qkind: qkind),
+    ),
+  );
+}
 
 class VersionPanel extends StatefulWidget {
   const VersionPanel({super.key, required this.kind, required this.id, required this.info, this.live, required this.title, this.qkind});
