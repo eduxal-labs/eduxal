@@ -131,13 +131,24 @@ class _NewWorkPageState extends State<NewWorkPage> {
     return l?.$2 ?? _topicRow?.name ?? '';
   }
 
+  /// The name follows the chosen topic (or lesson) until the teacher types their own; clearing the
+  /// field hands it back. A topic or lesson this class was already assessed on gets its redo number:
+  /// "Fractions", then "Fractions · Redo 1", "Fractions · Redo 2" …
   void _suggestTitle() {
     if (_titleEdited || _class == null) return;
     final s = School.of(context);
     final a = bytesOf(_class!.allocation);
-    final n = 1 + (_homework ? s.db.count('SELECT count(*) FROM homeworks WHERE allocation = ?', [a]) : s.db.count('SELECT count(*) FROM assessments WHERE allocation = ?', [a]));
-    final sub = shortSubject(_class!.subjectName);
-    _title.text = _homework ? '$sub homework $n · $_focusName' : '$sub CAT $n · $_focusName';
+    if (_homework) {
+      final n = 1 + s.db.count('SELECT count(*) FROM homeworks WHERE allocation = ?', [a]);
+      _title.text = '${shortSubject(_class!.subjectName)} homework $n · $_focusName';
+      return;
+    }
+    final item = _lesson ?? _topic;
+    if (item == null) {
+      _title.text = '';
+      return;
+    }
+    _title.text = assessmentName(_focusName, s.db.count('SELECT count(*) FROM assessments WHERE allocation = ? AND item = ?', [a, bytesOf(item)]));
   }
 
   bool get _ready => _class != null && (_homework ? _hwTopics.isNotEmpty : _topic != null);
@@ -177,6 +188,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
   void _create() {
     final s = School.of(context);
     final c = _class!;
+    if (_title.text.trim().isEmpty) _suggestTitle();
     final title = _title.text.trim().isEmpty ? 'New work' : _title.text.trim();
     final id = newId();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -419,8 +431,9 @@ class _NewWorkPageState extends State<NewWorkPage> {
           child: TextField(
             controller: _title,
             decoration: _box,
-            onChanged: (_) {
-              _titleEdited = true;
+            onChanged: (v) {
+              // an emptied field goes back to following the topic (filled again on the next pick, or on save)
+              _titleEdited = v.trim().isNotEmpty;
               _touched = true;
             },
           ),
@@ -476,3 +489,7 @@ class _Steps extends StatelessWidget {
     ),
   );
 }
+
+/// An assessment's name from its topic or lesson and how many times this class was already
+/// assessed on it: "Fractions", then "Fractions · Redo 1", "Fractions · Redo 2" …
+String assessmentName(String focus, int before) => before == 0 ? focus : '$focus · Redo $before';
