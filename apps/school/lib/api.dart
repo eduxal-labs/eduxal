@@ -52,6 +52,10 @@ class SchoolApi {
   Future<Uint8List> logo(String school) => c.bytes('/logos/schools/$school');
 
   // school files (HTTP, not the socket): photos, scans, notice files
+  // published lessons and questions (content format Dec 22 2026); versions and media never change
+  Future<Json> topicContent(String school, String topic) => c.get('/schools/$school/content/topics/$topic', {'content': '1'});
+  Future<Json> contentVersion(String school, String kind, String id, String version) => c.get('/schools/$school/content/$kind/$id/$version');
+  Future<Uint8List> contentMedia(String school, String lesson, String media) => c.bytes('/schools/$school/content/lessons/$lesson/media/$media');
   Future<Uint8List> studentPhoto(String school, String student) => c.bytes('/schools/$school/files/students/$student/photo');
   Future<void> putStudentPhoto(String school, String student, Uint8List bytes, String mime) =>
       c.request<Object?>('PUT', '/schools/$school/files/students/$student/photo', raw: bytes, rawType: mime);

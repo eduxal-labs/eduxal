@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../content/pages.dart';
+
 import '../data/db.dart' show Rec;
 import '../data/ids.dart';
 import '../ui/kit.dart';
@@ -215,6 +217,14 @@ class StreamPage extends StatelessWidget {
         return DrillPage(
           title: d.name,
           subtitle: sub,
+          actions: [
+            if (d.subject != null)
+              IconButton(
+                tooltip: '${shortSubject(d.subject!.subjectName)} lessons and questions',
+                onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName)),
+                icon: const Icon(LucideIcons.bookOpen, size: 21),
+              ),
+          ],
           rail: wide ? [Narrow(todo), Narrow(workGroup)] : const [],
           action: !wide && d.held && reg == null && !weekend ? 'Take register' : null,
           onAction: () => openRegister(context, stream),

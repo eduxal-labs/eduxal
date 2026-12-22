@@ -8,6 +8,9 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../content/demo_content.dart' show demoLessonId;
+import '../content/pages.dart';
+
 import '../data/access.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
@@ -296,5 +299,13 @@ void dev(BuildContext c, SchoolCtx s, String key) {
     case 'scores':
       final w = all.where((w) => w.got > 0 && w.unsure == 0).firstOrNull ?? all.firstOrNull;
       if (w != null) open(ScoresPage(item: w.id));
+    case 'syllabus' || 'topic' || 'questions' || 'lesson':
+      final t = a.teaching.firstOrNull;
+      if (t == null) return;
+      final name = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
+      final top = db.first('SELECT id, name FROM topics WHERE subject = ? ORDER BY position LIMIT 1', [bytesOf(t.subject)]);
+      if (key == 'syllabus' || top == null) return open(SyllabusPage(subject: t.subject, name: name));
+      if (key == 'lesson') return open(LessonPage(id: demoLessonId, version: '', name: 'Adding fractions'));
+      open(TopicPage(topic: hexOf(top['id']), name: (top['name'] as String?) ?? '', tab: key == 'questions' ? 'questions' : 'lessons'));
   }
 }

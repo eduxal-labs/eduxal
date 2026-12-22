@@ -1,14 +1,16 @@
 // Set new work in three steps: (1) what and who: assessment (one topic or lesson) or homework
 // (several topics), the class and subject (only allocations the user teaches), the topic from the
 // curriculum's topics and lessons; (2) questions, with a preview of what three different students
-// will get (a placeholder: the papers are made by the school's backend from each student's gaps);
-// (3) title, due date and print. Actions: assessments.create (AssessmentsCreate) or homeworks.set
+// will get; (3) title, due date, then create and print (content/print_papers.dart builds each
+// student's paper and the marking scheme as PDFs on this device). Actions: assessments.create (AssessmentsCreate) or homeworks.set
 // (HomeworksSet), with the row written locally at once.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
+
+import '../content/print_papers.dart';
 
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -220,8 +222,23 @@ class _NewWorkPageState extends State<NewWorkPage> {
       );
     }
     setState(() => _touched = false);
-    done('$title created. The ${plural(c.size, 'paper')} print once the school has made them.', offline: !s.sync.online);
+    done('$title created.', offline: !s.sync.online);
     Navigator.of(context).pop();
+    // then the personal papers and the marking scheme, as PDFs to print
+    printPapers(
+      s,
+      item: hexOf(id),
+      title: title,
+      subject: c.subject,
+      subjectName: c.subjectName,
+      stream: c.stream,
+      streamName: c.streamName,
+      topics: _homework ? _hwTopics.toList() : [_topic!],
+      lesson: _homework ? null : _lesson,
+      count: _questions,
+      gaps: _gaps,
+      due: longDay(_due),
+    );
   }
 
   @override
@@ -388,7 +405,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
   ];
 
   /// What three different students would get: the weakest, one in the middle and the strongest
-  /// in this subject. A placeholder: the real papers are made by the school's backend.
+  /// in this subject. The papers themselves are chosen when printing (content/compose.dart).
   Widget _preview() {
     final s = School.of(context);
     final c = _class;
@@ -418,7 +435,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       children: [
         TableCard(title: 'Preview: what 3 students will get', top: 0, cols: const [Col('Student', flex: 5), Col('Their paper', flex: 9)], rows: rows, empty: 'No students in this class yet.'),
         const SizedBox(height: 12),
-        const Note('A preview only. Eduxal makes each paper from the question bank when the work is created.', tint: Tint.muted),
+        const Note('A guide. Each paper is chosen from the published questions when you print, pitched to the student and avoiding questions they already did.', tint: Tint.muted),
       ],
     );
   }
@@ -465,8 +482,8 @@ class _NewWorkPageState extends State<NewWorkPage> {
       title: 'Papers',
       top: 0,
       children: [
-        Item(icon: Icons.description_outlined, title: plural(n, 'personal paper'), meta: 'Each has the student name and a QR code printed, so scans sort themselves'),
-        const Item(icon: Icons.description_outlined, tint: Tint.muted, title: 'Marking scheme', meta: '1 page for you'),
+        Item(icon: Icons.description_outlined, title: plural(n, 'personal paper'), meta: 'Name and admission number on page 1, a QR code on every page and question, so scans sort themselves'),
+        const Item(icon: Icons.description_outlined, tint: Tint.muted, title: 'Marking scheme', meta: 'Answers and rubric points, for you'),
       ],
     );
   }
