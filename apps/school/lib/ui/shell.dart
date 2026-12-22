@@ -8,7 +8,7 @@
 
 import 'dart:async';
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';

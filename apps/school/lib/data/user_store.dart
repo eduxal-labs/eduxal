@@ -3,7 +3,7 @@
 
 import 'dart:convert';
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:path/path.dart' as p;
 
 import 'db.dart';

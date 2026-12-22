@@ -9,7 +9,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:eduxal_school/api.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/ui/photo.dart';

@@ -5,7 +5,7 @@
 // confirmed. Phone: one answer per screen, confirm at the bottom. Desktop: three panes (list of
 // answers, scanned answer, mark and scheme), Enter confirms and − / + change the mark.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;

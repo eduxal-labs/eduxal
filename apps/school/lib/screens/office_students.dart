@@ -4,7 +4,7 @@
 // student's staff page are in office_a_students.dart; transfers (in progress, receive a student)
 // in transfers.dart.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 

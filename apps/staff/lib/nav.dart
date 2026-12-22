@@ -36,7 +36,7 @@ final sections = <Section>[
   ),
   Section('curriculum', 'Curriculum', 'Content', LucideIcons.book, '/curriculum', 'Content', _any([('curriculums', 'view')])),
   Section('reviews', 'Reviews', 'Reviews', LucideIcons.squareCheckBig, '/reviews', 'Content', _any([('reviews', 'view')])),
-  Section('jobs', 'AI runs', 'AI', LucideIcons.sparkles, '/ai', 'Content', _any([('jobs', 'view')])),
+  Section('jobs', 'AI runs', 'AI', LucideIcons.clipboardCheck, '/ai', 'Content', _any([('jobs', 'view')])),
   Section('testimonials', 'Testimonials', 'Voices', LucideIcons.quote, '/testimonials', 'Content', _any([('testimonials', 'view all')])),
   Section(
     'countries',
@@ -64,3 +64,41 @@ Section? sectionOf(String path) {
   }
   return null;
 }
+
+// ---------- where the person came from ----------
+
+/// Where the person has been, so Back and closing a detail return there (go() keeps no stack). Full locations,
+/// one per page: a filter change on the same page replaces its entry. A bottom-bar tab (or Home, More) starts afresh.
+final List<String> _trail = [];
+
+String _path(String l) => Uri.parse(l).path;
+
+void trailRecord(String loc) {
+  final p = _path(loc);
+  final tops = {'/', '/more', for (final s in bottomSections(visibleSections())) s.path};
+  if (tops.contains(p)) {
+    // A top page: keep only it, unless it is where the person already is in the trail.
+    _trail
+      ..clear()
+      ..add(loc);
+    return;
+  }
+  final at = _trail.indexWhere((l) => _path(l) == p);
+  if (at >= 0) {
+    _trail
+      ..removeRange(at, _trail.length)
+      ..add(loc);
+  } else {
+    _trail.add(loc);
+  }
+}
+
+/// The page before the current one (and steps back to it), or null when there is none.
+String? trailBack() {
+  if (_trail.length < 2) return null;
+  _trail.removeLast();
+  return _trail.last;
+}
+
+/// The phone's bottom tabs: every section when five or fewer are visible (no More), else the first four and More.
+List<Section> bottomSections(List<Section> visible) => visible.length <= 5 ? visible : visible.take(4).toList();

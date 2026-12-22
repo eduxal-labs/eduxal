@@ -129,13 +129,17 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     String nameOf(String id) => all.where((d) => d.str('id') == id).map((d) => d.str('name')).firstOrNull ?? '—';
     return Column(
       children: [
-        for (final d in tops)
-          DepartmentRow(
-            d: d,
-            all: all,
-            selected: args.p('id') == d.str('id'),
-            sub: d.s('description') ?? (d.s('parent') != null ? 'Inside ${nameOf(d.str('parent'))}' : 'No description'),
-          ),
+        Group(
+          children: [
+            for (final d in tops)
+              DepartmentRow(
+                d: d,
+                all: all,
+                selected: args.p('id') == d.str('id'),
+                sub: d.s('description') ?? (d.s('parent') != null ? 'Inside ${nameOf(d.str('parent'))}' : 'No description'),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -171,7 +175,6 @@ class DepartmentRow extends StatelessWidget {
             Text(plural(d.i('members'), 'member'), style: Ex.mutedSmall),
             const SizedBox(width: 4),
           ],
-          const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
         ],
       ),
     );
@@ -192,7 +195,6 @@ class DepartmentDetail extends StatefulWidget {
 
 class _DepartmentDetailState extends State<DepartmentDetail> {
   late final _d = Fetched(() => api.department(widget.id));
-  String _adding = '';
   bool _busy = false;
 
   List<Place> get _chain => session.departmentChain(widget.id);
@@ -244,13 +246,48 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
     }
   }
 
-  Future<void> _add(Json d) => _act(() async {
-    if (_adding.isEmpty) return;
-    await api.setMember(d.str('id'), _adding);
-    setState(() => _adding = '');
-    toast('Member added');
-    await _changed();
-  });
+  Future<void> _add(Json d, List<Json> addable) async {
+    final picked = await showSheet<String>(
+      context,
+      (c) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Add to ${d.str('name')}', style: Ex.heading(size: 19))),
+                Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: () => Navigator.of(c).pop()),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (addable.isEmpty)
+              Text('Everyone is already in this department.', style: Ex.mutedSmall)
+            else
+              Group(
+                children: [
+                  for (final s in addable)
+                    LineTile(
+                      dense: true,
+                      leading: PersonAvatar(name: s.str('name'), id: s.s('id'), size: 32),
+                      title: Text(s.str('name')),
+                      subtitle: Text(s.str('title')),
+                      onTap: () => Navigator.of(c).pop(s.str('id')),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    await _act(() async {
+      await api.setMember(d.str('id'), picked);
+      toast('Member added');
+      await _changed();
+    });
+  }
 
   Future<void> _toggleHead(Json d, Json m) => _act(() async {
     final head = m.b('head');
@@ -354,11 +391,13 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
           title: 'Members',
           count: members.length,
           empty: 'Nobody yet.',
+          // Adding is a + at the section's edge that opens a picker (Geek, Dec 21), not a select in the list.
+          trailing: _canAdd(chain) ? Tip(icon: LucideIcons.plus, label: 'Add member', size: 16, onPressed: _busy ? null : () => _add(d, addable)) : null,
           children: [
             if (members.isEmpty && _canAdd(chain)) Text('Nobody yet.', style: Ex.mutedSmall),
             for (final (i, m) in members.indexed)
               LineItem(
-                last: i == members.length - 1 && !_canAdd(chain),
+                last: i == members.length - 1,
                 leading: PersonAvatar(name: m.str('name'), id: m.s('id'), size: 32),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -386,24 +425,6 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
                   ),
                   Text(m.str('title'), style: Ex.mutedSmall),
                 ],
-              ),
-            if (_canAdd(chain))
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: PlainSelect<String>(
-                        label: 'Staff member to add',
-                        value: _adding,
-                        options: [('', 'Add a staff member…'), for (final s in addable) (s.str('id'), '${s.str('name')} · ${s.str('title')}')],
-                        onChanged: (v) => setState(() => _adding = v),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Tip(icon: LucideIcons.plus, label: 'Add member', onPressed: _adding.isEmpty || _busy ? null : () => _add(d)),
-                  ],
-                ),
               ),
           ],
         ),

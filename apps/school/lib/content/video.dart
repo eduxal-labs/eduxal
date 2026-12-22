@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:eduxal_core/content.dart';
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';

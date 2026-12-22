@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
+import '../nav.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'content_widgets.dart';
@@ -131,7 +132,7 @@ class _ReviewQueueState extends State<ReviewQueue> {
   Json? get _selected => widget.id == null ? null : _items?.where((x) => x.str('id') == widget.id && x.str('kind') == widget.kind).firstOrNull;
 
   void _open(Json x) => context.go('/reviews/${x.str('kind')}/${x.str('id')}');
-  void _back() => context.go('/reviews');
+  void _back() => context.go(trailBack() ?? '/reviews');
 
   /// After a verdict: drop it, and on desktop move to the next one.
   void _done(Json x) {
@@ -155,8 +156,13 @@ class _ReviewQueueState extends State<ReviewQueue> {
     // As the web: a kind switch and Refresh above one bordered box holding the queue and the pane.
     final filters = Row(
       children: [
-        _SegSwitch(value: _kind, options: const [('', 'All'), ('lessons', 'Lessons'), ('questions', 'Questions')], onChanged: (v) => setState(() => _kind = v)),
-        const Spacer(),
+        Expanded(
+          child: FilterTabs<String>(
+            value: _kind,
+            options: const [('', 'All', null), ('lessons', 'Lessons', null), ('questions', 'Questions', null)],
+            onChanged: (v) => setState(() => _kind = v),
+          ),
+        ),
         Tip(icon: Icons.refresh, label: 'Refresh', onPressed: _load),
       ],
     );
@@ -229,7 +235,12 @@ class _ReviewQueueState extends State<ReviewQueue> {
     }
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(children: [for (final x in shown) _row(x)]),
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Group(children: [for (final x in shown) _row(x)]),
+        ],
+      ),
     );
   }
 
@@ -273,7 +284,7 @@ class _ReviewQueueState extends State<ReviewQueue> {
         children: [
           Padding(
             padding: const EdgeInsets.all(8),
-            child: IconButton(tooltip: 'Back to the queue', onPressed: _back, icon: const Icon(Icons.arrow_back)),
+            child: BackSquare(tooltip: 'Back to the queue', onPressed: _back),
           ),
           const Expanded(
             child: EmptyState(icon: Icons.check, title: 'Not in your queue', body: 'It was decided, you reviewed it already, or it is not yours to review.'),
@@ -283,48 +294,4 @@ class _ReviewQueueState extends State<ReviewQueue> {
     }
     return ReviewPane(key: ValueKey('${x.str('kind')}:${x.str('id')}:${x.str('version')}'), item: x, onBack: _back, onDone: () => _done(x));
   }
-}
-
-/// The web's .seg-switch: a grey pill with the chosen option as a white pill.
-class _SegSwitch extends StatelessWidget {
-  const _SegSwitch({required this.value, required this.options, required this.onChanged});
-  final String value;
-  final List<(String, String)> options;
-  final ValueChanged<String> onChanged;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(3),
-    decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(999)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 2,
-      children: [
-        for (final (v, l) in options)
-          Semantics(
-            selected: v == value,
-            button: true,
-            child: GestureDetector(
-              onTap: () => onChanged(v),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: v == value ? Ex.white : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: v == value ? [BoxShadow(color: Ex.ink.withValues(alpha: 0.14), blurRadius: 3, offset: const Offset(0, 1))] : null,
-                  ),
-                  child: Text(
-                    l,
-                    style: Ex.text(size: 13.5, weight: FontWeight.w600, color: v == value ? Ex.ink : Ex.muted),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
 }

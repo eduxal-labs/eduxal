@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
+import '../nav.dart';
 
 const day = 86400000;
 
@@ -132,7 +133,8 @@ class RoutePanel {
       _seq++;
       _id = null;
       _route = null;
-      host.context.go(closeTo());
+      // Back to where the person opened it from (e.g. Home), else the list.
+      host.context.go(trailBack() ?? closeTo());
     });
   }
 
@@ -159,7 +161,7 @@ class RoutePanel {
 // ---------- custom forms ----------
 
 /// A form that needs more than [openForm] offers: a dialog on desktop, a bottom sheet on phones.
-Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder, {double maxWidth = 560}) {
+Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder, {double maxWidth = 520}) {
   if (isWide(context)) {
     return showDialog<T>(
       context: context,
@@ -211,7 +213,7 @@ mixin SheetForm<W extends StatefulWidget> on State<W> {
 }
 
 /// Title, intro, fields, error and Cancel / submit, laid out like [openForm].
-class FormFrame extends StatelessWidget {
+class FormFrame extends StatefulWidget {
   const FormFrame({
     super.key,
     required this.title,
@@ -223,7 +225,15 @@ class FormFrame extends StatelessWidget {
     required this.onSubmit,
     this.busyText = 'Working…',
     this.danger = false,
+    this.footer,
+    this.dirty = false,
   });
+
+  /// Something was typed or chosen: Close, Cancel and Back ask before throwing it away (as openForm).
+  final bool dirty;
+
+  /// Shown under the buttons (e.g. a link to another way of doing it).
+  final Widget? footer;
   final String title;
   final String? intro;
   final List<Widget> children;
@@ -235,7 +245,62 @@ class FormFrame extends StatelessWidget {
   final bool danger;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
+  State<FormFrame> createState() => _FormFrameState();
+}
+
+/// Every text typed in the form (any TextField inside it), to tell whether something would be lost.
+List<String> _texts(Element root) {
+  final out = <String>[];
+  void visit(Element e) {
+    final w = e.widget;
+    if (w is EditableText) out.add(w.controller.text);
+    e.visitChildren(visit);
+  }
+
+  root.visitChildren(visit);
+  return out;
+}
+
+class _FormFrameState extends State<FormFrame> {
+  List<String>? _start;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _start = _texts(context as Element);
+    });
+  }
+
+  bool get _dirty {
+    if (widget.dirty) return true;
+    final start = _start;
+    if (start == null) return false;
+    final now = _texts(context as Element);
+    if (now.length != start.length) return now.any((t) => t.trim().isNotEmpty);
+    for (var k = 0; k < now.length; k++) {
+      if (now[k] != start[k]) return true;
+    }
+    return false;
+  }
+
+  Future<void> _leave(BuildContext context) async {
+    if (widget.busy) return;
+    if (!_dirty || await confirmDiscard(context, widget.title)) {
+      if (context.mounted) Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _leave(context);
+    },
+    child: _body(context),
+  );
+
+  Widget _body(BuildContext context) => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -243,28 +308,29 @@ class FormFrame extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text(title, style: Ex.heading(size: 19))),
-            IconButton(tooltip: 'Close', onPressed: busy ? null : () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
+            Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
+            IconButton(tooltip: 'Close', onPressed: widget.busy ? null : () => _leave(context), icon: const Icon(Icons.close)),
           ],
         ),
-        if (intro != null) ...[const SizedBox(height: 6), Text(intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
+        if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
         const SizedBox(height: 10),
-        for (final c in children) Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: c),
-        if (error != null) ErrorBox(error!),
+        for (final c in widget.children) Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: c),
+        if (widget.error != null) ErrorBox(widget.error!),
         const SizedBox(height: 16),
         Wrap(
           alignment: WrapAlignment.end,
           spacing: 10,
           runSpacing: 10,
           children: [
-            OutlinedButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            OutlinedButton(onPressed: widget.busy ? null : () => _leave(context), child: const Text('Cancel')),
             FilledButton(
-              onPressed: busy ? null : onSubmit,
-              style: danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
-              child: Text(busy ? busyText : submit),
+              onPressed: widget.busy ? null : widget.onSubmit,
+              style: widget.danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
+              child: Text(widget.busy ? widget.busyText : widget.submit),
             ),
           ],
         ),
+        if (widget.footer != null) ...[const SizedBox(height: 14), widget.footer!],
       ],
     ),
   );
@@ -324,7 +390,7 @@ class GroupLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
-    child: Text(text, style: Ex.text(size: 13.5, weight: FontWeight.w600)),
+    child: Text(text, style: Ex.text(size: 14, weight: FontWeight.w600)),
   );
 }
 
@@ -336,29 +402,73 @@ class SelectBox<T> extends StatelessWidget {
   final List<(T, String)> options;
   final ValueChanged<T>? onChanged;
   final String? hint;
+  // As the web's .field: the label sits above the select and the hint below it, not inside.
   @override
-  Widget build(BuildContext context) => InputDecorator(
-    decoration: InputDecoration(labelText: label, helperText: hint, contentPadding: const EdgeInsets.fromLTRB(14, 6, 8, 6)),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<T>(
-        value: options.any((o) => o.$1 == value) ? value : null,
-        isExpanded: true,
-        isDense: true,
-        borderRadius: BorderRadius.circular(12),
-        dropdownColor: Ex.white,
-        items: [
-          for (final o in options)
-            DropdownMenuItem(
-              value: o.$1,
-              child: Text(o.$2, overflow: TextOverflow.ellipsis),
+  Widget build(BuildContext context) {
+    final box = InputDecorator(
+      decoration: const InputDecoration(contentPadding: EdgeInsets.fromLTRB(12, 11, 10, 11)),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: options.any((o) => o.$1 == value) ? value : null,
+          isExpanded: true,
+          isDense: true,
+          // As the web's select: plain 15px text and a small chevron.
+          style: Ex.text(size: 15),
+          icon: const Icon(LucideIcons.chevronDown, size: 18, color: Ex.muted),
+          borderRadius: BorderRadius.circular(12),
+          dropdownColor: Ex.white,
+          items: [
+            for (final o in options)
+              DropdownMenuItem(
+                value: o.$1,
+                child: Text(o.$2, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: onChanged == null
+              ? null
+              : (v) {
+                  if (v is T) onChanged!(v);
+                },
+        ),
+      ),
+    );
+    if (label == null && hint == null) return box;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (label != null) FieldLabel(label!),
+        box,
+        if (hint != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(hint!, style: Ex.mutedSmall),
+          ),
+      ],
+    );
+  }
+}
+
+/// A form field's label above its input, as the web's `.field label`: bold, with "(optional)" muted.
+class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.text, {super.key, this.optional = false});
+  final String text;
+  final bool optional;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: text),
+          if (optional)
+            TextSpan(
+              text: ' (optional)',
+              style: Ex.text(size: 14, color: Ex.muted),
             ),
         ],
-        onChanged: onChanged == null
-            ? null
-            : (v) {
-                if (v is T) onChanged!(v);
-              },
       ),
+      style: Ex.text(size: 14, weight: FontWeight.w600),
     ),
   );
 }
@@ -374,6 +484,60 @@ class ChoiceRow<T> extends StatelessWidget {
     spacing: 8,
     runSpacing: 8,
     children: [for (final o in options) ChoiceChip(label: Text(o.$2), selected: o.$1 == value, onSelected: (_) => onChanged(o.$1))],
+  );
+}
+
+/// One of a few choices as radio buttons in a wrapping row, as the web's `.seg`.
+class RadioRow<T> extends StatelessWidget {
+  const RadioRow({super.key, required this.value, required this.options, required this.onChanged});
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Wrap(
+      spacing: 16,
+      runSpacing: 6,
+      children: [
+        for (final o in options)
+          Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: o.$1 == value,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => onChanged(o.$1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Ex.white,
+                        border: Border.all(color: o.$1 == value ? Ex.ink : Ex.line3, width: o.$1 == value ? 2 : 1.5),
+                      ),
+                      child: o.$1 == value
+                          ? Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.ink),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(o.$2, style: Ex.text(size: 14)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
@@ -486,17 +650,17 @@ class Toolbar extends StatelessWidget {
   }
 }
 
-/// Phones: labelled buttons stay; when there are more than three icon buttons only the first two show
-/// and the rest go into a ⋯ menu. Wide screens get [children] unchanged.
+/// Phones: labelled buttons stay; as the web's ActionBar in toolbars, up to four icon buttons all show,
+/// and with five or more the first three show and the rest go into a ⋯ menu. Wide screens get [children] unchanged.
 List<Widget> compactActions(BuildContext context, List<Widget> children) {
   if (isWide(context)) return children;
   final tips = [
     for (final c in children)
       if (c is Tip) c else if (c is DangerButton) Tip(icon: c.icon, label: c.label, danger: true, onPressed: c.onPressed),
   ];
-  if (tips.length <= 3) return children;
+  if (tips.length <= 4) return children;
   return [
-    TipGroup(tips: tips, spacing: 6),
+    TipGroup(tips: tips, keep: 3, spacing: 6),
     for (final c in children)
       if (c is! Tip && c is! DangerButton) c,
   ];
@@ -573,7 +737,6 @@ class _NodeCascadeState extends State<NodeCascade> {
               builder: (c, s) {
                 final rows = s.data;
                 return SelectBox<String>(
-                  label: levelLabel[widget.levels[i]],
                   value: _picks[i]?.str('id') ?? '',
                   options: [
                     ('', widget.placeholder(i, s.connectionState == ConnectionState.done ? rows : null, s.hasError)),

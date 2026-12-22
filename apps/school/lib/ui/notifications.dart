@@ -1,7 +1,7 @@
 // Notifications: the last 7 days, grouped (the same facts as Today's Updates), plus which kinds
 // are on. The bell shows a dot when something new arrived since it was last opened.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 

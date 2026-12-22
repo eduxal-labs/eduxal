@@ -4,7 +4,7 @@
 // The single page (guardian-only users, no bar) shows the same through ChildChips and
 // ChildSummary. Everything is read from the school's tables on this device.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 

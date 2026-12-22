@@ -3,7 +3,7 @@
 // note when changes wait to sync), then a hint for a missing school. A user with exactly one
 // active school opens straight into it; the school name in its header comes back here.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';

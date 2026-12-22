@@ -5,7 +5,7 @@
 // permissions and edits open as sheets.
 
 import 'package:country_flags/country_flags.dart';
-import 'package:eduxal_core/eduxal_core.dart' hide Icons, CodeBoxes;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, CodeBoxes, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';

@@ -1,7 +1,7 @@
 // The phone step of sign-in: the Send code button sits right under the number (Geek, Dec 20: no
 // big empty gap, no offline notice).
 // ignore_for_file: depend_on_referenced_packages
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:eduxal_school/api.dart';
 import 'package:eduxal_school/ui/kit.dart';
 import 'package:eduxal_school/ui/sign_in.dart';

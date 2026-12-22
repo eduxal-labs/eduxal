@@ -212,7 +212,18 @@ class _SchoolPickerState extends State<SchoolPicker> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text('School', style: Ex.text(size: 14, weight: FontWeight.w600)),
+      ),
+      _field(context),
+    ],
+  );
+
+  Widget _field(BuildContext context) {
     final v = widget.value;
     if (v != null) {
       return Container(
@@ -224,7 +235,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
         ),
         child: Row(
           children: [
-            SchoolMark(name: v.name.isEmpty ? '?' : v.name, size: 32),
+            SchoolMark(name: v.name.isEmpty ? '?' : v.name, id: v.id, size: 32),
             const SizedBox(width: 10),
             Expanded(
               child: Text(v.name.isEmpty ? 'Selected school' : v.name, style: Ex.strong, overflow: TextOverflow.ellipsis),
@@ -242,11 +253,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
         TextField(
           enabled: may,
           onChanged: _onInput,
-          decoration: InputDecoration(
-            labelText: 'School',
-            hintText: may ? 'Search schools by name' : 'You cannot search schools',
-            prefixIcon: const Icon(Icons.search, size: 20),
-          ),
+          decoration: InputDecoration(hintText: may ? 'Search schools by name' : 'You cannot search schools'),
         ),
         if (r != null && r.isNotEmpty)
           Container(
@@ -289,28 +296,59 @@ class GradePicks extends StatelessWidget {
     for (final g in grades) {
       groups.putIfAbsent(g.str('curriculum'), () => []).add(g);
     }
+    // As the web's .bill-grades: a heading per curriculum, then checkboxes in columns of at least 120px.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final e in groups.entries) ...[
           if (e.key.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 2),
+              padding: const EdgeInsets.only(top: 8, bottom: 6),
               child: Text(
                 e.key,
-                style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.muted),
+                style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted),
               ),
             ),
-          Wrap(
-            spacing: 4,
-            children: [
-              for (final g in e.value)
-                FilterChip(
-                  label: Text(g.str('name')),
-                  selected: picked.contains(g.str('id')),
-                  onSelected: (on) => onChanged(on ? ({...picked, g.str('id')}) : ({...picked}..remove(g.str('id')))),
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, box) {
+              final cols = ((box.maxWidth + 12) / 132).floor().clamp(1, 12);
+              final w = (box.maxWidth - (cols - 1) * 12) / cols;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 2,
+                children: [
+                  for (final g in e.value)
+                    SizedBox(
+                      width: w,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => onChanged(picked.contains(g.str('id')) ? ({...picked}..remove(g.str('id'))) : ({...picked, g.str('id')})),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: Checkbox(
+                                  value: picked.contains(g.str('id')),
+                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  visualDensity: VisualDensity.compact,
+                                  onChanged: (on) => onChanged(on == true ? ({...picked, g.str('id')}) : ({...picked}..remove(g.str('id')))),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(g.str('name'), overflow: TextOverflow.ellipsis, style: Ex.text(size: 13.5)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ],
@@ -421,7 +459,6 @@ class BillRow extends StatelessWidget {
                   width: 96,
                   child: Align(alignment: Alignment.centerLeft, child: StatusChip(status)),
                 ),
-                const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
               ],
             )
           : null,
@@ -431,19 +468,23 @@ class BillRow extends StatelessWidget {
 
 /// A school's name, linked to its page when the caller may view schools.
 class SchoolLink extends StatelessWidget {
-  const SchoolLink({super.key, required this.id, required this.name, this.style});
+  const SchoolLink({super.key, required this.id, required this.name, this.style, this.plain = false});
   final String id;
   final String name;
   final TextStyle? style;
+
+  /// As the web's .plain-link (a drawer title): the text's own colour, no underline.
+  final bool plain;
   @override
   Widget build(BuildContext context) {
     final s = style ?? Ex.text(size: 13.5, color: Ex.muted);
     if (!session.canAny('schools', 'view')) return Text(name, style: s);
     return InkWell(
       onTap: () => context.go('/schools/$id'),
+      hoverColor: plain ? Colors.transparent : null,
       child: Text(
         name,
-        style: s.copyWith(color: Ex.tealInk, decoration: TextDecoration.underline, decorationColor: Ex.tealInk.withValues(alpha: 0.4)),
+        style: plain ? s : s.copyWith(color: Ex.tealInk, decoration: TextDecoration.underline, decorationColor: Ex.tealInk.withValues(alpha: 0.4)),
       ),
     );
   }

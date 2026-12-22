@@ -5,7 +5,7 @@
 // student's paper and the marking scheme as PDFs on this device). Actions: assessments.create (AssessmentsCreate) or homeworks.set
 // (HomeworksSet), with the row written locally at once.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';

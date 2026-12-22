@@ -12,6 +12,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'content_doc.dart';
 import 'content_widgets.dart';
+import 'curriculum_files.dart';
 import 'curriculum_parts.dart';
 import 'lesson.dart';
 import 'staff_shared.dart' show showSheet;
@@ -76,6 +77,14 @@ class _CurriculumPageState extends State<CurriculumPage> {
   /// Countries each curriculum is used in, from the list (GET of one curriculum has none). Read fresh, never cached on the node.
   Map<String, List<String>>? _offered;
   int _seq = 0;
+
+  /// Inside a node: which tab shows, the child items or the node's staff (as the web).
+  int _tab = 0;
+  int? _people;
+  int? _files;
+  final _filesKey = GlobalKey<NodeFilesState>();
+  String? _peopleOf;
+  final _peopleKey = GlobalKey<PeopleHereState>();
 
   List<String> get _segs => [
     for (final k in ['p1', 'p2', 'p3', 'p4', 'p5']) widget.args.p(k),
@@ -298,7 +307,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
             Tip(icon: Icons.edit_outlined, label: 'Edit ${levelSingular[curLevel]}', onPressed: () => _edit(curLevel, cur, _loadCurrent)),
           if (cur != null && d == 5 && session.can('lessons', 'retire', _chain) && cur.i('status') != 3)
             Tip(icon: Icons.delete_outline, label: 'Retire lesson', danger: true, onPressed: () => _remove('lessons', cur, _loadCurrent)),
-          if (_canCreate) Tip(icon: Icons.add, label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
+          if (_canCreate && !(d >= 1 && d <= 4)) Tip(icon: Icons.add, label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
         ];
         return RefreshIndicator(
           onRefresh: () async => _load(),
@@ -308,18 +317,19 @@ class _CurriculumPageState extends State<CurriculumPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Crumbs(
-                    items: [
-                      ('Curriculums', d > 0 ? '/curriculum' : null),
-                      for (var i = 0; i < d; i++) (i == d - 1 ? _title : _names?[i] ?? '…', i < d - 1 ? _href(i + 1) : null),
-                    ],
-                  ),
+                  // Phones at the top level: the app bar already says Curriculum.
+                  if (d > 0 || isWide(context))
+                    Crumbs(
+                      items: [
+                        ('Curriculums', d > 0 ? '/curriculum' : null),
+                        for (var i = 0; i < d; i++) (i == d - 1 ? _title : _names?[i] ?? '…', i < d - 1 ? _href(i + 1) : null),
+                      ],
+                    ),
                   const SizedBox(height: 4),
                   PageHead(title: _title, sub: _sub.isEmpty ? null : _sub, actions: actions),
                   if (d == 0) const YourPlaces(),
                   if (d == 1 && cur != null) Offerings(codes: _offered?[cur.str('id')]),
-                  if (d >= 1 && d <= 4 && cur != null) PeopleHere(scope: levelScopes[d - 1], object: cur.str('id'), path: _segs.take(d).toList(), name: cur.str('name')),
-                  if (d == 5) _lessonDetail() else _list(),
+                  if (d >= 1 && d <= 4 && cur != null) ..._nodeTabs(d, cur) else if (d == 5) _lessonDetail() else _list(),
                 ],
               ),
             ),
@@ -327,6 +337,106 @@ class _CurriculumPageState extends State<CurriculumPage> {
         );
       },
     );
+  }
+
+  /// Inside a curriculum, grade, subject or topic: tabs "{Children} | Files | Staff" with one + at the
+  /// bottom right that adds a child item, uploads a file or adds a person (a speed dial when several are
+  /// allowed), as the web. Files and Staff only show to those who may see them.
+  List<Widget> _nodeTabs(int d, Json cur) {
+    final id = cur.str('id');
+    if (_peopleOf != id) {
+      _peopleOf = id;
+      _people = null;
+      _files = null;
+    }
+    final chain = _segs.take(d).toList();
+    final places = [for (final (i, x) in chain.indexed) (scope: levelScopes[i], object: x)];
+    final seePeople = session.can('members', 'view', places);
+    final seeFiles = session.can('files', 'view', places);
+    final canPerson = seePeople && session.can('members', 'add', places);
+    final canUpload = seeFiles && session.can('files', 'upload', places);
+    final child = curriculumLevels[d];
+    final childLabel = child[0].toUpperCase() + child.substring(1);
+    final tab = switch (_tab) {
+      1 when seeFiles => 1,
+      2 when seePeople => 2,
+      _ => 0,
+    };
+    return [
+      if (seePeople || seeFiles)
+        FilterTabs<int>(
+          value: tab,
+          options: [(0, childLabel, _rows?.length), if (seeFiles) (1, 'Files', _files), if (seePeople) (2, 'Staff', _people)],
+          onChanged: (v) => setState(() => _tab = v),
+        ),
+      PageFab(
+        // One + per tab: it adds what that tab lists (Geek, Dec 21).
+        fab: (tab == 2 && !canPerson) || (tab == 1 && !canUpload) || (tab == 0 && !_canCreate)
+            ? null
+            : SpeedDial(
+                fab: true,
+                actions: [
+                  if (canPerson && tab == 2)
+                    (
+                      LucideIcons.userPlus,
+                      'Add a person',
+                      () {
+                        setState(() => _tab = 2);
+                        _peopleKey.currentState?.add();
+                      },
+                    ),
+                  if (canUpload && tab == 1)
+                    (
+                      LucideIcons.upload,
+                      'Upload a file',
+                      () {
+                        setState(() => _tab = 1);
+                        WidgetsBinding.instance.addPostFrameCallback((_) => _filesKey.currentState?.upload());
+                      },
+                    ),
+                  if (_canCreate && tab == 0)
+                    (
+                      LucideIcons.book,
+                      'Add a ${levelSingular[_childLevel]}',
+                      () {
+                        setState(() => _tab = 0);
+                        _add();
+                      },
+                    ),
+                ],
+              ),
+      ),
+      if (seePeople || seeFiles) const SizedBox(height: 12),
+      if (seeFiles)
+        Offstage(
+          offstage: tab != 1,
+          child: NodeFiles(
+            key: _filesKey,
+            scope: levelScopes[d - 1],
+            object: id,
+            path: chain,
+            name: cur.str('name'),
+            onCount: (n) {
+              if (mounted && n != _files) setState(() => _files = n);
+            },
+          ),
+        ),
+      if (seePeople)
+        Offstage(
+          offstage: tab != 2,
+          child: PeopleHere(
+            key: _peopleKey,
+            scope: levelScopes[d - 1],
+            object: id,
+            path: chain,
+            name: cur.str('name'),
+            onCount: (n) {
+              if (mounted && n != _people) setState(() => _people = n);
+            },
+          ),
+        ),
+      if (tab == 0) _list(),
+    ];
   }
 
   Widget _lessonDetail() {
@@ -342,7 +452,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
     if (rows == null) return const Skeleton(rows: 5, height: 60);
     final l = _childLevel!;
     if (rows.isEmpty) {
-      return EmptyState(
+      final empty = EmptyState(
         icon: Icons.menu_book_outlined,
         title: 'No ${curriculumLevels[_depth]} yet',
         body: _canCreate
@@ -351,8 +461,10 @@ class _CurriculumPageState extends State<CurriculumPage> {
             ? 'You hold no curriculum roles that let you see one.'
             : null,
       );
+      // As the web: the list's line under the tabs stays when it is empty.
+      return _depth == 0 ? empty : Column(children: [const Divider(), empty]);
     }
-    return Column(children: [const Divider(), for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
+    return Group(children: [for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
   }
 
   Widget _row(String l, List<Json> rows, int i, Json r) {
@@ -389,7 +501,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
         ],
         if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
         if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
-        const SizedBox(width: 22, child: Icon(Icons.chevron_right, size: 18, color: Ex.faint)),
+        // Phones open the row with a tap, no chevron (as the web).
       ],
     );
     return LineTile(onTap: () => context.go('${_href(_depth)}/$id'), title: Text(r.str('name')), subtitle: Text(sub), trailing: trailing);

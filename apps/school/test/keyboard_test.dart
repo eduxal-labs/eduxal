@@ -1,6 +1,6 @@
 // Sheets with typing rise above the on-screen keyboard (Geek, Dec 20: the email sheet was hidden
 // behind the keyboard).
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:eduxal_school/ui/kit.dart';
 import 'package:eduxal_school/ui/sign_in.dart';
 import 'package:flutter_test/flutter_test.dart';

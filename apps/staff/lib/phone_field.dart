@@ -57,8 +57,10 @@ class PhoneField extends StatelessWidget {
           child: OutlinedButton(
             onPressed: () => _pick(context),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
+              minimumSize: const Size(0, 42),
               padding: const EdgeInsets.symmetric(horizontal: 12),
+              backgroundColor: Ex.white,
+              side: const BorderSide(color: Ex.line3),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             child: Row(
@@ -102,29 +104,34 @@ class _CountrySheetState extends State<CountrySheet> {
   Widget build(BuildContext context) {
     final q = _q.toLowerCase();
     final list = widget.countries.where((c) => q.isEmpty || c.str('name').toLowerCase().contains(q) || c.str('prefix').contains(q)).toList();
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.7,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(autofocus: true, decoration: searchDecoration('Search countries'), onChanged: (v) => setState(() => _q = v)),
-          ),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final c in list)
-                  ListTile(
-                    leading: CountryFlag.fromCountryCode(c.str('code'), theme: const ImageTheme(width: 30, height: 21, shape: RoundedRectangle(3))),
-                    title: Text(c.str('name')),
-                    trailing: Text(c.str('prefix'), style: Ex.mutedSmall),
-                    selected: c['code'] == widget.value,
-                    onTap: () => Navigator.of(context).pop(c.str('code')),
-                  ),
-              ],
+    // Above the keyboard: the search field opens it straight away.
+    final mq = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+      child: SizedBox(
+        height: (mq.size.height * 0.7).clamp(160.0, (mq.size.height - mq.viewInsets.bottom - mq.padding.top - 24).clamp(160.0, double.infinity)),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(autofocus: true, decoration: searchDecoration('Search countries'), onChanged: (v) => setState(() => _q = v)),
             ),
-          ),
-        ],
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final c in list)
+                    ListTile(
+                      leading: CountryFlag.fromCountryCode(c.str('code'), theme: const ImageTheme(width: 30, height: 21, shape: RoundedRectangle(3))),
+                      title: Text(c.str('name')),
+                      trailing: Text(c.str('prefix'), style: Ex.mutedSmall),
+                      selected: c['code'] == widget.value,
+                      onTap: () => Navigator.of(context).pop(c.str('code')),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

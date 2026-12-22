@@ -1,20 +1,20 @@
 // Eduxal brand: paper, ink, teal accent, red only for danger. Light theme only.
-// Plus Jakarta Sans for headings, Inter for body. Lines over cards.
+// Plus Jakarta Sans for headings, Inter for body. A cool light page with white rounded groups (Dec 20 look).
 
 import 'package:material_ui/material_ui.dart';
 
 abstract final class Ex {
-  static const paper = Color(0xFFFBFAF6);
-  static const paper2 = Color(0xFFF6F4EE);
-  static const paper3 = Color(0xFFF0EEE8);
+  static const paper = Color(0xFFF5F6F8);
+  static const paper2 = Color(0xFFEEF0F3);
+  static const paper3 = Color(0xFFE8EBEF);
   static const white = Color(0xFFFFFFFF);
   static const ink = Color(0xFF141A4A);
   static const ink2 = Color(0xFF2A3170);
   static const muted = Color(0xFF5B6080);
-  static const faint = Color(0xFFA3A6BB);
-  static const line = Color(0xFFE6E3DA);
-  static const line2 = Color(0xFFEEEBE3);
-  static const line3 = Color(0xFFD9D6CC);
+  static const faint = Color(0xFFA3A9B8);
+  static const line = Color(0xFFE5E7EB);
+  static const line2 = Color(0xFFEDEFF2);
+  static const line3 = Color(0xFFD3D8DF);
   static const teal = Color(0xFF00BFA5);
   static const tealInk = Color(0xFF00695C);
   static const tealSoft = Color(0xFFE3F7F2);
@@ -147,8 +147,10 @@ ThemeData eduxalTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Ex.white,
+      // As the web: inputs keep their white fill on hover.
+      hoverColor: Colors.transparent,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: border(Ex.line3),
       enabledBorder: border(Ex.line3),
       focusedBorder: border(Ex.teal, 2),

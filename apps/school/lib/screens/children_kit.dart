@@ -3,7 +3,7 @@
 // phones), the attendance month calendar, the week timetable grid, radio choices for sheets,
 // and calling a teacher.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';

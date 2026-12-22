@@ -4,7 +4,7 @@
 // details (M-Pesa channels, channels.manage) is an icon button beside the tabs. The sheets and the
 // structure page are in office_b_fees.dart; prompts and payment details in mpesa.dart.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 

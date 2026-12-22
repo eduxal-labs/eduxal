@@ -11,6 +11,7 @@ import '../session.dart';
 import 'content_doc.dart';
 import 'content_widgets.dart';
 import 'reviews_pane.dart';
+import 'schools_kit.dart' show FilterBar, SelectFilter;
 
 // ---------- my reviews ----------
 
@@ -49,7 +50,7 @@ class MyReviews extends StatelessWidget {
           child: ListView(
             padding: EdgeInsets.fromLTRB(wide ? 32 : 16, 0, wide ? 32 : 16, 24),
             children: [
-              for (final r in rows) _row(context, r),
+              Group(children: [for (final r in rows) _row(context, r)]),
               if (rows.length >= 300)
                 Padding(
                   padding: const EdgeInsets.all(16),
@@ -190,39 +191,26 @@ class _LeaderboardState extends State<Leaderboard> {
 
   Widget _filters(List<(String, String)> options, String curriculum, String month) {
     final months = _months();
-    return Wrap(
-      spacing: 12,
-      runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    // Behind the filter icon like every list; the points rule stays as one muted line.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (options.isNotEmpty)
-          SizedBox(
-            width: 260,
-            child: DropdownButtonFormField<String>(
-              key: ValueKey('c$curriculum'),
-              initialValue: options.any((c) => c.$1 == curriculum) ? curriculum : null,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Curriculum', isDense: true),
-              items: [
-                for (final c in options)
-                  DropdownMenuItem(
-                    value: c.$1,
-                    child: Text(c.$2, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (v) => setQuery(context, {'curriculum': v}),
+        FilterBar(
+          children: [
+            if (options.isNotEmpty)
+              SelectFilter(
+                label: 'Curriculum',
+                value: options.any((c) => c.$1 == curriculum) ? curriculum : options.first.$1,
+                options: options,
+                onChanged: (v) => setQuery(context, {'curriculum': v}),
+              ),
+            SelectFilter(
+              label: 'Month',
+              value: months.contains(month) ? month : _thisMonth(),
+              options: [for (final m in months) (m, monthName(m))],
+              onChanged: (v) => setQuery(context, {'month': v == _thisMonth() ? null : v}),
             ),
-          ),
-        SizedBox(
-          width: 190,
-          child: DropdownButtonFormField<String>(
-            key: ValueKey('m$month'),
-            initialValue: months.contains(month) ? month : null,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Month', isDense: true),
-            items: [for (final m in months) DropdownMenuItem(value: m, child: Text(monthName(m)))],
-            onChanged: (v) => setQuery(context, {'month': v == null || v == _thisMonth() ? null : v}),
-          ),
+          ],
         ),
         Text('Points: lesson review 3 · question review 1 · lesson published 5 · question published 2', style: Ex.mutedSmall),
       ],
@@ -246,7 +234,7 @@ class _Board extends StatelessWidget {
             title: 'Nobody has points in ${monthName(month)}',
             body: 'Reviews and published lessons and questions earn points.',
           )
-        : Column(children: [if (isWide(context)) const _HeadRow(), for (final r in items) _row(context, r)]);
+        : Group(children: [if (isWide(context)) const _HeadRow(), for (final r in items) _row(context, r)]);
     final card = _RankCard(board: board, month: month);
     if (!isWide(context)) return Column(children: [card, const SizedBox(height: 14), table]);
     return Row(

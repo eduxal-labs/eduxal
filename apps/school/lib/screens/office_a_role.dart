@@ -13,7 +13,7 @@
 // this role, edit, copy, turn off/on, delete. Nothing is locked: defaults are edited like any other
 // role. The one safeguard: you cannot take role management away from yourself (owners keep it).
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';

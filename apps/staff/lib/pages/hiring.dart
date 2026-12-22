@@ -17,6 +17,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'hiring_app.dart';
 import 'blocks.dart';
+import 'schools_kit.dart' show FilterBar, SearchField, SelectFilter;
 import 'staff_shared.dart';
 
 /// The stages shown as the pipeline; rejected (5) and withdrawn (6) are listed apart.
@@ -62,28 +63,17 @@ class _Openings extends StatefulWidget {
 
 class _OpeningsState extends State<_Openings> {
   late final _items = Fetched(() => api.openings(), start: session.canAny('openings', 'list'));
-  late final _search = TextEditingController(text: widget.args.q('q') ?? '');
-  Timer? _timer;
   bool _newPending = false;
 
   RouteArgs get args => widget.args;
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _search.dispose();
     _items.dispose();
     super.dispose();
   }
 
   void _set(String key, String? value) => context.go(withQuery('/hiring', {...args.query, key: value}));
-
-  void _onSearch(String v) {
-    _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) _set('q', v.trim().isEmpty ? null : v.trim());
-    });
-  }
 
   List<(String, String)> _departments(List<Json> items) {
     final m = <String, String>{for (final o in items) o.str('department'): o.str('department_name')};
@@ -164,44 +154,25 @@ class _OpeningsState extends State<_Openings> {
 
     final filtered = status != null || dept != null || q.isNotEmpty;
     final wide = isWide(context);
-    final search = TextField(
-      controller: _search,
-      onChanged: _onSearch,
-      textInputAction: TextInputAction.search,
-      decoration: searchDecoration('Title or subject'),
-    );
-    final deptSelect = departments.length > 1 || dept != null
-        ? PlainSelect<String>(
-            label: 'Department',
-            value: dept ?? '',
-            options: [('', 'Every department'), ...departments],
-            onChanged: (v) => _set('dept', v.isEmpty ? null : v),
-          )
-        : null;
     return [
       FilterTabs<String>(
         value: status ?? '',
         options: [('', 'All', null), ('1', 'Open', count(1)), ('0', 'Draft', count(0)), ('2', 'Paused', null), ('3', 'Closed', null)],
         onChanged: (v) => _set('status', v.isEmpty ? null : v),
       ),
-      const SizedBox(height: 18),
-      if (wide)
-        Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: search),
-              ),
+      FilterBar(
+        children: [
+          SearchField(initial: args.q('q') ?? '', hint: 'Title or subject', onSearch: (v) => _set('q', v.trim().isEmpty ? null : v.trim())),
+          if (departments.length > 1 || dept != null)
+            SelectFilter(
+              label: 'Department',
+              value: dept ?? '',
+              options: [('', 'Every department'), ...departments],
+              onChanged: (v) => _set('dept', v.isEmpty ? null : v),
             ),
-            if (deptSelect != null) ...[const SizedBox(width: 10), deptSelect],
-          ],
-        )
-      else ...[
-        search,
-        if (deptSelect != null) ...[const SizedBox(height: 10), deptSelect],
-      ],
-      const SizedBox(height: 18),
+        ],
+      ),
+      const SizedBox(height: 10),
       FetchedView<List<Json>>(
         fetched: _items,
         rows: 5,
@@ -214,7 +185,7 @@ class _OpeningsState extends State<_Openings> {
               body: filtered ? 'Try other filters.' : (creatable.isNotEmpty ? 'Draft one with the + button, then publish it to the careers page.' : null),
             );
           }
-          return Column(children: [for (final o in shown) _row(o, wide)]);
+          return Group(children: [for (final o in shown) _row(o, wide)]);
         },
       ),
     ];
@@ -228,29 +199,37 @@ class _OpeningsState extends State<_Openings> {
       if (subjectLine(o).isNotEmpty) subjectLine(o),
       if (closes != null && closes > 0) '${closes < DateTime.now().millisecondsSinceEpoch ? 'closed' : 'closes'} ${date(closes)}',
     ].join(' · ');
-    final nums = '${plural(o.i('applicants'), 'applicant')} · ${n(o.i('hired'))}/${n(o.i('seats'))} hired';
+    final applicants = _Num(n(o.i('applicants')), o.i('applicants') == 1 ? 'applicant' : 'applicants');
+    final hired = _Num('${n(o.i('hired'))}/${n(o.i('seats'))}', 'hired');
+    // As the web on a phone: the counts and the status drop to a line of their own under the title.
     return LineTile(
       onTap: () => context.go('/hiring/${o.str('id')}'),
       leading: RowIcon(LucideIcons.userPlus, tone: st == 1 ? Tone.ok : (st == 2 ? Tone.wait : Tone.info)),
       title: Text(o.str('title')),
-      subtitle: Text(wide ? sub : '$sub\n$nums'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (wide) ...[
-            Tooltip(message: 'Applicants still in the running', child: _Num(n(o.i('applicants')), o.i('applicants') == 1 ? 'applicant' : 'applicants')),
-            const SizedBox(width: 16),
-            Tooltip(message: 'Hired of seats', child: _Num('${n(o.i('hired'))}/${n(o.i('seats'))}', 'hired')),
-            const SizedBox(width: 16),
-          ],
-          StatusChip(label(openingStatus, st)),
-          if (wide)
-            const Padding(
-              padding: EdgeInsets.only(left: 4),
-              child: Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+      subtitle: wide
+          ? Text(sub)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(sub),
+                const SizedBox(height: 8),
+                Row(children: [applicants, const SizedBox(width: 14), hired, const Spacer(), StatusChip(label(openingStatus, st))]),
+              ],
             ),
-        ],
-      ),
+      trailing: !wide
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (wide) ...[
+                  Tooltip(message: 'Applicants still in the running', child: applicants),
+                  const SizedBox(width: 16),
+                  Tooltip(message: 'Hired of seats', child: hired),
+                  const SizedBox(width: 16),
+                ],
+                StatusChip(label(openingStatus, st)),
+              ],
+            ),
     );
   }
 }
@@ -360,11 +339,17 @@ class _OpeningFormState extends State<OpeningForm> with SheetForm {
       submit: o != null ? 'Save' : 'Save draft',
       onSubmit: _submit,
       children: [
-        TextField(
-          controller: _title,
-          maxLength: 120,
-          autofocus: isWide(context),
-          decoration: const InputDecoration(labelText: 'Title', hintText: 'Mathematics reviewer, Grade 7'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const FieldLabel('Title'),
+            TextField(
+              controller: _title,
+              maxLength: 120,
+              autofocus: isWide(context),
+              decoration: const InputDecoration(hintText: 'Mathematics reviewer, Grade 7', counterText: ''),
+            ),
+          ],
         ),
         if (o == null)
           SelectBox<String>(
@@ -374,18 +359,24 @@ class _OpeningFormState extends State<OpeningForm> with SheetForm {
             options: [('', 'Pick a department…'), ...widget.departments],
             onChanged: (v) => setState(() => _department = v),
           ),
-        TextField(
-          controller: _description,
-          maxLength: 8000,
-          minLines: 4,
-          maxLines: 10,
-          keyboardType: TextInputType.multiline,
-          decoration: const InputDecoration(labelText: 'Description', hintText: 'What the role does, who it suits, how it is paid.', alignLabelWithHint: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const FieldLabel('Description'),
+            TextField(
+              controller: _description,
+              maxLength: 8000,
+              minLines: 5,
+              maxLines: 10,
+              keyboardType: TextInputType.multiline,
+              decoration: const InputDecoration(hintText: 'What the role does, who it suits, how it is paid.', counterText: ''),
+            ),
+          ],
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const GroupLabel('Subject (optional)'),
+            const FieldLabel('Subject', optional: true),
             if (!_picking)
               _PickedSubject(
                 name: _subjectChanged ? (_subject?.name ?? '') : subjectLine(o ?? const {}),
@@ -416,10 +407,12 @@ class _OpeningFormState extends State<OpeningForm> with SheetForm {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: TextField(
-                controller: _seats,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Seats'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const FieldLabel('Seats'),
+                  TextField(controller: _seats, keyboardType: TextInputType.number),
+                ],
               ),
             ),
             const SizedBox(width: 12),
@@ -635,18 +628,14 @@ class _OpeningPageState extends State<OpeningPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (wide)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(child: head),
-              if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
-            ],
-          )
-        else ...[
-          head,
-          if (actions.isNotEmpty) ...[const SizedBox(height: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
-        ],
+        // As the web: the buttons sit right of the title, level with its top on phones.
+        Row(
+          crossAxisAlignment: wide ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Expanded(child: head),
+            if (actions.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
+          ],
+        ),
         const SizedBox(height: 14),
         FactGrid(wide: true, [
           ('Seats', Text('${n(o.i('hired'))} of ${n(o.i('seats'))} filled')),
@@ -704,12 +693,10 @@ class _OpeningPageState extends State<OpeningPage> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text('Nobody at this stage.', style: Ex.text(size: 15, color: Ex.muted)),
             )
-          else
-            for (final a in byStage(_stageTab!))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppTile(a: a, current: widget.app == a.str('id'), onOpen: () => _openApp(a.str('id'))),
-              ),
+          else ...[
+            const Divider(height: 1, color: Ex.line),
+            for (final a in byStage(_stageTab!)) AppTile(a: a, current: widget.app == a.str('id'), inList: true, onOpen: () => _openApp(a.str('id'))),
+          ],
         ],
         if (_stageCount(o, 5) + _stageCount(o, 6) > 0) ...[
           const SizedBox(height: 22),
@@ -718,11 +705,8 @@ class _OpeningPageState extends State<OpeningPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final a in out)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AppTile(a: a, current: widget.app == a.str('id'), showStage: true, onOpen: () => _openApp(a.str('id'))),
-                  ),
+                const Divider(height: 1, color: Ex.line),
+                for (final a in out) AppTile(a: a, current: widget.app == a.str('id'), showStage: true, inList: true, onOpen: () => _openApp(a.str('id'))),
               ],
             ),
           ),
@@ -765,9 +749,7 @@ class _DetailsState extends State<_Details> {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
-              children: [
-                Text(widget.title, style: Ex.text(size: 14, weight: FontWeight.w600)),
-              ],
+              children: [Text(widget.title, style: Ex.text(size: 14, weight: FontWeight.w600))],
             ),
           ),
         ),
@@ -851,22 +833,27 @@ class _Board extends StatelessWidget {
 }
 
 /// One application in the pipeline: a white card with the avatar, name, phone and when they applied.
+/// In a list ([inList], as the web's `.list .hire-card`) it is a plain row with a line under it.
 class AppTile extends StatelessWidget {
-  const AppTile({super.key, required this.a, required this.current, required this.onOpen, this.showStage = false});
+  const AppTile({super.key, required this.a, required this.current, required this.onOpen, this.showStage = false, this.inList = false});
   final Json a;
   final bool current;
   final bool showStage;
+  final bool inList;
   final VoidCallback onOpen;
   @override
   Widget build(BuildContext context) => Material(
-    color: Ex.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: current ? Ex.line3 : Ex.line2),
-    ),
+    color: inList ? Colors.transparent : Ex.white,
+    shape: inList
+        ? Border(bottom: BorderSide(color: current ? Ex.line3 : Ex.line2))
+        : RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: current ? Ex.line3 : Ex.line2),
+          ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onOpen,
+      hoverColor: inList ? Ex.white : null,
       child: Container(
         decoration: current
             ? const BoxDecoration(
@@ -875,7 +862,7 @@ class AppTile extends StatelessWidget {
             : null,
         padding: EdgeInsets.fromLTRB(current ? 7 : 10, 10, 10, 10),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: inList ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           children: [
             PersonAvatar(name: a.str('user_name'), id: a.s('user'), photo: a.n('photo'), size: 34),
             const SizedBox(width: 10),

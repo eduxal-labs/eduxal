@@ -4,7 +4,7 @@
 // Scores by hand are results.score, one action per changed student. Leaving either form with
 // unsaved changes asks first.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';

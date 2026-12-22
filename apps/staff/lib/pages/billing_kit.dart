@@ -13,7 +13,10 @@ String withQuery(String path, Map<String, String> query, [Map<String, String?> c
 
 /// A list, and the open item's detail: beside it on desktop, as a full page on phones (back closes it).
 class DetailSplit extends StatelessWidget {
-  const DetailSplit({super.key, required this.list, this.detail, required this.detailTitle, required this.onClose});
+  const DetailSplit({super.key, required this.list, this.detail, required this.detailTitle, required this.onClose, this.wideDetail = false});
+
+  /// A 760px detail, as the web's `<Drawer wide>` (invoices, subscriptions); 460 otherwise.
+  final bool wideDetail;
 
   /// The page's head, filters and rows; laid out in one scrolling column.
   final List<Widget> list;
@@ -32,7 +35,9 @@ class DetailSplit extends StatelessWidget {
       color: Ex.paper,
       child: Stack(
         children: [
-          Positioned.fill(child: Semantics(label: detailTitle, container: true, child: detail!)),
+          Positioned.fill(
+            child: Semantics(label: detailTitle, container: true, child: detail!),
+          ),
           Positioned(
             top: wide ? 22 : 12,
             right: wide ? 22 : 12,
@@ -60,12 +65,15 @@ class DetailSplit extends StatelessWidget {
       children: [
         Positioned.fill(child: page),
         Positioned.fill(
-          child: GestureDetector(onTap: onClose, child: ColoredBox(color: Ex.ink.withValues(alpha: 0.18))),
+          child: GestureDetector(
+            onTap: onClose,
+            child: ColoredBox(color: Ex.ink.withValues(alpha: 0.18)),
+          ),
         ),
         Align(
           alignment: Alignment.centerRight,
           child: Container(
-            width: 460,
+            width: wideDetail ? 760 : 460,
             height: double.infinity,
             decoration: BoxDecoration(
               border: const Border(left: BorderSide(color: Ex.line)),
@@ -87,7 +95,7 @@ Future<T?> openModal<T>(BuildContext context, WidgetBuilder builder) {
       barrierDismissible: false,
       builder: (c) => Dialog(
         insetPadding: const EdgeInsets.all(24),
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: builder(c)),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: builder(c)),
       ),
     );
   }
@@ -228,26 +236,36 @@ class FactGrid extends StatelessWidget {
     builder: (context, box) {
       final cols = box.maxWidth >= 480 ? 4 : 2;
       final w = (box.maxWidth - (cols - 1) * 12) / cols;
-      return Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: [
-          for (final f in facts)
-            SizedBox(
-              width: w,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
-                  const SizedBox(height: 3),
-                  DefaultTextStyle.merge(
-                    style: Ex.text(size: 15, weight: FontWeight.w600),
-                    child: f.$2,
-                  ),
-                ],
+      // Ruled above and below, as the web's .facts.bill-facts.
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(color: Ex.line),
+            bottom: BorderSide(color: Ex.line),
+          ),
+        ),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final f in facts)
+              SizedBox(
+                width: w,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
+                    const SizedBox(height: 3),
+                    DefaultTextStyle.merge(
+                      style: Ex.text(size: 15, weight: FontWeight.w600),
+                      child: f.$2,
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     },
   );

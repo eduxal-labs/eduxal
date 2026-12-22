@@ -1,7 +1,7 @@
 // One stream's page (tiles, what to do now, students, work this term) and one student as their
 // teacher sees them. A student the teacher is also a guardian of is marked "your child".
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';

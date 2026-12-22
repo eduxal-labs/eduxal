@@ -3,7 +3,7 @@
 // this device), and on the side the classes with their bell times and the bell schedules
 // with their periods. Bell schedules, one timetable and the term dialogs are in office_a_terms.dart.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 

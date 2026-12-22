@@ -3,7 +3,7 @@
 // office staff the school's numbers (students, present today, fees, sick bay, incidents). Roles
 // combine: an owner who teaches and has children sees all three, most personal first.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/db.dart';

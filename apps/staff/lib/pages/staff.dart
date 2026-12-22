@@ -12,6 +12,7 @@ import '../session.dart';
 import 'blocks.dart';
 import 'hire_dialog.dart';
 import 'roles_grant.dart' show readable, relName, ruleScopeName;
+import 'schools_kit.dart' show FilterBar, SelectFilter;
 import 'staff_shared.dart';
 
 class StaffPage extends StatefulWidget {
@@ -122,17 +123,15 @@ class _StaffPageState extends State<StaffPage> {
                 onChanged: (v) => _filter('show', v == 'current' ? null : v),
               ),
               if (deps.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 18),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: PlainSelect<String>(
+                FilterBar(
+                  children: [
+                    SelectFilter(
                       label: 'Department',
                       value: _department ?? '',
                       options: [('', 'All departments'), for (final d in deps) (d.str('id'), d.str('name'))],
                       onChanged: (v) => _filter('department', v.isEmpty ? null : v),
                     ),
-                  ),
+                  ],
                 ),
               const SizedBox(height: 8),
               FetchedView<List<Json>>(fetched: _list, rows: 6, builder: (c, list) => _rows(list)),
@@ -156,23 +155,26 @@ class _StaffPageState extends State<StaffPage> {
     final wide = isWide(context);
     return Column(
       children: [
-        for (final s in shown)
-          LineTile(
-            selected: args.p('id') == s.str('id'),
-            onTap: () => context.go(withQuery('/staff/${s.str('id')}', args.query)),
-            leading: PersonAvatar(name: s.str('name'), id: s.s('id'), photo: s.n('photo')),
-            title: Text(s.str('name')),
-            subtitle: Text('${s.str('title')}${s.s('license') != null ? ' · ${s.s('issuer') ?? 'licence'} ${s.str('license')}' : ''}'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (wide) ...[Text(s.str('phone'), style: Ex.mutedSmall), const SizedBox(width: 14)],
-                StatusChip(label(staffStatus, s.n('status'))),
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
-              ],
-            ),
-          ),
+        Group(
+          children: [
+            for (final s in shown)
+              LineTile(
+                selected: args.p('id') == s.str('id'),
+                onTap: () => context.go(withQuery('/staff/${s.str('id')}', args.query)),
+                leading: PersonAvatar(name: s.str('name'), id: s.s('id'), photo: s.n('photo')),
+                title: Text(s.str('name')),
+                subtitle: Text('${s.str('title')}${s.s('license') != null ? ' · ${s.s('issuer') ?? 'licence'} ${s.str('license')}' : ''}'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (wide) ...[Text(s.str('phone'), style: Ex.mutedSmall), const SizedBox(width: 14)],
+                    StatusChip(label(staffStatus, s.n('status'))),
+                    // Phones open the row with a tap; no chevron (as the web).
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -342,28 +344,30 @@ class _StaffDetailState extends State<StaffDetail> {
               ),
           ],
         ),
-        DrawerBlock(
-          title: 'Relationships',
-          empty: 'Not related to any curriculum, grade, subject or topic.',
-          children: [
-            for (final (i, m) in s.list('members').indexed)
-              LineItem(
-                last: i == s.list('members').length - 1,
-                leading: const RowIcon(LucideIcons.bookOpen, size: 36),
-                trailing: ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
-                children: [
-                  Text(m.s('name') ?? 'Removed', style: Ex.text(size: 15)),
-                  Text(
-                    '${readable(ruleScopeName(m.i('scope')))}${m.n('expires') != null && m.i('expires') > 0 ? ' · until ${date(m.n('expires'))}' : ''}',
-                    style: Ex.mutedSmall,
-                  ),
-                ],
-              ),
-          ],
-        ),
+        // Shown only when they have some (the web has no such block when empty).
+        if (s.list('members').isNotEmpty)
+          DrawerBlock(
+            title: 'Relationships',
+            empty: 'Not related to any curriculum, grade, subject or topic.',
+            children: [
+              for (final (i, m) in s.list('members').indexed)
+                LineItem(
+                  last: i == s.list('members').length - 1,
+                  leading: const RowIcon(LucideIcons.bookOpen, size: 36),
+                  trailing: ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
+                  children: [
+                    Text(m.s('name') ?? 'Removed', style: Ex.text(size: 15)),
+                    Text(
+                      '${readable(ruleScopeName(m.i('scope')))}${m.n('expires') != null && m.i('expires') > 0 ? ' · until ${date(m.n('expires'))}' : ''}',
+                      style: Ex.mutedSmall,
+                    ),
+                  ],
+                ),
+            ],
+          ),
         DrawerBlock(
           title: 'Roles held directly',
-          empty: 'No roles given directly. Roles from rules (e.g. every head of a curriculum) apply on top.',
+          empty: 'No roles. Department roles and head roles apply on top.',
           children: [
             for (final (i, r) in s.list('roles').indexed)
               LineItem(

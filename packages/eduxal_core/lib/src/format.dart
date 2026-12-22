@@ -11,7 +11,7 @@ final _num = NumberFormat.decimalPattern();
 // The device's locale decides the order, as on the web (Intl with navigator.language):
 // "Dec 19, 2026, 9:02 AM" in the US, "19 Dec 2026, 09:02" in Kenya. Call [useDeviceLocale] at start-up.
 final _day = DateFormat.yMMMd();
-final _dayTime = DateFormat.yMMMd().add_jm();
+final _dayTime = DateFormat('MMM d, y, h:mm a'); // As the web's toLocaleString: "Dec 20, 2026, 9:02 AM".
 final _time = DateFormat.jm();
 final _monthYear = DateFormat.yMMM();
 
@@ -22,7 +22,7 @@ String date(int? ms) => _dt(ms) == null ? '—' : _day.format(_dt(ms)!);
 String dateTime(int? ms) => _dt(ms) == null ? '—' : _dayTime.format(_dt(ms)!);
 String time(int? ms) => _dt(ms) == null ? '—' : _time.format(_dt(ms)!);
 
-/// "3 min ago", "in 2 days", or a date past a month.
+/// As the web's Intl.RelativeTimeFormat (numeric: auto): "now", "3 minutes ago", "yesterday", "in 2 days", or a date past a month.
 String ago(int? ms) {
   if (ms == null || ms == 0) return '—';
   final s = ((ms - DateTime.now().millisecondsSinceEpoch) / 1000).round();
@@ -32,8 +32,8 @@ String ago(int? ms) {
     return s < 0 ? '$v $p ago' : 'in $v $p';
   }
 
-  if (abs < 45) return 'just now';
-  if (abs < 3600) return fmt((abs / 60).round(), 'min');
+  if (abs < 45) return 'now';
+  if (abs < 3600) return fmt((abs / 60).round(), 'minute');
   if (abs < 86400) return fmt((abs / 3600).round(), 'hour');
   if (abs < 86400 * 30) {
     final d = (abs / 86400).round();
@@ -118,8 +118,16 @@ Label label(Map<int, Label> map, int? v) => map[v] ?? ('${v ?? '—'}', Tone.off
 
 /// Formats dates and numbers in the device's locale (falls back to en_KE, as the web does).
 Future<void> useDeviceLocale() async {
-  final tag = WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag().replaceAll('-', '_');
-  final loc = Intl.verifiedLocale(tag, DateFormat.localeExists, onFailure: (_) => 'en_KE');
-  Intl.defaultLocale = loc;
-  await initializeDateFormatting(loc);
+  // Load every locale's date data first: before that only en_US "exists", and asking for a locale without
+  // data (e.g. en_KE) throws, which stopped the app before its first frame on any phone not set to US English.
+  try {
+    await initializeDateFormatting();
+    final tag = WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag().replaceAll('-', '_');
+    final loc = Intl.verifiedLocale(tag, DateFormat.localeExists, onFailure: (_) => 'en_GB');
+    Intl.defaultLocale = loc;
+    DateFormat.yMMMd().format(DateTime(2026)); // throws now, not later in a page, if the data is missing
+    NumberFormat.decimalPattern().format(1);
+  } catch (_) {
+    Intl.defaultLocale = 'en_US';
+  }
 }

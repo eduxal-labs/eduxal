@@ -2,7 +2,7 @@
 // rail (your day, notices). Single page (guardians, staff with no role): child chips on top, the
 // Needs you strip, then notices, with no bar.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 

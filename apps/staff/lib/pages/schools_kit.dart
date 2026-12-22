@@ -8,6 +8,9 @@ import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../nav.dart';
+import 'staff_shared.dart' show showSheet;
+
 /// `path` with the current query, after applying `changes` (null or '' removes a key).
 String withQuery(String path, Map<String, String> query, [Map<String, String?> changes = const {}]) {
   final q = {...query};
@@ -32,7 +35,7 @@ class PageScroll extends StatelessWidget {
 
 /// A search box that reports the trimmed text 300 ms after typing stops.
 class SearchField extends StatefulWidget {
-  const SearchField({super.key, required this.initial, required this.hint, required this.onSearch, this.width = 340});
+  const SearchField({super.key, required this.initial, required this.hint, required this.onSearch, this.width = 460});
   final String initial;
   final String hint;
   final ValueChanged<String> onSearch;
@@ -87,8 +90,11 @@ class _SearchFieldState extends State<SearchField> {
 
 /// A compact dropdown filter; '' is the "any" value.
 class SelectFilter extends StatelessWidget {
-  const SelectFilter({super.key, required this.label, required this.value, required this.options, required this.onChanged});
+  const SelectFilter({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.expand = false});
   final String label;
+
+  /// Fill the width given (only inside a bounded parent, e.g. Expanded).
+  final bool expand;
   final String value;
   final List<(String, String)> options;
   final ValueChanged<String> onChanged;
@@ -98,8 +104,9 @@ class SelectFilter extends StatelessWidget {
     return Semantics(
       label: label,
       child: Container(
-        height: 44,
-        padding: const EdgeInsets.only(left: 14, right: 8),
+        height: 42,
+        constraints: const BoxConstraints(minWidth: 150),
+        padding: const EdgeInsets.only(left: 12, right: 8),
         decoration: BoxDecoration(
           color: Ex.white,
           borderRadius: BorderRadius.circular(12),
@@ -109,10 +116,11 @@ class SelectFilter extends StatelessWidget {
           child: DropdownButton<String>(
             value: v,
             isDense: true,
+            isExpanded: expand,
             borderRadius: BorderRadius.circular(12),
             dropdownColor: Ex.white,
-            style: Ex.text(size: 14),
-            icon: const Icon(Icons.expand_more, size: 20, color: Ex.muted),
+            style: Ex.text(size: 15),
+            icon: const Icon(Icons.expand_more, size: 18, color: Ex.muted),
             items: [
               for (final o in options)
                 DropdownMenuItem(
@@ -128,26 +136,208 @@ class SelectFilter extends StatelessWidget {
   }
 }
 
-/// The row of filters under the tabs: full-width search on phones, a wrapping row on desktop.
+/// The row under the tabs (Geek, Dec 20): the search, and a filter icon at its right that opens the filters
+/// ([SelectFilter]s are not shown as dropdowns any more). A dot on the icon tells that a filter is on.
 class FilterBar extends StatelessWidget {
   const FilterBar({super.key, required this.children});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 8),
-    child: isWide(context)
-        ? Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: children)
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final filters = children.whereType<SelectFilter>().toList();
+    final search = children.whereType<SearchField>().firstOrNull;
+    final rest = [
+      for (final c in children)
+        if (c is! SelectFilter && c != search) c,
+    ];
+    final button = filters.isEmpty ? null : FilterButton(filters: filters);
+    final wide = isWide(context);
+    if (wide) {
+      // Desktop: the search, the filter icon, then the filters that are on as chips that clear them (as the web).
+      return Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (search != null) SizedBox(width: search.width, child: search),
+            ?button,
+            ...rest,
+            for (final f in filters.where(FilterButton._on))
+              InputChip(
+                label: Text('${f.label}: ${f.options.firstWhere((o) => o.$1 == f.value).$2}'),
+                labelStyle: Ex.text(size: 13, weight: FontWeight.w600),
+                onDeleted: () => f.onChanged(f.options.first.$1),
+                deleteButtonTooltipMessage: 'Clear ${f.label.toLowerCase()}',
+                backgroundColor: Ex.white,
+                side: const BorderSide(color: Ex.line3),
+                shape: const StadiumBorder(),
+              ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              if (children.isNotEmpty) children.first,
-              if (children.length > 1) ...[
-                const SizedBox(height: 10),
-                Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: children.skip(1).toList()),
-              ],
+              if (search != null) Expanded(child: search) else const Spacer(),
+              if (button != null) ...[const SizedBox(width: 8), button],
             ],
           ),
-  );
+          if (rest.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: rest)],
+        ],
+      ),
+    );
+  }
+}
+
+/// A filter icon button that opens the filters; marked when any filter is set.
+class FilterButton extends StatelessWidget {
+  const FilterButton({super.key, required this.filters});
+  final List<SelectFilter> filters;
+
+  static bool _on(SelectFilter f) => f.options.isNotEmpty && f.value != f.options.first.$1 && f.options.any((o) => o.$1 == f.value);
+
+  @override
+  Widget build(BuildContext context) {
+    final count = filters.where(_on).length;
+    return Tooltip(
+      message: count == 0 ? 'Filter' : 'Filter ($count on)',
+      child: Material(
+        color: count == 0 ? Ex.white : Ex.ink,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: count == 0 ? Ex.line3 : Ex.ink),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => showSheet<void>(context, (c) => _FilterSheet(filters: filters), maxWidth: 440),
+          child: SizedBox(
+            width: 46,
+            height: 46,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(LucideIcons.listFilter, size: 20, color: count == 0 ? Ex.ink : Colors.white),
+                if (count > 0)
+                  Positioned(
+                    right: 7,
+                    top: 7,
+                    child: Container(
+                      width: 15,
+                      height: 15,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(color: Ex.teal, shape: BoxShape.circle),
+                      child: Text(
+                        '$count',
+                        style: Ex.text(size: 10, weight: FontWeight.w700, color: Ex.ink),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The filters, one row each with its current value; a tap lists that filter's values.
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.filters});
+  final List<SelectFilter> filters;
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late final Map<int, String> _values = {for (final (i, f) in widget.filters.indexed) i: f.value};
+  int? _open;
+
+  void _pick(int i, String v) {
+    setState(() {
+      _values[i] = v;
+      _open = null;
+    });
+    widget.filters[i].onChanged(v);
+  }
+
+  String _label(int i) {
+    final f = widget.filters[i];
+    return f.options.where((o) => o.$1 == _values[i]).map((o) => o.$2).firstOrNull ?? (f.options.isEmpty ? '' : f.options.first.$2);
+  }
+
+  bool _set(int i) {
+    final f = widget.filters[i];
+    return f.options.isNotEmpty && _values[i] != f.options.first.$1 && f.options.any((o) => o.$1 == _values[i]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open = _open;
+    final any = [for (var i = 0; i < widget.filters.length; i++) _set(i)].any((x) => x);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (open != null) ...[BackSquare(size: 36, onPressed: () => setState(() => _open = null)), const SizedBox(width: 10)],
+                Expanded(child: Text(open == null ? 'Filters' : widget.filters[open].label, style: Ex.heading(size: 20))),
+                if (open == null && any)
+                  TextButton(
+                    onPressed: () {
+                      for (var i = 0; i < widget.filters.length; i++) {
+                        if (_set(i)) _pick(i, widget.filters[i].options.first.$1);
+                      }
+                    },
+                    child: const Text('Clear'),
+                  ),
+                IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close, size: 18)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: SingleChildScrollView(
+                child: open == null
+                    ? Group(
+                        children: [
+                          for (var i = 0; i < widget.filters.length; i++)
+                            Entry(
+                              icon: _set(i) ? LucideIcons.circleCheck : LucideIcons.listFilter,
+                              label: widget.filters[i].label,
+                              title: _label(i),
+                              onTap: () => setState(() => _open = i),
+                            ),
+                        ],
+                      )
+                    : Group(
+                        children: [
+                          for (final o in widget.filters[open].options)
+                            Entry(
+                              icon: o.$1 == _values[open] ? LucideIcons.check : LucideIcons.dot,
+                              title: o.$2,
+                              chevron: false,
+                              onTap: () => _pick(open, o.$1),
+                            ),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class ShowMore extends StatelessWidget {
@@ -173,7 +363,18 @@ class DetailBlock extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SectionTitle(title, trailing: trailing),
+      // A drawer's section heading is the web's h3 (16px, bold), smaller than a page's h2.
+      Padding(
+        padding: const EdgeInsets.only(top: 22, bottom: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(title, style: Ex.heading(size: 16, weight: FontWeight.w700)),
+            ),
+            ?trailing,
+          ],
+        ),
+      ),
       ...children,
     ],
   );
@@ -308,7 +509,8 @@ class RoutedPanel {
       if (_id != id) return; // replaced, or left through a link
       _id = null;
       _route = null;
-      if (host.mounted) GoRouter.of(host.context).go(closeTo());
+      // Back to where the person opened it from (e.g. Home), else the list.
+      if (host.mounted) GoRouter.of(host.context).go(trailBack() ?? closeTo());
     });
   }
 

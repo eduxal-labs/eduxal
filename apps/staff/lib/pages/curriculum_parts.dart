@@ -10,25 +10,21 @@ import '../session.dart';
 import 'content_doc.dart';
 import 'countries.dart' show Flag;
 import 'hire_dialog.dart';
-import 'roles.dart' show catalogue;
 import 'roles_grant.dart' show relName, relationshipsOf;
 import 'staff_shared.dart';
 import 'curriculum.dart' show curriculumLevels, levelSingular;
 
-/// Breadcrumbs that scroll sideways; on phones a back arrow to the parent leads them.
+/// Breadcrumbs as the web's (the phone's top bar already has the back button).
 /// items: (label, href) with href null for the current page.
 class Crumbs extends StatelessWidget {
   const Crumbs({super.key, required this.items});
   final List<(String, String?)> items;
   @override
   Widget build(BuildContext context) {
-    final parent = items.length > 1 ? items[items.length - 2].$2 : null;
     return Semantics(
       label: 'Breadcrumb',
       child: Row(
         children: [
-          if (!isWide(context) && parent != null)
-            IconButton(tooltip: 'Back to ${items[items.length - 2].$1}', onPressed: () => context.go(parent), icon: const Icon(Icons.arrow_back, size: 20)),
           // As the web: left aligned, wrapping; parents are links, the current page is muted.
           Expanded(
             child: Wrap(
@@ -117,19 +113,22 @@ class _YourPlacesState extends State<YourPlaces> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SectionTitle('Where you work', top: 0),
-          for (final l in links)
-            LineTile(
-              onTap: () => context.go(l.href),
-              leading: Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(color: Ex.tealSoft, shape: BoxShape.circle),
-                child: const Icon(Icons.menu_book_outlined, size: 18, color: Ex.tealInk),
-              ),
-              title: Text(l.name),
-              subtitle: Text('${l.trail} · ${l.role}'),
-              trailing: const Icon(Icons.chevron_right, color: Ex.faint),
-            ),
+          Group(
+            children: [
+              for (final l in links)
+                LineTile(
+                  onTap: () => context.go(l.href),
+                  leading: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: const BoxDecoration(color: Ex.tealSoft, shape: BoxShape.circle),
+                    child: const Icon(Icons.menu_book_outlined, size: 18, color: Ex.tealInk),
+                  ),
+                  title: Text(l.name),
+                  subtitle: Text('${l.trail} · ${l.role}'),
+                ),
+            ],
+          ),
           const SectionTitle('All curriculums'),
         ],
       );
@@ -260,22 +259,31 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
         error: error,
         onSubmit: _submit,
         children: [
-          TextFormField(
-            controller: _name,
-            autofocus: isWide(context),
-            maxLength: 80,
-            decoration: const InputDecoration(labelText: 'Name', hintText: 'CBC'),
-            validator: (v) => (v ?? '').trim().isEmpty ? 'Enter name.' : null,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => _submit(),
+          // As the web: the label above the field, no counters.
+          _Above(
+            'Name',
+            field: TextFormField(
+              controller: _name,
+              autofocus: isWide(context),
+              maxLength: 80,
+              buildCounter: _noCounter,
+              decoration: const InputDecoration(hintText: 'CBC'),
+              validator: (v) => (v ?? '').trim().isEmpty ? 'Enter name.' : null,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submit(),
+            ),
           ),
-          TextFormField(
-            controller: _description,
-            maxLength: 2000,
-            minLines: 3,
-            maxLines: 8,
-            keyboardType: TextInputType.multiline,
-            decoration: const InputDecoration(labelText: 'Description (optional)'),
+          _Above(
+            'Description',
+            optional: true,
+            field: TextFormField(
+              controller: _description,
+              maxLength: 2000,
+              buildCounter: _noCounter,
+              minLines: 4,
+              maxLines: 8,
+              keyboardType: TextInputType.multiline,
+            ),
           ),
           if (session.canAny('offerings', 'add') && countries.isNotEmpty)
             Column(
@@ -317,6 +325,38 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
   }
 }
 
+Widget? _noCounter(BuildContext _, {required int currentLength, required bool isFocused, required int? maxLength}) => null;
+
+/// A field's label above it, as the web's .field label.
+class _Above extends StatelessWidget {
+  const _Above(this.text, {required this.field, this.optional = false, this.gap = 8});
+  final String text;
+  final Widget field;
+  final bool optional;
+  final double gap;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text.rich(
+        TextSpan(
+          text: text,
+          children: [
+            if (optional)
+              TextSpan(
+                text: ' (optional)',
+                style: Ex.text(size: 14, color: Ex.muted),
+              ),
+          ],
+        ),
+        style: Ex.text(size: 14, weight: FontWeight.w600),
+      ),
+      SizedBox(height: gap),
+      field,
+    ],
+  );
+}
+
 /// A toggle pill with a flag, as the web's multi field.
 class _Pill extends StatelessWidget {
   const _Pill({required this.code, required this.label, required this.on, this.onTap});
@@ -339,6 +379,18 @@ class _Pill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // As the web's checkbox inside the pill.
+              Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  color: on ? Ex.tealInk : Ex.white,
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(color: on ? Ex.tealInk : Ex.muted, width: 1.2),
+                ),
+                child: on ? const Icon(LucideIcons.check, size: 12, color: Colors.white) : null,
+              ),
+              const SizedBox(width: 7),
               Flag(code, width: 19, height: 14, radius: 2),
               const SizedBox(width: 7),
               Text(
@@ -360,20 +412,23 @@ const _memberLevel = {0: 'curriculums', 1: 'grades', 2: 'subjects', 6: 'topics'}
 /// web's PeopleHere. Roles follow from rules on the role ("every head of a curriculum holds Curriculum head"), so
 /// here you only say who is what. path: the node's ids from the curriculum down.
 class PeopleHere extends StatefulWidget {
-  const PeopleHere({super.key, required this.scope, required this.object, required this.path, required this.name});
+  const PeopleHere({super.key, required this.scope, required this.object, required this.path, required this.name, this.onCount});
   final int scope;
+
+  /// Called with the number of people once loaded (the page's Staff tab shows it).
+  final ValueChanged<int>? onCount;
   final String object;
   final List<String> path;
   final String name;
   @override
-  State<PeopleHere> createState() => _PeopleHereState();
+  State<PeopleHere> createState() => PeopleHereState();
 }
 
-class _PeopleHereState extends State<PeopleHere> {
+class PeopleHereState extends State<PeopleHere> {
   /// null while loading.
   List<Json>? _rows;
   bool _failed = false;
-  List<Json> _rels = relationshipsOf(const {});
+  final List<Json> _rels = relationshipsOf();
 
   String get _level => _memberLevel[widget.scope] ?? 'curriculums';
   List<Place> get _chain => [for (final (i, id) in widget.path.indexed) (scope: levelScopes[i], object: id)];
@@ -382,15 +437,12 @@ class _PeopleHereState extends State<PeopleHere> {
   void initState() {
     super.initState();
     _load();
-    catalogue().then((c) {
-      if (mounted) setState(() => _rels = relationshipsOf(c));
-    }, onError: (Object _) {});
   }
 
   @override
-  void didUpdateWidget(covariant PeopleHere old) {
-    super.didUpdateWidget(old);
-    if (old.object != widget.object || old.scope != widget.scope) {
+  void didUpdateWidget(covariant PeopleHere oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.object != widget.object || oldWidget.scope != widget.scope) {
       setState(() {
         _rows = null;
         _failed = false;
@@ -403,7 +455,10 @@ class _PeopleHereState extends State<PeopleHere> {
     final object = widget.object;
     try {
       final rows = await api.nodeMembers(_level, object);
-      if (mounted && object == widget.object) setState(() => _rows = rows);
+      if (mounted && object == widget.object) {
+        setState(() => _rows = rows);
+        widget.onCount?.call(rows.length);
+      }
     } catch (_) {
       if (mounted && object == widget.object) setState(() => _failed = true);
     }
@@ -437,7 +492,8 @@ class _PeopleHereState extends State<PeopleHere> {
     _changed();
   }
 
-  Future<void> _add() async {
+  /// Opens the add-a-person flow (the page's + calls it).
+  Future<void> add() async {
     final rows = _rows ?? const <Json>[];
     final ok = await showSheet<bool>(
       context,
@@ -451,6 +507,7 @@ class _PeopleHereState extends State<PeopleHere> {
         taken: [for (final m in rows) m.str('user')],
         hasHead: rows.any((m) => m.i('relation') == 1),
       ),
+      maxWidth: 520,
     );
     if (ok == true && mounted) _changed();
   }
@@ -465,38 +522,23 @@ class _PeopleHereState extends State<PeopleHere> {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.only(top: 10),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Ex.line))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: 'People', style: Ex.text(size: 16, weight: FontWeight.w700)),
-                      if (rows != null) TextSpan(text: '  ${n(rows.length)}', style: Ex.mutedSmall),
-                    ],
-                  ),
-                ),
-              ),
-              if (canAdd) Tip(icon: LucideIcons.userPlus, label: 'Add someone or set the head', size: 16, onPressed: _add),
-            ],
-          ),
           if (rows == null)
             const Skeleton(rows: 2)
           else if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(canAdd ? 'Nobody yet. Add a head with the + button.' : 'Nobody yet.', style: Ex.mutedSmall),
+              child: Text(canAdd ? 'Nobody here yet. Add a head with the + button.' : 'Nobody here yet.', style: Ex.mutedSmall),
             )
           else
             for (final (i, m) in rows.indexed)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(border: i == rows.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2))),
+                decoration: BoxDecoration(
+                  border: i == rows.length - 1 ? null : const Border(bottom: BorderSide(color: Ex.line2)),
+                ),
                 child: Row(
                   children: [
                     PersonAvatar(name: m.str('name'), id: m.s('user'), photo: m.n('photo'), size: 32),
@@ -513,18 +555,45 @@ class _PeopleHereState extends State<PeopleHere> {
                     const SizedBox(width: 8),
                     if (canChange)
                       SizedBox(
-                        width: 132,
-                        child: SelectBox<int>(
-                          value: m.i('relation'),
-                          options: [for (final r in _rels) (r.i('id'), relName(r))],
-                          onChanged: (v) {
-                            if (v != m.i('relation')) _change(m, v);
-                          },
+                        width: 100,
+                        // As the web's small pill select.
+                        child: Container(
+                          height: 32,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+                          decoration: BoxDecoration(
+                            color: Ex.white,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: Ex.line3),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<int>(
+                              value: m.i('relation'),
+                              isExpanded: true,
+                              isDense: true,
+                              icon: const Icon(LucideIcons.chevronDown, size: 14, color: Ex.ink),
+                              style: Ex.text(size: 13.5),
+                              borderRadius: BorderRadius.circular(12),
+                              dropdownColor: Ex.white,
+                              items: [
+                                for (final r in _rels)
+                                  DropdownMenuItem(
+                                    value: r.i('id'),
+                                    child: Text(relName(r), overflow: TextOverflow.ellipsis),
+                                  ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null && v != m.i('relation')) _change(m, v);
+                              },
+                            ),
+                          ),
                         ),
                       )
                     else
                       ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
-                    if (canRemove) ...[const SizedBox(width: 6), Tip(icon: LucideIcons.x, label: 'Remove ${m.str('name')}', size: 16, onPressed: () => _remove(m))],
+                    if (canRemove) ...[
+                      const SizedBox(width: 6),
+                      Tip(icon: LucideIcons.x, label: 'Remove ${m.str('name')}', size: 16, onPressed: () => _remove(m)),
+                    ],
                   ],
                 ),
               ),
@@ -590,40 +659,117 @@ class _AddMemberState extends State<_AddMember> with SheetForm {
   @override
   Widget build(BuildContext context) => FormFrame(
     title: 'Add someone',
-    intro: 'What they can do here comes from role rules, e.g. every head of a curriculum holds Curriculum head.',
+    intro:
+        'What they can do here comes from roles whose permissions apply "only where" someone has this relationship, e.g. Curriculum head for heads of a curriculum.',
     error: error,
     busy: busy,
     submit: 'Add',
     busyText: 'Adding…',
     onSubmit: _user.isEmpty ? null : _submit,
+    // As the web: the link to add someone by phone sits under the buttons, centred.
+    footer: widget.canHire
+        ? Center(
+            child: InkWell(
+              onTap: busy ? null : _byPhone,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.userPlus, size: 16, color: Ex.tealInk),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Someone not on staff yet? Add them by phone',
+                      style: Ex.text(
+                        size: 15,
+                        weight: FontWeight.w600,
+                        color: Ex.tealInk,
+                      ).copyWith(decoration: TextDecoration.underline, decorationColor: Ex.tealInk),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : null,
     children: [
-      SelectBox<String>(
-        label: 'Staff member',
-        value: _user,
-        options: [('', 'Pick a staff member…'), for (final s in _people) (s.str('id'), '${s.str('name')} · ${s.str('title')}')],
-        onChanged: (v) => setState(() => _user = v),
+      _Above(
+        'Staff member',
+        field: DropdownButtonFormField<String>(
+          initialValue: _user,
+          isExpanded: true,
+          icon: const Icon(LucideIcons.chevronDown, size: 16, color: Ex.muted),
+          style: Ex.text(size: 15),
+          decoration: const InputDecoration(contentPadding: EdgeInsets.fromLTRB(12, 11, 10, 11)),
+          items: [
+            const DropdownMenuItem(value: '', child: Text('Pick a staff member…')),
+            for (final s in _people)
+              DropdownMenuItem(
+                value: s.str('id'),
+                child: Text('${s.str('name')} · ${s.str('title')}', overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (v) => setState(() => _user = v ?? ''),
+        ),
       ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const GroupLabel('As'),
-          ChoiceRow<int>(value: _rel, options: [for (final r in widget.rels) (r.i('id'), relName(r))], onChanged: (v) => setState(() => _rel = v)),
-        ],
+      _Above(
+        'As',
+        gap: 4,
+        field: Wrap(
+          spacing: 18,
+          runSpacing: 4,
+          children: [for (final r in widget.rels) _Radio(label: relName(r), on: _rel == r.i('id'), onTap: () => setState(() => _rel = r.i('id')))],
+        ),
       ),
       FieldInput(
         spec: const FieldSpec('expires', 'Until', type: FieldType.date),
         value: _expires,
         onChanged: (v) => setState(() => _expires = v as int?),
       ),
-      if (widget.canHire)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: busy ? null : _byPhone,
-            icon: const Icon(LucideIcons.userPlus, size: 16),
-            label: const Text('Someone not on staff yet? Add them by phone'),
-          ),
-        ),
     ],
+  );
+}
+
+/// A radio choice as the web's (a ring, filled when chosen, then the label).
+class _Radio extends StatelessWidget {
+  const _Radio({required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    inMutuallyExclusiveGroup: true,
+    checked: on,
+    label: label,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Ex.white,
+                border: Border.all(color: on ? Ex.ink : Ex.muted, width: on ? 1.6 : 1.2),
+              ),
+              child: on
+                  ? Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.ink),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            Text(label, style: Ex.text(size: 15)),
+          ],
+        ),
+      ),
+    ),
   );
 }

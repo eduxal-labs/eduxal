@@ -1,7 +1,7 @@
 // A child who transferred out of a school the guardian no longer belongs to: their records as the
 // new school received them (read-only, kept on this device for good).
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';

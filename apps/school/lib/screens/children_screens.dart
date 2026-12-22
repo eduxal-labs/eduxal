@@ -3,7 +3,7 @@
 // tiles and stacked rows, main action fixed at the bottom. Desktop: inside the sidebar layout with
 // real tables and a right rail.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';

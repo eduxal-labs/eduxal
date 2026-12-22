@@ -170,7 +170,7 @@ class _SignInPageState extends State<SignInPage> {
                       children: [
                         const Image(image: Ex.logo, width: 44, height: 44),
                         const SizedBox(width: 10),
-                        Text('eduxal', style: Ex.heading(size: 26, weight: FontWeight.w800)),
+                        Text('Eduxal', style: Ex.heading(size: 26, weight: FontWeight.w800)),
                       ],
                     ),
                     const SizedBox(height: 28),
@@ -219,7 +219,9 @@ class _SignInPageState extends State<SignInPage> {
           child: OutlinedButton(
             onPressed: _countriesLoading && _countries.isEmpty ? null : _pickCountry,
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 52),
+              minimumSize: const Size(0, 46),
+              backgroundColor: Ex.white,
+              side: const BorderSide(color: Ex.line3),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -258,6 +260,8 @@ class _SignInPageState extends State<SignInPage> {
     _errorLine(),
     const SizedBox(height: 20),
     FilledButton(onPressed: _busy ? null : _sendCode, child: Text(_busy ? 'Sending…' : 'Send code')),
+    const SizedBox(height: 22),
+    Text('For Eduxal staff. Schools and families use the Eduxal app.', style: Ex.mutedSmall, textAlign: TextAlign.center),
   ];
 
   List<Widget> _codeStep() => [
@@ -358,8 +362,8 @@ class _CountrySheetState extends State<_CountrySheet> {
   Widget build(BuildContext context) {
     final q = _q.toLowerCase();
     final list = widget.countries.where((c) => q.isEmpty || c.str('name').toLowerCase().contains(q) || c.str('prefix').contains(q)).toList();
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.7,
+    return KeyboardSheet(
+      fraction: 0.7,
       child: Column(
         children: [
           Padding(

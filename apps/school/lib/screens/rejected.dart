@@ -1,7 +1,7 @@
 // A change the school refused: what the user did, why the school refused it, and what was undone
 // on this device, with Try again (sends it again) or Discard.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/kit.dart';

@@ -2,7 +2,7 @@
 // user can do there. `School.of(context)` reads it; `go(context, page)` opens a drill-down
 // screen (full screen on phones, inside the sidebar layout on desktop) keeping the school.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';

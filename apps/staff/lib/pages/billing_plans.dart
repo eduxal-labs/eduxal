@@ -151,7 +151,8 @@ class _PlanRow extends StatelessWidget {
           border: Border(bottom: BorderSide(color: Ex.line2)),
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          // As the web: the icon is centred on the row; on phones the count and the buttons share the last line.
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
               width: 36,
@@ -195,12 +196,14 @@ class _PlanRow extends StatelessWidget {
                           ],
                         ),
                       ),
-                  if (!wide) ...[const SizedBox(height: 6), Text(subsText, style: Ex.mutedSmall)],
+                  if (!wide) ...[
+                    const SizedBox(height: 6),
+                    Row(children: [Expanded(child: Text(subsText, style: Ex.mutedSmall)), actions]),
+                  ],
                 ],
               ),
             ),
-            if (wide) ...[const SizedBox(width: 12), Text(subsText, style: Ex.mutedSmall), const SizedBox(width: 12)],
-            actions,
+            if (wide) ...[const SizedBox(width: 12), Text(subsText, style: Ex.mutedSmall), const SizedBox(width: 12), actions],
           ],
         ),
       ),
@@ -298,9 +301,29 @@ class _PlanFormState extends State<PlanForm> {
     }
   }
 
-  Widget _fixed(String label, String value) => InputDecorator(
-    decoration: InputDecoration(labelText: label, enabled: false),
-    child: Text(value, style: Ex.text(size: 15, color: Ex.muted)),
+  /// A field label above its input, as the web's <label>.
+  Widget _label(String text, {String? note}) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: text),
+          if (note != null) TextSpan(text: ' $note', style: Ex.text(size: 13.5, color: Ex.muted, weight: FontWeight.w400)),
+        ],
+      ),
+      style: Ex.text(size: 14, weight: FontWeight.w600),
+    ),
+  );
+
+  Widget _fixed(String label, String value) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _label(label),
+      InputDecorator(
+        decoration: const InputDecoration(enabled: false),
+        child: Text(value, style: Ex.text(size: 15, color: Ex.muted)),
+      ),
+    ],
   );
 
   Widget _select(String label, String value, List<(String, String)> options, ValueChanged<String> on) => FieldInput(
@@ -321,20 +344,27 @@ class _PlanFormState extends State<PlanForm> {
       onSubmit: _submit,
       error: _error,
       children: [
+        _label('Name'),
         TextField(
           controller: _name,
           maxLength: 80,
-          decoration: const InputDecoration(labelText: 'Name', hintText: 'Junior Secondary'),
+          decoration: const InputDecoration(hintText: 'Junior Secondary', counterText: ''),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: TextField(
-                controller: _price,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Price', hintText: '450.00'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _label('Price'),
+                  TextField(
+                    controller: _price,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(hintText: '450.00'),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 12),
@@ -369,17 +399,7 @@ class _PlanFormState extends State<PlanForm> {
         ),
         if (p != null) const Hint('Currency, unit and period are fixed once a plan exists. Make a new plan to change them.'),
         const SizedBox(height: 14),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: 'Grades ',
-                style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
-              ),
-              TextSpan(text: '(none: the whole school)', style: Ex.mutedSmall),
-            ],
-          ),
-        ),
+        _label('Grades', note: '(none: the whole school)'),
         if (_grades == null)
           const Skeleton(rows: 1, height: 80)
         else if (choices.isEmpty)

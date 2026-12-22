@@ -1,7 +1,8 @@
 // Small building blocks shared by every page: chips, avatars, empty and error states, headings, facts.
 
-import 'dart:typed_data';
+import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import '../icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -189,7 +190,11 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(body!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5), textAlign: TextAlign.center),
+              child: Text(
+                body!,
+                style: Ex.text(size: 15, color: Ex.muted, height: 1.5),
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
           if (action != null) ...[const SizedBox(height: 14), action!],
@@ -213,6 +218,37 @@ class ErrorState extends StatelessWidget {
 }
 
 /// Page title, an optional line under it, and actions on the right (wrapping under on phones).
+/// The page's floating button (bottom right), set by [PageHead] from its primary action or by [PageFab];
+/// the app's shell shows it.
+final pageFab = ValueNotifier<Widget?>(null);
+
+/// A 56 px ink floating button for [pageFab].
+class FabButton extends StatelessWidget {
+  const FabButton({super.key, required this.icon, required this.label, this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Ex.ink,
+        shape: const CircleBorder(),
+        elevation: 3,
+        shadowColor: Ex.ink.withValues(alpha: 0.35),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(width: 56, height: 56, child: Icon(icon, size: 24, color: Colors.white)),
+        ),
+      ),
+    ),
+  );
+}
+
 class PageHead extends StatelessWidget {
   const PageHead({super.key, required this.title, this.sub, this.actions = const [], this.back});
   final String title;
@@ -224,35 +260,114 @@ class PageHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
+    // The primary action floats at the bottom right on every width (Geek, Dec 20; as the web).
+    final primary = actions.whereType<Tip>().where((t) => t.primary).firstOrNull;
+    final rest = [
+      for (final a in actions)
+        if (a != primary) a,
+    ];
+    final fab = primary == null ? null : FabButton(icon: primary.icon, label: primary.label, onPressed: primary.onPressed);
+    if (!wide) {
+      // Phones (Geek, Dec 20): the app bar already names the page, so no title or description here, except on
+      // drill-downs, where the title names the item. The primary action becomes the floating button.
+      return PageFab(
+        fab: fab,
+        child: back == null && rest.isEmpty
+            ? const SizedBox(height: 4)
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: back == null
+                          ? const SizedBox.shrink()
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                back!,
+                                const SizedBox(height: 6),
+                                Text(title, style: Ex.heading(size: 24, weight: FontWeight.w800)),
+                              ],
+                            ),
+                    ),
+                    if (rest.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: rest)],
+                  ],
+                ),
+              ),
+      );
+    }
+    // Wide screens: the title only (no description above the content, as the web).
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (back != null) ...[back!, const SizedBox(height: 6)],
-        Text(
-          title,
-          style: Ex.heading(size: wide ? 30 : 26, weight: FontWeight.w800),
-        ),
-        if (sub != null) ...[
-          const SizedBox(height: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Text(sub!, style: Ex.text(size: 15, color: Ex.muted, height: 1.5)),
-          ),
-        ],
+        Text(title, style: Ex.heading(size: 28, weight: FontWeight.w800)),
       ],
     );
-    // As the web: the actions stay to the right of the title on every screen size.
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(child: head),
-          if (actions.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
-        ],
+    return PageFab(
+      fab: fab,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: head),
+            if (rest.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: rest)],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Puts [fab] in [pageFab] while this is on screen (null clears it).
+class PageFab extends StatefulWidget {
+  const PageFab({super.key, required this.fab, this.child = const SizedBox.shrink()});
+  final Widget? fab;
+  final Widget child;
+  @override
+  State<PageFab> createState() => _PageFabState();
+}
+
+class _PageFabState extends State<PageFab> {
+  Widget? _last;
+
+  /// Sets its button; with none, clears only a button it set itself (another on the page may own the slot).
+  void _set() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final fab = widget.fab;
+    if (fab != null) {
+      pageFab.value = _last = fab;
+    } else if (_last != null) {
+      if (identical(pageFab.value, _last)) pageFab.value = null;
+      _last = null;
+    }
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _set();
+  }
+
+  @override
+  void didUpdateWidget(PageFab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _set();
+  }
+
+  @override
+  void dispose() {
+    final mine = _last ?? widget.fab;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mine != null && identical(pageFab.value, mine)) pageFab.value = null;
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// A small heading over a block of a page.
@@ -356,7 +471,10 @@ class TipGroup extends StatelessWidget {
       spacing: spacing,
       runSpacing: spacing,
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [...shown, if (rest.isNotEmpty) MoreTips(tips: rest, small: tips.first.size < 20)],
+      children: [
+        ...shown,
+        if (rest.isNotEmpty) MoreTips(tips: rest, small: tips.first.size < 20),
+      ],
     );
   }
 }
@@ -372,7 +490,10 @@ class MoreTips extends StatelessWidget {
     style: MenuStyle(
       backgroundColor: const WidgetStatePropertyAll(Ex.white),
       shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Ex.line)),
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Ex.line),
+        ),
       ),
       padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
     ),
@@ -384,7 +505,8 @@ class MoreTips extends StatelessWidget {
           child: Text(t.label, style: Ex.text(size: 14.5, color: t.danger ? Ex.redInk : Ex.ink)),
         ),
     ],
-    builder: (context, ctl, _) => Tip(icon: LucideIcons.ellipsis, label: 'More actions', size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
+    builder: (context, ctl, _) =>
+        Tip(icon: LucideIcons.ellipsis, label: 'More actions', size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
   );
 }
 
@@ -399,90 +521,185 @@ class LineTile extends StatelessWidget {
   final bool selected;
   final bool dense;
   @override
-  Widget build(BuildContext context) => Material(
-    color: selected ? Ex.white : Colors.transparent,
-    borderRadius: BorderRadius.circular(10),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      hoverColor: Ex.white,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: const BorderSide(color: Ex.line2),
-            // The web marks the open row with a teal bar on its left edge.
-            left: selected ? const BorderSide(color: Ex.teal, width: 3) : BorderSide.none,
+  Widget build(BuildContext context) {
+    // Inside a Group the group draws the lines and corners.
+    final grouped = InGroup.of(context);
+    return Material(
+      color: selected ? (grouped ? Ex.tealSoft.withValues(alpha: 0.45) : Ex.white) : Colors.transparent,
+      borderRadius: grouped ? null : BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: grouped ? Ex.paper : Ex.white,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: grouped ? BorderSide.none : const BorderSide(color: Ex.line2),
+              // The web marks the open row with a teal bar on its left edge.
+              left: selected ? const BorderSide(color: Ex.teal, width: 3) : BorderSide.none,
+            ),
+          ),
+          constraints: BoxConstraints(minHeight: dense ? 52 : 60),
+          padding: grouped
+              ? EdgeInsets.fromLTRB(selected ? 13 : 16, dense ? 8 : 10, 14, dense ? 8 : 10)
+              : EdgeInsets.fromLTRB(selected ? 5 : 8, dense ? 9 : 12, 8, dense ? 9 : 12),
+          child: Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 14)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DefaultTextStyle.merge(
+                      // Thin and compact (Geek, Dec 21): regular-medium weight, one line each.
+                      style: Ex.text(size: 15, weight: FontWeight.w500, height: 1.35),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      child: title,
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      DefaultTextStyle.merge(
+                        style: Ex.text(size: 13, color: Ex.muted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        child: subtitle!,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            ],
           ),
         ),
-        constraints: BoxConstraints(minHeight: dense ? 52 : 64),
-        padding: EdgeInsets.fromLTRB(selected ? 5 : 8, dense ? 9 : 12, 8, dense ? 9 : 12),
-        child: Row(
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 14)],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DefaultTextStyle.merge(
-                    style: Ex.text(size: 15, weight: FontWeight.w600, height: 1.38),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    child: title,
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    DefaultTextStyle.merge(
-                      style: Ex.text(size: 13, color: Ex.muted),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      child: subtitle!,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-          ],
-        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-/// Tabs as on the web: text with a teal underline on the chosen one, a line under the row,
-/// optional counts in muted text; scrolls sideways when it does not fit.
-class FilterTabs<T> extends StatelessWidget {
+/// Tabs as a segmented button group (as shadcn's Tabs): a soft grey track with the chosen one on a white
+/// raised button, optional counts in muted text; scrolls sideways when it does not fit.
+class FilterTabs<T> extends StatefulWidget {
   const FilterTabs({super.key, required this.value, required this.options, required this.onChanged});
   final T value;
   final List<(T, String, Object?)> options;
   final ValueChanged<T> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: Ex.line)),
-    ),
-    alignment: Alignment.centerLeft,
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final o in options)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: _Tab(label: o.$2, count: o.$3, on: o.$1 == value, onTap: () => onChanged(o.$1)),
+  State<FilterTabs<T>> createState() => _FilterTabsState<T>();
+}
+
+/// The white thumb glides from the old tab to the new one (and resizes) with a soft ease, instead of the
+/// old tab fading out while the new one pops in (Geek, Dec 21: "clean and smooth", not fast and shaky).
+class _FilterTabsState<T> extends State<FilterTabs<T>> {
+  static const _move = Duration(milliseconds: 320);
+  static const _curve = Curves.easeInOutCubic;
+  final _row = GlobalKey();
+  List<GlobalKey> _keys = [];
+
+  /// Left and width of each tab inside the track, once laid out.
+  List<(double, double)>? _rects;
+
+  /// Pages often rebuild their tabs in a new place when the tab changes (another list under the same
+  /// tabs), which makes a new state. The thumb then starts where the same tab set last showed it.
+  static final _last = <String, (double, double)>{};
+  String get _id => widget.options.map((o) => o.$2).join('|');
+  (double, double)? _start;
+
+  @override
+  void initState() {
+    super.initState();
+    _start = _last[_id];
+  }
+
+  void _measure() {
+    final row = _row.currentContext?.findRenderObject() as RenderBox?;
+    if (row == null || !row.hasSize) return;
+    final rects = <(double, double)>[];
+    for (final k in _keys) {
+      final b = k.currentContext?.findRenderObject() as RenderBox?;
+      if (b == null || !b.hasSize) return;
+      rects.add((b.localToGlobal(Offset.zero, ancestor: row).dx, b.size.width));
+    }
+    final old = _rects;
+    final same = old != null && old.length == rects.length && [for (var k = 0; k < rects.length; k++) old[k] == rects[k]].every((x) => x);
+    if (!same && mounted) setState(() => _rects = rects);
+    if (_start != null) {
+      // Show the old spot for one frame, then glide to the chosen tab.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _start = null);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_keys.length != widget.options.length) _keys = [for (final _ in widget.options) GlobalKey()];
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final at = widget.options.indexWhere((o) => o.$1 == widget.value);
+    final rects = _rects;
+    final target = rects != null && at >= 0 && at < rects.length ? rects[at] : null;
+    if (target != null) _last[_id] = target;
+    final thumb = target == null ? null : _start ?? target;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(12)),
+            child: Stack(
+              children: [
+                if (thumb != null)
+                  AnimatedPositioned(
+                    duration: _move,
+                    curve: _curve,
+                    left: thumb.$1,
+                    width: thumb.$2,
+                    top: 0,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Ex.white,
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 3, offset: const Offset(0, 1))],
+                      ),
+                    ),
+                  ),
+                Row(
+                  key: _row,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (i, o) in widget.options.indexed)
+                      _Tab(
+                        key: _keys[i],
+                        label: o.$2,
+                        count: o.$3,
+                        on: o.$1 == widget.value,
+                        // Until measured, the chosen tab paints its own white background.
+                        solo: thumb == null && _start == null,
+                        onTap: () => widget.onChanged(o.$1),
+                      ),
+                  ],
+                ),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Tab extends StatefulWidget {
-  const _Tab({required this.label, required this.count, required this.on, required this.onTap});
+  const _Tab({super.key, required this.label, required this.count, required this.on, required this.onTap, this.solo = false});
   final String label;
   final Object? count;
   final bool on;
+  final bool solo;
   final VoidCallback onTap;
   @override
   State<_Tab> createState() => _TabState();
@@ -502,23 +719,26 @@ class _TabState extends State<_Tab> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 42),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: widget.on ? Ex.teal : Colors.transparent, width: 2)),
-          ),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: widget.label),
-                if (widget.count != null)
-                  TextSpan(
-                    text: ' ${widget.count}',
-                    style: Ex.text(size: 14, weight: FontWeight.w500, color: Ex.muted),
-                  ),
-              ],
-            ),
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: widget.on && widget.solo ? BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(9)) : null,
+          // Same weight on and off, so no tab changes width while the thumb moves; only the colour eases.
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeInOut,
             style: Ex.text(size: 14, weight: FontWeight.w600, color: widget.on || _hover ? Ex.ink : Ex.muted),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: widget.label),
+                  if (widget.count != null)
+                    TextSpan(
+                      text: ' ${widget.count}',
+                      style: Ex.text(size: 13.5, weight: FontWeight.w500, color: Ex.muted),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -538,7 +758,12 @@ class PageBody extends StatelessWidget {
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: max),
-        child: Padding(padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 16, wide ? 32 : 16, 32), child: child),
+        // Phones with a floating button: room under the last row so the button never covers it.
+        child: ValueListenableBuilder<Widget?>(
+          valueListenable: pageFab,
+          builder: (context, fab, _) =>
+              Padding(padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 28 : 16, wide ? 32 : 16, fab != null ? 96 : 32), child: child),
+        ),
       ),
     );
   }
@@ -605,5 +830,327 @@ InputDecoration searchDecoration(String hint, {Widget? suffix}) {
     border: pill,
     enabledBorder: pill,
     focusedBorder: pill.copyWith(borderSide: const BorderSide(color: Ex.teal, width: 2)),
+  );
+}
+
+/// One + button for several "add" actions, as the web's SpeedDial. With one action the + runs it;
+/// with more, the + turns into × and small round buttons drop below it (staggered), each with its
+/// tooltip on the left. A tap outside or Escape closes it. With none it shows nothing.
+class SpeedDial extends StatefulWidget {
+  const SpeedDial({super.key, required this.actions, this.label = 'Add', this.fab = false});
+  final List<(IconData, String, VoidCallback)> actions;
+  final String label;
+
+  /// As the page's floating button: a 56 px + that opens its buttons upward, each with its label.
+  final bool fab;
+  @override
+  State<SpeedDial> createState() => _SpeedDialState();
+}
+
+class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMixin {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_portal.isShowing) {
+      _close();
+    } else {
+      _portal.show();
+      _c.forward(from: 0);
+      setState(() {});
+    }
+  }
+
+  Future<void> _close() async {
+    await _c.reverse();
+    if (mounted && _portal.isShowing) _portal.hide();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.actions;
+    if (a.isEmpty) return const SizedBox.shrink();
+    if (a.length == 1) {
+      return widget.fab
+          ? FabButton(icon: Icons.add, label: a.first.$2, onPressed: a.first.$3)
+          : Tip(icon: Icons.add, label: a.first.$2, primary: true, onPressed: a.first.$3);
+    }
+    final open = _portal.isShowing;
+    final up = widget.fab;
+    return CompositedTransformTarget(
+      link: _link,
+      child: OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (context) => Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _close),
+            ),
+            CompositedTransformFollower(
+              link: _link,
+              targetAnchor: up ? Alignment.topRight : Alignment.bottomCenter,
+              followerAnchor: up ? Alignment.bottomRight : Alignment.topCenter,
+              offset: up ? const Offset(-8, -12) : const Offset(0, 8),
+              child: CallbackShortcuts(
+                bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
+                child: Focus(
+                  autofocus: true,
+                  child: AnimatedBuilder(
+                    animation: _c,
+                    builder: (context, _) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: up ? CrossAxisAlignment.end : CrossAxisAlignment.center,
+                      children: [
+                        for (final (i, (icon, label, run)) in (up ? a.reversed : a).indexed)
+                          Builder(
+                            builder: (context) {
+                              // Each button follows the one above it by 40 ms.
+                              final start = (i * 0.18).clamp(0.0, 0.8);
+                              final t = Curves.easeOutBack.transform(((_c.value - start) / (1 - start)).clamp(0.0, 1.0));
+                              return Opacity(
+                                opacity: t.clamp(0.0, 1.0),
+                                child: Transform.translate(
+                                  offset: Offset(0, (1 - t) * -12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: up
+                                        ? Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Material(
+                                                color: Ex.white,
+                                                elevation: 2,
+                                                shadowColor: Ex.ink.withValues(alpha: 0.2),
+                                                borderRadius: BorderRadius.circular(8),
+                                                child: InkWell(
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  onTap: () {
+                                                    _close();
+                                                    run();
+                                                  },
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                    child: Text(label, style: Ex.text(size: 14, weight: FontWeight.w600)),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Material(
+                                                color: Ex.white,
+                                                shape: const CircleBorder(side: BorderSide(color: Ex.line)),
+                                                elevation: 3,
+                                                shadowColor: Ex.ink.withValues(alpha: 0.25),
+                                                child: InkWell(
+                                                  customBorder: const CircleBorder(),
+                                                  onTap: () {
+                                                    _close();
+                                                    run();
+                                                  },
+                                                  child: Semantics(
+                                                    label: label,
+                                                    child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 18, color: Ex.ink)),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : Tooltip(
+                                            message: label,
+                                            preferBelow: false,
+                                            verticalOffset: 0,
+                                            margin: const EdgeInsets.only(right: 56),
+                                            child: Material(
+                                              color: Ex.white,
+                                              shape: const CircleBorder(side: BorderSide(color: Ex.line)),
+                                              elevation: 3,
+                                              shadowColor: Ex.ink.withValues(alpha: 0.25),
+                                              child: InkWell(
+                                                customBorder: const CircleBorder(),
+                                                onTap: () {
+                                                  _close();
+                                                  run();
+                                                },
+                                                child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 18, color: Ex.ink)),
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, child) => Transform.rotate(angle: _c.value * math.pi / 4, child: child),
+          child: up
+              ? FabButton(icon: Icons.add, label: open ? 'Close' : widget.label, onPressed: _toggle)
+              : Tip(icon: Icons.add, label: open ? 'Close' : widget.label, primary: true, onPressed: _toggle),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------- groups (Dec 20 look: white rounded groups on a light page, as Geek's reference) ----------
+
+/// Marks widgets inside a [Group], so rows like [LineTile] drop their own lines and corners.
+class InGroup extends InheritedWidget {
+  const InGroup({super.key, required super.child});
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<InGroup>() != null;
+  @override
+  bool updateShouldNotify(InGroup oldWidget) => false;
+}
+
+/// Small uppercase label above a [Group].
+class Caps extends StatelessWidget {
+  const Caps(this.text, {super.key, this.trailing});
+  final String text;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 22, 6, 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            text.toUpperCase(),
+            style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted).copyWith(letterSpacing: 0.78),
+          ),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+/// A white rounded group of rows with thin lines between them.
+class Group extends StatelessWidget {
+  const Group({super.key, required this.children, this.padding});
+  final List<Widget> children;
+  final EdgeInsetsGeometry? padding;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: BoxDecoration(
+      color: Ex.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Ex.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, c) in children.indexed) ...[if (i > 0) const Divider(height: 1, thickness: 1, color: Ex.paper2), c],
+        ],
+      ),
+    ),
+  );
+}
+
+/// One row of a [Group]: a line icon, an optional small label over the value, and what sits at the end.
+class Entry extends StatelessWidget {
+  const Entry({super.key, required this.icon, required this.title, this.label, this.value, this.trailing, this.onTap, this.danger = false, this.chevron});
+  final IconData icon;
+  final String title;
+
+  /// Small muted text over [title] (e.g. "Name" over "Alagha").
+  final String? label;
+
+  /// Muted text at the end (e.g. a count).
+  final String? value;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  /// Shows a chevron; defaults to true when the row opens something and is not [danger].
+  final bool? chevron;
+  @override
+  Widget build(BuildContext context) {
+    final fg = danger ? Ex.redInk : Ex.ink;
+    final showChevron = chevron ?? (onTap != null && !danger);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: Ex.paper,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: label != null ? 68 : 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: danger ? Ex.redInk : Ex.muted),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (label != null) ...[Text(label!, style: Ex.text(size: 12.5, color: Ex.muted)), const SizedBox(height: 2)],
+                      Text(
+                        title,
+                        style: Ex.text(size: 15.5, weight: label != null ? FontWeight.w600 : FontWeight.w500, color: fg),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                if (value != null) ...[const SizedBox(width: 10), Text(value!, style: Ex.text(size: 15, color: Ex.muted))],
+                if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+                if (showChevron) ...[const SizedBox(width: 8), const Icon(Icons.chevron_right, size: 18, color: Ex.faint)],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The back button everywhere (app bars, drill-downs, sheets): a white rounded square with a
+/// "<" chevron, never an arrow. Same look as the customer app (Geek, Dec 21).
+class BackSquare extends StatelessWidget {
+  const BackSquare({super.key, this.onPressed, this.tooltip = 'Back', this.size = 40});
+  final VoidCallback? onPressed;
+  final String tooltip;
+  final double size;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Ex.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(size * 0.3),
+          side: const BorderSide(color: Ex.line),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(size * 0.3),
+          onTap: onPressed ?? () => Navigator.of(context).maybePop(),
+          child: Icon(LucideIcons.chevronLeft, size: size * 0.55, color: Ex.ink),
+        ),
+      ),
+    ),
   );
 }

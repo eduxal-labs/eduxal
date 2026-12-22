@@ -1,7 +1,7 @@
 // Shown instead of everything else when the school servers speak a newer protocol than this app.
 // Nothing is lost: changes made on this device stay queued and send after the update.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';

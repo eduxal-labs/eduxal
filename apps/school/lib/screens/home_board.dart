@@ -6,7 +6,7 @@
 
 import 'dart:math' as math;
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons, Stat;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Stat, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/db.dart';

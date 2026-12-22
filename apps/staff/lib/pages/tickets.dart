@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../nav.dart';
 import '../labels.dart';
 import '../names.dart';
 import '../route_args.dart';
@@ -223,12 +224,11 @@ class _TicketsPageState extends State<TicketsPage> {
           ),
           if (depts.length > 1)
             SelectFilter(label: 'Department', value: a.q('dept') ?? '', options: [('', 'Every department'), ...depts], onChanged: (v) => _set({'dept': v})),
-          ChoiceChip(
-            selected: a.q('mine') == '1',
-            onSelected: (_) => _set({'mine': a.q('mine') == '1' ? null : '1'}),
-            avatar: Icon(Icons.person_outline, size: 16, color: a.q('mine') == '1' ? Colors.white : Ex.ink),
-            label: const Text('Mine'),
-            tooltip: 'Only tickets assigned to me',
+          SelectFilter(
+            label: 'Assigned to',
+            value: a.q('mine') ?? '',
+            options: const [('', 'Anyone'), ('1', 'Me')],
+            onChanged: (v) => _set({'mine': v.isEmpty ? null : v}),
           ),
         ],
       ),
@@ -249,8 +249,12 @@ class _TicketsPageState extends State<TicketsPage> {
     }
     final showDept = _departments.length > 1 && (a.q('dept') ?? '').isEmpty;
     return [
-      for (final t in _items)
-        _TicketRow(t: t, current: a.p('id') == t.str('id'), showStatus: _tab == 'all', showDept: showDept, onOpen: () => _open(t.str('id'))),
+      Group(
+        children: [
+          for (final t in _items)
+            _TicketRow(t: t, current: a.p('id') == t.str('id'), showStatus: _tab == 'all', showDept: showDept, onOpen: () => _open(t.str('id'))),
+        ],
+      ),
       if (_next != null) ShowMore(busy: _more, onPressed: _loadMore),
     ];
   }
@@ -302,7 +306,7 @@ class _TicketsPageState extends State<TicketsPage> {
                               key: ValueKey(id),
                               id: id,
                               assignee: _assigneeOf(id),
-                              onBack: () => context.go(withQuery('/tickets', a.query)),
+                              onBack: () => context.go(trailBack() ?? withQuery('/tickets', a.query)),
                               onChanged: () => _load(quiet: true),
                               leave: (p) => context.go(p),
                             ),
@@ -668,8 +672,18 @@ class _ConversationState extends State<Conversation> {
     final status = t.i('status');
     final chain = _chain;
     final isMine = t.s('staff') != null && t.s('staff') == _me;
-    final small = FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16));
-    final smallOutline = OutlinedButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16));
+    final small = FilledButton.styleFrom(
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: Ex.text(size: 13, weight: FontWeight.w600),
+    );
+    final smallOutline = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: Ex.text(size: 13, weight: FontWeight.w600),
+    );
 
     final actions = <Widget>[
       if (session.can('tickets', 'assign', chain)) ...[
@@ -746,7 +760,13 @@ class _ConversationState extends State<Conversation> {
                 Expanded(child: title),
                 const SizedBox(width: 10),
                 Flexible(
-                  child: Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: compactActions(context, actions)),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: compactActions(context, actions),
+                  ),
                 ),
               ],
             )
@@ -756,7 +776,13 @@ class _ConversationState extends State<Conversation> {
                 title,
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: compactActions(context, actions)),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: compactActions(context, actions),
+                  ),
                 ],
               ],
             ),
@@ -971,16 +997,16 @@ class _Bubble extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: staff ? Ex.tealSoft : Ex.white,
+                  color: staff ? Ex.ink : Ex.white,
                   border: staff ? null : Border.all(color: Ex.line),
                   borderRadius: BorderRadius.only(
                     topLeft: r,
                     topRight: r,
-                    bottomLeft: staff ? r : const Radius.circular(4),
-                    bottomRight: staff ? const Radius.circular(4) : r,
+                    bottomLeft: staff ? r : const Radius.circular(6),
+                    bottomRight: staff ? const Radius.circular(6) : r,
                   ),
                 ),
-                child: SelectableText(body, style: Ex.text(size: 14.5, height: 1.4)),
+                child: SelectableText(body, style: Ex.text(size: 14.5, height: 1.45, color: staff ? Colors.white : Ex.ink)),
               ),
               if (files)
                 Padding(

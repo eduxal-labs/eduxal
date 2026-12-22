@@ -4,7 +4,7 @@
 // homeworks.set, results.review/override/score, reports.comment, lines.comment).
 // Phone: one column. Desktop: streams in the main column, marking and comments in the right rail.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 

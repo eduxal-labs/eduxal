@@ -129,20 +129,23 @@ class _InvoicesSectionState extends State<InvoicesSection> {
           body: can('invoices', 'issue') && q.isEmpty ? 'Draft one from a school’s subscriptions with the Draft an invoice button.' : null,
         )
       else ...[
-        const Divider(),
-        for (final i in shown)
-          BillRow(
-            name: i.str('school_name'),
-            school: i.s('school'),
-            sub: _rowSub(i),
-            subBad: _late(i),
-            amount: Text(money(i.i('amount'), i.str('currency'))),
-            struck: i.i('status') == 4,
-            amountSub: i.i('paid') > 0 && i.i('status') != 2 ? '${money(i.i('paid'), i.str('currency'))} paid' : null,
-            status: label(invoiceStatus, i.n('status')),
-            selected: widget.id == i.str('id'),
-            onTap: () => _open(i.str('id')),
-          ),
+        Group(
+          children: [
+            for (final i in shown)
+              BillRow(
+                name: i.str('school_name'),
+                school: i.s('school'),
+                sub: _rowSub(i),
+                subBad: _late(i),
+                amount: Text(money(i.i('amount'), i.str('currency'))),
+                struck: i.i('status') == 4,
+                amountSub: i.i('paid') > 0 && i.i('status') != 2 ? '${money(i.i('paid'), i.str('currency'))} paid' : null,
+                status: label(invoiceStatus, i.n('status')),
+                selected: widget.id == i.str('id'),
+                onTap: () => _open(i.str('id')),
+              ),
+          ],
+        ),
         if (_items.length >= 300)
           Padding(
             padding: const EdgeInsets.only(top: 14),
@@ -153,6 +156,7 @@ class _InvoicesSectionState extends State<InvoicesSection> {
 
     final id = widget.id;
     return DetailSplit(
+      wideDetail: true,
       list: list,
       detailTitle: 'Invoice',
       onClose: _close,
@@ -342,8 +346,10 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
     final late = _late(i);
     final items = i.list('items'), payments = i.list('payments');
 
+    // The web's .drawer-body: 22 px round on wide screens, 18/16/28 on phones.
+    final wide = isWide(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+      padding: EdgeInsets.fromLTRB(wide ? 22 : 16, 18, wide ? 22 : 16, wide ? 32 : 28),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -356,11 +362,19 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                 children: [
                   Text(money(i.i('amount'), cur), style: Ex.heading(size: 22).copyWith(decoration: status == 4 ? TextDecoration.lineThrough : null)),
                   const SizedBox(height: 3),
-                  Wrap(
-                    children: [
-                      SchoolLink(id: i.str('school'), name: i.str('school_name')),
-                      Text(' · invoice of ${date(i.n('created'))}', style: Ex.text(size: 13.5, color: Ex.muted)),
-                    ],
+                  // One run of text, so the date wraps after the link as the web's line does.
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.baseline,
+                          baseline: TextBaseline.alphabetic,
+                          child: SchoolLink(id: i.str('school'), name: i.str('school_name')),
+                        ),
+                        TextSpan(text: ' · invoice of ${date(i.n('created'))}'),
+                      ],
+                    ),
+                    style: Ex.text(size: 13.5, color: Ex.muted),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -373,6 +387,8 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                 ],
               ),
             ),
+            // Room for the drawer's close button, as the web's drawer head.
+            const SizedBox(width: 48),
           ],
         ),
         const SizedBox(height: 16),
@@ -604,7 +620,14 @@ class _DraftInvoiceState extends State<DraftInvoice> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FieldInput(
-          spec: FieldSpec('school', 'School', type: FieldType.select, required: true, options: [for (final s in schools) (s.id, s.name)]),
+          spec: FieldSpec(
+            'school',
+            'School',
+            type: FieldType.select,
+            required: true,
+            placeholder: 'Pick a school…',
+            options: [for (final s in schools) (s.id, s.name)],
+          ),
           value: _schoolId,
           onChanged: (v) => setState(() => _schoolId = '$v'),
         ),

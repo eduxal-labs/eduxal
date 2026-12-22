@@ -25,7 +25,7 @@ int resourceOf(String kind) => kind == 'lessons' ? 7 : 8;
 
 /// A version id is time-ordered: its first 4 bytes are the Unix time in seconds.
 int versionTime(String v) => v.length < 8 ? 0 : (int.tryParse(v.substring(0, 8), radix: 16) ?? 0) * 1000;
-String sourceName(Object? s) => s == 'ai' || s == 1 ? 'AI' : 'Human';
+String sourceName(Object? s) => s == 'ai' || s == 1 ? 'Claude (AI)' : 'Human';
 String letter(int i) => String.fromCharCode(65 + i);
 String marksText(int m) => '${n(m)} mark${m == 1 ? '' : 's'}';
 

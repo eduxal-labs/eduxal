@@ -133,7 +133,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
   }
 
   Future<void> _trial(Json a, Json o) async {
-    final r = await showSheet<Json>(context, (c) => TrialForm(app: a, opening: o), maxWidth: 680);
+    final r = await showSheet<Json>(context, (c) => TrialForm(app: a, opening: o), maxWidth: 640);
     if (r != null) _changed(r, 'Trial set. The candidate sees it in the app.');
   }
 
@@ -171,14 +171,17 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
           leading: PersonAvatar(name: a.str('user_name'), id: a.s('user'), photo: a.n('photo'), size: 56),
           title: a.str('user_name'),
           lines: [
-            Wrap(
-              children: [
-                InkWell(
-                  onTap: () => launchUrl(Uri(scheme: 'tel', path: a.str('phone'))),
-                  child: Text(a.str('phone'), style: Ex.mutedSmall),
-                ),
-                Text(' · applied ${date(a.n('created'))}'),
-              ],
+            // One run of text, so it wraps as the web's line does.
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: a.str('phone'),
+                    recognizer: TapGestureRecognizer()..onTap = () => launchUrl(Uri(scheme: 'tel', path: a.str('phone'))),
+                  ),
+                  TextSpan(text: ' · applied ${date(a.n('created'))}'),
+                ],
+              ),
             ),
           ],
           chips: [
@@ -196,7 +199,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
                   child: TipGroup(
                   tips: [
                     Tip(
-                      icon: LucideIcons.file,
+                      icon: LucideIcons.fileText,
                       label: 'View CV',
                       onPressed: () => showSheet<void>(context, (c) => CvView(app: a), maxWidth: 760),
                     ),
@@ -301,10 +304,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
                   work: () => api.updateInterview(i.str('id'), {'status': 3}),
                   text: 'Interview cancelled',
                 ),
-                onScore: (mine) async {
-                  final r = await showSheet<Json>(context, (c) => ScorecardForm(interview: i.str('id'), card: mine));
-                  if (r != null) _changed(r, 'Scorecard saved');
-                },
+                onScored: (r) => _changed(r, 'Scorecard saved'),
               ),
           ],
         ),
@@ -431,7 +431,7 @@ class _CvViewState extends State<CvView> {
 
 // ---------- interviews ----------
 
-class InterviewCard extends StatelessWidget {
+class InterviewCard extends StatefulWidget {
   const InterviewCard({
     super.key,
     required this.i,
@@ -441,7 +441,7 @@ class InterviewCard extends StatelessWidget {
     required this.onEdit,
     required this.onStatus,
     required this.onCancel,
-    required this.onScore,
+    required this.onScored,
   });
   final Json i;
   final List<Place> chain;
@@ -452,10 +452,20 @@ class InterviewCard extends StatelessWidget {
   final VoidCallback onEdit;
   final void Function(int status, String text) onStatus;
   final VoidCallback onCancel;
-  final ValueChanged<Json> onScore;
+  /// The caller saved their scorecard: the application as it is now.
+  final ValueChanged<Json> onScored;
+
+  @override
+  State<InterviewCard> createState() => _InterviewCardState();
+}
+
+class _InterviewCardState extends State<InterviewCard> {
+  /// As the web: the scorecard opens inside the card, not in a dialog.
+  bool _scoring = false;
 
   @override
   Widget build(BuildContext context) {
+    final InterviewCard(:i, :chain, :done, :busy, :onEdit, :onStatus, :onCancel) = widget;
     final me = myId(session.account);
     final panel = i.list('panel');
     final mine = panel.where((p) => p.str('staff') == me).firstOrNull;
@@ -510,17 +520,26 @@ class InterviewCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  StatusChip(label(interviewStatus, status)),
-                  if (actions.isNotEmpty && isWide(context)) ...[const SizedBox(width: 10), Wrap(spacing: 6, runSpacing: 6, children: actions)],
+                  if (isWide(context)) ...[
+                    const SizedBox(width: 10),
+                    StatusChip(label(interviewStatus, status)),
+                    if (actions.isNotEmpty) ...[const SizedBox(width: 10), Wrap(spacing: 6, runSpacing: 6, children: actions)],
+                  ],
                 ],
               ),
             ),
-            if (actions.isNotEmpty && !isWide(context))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TipGroup(tips: actions, spacing: 6),
-              ),
+            // As the web on a phone: the status wraps under the title and the buttons take a line of their
+            // own, on the right.
+            if (!isWide(context)) ...[
+              Align(alignment: Alignment.centerLeft, child: StatusChip(label(interviewStatus, status))),
+              if (actions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 8),
+                  child: Align(alignment: Alignment.centerRight, child: TipGroup(tips: actions, spacing: 6)),
+                )
+              else
+                const SizedBox(height: 10),
+            ],
             Container(
               padding: const EdgeInsets.only(top: 10),
               decoration: const BoxDecoration(
@@ -535,23 +554,36 @@ class InterviewCard extends StatelessWidget {
                   ),
                   for (final p in panel) _PanelMember(p: p, me: p.str('staff') == me),
                   if (mine != null && !done && session.can('interviews', 'score', chain) && status != 3)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: mine.i('submitted') > 0
-                            ? OutlinedButton.icon(
-                                onPressed: () => onScore(mine),
-                                icon: const Icon(LucideIcons.star, size: 16),
-                                label: const Text('Edit my scorecard'),
-                              )
-                            : FilledButton.icon(
-                                onPressed: () => onScore(mine),
-                                icon: const Icon(LucideIcons.star, size: 16),
-                                label: const Text('Fill my scorecard'),
-                              ),
+                    if (_scoring)
+                      ScorecardForm(
+                        interview: i.str('id'),
+                        card: mine,
+                        onCancel: () => setState(() => _scoring = false),
+                        onDone: (r) {
+                          setState(() => _scoring = false);
+                          widget.onScored(r);
+                        },
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: mine.i('submitted') > 0
+                              ? OutlinedButton.icon(
+                                  onPressed: () => setState(() => _scoring = true),
+                                  style: _smallButton,
+                                  icon: const Icon(LucideIcons.star, size: 15),
+                                  label: const Text('Edit my scorecard'),
+                                )
+                              : FilledButton.icon(
+                                  onPressed: () => setState(() => _scoring = true),
+                                  style: _smallButton,
+                                  icon: const Icon(LucideIcons.star, size: 15),
+                                  label: const Text('Fill my scorecard'),
+                                ),
+                        ),
                       ),
-                    ),
                 ],
               ),
             ),
@@ -625,11 +657,22 @@ class _PanelMember extends StatelessWidget {
   }
 }
 
-/// The caller's own scorecard. Pops with the application.
+/// The web's `.btn.sm`.
+final _smallButton = ButtonStyle(
+  minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
+  padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
+  textStyle: WidgetStatePropertyAll(Ex.text(size: 13.5, weight: FontWeight.w600)),
+);
+
+/// The caller's own scorecard, inside the interview card (as the web's `.hire-scorecard`).
 class ScorecardForm extends StatefulWidget {
-  const ScorecardForm({super.key, required this.interview, required this.card});
+  const ScorecardForm({super.key, required this.interview, required this.card, required this.onCancel, required this.onDone});
   final String interview;
   final Json card;
+  final VoidCallback onCancel;
+
+  /// Saved: the application as it is now.
+  final ValueChanged<Json> onDone;
   @override
   State<ScorecardForm> createState() => _ScorecardFormState();
 }
@@ -654,54 +697,102 @@ class _ScorecardFormState extends State<ScorecardForm> with SheetForm {
     await run(() async {
       final notes = _notes.text.trim();
       final r = await api.scorecard(widget.interview, scores: _scores, verdict: _verdict!, notes: notes.isEmpty ? null : notes);
-      if (mounted) Navigator.of(context).pop(r);
+      if (mounted) widget.onDone(r);
     });
   }
 
-  @override
-  Widget build(BuildContext context) => FormFrame(
-    title: 'My scorecard',
-    error: error,
-    busy: busy,
-    submit: 'Submit scorecard',
-    busyText: 'Saving…',
-    onSubmit: _submit,
+  Widget _rate(String legend, Widget dots) {
+    final wide = isWide(context);
+    final label = Text(legend, style: Ex.text(size: 14, weight: FontWeight.w600));
+    if (!wide) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [label, const SizedBox(height: 6), dots]);
+    }
+    return Row(children: [SizedBox(width: 150, child: label), const SizedBox(width: 12), Expanded(child: dots)]);
+  }
+
+  Widget _dots<T>(T? value, List<(T, String, Tone)> options, ValueChanged<T> onChanged) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
     children: [
-      for (final c in criteria)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      for (final (v, text, tone) in options)
+        _Dot(
+          text: text,
+          on: v == value,
+          fill: tone == Tone.ok ? Ex.tealInk : (tone == Tone.bad ? Ex.redInk : Ex.ink),
+          onTap: busy ? null : () => onChanged(v),
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 4),
+    padding: const EdgeInsets.only(top: 12),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: Ex.line3)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final c in criteria) ...[
+          _rate(c.$2, _dots<int>(_scores[c.$1], [for (final v in [1, 2, 3, 4, 5]) (v, '$v', Tone.info)], (v) => setState(() => _scores[c.$1] = v))),
+          const SizedBox(height: 12),
+        ],
+        _rate('Verdict', _dots<int>(_verdict, [for (final v in [0, 1, 2, 3]) (v, verdictName[v]!.$1, verdictName[v]!.$2)], (v) => setState(() => _verdict = v))),
+        const SizedBox(height: 12),
+        const FieldLabel('Notes', optional: true),
+        TextField(
+          controller: _notes,
+          maxLength: 4000,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(hintText: 'What stood out, for the rest of the panel.', counterText: ''),
+        ),
+        if (error != null) ...[const SizedBox(height: 12), ErrorBox(error!)],
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            GroupLabel(c.$2),
-            ChoiceRow<int>(
-              value: _scores[c.$1] ?? 0,
-              options: [
-                for (final v in [1, 2, 3, 4, 5]) (v, '$v'),
-              ],
-              onChanged: (v) => setState(() => _scores[c.$1] = v),
-            ),
+            OutlinedButton(onPressed: busy ? null : widget.onCancel, style: _smallButton, child: const Text('Cancel')),
+            FilledButton(onPressed: busy ? null : _submit, style: _smallButton, child: Text(busy ? 'Saving…' : 'Submit scorecard')),
           ],
         ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const GroupLabel('Verdict'),
-          ChoiceRow<int?>(
-            value: _verdict,
-            options: [
-              for (final v in [0, 1, 2, 3]) (v, verdictName[v]!.$1),
-            ],
-            onChanged: (v) => setState(() => _verdict = v),
+      ],
+    ),
+  );
+}
+
+/// One choice of a scorecard row: a pill that fills when picked (teal for yes, red for no).
+class _Dot extends StatelessWidget {
+  const _Dot({required this.text, required this.on, required this.fill, required this.onTap});
+  final String text;
+  final bool on;
+  final Color fill;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: on,
+    child: Material(
+      color: on ? fill : Ex.white,
+      shape: StadiumBorder(side: BorderSide(color: on ? fill : Ex.line3)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        hoverColor: on ? null : Ex.paper3,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 38),
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Center(
+            widthFactor: 1,
+            child: Text(text, style: Ex.text(size: 14, weight: FontWeight.w600, color: on ? Ex.white : Ex.ink)),
           ),
-        ],
+        ),
       ),
-      TextField(
-        controller: _notes,
-        maxLength: 4000,
-        minLines: 3,
-        maxLines: 6,
-        decoration: const InputDecoration(labelText: 'Notes (optional)', hintText: 'What stood out, for the rest of the panel.', alignLabelWithHint: true),
-      ),
-    ],
+    ),
   );
 }
 
@@ -825,44 +916,98 @@ class _InterviewFormState extends State<InterviewForm> with SheetForm {
             const SizedBox(width: 12),
             Expanded(
               flex: 2,
-              child: TextField(
-                controller: _minutes,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Minutes'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const FieldLabel('Minutes'),
+                  TextField(controller: _minutes, keyboardType: TextInputType.number),
+                ],
               ),
             ),
           ],
         ),
-        TextField(
-          controller: _link,
-          maxLength: 500,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(labelText: 'Meeting link', hintText: 'https://meet.google.com/…'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const FieldLabel('Meeting link'),
+            TextField(
+              controller: _link,
+              maxLength: 500,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(hintText: 'https://meet.google.com/…', counterText: ''),
+            ),
+          ],
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            GroupLabel('Panel · ${n(_panel.length)} picked'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Panel'),
+                    TextSpan(text: ' · ${n(_panel.length)} picked', style: Ex.text(size: 14, color: Ex.muted)),
+                  ],
+                ),
+                style: Ex.text(size: 14, weight: FontWeight.w600),
+              ),
+            ),
             if (people.length > 6)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: TextField(onChanged: (v) => setState(() => _q = v), decoration: searchDecoration('Find staff by name or title')),
+                child: TextField(onChanged: (v) => setState(() => _q = v), decoration: const InputDecoration(hintText: 'Find staff by name or title')),
               ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 280),
+            // As the web's .hire-people: a bordered box of compact rows that scrolls past 220px.
+            Container(
+              constraints: const BoxConstraints(maxHeight: 220),
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Ex.white,
+                border: Border.all(color: Ex.line),
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: ListView(
                 shrinkWrap: true,
                 children: [
                   for (final p in shown)
-                    CheckboxListTile(
-                      value: _panel.contains(p.id),
-                      onChanged: (on) => setState(() => on == true ? _panel.add(p.id) : _panel.remove(p.id)),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      secondary: PersonAvatar(name: p.name, id: p.id, photo: p.photo, size: 26),
-                      title: Text(p.id == me ? '${p.name} (you)' : p.name, overflow: TextOverflow.ellipsis),
-                      subtitle: p.title.isEmpty ? null : Text(p.title, overflow: TextOverflow.ellipsis),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      hoverColor: Ex.paper3,
+                      onTap: () => setState(() => _panel.contains(p.id) ? _panel.remove(p.id) : _panel.add(p.id)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: Checkbox(
+                                value: _panel.contains(p.id),
+                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                visualDensity: VisualDensity.compact,
+                                onChanged: (on) => setState(() => on == true ? _panel.add(p.id) : _panel.remove(p.id)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            PersonAvatar(name: p.name, id: p.id, photo: p.photo, size: 24),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(text: p.id == me ? '${p.name} (you)' : p.name),
+                                    if (p.title.isNotEmpty) TextSpan(text: ' · ${p.title}', style: Ex.text(size: 13, color: Ex.muted)),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Ex.text(size: 13.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                 ],
               ),

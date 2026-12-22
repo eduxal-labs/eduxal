@@ -6,7 +6,7 @@
 // Leaving with unsaved marks asks first. Action: registers.take (RegistersTake), with the
 // registers and attendance rows written locally at once.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;

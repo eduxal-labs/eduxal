@@ -3,7 +3,7 @@
 // Marks are results with kind 2 (paper); the school derives the report means and positions.
 // Office > Exams and reports opens ExamPage; Classes lists the papers a teacher can mark.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;

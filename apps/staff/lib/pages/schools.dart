@@ -9,8 +9,9 @@ import '../api.dart';
 import '../labels.dart';
 import '../route_args.dart';
 import '../session.dart';
+import 'school_register.dart';
 import 'schools_kit.dart';
-import 'staff_shared.dart' show Toolbar;
+import 'staff_shared.dart' show Toolbar, showSheet;
 
 const _statusTabs = [('', 'All', null), ('1', 'Active', null), ('0', 'Trial', null), ('2', 'Suspended', null), ('3', 'Closed', null)];
 const _kinds = [('0', 'School'), ('1', 'Eduxal online school')];
@@ -80,40 +81,13 @@ class _SchoolsPageState extends State<SchoolsPage> {
 
   void _set(Map<String, String?> changes) => context.go(withQuery('/schools', a.query, changes));
 
-  Future<void> _register() => openForm(
-    context,
-    title: 'Register a school',
-    intro: 'The owner gets access when they next sign in with this phone number. Someone new is invited.',
-    submit: 'Register school',
-    fields: [
-      const FieldSpec('name', 'School name', required: true, max: 120, placeholder: 'Hillcrest Academy'),
-      const FieldSpec(
-        'slug',
-        'Short name',
-        max: 40,
-        hint: 'Used in links and sign-in. Lowercase letters, digits and dashes. Left empty, it is made from the name.',
-      ),
-      FieldSpec('country', 'Country', type: FieldType.select, required: true, value: 'KE', options: _countryOptions()),
-      const FieldSpec('county', 'County or region', max: 80),
-      const FieldSpec('kind', 'Kind', type: FieldType.select, value: '0', required: true, options: _kinds),
-      const FieldSpec('phone', "Owner's phone", type: FieldType.tel, required: true, placeholder: '+254712345678', hint: 'With the country code.'),
-      const FieldSpec('owner', "Owner's name", max: 100, hint: 'Needed when the owner has no Eduxal account yet.'),
-    ],
-    onSubmit: (v) async {
-      final name = v.text('name')!;
-      final s = await api.registerSchool({
-        'name': name,
-        'slug': v.text('slug') ?? slugify(name),
-        'country': v.text('country'),
-        'county': ?v.text('county'),
-        'kind': int.parse(v.text('kind') ?? '0'),
-        'owner': {'phone': v.text('phone'), 'name': ?v.text('owner')},
-      });
-      toast('${s.str('name')} registered');
-      _list.load(quiet: true);
-      if (mounted) context.go(withQuery('/schools/${s.str('id')}', a.query));
-    },
-  );
+  Future<void> _register() async {
+    final s = await showRegisterSchool(context);
+    if (s == null) return;
+    toast('${s.str('name')} registered');
+    _list.load(quiet: true);
+    if (mounted) context.go(withQuery('/schools/${s.str('id')}', a.query));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,26 +133,29 @@ class _SchoolsPageState extends State<SchoolsPage> {
               body: canRegister && !filtered ? 'Register the first one with Register a school.' : null,
             )
           else ...[
-            for (final s in _list.items)
-              LineTile(
-                selected: a.p('id') == s.str('id'),
-                leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 40),
-                title: Text(s.str('name')),
-                subtitle: Text('${_place(s)} · ${s.str('slug')}${s.i('kind') == 1 ? ' · online school' : ''}'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (wide)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: Text('since ${date(s.n('created'))}', style: Ex.mutedSmall),
-                      ),
-                    StatusChip(label(schoolStatus, s.n('status'))),
-                    if (wide) ...[const SizedBox(width: 4), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
-                  ],
-                ),
-                onTap: () => context.go(withQuery('/schools/${s.str('id')}', a.query)),
-              ),
+            Group(
+              children: [
+                for (final s in _list.items)
+                  LineTile(
+                    selected: a.p('id') == s.str('id'),
+                    leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 40),
+                    title: Text(s.str('name')),
+                    subtitle: Text('${_place(s)} · ${s.str('slug')}${s.i('kind') == 1 ? ' · online school' : ''}'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (wide)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: Text('since ${date(s.n('created'))}', style: Ex.mutedSmall),
+                          ),
+                        StatusChip(label(schoolStatus, s.n('status'))),
+                      ],
+                    ),
+                    onTap: () => context.go(withQuery('/schools/${s.str('id')}', a.query)),
+                  ),
+              ],
+            ),
             if (_list.next != null) ShowMore(busy: _list.more, onPressed: _list.loadMore),
           ],
         ],
@@ -205,7 +182,6 @@ class _SchoolDetailState extends State<SchoolDetail> {
   Object? _error;
   List<Json>? _members;
   List<Json>? _catalog;
-  String _adopting = '';
 
   @override
   void initState() {
@@ -292,22 +268,12 @@ class _SchoolDetailState extends State<SchoolDetail> {
     );
   }
 
-  Future<void> _addOwner(Json s) => openForm(
-    context,
-    title: 'Add an owner',
-    intro: 'Owners run the school in the Eduxal app. Someone without an account is invited and joins when they sign in.',
-    submit: 'Add owner',
-    fields: const [
-      FieldSpec('phone', 'Phone', type: FieldType.tel, required: true, placeholder: '+254712345678'),
-      FieldSpec('name', 'Name', max: 100, hint: 'Needed for someone without an account.'),
-    ],
-    onSubmit: (v) async {
-      await api.addOwner(s.str('id'), phone: v.text('phone')!, name: v.text('name'));
-      toast('Owner added');
-      await _load();
-      _loadMembers();
-    },
-  );
+  Future<void> _addOwner(Json s) async {
+    if (await showAddOwner(context, s.str('id')) != true) return;
+    toast('Owner added');
+    await _load();
+    _loadMembers();
+  }
 
   Future<void> _removeOwner(Json s, Json o) => confirmAction(
     context,
@@ -363,12 +329,38 @@ class _SchoolDetailState extends State<SchoolDetail> {
     );
   }
 
-  Future<void> _adopt(Json s) async {
-    final cid = _adopting;
-    if (cid.isEmpty) return;
+  /// Pick a curriculum to adopt (the + at the section's edge).
+  Future<void> _adopt(Json s, List<Json> catalog) async {
+    final picked = await showSheet<String>(
+      context,
+      (c) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Add a curriculum', style: Ex.heading(size: 19))),
+                Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: () => Navigator.of(c).pop()),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (catalog.isEmpty)
+              const Muted('Every curriculum is already adopted.')
+            else
+              Group(
+                children: [
+                  for (final x in catalog) Entry(icon: LucideIcons.book, title: x.str('name'), chevron: false, onTap: () => Navigator.of(c).pop(x.str('id'))),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
     try {
-      await api.adopt(s.str('id'), cid);
-      setState(() => _adopting = '');
+      await api.adopt(s.str('id'), picked);
       toast('Curriculum added');
       await _load();
     } catch (e) {
@@ -445,6 +437,10 @@ class _SchoolDetailState extends State<SchoolDetail> {
           // Curriculums
           DetailBlock(
             title: 'Curriculums',
+            // Actions sit at the section's edge as icon buttons, not as a form inside it (Geek, Dec 21).
+            trailing: session.can('adoptions', 'adopt curriculum') && _catalog != null
+                ? Tip(icon: LucideIcons.plus, label: 'Add a curriculum', size: 18, onPressed: () => _adopt(s, catalog))
+                : null,
             children: [
               if (curriculums.isEmpty)
                 const Muted('None adopted yet.')
@@ -464,23 +460,6 @@ class _SchoolDetailState extends State<SchoolDetail> {
                       ),
                   ],
                 ),
-              if (session.can('adoptions', 'adopt curriculum') && _catalog != null) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Flexible(
-                      child: SelectFilter(
-                        label: 'Curriculum to adopt',
-                        value: _adopting,
-                        options: [('', 'Add a curriculum…'), for (final c in catalog) (c.str('id'), c.str('name'))],
-                        onChanged: (v) => setState(() => _adopting = v),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Tip(icon: Icons.add, label: 'Adopt curriculum', onPressed: _adopting.isEmpty ? null : () => _adopt(s)),
-                  ],
-                ),
-              ],
             ],
           ),
 
@@ -570,10 +549,7 @@ class _SchoolBillingState extends State<SchoolBilling> {
     child: ItemLine(
       title: Text(title, style: Ex.text(size: 14.5, weight: FontWeight.w600)),
       sub: Text(sub),
-      trailing: [
-        StatusChip(status),
-        if (isWide(context)) const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
-      ],
+      trailing: [StatusChip(status)],
     ),
   );
 
@@ -583,8 +559,26 @@ class _SchoolBillingState extends State<SchoolBilling> {
     final subs = _subs ?? const <Json>[];
     final invoices = _invoices ?? const <Json>[];
     final school = widget.school;
+    final canSub = session.can('subscriptions', 'subscribe');
+    final canInvoice = session.can('invoices', 'issue') && subs.any((s) => s.i('status') == 1 || s.i('status') == 2);
     return DetailBlock(
       title: 'Billing',
+      trailing: canSub || canInvoice
+          ? TipGroup(
+              spacing: 6,
+              tips: [
+                if (canSub)
+                  Tip(
+                    icon: LucideIcons.plus,
+                    label: 'Add a subscription',
+                    size: 18,
+                    onPressed: () => widget.leave('/billing/subscriptions?school=$school&new=1'),
+                  ),
+                if (canInvoice)
+                  Tip(icon: LucideIcons.receipt, label: 'Draft an invoice', size: 18, onPressed: () => widget.leave('/billing/invoices?school=$school&new=1')),
+              ],
+            )
+          : null,
       children: [
         if (_canSubs)
           if (_subs == null)
@@ -626,25 +620,6 @@ class _SchoolBillingState extends State<SchoolBilling> {
                 ),
               ),
           ],
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (session.can('subscriptions', 'subscribe'))
-              OutlinedButton.icon(
-                onPressed: () => widget.leave('/billing/subscriptions?school=$school&new=1'),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Subscription'),
-              ),
-            if (session.can('invoices', 'issue') && subs.any((s) => s.i('status') == 1 || s.i('status') == 2))
-              OutlinedButton.icon(
-                onPressed: () => widget.leave('/billing/invoices?school=$school&new=1'),
-                icon: const Icon(Icons.receipt_long_outlined, size: 16),
-                label: const Text('Draft invoice'),
-              ),
-          ],
-        ),
       ],
     );
   }

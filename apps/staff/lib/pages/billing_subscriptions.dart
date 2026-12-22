@@ -11,7 +11,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'billing_common.dart';
 import 'billing_kit.dart';
-import 'staff_shared.dart' show Toolbar;
+import 'schools_kit.dart' show SelectFilter;
 
 const _tabs = [('', 'All'), ('1', 'Active'), ('0', 'Trial'), ('2', 'Past due'), ('3', 'Cancelled')];
 
@@ -119,26 +119,29 @@ class _SubscriptionsSectionState extends State<SubscriptionsSection> {
           body: can('subscriptions', 'subscribe') && q.isEmpty ? 'Put a school on a plan with the Subscribe a school button.' : null,
         )
       else ...[
-        const Divider(),
-        for (final s in shown)
-          BillRow(
-            name: s.str('school_name'),
-            school: s.s('school'),
-            sub:
-                '${s.str('plan_name')} · ${s.i('unit') == 0 ? '${n(s.i('seats'))} seats' : 'whole school'}${s.i('discount') != 0 ? ' · ${s.i('discount')}% off' : ''}',
-            amount: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: money(perPeriod(s), s.str('currency'))),
-                  TextSpan(text: ' / ${periodName(s.i('months'))}', style: Ex.mutedSmall),
-                ],
+        Group(
+          children: [
+            for (final s in shown)
+              BillRow(
+                name: s.str('school_name'),
+                school: s.s('school'),
+                sub:
+                    '${s.str('plan_name')} · ${s.i('unit') == 0 ? '${n(s.i('seats'))} seats' : 'whole school'}${s.i('discount') != 0 ? ' · ${s.i('discount')}% off' : ''}',
+                amount: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: money(perPeriod(s), s.str('currency'))),
+                      TextSpan(text: ' / ${periodName(s.i('months'))}', style: Ex.mutedSmall),
+                    ],
+                  ),
+                ),
+                amountSub: '${s.i('status') == 3 ? 'ended' : 'until'} ${date(s.n('ends'))}',
+                status: label(subscriptionStatus, s.n('status')),
+                selected: widget.id == s.str('id'),
+                onTap: () => _open(s.str('id')),
               ),
-            ),
-            amountSub: '${s.i('status') == 3 ? 'ended' : 'until'} ${date(s.n('ends'))}',
-            status: label(subscriptionStatus, s.n('status')),
-            selected: widget.id == s.str('id'),
-            onTap: () => _open(s.str('id')),
-          ),
+          ],
+        ),
         if (_items.length >= 300)
           Padding(
             padding: const EdgeInsets.only(top: 14),
@@ -149,6 +152,7 @@ class _SubscriptionsSectionState extends State<SubscriptionsSection> {
 
     final id = widget.id;
     return DetailSplit(
+      wideDetail: true,
       list: list,
       detailTitle: 'Subscription',
       onClose: _close,
@@ -324,8 +328,10 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
     final grades = s.list('grades');
     final mayActivate = can('subscriptions', 'subscribe');
 
+    // The web's .drawer-body: 22 px round on wide screens, 18/16/28 on phones.
+    final wide = isWide(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+      padding: EdgeInsets.fromLTRB(wide ? 22 : 16, 18, wide ? 22 : 16, wide ? 32 : 28),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,7 +342,7 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SchoolLink(id: s.str('school'), name: s.str('school_name'), style: Ex.heading(size: 20)),
+                  SchoolLink(id: s.str('school'), name: s.str('school_name'), style: Ex.heading(size: 20), plain: true),
                   const SizedBox(height: 3),
                   Text('${s.str('plan_name')} · ${priceText(s)}', style: Ex.text(size: 13.5, color: Ex.muted)),
                   const SizedBox(height: 6),
@@ -344,11 +350,16 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
                 ],
               ),
             ),
+            // Room for the drawer's close button, as the web's drawer head.
+            const SizedBox(width: 48),
           ],
         ),
         const SizedBox(height: 16),
-        Toolbar(
+        // As the web's bill toolbar: icon buttons on the left, the main action pushed to the right (all right on phones).
+        Row(
+          spacing: 8,
           children: [
+            if (!isWide(context)) const Spacer(),
             if (_canEdit && status != 3) Tip(icon: Icons.edit_outlined, label: 'Edit seats, discount and dates', onPressed: _busy ? null : () => _edit(s)),
             if (can('subscriptions', 'change grades') && can('plans', 'view') && status != 3 && (pg?.isNotEmpty ?? false))
               Tip(icon: Icons.layers_outlined, label: 'Change grades', onPressed: _busy ? null : () => _grades(s)),
@@ -360,6 +371,7 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
               ),
             if (can('subscriptions', 'cancel') && status != 3)
               Tip(icon: Icons.block, label: 'Cancel subscription', danger: true, onPressed: _busy ? null : () => _cancel(s)),
+            if (isWide(context)) const Spacer(),
             if (status == 0 && mayActivate)
               FilledButton.icon(
                 onPressed: _busy ? null : () => _setStatus(s, 1, 'Subscription active'),
@@ -464,7 +476,7 @@ class _UsageState extends State<_Usage> {
         const SizedBox(height: 8),
         _UsageLine(
           month: Text('Month', style: head),
-          learners: Text('Learners', style: head, textAlign: TextAlign.right),
+          learners: Text('Learners', style: head),
           extra: perLearner
               ? Tooltip(
                   message: 'Learners above the seats',
@@ -476,7 +488,7 @@ class _UsageState extends State<_Usage> {
         ),
         if (usage.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: EdgeInsets.symmetric(vertical: 10, horizontal: isWide(context) ? 12 : 6),
             child: Text('No months reported yet.', style: Ex.mutedSmall),
           ),
         for (final u in usage)
@@ -491,7 +503,11 @@ class _UsageState extends State<_Usage> {
           ),
         if (edit)
           _UsageLine(
-            month: MonthField(label: 'Month', value: _month, onChanged: (v) => setState(() => _month = v)),
+            // A compact month picker in the table row, as the web's month input (no label above it).
+            month: Align(
+              alignment: Alignment.centerLeft,
+              child: SelectFilter(label: 'Month', value: _month, options: monthOptions(), onChanged: (v) => setState(() => _month = v)),
+            ),
             learners: TextField(
               controller: _learners,
               keyboardType: TextInputType.number,
@@ -522,21 +538,39 @@ class _UsageLine extends StatelessWidget {
   final Widget? action;
   final bool strong;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: strong ? Ex.line3 : Ex.line2)),
-    ),
-    child: Row(
-      children: [
-        Expanded(child: month),
-        const SizedBox(width: 10),
-        SizedBox(width: 110, child: learners),
-        if (extra != null) ...[const SizedBox(width: 10), SizedBox(width: 64, child: extra)],
-        if (action != null) ...[const SizedBox(width: 8), SizedBox(width: 44, child: action)],
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    // Columns as the web's table: Month and Learners share the width, Extra is narrower, the button 48px.
+    final wide = isWide(context);
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: strong ? 10 : 6, horizontal: wide ? 12 : 6),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: strong ? Ex.line3 : Ex.line2)),
+      ),
+      child: Row(
+        children: [
+          Expanded(flex: 5, child: month),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 4,
+            child: strong
+                ? learners
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(width: wide ? 120 : 72, child: learners),
+                  ),
+          ),
+          if (extra != null) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: Align(alignment: Alignment.centerRight, child: extra),
+            ),
+          ],
+          if (action != null) ...[const SizedBox(width: 8), SizedBox(width: 40, child: action)],
+        ],
+      ),
+    );
+  }
 }
 
 class _UsageRow extends StatefulWidget {
@@ -661,6 +695,14 @@ class NewSubscription extends StatefulWidget {
 }
 
 class _NewSubscriptionState extends State<NewSubscription> {
+  /// A field label above its input, as the web's <label>.
+  Widget _label(String t) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(t, style: Ex.text(size: 14, weight: FontWeight.w600)),
+  );
+
+  Widget _labelled(String label, Widget input) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_label(label), input]);
+
   List<Json>? _plans;
   late SchoolPick? _picked = widget.school;
   String? _presetName;
@@ -785,6 +827,7 @@ class _NewSubscriptionState extends State<NewSubscription> {
               'Plan',
               type: FieldType.select,
               required: true,
+              placeholder: 'Pick a plan…',
               options: [for (final x in plans) (x.str('id'), '${x.str('name')} · ${priceText(x)}')],
             ),
             value: _planId,
@@ -797,22 +840,20 @@ class _NewSubscriptionState extends State<NewSubscription> {
             children: [
               if (p.i('unit') == 0)
                 Expanded(
-                  child: TextField(
-                    controller: _seats,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(labelText: 'Seats', hintText: 'Learners paid for'),
+                  child: _labelled(
+                    'Seats',
+                    TextField(
+                      controller: _seats,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(hintText: 'Learners paid for'),
+                    ),
                   ),
                 ),
               if (p.i('unit') == 0 && can('subscriptions', 'set discount')) const SizedBox(width: 12),
               if (can('subscriptions', 'set discount'))
                 Expanded(
-                  child: TextField(
-                    controller: _discount,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(labelText: 'Discount (%)'),
-                  ),
+                  child: _labelled('Discount (%)', TextField(controller: _discount, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}))),
                 ),
             ],
           ),
@@ -843,24 +884,39 @@ class _NewSubscriptionState extends State<NewSubscription> {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            'Status',
-            style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
-          ),
-          const SizedBox(height: 6),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: '1', label: Text('Active')),
-              ButtonSegment(value: '0', label: Text('Trial')),
-            ],
-            selected: {_status},
-            onSelectionChanged: (s) => setState(() => _status = s.first),
+          _label('Status'),
+          // Two radios in a row, as the web.
+          RadioGroup<String>(
+            groupValue: _status,
+            onChanged: (v) => setState(() => _status = v ?? _status),
+            child: Row(
+              children: [
+                for (final (v, t) in const [('1', 'Active'), ('0', 'Trial')])
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    hoverColor: Colors.transparent,
+                    onTap: () => setState(() => _status = v),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: Radio<String>(value: v, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap, visualDensity: VisualDensity.compact),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(t, style: Ex.text(size: 14)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
-          Text(
-            'Grades',
-            style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
-          ),
+          _label('Grades'),
           if (p.list('grades').isEmpty)
             const Hint('This plan covers the whole school.')
           else ...[

@@ -362,7 +362,6 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
                 child: FutureBuilder<List<Json>>(
                   future: _questions,
                   builder: (c, s) => SelectBox<String>(
-                    label: 'Question',
                     value: _questionId,
                     options: [
                       ('', s.connectionState != ConnectionState.done ? 'Loading…' : (_qs.isNotEmpty ? 'Question…' : 'This lesson has no questions')),
@@ -400,9 +399,10 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
           if (_planted.length < 20)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+              child: OutlinedButton.icon(
                 onPressed: () => setState(() => _planted.add((TextEditingController(), TextEditingController()))),
-                icon: const Icon(Icons.add, size: 18),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 14)),
+                icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add an error'),
               ),
             ),
@@ -417,12 +417,13 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
     return '${k + 1}. $short · ${_questionKind[q.i('kind')] ?? 'Question'} · ${plural(q.i('marks'), 'mark')}';
   }
 
-  Widget _area(TextEditingController c, String label, {String? hint}) => TextField(
-    controller: c,
-    minLines: 3,
-    maxLines: 8,
-    keyboardType: TextInputType.multiline,
-    decoration: InputDecoration(labelText: label, helperText: hint, alignLabelWithHint: true),
+  Widget _area(TextEditingController c, String label, {String? hint}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FieldLabel(label),
+      TextField(controller: c, minLines: 3, maxLines: 8, keyboardType: TextInputType.multiline),
+      if (hint != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(hint, style: Ex.mutedSmall)),
+    ],
   );
 
   /// Where the error is (with the usual places to pick from) and what is wrong.
@@ -431,7 +432,7 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
       controller: p.$1,
       maxLength: 60,
       decoration: InputDecoration(
-        labelText: 'Where',
+        hintText: 'Where',
         counterText: '',
         suffixIcon: PopupMenuButton<String>(
           tooltip: 'Usual places',
@@ -444,12 +445,13 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
     final what = TextField(
       controller: p.$2,
       maxLength: 400,
-      decoration: InputDecoration(labelText: 'What is wrong (${k + 1})', counterText: ''),
+      decoration: const InputDecoration(hintText: 'What is wrong', counterText: ''),
     );
-    final remove = Tip(
-      icon: Icons.delete_outline,
-      label: 'Remove',
-      size: 18,
+    // Ghost, as the web's small trash button.
+    final remove = IconButton(
+      tooltip: 'Remove',
+      icon: const Icon(Icons.delete_outline, size: 18),
+      color: Ex.muted,
       onPressed: _planted.length == 1
           ? null
           : () => setState(() {
