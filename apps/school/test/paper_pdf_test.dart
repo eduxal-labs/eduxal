@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:eduxal_school/content/demo_content.dart';
-import 'package:eduxal_school/content/model.dart';
+import 'package:eduxal_core/content.dart';
 import 'package:eduxal_school/content/paper_pdf.dart';
 import 'package:eduxal_school/content/store.dart';
 import 'package:flutter/services.dart';

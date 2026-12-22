@@ -1,4 +1,4 @@
-import 'package:eduxal_school/content/tex_image.dart';
+import 'package:eduxal_core/content.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

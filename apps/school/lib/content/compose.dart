@@ -8,7 +8,7 @@ import 'dart:math' as math;
 
 import '../data/db.dart';
 import '../data/ids.dart';
-import 'model.dart';
+import 'package:eduxal_core/content.dart';
 import 'paper_pdf.dart';
 import 'store.dart';
 
@@ -45,9 +45,14 @@ Future<List<StudentPaper>> composePapers({
   final out = <StudentPaper>[];
   for (final st in students) {
     final rnd = math.Random(_seed('${st.student}$item'));
-    final m = (db.value('SELECT avg(mastery) FROM progress WHERE student = ? AND item IN (SELECT id FROM topics WHERE subject = ?)', [bytesOf(st.student), bytesOf(subject)]) as num?)?.toDouble() ?? 50;
+    final m =
+        (db.value('SELECT avg(mastery) FROM progress WHERE student = ? AND item IN (SELECT id FROM topics WHERE subject = ?)', [bytesOf(st.student), bytesOf(subject)]) as num?)
+            ?.toDouble() ??
+        50;
     final target = m >= 75 ? 2 : (m < 50 ? 0 : 1);
-    final seen = {for (final r in db.select('SELECT question FROM answers WHERE student = ?', [bytesOf(st.student)])) hexOf(r['question'])};
+    final seen = {
+      for (final r in db.select('SELECT question FROM answers WHERE student = ?', [bytesOf(st.student)])) hexOf(r['question']),
+    };
     List<Published> order(List<Published> xs) {
       final keyed = [for (final q in xs) (q, (seen.contains(q.id) ? 10 : 0) + (q.difficulty - target).abs() * 2 + rnd.nextDouble())];
       keyed.sort((a, b) => a.$2.compareTo(b.$2));

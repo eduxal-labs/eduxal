@@ -4,6 +4,7 @@
 
 import 'dart:math' as math;
 
+import '../api/client.dart' show Json;
 import 'model.dart';
 
 sealed class Prim {
@@ -58,7 +59,11 @@ Shape spaceShape(Space s, double width) {
       }
       return Shape(n * lineGap + 2, p);
     case 'answer':
-      final w = switch (s.s('width')) { 'full' => width, 'half' => width / 2, _ => 45.0 };
+      final w = switch (s.s('width')) {
+        'full' => width,
+        'half' => width / 2,
+        _ => 45.0,
+      };
       final before = s.s('before') ?? '', after = s.s('after') ?? '';
       // right-aligned like a printed exam: "Answer = ______ litres"
       final afterW = after.isEmpty ? 0.0 : after.length * 1.9 + 3;
@@ -110,7 +115,9 @@ Shape spaceShape(Space s, double width) {
     case 'table':
       final cols = [for (final c in (s.j['columns'] as List?) ?? const []) '$c'];
       final rows = s.n('rows', 3).clamp(1, 30);
-      final cells = [for (final r in (s.j['cells'] as List?) ?? const []) [for (final c in r as List) c?.toString()]];
+      final cells = [
+        for (final r in (s.j['cells'] as List?) ?? const []) [for (final c in r as List) c?.toString()],
+      ];
       final nc = math.max(1, cols.isNotEmpty ? cols.length : (cells.isEmpty ? 2 : cells.first.length));
       final cw = width / nc;
       const rh = 10.0;

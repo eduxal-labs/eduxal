@@ -4,7 +4,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'model.dart';
+import 'package:eduxal_core/content.dart';
+import 'package:eduxal_core/eduxal_core.dart' show Json;
 import 'store.dart';
 
 const demoLessonId = '6763a1f0a1b2c3d4e5f60001';
@@ -44,15 +45,19 @@ final Json demoLesson = {
   },
   'blocks': [
     {'type': 'heading', 'text': 'Introduction', 'level': 1},
-    {
-      'type': 'text',
-      'text': r'To add $\frac{1}{2}$ and $\frac{1}{3}$ we first make the pieces the **same size**. The bottom number is the *denominator*.',
-    },
+    {'type': 'text', 'text': r'To add $\frac{1}{2}$ and $\frac{1}{3}$ we first make the pieces the **same size**. The bottom number is the *denominator*.'},
     {'type': 'image', 'media': demoFigure, 'caption': 'One half and one third'},
     {'type': 'heading', 'text': 'Common denominators', 'level': 2},
     {'type': 'text', 'text': 'Steps:\n\n1. Find a number both denominators divide into.\n2. Rewrite each fraction.\n3. Add the tops.'},
     {'type': 'example', 'title': 'Worked example', 'text': r'$$\frac{1}{2}+\frac{1}{3}=\frac{3}{6}+\frac{2}{6}=\frac{5}{6}$$'},
-    {'type': 'text', 'text': '| Fraction | Sixths |\n|---|---|\n| ' r'$\frac{1}{2}$ | $\frac{3}{6}$ |' '\n| ' r'$\frac{1}{3}$ | $\frac{2}{6}$ |'},
+    {
+      'type': 'text',
+      'text':
+          '| Fraction | Sixths |\n|---|---|\n| '
+          r'$\frac{1}{2}$ | $\frac{3}{6}$ |'
+          '\n| '
+          r'$\frac{1}{3}$ | $\frac{2}{6}$ |',
+    },
     {'type': 'note', 'text': r'Never add the denominators: $\frac{1}{2}+\frac{1}{3}$ is not $\frac{2}{5}$.'},
   ],
 };

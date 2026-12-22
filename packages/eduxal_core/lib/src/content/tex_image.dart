@@ -44,15 +44,21 @@ Future<TexImage?> _render(String tex, double size, bool display, double dpi) asy
       textDirection: TextDirection.ltr,
       child: MediaQuery(
         data: const MediaQueryData(),
-        child: _Probe(probe, Math.tex(
-          tex,
-          mathStyle: display ? MathStyle.display : MathStyle.text,
-          textStyle: TextStyle(fontSize: size, color: const Color(0xFF000000)),
-          onErrorFallback: (e) {
-            failed = true;
-            return Text(tex, style: TextStyle(fontSize: size, color: const Color(0xFF000000)));
-          },
-        )),
+        child: _Probe(
+          probe,
+          Math.tex(
+            tex,
+            mathStyle: display ? MathStyle.display : MathStyle.text,
+            textStyle: TextStyle(fontSize: size, color: const Color(0xFF000000)),
+            onErrorFallback: (e) {
+              failed = true;
+              return Text(
+                tex,
+                style: TextStyle(fontSize: size, color: const Color(0xFF000000)),
+              );
+            },
+          ),
+        ),
       ),
     ),
   ).attachToRenderTree(build);

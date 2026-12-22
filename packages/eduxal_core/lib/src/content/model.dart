@@ -2,7 +2,7 @@
 // /mnt/project-files/design/content-format.md). Versions are immutable JSON files; media belong to
 // a lesson and are shared with its questions.
 
-typedef Json = Map<String, dynamic>;
+import '../api/client.dart' show Json;
 
 /// An image or video file of a lesson.
 class Media {
@@ -104,7 +104,11 @@ class Part {
   final List<Space> space;
 
   /// The spaces to print: as given, or bubbles for options, or 4 lines.
-  List<Space> get spaces => space.isNotEmpty ? space : [options.isNotEmpty ? Space('choice', const {}) : Space('lines', const {'lines': 4})];
+  List<Space> get spaces => space.isNotEmpty
+      ? space
+      : [
+          options.isNotEmpty ? Space('choice', const {}) : Space('lines', const {'lines': 4}),
+        ];
 
   factory Part.of(Json j) => Part(
     label: j['label'] as String?,

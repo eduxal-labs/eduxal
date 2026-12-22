@@ -1,38 +1,78 @@
-// Lessons and questions on screen (phone, tablet, desktop), from the agreed content format:
+// Lessons and questions on screen (phone, tablet, desktop), shared by the customer app and Console
+// (content format agreed Dec 22 2026):
 // restricted Markdown with LaTeX ($…$), lesson blocks, question parts with marks, options and
 // answer spaces drawn from the same geometry the paper uses (space_geom.dart), scaled to fit.
 
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons;
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:url_launcher/url_launcher.dart';
-import 'package:video_player/video_player.dart';
 
-import '../session.dart';
-import '../ui/kit.dart';
+import '../theme.dart';
 import 'model.dart';
 import 'rich.dart';
 import 'space_geom.dart';
-import 'store.dart';
+
+/// Fetches a lesson's image or video bytes (cached by the app); null when not available.
+typedef MediaLoader = Future<Uint8List?> Function(String lesson, String media);
+
+/// Builds a lesson video (apps play it their own way); without one the poster shows.
+typedef VideoBuilder = Widget Function(BuildContext context, String lesson, Media video, Media? poster);
+
+// the apps' shared look: cards, hairlines and tints
+const _border = Color(0xFFEAECF0);
+const _muted = Color(0xFF5B6075);
+const _body = Color(0xFF3D4366);
+const _tealBg = Color(0xFFE0F5F1), _tealFg = Color(0xFF00695C);
+const _amberBg = Color(0xFFFFF4E0), _amberFg = Color(0xFF8A5300);
+
+/// Marks a block, stem or part that changed from the version being compared with.
+Widget changedMark(Widget child, {bool on = true}) => !on
+    ? child
+    : Container(
+        padding: const EdgeInsets.only(left: 10),
+        decoration: const BoxDecoration(
+          border: Border(left: BorderSide(color: Color(0xFFE8A33D), width: 3)),
+        ),
+        child: child,
+      );
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(color: const Color(0xFFF2F1EC), borderRadius: BorderRadius.circular(999)),
+    child: Text(
+      text,
+      style: Ex.text(size: 12, weight: FontWeight.w600, color: _muted),
+    ),
+  );
+}
 
 // ---------- rich text ----------
 
 List<InlineSpan> _spans(List<Inline> xs, TextStyle base) => [
   for (final x in xs)
     switch (x) {
-      Words w => TextSpan(text: w.text, style: base.copyWith(fontWeight: w.bold ? FontWeight.w700 : null, fontStyle: w.italic ? FontStyle.italic : null)),
+      Words w => TextSpan(
+        text: w.text,
+        style: base.copyWith(fontWeight: w.bold ? FontWeight.w700 : null, fontStyle: w.italic ? FontStyle.italic : null),
+      ),
       Maths m => WidgetSpan(
         alignment: PlaceholderAlignment.middle,
         child: Math.tex(
           m.tex,
           mathStyle: m.display ? MathStyle.display : MathStyle.text,
           textStyle: base.copyWith(fontSize: (base.fontSize ?? 15) * 1.08),
-          onErrorFallback: (e) => Text(m.tex, style: base.copyWith(fontFamily: 'monospace', color: kMuted)),
+          onErrorFallback: (e) => Text(
+            m.tex,
+            style: base.copyWith(fontFamily: 'monospace', color: _muted),
+          ),
         ),
       ),
     },
@@ -61,7 +101,11 @@ class RichView extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Math.tex(m.tex, mathStyle: MathStyle.display, textStyle: base.copyWith(fontSize: (base.fontSize ?? 15) * 1.1)),
+                  child: Math.tex(
+                    m.tex,
+                    mathStyle: MathStyle.display,
+                    textStyle: base.copyWith(fontSize: (base.fontSize ?? 15) * 1.1),
+                  ),
                 ),
               ),
               ListPara l => Column(
@@ -73,7 +117,13 @@ class RichView extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SizedBox(width: 26, child: Text(l.ordered ? '${l.start + k}.' : '•', style: base.copyWith(color: kMuted, fontWeight: FontWeight.w600))),
+                          SizedBox(
+                            width: 26,
+                            child: Text(
+                              l.ordered ? '${l.start + k}.' : '•',
+                              style: base.copyWith(color: _muted, fontWeight: FontWeight.w600),
+                            ),
+                          ),
                           Expanded(child: Text.rich(TextSpan(children: _spans(it, base)))),
                         ],
                       ),
@@ -83,11 +133,17 @@ class RichView extends StatelessWidget {
               TablePara t => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Container(
-                  decoration: BoxDecoration(border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   clipBehavior: Clip.antiAlias,
                   child: Table(
                     defaultColumnWidth: const IntrinsicColumnWidth(),
-                    border: const TableBorder(horizontalInside: BorderSide(color: kCardBorder), verticalInside: BorderSide(color: kCardBorder)),
+                    border: const TableBorder(
+                      horizontalInside: BorderSide(color: _border),
+                      verticalInside: BorderSide(color: _border),
+                    ),
                     children: [
                       TableRow(
                         decoration: const BoxDecoration(color: Color(0xFFF3F5F8)),
@@ -114,15 +170,15 @@ class RichView extends StatelessWidget {
 
 /// A lesson's image (PNG, JPEG, WebP, GIF or SVG), cached for offline use.
 class ContentImage extends StatelessWidget {
-  const ContentImage({super.key, required this.store, required this.lesson, required this.media, this.maxHeight = 360});
-  final ContentStore store;
+  const ContentImage({super.key, required this.load, required this.lesson, required this.media, this.maxHeight = 360});
+  final MediaLoader load;
   final String lesson;
   final Media media;
   final double maxHeight;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
-    future: store.media(lesson, media.id),
+    future: load(lesson, media.id),
     builder: (context, snap) {
       final ratio = (media.width != null && media.height != null && media.height! > 0) ? media.width! / media.height! : 16 / 9;
       final b = snap.data;
@@ -132,7 +188,7 @@ class ContentImage extends StatelessWidget {
           color: const Color(0xFFF1F3F6),
           alignment: Alignment.center,
           child: snap.connectionState == ConnectionState.done
-              ? Text('Image not on this device yet', style: Ex.text(size: 13, color: kMuted))
+              ? Text('Image not on this device yet', style: Ex.text(size: 13, color: _muted))
               : const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
         );
       } else {
@@ -150,123 +206,29 @@ class ContentImage extends StatelessWidget {
   );
 }
 
-/// A lesson video: its poster with a play button; plays in place where the platform can, else
-/// opens in the device's player.
-class ContentVideo extends StatefulWidget {
-  const ContentVideo({super.key, required this.store, required this.lesson, required this.media, this.poster});
-  final ContentStore store;
-  final String lesson;
-  final Media media;
-  final Media? poster;
-  @override
-  State<ContentVideo> createState() => _ContentVideoState();
-}
-
-class _ContentVideoState extends State<ContentVideo> {
-  VideoPlayerController? _c;
-  bool _loading = false;
-
-  bool get _inPlace => Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
-
-  Future<void> _play() async {
-    setState(() => _loading = true);
-    final b = await widget.store.media(widget.lesson, widget.media.id);
-    if (!mounted) return;
-    if (b == null) {
-      setState(() => _loading = false);
-      toast('The video needs the internet the first time.', bad: true);
-      return;
-    }
-    final ext = widget.media.type.endsWith('webm') ? 'webm' : 'mp4';
-    final f = File('${session.dir}/content/video-${widget.media.id}.$ext');
-    if (!await f.exists()) await f.writeAsBytes(b);
-    if (!_inPlace) {
-      setState(() => _loading = false);
-      await launchUrl(Uri.file(f.path));
-      return;
-    }
-    final c = VideoPlayerController.file(f);
-    await c.initialize();
-    await c.play();
-    if (!mounted) return c.dispose();
-    setState(() {
-      _c = c;
-      _loading = false;
-    });
-  }
-
-  @override
-  void dispose() {
-    _c?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = _c;
-    if (c != null) {
-      return AspectRatio(
-        aspectRatio: c.value.aspectRatio,
-        child: GestureDetector(
-          onTap: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
-          child: Stack(alignment: Alignment.bottomCenter, children: [VideoPlayer(c), VideoProgressIndicator(c, allowScrubbing: true, colors: const VideoProgressColors(playedColor: Ex.teal))]),
-        ),
-      );
-    }
-    final secs = widget.media.seconds;
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (widget.poster != null) ContentImage(store: widget.store, lesson: widget.lesson, media: widget.poster!) else Container(color: Ex.ink),
-          Container(color: Colors.black26),
-          Center(
-            child: Material(
-              color: Colors.white,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: _loading ? null : _play,
-                child: SizedBox(
-                  width: 60,
-                  height: 60,
-                  child: _loading ? const Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(strokeWidth: 2.5)) : const Icon(LucideIcons.play, color: Ex.ink, size: 26),
-                ),
-              ),
-            ),
-          ),
-          if (secs != null)
-            Positioned(
-              right: 10,
-              bottom: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
-                child: Text('${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}', style: Ex.text(size: 12, weight: FontWeight.w600, color: Colors.white)),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 // ---------- lesson ----------
 
 /// A whole lesson: objectives, then its blocks in order. Reading width is capped on wide screens.
 class LessonView extends StatelessWidget {
-  const LessonView({super.key, required this.lesson, required this.id, required this.store});
+  const LessonView({super.key, required this.lesson, required this.id, required this.load, this.video, this.changed = const {}});
   final Lesson lesson;
   final String id;
-  final ContentStore store;
+  final MediaLoader load;
+  final VideoBuilder? video;
+
+  /// Indexes of blocks that changed (compare view); they get a side mark.
+  final Set<int> changed;
 
   @override
   Widget build(BuildContext context) {
     Widget card(Widget child) => Container(
       margin: const EdgeInsets.only(top: 14),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kCardBorder)),
+      decoration: BoxDecoration(
+        color: Ex.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border),
+      ),
       child: child,
     );
     return Column(
@@ -276,39 +238,57 @@ class LessonView extends StatelessWidget {
           Container(
             margin: const EdgeInsets.only(top: 6),
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            decoration: BoxDecoration(color: Tint.teal.bg, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: _tealBg, borderRadius: BorderRadius.circular(18)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('YOU WILL LEARN TO', style: Ex.text(size: 12, weight: FontWeight.w700, color: Tint.teal.fg).copyWith(letterSpacing: 0.6)),
+                Text(
+                  'YOU WILL LEARN TO',
+                  style: Ex.text(size: 12, weight: FontWeight.w700, color: _tealFg).copyWith(letterSpacing: 0.6),
+                ),
                 for (final o in lesson.objectives)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Padding(padding: const EdgeInsets.only(top: 3), child: Icon(LucideIcons.circleCheck, size: 17, color: Tint.teal.fg)),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Icon(LucideIcons.circleCheck, size: 17, color: _tealFg),
+                        ),
                         const SizedBox(width: 10),
-                        Expanded(child: RichView(o, style: Ex.text(size: 15, color: Ex.ink, height: 1.45))),
+                        Expanded(
+                          child: RichView(o, style: Ex.text(size: 15, color: Ex.ink, height: 1.45)),
+                        ),
                       ],
                     ),
                   ),
               ],
             ),
           ),
-        for (final b in lesson.blocks)
-          switch (b.type) {
+        for (final (bi, b) in lesson.blocks.indexed)
+          changedMark(on: changed.contains(bi), switch (b.type) {
             'heading' => Padding(
               padding: EdgeInsets.only(top: b.level <= 1 ? 26 : 20),
-              child: Text(b.text, style: Ex.heading(size: b.level <= 1 ? 21 : 17.5, weight: FontWeight.w700)),
+              child: Text(
+                b.text,
+                style: Ex.heading(size: b.level <= 1 ? 21 : 17.5, weight: FontWeight.w700),
+              ),
             ),
             'text' => Padding(padding: const EdgeInsets.only(top: 12), child: RichView(b.text)),
             'image' when lesson.media[b.media] != null => card(
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(padding: const EdgeInsets.all(12), child: ContentImage(store: store, lesson: id, media: lesson.media[b.media]!)),
-                  if ((b.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12), child: Text(b.caption!, style: Ex.text(size: 13, color: kMuted))),
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: ContentImage(load: load, lesson: id, media: lesson.media[b.media]!),
+                  ),
+                  if ((b.caption ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                      child: Text(b.caption!, style: Ex.text(size: 13, color: _muted)),
+                    ),
                 ],
               ),
             ),
@@ -316,8 +296,21 @@ class LessonView extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ContentVideo(store: store, lesson: id, media: lesson.media[b.media]!, poster: lesson.media[lesson.media[b.media]!.poster]),
-                  if ((b.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 12), child: Text(b.caption!, style: Ex.text(size: 13, color: kMuted))),
+                  video?.call(context, id, lesson.media[b.media]!, lesson.media[lesson.media[b.media]!.poster]) ??
+                      (lesson.media[lesson.media[b.media]!.poster] != null
+                          ? ContentImage(load: load, lesson: id, media: lesson.media[lesson.media[b.media]!.poster]!)
+                          : const AspectRatio(
+                              aspectRatio: 16 / 9,
+                              child: ColoredBox(
+                                color: Ex.ink,
+                                child: Center(child: Icon(LucideIcons.play, color: Colors.white)),
+                              ),
+                            )),
+                  if ((b.caption ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                      child: Text(b.caption!, style: Ex.text(size: 13, color: _muted)),
+                    ),
                 ],
               ),
             ),
@@ -333,7 +326,10 @@ class LessonView extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text((b.title ?? '').isEmpty ? 'Example' : b.title!, style: Ex.text(size: 13.5, weight: FontWeight.w700, color: kMuted)),
+                            Text(
+                              (b.title ?? '').isEmpty ? 'Example' : b.title!,
+                              style: Ex.text(size: 13.5, weight: FontWeight.w700, color: _muted),
+                            ),
                             const SizedBox(height: 6),
                             RichView(b.text),
                           ],
@@ -347,18 +343,23 @@ class LessonView extends StatelessWidget {
             'note' => Container(
               margin: const EdgeInsets.only(top: 14),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              decoration: BoxDecoration(color: Tint.amber.bg, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: _amberBg, borderRadius: BorderRadius.circular(14)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(padding: const EdgeInsets.only(top: 3), child: Icon(LucideIcons.lightbulb, size: 18, color: Tint.amber.fg)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Icon(LucideIcons.lightbulb, size: 18, color: _amberFg),
+                  ),
                   const SizedBox(width: 10),
-                  Expanded(child: RichView(b.text, style: Ex.text(size: 15, color: Ex.ink, height: 1.5))),
+                  Expanded(
+                    child: RichView(b.text, style: Ex.text(size: 15, color: Ex.ink, height: 1.5)),
+                  ),
                 ],
               ),
             ),
             _ => const SizedBox.shrink(),
-          },
+          }),
       ],
     );
   }
@@ -369,10 +370,24 @@ class LessonView extends StatelessWidget {
 /// One question as the student sees it (and, with [answers], the model answer and rubric for the
 /// teacher). Answer spaces keep their paper shape, scaled to the width.
 class QuestionView extends StatelessWidget {
-  const QuestionView({super.key, required this.q, required this.lesson, required this.store, this.number, this.answers = false, this.spaces = true});
+  const QuestionView({
+    super.key,
+    required this.q,
+    required this.lesson,
+    required this.load,
+    this.number,
+    this.answers = false,
+    this.spaces = true,
+    this.stemChanged = false,
+    this.changedParts = const {},
+  });
   final Question q;
   final String? lesson;
-  final ContentStore store;
+  final MediaLoader load;
+
+  /// Compare view: the stem changed, and which parts (by index) changed.
+  final bool stemChanged;
+  final Set<int> changedParts;
   final int? number;
   final bool answers;
   final bool spaces;
@@ -383,65 +398,92 @@ class QuestionView extends StatelessWidget {
       children: [
         for (final f in ids)
           if (q.media[f] != null && lesson != null)
-            Padding(padding: const EdgeInsets.only(top: 12), child: Align(alignment: Alignment.centerLeft, child: ContentImage(store: store, lesson: lesson!, media: q.media[f]!, maxHeight: 200))),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ContentImage(load: load, lesson: lesson!, media: q.media[f]!, maxHeight: 200),
+              ),
+            ),
       ],
     );
     final single = q.parts.length == 1 && q.parts.first.label == null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (number != null) SizedBox(width: 30, child: Text('$number.', style: Ex.text(size: 16, weight: FontWeight.w700, height: 1.45))),
-            Expanded(child: RichView(q.stem)),
-            if (single) _Marks(q.marks),
-          ],
+        changedMark(
+          on: stemChanged,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (number != null)
+                SizedBox(
+                  width: 30,
+                  child: Text('$number.', style: Ex.text(size: 16, weight: FontWeight.w700, height: 1.45)),
+                ),
+              Expanded(child: RichView(q.stem)),
+              if (single) _Marks(q.marks),
+            ],
+          ),
         ),
         figures(q.figures),
-        for (final p in q.parts)
+        for (final (pi, p) in q.parts.indexed)
           Padding(
             padding: EdgeInsets.only(top: 14, left: number != null ? 30 : 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (p.text.isNotEmpty || p.label != null)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (p.label != null) SizedBox(width: 30, child: Text('(${p.label})', style: Ex.text(size: 15.5, weight: FontWeight.w600, height: 1.5))),
-                      Expanded(child: RichView(p.text)),
-                      if (!single) _Marks(p.marks),
-                    ],
-                  ),
-                figures(p.figures),
-                if (p.options.isNotEmpty)
-                  for (final (i, o) in p.options.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 26,
-                            height: 26,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: answers && p.answer == i ? Ex.teal : null,
-                              border: Border.all(color: answers && p.answer == i ? Ex.teal : const Color(0xFF9AA1AE), width: 1.4),
-                            ),
-                            child: Text(letter(i), style: Ex.text(size: 12, weight: FontWeight.w700, color: answers && p.answer == i ? Ex.white : kMuted)),
+            child: changedMark(
+              on: changedParts.contains(pi),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (p.text.isNotEmpty || p.label != null)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (p.label != null)
+                          SizedBox(
+                            width: 30,
+                            child: Text('(${p.label})', style: Ex.text(size: 15.5, weight: FontWeight.w600, height: 1.5)),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(child: RichView(o)),
-                        ],
-                      ),
+                        Expanded(child: RichView(p.text)),
+                        if (!single) _Marks(p.marks),
+                      ],
                     ),
-                if (spaces)
-                  for (final sp in p.spaces)
-                    if (sp.kind != 'choice' && sp.kind != 'none') Padding(padding: const EdgeInsets.only(top: 10), child: SpaceView(space: sp)),
-                if (answers && (p.answer != null || p.rubric.isNotEmpty)) _AnswerBox(p),
-              ],
+                  figures(p.figures),
+                  if (p.options.isNotEmpty)
+                    for (final (i, o) in p.options.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 26,
+                              height: 26,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: answers && p.answer == i ? Ex.teal : null,
+                                border: Border.all(color: answers && p.answer == i ? Ex.teal : const Color(0xFF9AA1AE), width: 1.4),
+                              ),
+                              child: Text(
+                                letter(i),
+                                style: Ex.text(size: 12, weight: FontWeight.w700, color: answers && p.answer == i ? Ex.white : _muted),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(child: RichView(o)),
+                          ],
+                        ),
+                      ),
+                  if (spaces)
+                    for (final sp in p.spaces)
+                      if (sp.kind != 'choice' && sp.kind != 'none')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: SpaceView(space: sp),
+                        ),
+                  if (answers && (p.answer != null || p.rubric.isNotEmpty)) _AnswerBox(p),
+                ],
+              ),
             ),
           ),
       ],
@@ -453,10 +495,7 @@ class _Marks extends StatelessWidget {
   const _Marks(this.marks);
   final int marks;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 10, top: 2),
-    child: Pill(marks == 1 ? '1 mark' : '$marks marks', tint: Tint.muted),
-  );
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(left: 10, top: 2), child: _Chip(marks == 1 ? '1 mark' : '$marks marks'));
 }
 
 class _AnswerBox extends StatelessWidget {
@@ -469,7 +508,7 @@ class _AnswerBox extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      decoration: BoxDecoration(color: Tint.teal.bg, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: _tealBg, borderRadius: BorderRadius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -477,7 +516,7 @@ class _AnswerBox extends StatelessWidget {
           for (final r in p.rubric)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: RichView('**${r.marks}** · ${r.point}${r.accept.isEmpty ? '' : ' · also accept ${r.accept.join(', ')}'}', style: st.copyWith(color: kBody)),
+              child: RichView('**${r.marks}** · ${r.point}${r.accept.isEmpty ? '' : ' · also accept ${r.accept.join(', ')}'}', style: st.copyWith(color: _body)),
             ),
         ],
       ),
@@ -516,7 +555,13 @@ class _PrimPainter extends CustomPainter {
     for (final p in prims) {
       switch (p) {
         case PLine l:
-          canvas.drawLine(Offset(l.x1 * k, l.y1 * k), Offset(l.x2 * k, l.y2 * k), Paint()..color = _c(l.tone)..strokeWidth = math.max(0.6, l.weight * k));
+          canvas.drawLine(
+            Offset(l.x1 * k, l.y1 * k),
+            Offset(l.x2 * k, l.y2 * k),
+            Paint()
+              ..color = _c(l.tone)
+              ..strokeWidth = math.max(0.6, l.weight * k),
+          );
         case PRect r:
           canvas.drawRRect(
             RRect.fromRectAndRadius(Rect.fromLTWH(r.x * k, r.y * k, r.w * k, r.h * k), Radius.circular(r.radius * k)),
@@ -526,11 +571,21 @@ class _PrimPainter extends CustomPainter {
               ..strokeWidth = math.max(0.8, r.weight * k),
           );
         case PCircle c:
-          canvas.drawCircle(Offset(c.x * k, c.y * k), c.r * k, Paint()..color = _c(c.tone)..style = c.weight >= c.r ? PaintingStyle.fill : PaintingStyle.stroke..strokeWidth = math.max(0.8, c.weight * k));
+          canvas.drawCircle(
+            Offset(c.x * k, c.y * k),
+            c.r * k,
+            Paint()
+              ..color = _c(c.tone)
+              ..style = c.weight >= c.r ? PaintingStyle.fill : PaintingStyle.stroke
+              ..strokeWidth = math.max(0.8, c.weight * k),
+          );
         case PText t:
           // pt to mm: 1 pt = 0.3528 mm
           final tp = TextPainter(
-            text: TextSpan(text: t.text, style: Ex.text(size: math.max(10.5, t.size * 0.3528 * k), weight: t.bold ? FontWeight.w700 : FontWeight.w500, color: const Color(0xFF3A4152))),
+            text: TextSpan(
+              text: t.text,
+              style: Ex.text(size: math.max(10.5, t.size * 0.3528 * k), weight: t.bold ? FontWeight.w700 : FontWeight.w500, color: const Color(0xFF3A4152)),
+            ),
             textDirection: TextDirection.ltr,
             maxLines: 1,
             ellipsis: '…',

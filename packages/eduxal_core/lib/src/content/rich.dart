@@ -205,4 +205,11 @@ bool _flank(String s, int i) {
 }
 
 /// The plain words, for search and short titles.
-String plainOf(List<Inline> xs) => xs.map((x) => switch (x) { Words w => w.text, Maths m => m.tex }).join();
+String plainOf(List<Inline> xs) => xs
+    .map(
+      (x) => switch (x) {
+        Words w => w.text,
+        Maths m => m.tex,
+      },
+    )
+    .join();

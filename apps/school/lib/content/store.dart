@@ -11,7 +11,8 @@ import '../api.dart';
 import '../env.dart';
 import '../session.dart';
 import 'demo_content.dart';
-import 'model.dart';
+import 'package:eduxal_core/content.dart';
+import 'package:eduxal_core/eduxal_core.dart' show Json;
 
 /// A published item in a topic: a lesson or a question, with the version to show or print.
 class Published {
@@ -97,21 +98,22 @@ class ContentStore {
   Future<Json> _version(String kind, String id, String version) async {
     final key = '$school/$kind/$id/$version';
     return (await _mem.putIfAbsent(key, () async {
-      if (demoMode) return demoVersion(kind, id);
-      final f = await _file('$kind-$id-$version.json');
-      if (await f.exists()) return (jsonDecode(await f.readAsString()) as Map).cast<String, dynamic>();
-      try {
-        final j = await api.contentVersion(school, kind, id, version);
-        final whole = kind == 'lessons' || [for (final p in (j['parts'] as List?) ?? const []) p as Map].any((p) => p.containsKey('rubric'));
-        await _keepVersion(kind, id, version, j, whole: whole);
-        return j;
-      } catch (e) {
-        final part = await _file('$kind-$id-$version-part.json');
-        if (await part.exists()) return (jsonDecode(await part.readAsString()) as Map).cast<String, dynamic>();
-        _mem.remove(key);
-        rethrow;
-      }
-    }))! as Json;
+          if (demoMode) return demoVersion(kind, id);
+          final f = await _file('$kind-$id-$version.json');
+          if (await f.exists()) return (jsonDecode(await f.readAsString()) as Map).cast<String, dynamic>();
+          try {
+            final j = await api.contentVersion(school, kind, id, version);
+            final whole = kind == 'lessons' || [for (final p in (j['parts'] as List?) ?? const []) p as Map].any((p) => p.containsKey('rubric'));
+            await _keepVersion(kind, id, version, j, whole: whole);
+            return j;
+          } catch (e) {
+            final part = await _file('$kind-$id-$version-part.json');
+            if (await part.exists()) return (jsonDecode(await part.readAsString()) as Map).cast<String, dynamic>();
+            _mem.remove(key);
+            rethrow;
+          }
+        }))!
+        as Json;
   }
 
   Future<Lesson> lesson(String id, String version) async => Lesson.of(await _version('lessons', id, version));
@@ -121,18 +123,19 @@ class ContentStore {
   Future<Uint8List?> media(String lesson, String media) async {
     final key = '$school/media/$media';
     return (await _mem.putIfAbsent(key, () async {
-      if (demoMode) return demoMedia(media);
-      final f = await _file('media-$media');
-      if (await f.exists()) return f.readAsBytes();
-      try {
-        final b = await api.contentMedia(school, lesson, media);
-        await f.writeAsBytes(b);
-        return b;
-      } catch (_) {
-        _mem.remove(key);
-        return null;
-      }
-    })) as Uint8List?;
+          if (demoMode) return demoMedia(media);
+          final f = await _file('media-$media');
+          if (await f.exists()) return f.readAsBytes();
+          try {
+            final b = await api.contentMedia(school, lesson, media);
+            await f.writeAsBytes(b);
+            return b;
+          } catch (_) {
+            _mem.remove(key);
+            return null;
+          }
+        }))
+        as Uint8List?;
   }
 
   /// Fetches a lesson and all its media so it opens offline.
