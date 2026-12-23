@@ -89,6 +89,8 @@ const Resource$json = {
     {'1': 'RESOURCE_RATES', '2': 67},
     {'1': 'RESOURCE_SKILLS', '2': 68},
     {'1': 'RESOURCE_PAYOUTS', '2': 69},
+    {'1': 'RESOURCE_TASKS', '2': 70},
+    {'1': 'RESOURCE_REPLIES', '2': 71},
   ],
 };
 
@@ -122,7 +124,8 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'NFX1NIRUVUUxA8EhIKDlJFU09VUkNFX0hPVVJTED0SFwoTUkVTT1VSQ0VfRU5ST0xNRU5UUxA+'
     'EhMKD1JFU09VUkNFX09GRkVSUxA/EhUKEVJFU09VUkNFX01FRVRJTkdTEEASFQoRUkVTT1VSQ0'
     'VfUFJFU0VOQ0UQQRITCg9SRVNPVVJDRV9QUklDRVMQQhISCg5SRVNPVVJDRV9SQVRFUxBDEhMK'
-    'D1JFU09VUkNFX1NLSUxMUxBEEhQKEFJFU09VUkNFX1BBWU9VVFMQRQ==');
+    'D1JFU09VUkNFX1NLSUxMUxBEEhQKEFJFU09VUkNFX1BBWU9VVFMQRRISCg5SRVNPVVJDRV9UQV'
+    'NLUxBGEhQKEFJFU09VUkNFX1JFUExJRVMQRw==');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -1096,6 +1099,7 @@ const EnrolmentsAction$json = {
     {'1': 'ENROLMENTS_RESUME', '2': 3},
     {'1': 'ENROLMENTS_STOP', '2': 4},
     {'1': 'ENROLMENTS_MOVE', '2': 5},
+    {'1': 'ENROLMENTS_SHARE', '2': 6},
   ],
 };
 
@@ -1103,7 +1107,8 @@ const EnrolmentsAction$json = {
 final $typed_data.Uint8List enrolmentsActionDescriptor = $convert.base64Decode(
     'ChBFbnJvbG1lbnRzQWN0aW9uEhMKD0VOUk9MTUVOVFNfVklFVxAAEhMKD0VOUk9MTUVOVFNfSk'
     '9JThABEhQKEEVOUk9MTUVOVFNfUEFVU0UQAhIVChFFTlJPTE1FTlRTX1JFU1VNRRADEhMKD0VO'
-    'Uk9MTUVOVFNfU1RPUBAEEhMKD0VOUk9MTUVOVFNfTU9WRRAF');
+    'Uk9MTUVOVFNfU1RPUBAEEhMKD0VOUk9MTUVOVFNfTU9WRRAFEhQKEEVOUk9MTUVOVFNfU0hBUk'
+    'UQBg==');
 
 @$core.Deprecated('Use offersActionDescriptor instead')
 const OffersAction$json = {
@@ -1211,6 +1216,22 @@ const PayoutsAction$json = {
 final $typed_data.Uint8List payoutsActionDescriptor = $convert.base64Decode(
     'Cg1QYXlvdXRzQWN0aW9uEhAKDFBBWU9VVFNfVklFVxAAEg8KC1BBWU9VVFNfUEFZEAESEAoMUE'
     'FZT1VUU19VTkRPEAI=');
+
+@$core.Deprecated('Use tasksActionDescriptor instead')
+const TasksAction$json = {
+  '1': 'TasksAction',
+  '2': [
+    {'1': 'TASKS_VIEW', '2': 0},
+    {'1': 'TASKS_ANSWER', '2': 1},
+    {'1': 'TASKS_HAND', '2': 2},
+    {'1': 'TASKS_MORE', '2': 3},
+  ],
+};
+
+/// Descriptor for `TasksAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List tasksActionDescriptor = $convert.base64Decode(
+    'CgtUYXNrc0FjdGlvbhIOCgpUQVNLU19WSUVXEAASEAoMVEFTS1NfQU5TV0VSEAESDgoKVEFTS1'
+    'NfSEFORBACEg4KClRBU0tTX01PUkUQAw==');
 
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {
@@ -4662,6 +4683,41 @@ final $typed_data.Uint8List enrolmentsMoveDescriptor = $convert.base64Decode(
     'Cg5FbnJvbG1lbnRzTW92ZRIYCgdzdHVkZW50GAEgASgMUgdzdHVkZW50EhgKB3N1YmplY3QYAi'
     'ABKAxSB3N1YmplY3QSFgoGc3RyZWFtGAMgASgMUgZzdHJlYW0=');
 
+@$core.Deprecated('Use enrolmentsShareDescriptor instead')
+const EnrolmentsShare$json = {
+  '1': 'EnrolmentsShare',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'subject', '3': 2, '4': 1, '5': 12, '10': 'subject'},
+    {
+      '1': 'rows',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.EnrolmentsShare.RowsItem',
+      '10': 'rows'
+    },
+  ],
+  '3': [EnrolmentsShare_RowsItem$json],
+};
+
+@$core.Deprecated('Use enrolmentsShareDescriptor instead')
+const EnrolmentsShare_RowsItem$json = {
+  '1': 'RowsItem',
+  '2': [
+    {'1': 'item', '3': 1, '4': 1, '5': 12, '10': 'item'},
+    {'1': 'kind', '3': 2, '4': 1, '5': 18, '10': 'kind'},
+    {'1': 'mastery', '3': 3, '4': 1, '5': 18, '10': 'mastery'},
+  ],
+};
+
+/// Descriptor for `EnrolmentsShare`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List enrolmentsShareDescriptor = $convert.base64Decode(
+    'Cg9FbnJvbG1lbnRzU2hhcmUSGAoHc3R1ZGVudBgBIAEoDFIHc3R1ZGVudBIYCgdzdWJqZWN0GA'
+    'IgASgMUgdzdWJqZWN0Ej4KBHJvd3MYAyADKAsyKi5lZHV4YWwuc2Nob29sLnYxLkVucm9sbWVu'
+    'dHNTaGFyZS5Sb3dzSXRlbVIEcm93cxpMCghSb3dzSXRlbRISCgRpdGVtGAEgASgMUgRpdGVtEh'
+    'IKBGtpbmQYAiABKBJSBGtpbmQSGAoHbWFzdGVyeRgDIAEoElIHbWFzdGVyeQ==');
+
 @$core.Deprecated('Use offersAcceptDescriptor instead')
 const OffersAccept$json = {
   '1': 'OffersAccept',
@@ -4916,3 +4972,67 @@ const PayoutsUndo$json = {
 /// Descriptor for `PayoutsUndo`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List payoutsUndoDescriptor =
     $convert.base64Decode('CgtQYXlvdXRzVW5kbxIOCgJpZBgBIAEoDFICaWQ=');
+
+@$core.Deprecated('Use tasksAnswerDescriptor instead')
+const TasksAnswer$json = {
+  '1': 'TasksAnswer',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'question', '3': 2, '4': 1, '5': 12, '10': 'question'},
+    {
+      '1': 'picks',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.TasksAnswer.PicksItem',
+      '10': 'picks'
+    },
+  ],
+  '3': [TasksAnswer_PicksItem$json],
+};
+
+@$core.Deprecated('Use tasksAnswerDescriptor instead')
+const TasksAnswer_PicksItem$json = {
+  '1': 'PicksItem',
+  '2': [
+    {'1': 'part', '3': 1, '4': 1, '5': 18, '10': 'part'},
+    {'1': 'option', '3': 2, '4': 1, '5': 18, '10': 'option'},
+  ],
+};
+
+/// Descriptor for `TasksAnswer`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List tasksAnswerDescriptor = $convert.base64Decode(
+    'CgtUYXNrc0Fuc3dlchIOCgJpZBgBIAEoDFICaWQSGgoIcXVlc3Rpb24YAiABKAxSCHF1ZXN0aW'
+    '9uEj0KBXBpY2tzGAMgAygLMicuZWR1eGFsLnNjaG9vbC52MS5UYXNrc0Fuc3dlci5QaWNrc0l0'
+    'ZW1SBXBpY2tzGjcKCVBpY2tzSXRlbRISCgRwYXJ0GAEgASgSUgRwYXJ0EhYKBm9wdGlvbhgCIA'
+    'EoElIGb3B0aW9u');
+
+@$core.Deprecated('Use tasksHandDescriptor instead')
+const TasksHand$json = {
+  '1': 'TasksHand',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `TasksHand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List tasksHandDescriptor =
+    $convert.base64Decode('CglUYXNrc0hhbmQSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use tasksMoreDescriptor instead')
+const TasksMore$json = {
+  '1': 'TasksMore',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'subject', '3': 2, '4': 1, '5': 12, '10': 'subject'},
+    {'1': 'topic', '3': 3, '4': 1, '5': 12, '9': 0, '10': 'topic', '17': true},
+  ],
+  '8': [
+    {'1': '_topic'},
+  ],
+};
+
+/// Descriptor for `TasksMore`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List tasksMoreDescriptor = $convert.base64Decode(
+    'CglUYXNrc01vcmUSGAoHc3R1ZGVudBgBIAEoDFIHc3R1ZGVudBIYCgdzdWJqZWN0GAIgASgMUg'
+    'dzdWJqZWN0EhkKBXRvcGljGAMgASgMSABSBXRvcGljiAEBQggKBl90b3BpYw==');

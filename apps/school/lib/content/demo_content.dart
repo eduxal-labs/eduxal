@@ -12,6 +12,9 @@ const demoLessonId = '6763a1f0a1b2c3d4e5f60001';
 const demoFigure = '6763a1f0a1b2c3d4e5f6f001';
 const _v = '6763a1f0a1b2c3d4e5f6aa01';
 
+/// The demo's i-th question, for rows that point at one.
+(String id, String version, String lesson, int marks) demoQuestion(int i) => (_q(i), _v, demoLessonId, Question.of(demoQuestions[i]).marks);
+
 String _q(int i) => '6763a1f0a1b2c3d4e5f6${(0x100 + i).toRadixString(16).padLeft(4, '0')}';
 
 TopicContent demoTopic(String topic) => TopicContent(

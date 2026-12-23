@@ -12,6 +12,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'class_page.dart' show chooseTopic;
 import 'lessons_page.dart' show LessonRow;
 import 'online_data.dart';
 import 'pay.dart' show TeacherPay;
@@ -237,10 +238,12 @@ class _Lessons extends StatelessWidget {
     final what = await pickOne<String>(
       context,
       title: '${l.subject.name}, $when',
-      options: const [('ask', 'Ask another teacher', 'They still have to accept'), ('move', 'Move it', null), ('cancel', 'Call it off', 'Students and their parents are told')],
+      options: const [('topic', 'Choose the topic', null), ('ask', 'Ask another teacher', 'They still have to accept'), ('move', 'Move it', null), ('cancel', 'Call it off', 'Students and their parents are told')],
     );
     if (what == null || !context.mounted) return;
     switch (what) {
+      case 'topic':
+        await chooseTopic(context, l);
       case 'ask':
         final t = await _pickTeacher(context, l.subject.id, 'Who could teach it?', except: l.teacher);
         if (t == null) return;

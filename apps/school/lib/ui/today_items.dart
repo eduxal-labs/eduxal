@@ -11,12 +11,13 @@ import '../data/days.dart';
 import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../online/practice.dart' show Task, TaskStatus, tasksOf;
 import '../online/online_data.dart' show Lesson, lessonsOf, offersFor, studentLessons, whenWords;
 import 'kit.dart';
 import '../screens/classes_data.dart' show reportSet, isClassTeacher;
 import '../session.dart';
 
-enum Go { home, pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, lessons, live, none }
+enum Go { home, pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, lessons, live, task, none }
 
 class TodayItem {
   TodayItem({
@@ -120,6 +121,20 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
     for (final c in a.children) {
       for (final l in studentLessons(db, c, limit: 3).where((l) => l.starts < now + 86400000)) {
         lesson(l, c == a.self ? null : firstName(db.value('SELECT name FROM students WHERE id = ?', [bytesOf(c)]) as String?), student: c);
+      }
+      // the tests and practice waiting for them, the one due first at the top
+      for (final Task t in tasksOf(db, c, limit: 6).where((t) => t.todo)) {
+        needs.add(TodayItem(
+          icon: LucideIcons.pencilLine,
+          tint: t.due != null && t.due! < now ? Tint.amber : Tint.ink,
+          title: t.kind == 0 ? '${t.subject.name} starting test' : '${t.subject.name} practice',
+          meta: t.status == TaskStatus.failed ? 'Could not be marked. Hand it in again.' : t.due == null ? '${t.questions} questions' : t.due! < now ? 'was for ${whenWords(t.due!)}' : 'for ${whenWords(t.due!)}',
+          tag: c == a.self ? null : firstName(db.value('SELECT name FROM students WHERE id = ?', [bytesOf(c)]) as String?),
+          action: t.answered == 0 ? 'Start' : 'Go on',
+          go: Go.task,
+          target: '${t.id}|$c',
+          when: t.due ?? now + 86400000,
+        ));
       }
     }
     if (a.teacher) {

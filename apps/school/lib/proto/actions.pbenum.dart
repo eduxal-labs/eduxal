@@ -155,6 +155,10 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(68, _omitEnumNames ? '' : 'RESOURCE_SKILLS');
   static const Resource RESOURCE_PAYOUTS =
       Resource._(69, _omitEnumNames ? '' : 'RESOURCE_PAYOUTS');
+  static const Resource RESOURCE_TASKS =
+      Resource._(70, _omitEnumNames ? '' : 'RESOURCE_TASKS');
+  static const Resource RESOURCE_REPLIES =
+      Resource._(71, _omitEnumNames ? '' : 'RESOURCE_REPLIES');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -227,10 +231,12 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_RATES,
     RESOURCE_SKILLS,
     RESOURCE_PAYOUTS,
+    RESOURCE_TASKS,
+    RESOURCE_REPLIES,
   ];
 
   static final $core.List<Resource?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 69);
+      $pb.ProtobufEnum.$_initByValueList(values, 71);
   static Resource? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -1817,6 +1823,8 @@ class EnrolmentsAction extends $pb.ProtobufEnum {
       EnrolmentsAction._(4, _omitEnumNames ? '' : 'ENROLMENTS_STOP');
   static const EnrolmentsAction ENROLMENTS_MOVE =
       EnrolmentsAction._(5, _omitEnumNames ? '' : 'ENROLMENTS_MOVE');
+  static const EnrolmentsAction ENROLMENTS_SHARE =
+      EnrolmentsAction._(6, _omitEnumNames ? '' : 'ENROLMENTS_SHARE');
 
   static const $core.List<EnrolmentsAction> values = <EnrolmentsAction>[
     ENROLMENTS_VIEW,
@@ -1825,10 +1833,11 @@ class EnrolmentsAction extends $pb.ProtobufEnum {
     ENROLMENTS_RESUME,
     ENROLMENTS_STOP,
     ENROLMENTS_MOVE,
+    ENROLMENTS_SHARE,
   ];
 
   static final $core.List<EnrolmentsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 5);
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
   static EnrolmentsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -2000,6 +2009,32 @@ class PayoutsAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const PayoutsAction._(super.value, super.name);
+}
+
+/// ---- tasks (70) ----
+class TasksAction extends $pb.ProtobufEnum {
+  static const TasksAction TASKS_VIEW =
+      TasksAction._(0, _omitEnumNames ? '' : 'TASKS_VIEW');
+  static const TasksAction TASKS_ANSWER =
+      TasksAction._(1, _omitEnumNames ? '' : 'TASKS_ANSWER');
+  static const TasksAction TASKS_HAND =
+      TasksAction._(2, _omitEnumNames ? '' : 'TASKS_HAND');
+  static const TasksAction TASKS_MORE =
+      TasksAction._(3, _omitEnumNames ? '' : 'TASKS_MORE');
+
+  static const $core.List<TasksAction> values = <TasksAction>[
+    TASKS_VIEW,
+    TASKS_ANSWER,
+    TASKS_HAND,
+    TASKS_MORE,
+  ];
+
+  static final $core.List<TasksAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static TasksAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const TasksAction._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =
