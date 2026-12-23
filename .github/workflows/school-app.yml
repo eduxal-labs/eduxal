@@ -144,6 +144,9 @@ jobs:
 
   preview:
     needs: [android, linux, windows, macos]
+    # macOS runners are sometimes unavailable: publish the other platforms anyway (the last good Mac
+    # build stays in latest.json)
+    if: ${{ !cancelled() && needs.android.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -162,6 +165,9 @@ jobs:
   # are never touched), with app/builds/latest.json and index.json in the same format as the old app's.
   publish:
     needs: [android, linux, windows, macos]
+    # macOS runners are sometimes unavailable: publish the other platforms anyway (the last good Mac
+    # build stays in latest.json)
+    if: ${{ !cancelled() && needs.android.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -199,13 +205,21 @@ jobs:
           P="app/builds/${BUILD}"
           mkdir -p up/android up/windows up/linux up/macos
           cp out/eduxal-android.apk up/android/
-          cp out/eduxal-macos.dmg up/macos/
+          # no Mac build this time: keep pointing at the last good one
+          rclone copyto "r2:${R2_BUCKET}/app/builds/latest.json" prev.json 2>/dev/null || echo '{}' > prev.json
+          if [ -f out/eduxal-macos.dmg ]; then
+            cp out/eduxal-macos.dmg up/macos/
+            MAC="$P/macos/eduxal-macos.dmg"; MACSIZE=$(stat -c %s up/macos/eduxal-macos.dmg)
+          else
+            MAC=$(jq -r '.artifacts.macos // empty' prev.json); MACSIZE=$(jq -r '.sizes.macos // 0' prev.json)
+            echo "::warning::No macOS build in this run; latest.json keeps ${MAC:-none}"
+          fi
           cp out/eduxal-setup.exe up/windows/
           cp out/eduxal-linux-x64.deb out/eduxal-linux-x64.AppImage up/linux/
           size() { stat -c %s "$1"; }
           jq -n --arg build "$BUILD" --arg commit "$SHA" --arg branch "${GITHUB_REF_NAME}" --arg version "$VERSION" --arg timestamp "$TS" \
-            --arg android "$P/android/eduxal-android.apk" --arg windows "$P/windows/eduxal-setup.exe" --arg linux "$P/linux/eduxal-linux-x64.deb" --arg appimage "$P/linux/eduxal-linux-x64.AppImage" --arg macos "$P/macos/eduxal-macos.dmg" \
-            --argjson sa "$(size up/android/eduxal-android.apk)" --argjson sw "$(size up/windows/eduxal-setup.exe)" --argjson sl "$(size up/linux/eduxal-linux-x64.deb)" --argjson si "$(size up/linux/eduxal-linux-x64.AppImage)" --argjson sm "$(size up/macos/eduxal-macos.dmg)" \
+            --arg android "$P/android/eduxal-android.apk" --arg windows "$P/windows/eduxal-setup.exe" --arg linux "$P/linux/eduxal-linux-x64.deb" --arg appimage "$P/linux/eduxal-linux-x64.AppImage" --arg macos "$MAC" \
+            --argjson sa "$(size up/android/eduxal-android.apk)" --argjson sw "$(size up/windows/eduxal-setup.exe)" --argjson sl "$(size up/linux/eduxal-linux-x64.deb)" --argjson si "$(size up/linux/eduxal-linux-x64.AppImage)" --argjson sm "$MACSIZE" \
             '{build:$build, commit:$commit, branch:$branch, version:$version, timestamp:$timestamp,
               artifacts:{android:$android, windows:$windows, linux:$linux, appimage:$appimage, macos:$macos}, sizes:{android:$sa, windows:$sw, linux:$sl, appimage:$si, macos:$sm}}' > latest.json
           rclone copyto "r2:${R2_BUCKET}/app/builds/index.json" old.json 2>/dev/null || echo '[]' > old.json
