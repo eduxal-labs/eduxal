@@ -509,8 +509,7 @@ class MoreTips extends StatelessWidget {
           child: Text(t.label, style: Ex.text(size: 14.5, color: t.danger ? Ex.redInk : Ex.ink)),
         ),
     ],
-    builder: (context, ctl, _) =>
-        Tip(icon: icon, label: label, size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
+    builder: (context, ctl, _) => Tip(icon: icon, label: label, size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
   );
 }
 
@@ -584,7 +583,9 @@ class LineTile extends StatelessWidget {
 }
 
 /// Tabs as a segmented button group (as shadcn's Tabs): a soft grey track with the chosen one on a white
-/// raised button, optional counts in muted text; scrolls sideways when it does not fit.
+/// raised button, optional counts in muted text. On a narrow screen the tabs tighten (less padding, then a
+/// slightly smaller label) so the whole row fits a phone without scrolling; only if even that is too wide
+/// does the row scroll sideways.
 class FilterTabs<T> extends StatefulWidget {
   const FilterTabs({super.key, required this.value, required this.options, required this.onChanged});
   final T value;
@@ -646,6 +647,48 @@ class _FilterTabsState<T> extends State<FilterTabs<T>> {
     final target = rects != null && at >= 0 && at < rects.length ? rects[at] : null;
     if (target != null) _last[_id] = target;
     final thumb = target == null ? null : _start ?? target;
+    return LayoutBuilder(builder: (context, box) => _track(context, box.maxWidth, thumb));
+  }
+
+  /// The roomiest (padding, label size) that fits [width].
+  (double, double) _fit(BuildContext context, double width) {
+    if (!width.isFinite) return (14, 14);
+    final scaler = MediaQuery.textScalerOf(context);
+    double natural(double size) {
+      var sum = 0.0;
+      for (final o in widget.options) {
+        final tp = TextPainter(
+          text: TextSpan(
+            children: [
+              TextSpan(
+                text: o.$2,
+                style: Ex.text(size: size, weight: FontWeight.w600),
+              ),
+              if (o.$3 != null)
+                TextSpan(
+                  text: ' ${o.$3}',
+                  style: Ex.text(size: size - 0.5, weight: FontWeight.w500),
+                ),
+            ],
+          ),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        sum += tp.width;
+      }
+      return sum;
+    }
+
+    final n = widget.options.length;
+    for (final (pad, size) in const [(14.0, 14.0), (11.0, 14.0), (8.0, 14.0), (8.0, 13.0), (6.0, 12.5)]) {
+      if (natural(size) + n * pad * 2 + 8 + 2 <= width) return (pad, size);
+    }
+    return (6, 12.5);
+  }
+
+  Widget _track(BuildContext context, double width, (double, double)? thumb) {
+    final (pad, size) = _fit(context, width);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Align(
@@ -683,6 +726,8 @@ class _FilterTabsState<T> extends State<FilterTabs<T>> {
                         label: o.$2,
                         count: o.$3,
                         on: o.$1 == widget.value,
+                        pad: pad,
+                        size: size,
                         // Until measured, the chosen tab paints its own white background.
                         solo: thumb == null && _start == null,
                         onTap: () => widget.onChanged(o.$1),
@@ -699,7 +744,9 @@ class _FilterTabsState<T> extends State<FilterTabs<T>> {
 }
 
 class _Tab extends StatefulWidget {
-  const _Tab({super.key, required this.label, required this.count, required this.on, required this.onTap, this.solo = false});
+  const _Tab({super.key, required this.label, required this.count, required this.on, required this.onTap, this.solo = false, this.pad = 14, this.size = 14});
+  final double pad;
+  final double size;
   final String label;
   final Object? count;
   final bool on;
@@ -724,13 +771,13 @@ class _TabState extends State<_Tab> {
         onTap: widget.onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 34),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          padding: EdgeInsets.symmetric(horizontal: widget.pad, vertical: 7),
           decoration: widget.on && widget.solo ? BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(9)) : null,
           // Same weight on and off, so no tab changes width while the thumb moves; only the colour eases.
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeInOut,
-            style: Ex.text(size: 14, weight: FontWeight.w600, color: widget.on || _hover ? Ex.ink : Ex.muted),
+            style: Ex.text(size: widget.size, weight: FontWeight.w600, color: widget.on || _hover ? Ex.ink : Ex.muted),
             child: Text.rich(
               TextSpan(
                 children: [
@@ -738,7 +785,7 @@ class _TabState extends State<_Tab> {
                   if (widget.count != null)
                     TextSpan(
                       text: ' ${widget.count}',
-                      style: Ex.text(size: 13.5, weight: FontWeight.w500, color: Ex.muted),
+                      style: Ex.text(size: widget.size - 0.5, weight: FontWeight.w500, color: Ex.muted),
                     ),
                 ],
               ),
