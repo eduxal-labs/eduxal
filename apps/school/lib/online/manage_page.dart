@@ -1,0 +1,417 @@
+// "Online classes": how the online school's management runs it. Classes (who teaches, who waits),
+// lessons to move or call off, monthly prices and what teachers earn, and how classes are made.
+
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:eduxal_school/ui/icons.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../proto/actions.pb.dart';
+import '../ui/kit.dart';
+import '../ui/scope.dart';
+import 'lessons_page.dart' show LessonRow;
+import 'online_data.dart';
+import 'times.dart';
+
+enum _Tab { classes, lessons, prices, rules }
+
+class ManagePage extends StatefulWidget {
+  const ManagePage({super.key, this.tab = 0});
+  final int tab;
+  @override
+  State<ManagePage> createState() => _ManagePageState();
+}
+
+class _ManagePageState extends State<ManagePage> {
+  late _Tab _tab = _Tab.values[widget.tab];
+  @override
+  Widget build(BuildContext context) => SectionPage(
+    children: [
+      const Heading('Online classes'),
+      const SizedBox(height: 6),
+      Segments<_Tab>(
+        items: const [(_Tab.classes, 'Classes'), (_Tab.lessons, 'Lessons'), (_Tab.prices, 'Prices'), (_Tab.rules, 'Setup')],
+        value: _tab,
+        onChanged: (v) => setState(() => _tab = v),
+      ),
+      TabBody(
+        id: _tab,
+        child: switch (_tab) {
+          _Tab.classes => const _Classes(),
+          _Tab.lessons => const _Lessons(),
+          _Tab.prices => const _Prices(),
+          _Tab.rules => const _Rules(),
+        },
+      ),
+    ],
+  );
+}
+
+Widget _column(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+
+// ---------- classes ----------
+
+class _Class {
+  _Class(this.id, this.name, this.subject, this.kind, this.adult, this.size, this.teacher, this.asked, this.times);
+  final String id;
+  final String name;
+  final Subject subject;
+  final int kind;
+  final bool adult;
+  final int size;
+  final String teacher;
+
+  /// The teacher it is offered to now.
+  final String asked;
+  final List<Span> times;
+}
+
+class _Classes extends StatelessWidget {
+  const _Classes();
+  @override
+  Widget build(BuildContext context) => SchoolWatch<({List<_Class> all, List<(Subject, int, int)> waiting})>(
+    tables: onlineTables,
+    query: (db, s) => (
+      all: [
+        for (final r in db.select(
+          '''SELECT s.id, s.name, s.subject, s.kind, s.adult, a.teacher,
+               (SELECT count(*) FROM placements p WHERE p.stream = s.id AND p."left" IS NULL) AS size,
+               (SELECT o.teacher FROM offers o WHERE o.stream = s.id AND o.meeting IS NULL AND o.status = 0 LIMIT 1) AS asked
+             FROM streams s LEFT JOIN allocations a ON a.stream = s.id AND a.subject = s.subject
+             WHERE s.subject IS NOT NULL AND s.closed IS NULL ORDER BY a.teacher IS NOT NULL, s.name''',
+        ))
+          _Class(
+            hexOf(r['id']),
+            (r['name'] as String?) ?? '',
+            subjectOf(db, r['subject']),
+            (r['kind'] as int?) ?? 0,
+            r['adult'] == 1,
+            (r['size'] as int?) ?? 0,
+            personOf(db, r['teacher']),
+            personOf(db, r['asked']),
+            spansOf(db, r['id']),
+          ),
+      ],
+      waiting: [
+        for (final r in db.select('SELECT subject, kind, count(*) AS n FROM enrolments WHERE status = 0 GROUP BY subject, kind ORDER BY n DESC')) (subjectOf(db, r['subject']), (r['kind'] as int?) ?? 0, r['n'] as int),
+      ],
+    ),
+    builder: (context, v) => _column([
+      Group(
+        title: 'Classes',
+        empty: 'None yet. A class is made as soon as enough students and a teacher share the same free times.',
+        children: [
+          for (final c in v.all)
+            Item(
+              icon: Icons.groups_outlined,
+              tint: c.teacher.isEmpty ? Tint.amber : Tint.teal,
+              title: c.name,
+              tag: c.adult ? 'Adults' : c.subject.gradeName,
+              meta: [
+                lessonWords(c.times),
+                c.teacher.isNotEmpty ? c.teacher : c.asked.isNotEmpty ? 'offered to ${c.asked}' : 'needs a teacher',
+                if (c.kind == 1) 'revision',
+              ].join(' · '),
+              right: plural(c.size, 'student'),
+              onTap: () => _open(context, c),
+            ),
+        ],
+      ),
+      Group(
+        title: 'Waiting for a class',
+        children: [
+          for (final (subject, kind, count) in v.waiting)
+            Item(icon: LucideIcons.hourglass, tint: Tint.amber, title: subject.full, meta: kind == 1 ? 'Revision' : 'Full course', right: plural(count, 'student')),
+        ],
+      ),
+    ]),
+  );
+
+  void _open(BuildContext context, _Class c) {
+    final s = School.of(context);
+    final students = [
+      for (final r in s.db.select('SELECT t.name FROM placements p JOIN students t ON t.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY t.name', [bytesOf(c.id)])) (r['name'] as String?) ?? '',
+    ];
+    final canOffer = c.teacher.isEmpty && s.access.anywhere('offers', 'make');
+    openSheet<void>(
+      context,
+      title: c.name,
+      action: canOffer ? 'Offer to a teacher' : null,
+      builder: (_) => _column([
+        Line('Lessons', lessonWords(c.times)),
+        Line('Teacher', c.teacher.isNotEmpty ? c.teacher : c.asked.isNotEmpty ? 'Offered to ${c.asked}' : 'None yet'),
+        const SizedBox(height: 8),
+        CardList([for (final n in students) Item(icon: Icons.person_outline, title: n)]),
+      ]),
+      onAction: (_) async {
+        final t = await _pickTeacher(context, c.subject.id, 'Offer ${c.name}');
+        if (t == null) return;
+        s.sync.act('offers', 'make', OffersMake(id: newId(), stream: bytesOf(c.id), teacher: bytesOf(t)), what: 'Offer ${c.name}');
+        done('Offered.', offline: !s.sync.online);
+      },
+    );
+  }
+}
+
+/// Teachers, those who teach the subject first.
+Future<String?> _pickTeacher(BuildContext context, String subject, String title, {String? except}) {
+  final db = School.of(context).db;
+  return pickOne<String>(
+    context,
+    title: title,
+    options: [
+      for (final r in db.select(
+        '''SELECT t.user, u.name, EXISTS (SELECT 1 FROM skills k WHERE k.teacher = t.user AND k.subject = ?) AS fits
+           FROM teachers t JOIN users u ON u.id = t.user JOIN staff f ON f.user = t.user WHERE f.status = 0 ORDER BY fits DESC, u.name''',
+        [bytesOf(subject)],
+      ))
+        if (hexOf(r['user']) != except) (hexOf(r['user']), (r['name'] as String?) ?? '', r['fits'] == 1 ? 'Teaches this subject' : null),
+    ],
+  );
+}
+
+// ---------- lessons ----------
+
+class _Lessons extends StatelessWidget {
+  const _Lessons();
+  @override
+  Widget build(BuildContext context) => SchoolWatch<List<Lesson>>(
+    tables: onlineTables,
+    query: (db, s) => lessonsOf(db, limit: 100),
+    builder: (context, all) => _column([
+      Group(
+        title: 'Coming lessons',
+        empty: 'None yet.',
+        children: [
+          for (final l in all)
+            LessonRow(
+              l,
+              trailing: l.live ? null : IconButton(tooltip: 'Change this lesson', onPressed: () => _change(context, l), icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted)),
+            ),
+        ],
+      ),
+    ]),
+  );
+
+  Future<void> _change(BuildContext context, Lesson l) async {
+    final s = School.of(context), id = bytesOf(l.id), when = whenWords(l.starts);
+    final what = await pickOne<String>(
+      context,
+      title: '${l.subject.name}, $when',
+      options: const [('ask', 'Ask another teacher', 'They still have to accept'), ('move', 'Move it', null), ('cancel', 'Call it off', 'Students and their parents are told')],
+    );
+    if (what == null || !context.mounted) return;
+    switch (what) {
+      case 'ask':
+        final t = await _pickTeacher(context, l.subject.id, 'Who could teach it?', except: l.teacher);
+        if (t == null) return;
+        s.sync.act('meetings', 'ask', MeetingsAsk(id: id, offer: newId(), teacher: bytesOf(t)), what: 'Ask another teacher for ${l.subject.name}, $when');
+        done('Asked.', offline: !s.sync.online);
+      case 'move':
+        await openForm(
+          context,
+          title: 'Move ${l.subject.name}',
+          intro: 'Students and their parents are told the new time.',
+          submit: 'Move',
+          fields: [FieldSpec('starts', 'New time', type: FieldType.dateTime, required: true, value: l.starts)],
+          onSubmit: (v) async {
+            final at = v.ms('starts');
+            if (at == null || at <= DateTime.now().millisecondsSinceEpoch) throw ApiError(400, 'starts', 'Pick a time that is still to come.');
+            s.sync.act('meetings', 'move', MeetingsMove(id: id, starts: Int64(at)), what: 'Move ${l.subject.name} from $when', local: (x) => x.put('meetings', {'id': id, 'starts': at, 'ends': at + l.ends - l.starts}));
+            done('Moved to ${whenWords(at)}.', offline: !s.sync.online);
+          },
+        );
+      case 'cancel':
+        if (!await confirm(context, title: 'Call off this lesson?', body: '${l.streamName}, $when. Students and their parents are told.', yes: 'Call it off', no: 'Keep it', danger: true)) return;
+        s.sync.act('meetings', 'cancel', MeetingsCancel(id: id), what: 'Call off ${l.subject.name}, $when', local: (x) => x.put('meetings', {'id': id, 'status': Meeting.cancelled}));
+        done('Called off.', offline: !s.sync.online);
+    }
+  }
+}
+
+// ---------- prices and rates ----------
+
+class _Prices extends StatelessWidget {
+  const _Prices();
+  @override
+  Widget build(BuildContext context) => SchoolWatch<({List<Subject> subjects, Map<String, int> prices, List<Rec> rates})>(
+    tables: const {'prices', 'rates', 'subjects', 'grades', 'users'},
+    query: (db, s) => (
+      subjects: subjectsOf(db),
+      prices: {for (final p in db.select('SELECT subject, kind, amount FROM prices')) '${hexOf(p['subject'])}|${p['kind']}': p['amount'] as int},
+      rates: db.select('SELECT id, subject, teacher, amount FROM rates ORDER BY teacher IS NOT NULL, subject IS NOT NULL'),
+    ),
+    builder: (context, v) {
+      final s = School.of(context);
+      String price(Subject x, int kind) => v.prices['${x.id}|$kind'] == null ? 'not set' : s.cash(v.prices['${x.id}|$kind']);
+      final grades = <String>{for (final x in v.subjects) x.gradeName};
+      return _column([
+        Group(
+          title: 'Teachers earn, per lesson',
+          trailing: IconButton(tooltip: 'Add a rate', onPressed: () => _rate(context), icon: const Icon(Icons.add, size: 20)),
+          empty: 'Not set yet.',
+          children: [
+            for (final r in v.rates)
+              Item(
+                icon: Icons.payments_outlined,
+                title: _whose(s.db, r),
+                right: s.cash(r['amount'] as int?),
+                rightTint: Tint.teal,
+                onTap: () => _rate(context, r),
+                trailing: r['subject'] == null && r['teacher'] == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Remove this rate',
+                        icon: const Icon(Icons.close, size: 18, color: kMuted),
+                        onPressed: () {
+                          s.sync.act('rates', 'remove', RatesRemove(id: r['id'] as List<int>), what: 'Remove the rate for ${_whose(s.db, r)}', local: (l) => l.remove('rates', {'id': r['id']}));
+                          done('Removed.', offline: !s.sync.online);
+                        },
+                      ),
+              ),
+          ],
+        ),
+        for (final g in grades)
+          Group(
+            title: g.isEmpty ? 'Monthly prices' : '$g, a month',
+            children: [
+              for (final x in v.subjects.where((x) => x.gradeName == g))
+                Item(icon: Icons.menu_book_outlined, title: x.name, meta: 'Revision ${price(x, 1)} · full course ${price(x, 0)}', onTap: () => _price(context, x, v.prices['${x.id}|1'], v.prices['${x.id}|0'])),
+            ],
+          ),
+      ]);
+    },
+  );
+
+  static String _whose(Db db, Rec r) {
+    final who = r['teacher'] == null ? null : personOf(db, r['teacher']), what = r['subject'] == null ? null : subjectOf(db, r['subject']).full;
+    return who == null && what == null ? 'Every lesson' : [?who, ?what].join(' · ');
+  }
+
+  static String _units(int? cents) => cents == null ? '' : (cents % 100 == 0 ? '${cents ~/ 100}' : (cents / 100).toStringAsFixed(2));
+  static int? _cents(String? text) {
+    if (text == null) return null;
+    final v = double.tryParse(text.replaceAll(',', ''));
+    if (v == null || v < 0) throw ApiError(400, 'amount', 'Type the amount as a number.');
+    return (v * 100).round();
+  }
+
+  Future<void> _price(BuildContext context, Subject x, int? revision, int? course) async {
+    final s = School.of(context);
+    await openForm(
+      context,
+      title: x.full,
+      intro: 'What a student pays each month.',
+      submit: 'Save',
+      fields: [
+        FieldSpec('1', 'Revision (${s.currency})', type: FieldType.number, value: _units(revision)),
+        FieldSpec('0', 'Full course (${s.currency})', type: FieldType.number, value: _units(course)),
+      ],
+      onSubmit: (v) async {
+        final id = bytesOf(x.id), now = DateTime.now().millisecondsSinceEpoch;
+        final next = [(1, _cents(v.text('1')), revision), (0, _cents(v.text('0')), course)];
+        for (final (kind, amount, before) in next) {
+          if (amount == before) continue;
+          final row = {'subject': id, 'kind': kind};
+          if (amount == null) {
+            s.sync.act('prices', 'remove', PricesRemove(subject: id, kind: Int64(kind)), what: 'Remove a price of ${x.full}', local: (l) => l.remove('prices', row));
+          } else {
+            s.sync.act('prices', 'set', PricesSet(subject: id, kind: Int64(kind), amount: Int64(amount)), what: 'Set a price of ${x.full}', local: (l) => l.put('prices', {...row, 'amount': amount, 'updated': now}));
+          }
+        }
+        done('Prices saved.', offline: !s.sync.online);
+      },
+    );
+  }
+
+  Future<void> _rate(BuildContext context, [Rec? old]) async {
+    final s = School.of(context);
+    final teachers = s.db.select('SELECT t.user, u.name FROM teachers t JOIN users u ON u.id = t.user ORDER BY u.name');
+    await openForm(
+      context,
+      title: old == null ? 'Add a rate' : _whose(s.db, old),
+      intro: old == null ? 'The most exact one counts: a teacher\'s own rate before the subject\'s, and that before the general one.' : null,
+      submit: 'Save',
+      fields: [
+        if (old == null) ...[
+          FieldSpec('teacher', 'Teacher', type: FieldType.select, value: '', options: [('', 'Every teacher'), for (final t in teachers) (hexOf(t['user']), (t['name'] as String?) ?? '')]),
+          FieldSpec('subject', 'Subject', type: FieldType.select, value: '', options: [('', 'Every subject'), for (final x in subjectsOf(s.db)) (x.id, x.full)]),
+        ],
+        FieldSpec('amount', 'For each lesson (${s.currency})', type: FieldType.number, required: true, value: _units(old?['amount'] as int?)),
+      ],
+      onSubmit: (v) async {
+        final amount = _cents(v.text('amount'))!;
+        List<int>? pick(String k) => old != null ? old[k] as List<int>? : (v.text(k) == null ? null : bytesOf(v.text(k)!));
+        final subject = pick('subject'), teacher = pick('teacher');
+        final same = s.db.first('SELECT id FROM rates WHERE subject IS ? AND teacher IS ?', [subject, teacher]);
+        final id = (same?['id'] ?? newId()) as List<int>;
+        s.sync.act(
+          'rates',
+          'set',
+          RatesSet(id: id, subject: subject, teacher: teacher, amount: Int64(amount)),
+          what: 'Set what a lesson earns',
+          local: (l) => l.put('rates', {'id': id, 'subject': subject, 'teacher': teacher, 'amount': amount, 'updated': DateTime.now().millisecondsSinceEpoch}),
+        );
+        done('Rate saved.', offline: !s.sync.online);
+      },
+    );
+  }
+}
+
+// ---------- how classes are made ----------
+
+class _Rules extends StatelessWidget {
+  const _Rules();
+  @override
+  Widget build(BuildContext context) => SchoolWatch<Rec>(
+    tables: const {'settings'},
+    query: (db, s) => db.first('SELECT low, high, minutes, daily, weekly FROM settings LIMIT 1') ?? const {},
+    builder: (context, r) {
+      final low = (r['low'] as int?) ?? 5, high = (r['high'] as int?) ?? 20, minutes = (r['minutes'] as int?) ?? 60, daily = r['daily'] == 1, weekly = (r['weekly'] as int?) ?? 2;
+      void edit() => _edit(context, low, high, minutes, daily, weekly);
+      return _column([
+        Group(
+          title: 'How classes are made',
+          children: [
+            Item(icon: Icons.groups_outlined, title: 'Class size', right: '$low to $high students', onTap: edit),
+            Item(icon: Icons.date_range_outlined, title: 'Lessons in each subject', right: daily ? 'Every day they share' : '$weekly a week', onTap: edit),
+            Item(icon: Icons.schedule, title: 'Length of a lesson', right: '$minutes minutes', onTap: edit),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text('Changes count for new classes. Classes already running keep their times.', style: Ex.mutedSmall),
+      ]);
+    },
+  );
+
+  Future<void> _edit(BuildContext context, int low, int high, int minutes, bool daily, int weekly) async {
+    final s = School.of(context);
+    await openForm(
+      context,
+      title: 'How classes are made',
+      submit: 'Save',
+      fields: [
+        FieldSpec('low', 'Start a class at (students)', type: FieldType.number, required: true, value: '$low'),
+        FieldSpec('high', 'At most (students)', type: FieldType.number, required: true, value: '$high'),
+        FieldSpec('often', 'Lessons in each subject', type: FieldType.select, required: true, value: daily ? 'daily' : '$weekly', options: [('daily', 'Every day they share'), for (var i = 1; i <= 7; i++) ('$i', i == 1 ? 'Once a week' : '$i a week')]),
+        FieldSpec('minutes', 'Length of a lesson', type: FieldType.select, required: true, value: '$minutes', options: [for (final m in {30, 45, 60, 75, 90, 120, minutes}) ('$m', '$m minutes')]),
+      ],
+      onSubmit: (v) async {
+        final a = int.tryParse(v.text('low') ?? ''), b = int.tryParse(v.text('high') ?? '');
+        if (a == null || a < 1) throw ApiError(400, 'low', 'A class starts with at least one student.');
+        if (b == null || b < a || b > 100) throw ApiError(400, 'high', 'The most students must be from $a to 100.');
+        final often = v.text('often')!, every = often == 'daily', times = every ? weekly : int.parse(often), length = int.parse(v.text('minutes')!);
+        s.sync.act(
+          'settings',
+          'online',
+          SettingsOnline(low: Int64(a), high: Int64(b), minutes: Int64(length), daily: every, weekly: Int64(times)),
+          what: 'Change how online classes are made',
+          local: (l) => l.put('settings', {'id': bytesOf(s.id), 'low': a, 'high': b, 'minutes': length, 'daily': every ? 1 : 0, 'weekly': times, 'updated': DateTime.now().millisecondsSinceEpoch}),
+        );
+        done('Saved.', offline: !s.sync.online);
+      },
+    );
+  }
+}

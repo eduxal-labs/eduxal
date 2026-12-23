@@ -7,6 +7,8 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/db.dart';
+import '../data/ids.dart' show bytesOf;
+import '../online/online_data.dart' show lessonsOf, studentLessons, takingOf, whenShort, whenWords;
 import '../ui/kit.dart';
 import '../ui/photo.dart';
 import '../ui/scope.dart';
@@ -84,7 +86,20 @@ Glance computeGlance(Db db, SchoolCtx s, void Function(String key) open) {
   final now = DateTime.now();
 
   // teaching: the day and the marking
-  if (a.hasClasses) {
+  if (a.online && a.teacher) {
+    final end = DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch;
+    final day = [for (final l in lessonsOf(db, where: 'm.teacher = ? AND m.status <> 4', args: [bytesOf(a.me)], limit: 50)) if (l.starts < end) l];
+    tiles.add(
+      Stat(
+        'Lessons today',
+        '${day.length}',
+        icon: LucideIcons.video,
+        note: day.isEmpty ? 'No more lessons today' : 'Next: ${day.first.subject.name}, ${whenWords(day.first.starts)}',
+        tint: Tint.ink,
+        onTap: () => open('lessons'),
+      ),
+    );
+  } else if (a.hasClasses) {
     final day = myDay(db, a.teaching.map((t) => t.allocation).toSet());
     final mins = now.hour * 60 + now.minute;
     final next = day.where((l) => l.ends > mins).firstOrNull;
@@ -102,6 +117,8 @@ Glance computeGlance(Db db, SchoolCtx s, void Function(String key) open) {
         onTap: () => open('classes'),
       ),
     );
+  }
+  if (a.hasClasses) {
     final unsure = cls.works(db, a).fold<int>(0, (n, w) => n + w.unsure);
     tiles.add(
       Stat(
@@ -162,7 +179,7 @@ Glance computeGlance(Db db, SchoolCtx s, void Function(String key) open) {
       ),
     );
   }
-  if (areas.contains('health')) {
+  if (areas.contains('health') && !a.online) {
     final bay = db.count('SELECT count(*) FROM visits WHERE outcome = 3');
     tiles.add(Stat('Sick bay', '$bay', icon: LucideIcons.heartPulse, note: bay == 0 ? 'Nobody resting now' : 'Resting now', tint: bay > 0 ? Tint.red : Tint.muted, onTap: () => open('health')));
   }
@@ -463,7 +480,7 @@ class _KidCard extends StatelessWidget {
                           k.kid.first,
                           style: Ex.text(size: 15.5, weight: FontWeight.w600, color: Ex.ink),
                         ),
-                        Text(k.kid.cls, style: Ex.text(size: 12.5, color: kMuted)),
+                        Text(s.access.online ? plural(takingOf(s.db, k.kid.id).length, 'subject') : k.kid.cls, style: Ex.text(size: 12.5, color: kMuted)),
                       ],
                     ),
                   ),
@@ -472,7 +489,10 @@ class _KidCard extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  stat('Attendance', '${k.att.pct}%', color: k.att.absent == 0 ? Tint.teal.fg : null),
+                  if (s.access.online)
+                    stat('Next lesson', whenShort(studentLessons(s.db, k.kid.id, limit: 1).firstOrNull))
+                  else
+                    stat('Attendance', '${k.att.pct}%', color: k.att.absent == 0 ? Tint.teal.fg : null),
                   stat('Fees', k.balance == 0 ? 'Paid' : cashShort(s, k.balance), color: k.balance > 0 ? Tint.red.fg : Tint.teal.fg),
                   stat('Latest mark', last == null ? '—' : '${last.score}/${last.marks}'),
                 ],

@@ -35,6 +35,8 @@ dependencies:
   flutter_svg: ^2.5.1
   video_player: ^2.14.1
   barcode: ^2.2.9
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
 dependency_overrides:
   firebase_core:
     path: third_party/firebase_core

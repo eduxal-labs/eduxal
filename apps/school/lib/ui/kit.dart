@@ -442,9 +442,12 @@ class SectionPage extends StatelessWidget {
 /// full-width button fixed at the bottom; desktop = same page inside the shell with a back link
 /// and the action at the top right.
 class DrillPage extends StatelessWidget {
-  const DrillPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.actions = const []});
+  const DrillPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.actions = const [], this.fab});
   final String title;
   final String? subtitle;
+
+  /// Phone only, as [SectionPage.fab].
+  final Widget? fab;
   final List<Widget> children;
   final List<Widget> rail;
   final String? action;
@@ -470,6 +473,7 @@ class DrillPage extends StatelessWidget {
         ),
         body: SectionPage(
           bottom: action == null ? null : FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: onAction, child: Text(action!)),
+          fab: fab,
           children: children,
           rail: rail,
         ),

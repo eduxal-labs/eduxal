@@ -78,6 +78,10 @@ class SchoolApi {
   /// Who has this phone number, before adding them (limited: see Lookup).
   Future<Json> lookup(String school, String phone) => c.post('/schools/$school/lookup', {'phone': phone});
 
+  /// The online schools anyone may join, and joining one: { self: true, gender, born } or a child's details.
+  Future<List<Json>> onlineSchools() async => listOf((await c.request<Json>('GET', '/schools/online', auth: false))['items']);
+  Future<Json> joinOnline(String school, Json body) => c.post('/schools/$school/join', body);
+
   /// The school's history of changes (audit.view), newest first; `before` is the last item's id.
   Future<Json> audit(String school, Map<String, Object?> query) => c.get('/schools/$school/audit', query);
 

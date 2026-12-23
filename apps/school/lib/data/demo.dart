@@ -13,6 +13,7 @@ import 'access.dart';
 import 'catalogue.dart';
 import 'db.dart';
 import 'demo_more.dart';
+import 'demo_online.dart';
 import 'ids.dart';
 
 const demoMe = '64a000000000000000000001';
@@ -29,6 +30,7 @@ class Demo {
       {'school': demoSunrise, 'name': 'Sunrise Academy', 'owner': 1, 'status': 1, 'school_status': 1, 'country': 'KE'},
       {'school': demoHillside, 'name': 'Hillside Junior School', 'owner': 0, 'status': 1, 'school_status': 1, 'country': 'KE'},
       {'school': '64b000000000000000000003', 'name': 'Baraka Girls High', 'owner': 0, 'status': 0, 'school_status': 1, 'country': 'KE'},
+      if (demoOnlineOpen) {'school': demoOnline, 'name': 'Eduxal Online School', 'kind': 1, 'owner': demoFamily ? 0 : 1, 'status': 1, 'school_status': 1, 'country': 'KE'},
     ]);
     s.user.putJson('ready:$demoSunrise', {'owner': true, 'user': demoMe, 'can': []});
     s.user.putJson('ready:$demoHillside', {'owner': false, 'user': demoMe, 'can': _guardianCan()});
@@ -36,6 +38,11 @@ class Demo {
     if (sun.count('SELECT count(*) FROM students') == 0) _sunrise(sun);
     final hill = s.school(demoHillside).db;
     if (hill.count('SELECT count(*) FROM students') == 0) _hillside(hill);
+    if (demoOnlineOpen) {
+      s.user.putJson('ready:$demoOnline', {'owner': !demoFamily, 'user': demoMe, 'can': demoFamily ? onlineFamilyCan() : const []});
+      final online = s.school(demoOnline).db;
+      if (online.count('SELECT count(*) FROM students') == 0) seedOnline(online);
+    }
   }
 }
 

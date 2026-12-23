@@ -22,6 +22,9 @@ final _picked = <String, ValueNotifier<String?>>{};
 
 ValueNotifier<String?> _pick(SchoolCtx s) => _picked.putIfAbsent(s.id, () => ValueNotifier<String?>(null));
 
+/// The chosen child, to rebuild when it changes.
+ValueNotifier<String?> pickedChildOf(SchoolCtx s) => _pick(s);
+
 /// The chosen child, or the first one.
 String? pickedChild(SchoolCtx s) {
   final v = _pick(s).value;
@@ -339,7 +342,7 @@ void openPay(BuildContext context, {String? invoice}) => pay.openPay(context, in
 void openChild(BuildContext context, String student) {
   final s = School.of(context);
   pickChild(s, student);
-  final single = !s.access.hasClasses && !s.access.hasOffice;
+  final single = !s.access.online && !s.access.hasClasses && !s.access.hasOffice;
   if (single) {
     go(context, ChildPage(student: student));
   } else {

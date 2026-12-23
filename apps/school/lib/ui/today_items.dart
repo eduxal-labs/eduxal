@@ -11,11 +11,12 @@ import '../data/days.dart';
 import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../online/online_data.dart' show Lesson, lessonsOf, offersFor, studentLessons, whenWords;
 import 'kit.dart';
 import '../screens/classes_data.dart' show reportSet, isClassTeacher;
 import '../session.dart';
 
-enum Go { home, pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, none }
+enum Go { home, pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, lessons, none }
 
 class TodayItem {
   TodayItem({
@@ -59,7 +60,7 @@ class TodayData {
 const todayTables = {
   'changes', 'invoices', 'settlements', 'payments', 'requests', 'attendance', 'registers', 'visits', 'incidents',
   'reports', 'results', 'notices', 'reads', 'waivers', 'memberships', 'terms', 'timetables', 'structures', 'assessments', 'homeworks',
-  'transfers',
+  'transfers', 'offers', 'meetings',
 };
 
 int dayStart([DateTime? d]) {
@@ -99,6 +100,46 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
         target: hexOf(c['id']),
         when: (c['created'] as int?) ?? 0,
       ));
+    }
+  }
+
+  // Online school: lessons that start soon or run now (once per child), classes offered to me
+  if (a.online) {
+    void lesson(Lesson l, String? tag) => needs.add(TodayItem(
+      icon: LucideIcons.video,
+      tint: l.live ? Tint.teal : Tint.ink,
+      title: l.subject.name,
+      meta: l.live ? 'Live now' : whenWords(l.starts),
+      tag: tag,
+      action: 'Open',
+      primary: l.live,
+      go: Go.lessons,
+      target: l.id,
+      when: l.starts,
+    ));
+    for (final c in a.children) {
+      for (final l in studentLessons(db, c, limit: 3).where((l) => l.starts < now + 86400000)) {
+        lesson(l, c == a.self ? null : firstName(db.value('SELECT name FROM students WHERE id = ?', [bytesOf(c)]) as String?));
+      }
+    }
+    if (a.teacher) {
+      for (final l in lessonsOf(db, where: 'm.teacher = ? AND m.status <> 4', args: [me], limit: 3).where((l) => l.starts < now + 86400000)) {
+        lesson(l, l.streamName);
+      }
+      for (final o in offersFor(db, me)) {
+        needs.add(TodayItem(
+          icon: Icons.groups_outlined,
+          tint: Tint.amber,
+          title: o.meeting == null ? 'New class: ${o.subject.name}' : 'Teach one lesson: ${o.subject.name}',
+          meta: 'Answer by ${whenWords(o.expires)}',
+          tag: o.subject.gradeName,
+          action: 'See',
+          primary: true,
+          go: Go.lessons,
+          target: o.id,
+          when: o.expires,
+        ));
+      }
     }
   }
 
@@ -286,7 +327,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
     final ready = db.count('SELECT count(*) FROM reports WHERE status = 0');
     if (ready > 0 && (a.anywhere('reports', 'publish') || a.anywhere('reports', 'publish_all'))) needs.add(TodayItem(icon: Icons.description_outlined, tint: Tint.amber, title: 'Publish reports', meta: '${plural(ready, 'report')} in draft', tag: 'Reports', action: 'Publish', primary: true, go: Go.reports, when: now));
   }
-  if (areaKeys.contains('terms')) {
+  if (areaKeys.contains('terms') && !a.online) {
     final next = db.count('SELECT count(*) FROM terms WHERE starts > ?', [now]);
     final current = db.count('SELECT count(*) FROM terms WHERE starts <= ? AND ends >= ?', [now, now]);
     if (next == 0 && current > 0 && a.anywhere('terms', 'create')) needs.add(TodayItem(icon: Icons.event_outlined, tint: Tint.amber, title: 'Create next term', meta: 'Fee structures and the timetable need it', tag: 'Terms', action: 'Create', go: Go.term, when: now + 7 * 86400000));

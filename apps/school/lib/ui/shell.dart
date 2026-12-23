@@ -27,6 +27,9 @@ import 'logo.dart';
 import 'scope.dart';
 import 'search.dart';
 import 'notifications.dart';
+import '../online/lessons_page.dart';
+import '../online/manage_page.dart';
+import '../online/online_data.dart' show isOnline;
 import '../screens/routes.dart';
 import '../screens/today.dart';
 import '../screens/audit_page.dart' show AuditPage;
@@ -44,7 +47,7 @@ class Section {
   final IconData selectedIcon;
 }
 
-const _accessTables = {'_ready', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings'};
+const _accessTables = {'_ready', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers'};
 
 const _areaIcons = {
   'people': Icons.badge_outlined,
@@ -70,6 +73,8 @@ class Dest {
 
 const _destInfo = {
   'children': Dest('children', 'Children', Icons.family_restroom_outlined, 'Family'),
+  'lessons': Dest('lessons', 'Lessons', LucideIcons.video, 'Teaching'),
+  'online': Dest('online', 'Online', LucideIcons.monitorPlay, 'School'),
   'classes': Dest('classes', 'Classes', Icons.menu_book_outlined, 'Teaching'),
   'students': Dest('students', 'Students', Icons.groups_outlined, 'People'),
   'people': Dest('people', 'Staff', Icons.badge_outlined, 'People'),
@@ -91,7 +96,7 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = {'terms': 'Timetable', 'exams': 'Exams', 'roles': 'Roles', 'notices': 'Notices', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['children', 'classes', 'students', 'fees', 'exams', 'people', 'terms', 'health', 'discipline', 'notices', 'roles', 'history', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'fees', 'exams', 'people', 'terms', 'health', 'discipline', 'notices', 'roles', 'history', 'school'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Learning', 'Money', 'Care', 'School'];
 
@@ -100,7 +105,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && a.anywhere('settings', 'online')) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -126,6 +131,8 @@ String destLabel(String key) => key == 'today' ? 'Home' : key == 'more' ? 'More'
 
 /// The page for a destination (also used for full pages opened from More).
 Widget destPage(String key) => switch (key) {
+  'lessons' => const LessonsPage(),
+  'online' => const ManagePage(),
   'children' => const ChildrenScreen(),
   'classes' => const ClassesScreen(),
   'school' => const SchoolTab(),
@@ -242,11 +249,11 @@ class _SchoolShellState extends State<SchoolShell> {
       tables: _accessTables,
       query: (db) {
         readDays(db); // the school's teaching days, for screens without a database at hand
-        return Access.compute(db, session.myId, Catalogue.current!, _sync.ready);
+        return Access.compute(db, session.myId, Catalogue.current!, _sync.ready, isOnline(widget.schoolId));
       },
       builder: (context, access) {
         final sections = sectionsFor(access);
-        final single = !access.hasClasses && !access.hasOffice;
+        final single = !access.online && !access.hasClasses && !access.hasOffice;
         final valid = {'today', 'more', for (final d in destsFor(access)) d.key};
         _barKeys = {for (final x in sections) x.key};
         // a role or cover that ends while the app is open: say so once, by name

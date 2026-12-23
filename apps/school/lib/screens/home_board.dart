@@ -141,39 +141,62 @@ Board computeBoard(Db db, SchoolCtx s, Glance glance, void Function(String key) 
     );
     final noApp = studentRows(db).where((r) => r.inApp == 0).length;
     if (n > 0) minis.add(Mini(LucideIcons.userX, noApp > 0 ? Tint.amber : Tint.teal, '$noApp', 'No guardian in the app', () => open('students')));
-    // attendance: registers record who was not present
-    final since = _weekdaysBack(7);
-    final days = <int>[
-      for (final r in db.select('SELECT DISTINCT day FROM registers WHERE day >= ? ORDER BY day', [since])) r['day'] as int,
-    ];
-    final good = <int>[], bad = <int>[];
-    for (final d in days) {
-      final inReg = db.count('SELECT count(*) FROM placements p WHERE p."left" IS NULL AND p.stream IN (SELECT stream FROM registers WHERE day = ?)', [d]);
-      final absent = db.count('SELECT count(*) FROM attendance WHERE day = ? AND status IN (0, 2, 3)', [d]);
-      good.add(math.max(0, inReg - absent));
-      bad.add(absent);
+    if (!a.online) {
+      // attendance: registers record who was not present
+      final since = _weekdaysBack(7);
+      final days = <int>[
+        for (final r in db.select('SELECT DISTINCT day FROM registers WHERE day >= ? ORDER BY day', [since])) r['day'] as int,
+      ];
+      final good = <int>[], bad = <int>[];
+      for (final d in days) {
+        final inReg = db.count('SELECT count(*) FROM placements p WHERE p."left" IS NULL AND p.stream IN (SELECT stream FROM registers WHERE day = ?)', [d]);
+        final absent = db.count('SELECT count(*) FROM attendance WHERE day = ? AND status IN (0, 2, 3)', [d]);
+        good.add(math.max(0, inReg - absent));
+        bad.add(absent);
+      }
+      final today = todayUtc();
+      final ti = days.indexOf(today);
+      final present = ti < 0 ? null : good[ti], away = ti < 0 ? null : bad[ti];
+      final pct = present == null || present + away! == 0 ? null : (present * 100 / (present + away)).round();
+      tiles.add(
+        Tile(
+          icon: LucideIcons.calendarCheck,
+          tint: (away ?? 0) > 0 ? Tint.amber : Tint.ink,
+          label: 'Attendance today',
+          value: pct == null ? '—' : '$pct%',
+          sub: pct == null ? (n == 0 ? 'Registers start once students are in classes' : 'No registers taken yet today') : '${plural(away!, 'student')} not in today',
+          side: pct == null
+              ? null
+              : Donut(
+                  slices: [Slice(present!, Ex.teal, 'Present'), Slice(away!, const Color(0xFFE0A100), 'Away')],
+                  center: Text('$pct%', style: Ex.text(size: 11.5, weight: FontWeight.w700)),
+                ),
+          picture: days.length < 2 ? null : DayBars(good: good, bad: bad, height: 34),
+          onTap: () => open('students'),
+        ),
+      );
     }
-    final today = todayUtc();
-    final ti = days.indexOf(today);
-    final present = ti < 0 ? null : good[ti], away = ti < 0 ? null : bad[ti];
-    final pct = present == null || present + away! == 0 ? null : (present * 100 / (present + away)).round();
+  }
+
+  if (a.online && a.anywhere('settings', 'online')) {
+    final classes = db.count('SELECT count(*) FROM streams WHERE subject IS NOT NULL AND closed IS NULL');
+    final untaught = db.count('SELECT count(*) FROM streams s WHERE s.subject IS NOT NULL AND s.closed IS NULL AND NOT EXISTS (SELECT 1 FROM allocations a WHERE a.stream = s.id AND a.teacher IS NOT NULL)');
+    final waiting = db.count('SELECT count(*) FROM enrolments WHERE status = 0');
     tiles.add(
       Tile(
-        icon: LucideIcons.calendarCheck,
-        tint: (away ?? 0) > 0 ? Tint.amber : Tint.ink,
-        label: 'Attendance today',
-        value: pct == null ? '—' : '$pct%',
-        sub: pct == null ? (n == 0 ? 'Registers start once students are in classes' : 'No registers taken yet today') : '${plural(away!, 'student')} not in today',
-        side: pct == null
-            ? null
-            : Donut(
-                slices: [Slice(present!, Ex.teal, 'Present'), Slice(away!, const Color(0xFFE0A100), 'Away')],
-                center: Text('$pct%', style: Ex.text(size: 11.5, weight: FontWeight.w700)),
-              ),
-        picture: days.length < 2 ? null : DayBars(good: good, bad: bad, height: 34),
-        onTap: () => open('students'),
+        icon: LucideIcons.monitorPlay,
+        tint: untaught > 0 ? Tint.amber : Tint.teal,
+        label: 'Online classes',
+        value: '$classes',
+        sub: untaught > 0 ? '$untaught still without a teacher' : (classes == 0 ? 'Made as soon as students and a teacher match' : 'Every class has a teacher'),
+        side: Donut(
+          slices: [Slice(classes - untaught, Ex.teal, 'Running'), Slice(untaught, const Color(0xFFE0A100), 'No teacher yet')],
+          center: Icon(LucideIcons.monitorPlay, size: 16, color: Tint.teal.fg),
+        ),
+        onTap: () => open('online'),
       ),
     );
+    minis.add(Mini(LucideIcons.hourglass, waiting > 0 ? Tint.amber : Tint.muted, '$waiting', 'Waiting for a class', () => open('online')));
   }
 
   if (areas.contains('fees')) {
