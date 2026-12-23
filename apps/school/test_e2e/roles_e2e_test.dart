@@ -25,9 +25,12 @@ import 'package:eduxal_school/env.dart';
 import 'package:eduxal_school/screens/children_data.dart' show kidOf, invoicesOf;
 import 'package:eduxal_school/screens/children_pay.dart' show payHow;
 import 'package:eduxal_school/screens/office_fees.dart' show FeesData;
+import 'package:eduxal_school/screens/invoices_send.dart' show owing;
+import 'package:eduxal_school/data/days.dart';
+import 'package:eduxal_school/timetable/generate_page.dart' show loadGenData;
 import 'package:eduxal_school/proto/actions.pb.dart';
 import 'package:eduxal_school/sync/school.dart';
-import 'package:eduxal_school/ui/shell.dart' show sectionsFor, moreDestsFor;
+import 'package:eduxal_school/ui/shell.dart' show sectionsFor, moreDestsFor, destsFor;
 import 'package:eduxal_school/ui/today_items.dart' show computeToday;
 import 'package:eduxal_school/ui/device_notify.dart' show newUpdates;
 import 'package:fixnum/fixnum.dart';
@@ -611,6 +614,85 @@ void main() {
     } finally {
       await fake.close(force: true);
     }
+  });
+
+  test('invoices go to guardians, teaching days reach the timetable maker, and the history reads back', () async {
+    // invoices.send: the first open invoice with money left (from the fees test)
+    final owed = owing(ownerDev.sync.db);
+    expect(owed, isNotEmpty, reason: 'the fees test leaves invoices owing');
+    final inv = owed.first.invoices.first;
+    expect(inv.sent, isNull);
+    await ok(ownerDev, 'invoices', 'send', InvoicesSend(id: b(inv.id)));
+    await until(() => ownerDev.sync.db.value('SELECT sent FROM invoices WHERE id = ?', [b(inv.id)]) != null, what: 'invoices.sent syncs back');
+    expect(owing(ownerDev.sync.db).firstWhere((o) => o.student == inv.student).invoices.first.fresh, isTrue, reason: 'the app holds back a second send');
+    expect(await send(ownerDev, 'invoices', 'send', InvoicesSend(id: b(inv.id))), 'send_too_soon');
+
+    // teaching days: Monday to Saturday, then back; the solver and the screens follow
+    expect(readDays(ownerDev.sync.db), 31, reason: 'no settings row means Monday to Friday');
+    await ok(ownerDev, 'settings', 'days', SettingsDays(days: Int64(63)));
+    await until(() => readDays(ownerDev.sync.db) == 63, what: 'days sync back');
+    expect(loadGenData(ownerDev.sync.db).input.days, [1, 2, 3, 4, 5, 6]);
+    expect(daysWords(), 'Monday to Saturday');
+    expect(await send(ownerDev, 'settings', 'days', SettingsDays(days: Int64(0))), 'days_invalid');
+    final teacher = await join('tom');
+    await until(() => readDays(teacher.sync.db) == 63, what: 'a teacher sees the days');
+    expect(await send(teacher, 'settings', 'days', SettingsDays(days: Int64(31))), isNotNull, reason: 'a teacher may not change them');
+    await teacher.sync.close();
+    await ok(ownerDev, 'settings', 'days', SettingsDays(days: Int64(31)));
+    await until(() => readDays(ownerDev.sync.db) == 31, what: 'back to Monday to Friday');
+
+    // the history: newest first, filters, paging, CSV
+    final token = signed['owner']!['access'] as String;
+    final (st, page) = await call('GET', '/schools/$school/audit?limit=5', token: token);
+    expect(st, 200, reason: '$page');
+    final items = (page['items'] as List).cast<Map>();
+    expect(items.length, 5);
+    expect(page['next'], isNotNull);
+    final cat = Catalogue.current!;
+    expect(items.first['resource'], cat.table('settings')!.id, reason: 'the last change was the days');
+    final (st2, older) = await call('GET', '/schools/$school/audit?limit=5&before=${page['next']}', token: token);
+    expect(st2, 200);
+    expect((older['items'] as List).first['id'], isNot(items.first['id']));
+    final (st3, sent) = await call('GET', '/schools/$school/audit?resource=${cat.table('invoices')!.id}', token: token);
+    expect(st3, 200);
+    expect([for (final x in sent['items'] as List) x['resource']].toSet(), {cat.table('invoices')!.id});
+    final (st4, _) = await call('GET', '/schools/$school/audit', token: signed['tom']!['access'] as String);
+    expect(st4, 403, reason: 'a teacher has no audit.view');
+    final req = await HttpClient().getUrl(Uri.parse('$base/schools/$school/audit/export'));
+    req.headers.set('authorization', 'Bearer $token');
+    final res = await req.close();
+    final csv = await res.transform(utf8.decoder).join();
+    expect(res.statusCode, 200);
+    expect(csv.split('\n').first.toLowerCase(), contains('resource'));
+    expect(csv.split('\n').length, greaterThan(5));
+  });
+
+  test('a student signs in: their phone invites them, they see only their own records, and guardians\' numbers are refused', () async {
+    expect(await send(ownerDev, 'students', 'account', StudentsAccount(id: b(amina), phone: phones['pat'], name: '')), 'phone_is_guardian');
+    final phone = phones['sam'] = phoneFor('sam');
+    await ok(ownerDev, 'students', 'account', StudentsAccount(id: b(chege), phone: phone, name: 'Chege Kamau'));
+    await until(() => ownerDev.sync.db.value('SELECT user FROM students WHERE id = ?', [b(chege)]) != null, what: 'students.user syncs to the office');
+    ids['sam'] = hexOf(ownerDev.sync.db.value('SELECT user FROM students WHERE id = ?', [b(chege)]));
+    signed['sam'] = await signIn(phone, 'Chege Kamau');
+    final sam = await join('sam');
+    final a = accessOf(sam, 'sam');
+    expect(a.self, chege);
+    expect(a.studentOnly, isTrue);
+    expect(sam.count('students'), 1, reason: 'a student sees only their own record');
+    expect(sam.count('guardians', 'student <> ?', [b(chege)]), 0);
+    final v = view(sam, 'sam');
+    expect(v.bar.first, 'today');
+    expect(v.bar, contains('children'));
+    expect(destsFor(a).firstWhere((d) => d.key == 'children').label, 'My work');
+    expect(v.office, isEmpty, reason: 'no office work for a student');
+    expect(a.children, [chege]);
+    // the student's number cannot also be their guardian's, nor sign in a second student
+    expect(await send(ownerDev, 'guardians', 'link', GuardiansLink(student: b(chege), phone: phone, name: '', kind: Int64(0), primary: false, fees: false, pickup: false)), 'phone_is_student');
+    expect(await send(ownerDev, 'students', 'account', StudentsAccount(id: b(dora), phone: phone, name: '')), 'phone_in_use');
+    // removing the sign-in takes the records off the student's device
+    await ok(ownerDev, 'students', 'release', StudentsRelease(id: b(chege)));
+    await until(() => sam.count('students') == 0, what: 'the student loses access', seconds: 20);
+    await sam.sync.close();
   });
 
   test('device notifications: news that syncs in is announced once, never the first download, and muted kinds stay quiet', () async {

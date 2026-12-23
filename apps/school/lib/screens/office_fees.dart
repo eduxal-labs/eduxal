@@ -1,6 +1,6 @@
 // Office > Fees: content and actions only (the numbers live on Home). Tabs: To do (waivers to
 // approve, credit to apply, M-Pesa prompts that did not go through), Payments (latest, each can be
-// reversed), Structures (published ones are locked; copy to next term) and Credit held. Payment
+// reversed), Owing (send invoices to guardians: one, a class or everyone; invoices_send.dart), Structures (published ones are locked; copy to next term); credit held is listed under Payments. Payment
 // details (M-Pesa channels, channels.manage) is an icon button beside the tabs. The sheets and the
 // structure page are in office_b_fees.dart; prompts and payment details in mpesa.dart.
 
@@ -13,9 +13,12 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office.dart';
+import 'office_a_common.dart' show devGo;
 import 'office_b_common.dart';
 import 'office_b_fees.dart';
 import 'mpesa.dart';
+import 'invoices_send.dart';
+import '../ui/summary.dart' show streamName;
 
 class FeesData {
   FeesData(this.db);
@@ -36,12 +39,16 @@ class FeesData {
   late final channel = db.first('SELECT kind, number, name FROM channels WHERE provider = 0 AND status = 2 ORDER BY "primary" DESC LIMIT 1');
   late final structures = db.select('SELECT st.*, t.name AS tname FROM structures st LEFT JOIN terms t ON t.id = st.term ORDER BY t.starts DESC, st.status, st.name');
   late final waivers = db.select(pendingWaiversSql);
+  late final owed = owing(db);
   late final recent = db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
       ORDER BY p.paid DESC LIMIT 8''');
 }
 
 class FeesArea extends StatefulWidget {
-  const FeesArea({super.key});
+  const FeesArea({super.key, this.tab});
+
+  /// The tab to open on (development START screens).
+  final String? tab;
   @override
   State<FeesArea> createState() => _FeesAreaState();
 }
@@ -49,7 +56,7 @@ class FeesArea extends StatefulWidget {
 /// Fees is content and actions only (the numbers are on Home): tabs for what needs doing, the
 /// payments, the fee structures and credit held; payment details is an icon button at the edge.
 class _FeesAreaState extends State<FeesArea> {
-  String? _tab;
+  late String? _tab = widget.tab;
 
   @override
   Widget build(BuildContext context) {
@@ -66,8 +73,8 @@ class _FeesAreaState extends State<FeesArea> {
         final tabs = <(String, String)>[
           ('todo', todo > 0 ? 'To do · $todo' : 'To do'),
           ('payments', 'Payments'),
+          if (d.owed.isNotEmpty) ('owing', 'Owing'),
           ('structures', 'Structures'),
-          if (d.credit.isNotEmpty) ('credit', 'Credit'),
         ];
         final tab = _tab != null && tabs.any((t) => t.$1 == _tab) ? _tab! : (todo > 0 ? 'todo' : 'payments');
 
@@ -186,6 +193,26 @@ class _FeesAreaState extends State<FeesArea> {
               ),
           ],
         );
+        final canSend = s.access.anywhere('invoices', 'send');
+        final owingBody = TableGroup(
+          title: 'Owing',
+          top: 18,
+          cols: const [Col('Student', 3), Col('Class', 2), Col('Owes', 2), Col('Invoice', 2)],
+          empty: 'Nobody owes.',
+          rows: [
+            for (final o in d.owed)
+              Row4(
+                [o.name, o.stream == null ? 'No class' : streamName(d.db, o.stream!), cash(s, o.balance), sentWords(o.sent)],
+                title: o.name,
+                meta: '${o.stream == null ? 'No class' : streamName(d.db, o.stream!)} · ${sentWords(o.sent)}${o.inApp == 0 ? ' · no guardian in the app' : ''}',
+                right: cash(s, o.balance),
+                rightTint: Tint.red,
+                icon: o.sent == null ? Icons.receipt_long_outlined : Icons.mark_email_read_outlined,
+                tint: o.sent == null ? Tint.amber : Tint.teal,
+                onTap: canSend ? () => sendOne(context, o) : () => openStudent(context, o.student),
+              ),
+          ],
+        );
         final canChannels = s.access.anywhere('channels', 'manage');
         return AreaPage(
           title: 'Fees',
@@ -194,6 +221,8 @@ class _FeesAreaState extends State<FeesArea> {
           action: canRecord && tab == 'payments' ? 'Record a payment' : null,
           onAction: () => openRecord(context),
           tools: [
+            if (canSend && tab == 'owing')
+              IconButton.outlined(tooltip: 'Send invoices to guardians', onPressed: () => sendMany(context, d.owed), icon: const Icon(LucideIcons.send, size: 20)),
             if (canChannels)
               IconButton.outlined(
                 tooltip: ch == null ? 'Add your M-Pesa paybill or till' : 'Payment details · ${ch['kind'] == 1 ? 'Till' : 'Paybill'} ${ch['number']}',
@@ -215,8 +244,9 @@ class _FeesAreaState extends State<FeesArea> {
               child: switch (tab) {
                 'todo' => todoBody,
                 'structures' => structuresBody,
-                'credit' => creditBody,
-                _ => paymentsBody,
+                'owing' => owingBody,
+                // credit held is money already paid, so it sits under the payments
+                _ => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [paymentsBody, if (d.credit.isNotEmpty) creditBody]),
               },
             ),
           ],
@@ -247,6 +277,19 @@ AreaSummary feesSummary(SchoolCtx s) {
 void devFees(BuildContext c0, SchoolCtx s, String key) {
   final c = devCtx(c0);
   switch (key) {
+    case 'owing':
+      devGo(
+        c,
+        s,
+        Scaffold(
+          appBar: AppBar(
+            leading: const Center(child: BackSquare(size: 40)),
+            leadingWidth: 62,
+            title: const Text('Fees'),
+          ),
+          body: const FeesArea(tab: 'owing'),
+        ),
+      );
     case 'fees':
       openRecord(c);
     case 'structure':

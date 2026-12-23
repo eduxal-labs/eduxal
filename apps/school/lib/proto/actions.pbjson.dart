@@ -78,6 +78,7 @@ const Resource$json = {
     {'1': 'RESOURCE_READS', '2': 56},
     {'1': 'RESOURCE_AUDIT', '2': 57},
     {'1': 'RESOURCE_CHANNELS', '2': 58},
+    {'1': 'RESOURCE_SETTINGS', '2': 59},
   ],
 };
 
@@ -107,7 +108,7 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'VfUkVRVUVTVFMQMhIWChJSRVNPVVJDRV9JTkNJREVOVFMQMxIXChNSRVNPVVJDRV9DT05ESVRJ'
     'T05TEDQSEwoPUkVTT1VSQ0VfVklTSVRTEDUSFAoQUkVTT1VSQ0VfTk9USUNFUxA2EhQKEFJFU0'
     '9VUkNFX1RBUkdFVFMQNxISCg5SRVNPVVJDRV9SRUFEUxA4EhIKDlJFU09VUkNFX0FVRElUEDkS'
-    'FQoRUkVTT1VSQ0VfQ0hBTk5FTFMQOg==');
+    'FQoRUkVTT1VSQ0VfQ0hBTk5FTFMQOhIVChFSRVNPVVJDRV9TRVRUSU5HUxA7');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -283,6 +284,8 @@ const StudentsAction$json = {
     {'1': 'STUDENTS_EXPORT', '2': 6},
     {'1': 'STUDENTS_DELETE', '2': 7},
     {'1': 'STUDENTS_IMPORT', '2': 8},
+    {'1': 'STUDENTS_ACCOUNT', '2': 9},
+    {'1': 'STUDENTS_RELEASE', '2': 10},
   ],
 };
 
@@ -291,7 +294,8 @@ final $typed_data.Uint8List studentsActionDescriptor = $convert.base64Decode(
     'Cg5TdHVkZW50c0FjdGlvbhIRCg1TVFVERU5UU19MSVNUEAASEQoNU1RVREVOVFNfVklFVxABEh'
     'IKDlNUVURFTlRTX0FETUlUEAISEQoNU1RVREVOVFNfRURJVBADEhMKD1NUVURFTlRTX1NUQVRV'
     'UxAEEhIKDlNUVURFTlRTX1BIT1RPEAUSEwoPU1RVREVOVFNfRVhQT1JUEAYSEwoPU1RVREVOVF'
-    'NfREVMRVRFEAcSEwoPU1RVREVOVFNfSU1QT1JUEAg=');
+    'NfREVMRVRFEAcSEwoPU1RVREVOVFNfSU1QT1JUEAgSFAoQU1RVREVOVFNfQUNDT1VOVBAJEhQK'
+    'EFNUVURFTlRTX1JFTEVBU0UQCg==');
 
 @$core.Deprecated('Use identifiersActionDescriptor instead')
 const IdentifiersAction$json = {
@@ -1036,6 +1040,19 @@ final $typed_data.Uint8List channelsActionDescriptor = $convert.base64Decode(
     'Cg5DaGFubmVsc0FjdGlvbhIRCg1DSEFOTkVMU19WSUVXEAASEwoPQ0hBTk5FTFNfTUFOQUdFEA'
     'E=');
 
+@$core.Deprecated('Use settingsActionDescriptor instead')
+const SettingsAction$json = {
+  '1': 'SettingsAction',
+  '2': [
+    {'1': 'SETTINGS_VIEW', '2': 0},
+    {'1': 'SETTINGS_DAYS', '2': 1},
+  ],
+};
+
+/// Descriptor for `SettingsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List settingsActionDescriptor = $convert.base64Decode(
+    'Cg5TZXR0aW5nc0FjdGlvbhIRCg1TRVRUSU5HU19WSUVXEAASEQoNU0VUVElOR1NfREFZUxAB');
+
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {
   '1': 'MembershipsInvite',
@@ -1740,10 +1757,12 @@ const StudentsAdmit$json = {
       '10': 'stream',
       '17': true
     },
+    {'1': 'phone', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'phone', '17': true},
   ],
   '8': [
     {'1': '_born'},
     {'1': '_stream'},
+    {'1': '_phone'},
   ],
 };
 
@@ -1751,8 +1770,8 @@ const StudentsAdmit$json = {
 final $typed_data.Uint8List studentsAdmitDescriptor = $convert.base64Decode(
     'Cg1TdHVkZW50c0FkbWl0Eg4KAmlkGAEgASgMUgJpZBISCgRuYW1lGAIgASgJUgRuYW1lEhYKBm'
     '51bWJlchgDIAEoElIGbnVtYmVyEhYKBmdlbmRlchgEIAEoElIGZ2VuZGVyEhcKBGJvcm4YBSAB'
-    'KBJIAFIEYm9ybogBARIbCgZzdHJlYW0YBiABKAxIAVIGc3RyZWFtiAEBQgcKBV9ib3JuQgkKB1'
-    '9zdHJlYW0=');
+    'KBJIAFIEYm9ybogBARIbCgZzdHJlYW0YBiABKAxIAVIGc3RyZWFtiAEBEhkKBXBob25lGAcgAS'
+    'gJSAJSBXBob25liAEBQgcKBV9ib3JuQgkKB19zdHJlYW1CCAoGX3Bob25l');
 
 @$core.Deprecated('Use studentsEditDescriptor instead')
 const StudentsEdit$json = {
@@ -1873,20 +1892,53 @@ const StudentsImport_RowsItem$json = {
       '10': 'stream',
       '17': true
     },
+    {'1': 'phone', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'phone', '17': true},
   ],
   '8': [
     {'1': '_born'},
     {'1': '_stream'},
+    {'1': '_phone'},
   ],
 };
 
 /// Descriptor for `StudentsImport`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List studentsImportDescriptor = $convert.base64Decode(
     'Cg5TdHVkZW50c0ltcG9ydBI9CgRyb3dzGAEgAygLMikuZWR1eGFsLnNjaG9vbC52MS5TdHVkZW'
-    '50c0ltcG9ydC5Sb3dzSXRlbVIEcm93cxqoAQoIUm93c0l0ZW0SDgoCaWQYASABKAxSAmlkEhIK'
+    '50c0ltcG9ydC5Sb3dzSXRlbVIEcm93cxrNAQoIUm93c0l0ZW0SDgoCaWQYASABKAxSAmlkEhIK'
     'BG5hbWUYAiABKAlSBG5hbWUSFgoGbnVtYmVyGAMgASgSUgZudW1iZXISFgoGZ2VuZGVyGAQgAS'
     'gSUgZnZW5kZXISFwoEYm9ybhgFIAEoEkgAUgRib3JuiAEBEhsKBnN0cmVhbRgGIAEoDEgBUgZz'
-    'dHJlYW2IAQFCBwoFX2Jvcm5CCQoHX3N0cmVhbQ==');
+    'dHJlYW2IAQESGQoFcGhvbmUYByABKAlIAlIFcGhvbmWIAQFCBwoFX2Jvcm5CCQoHX3N0cmVhbU'
+    'IICgZfcGhvbmU=');
+
+@$core.Deprecated('Use studentsAccountDescriptor instead')
+const StudentsAccount$json = {
+  '1': 'StudentsAccount',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'phone', '3': 2, '4': 1, '5': 9, '10': 'phone'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'name', '17': true},
+  ],
+  '8': [
+    {'1': '_name'},
+  ],
+};
+
+/// Descriptor for `StudentsAccount`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List studentsAccountDescriptor = $convert.base64Decode(
+    'Cg9TdHVkZW50c0FjY291bnQSDgoCaWQYASABKAxSAmlkEhQKBXBob25lGAIgASgJUgVwaG9uZR'
+    'IXCgRuYW1lGAMgASgJSABSBG5hbWWIAQFCBwoFX25hbWU=');
+
+@$core.Deprecated('Use studentsReleaseDescriptor instead')
+const StudentsRelease$json = {
+  '1': 'StudentsRelease',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `StudentsRelease`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List studentsReleaseDescriptor =
+    $convert.base64Decode('Cg9TdHVkZW50c1JlbGVhc2USDgoCaWQYASABKAxSAmlk');
 
 @$core.Deprecated('Use identifiersAddDescriptor instead')
 const IdentifiersAdd$json = {
@@ -4268,3 +4320,15 @@ const ReadsMark$json = {
 /// Descriptor for `ReadsMark`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List readsMarkDescriptor =
     $convert.base64Decode('CglSZWFkc01hcmsSFgoGbm90aWNlGAEgASgMUgZub3RpY2U=');
+
+@$core.Deprecated('Use settingsDaysDescriptor instead')
+const SettingsDays$json = {
+  '1': 'SettingsDays',
+  '2': [
+    {'1': 'days', '3': 1, '4': 1, '5': 18, '10': 'days'},
+  ],
+};
+
+/// Descriptor for `SettingsDays`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List settingsDaysDescriptor =
+    $convert.base64Decode('CgxTZXR0aW5nc0RheXMSEgoEZGF5cxgBIAEoElIEZGF5cw==');

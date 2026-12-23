@@ -81,6 +81,11 @@
    "id": 9,
    "name": "colleague",
    "description": "People who work at the school"
+  },
+  {
+   "id": 10,
+   "name": "student",
+   "description": "The student they are, their class and teachers"
   }
  ],
  "conditions": [
@@ -113,6 +118,11 @@
    "relation": 7,
    "anchor": 0,
    "label": "only while they are on the staff"
+  },
+  {
+   "relation": 10,
+   "anchor": 4,
+   "label": "only for the student they are"
   }
  ],
  "guards": [
@@ -139,6 +149,13 @@
    "of": 4,
    "of_name": "departments",
    "label": "I am head of a department"
+  },
+  {
+   "key": "students.user.id",
+   "name": "the student",
+   "of": 9,
+   "of_name": "students",
+   "label": "I am the student"
   },
   {
    "key": "guardians.user.student",
@@ -1157,6 +1174,12 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "user",
+      "type": "id",
+      "nullable": true
      }
     ]
    },
@@ -1220,6 +1243,20 @@
      "label": "Import from file",
      "kind": "write",
      "message": "StudentsImport"
+    },
+    {
+     "n": 9,
+     "key": "account",
+     "label": "Set sign-in phone",
+     "kind": "write",
+     "message": "StudentsAccount"
+    },
+    {
+     "n": 10,
+     "key": "release",
+     "label": "Remove sign-in",
+     "kind": "write",
+     "message": "StudentsRelease"
     }
    ]
   },
@@ -4320,6 +4357,12 @@
       "name": "settled",
       "type": "money",
       "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "sent",
+      "type": "time",
+      "nullable": true
      }
     ]
    },
@@ -4354,7 +4397,7 @@
      "n": 4,
      "key": "send",
      "label": "Send to guardian",
-     "kind": "later",
+     "kind": "write",
      "message": "InvoicesSend"
     },
     {
@@ -5550,13 +5593,15 @@
      "n": 0,
      "key": "view",
      "label": "View",
-     "kind": "local"
+     "kind": "local",
+     "http": "GET /schools/{school}/audit"
     },
     {
      "n": 1,
      "key": "export",
      "label": "Export",
-     "kind": "local"
+     "kind": "local",
+     "http": "GET /schools/{school}/audit/export"
     }
    ]
   },
@@ -5636,6 +5681,53 @@
      "http": "/schools/{school}/channels"
     }
    ]
+  },
+  {
+   "n": 59,
+   "name": "settings",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "days",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "days",
+     "label": "Set teaching days",
+     "kind": "write",
+     "message": "SettingsDays"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -5650,7 +5742,7 @@
   "CREATE TABLE IF NOT EXISTS \"permissions\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"guard\" INTEGER, \"anchor\" INTEGER, \"relation\" INTEGER, \"path\" TEXT, PRIMARY KEY (\"role\", \"resource\", \"action\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"relations\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"holder\" BLOB NOT NULL, \"grantor\" BLOB, \"expires\" INTEGER, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"role\", \"resource\", \"object\", \"kind\", \"holder\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"relations_kind_holder\" ON \"relations\" (\"kind\", \"holder\")",
-  "CREATE TABLE IF NOT EXISTS \"students\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"number\" INTEGER NOT NULL, \"gender\" INTEGER NOT NULL, \"born\" INTEGER, \"photo\" INTEGER, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"students\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"number\" INTEGER NOT NULL, \"gender\" INTEGER NOT NULL, \"born\" INTEGER, \"photo\" INTEGER, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"user\" BLOB, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"identifiers\" (\"student\" BLOB NOT NULL, \"scheme\" TEXT NOT NULL, \"value\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"scheme\"), UNIQUE (\"scheme\", \"value\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"guardians\" (\"student\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"primary\" INTEGER NOT NULL, \"fees\" INTEGER NOT NULL, \"pickup\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"user\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"guardians_user\" ON \"guardians\" (\"user\")",
@@ -5708,7 +5800,7 @@
   "CREATE INDEX IF NOT EXISTS \"fees_structure\" ON \"fees\" (\"structure\")",
   "CREATE TABLE IF NOT EXISTS \"choices\" (\"student\" BLOB NOT NULL, \"fee\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"fee\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"choices_fee\" ON \"choices\" (\"fee\")",
-  "CREATE TABLE IF NOT EXISTS \"invoices\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"structure\" BLOB, \"number\" INTEGER NOT NULL, \"total\" INTEGER NOT NULL, \"waived\" INTEGER NOT NULL, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"settled\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"invoices\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"structure\" BLOB, \"number\" INTEGER NOT NULL, \"total\" INTEGER NOT NULL, \"waived\" INTEGER NOT NULL, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"settled\" INTEGER NOT NULL, \"sent\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"invoices_student\" ON \"invoices\" (\"student\")",
   "CREATE INDEX IF NOT EXISTS \"invoices_structure\" ON \"invoices\" (\"structure\")",
   "CREATE TABLE IF NOT EXISTS \"items\" (\"id\" BLOB NOT NULL, \"invoice\" BLOB NOT NULL, \"fee\" BLOB, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
@@ -5736,6 +5828,7 @@
   "CREATE TABLE IF NOT EXISTS \"audit\" (\"id\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"row\" BLOB, \"before\" TEXT, \"after\" TEXT, \"user\" BLOB, \"session\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"audit_resource_row\" ON \"audit\" (\"resource\", \"row\")",
   "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")",
-  "CREATE TABLE IF NOT EXISTS \"channels\" (\"id\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"number\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"account\" TEXT, \"primary\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID"
+  "CREATE TABLE IF NOT EXISTS \"channels\" (\"id\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"number\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"account\" TEXT, \"primary\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID"
  ]
 }

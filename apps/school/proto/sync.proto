@@ -86,4 +86,5 @@ enum Relation {
   RELATION_STAFF = 7; // Every active staff member, on everything
   RELATION_MEMBER = 8; // Every active member of the school, on everything
   RELATION_COLLEAGUE = 9; // People who work at the school
+  RELATION_STUDENT = 10; // The student they are, their class and teachers
 }

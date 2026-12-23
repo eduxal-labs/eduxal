@@ -66,6 +66,7 @@ enum Resource {
   RESOURCE_READS = 56;
   RESOURCE_AUDIT = 57;
   RESOURCE_CHANNELS = 58;
+  RESOURCE_SETTINGS = 59;
 }
 
 // ---- users (0) ----
@@ -316,6 +317,8 @@ enum StudentsAction {
   STUDENTS_EXPORT = 6; // Export (local)
   STUDENTS_DELETE = 7; // Delete
   STUDENTS_IMPORT = 8; // Import from file
+  STUDENTS_ACCOUNT = 9; // Set sign-in phone
+  STUDENTS_RELEASE = 10; // Remove sign-in
 }
 message StudentsAdmit {
   bytes id = 1; // 12-byte id
@@ -324,6 +327,7 @@ message StudentsAdmit {
   sint64 gender = 4;
   optional sint64 born = 5; // ms since 1970
   optional bytes stream = 6; // 12-byte id
+  optional string phone = 7;
 }
 message StudentsEdit {
   bytes id = 1; // 12-byte id
@@ -352,8 +356,17 @@ message StudentsImport {
     sint64 gender = 4;
     optional sint64 born = 5; // ms since 1970
     optional bytes stream = 6; // 12-byte id
+    optional string phone = 7;
   }
   repeated RowsItem rows = 1;
+}
+message StudentsAccount {
+  bytes id = 1; // 12-byte id
+  string phone = 2;
+  optional string name = 3;
+}
+message StudentsRelease {
+  bytes id = 1; // 12-byte id
 }
 
 // ---- identifiers (10) ----
@@ -1100,7 +1113,7 @@ enum InvoicesAction {
   INVOICES_VIEW = 1; // View (read)
   INVOICES_CHARGE = 2; // Add one-off charge
   INVOICES_CANCEL = 3; // Cancel
-  INVOICES_SEND = 4; // Send to guardian (later)
+  INVOICES_SEND = 4; // Send to guardian
   INVOICES_EXPORT = 5; // Export (local)
 }
 message InvoicesCharge {
@@ -1366,4 +1379,13 @@ enum AuditAction {
 enum ChannelsAction {
   CHANNELS_VIEW = 0; // View (read)
   CHANNELS_MANAGE = 1; // Manage (local)
+}
+
+// ---- settings (59) ----
+enum SettingsAction {
+  SETTINGS_VIEW = 0; // View (read)
+  SETTINGS_DAYS = 1; // Set teaching days
+}
+message SettingsDays {
+  sint64 days = 1;
 }

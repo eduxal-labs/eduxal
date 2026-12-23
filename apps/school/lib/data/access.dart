@@ -54,6 +54,7 @@ abstract final class Rel {
   static const staff = 7;
   static const member = 8;
   static const colleague = 9;
+  static const student = 10;
 }
 
 /// What one relationship covers for this user. `universal` true = everything, false = nothing
@@ -157,7 +158,13 @@ class Grant {
 }
 
 class Access {
-  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths);
+  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.self});
+
+  /// My own student record when I am a student of this school (students.user); also in [children].
+  final String? self;
+
+  /// A student who only sees their own records (no children of their own here).
+  bool get studentOnly => self != null && children.length == 1;
 
   final String me;
   final bool owner;
@@ -210,7 +217,15 @@ class Access {
       for (final a in db.select('SELECT id, stream, subject FROM allocations WHERE teacher = ?', [me]))
         (allocation: hexOf(a['id']), stream: hexOf(a['stream']), subject: hexOf(a['subject'])),
     ];
-    final children = [for (final g in db.select('SELECT student FROM guardians WHERE user = ?', [me])) hexOf(g['student'])];
+    // the student record that is me (a student who signs in), listed like a child of mine
+    String? self;
+    try {
+      final r = db.first('SELECT id FROM students WHERE user = ? AND status = 0 LIMIT 1', [me]);
+      if (r != null) self = hexOf(r['id']);
+    } catch (_) {
+      // data from before students could sign in
+    }
+    final children = [?self, for (final g in db.select('SELECT student FROM guardians WHERE user = ?', [me])) if (hexOf(g['student']) != self) hexOf(g['student'])];
     final classStreams = <String, int?>{};
     for (final h in held) {
       if (h.scope == Scope.stream && !h.everyone) classStreams[h.object] = h.expires;
@@ -241,9 +256,11 @@ class Access {
       for (final id in used) {
         final f = rel[id] = RelFacts();
         switch (id) {
-          case Rel.guardian:
-            f.students.addAll(children);
-            for (final c in children) {
+          case Rel.guardian || Rel.student:
+            // guardian: my children; student: the student I am
+            final mine = id == Rel.student ? [?self] : [for (final c in children) if (c != self) c];
+            f.students.addAll(mine);
+            for (final c in mine) {
               for (final st in studentStreams[c] ?? const <String>[]) {
                 f.streams.add(st);
                 final g = streamGrade[st];
@@ -282,7 +299,7 @@ class Access {
         switch (base) {
           case 'guardians.user.student':
             final kids = flag == null || !const {'primary', 'fees', 'pickup'}.contains(flag)
-                ? children
+                ? [for (final c in children) if (c != self) c]
                 : [for (final g in db.select('SELECT student FROM guardians WHERE user = ? AND "$flag" = 1', [me])) hexOf(g['student'])];
             f.students.addAll(kids);
             for (final c in kids) {
@@ -291,6 +308,13 @@ class Access {
                 final g = streamGrade[st];
                 if (g != null) f.grades.add(g);
               }
+            }
+          case 'students.user.id':
+            f.students.addAll([?self]);
+            for (final st in studentStreams[self] ?? const <String>[]) {
+              f.streams.add(st);
+              final g = streamGrade[st];
+              if (g != null) f.grades.add(g);
             }
           case 'allocations.teacher.id':
             f.pairs = {for (final t in teaching) '${t.stream}|${t.subject}'};
@@ -311,7 +335,7 @@ class Access {
         }
       }
     }
-    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths);
+    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, self: self);
   }
 
   /// What relationship `id` covers for this user (empty when no grant uses it).

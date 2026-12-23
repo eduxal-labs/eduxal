@@ -260,7 +260,7 @@ class KidView {
     );
     final paidCount = payments.length;
     final more = Group(
-      title: 'More about ${k.first}',
+      title: k.id == s.access.self ? 'More' : 'More about ${k.first}',
       children: [
         Item(icon: Icons.fact_check_outlined, title: 'Attendance', meta: '${att.pct}% · $attendanceLine', onTap: () => openAttendance(context, k.id)),
         Item(
@@ -300,7 +300,8 @@ class KidView {
     );
     final teachersGroup = Group(title: 'Teachers', top: 22, children: [for (final t in teachers) teacherRow(context, t)]);
     final tr = transferFor(s.db, k.id);
-    final moving = tr == null || !tr.open
+    // a student who signs in sees their own move; approving it is their guardians' job
+    final moving = tr == null || !tr.open || k.id == s.access.self
         ? null
         : Group(
             title: 'Moving school',

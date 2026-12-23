@@ -77,4 +77,10 @@ class SchoolApi {
 
   /// Who has this phone number, before adding them (limited: see Lookup).
   Future<Json> lookup(String school, String phone) => c.post('/schools/$school/lookup', {'phone': phone});
+
+  /// The school's history of changes (audit.view), newest first; `before` is the last item's id.
+  Future<Json> audit(String school, Map<String, Object?> query) => c.get('/schools/$school/audit', query);
+
+  /// The history between two times as CSV (audit.export).
+  Future<Uint8List> auditExport(String school, int from, int to) => c.bytes('/schools/$school/audit/export?from=$from&to=$to');
 }

@@ -22,6 +22,8 @@ import '../ui/photo.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'office_a_common.dart';
+import 'invoices_send.dart' show owing, sendOne;
+import 'student_signin.dart';
 import 'children_screens.dart' show After;
 import 'office_students.dart';
 import 'transfers.dart';
@@ -77,6 +79,7 @@ class _AdmitPageState extends State<AdmitPage> {
   final _v = <String, Object?>{'gender': '1', 'kind': '0', 'primary': true, 'fees': true, 'pickup': true};
   bool _dirty = false;
   Found? _g;
+  Found? _own; // the student's own phone, to sign in (optional)
 
   void _set(String k, Object? v) => setState(() {
     _v[k] = v;
@@ -102,6 +105,8 @@ class _AdmitPageState extends State<AdmitPage> {
         f(const FieldSpec('number', 'Admission number', type: FieldType.number, required: true, hint: 'The next free number; you can change it')),
         f(FieldSpec('stream', 'Class', type: FieldType.select, required: true, options: classes)),
         f(FieldSpec('learner', 'Official learner number', hint: 'Optional · for example UPI in Kenya')),
+        FindPerson(label: 'Student\'s own phone number', autofocus: false, onChanged: (g) => setState(() => _own = g)),
+        Text(_own == null ? 'Optional: with a phone of their own, the student signs in to see their work, results and timetable.' : 'They get an invitation and sign in like anyone else.', style: Ex.mutedSmall),
       ],
     );
     final guardian = FormCard(
@@ -127,7 +132,6 @@ class _AdmitPageState extends State<AdmitPage> {
       dirty: _dirty,
       child: DrillPage(
         title: 'Admit a student',
-        subtitle: 'Students do not sign in. Their guardians do.',
         action: canLink && _g != null ? 'Admit and add guardian' : 'Admit',
         onAction: () => _submit(s, canLink && _g != null),
         rail: wide ? narrow([guardian]) : const [],
@@ -151,7 +155,7 @@ class _AdmitPageState extends State<AdmitPage> {
     s.sync.act(
       'students',
       'admit',
-      StudentsAdmit(id: id, name: name, number: Int64(number), gender: Int64(gender), born: born == null ? null : Int64(born), stream: bytesOf(stream)),
+      StudentsAdmit(id: id, name: name, number: Int64(number), gender: Int64(gender), born: born == null ? null : Int64(born), stream: bytesOf(stream), phone: _own?.phone),
       what: 'Admit $name',
       local: (l) {
         l.put('students', {'id': id, 'name': name, 'number': number, 'gender': gender, 'born': born, 'status': 0, 'created': now, 'updated': now});
@@ -318,6 +322,7 @@ class StudentPage extends StatelessWidget {
           children: [
             Item(icon: Icons.tag, title: 'Admission number ${st['number']}', meta: 'Admitted ${date(st['created'] as int?)}'),
             Item(icon: Icons.cake_outlined, title: genders[st['gender']] ?? 'Not given', meta: st['born'] == null ? 'Date of birth not given' : 'Born ${date(st['born'] as int)}'),
+            ?signInItem(context, student: student, name: name.split(' ').first, user: st['user'], chain: chain),
             for (final i in d.ids) Item(icon: Icons.badge_outlined, title: i['value'] as String, meta: 'Official number · ${i['scheme']}'),
             if (a.can('identifiers', 'add', chain) && !d.ids.any((i) => i['scheme'] == learnerScheme(s)))
               Item(icon: Icons.badge_outlined, tint: Tint.muted, title: 'No ${learnerScheme(s)} yet', meta: 'Official learner number, optional', action: 'Add', onAction: () => _addNumber(context, name)),
@@ -328,6 +333,17 @@ class StudentPage extends StatelessWidget {
           subtitle: '${st['number']} · $klass',
           action: canMove ? (current == null ? 'Place in a class' : 'Move class') : null,
           onAction: () => _move(context, name, current == null ? null : hexOf(current['stream'])),
+          actions: [
+            if (balance > 0 && a.anywhere('invoices', 'send'))
+              IconButton(
+                tooltip: 'Send the invoice to guardians',
+                onPressed: () {
+                  final o = owing(s.db, student: student);
+                  if (o.isNotEmpty) sendOne(context, o.first);
+                },
+                icon: const Icon(LucideIcons.send, size: 21),
+              ),
+          ],
           rail: wide ? narrow([details]) : const [],
           children: [
             profile,

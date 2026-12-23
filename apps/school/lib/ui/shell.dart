@@ -29,6 +29,7 @@ import 'search.dart';
 import 'notifications.dart';
 import '../screens/routes.dart';
 import '../screens/today.dart';
+import '../screens/audit_page.dart' show AuditPage;
 import '../screens/children.dart';
 import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
@@ -79,14 +80,18 @@ const _destInfo = {
   'health': Dest('health', 'Health', Icons.medical_services_outlined, 'Care'),
   'discipline': Dest('discipline', 'Discipline', Icons.flag_outlined, 'Care'),
   'notices': Dest('notices', 'Write notices', Icons.campaign_outlined, 'School'),
+  'history': Dest('history', 'History of changes', Icons.history, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
 };
 
+/// A student who signs in sees their own records where a guardian sees their children.
+const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
+
 /// Short bar labels where the full name is long.
-const _barLabel = {'terms': 'Timetable', 'exams': 'Exams', 'roles': 'Roles', 'notices': 'Notices'};
+const _barLabel = {'terms': 'Timetable', 'exams': 'Exams', 'roles': 'Roles', 'notices': 'Notices', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['children', 'classes', 'students', 'fees', 'exams', 'people', 'terms', 'health', 'discipline', 'notices', 'roles', 'school'];
+const _priority = ['children', 'classes', 'students', 'fees', 'exams', 'people', 'terms', 'health', 'discipline', 'notices', 'roles', 'history', 'school'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Learning', 'Money', 'Care', 'School'];
 
@@ -95,7 +100,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || k == 'school') _destInfo[k]!,
+      if ((k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -126,6 +131,7 @@ Widget destPage(String key) => switch (key) {
   'school' => const SchoolTab(),
   'more' => const MorePage(),
   'today' => const TodayScreen(),
+  'history' => const AuditPage(),
   _ => areaPage(key),
 };
 
