@@ -86,6 +86,9 @@ class Classroom extends ChangeNotifier {
   String you = '';
   String role = 'student';
   bool live = false;
+
+  /// What the teacher sends in this lesson is kept to watch again.
+  bool record = false;
   bool chat = true;
   final people = <String, Person>{};
   final lines = <ChatLine>[];
@@ -218,6 +221,7 @@ class Classroom extends ChangeNotifier {
         you = m['you'] as String;
         role = m['role'] as String;
         live = m['live'] == true;
+        record = m['record'] == true;
         chat = m['chat'] != false;
         _ice = [for (final i in m['ice'] as List) Map<String, dynamic>.from(i as Map)];
         people
@@ -241,6 +245,7 @@ class Classroom extends ChangeNotifier {
         _receive();
       case 'live':
         live = m['live'] == true;
+        record = m['record'] == true;
       case 'line':
         lines.add(ChatLine.of(Map<String, dynamic>.from(m['line'] as Map)));
       case 'chat':

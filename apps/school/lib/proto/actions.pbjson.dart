@@ -4540,6 +4540,10 @@ const SettingsOnline$json = {
     {'1': 'minutes', '3': 3, '4': 1, '5': 18, '10': 'minutes'},
     {'1': 'daily', '3': 4, '4': 1, '5': 8, '10': 'daily'},
     {'1': 'weekly', '3': 5, '4': 1, '5': 18, '10': 'weekly'},
+    {'1': 'record', '3': 6, '4': 1, '5': 8, '9': 0, '10': 'record', '17': true},
+  ],
+  '8': [
+    {'1': '_record'},
   ],
 };
 
@@ -4547,7 +4551,8 @@ const SettingsOnline$json = {
 final $typed_data.Uint8List settingsOnlineDescriptor = $convert.base64Decode(
     'Cg5TZXR0aW5nc09ubGluZRIQCgNsb3cYASABKBJSA2xvdxISCgRoaWdoGAIgASgSUgRoaWdoEh'
     'gKB21pbnV0ZXMYAyABKBJSB21pbnV0ZXMSFAoFZGFpbHkYBCABKAhSBWRhaWx5EhYKBndlZWts'
-    'eRgFIAEoElIGd2Vla2x5');
+    'eRgFIAEoElIGd2Vla2x5EhsKBnJlY29yZBgGIAEoCEgAUgZyZWNvcmSIAQFCCQoHX3JlY29yZA'
+    '==');
 
 @$core.Deprecated('Use hoursSetDescriptor instead')
 const HoursSet$json = {

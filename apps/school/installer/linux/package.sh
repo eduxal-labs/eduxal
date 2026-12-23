@@ -23,7 +23,7 @@ Version: ${VERSION}
 Section: education
 Priority: optional
 Architecture: amd64
-Depends: libgtk-3-0, libpulse0
+Depends: libgtk-3-0, libpulse0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
 Maintainer: Eduxal <support@eduxal.com>
 Homepage: https://eduxal.com
 Description: Eduxal

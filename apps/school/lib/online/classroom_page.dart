@@ -196,7 +196,7 @@ class _ClassroomPageState extends State<ClassroomPage> {
               ],
             ),
             actions: [
-              if (r.live) const Pill('Live', tint: Tint.red),
+              if (r.live) Pill(r.record ? 'Recording' : 'Live', tint: Tint.red),
               if (r.teaching && r.state == RoomState.inside)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),

@@ -20,6 +20,7 @@ import 'free_times.dart';
 import 'join_page.dart' show signUp;
 import 'online_data.dart';
 import 'pay.dart';
+import 'recorded.dart';
 import 'times.dart';
 
 class LessonsPage extends StatefulWidget {
@@ -76,13 +77,14 @@ class _Learner extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final student = pickedChild(s) ?? s.access.children.first;
-    return SchoolWatch<({String name, List<Taking> subjects, List<Lesson> lessons, List<Span> free})>(
+    return SchoolWatch<({String name, List<Taking> subjects, List<Lesson> lessons, List<Span> free, List<(Recorded, Subject)> again})>(
       tables: onlineTables,
       query: (db, s) => (
         name: (db.value('SELECT name FROM students WHERE id = ?', [bytesOf(student)]) as String?) ?? '',
         subjects: takingOf(db, student),
         lessons: studentLessons(db, student, limit: 6),
         free: spansOf(db, bytesOf(student)),
+        again: recordedHere(s, student: student),
       ),
       builder: (context, v) {
         final me = student == s.access.self;
@@ -122,6 +124,10 @@ class _Learner extends StatelessWidget {
               children: [for (final l in v.lessons) LessonRow(l, forStudent: student)],
             ),
             Group(
+              title: 'Watch again',
+              children: [for (final (r, subject) in v.again) RecordedRow(r, subject: subject, student: student)],
+            ),
+            Group(
               title: 'Subjects',
               empty: can ? 'None yet. Tap + to take one.' : 'None yet.',
               children: [
@@ -135,6 +141,7 @@ class _Learner extends StatelessWidget {
                     action: t.bill == null ? null : 'Pay',
                     primary: t.bill?.late() ?? false,
                     onAction: () => openPay(context, invoice: t.bill?.id),
+                    onTap: () => go(context, RecordedPage(subject: t.subject, student: student)),
                     trailing: can
                         ? IconButton(tooltip: 'Change ${t.subject.name}', onPressed: () => _change(context, student, v.name, t), icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted))
                         : null,
@@ -153,11 +160,13 @@ class _Learner extends StatelessWidget {
       context,
       title: t.subject.name,
       options: [
+        ('watch', 'Recorded lessons', null),
         if (t.status == Enrolled.paused) ('resume', 'Start again', 'Looks for a class at the free times') else ('pause', 'Pause', 'Gives up the place in the class for now'),
         ('stop', 'Stop taking it', 'You can take it again any time'),
       ],
     );
     if (what == null || !context.mounted) return;
+    if (what == 'watch') return go(context, RecordedPage(subject: t.subject, student: student));
     if (what != 'resume' && t.status == Enrolled.active) {
       final ok = await confirm(
         context,
@@ -311,6 +320,7 @@ class _Teacher extends StatelessWidget {
                 icon: Icons.menu_book_outlined,
                 title: x.name,
                 tag: x.gradeName,
+                onTap: () => go(context, RecordedPage(subject: x)),
                 trailing: IconButton(tooltip: 'Remove ${x.name}', onPressed: () => removeSkill(context, s.me, x), icon: const Icon(Icons.close, size: 18, color: kMuted)),
               ),
           ],

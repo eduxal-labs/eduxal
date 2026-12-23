@@ -6,6 +6,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../api.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -14,6 +15,7 @@ import '../ui/scope.dart';
 import 'lessons_page.dart' show LessonRow;
 import 'online_data.dart';
 import 'pay.dart' show TeacherPay;
+import 'recorded.dart';
 import 'times.dart';
 
 enum _Tab { classes, lessons, prices, pay, rules }
@@ -190,23 +192,45 @@ Future<String?> _pickTeacher(BuildContext context, String subject, String title,
 class _Lessons extends StatelessWidget {
   const _Lessons();
   @override
-  Widget build(BuildContext context) => SchoolWatch<List<Lesson>>(
+  Widget build(BuildContext context) => SchoolWatch<({List<Lesson> coming, List<(Recorded, Subject)> taught})>(
     tables: onlineTables,
-    query: (db, s) => lessonsOf(db, limit: 100),
-    builder: (context, all) => _column([
+    query: (db, s) => (coming: lessonsOf(db, limit: 100), taught: recordedHere(s, limit: 60)),
+    builder: (context, v) => _column([
       Group(
         title: 'Coming lessons',
         empty: 'None yet.',
         children: [
-          for (final l in all)
+          for (final l in v.coming)
             LessonRow(
               l,
               trailing: l.open() ? null : IconButton(tooltip: 'Change this lesson', onPressed: () => _change(context, l), icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted)),
             ),
         ],
       ),
+      Group(
+        title: 'Recorded',
+        children: [
+          for (final (r, subject) in v.taught)
+            RecordedRow(
+              r,
+              subject: subject,
+              trailing: School.of(context).access.anywhere('meetings', 'cancel') ? IconButton(tooltip: 'Delete this recording', onPressed: () => _erase(context, r), icon: const Icon(Icons.delete_outline, size: 19, color: kMuted)) : null,
+            ),
+        ],
+      ),
     ]),
   );
+
+  Future<void> _erase(BuildContext context, Recorded r) async {
+    final s = School.of(context);
+    if (!await confirm(context, title: 'Delete this recording?', body: '${r.topic.isEmpty ? 'The lesson' : r.topic}, ${whenWords(r.starts)}. Nobody can watch it again.', yes: 'Delete', danger: true)) return;
+    try {
+      await api.c.delete('/schools/${s.id}/recordings/${r.id}');
+      done('Deleted.');
+    } on ApiError catch (e) {
+      toast(e.message, bad: true);
+    }
+  }
 
   Future<void> _change(BuildContext context, Lesson l) async {
     final s = School.of(context), id = bytesOf(l.id), when = whenWords(l.starts);
@@ -380,10 +404,10 @@ class _Rules extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SchoolWatch<Rec>(
     tables: const {'settings'},
-    query: (db, s) => db.first('SELECT low, high, minutes, daily, weekly FROM settings LIMIT 1') ?? const {},
+    query: (db, s) => db.first('SELECT low, high, minutes, daily, weekly, record FROM settings LIMIT 1') ?? const {},
     builder: (context, r) {
-      final low = (r['low'] as int?) ?? 5, high = (r['high'] as int?) ?? 20, minutes = (r['minutes'] as int?) ?? 60, daily = r['daily'] == 1, weekly = (r['weekly'] as int?) ?? 2;
-      void edit() => _edit(context, low, high, minutes, daily, weekly);
+      final low = (r['low'] as int?) ?? 5, high = (r['high'] as int?) ?? 20, minutes = (r['minutes'] as int?) ?? 60, daily = r['daily'] == 1, weekly = (r['weekly'] as int?) ?? 2, record = r['record'] != 0;
+      void edit() => _edit(context, low, high, minutes, daily, weekly, record);
       return _column([
         Group(
           title: 'How classes are made',
@@ -391,6 +415,7 @@ class _Rules extends StatelessWidget {
             Item(icon: Icons.groups_outlined, title: 'Class size', right: '$low to $high students', onTap: edit),
             Item(icon: Icons.date_range_outlined, title: 'Lessons in each subject', right: daily ? 'Every day they share' : '$weekly a week', onTap: edit),
             Item(icon: Icons.schedule, title: 'Length of a lesson', right: '$minutes minutes', onTap: edit),
+            Item(icon: LucideIcons.circlePlay, title: 'Record lessons', right: record ? 'Yes' : 'No', onTap: edit),
           ],
         ),
         const SizedBox(height: 12),
@@ -399,7 +424,7 @@ class _Rules extends StatelessWidget {
     },
   );
 
-  Future<void> _edit(BuildContext context, int low, int high, int minutes, bool daily, int weekly) async {
+  Future<void> _edit(BuildContext context, int low, int high, int minutes, bool daily, int weekly, bool record) async {
     final s = School.of(context);
     await openForm(
       context,
@@ -410,6 +435,7 @@ class _Rules extends StatelessWidget {
         FieldSpec('high', 'At most (students)', type: FieldType.number, required: true, value: '$high'),
         FieldSpec('often', 'Lessons in each subject', type: FieldType.select, required: true, value: daily ? 'daily' : '$weekly', options: [('daily', 'Every day they share'), for (var i = 1; i <= 7; i++) ('$i', i == 1 ? 'Once a week' : '$i a week')]),
         FieldSpec('minutes', 'Length of a lesson', type: FieldType.select, required: true, value: '$minutes', options: [for (final m in {30, 45, 60, 75, 90, 120, minutes}) ('$m', '$m minutes')]),
+        FieldSpec('record', 'Record lessons', type: FieldType.select, required: true, value: record ? 'yes' : 'no', options: const [('yes', 'Yes, only the teacher'), ('no', 'No')]),
       ],
       onSubmit: (v) async {
         final a = int.tryParse(v.text('low') ?? ''), b = int.tryParse(v.text('high') ?? '');
@@ -419,9 +445,9 @@ class _Rules extends StatelessWidget {
         s.sync.act(
           'settings',
           'online',
-          SettingsOnline(low: Int64(a), high: Int64(b), minutes: Int64(length), daily: every, weekly: Int64(times)),
+          SettingsOnline(low: Int64(a), high: Int64(b), minutes: Int64(length), daily: every, weekly: Int64(times), record: v.text('record') == 'yes'),
           what: 'Change how online classes are made',
-          local: (l) => l.put('settings', {'id': bytesOf(s.id), 'low': a, 'high': b, 'minutes': length, 'daily': every ? 1 : 0, 'weekly': times, 'updated': DateTime.now().millisecondsSinceEpoch}),
+          local: (l) => l.put('settings', {'id': bytesOf(s.id), 'low': a, 'high': b, 'minutes': length, 'daily': every ? 1 : 0, 'weekly': times, 'record': v.text('record') == 'yes' ? 1 : 0, 'updated': DateTime.now().millisecondsSinceEpoch}),
         );
         done('Saved.', offline: !s.sync.online);
       },

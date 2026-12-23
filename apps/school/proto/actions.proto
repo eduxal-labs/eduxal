@@ -1420,6 +1420,7 @@ message SettingsOnline {
   sint64 minutes = 3;
   bool daily = 4;
   sint64 weekly = 5;
+  optional bool record = 6;
 }
 
 // ---- hours (61) ----

@@ -14302,6 +14302,7 @@ class SettingsOnline extends $pb.GeneratedMessage {
     $fixnum.Int64? minutes,
     $core.bool? daily,
     $fixnum.Int64? weekly,
+    $core.bool? record,
   }) {
     final result = SettingsOnline._();
     if (low != null) result.low = low;
@@ -14309,6 +14310,7 @@ class SettingsOnline extends $pb.GeneratedMessage {
     if (minutes != null) result.minutes = minutes;
     if (daily != null) result.daily = daily;
     if (weekly != null) result.weekly = weekly;
+    if (record != null) result.record = record;
     return result;
   }
 
@@ -14335,6 +14337,7 @@ class SettingsOnline extends $pb.GeneratedMessage {
     ..aOB(4, _omitFieldNames ? '' : 'daily')
     ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'weekly', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(6, _omitFieldNames ? '' : 'record')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -14403,6 +14406,15 @@ class SettingsOnline extends $pb.GeneratedMessage {
   $core.bool hasWeekly() => $_has(4);
   @$pb.TagNumber(5)
   void clearWeekly() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get record => $_getBF(5);
+  @$pb.TagNumber(6)
+  set record($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRecord() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRecord() => $_clearField(6);
 }
 
 class HoursSet_RowsItem extends $pb.GeneratedMessage {

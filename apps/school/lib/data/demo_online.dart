@@ -147,12 +147,17 @@ void seedOnline(Db db) {
       lesson(science, ruth, day.add(Duration(days: i * 2 - 1, hours: 17)), status: i == 2 ? Meeting.uncovered : Meeting.planned);
     }
     // lessons already taught, some of them paid
-    if (!demoFamily) {
+    if (demoFamily) {
+      for (var i = 1; i <= 2; i++) {
+        final t = day.add(Duration(days: -2 * i, hours: 18)).millisecondsSinceEpoch;
+        s.ins('meetings', {'id': s.id(), 'stream': maths, 'teacher': peter, 'item': topics[i], 'kind': 0, 'starts': t, 'ends': t + 3600000, 'began': t, 'ended': t + 3600000, 'slot': t, 'status': Meeting.done, 'recording': t + 3700000, 'created': s.ms, 'updated': s.ms});
+      }
+    } else {
       final paid = s.id();
       s.ins('payouts', {'id': paid, 'teacher': me, 'lessons': 4, 'amount': 320000, 'until': s.ms - 20 * aDay, 'method': 1, 'reference': 'SLK4X81Q', 'paid': s.ms - 18 * aDay, 'staff': me, 'created': s.ms - 18 * aDay});
       for (final (who, stream, back, payout) in [for (var i = 1; i <= 4; i++) (me, maths, 2 * i, null), for (var i = 0; i < 4; i++) (me, maths, 20 + 2 * i, paid), for (var i = 1; i <= 3; i++) (ruth, science, 3 * i, null)]) {
         final t = day.add(Duration(days: -back, hours: 18)).millisecondsSinceEpoch;
-        s.ins('meetings', {'id': s.id(), 'stream': stream, 'teacher': who, 'starts': t, 'ends': t + 3600000, 'began': t, 'ended': t + 3600000, 'slot': t, 'status': Meeting.done, 'amount': 80000, 'payout': payout, 'created': s.ms, 'updated': s.ms});
+        s.ins('meetings', {'id': s.id(), 'stream': stream, 'teacher': who, 'starts': t, 'ends': t + 3600000, 'began': t, 'ended': t + 3600000, 'slot': t, 'status': Meeting.done, 'amount': 80000, 'payout': payout, 'item': stream == maths ? topics[back % 3] : null, 'kind': stream == maths ? 0 : null, 'recording': back > 4 ? null : t + 3700000, 'created': s.ms, 'updated': s.ms});
       }
     }
     db.touch(db.select("SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => r['name'] as String));

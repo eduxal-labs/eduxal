@@ -17,3 +17,10 @@ The engine-free tests in `test/` run with plain `flutter test`.
 2. `flutter build linux --debug -t test_e2e/classroom_app.dart`, then start two copies, each with `ROOM_URL` (address + query), `ROOM_TOKEN` and `ACT` (what it does by itself, for example `mic screen begin let:Amina` and `hand wait-speak mic`). Each prints what it sees every second.
 
 Without a sound card, use PulseAudio null sinks with a different `module-sine` tone for each copy, and record what the other one plays.
+
+## A recorded lesson, with real sound
+
+`test_e2e/watch_app.dart` is the player alone. Serve a folder with `index.json`, `sound.mp3` and `pictures/{pack}`
+(services `school/docs/protocol.md`, "Recordings"; the server must answer `Range`) and run it with
+`--dart-define=TAPE=http://localhost:8797/w`. On Linux the build needs `libgstreamer1.0-dev` and
+`libgstreamer-plugins-base1.0-dev`, and playing needs GStreamer's base and good plugins.
