@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../data/days.dart';
 import '../data/db.dart';
+import '../data/answers.dart';
 import '../data/ids.dart';
 import '../ui/scope.dart';
 
@@ -255,16 +256,25 @@ List<Work> resultsOf(Db db, Kid k) => [
     )..scanId = r['scan'] == null ? null : hexOf(r['scan']),
 ];
 
+/// The scanned pages of a student's paper, in order (sheet ids, hex).
+List<String> pagesOf(Db db, Kid k, String item) => [
+  for (final r in db.select('SELECT id FROM sheets WHERE student = ? AND item = ? ORDER BY page', [k.bytes, bytesOf(item)])) hexOf(r['id']),
+];
+
 class Answer {
-  Answer(this.score, this.marks, this.feedback);
+  Answer(this.score, this.marks, this.feedback, this.cuts);
   final int score;
   final int marks;
   final String feedback;
+
+  /// Pictures of the answer cut from the scanned pages ("sheet/n").
+  final List<String> cuts;
 }
 
+/// The answers to one piece of work, in the order they are on the paper.
 List<Answer> answersOf(Db db, Kid k, String item) => [
-  for (final r in db.select('SELECT score, marks, feedback FROM answers WHERE student = ? AND item = ? ORDER BY question', [k.bytes, bytesOf(item)]))
-    Answer((r['score'] as int?) ?? 0, (r['marks'] as int?) ?? 0, (r['feedback'] as String?) ?? ''),
+  for (final r in answerRows(db, item, student: k.bytes))
+    Answer((r['score'] as int?) ?? 0, (r['marks'] as int?) ?? 0, (r['feedback'] as String?) ?? '', cutsOf(r)),
 ];
 
 class Report {

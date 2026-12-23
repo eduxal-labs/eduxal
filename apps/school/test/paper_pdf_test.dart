@@ -18,10 +18,10 @@ class _Store extends ContentStore {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('QR payloads follow the agreed layout', () {
-    final page = pageCode('6763a1f0a1b2c3d4e5f60001', '6763a1f0a1b2c3d4e5f60002', 3);
-    expect(page.length, 26);
-    expect(page.first, 1);
-    expect(page.last, 3);
+    final page = pageCode('6763a1f0a1b2c3d4e5f60001', '6763a1f0a1b2c3d4e5f60002', 3, pages: 4, questions: 9, marks: 300);
+    expect(page.length, 30);
+    expect(page.first, 2);
+    expect(page.sublist(25), [3, 4, 9, 1, 44]);
     final q = questionCode('6763a1f0a1b2c3d4e5f60003', '6763a1f0a1b2c3d4e5f60004');
     expect(q.length, 25);
     expect(q.sublist(1, 13), [0x67, 0x63, 0xa1, 0xf0, 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x00, 0x03]);

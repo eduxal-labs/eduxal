@@ -104,6 +104,8 @@ class Relation extends $pb.ProtobufEnum {
       Relation._(8, _omitEnumNames ? '' : 'RELATION_MEMBER');
   static const Relation RELATION_COLLEAGUE =
       Relation._(9, _omitEnumNames ? '' : 'RELATION_COLLEAGUE');
+  static const Relation RELATION_STUDENT =
+      Relation._(10, _omitEnumNames ? '' : 'RELATION_STUDENT');
 
   static const $core.List<Relation> values = <Relation>[
     RELATION_SELF,
@@ -116,10 +118,11 @@ class Relation extends $pb.ProtobufEnum {
     RELATION_STAFF,
     RELATION_MEMBER,
     RELATION_COLLEAGUE,
+    RELATION_STUDENT,
   ];
 
   static final $core.List<Relation?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 10);
   static Relation? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

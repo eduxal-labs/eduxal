@@ -1,41 +1,63 @@
-// AI mark review: AI marks not reviewed yet (results.marker = 0, status 1 marked), one at a
-// time, with the scanned answer, why the AI was unsure, the marking scheme and a stepper to change
-// the mark before confirming. Confirming an unchanged mark is results.review; a changed one is
-// results.override with the new total. Each confirm is its own action, so leaving keeps what was
-// confirmed. Phone: one answer per screen, confirm at the bottom. Desktop: three panes (list of
-// answers, scanned answer, mark and scheme), Enter confirms and − / + change the mark.
+// AI mark review: the answers the AI was unsure about (answers.unsure), one at a time, with the
+// answer cut from the scan, why the AI was unsure, the marking scheme with what it found, and a
+// stepper to change the mark before confirming. Confirming is answers.mark, changed or not: the mark is
+// then the teacher's, and the school adds up the result. Each confirm is its own action, so leaving
+// keeps what was confirmed. With a student it shows that student's whole paper, sure marks too. Phone:
+// one answer per screen, confirm at the bottom. Desktop: three panes (list of answers, scanned answer,
+// mark and scheme), Enter confirms and − / + change the mark.
 
+import 'package:eduxal_core/content.dart';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../content/store.dart';
+import '../data/answers.dart';
+import '../data/db.dart' show Rec;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/photo.dart' show ScanView, scanBytes;
 import '../ui/scope.dart';
 import 'classes_data.dart';
 import 'classes_ui.dart';
 
-class _Unsure {
-  _Unsure({required this.student, required this.name, required this.ai, required this.max, required this.total, this.question, this.why});
+class _Answer {
+  _Answer(Rec r)
+    : student = hexOf(r['student']),
+      name = (r['name'] as String?) ?? 'Student',
+      question = hexOf(r['question']),
+      version = r['version'] == null ? null : hexOf(r['version']),
+      lesson = r['lesson'] == null ? null : hexOf(r['lesson']),
+      score = (r['score'] as int?) ?? 0,
+      max = (r['marks'] as int?) ?? 0,
+      unsure = r['unsure'] as int?,
+      byTeacher = r['marker'] != 0,
+      cuts = cutsOf(r),
+      points = pointsOf(r);
   final String student;
   final String name;
+  final String question;
+  final String? version;
+  final String? lesson;
 
-  /// The AI's mark for the answer under review (or for the whole paper when there is no answer row).
-  final int ai;
+  /// The mark now, out of [max].
+  final int score;
   final int max;
-
-  /// The result's total score, which a changed mark moves by the difference.
-  final int total;
-  final String? question;
-  final String? why;
+  final int? unsure;
+  final bool byTeacher;
+  final List<String> cuts;
+  final List<int> points;
 }
 
 class ReviewPage extends StatefulWidget {
-  const ReviewPage({super.key, required this.item});
+  const ReviewPage({super.key, required this.item, this.student});
   final String item;
+
+  /// Show all of this student's answers instead of everyone's unsure ones.
+  final String? student;
   @override
   State<ReviewPage> createState() => _ReviewPageState();
 }
@@ -44,8 +66,7 @@ class _ReviewPageState extends State<ReviewPage> {
   bool _loaded = false;
   String _title = 'Work';
   String _stream = '';
-  int _aiMarked = 0;
-  List<_Unsure> _list = [];
+  List<_Answer> _list = [];
   final Map<int, int> _scores = {};
   final Set<int> _done = {};
   int _i = 0;
@@ -60,31 +81,42 @@ class _ReviewPageState extends State<ReviewPage> {
     final db = s.db;
     final id = bytesOf(widget.item);
     final w = workById(db, s.access, widget.item);
-    final head = db.first('SELECT title, marks, allocation FROM assessments WHERE id = ? UNION ALL SELECT title, marks, allocation FROM homeworks WHERE id = ?', [id, id]);
+    final head = db.first('SELECT title, allocation FROM assessments WHERE id = ? UNION ALL SELECT title, allocation FROM homeworks WHERE id = ?', [id, id]);
     _title = w?.title ?? (head?['title'] as String?) ?? 'Work';
-    final marks = w?.marks ?? (head?['marks'] as int?) ?? 0;
     final alloc = head?['allocation'];
     _stream = w?.streamName ?? (alloc == null ? '' : streamName(db, hexOf(db.value('SELECT stream FROM allocations WHERE id = ?', [alloc]))));
-    _aiMarked = db.count('SELECT count(*) FROM results WHERE item = ? AND marker = 0', [id]);
-    _list = [
-      for (final r in db.select(
-        'SELECT r.student, r.score, st.name FROM results r JOIN students st ON st.id = r.student WHERE r.item = ? AND r.marker = 0 AND r.status = 1 ORDER BY st.name',
-        [id],
-      ))
-        () {
-          final a = db.first('SELECT question, score, marks, feedback FROM answers WHERE student = ? AND item = ? ORDER BY (marks - score) DESC LIMIT 1', [r['student'], id]);
-          final total = (r['score'] as int?) ?? 0;
-          return _Unsure(
-            student: hexOf(r['student']),
-            name: (r['name'] as String?) ?? 'Student',
-            ai: a == null ? total : (a['score'] as int?) ?? 0,
-            max: a == null ? marks : (a['marks'] as int?) ?? marks,
-            total: total,
-            question: a == null ? null : hexOf(a['question']),
-            why: a?['feedback'] as String?,
-          );
-        }(),
-    ];
+    final who = widget.student;
+    _list = [for (final r in answerRows(db, widget.item, student: who == null ? null : bytesOf(who), unsure: who == null)) _Answer(r)];
+    // answers that need nothing count as confirmed
+    for (final (i, x) in _list.indexed) {
+      if (x.unsure == null) _done.add(i);
+    }
+    final first = _list.indexWhere((x) => x.unsure != null);
+    if (first > 0) _i = first;
+    _fetch();
+  }
+
+  /// The question of the answer on screen, from the copy on this device when offline.
+  Future<Question?> _question(_Answer a) => _questions.putIfAbsent(a.question, () async {
+    if (a.version == null) return null;
+    try {
+      return await _store.question(a.question, a.version!);
+    } catch (_) {
+      _questions.remove(a.question);
+      return null;
+    }
+  });
+  final _questions = <String, Future<Question?>>{};
+  late final _store = ContentStore(School.of(context).id);
+
+  /// Gets the next pictures early, so moving on does not wait for them.
+  void _fetch() {
+    final school = School.of(context).id;
+    for (final a in _list.skip(_i).take(4)) {
+      for (final c in a.cuts) {
+        scanBytes(school, c);
+      }
+    }
   }
 
   @override
@@ -93,37 +125,40 @@ class _ReviewPageState extends State<ReviewPage> {
     super.dispose();
   }
 
-  _Unsure get _cur => _list[_i];
-  int _score(int i) => _scores[i] ?? _list[i].ai;
+  _Answer get _cur => _list[_i];
+  int _score(int i) => _scores[i] ?? _list[i].score;
+
+  /// Nothing left to do for this answer: a changed mark can still be confirmed.
+  bool _settled(int i) => _done.contains(i) && !_scores.containsKey(i);
   int get _left => _list.length - _done.length;
+  String get _heading => widget.student == null ? 'Review AI marks' : _list.firstOrNull?.name ?? 'Paper';
 
   void _bump(int d) {
-    if (_list.isEmpty || _done.contains(_i)) return;
+    if (_list.isEmpty) return;
     setState(() => _scores[_i] = (_score(_i) + d).clamp(0, _cur.max));
   }
 
   void _accept() {
-    if (_list.isEmpty || _done.contains(_i)) return;
+    if (_list.isEmpty || _settled(_i)) return;
     final s = School.of(context);
-    final u = _cur;
+    final a = _cur;
     final score = _score(_i);
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final st = bytesOf(u.student);
-    final item = bytesOf(widget.item);
-    if (score == u.ai) {
-      s.sync.act('results', 'review', ResultsReview(student: st, item: item), what: 'Confirmed the AI mark for ${u.name} in $_title', local: (l) {
-        patch(l, s.db, 'results', {'student': st, 'item': item}, {'status': 2, 'updated': now});
-      });
-    } else {
-      final total = (u.total + score - u.ai).clamp(0, 1 << 30);
-      s.sync.act('results', 'override', ResultsOverride(student: st, item: item, score: Int64(total)), what: 'Changed ${u.name}\'s mark in $_title to $total', local: (l) {
-        patch(l, s.db, 'results', {'student': st, 'item': item}, {'score': total, 'marker': 1, 'status': 2, 'updated': now});
-        if (u.question != null) patch(l, s.db, 'answers', {'student': st, 'item': item, 'question': bytesOf(u.question!)}, {'score': score, 'updated': now});
-      });
-    }
-    setState(() => _done.add(_i));
-    if (_left == 0) {
-      done('All ${plural(_list.length, 'mark')} confirmed. $_title is ready to release.', offline: !s.sync.online);
+    final key = {'student': bytesOf(a.student), 'item': bytesOf(widget.item), 'question': bytesOf(a.question)};
+    s.sync.act(
+      'answers',
+      'mark',
+      AnswersMark(student: bytesOf(a.student), item: bytesOf(widget.item), question: bytesOf(a.question), score: Int64(score), marks: Int64(a.max)),
+      what: score == a.score ? 'Confirmed the AI mark for ${a.name} in $_title' : 'Changed ${a.name}\'s mark in $_title to $score of ${a.max}',
+      local: (l) => patch(l, s.db, 'answers', key, {'score': score, 'unsure': null, 'marker': 1, 'updated': DateTime.now().millisecondsSinceEpoch}),
+    );
+    final was = _left;
+    setState(() {
+      _list[_i] = _Answer({...s.db.first('SELECT * FROM answers WHERE student = ? AND item = ? AND question = ?', key.values.toList())!, 'name': a.name});
+      _scores.remove(_i);
+      _done.add(_i);
+    });
+    if (_left == 0 && was > 0) {
+      done(widget.student == null ? 'All ${plural(_list.length, 'mark')} confirmed. $_title is ready to release.' : '${a.name}\'s paper is checked.', offline: !s.sync.online);
       Navigator.of(context).pop();
       return;
     }
@@ -131,6 +166,7 @@ class _ReviewPageState extends State<ReviewPage> {
       final j = (_i + k) % _list.length;
       if (!_done.contains(j)) {
         setState(() => _i = j);
+        _fetch();
         break;
       }
     }
@@ -155,47 +191,89 @@ class _ReviewPageState extends State<ReviewPage> {
     return KeyEventResult.handled;
   }
 
-  String get _acceptLabel => _done.contains(_i) ? 'Confirmed' : 'Confirm ${_score(_i)} of ${_cur.max}';
+  String get _acceptLabel => _settled(_i) ? '${_cur.byTeacher ? 'Confirmed' : 'Marked'} · ${_cur.score} of ${_cur.max}' : 'Confirm ${_score(_i)} of ${_cur.max}';
+  String _where(int i) => 'Question ${1 + [for (final x in _list.take(i)) if (x.student == _list[i].student) x].length}';
 
   @override
   Widget build(BuildContext context) => isWide(context) ? _desktop(context) : _phone(context);
 
-  Widget _paper() => PaperBox(
-    question: _cur.question == null ? '$_title · whole paper' : '$_title · one answer',
-    placeholder: 'The scanned answer shows here once the marked sheet is on this device.',
-  );
+  Widget _paper() => _cur.cuts.isEmpty
+      ? PaperBox(question: _title, placeholder: 'This answer was marked by hand, so there is no picture of it.')
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, c) in _cur.cuts.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                child: ScanView(key: ValueKey(c), scan: c, height: null, title: _cur.name),
+              ),
+          ],
+        );
 
   Widget _aiBox() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: Tint.amber.bg, borderRadius: BorderRadius.circular(12)),
-        child: Text.rich(
-          TextSpan(
-            style: Ex.text(size: 14, color: const Color(0xFF6B4100), height: 1.45),
-            children: [
-              TextSpan(text: 'Why the AI was unsure. ', style: Ex.text(size: 14, weight: FontWeight.w700, color: const Color(0xFF6B4100))),
-              TextSpan(text: _cur.why ?? 'The AI marked this answer but was not confident. Check it against the scheme.'),
-            ],
-          ),
+      if (_cur.unsure != null) ...[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(color: Tint.amber.bg, borderRadius: BorderRadius.circular(12)),
+          child: Text(whyUnsure(_cur.unsure), style: Ex.text(size: 14, color: const Color(0xFF6B4100), height: 1.45)),
         ),
-      ),
-      const SizedBox(height: 10),
-      Text.rich(
-        TextSpan(
-          style: Ex.text(size: 13, color: kMuted, height: 1.45),
-          children: [
-            TextSpan(text: 'Marking scheme: ', style: Ex.text(size: 13, weight: FontWeight.w600, color: kBody)),
-            TextSpan(text: 'up to ${plural(_cur.max, 'mark')} for this ${_cur.question == null ? 'paper' : 'answer'}. The AI gave ${_cur.ai}.'),
-          ],
-        ),
+        const SizedBox(height: 12),
+      ],
+      FutureBuilder<Question?>(
+        key: ValueKey(_cur.question),
+        future: _question(_cur),
+        builder: (context, snap) {
+          final q = snap.data;
+          if (q != null) return _scheme(q);
+          if (snap.connectionState != ConnectionState.done) return const SizedBox(height: 40);
+          return Text('The marking scheme shows here when you are online.', style: Ex.text(size: 13, color: kMuted, height: 1.45));
+        },
       ),
     ],
   );
 
+  /// The marking scheme, each point with whether the AI found it in the answer.
+  Widget _scheme(Question q) {
+    var n = 0;
+    final rows = <Widget>[];
+    for (final p in q.parts) {
+      final answer = p.answer is int && p.options.isNotEmpty ? '${letter(p.answer as int)}: ${p.options[p.answer as int]}' : '${p.answer ?? ''}';
+      if (answer.isNotEmpty) {
+        rows.add(Padding(padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 12, bottom: 2), child: RichView('${p.label == null ? '' : '(${p.label}) '}**Answer:** $answer', style: Ex.text(size: 14, color: kBody, height: 1.45))));
+      }
+      for (final point in p.rubric) {
+        final sure = n < _cur.points.length ? _cur.points[n] : null;
+        n++;
+        final (icon, tint, tip) = switch (sure) {
+          null => (Icons.radio_button_unchecked, Tint.muted, ''),
+          >= 80 => (Icons.check_circle, Tint.teal, 'Found'),
+          <= 20 => (Icons.cancel_outlined, Tint.red, 'Not found'),
+          _ => (LucideIcons.circleHelp, Tint.amber, '$sure% sure it is there'),
+        };
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Tooltip(message: tip, child: Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 19, color: tint.fg))),
+                const SizedBox(width: 10),
+                Expanded(child: RichView('${point.point}${point.accept.isEmpty ? '' : ' · also ${point.accept.join(', ')}'}', style: Ex.text(size: 14, color: kBody, height: 1.4))),
+                const SizedBox(width: 10),
+                Text('${point.marks}', style: Ex.text(size: 14, weight: FontWeight.w700, color: kMuted)),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+
   Widget _stepper() {
-    final changed = _score(_i) != _cur.ai;
+    final changed = _score(_i) != _cur.score;
     Widget round(String label, String tip, VoidCallback f) => Tooltip(
       message: tip,
       child: SizedBox(
@@ -203,7 +281,7 @@ class _ReviewPageState extends State<ReviewPage> {
         height: 48,
         child: OutlinedButton(
           style: OutlinedButton.styleFrom(shape: const CircleBorder(), padding: EdgeInsets.zero, side: const BorderSide(color: Color(0xFFD5D2C8))),
-          onPressed: _done.contains(_i) ? null : f,
+          onPressed: f,
           child: Text(label, style: Ex.text(size: 24, weight: FontWeight.w500)),
         ),
       ),
@@ -237,7 +315,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Widget _empty() => Padding(
     padding: const EdgeInsets.all(16),
-    child: Note('Nothing to review in $_title. Every mark the AI was unsure about has been confirmed.', tint: Tint.teal, icon: Icons.check_circle_outline),
+    child: Note(widget.student == null ? 'Nothing to review in $_title. Every mark the AI was unsure about has been confirmed.' : 'Nothing on this paper is marked yet.', tint: widget.student == null ? Tint.teal : Tint.muted, icon: Icons.check_circle_outline),
   );
 
   // ---------- phone ----------
@@ -251,8 +329,8 @@ class _ReviewPageState extends State<ReviewPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Review AI marks', style: Ex.heading(size: 16)),
-            Text([_title, _stream, if (_list.isNotEmpty) '$_left left'].where((x) => x.isNotEmpty).join(' · '), style: Ex.text(size: 12.5, color: kMuted)),
+            Text(_heading, style: Ex.heading(size: 16)),
+            Text([_title, _stream, if (_left > 0) '$_left left'].where((x) => x.isNotEmpty).join(' · '), style: Ex.text(size: 12.5, color: kMuted)),
           ],
         ),
       ),
@@ -269,11 +347,18 @@ class _ReviewPageState extends State<ReviewPage> {
                           for (var i = 0; i < _list.length; i++) ...[
                             if (i > 0) const SizedBox(width: 6),
                             Expanded(
-                              child: Container(
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(2),
-                                  color: _done.contains(i) ? const Color(0xFF00897B) : i == _i ? Ex.ink : const Color(0xFFD5D2C8),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setState(() => _i = i),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  child: Container(
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(2),
+                                      color: i == _i ? Ex.ink : _done.contains(i) ? const Color(0xFF00897B) : const Color(0xFFD5D2C8),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -285,7 +370,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Expanded(child: Text(_cur.name, style: Ex.text(size: 17, weight: FontWeight.w700))),
+                          Expanded(child: Text(widget.student == null ? _cur.name : _where(_i), style: Ex.text(size: 17, weight: FontWeight.w700))),
                           Text('${_i + 1} of ${_list.length}', style: Ex.text(size: 13, weight: FontWeight.w600, color: kMuted)),
                         ],
                       ),
@@ -305,7 +390,7 @@ class _ReviewPageState extends State<ReviewPage> {
                     top: false,
                     child: FilledButton(
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                      onPressed: _done.contains(_i) ? null : _accept,
+                      onPressed: _settled(_i) ? null : _accept,
                       child: Text(_acceptLabel, style: Ex.text(size: 17, weight: FontWeight.w700, color: Ex.white)),
                     ),
                   ),
@@ -340,13 +425,13 @@ class _ReviewPageState extends State<ReviewPage> {
                           children: [
                             Text(['Classes', if (_stream.isNotEmpty) _stream, _title].join(' / '), style: Ex.text(size: 13, weight: FontWeight.w500, color: kMuted)),
                             const SizedBox(height: 2),
-                            Text('Review AI marks', style: Ex.heading(size: 24, weight: FontWeight.w800)),
+                            Text(_heading, style: Ex.heading(size: 24, weight: FontWeight.w800)),
                           ],
                         ),
                       ),
-                      Text('$_aiMarked marked by AI · $_left to review', style: Ex.text(size: 14, weight: FontWeight.w600, color: kBody)),
+                      Text(_left > 0 ? '$_left to review' : '', style: Ex.text(size: 14, weight: FontWeight.w600, color: kBody)),
                       const SizedBox(width: 16),
-                      OutlinedButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('Finish later')),
+                      OutlinedButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(_left > 0 ? 'Finish later' : 'Close')),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -363,7 +448,7 @@ class _ReviewPageState extends State<ReviewPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Container(color: const Color(0xFFF6F5EF), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), child: Text('UNSURE ANSWERS', style: head)),
+                              Container(color: const Color(0xFFF6F5EF), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), child: Text(widget.student == null ? 'UNSURE ANSWERS' : 'ANSWERS', style: head)),
                               for (var i = 0; i < _list.length; i++) _listRow(i),
                             ],
                           ),
@@ -376,15 +461,13 @@ class _ReviewPageState extends State<ReviewPage> {
                               Text.rich(
                                 TextSpan(
                                   children: [
-                                    TextSpan(text: _cur.name, style: Ex.text(size: 17, weight: FontWeight.w700)),
+                                    TextSpan(text: widget.student == null ? _cur.name : _where(_i), style: Ex.text(size: 17, weight: FontWeight.w700)),
                                     TextSpan(text: ' · ${_i + 1} of ${_list.length}', style: Ex.text(size: 14, weight: FontWeight.w500, color: kMuted)),
                                   ],
                                 ),
                               ),
                               const SizedBox(height: 10),
                               _paper(),
-                              const SizedBox(height: 10),
-                              Text('Cut from the scanned sheet. Open the full page to see the rest of the paper.', style: Ex.text(size: 13, color: kMuted)),
                             ],
                           ),
                         ),
@@ -402,7 +485,7 @@ class _ReviewPageState extends State<ReviewPage> {
                               const SizedBox(height: 16),
                               FilledButton(
                                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                                onPressed: _done.contains(_i) ? null : _accept,
+                                onPressed: _settled(_i) ? null : _accept,
                                 child: Text(_acceptLabel),
                               ),
                               const SizedBox(height: 10),
@@ -446,8 +529,8 @@ class _ReviewPageState extends State<ReviewPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(u.name, style: Ex.text(size: 14, weight: FontWeight.w600)),
-                    Text(_done.contains(i) ? 'Confirmed' : u.question == null ? 'Whole paper' : 'One answer', style: Ex.text(size: 12.5, color: kMuted)),
+                    Text(widget.student == null ? u.name : _where(i), style: Ex.text(size: 14, weight: FontWeight.w600)),
+                    Text(!_done.contains(i) ? 'To check' : u.byTeacher ? 'Confirmed' : 'Marked by AI', style: Ex.text(size: 12.5, color: kMuted)),
                   ],
                 ),
               ),

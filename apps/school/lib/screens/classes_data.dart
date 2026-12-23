@@ -12,7 +12,7 @@ import '../ui/today_items.dart' show dayStart;
 /// Tables the Classes screens read, so they refresh when any of them change.
 const classTables = {
   'streams', 'grades', 'placements', 'students', 'allocations', 'subjects', 'registers', 'attendance', 'assessments', 'homeworks',
-  'results', 'answers', 'reports', 'lines', 'progress', 'topics', 'lessons', 'terms', 'bands', 'guardians', 'users', 'conditions', 'changes', 'papers', 'exams',
+  'results', 'answers', 'sheets', 'reports', 'lines', 'progress', 'topics', 'lessons', 'terms', 'bands', 'guardians', 'users', 'conditions', 'changes', 'papers', 'exams',
 };
 
 /// Attendance statuses (attendance stores only exceptions; no row means present).
@@ -100,6 +100,8 @@ class Work {
     required this.subjectName,
     required this.got,
     required this.unsure,
+    required this.problems,
+    required this.reading,
     required this.aiMarked,
     required this.released,
     required this.mean,
@@ -115,20 +117,26 @@ class Work {
   final String streamName;
   final String subjectName;
 
-  /// Results on the device; AI results still to review; results marked by the AI; released ones.
+  /// Students with a mark; answers the AI was unsure about; students whose marks are all the AI's; released ones.
   final int got;
   final int unsure;
+
+  /// Scanned pages that need a person (not readable, whose is it), and pages still being read and marked.
+  final int problems;
+  final int reading;
   final int aiMarked;
   final int released;
   final double? mean;
 
   int get kind => homework ? 1 : 0;
-  bool get waitingForScans => got == 0;
-  bool get scansDue => got == 0 && due != null && due! <= DateTime.now().millisecondsSinceEpoch + 86400000;
+  bool get waitingForScans => got == 0 && problems == 0 && reading == 0;
+  bool get scansDue => waitingForScans && due != null && due! <= DateTime.now().millisecondsSinceEpoch + 86400000;
 
   /// What state it is in, in plain words.
   String get state {
-    if (unsure > 0) return '$aiMarked marked by AI · $unsure to review';
+    if (unsure > 0) return '$got marked · $unsure to review';
+    if (problems > 0) return '$problems scanned ${problems == 1 ? 'page needs' : 'pages need'} you';
+    if (reading > 0) return 'marking $reading scanned ${reading == 1 ? 'page' : 'pages'}';
     if (got == 0) return due != null && due! < DateTime.now().millisecondsSinceEpoch + 86400000 ? 'due ${dueWords(due!)} · waiting for scans' : 'due ${dueWords(due ?? created)}';
     if (released > 0 && released >= got) return 'released to guardians';
     return 'all marked${mean == null ? '' : ' · mean ${mean!.toStringAsFixed(1)} of $marks'}';
@@ -183,11 +191,13 @@ List<Work> works(Db db, Access a, {String? stream, String? only}) {
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
     for (final w in db.select(
       '''SELECT x.id, x.hw, x.title, x.marks, x.due, x.created,
-                (SELECT count(*) FROM results r WHERE r.item = x.id) AS got,
-                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status = 1) AS unsure,
-                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0) AS ai,
+                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.status > 0) AS got,
+                (SELECT count(*) FROM answers a WHERE a.item = x.id AND a.unsure IS NOT NULL) AS unsure,
+                (SELECT count(*) FROM sheets h WHERE h.item = x.id AND h.status = 3) AS problems,
+                (SELECT count(*) FROM sheets h WHERE h.item = x.id AND h.status IN (0, 1)) AS reading,
+                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status > 0) AS ai,
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.released IS NOT NULL) AS released,
-                (SELECT avg(score) FROM results r WHERE r.item = x.id) AS mean
+                (SELECT avg(score) FROM results r WHERE r.item = x.id AND r.status > 0) AS mean
          FROM (SELECT id, 0 AS hw, title, marks, due, created FROM assessments WHERE allocation = ?
                UNION ALL SELECT id, 1 AS hw, title, marks, due, created FROM homeworks WHERE allocation = ?) x
          ORDER BY coalesce(x.due, x.created) DESC''',
@@ -208,6 +218,8 @@ List<Work> works(Db db, Access a, {String? stream, String? only}) {
         subjectName: sub,
         got: w['got'] as int,
         unsure: w['unsure'] as int,
+        problems: w['problems'] as int,
+        reading: w['reading'] as int,
         aiMarked: w['ai'] as int,
         released: w['released'] as int,
         mean: (w['mean'] as num?)?.toDouble(),

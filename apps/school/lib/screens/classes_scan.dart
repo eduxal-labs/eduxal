@@ -1,11 +1,10 @@
 // Scanning papers for an assessment or homework. Phone: the system document scanner (auto
-// capture, edge finding, straightening) and picking photos or a PDF. Desktop: choosing files (photos, a
-// PDF from a sheet-fed scanner). Each sheet is one student's paper: the teacher says whose it is
-// (results.scan names the student). Sheets are kept on this device first (files under the app's
-// folder, listed in the user file), then upload by themselves when online: PUT
-// /schools/{id}/files/scans/{scan} with a 12-byte id made here, then results.scan with that id, and
-// AI marking starts. Failed uploads retry; sheets that cannot be read (not a photo or PDF, too
-// small or over 15 MB) are listed first to retake.
+// capture, edge finding, straightening) and picking photos or a PDF. Desktop: choosing files (photos,
+// PDFs from a sheet-fed scanner). Pages can be of any students, in any order: the codes printed on them
+// say whose they are. Files are kept on this device first (under the app's folder, listed in the user
+// file), then upload by themselves when online: PUT /schools/{id}/files/scans/{scan}?item={item} with a
+// 12-byte id made here. The school reads and marks them; its rows in `sheets` then say how each page
+// went, and the ones that need a person (unreadable, whose is it) are listed first.
 
 import 'dart:async';
 import 'dart:io';
@@ -13,40 +12,42 @@ import 'dart:io';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:file_picker/file_picker.dart';
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:path/path.dart' as p;
+import 'package:protobuf/protobuf.dart' show GeneratedMessage;
 import 'package:path_provider/path_provider.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../api.dart';
-import '../data/db.dart' show Watch;
+import '../data/answers.dart';
+import '../data/db.dart' show Rec, Watch;
 import '../data/ids.dart';
 import '../env.dart';
 import '../proto/actions.pb.dart';
 import '../sync/school.dart';
 import '../ui/kit.dart';
+import '../ui/photo.dart' show ScanView;
 import '../ui/scope.dart';
+import 'classes.dart' show openReview, openScores;
 import 'classes_data.dart';
 import 'classes_ui.dart';
 
 /// Where a sheet is on its way to the school.
 enum SheetUp {
-  /// Kept here; uploads when online (and once it is known whose it is).
+  /// Kept here; uploads when online.
   waiting,
   uploading,
-
-  /// Uploaded and results.scan sent: AI marking starts.
-  uploaded,
 
   /// The last try failed; [Sheet.error] says why. Retried unless [Sheet.final_].
   failed,
 }
 
-/// One scanned sheet kept on this device.
+/// One scanned file kept on this device until the school has it.
 class Sheet {
-  Sheet(this.file, this.name, this.bytes, this.added, this.problem, {String? scan, this.student, this.up = SheetUp.waiting, this.error, this.final_ = false, this.tries = 0}) : scan = scan ?? hexOf(newId());
+  Sheet(this.file, this.name, this.bytes, this.added, this.problem, {String? scan, this.up = SheetUp.waiting, this.error, this.final_ = false, this.tries = 0}) : scan = scan ?? hexOf(newId());
   final String file;
   final String name;
   final int bytes;
@@ -58,8 +59,6 @@ class Sheet {
   /// The 12-byte id (hex) the file is uploaded under, made on this device.
   final String scan;
 
-  /// Whose paper it is (hex), once the teacher says.
-  final String? student;
   final SheetUp up;
   final String? error;
 
@@ -67,17 +66,15 @@ class Sheet {
   final bool final_;
   final int tries;
 
-  bool get ready => problem == null && student != null;
-  bool get pending => problem == null && up != SheetUp.uploaded;
+  bool get ready => problem == null;
 
-  Sheet copy({Object? student = _same, SheetUp? up, Object? error = _same, bool? final_, int? tries}) => Sheet(
+  Sheet copy({SheetUp? up, Object? error = _same, bool? final_, int? tries}) => Sheet(
     file,
     name,
     bytes,
     added,
     problem,
     scan: scan,
-    student: student == _same ? this.student : student as String?,
     up: up ?? this.up,
     error: error == _same ? this.error : error as String?,
     final_: final_ ?? this.final_,
@@ -91,7 +88,6 @@ class Sheet {
     j['added'] as int,
     j['problem'] as String?,
     scan: j['scan'] as String?,
-    student: j['student'] as String?,
     up: SheetUp.values.asNameMap()[j['up']] ?? SheetUp.waiting,
     error: j['error'] as String?,
     final_: j['final'] == true,
@@ -104,7 +100,6 @@ class Sheet {
     'added': added,
     'problem': problem,
     'scan': scan,
-    'student': student,
     'up': up.name,
     'error': error,
     'final': final_,
@@ -205,10 +200,8 @@ class ScanUploads {
               _change(sync, item, x.scan, (y) => y.copy(up: SheetUp.failed, error: 'Larger than 15 MB · scan it again smaller', final_: true));
               continue;
             }
-            await api.putScan(sync.id, x.scan, bytes, _mime(x.name));
-            final name = (sync.db.value('SELECT name FROM students WHERE id = ?', [bytesOf(now.student!)]) as String?) ?? 'a student';
-            sync.act('results', 'scan', ResultsScan(student: bytesOf(now.student!), item: bytesOf(item), scan: bytesOf(x.scan)), what: 'Upload $name\'s scanned sheet');
-            _change(sync, item, x.scan, (y) => y.copy(up: SheetUp.uploaded, error: null));
+            await api.putScan(sync.id, x.scan, bytes, _mime(x.name), item: item);
+            _save(sync, item, _sheets(sync, item)..removeWhere((y) => y.scan == x.scan)); // the school's own row takes over
             try {
               await f.delete();
             } catch (_) {}
@@ -256,7 +249,7 @@ class ScanCounts extends StatelessWidget {
           for (final e in all.entries)
             e.key: [
               for (final j in (e.value as List?) ?? const [])
-                if (Sheet.fromJson(j as Map).pending) j,
+                if (Sheet.fromJson(j as Map).ready) j,
             ].length,
         };
       },
@@ -305,8 +298,7 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   // Phones: the system document scanner (ML Kit on Android, VisionKit on iOS) finds the page,
-  // takes the photo by itself when it is flat and sharp, and straightens it. Each page it returns
-  // is one student's sheet.
+  // takes the photo by itself when it is flat and sharp, and straightens it.
   Future<void> _scan({Sheet? replace}) async {
     setState(() => _busy = true);
     try {
@@ -335,7 +327,6 @@ class _ScanPageState extends State<ScanPage> {
   Future<void> _keep(List<({String path, String name, int size, String ext})> files, {Sheet? replace}) async {
     if (files.isEmpty) return;
     final s = School.of(context);
-    Sheet? only;
     final base = await getApplicationSupportDirectory();
     final dir = Directory(p.join(base.path, 'eduxal', 'scans', s.id, widget.item));
     await dir.create(recursive: true);
@@ -356,16 +347,11 @@ class _ScanPageState extends State<ScanPage> {
           : f.size > _maxBytes
           ? 'Larger than 15 MB · scan it again smaller'
           : null;
-      final x = Sheet(dest, f.name, f.size, now, problem, student: replace?.student);
-      list.add(x);
-      only = added == 0 ? x : null;
+      list.add(Sheet(dest, f.name, f.size, now, problem));
       added++;
     }
     _saveSheets(s, widget.item, list);
     ScanUploads.now(s.sync);
-    if (added > 1) toast('${plural(added, 'sheet')} kept on this device. Say whose each one is and they upload by themselves.');
-    // one new sheet: ask whose it is straight away
-    if (only != null && only.problem == null && only.student == null && mounted) await _whose(only);
   }
 
   Future<void> _delete(Sheet x) async {
@@ -376,39 +362,11 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Future<void> _remove(Sheet x) async {
-    final uploaded = x.up == SheetUp.uploaded;
-    final ok = await confirm(
-      context,
-      title: uploaded ? 'Take this sheet off the list?' : 'Remove this sheet?',
-      body: uploaded ? 'It is already at the school and stays there; this only clears it from this device.' : '${x.name} is deleted from this device and is not uploaded.',
-      yes: 'Remove',
-      danger: !uploaded,
-    );
+    final ok = await confirm(context, title: 'Remove this scan?', body: '${x.name} is deleted from this device and is not uploaded.', yes: 'Remove', danger: true);
     if (!ok || !mounted) return;
     final s = School.of(context);
     _saveSheets(s, widget.item, sheetsFor(s, widget.item)..removeWhere((y) => y.scan == x.scan));
     await _delete(x);
-  }
-
-  /// Whose paper the sheet is: the class list, with who already has a sheet.
-  Future<void> _whose(Sheet x) async {
-    final s = School.of(context);
-    final w = workById(s.db, s.access, widget.item);
-    if (w == null) return;
-    final taken = {for (final y in sheetsFor(s, widget.item)) if (y.student != null && y.scan != x.scan) y.student!};
-    final done0 = {for (final r in s.db.select('SELECT student FROM results WHERE item = ? AND scan IS NOT NULL', [bytesOf(widget.item)])) hexOf(r['student'])};
-    final kids = pupils(s.db, s.access, w.stream);
-    final pick = await pickOne<String>(
-      context,
-      title: 'Whose sheet is this?',
-      options: [
-        for (final k in kids.where((k) => !taken.contains(k.id) && !done0.contains(k.id))) (k.id, k.name, 'Admission ${k.number}'),
-        for (final k in kids.where((k) => taken.contains(k.id) || done0.contains(k.id))) (k.id, k.name, taken.contains(k.id) ? 'Has a sheet here already' : 'A scan is already at the school'),
-      ],
-    );
-    if (pick == null || !mounted) return;
-    _change(s.sync, widget.item, x.scan, (y) => y.copy(student: pick, up: SheetUp.waiting, error: null, final_: false));
-    ScanUploads.now(s.sync);
   }
 
   void _retry(Sheet x) {
@@ -422,31 +380,92 @@ class _ScanPageState extends State<ScanPage> {
     final pick = await pickOne<String>(
       context,
       title: x.name,
-      options: [
-        if (x.problem == null && x.up != SheetUp.uploaded && x.up != SheetUp.uploading) ('whose', x.student == null ? 'Say whose it is' : 'Change whose it is', null),
-        if (x.problem != null || x.up != SheetUp.uploaded) ('retake', 'Scan it again', 'Replaces this sheet'),
-        ('remove', 'Remove', null),
-      ],
+      options: [('retake', 'Scan it again', 'Replaces this one'), ('remove', 'Remove', null)],
     );
     if (!mounted) return;
+    if (pick == 'retake') await (_hasScanner ? _scan(replace: x) : _pick(replace: x));
+    if (pick == 'remove') await _remove(x);
+  }
+
+  // ---------- pages at the school that need a person ----------
+
+  /// Looks at a page and says what to do with it.
+  Future<void> _sort(Rec sheet, Work w) async {
+    final s = School.of(context);
+    final id = hexOf(sheet['id']);
+    final code = sheet['problem'] as int?;
+    final canPlace = sheet['cuts'] != null && const {SheetProblem.noCode, SheetProblem.otherStudent, SheetProblem.unknown}.contains(code);
+    final pick = await openSheet<String>(
+      context,
+      title: 'Scanned page',
+      builder: (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(SheetProblem.words(code), style: Ex.text(size: 14.5, color: kBody, height: 1.45)),
+          const SizedBox(height: 12),
+          if (code != SheetProblem.unreadable) ScanView(scan: id, height: 300, title: 'Scanned page'),
+          const SizedBox(height: 12),
+          if (canPlace) OptionTile(title: 'Say whose it is', meta: 'Its answers are then marked', on: false, onTap: () => Navigator.of(c).pop('place')),
+          if (code == SheetProblem.markingFailed) OptionTile(title: 'Mark it again', on: false, onTap: () => Navigator.of(c).pop('again')),
+          if (code == SheetProblem.questionMissing) OptionTile(title: 'Enter the score by hand', meta: 'Out of ${w.marks}', on: false, onTap: () => Navigator.of(c).pop('score')),
+          if (code != SheetProblem.markingFailed && code != SheetProblem.notYours) OptionTile(title: 'Scan it again', meta: code == SheetProblem.questionMissing ? 'The new scan replaces this page' : 'Throws this one away', on: false, onTap: () => Navigator.of(c).pop('rescan')),
+          OptionTile(title: 'Throw it away', on: false, onTap: () => Navigator.of(c).pop('discard')),
+        ],
+      ),
+    );
+    if (pick == null || !mounted) return;
+    void act(String key, GeneratedMessage args, String what, Map<String, Object?>? now) => s.sync.act('results', key, args, what: what, local: (l) => now == null ? l.remove('sheets', {'id': bytesOf(id)}) : patch(l, s.db, 'sheets', {'id': bytesOf(id)}, now));
     switch (pick) {
-      case 'whose':
-        await _whose(x);
-      case 'retake':
-        await _pick(replace: x);
-      case 'remove':
-        await _remove(x);
+      case 'place':
+        await _place(sheet, w);
+      case 'again':
+        act('remark', ResultsRemark(sheet: bytesOf(id)), 'Mark a scanned page of ${w.title} again', {'status': SheetIs.read, 'problem': null});
+      case 'score':
+        openScores(context, widget.item);
+      case 'rescan':
+        // a page of a known student is replaced by the new scan itself
+        if (code != SheetProblem.questionMissing) act('discard', ResultsDiscard(sheet: bytesOf(id)), 'Threw away a scanned page of ${w.title}', null);
+        await (_hasScanner ? _scan() : _pick());
+      case 'discard':
+        act('discard', ResultsDiscard(sheet: bytesOf(id)), 'Threw away a scanned page of ${w.title}', null);
     }
+  }
+
+  /// Whose page it is, and which page of their paper.
+  Future<void> _place(Rec sheet, Work w) async {
+    final s = School.of(context);
+    final kids = pupils(s.db, s.access, w.stream);
+    final done = {for (final r in s.db.select('SELECT DISTINCT student FROM sheets WHERE item = ? AND student IS NOT NULL', [bytesOf(widget.item)])) hexOf(r['student'])};
+    final student = await pickOne<String>(
+      context,
+      title: 'Whose page is this?',
+      options: [
+        for (final k in kids.where((k) => !done.contains(k.id))) (k.id, k.name, 'Admission ${k.number}'),
+        for (final k in kids.where((k) => done.contains(k.id))) (k.id, k.name, 'Admission ${k.number} · has pages already'),
+      ],
+    );
+    if (student == null || !mounted) return;
+    final have = s.db.select('SELECT page, pages FROM sheets WHERE item = ? AND student = ?', [bytesOf(widget.item), bytesOf(student)]);
+    final pages = {for (final r in have) r['page'] as int?};
+    final of = [for (final r in have) (r['pages'] as int?) ?? 0].fold(0, (a, b) => a > b ? a : b);
+    var page = sheet['page'] as int?;
+    page ??= await pickOne<int>(
+      context,
+      title: 'Which page is it?',
+      options: [for (var i = 1; i <= (of > 0 ? of : 10); i++) (i, 'Page $i', pages.contains(i) ? 'Replaces the one already scanned' : null)],
+    );
+    if (page == null || !mounted) return;
+    final name = kids.firstWhere((k) => k.id == student).name;
+    s.sync.act('results', 'place', ResultsPlace(sheet: sheet['id'] as List<int>, student: bytesOf(student), page: Int64(page)), what: 'Said page $page of ${w.title} is $name\'s', local: (l) {
+      patch(l, s.db, 'sheets', {'id': sheet['id']}, {'student': bytesOf(student), 'page': page, 'status': SheetIs.read, 'problem': null});
+    });
   }
 
   void _finish(List<Sheet> list) {
     final s = School.of(context);
-    final unnamed = list.where((x) => x.problem == null && x.student == null).length;
-    final waiting = list.where((x) => x.ready && x.up != SheetUp.uploaded).length;
-    if (unnamed > 0) {
-      toast('${plural(unnamed, 'sheet')} still need a name before they upload. They stay on this device.');
-    } else if (waiting > 0) {
-      toast(s.sync.online && !demoMode ? '${plural(waiting, 'sheet')} uploading. AI marking starts when they arrive.' : '${plural(waiting, 'sheet')} saved on this device. They upload by themselves when you are online.');
+    final waiting = list.where((x) => x.ready).length;
+    if (waiting > 0) {
+      toast(s.sync.online && !demoMode ? '${plural(waiting, 'scan')} uploading. Marking starts when they arrive.' : '${plural(waiting, 'scan')} saved on this device. They upload by themselves when you are online.');
     }
     Navigator.of(context).pop();
   }
@@ -456,60 +475,57 @@ class _ScanPageState extends State<ScanPage> {
     final s = School.of(context);
     return ListenableBuilder(
       listenable: s.sync,
-      builder: (context, _) => Watch<(Work?, List<Sheet>, int)>(
+      builder: (context, _) => Watch<List<Sheet>>(
         db: s.sync.store.db,
         tables: const {'kv'},
-        query: (_) => (workById(s.db, s.access, widget.item), sheetsFor(s, widget.item), 0),
-        builder: (context, v) {
-          final (w, list0, _) = v;
-          final list = [
-            ...list0.where((x) => x.problem != null || (x.up == SheetUp.failed && x.final_)),
-            ...list0.where((x) => x.problem == null && x.student == null),
-            ...list0.where((x) => x.ready && !(x.up == SheetUp.failed && x.final_)).toList().reversed,
-          ];
-          final wide = isWide(context);
-          final size = w == null ? 0 : streamSize(s.db, w.stream);
-          final good = list.where((x) => x.problem == null).length;
-          final up = list.where((x) => x.up == SheetUp.uploaded).length;
-          final title = 'Scan ${w?.title ?? 'papers'}';
-          final sub = '${w?.streamName ?? ''} · $good of $size sheets${up > 0 ? ' · $up uploaded' : ''}';
-          final order = {for (var i = 0; i < list0.length; i++) list0[i].scan: i + 1};
-          final names = {for (final k in w == null ? const <Pupil>[] : pupils(s.db, s.access, w.stream)) k.id: k.name};
-          final online = s.sync.online && !demoMode;
-          final scanned = _scannedList(list, order, names, online, wide);
-          final note = Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: demoMode
-                ? const Note('This is the demo, so nothing uploads: sheets stay on this device, waiting to upload.', tint: Tint.muted)
-                : online
-                ? const Note('Each sheet uploads by itself once you say whose it is. AI marking starts when it arrives.', tint: Tint.muted)
-                : const Note('You are offline. Sheets stay on this device and upload by themselves when you are back online.', tint: Tint.amber),
-          );
-          final action = list.isEmpty ? null : (wide ? 'Finish · ${plural(good, 'sheet')}' : 'Finish with ${plural(good, 'sheet')}');
-          if (wide) {
+        query: (_) => sheetsFor(s, widget.item),
+        builder: (context, list) => SchoolWatch<(Work?, List<Rec>, Map<String, int>)>(
+          tables: classTables,
+          query: (db, s) {
+            final item = bytesOf(widget.item);
+            return (
+              workById(db, s.access, widget.item),
+              db.select('SELECT h.*, st.name FROM sheets h LEFT JOIN students st ON st.id = h.student WHERE h.item = ? ORDER BY st.name, h.page, h.created', [item]),
+              {for (final r in db.select('SELECT student, count(*) AS n FROM answers WHERE item = ? AND unsure IS NOT NULL GROUP BY student', [item])) hexOf(r['student']): r['n'] as int},
+            );
+          },
+          builder: (context, v) {
+            final (w, sheets, unsure) = v;
+            final wide = isWide(context);
+            final size = w == null ? 0 : streamSize(s.db, w.stream);
+            final kids = {for (final h in sheets) if (h['student'] != null) hexOf(h['student'])}.length;
+            final reading = sheets.where((h) => h['status'] == SheetIs.reading).length;
+            final online = s.sync.online && !demoMode;
+            final lists = _lists(list, sheets, unsure, w, online, wide);
+            final note = Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: demoMode
+                  ? const Note('This is the demo, so nothing uploads: scans stay on this device.', tint: Tint.muted)
+                  : online
+                  ? const Note('Each scan uploads by itself. The codes on the pages say whose they are, then every answer is marked and you check the unsure ones.', tint: Tint.muted)
+                  : const Note('You are offline. Scans stay on this device and upload by themselves when you are back online.', tint: Tint.amber),
+            );
+            final title = 'Scan ${w?.title ?? 'papers'}';
+            final sub = [if (w != null) w.streamName, '$kids of $size students', if (reading > 0) 'reading ${plural(reading, 'scan')}'].join(' · ');
+            final action = list.isEmpty ? null : 'Finish';
             return DrillPage(
               title: title,
               subtitle: sub,
               action: action,
               onAction: () => _finish(list),
-              rail: [Narrow(scanned), note],
-              children: [const SizedBox(height: 16), _drop()],
+              rail: wide ? [Narrow(lists), note] : const [],
+              children: wide
+                  ? [const SizedBox(height: 16), _drop()]
+                  : [
+                      _camera(kids, size),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _busy ? null : _pick, icon: const Icon(Icons.photo_library_outlined), label: const Text('Pick photos or a PDF')),
+                      lists,
+                      note,
+                    ],
             );
-          }
-          return DrillPage(
-            title: title,
-            subtitle: sub,
-            action: action,
-            onAction: () => _finish(list),
-            children: [
-              _camera(good, size),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _busy ? null : _pick, icon: const Icon(Icons.photo_library_outlined), label: const Text('Pick photos or a PDF')),
-              scanned,
-              note,
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -542,7 +558,7 @@ class _ScanPageState extends State<ScanPage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(color: const Color(0xFF00BFA5), borderRadius: BorderRadius.circular(999)),
-                    child: Text(_hasScanner ? 'Tap to scan · it takes the photo by itself' : 'Pick photos of the sheets', style: Ex.text(size: 13, weight: FontWeight.w700, color: const Color(0xFF062B26))),
+                    child: Text(_hasScanner ? 'Tap to scan · it takes the photo by itself' : 'Pick photos of the pages', style: Ex.text(size: 13, weight: FontWeight.w700, color: const Color(0xFF062B26))),
                   ),
                 ),
               ),
@@ -558,7 +574,7 @@ class _ScanPageState extends State<ScanPage> {
                       SizedBox(width: 84, child: Text('$good of $size', style: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white))),
                       const Spacer(),
                       Tooltip(
-                        message: _hasScanner ? 'Scan sheets' : 'Pick photos',
+                        message: _hasScanner ? 'Scan pages' : 'Pick photos',
                         child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: _busy ? null : (_hasScanner ? _scan : _pick),
@@ -587,7 +603,7 @@ class _ScanPageState extends State<ScanPage> {
       ),
       const SizedBox(height: 10),
       Text(
-        _hasScanner ? 'Hold the phone over each paper: Eduxal finds the page, takes the photo when it is flat and sharp, and straightens it. Scan as many as you like in one go, in any order.' : 'Take photos of the papers and pick them here. Sheets can be in any order.',
+        _hasScanner ? 'Hold the phone over each page, with its codes showing: Eduxal finds the page, takes the photo when it is flat and sharp, and straightens it. Scan as many as you like in one go, in any order.' : 'Take a photo of each page and pick them here, in any order.',
         style: Ex.text(size: 13.5, color: kMuted, height: 1.45),
       ),
     ],
@@ -605,7 +621,7 @@ class _ScanPageState extends State<ScanPage> {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Text(
-            'One file per student: a photo or a PDF of their paper. Choose several at once, then say whose each one is; each uploads as soon as you do.',
+            'Any pages of any students, in any order, even the whole class in one PDF. The codes on the pages say whose they are.',
             textAlign: TextAlign.center,
             style: Ex.text(size: 14.5, color: kMuted, height: 1.5),
           ),
@@ -625,45 +641,115 @@ class _ScanPageState extends State<ScanPage> {
     ),
   );
 
-  Widget _scannedList(List<Sheet> list, Map<String, int> order, Map<String, String> names, bool online, bool wide) {
-    Item row(Sheet x) {
-      final n = order[x.scan] ?? 0;
-      final who = x.student == null ? null : names[x.student] ?? 'A student who left the class';
-      final info = '${x.name} · ${_size(x.bytes)}';
-      if (x.problem != null) {
-        return Item(icon: Icons.error_outline, tint: Tint.red, title: 'Sheet $n', meta: x.problem, action: 'Retake', onAction: () => _hasScanner ? _scan(replace: x) : _pick(replace: x), onTap: () => _options(x));
-      }
-      if (who == null) {
-        return Item(icon: Icons.person_search_outlined, tint: Tint.amber, title: 'Sheet $n · whose is it?', meta: '$info · uploads once you say', action: 'Choose', primary: true, onAction: () => _whose(x), onTap: () => _options(x));
+  Widget _lists(List<Sheet> list, List<Rec> sheets, Map<String, int> unsure, Work? w, bool online, bool wide) {
+    Item local(Sheet x) {
+      final info = _size(x.bytes);
+      if (x.problem != null || (x.up == SheetUp.failed && x.final_)) {
+        return Item(icon: Icons.error_outline, tint: Tint.red, title: x.name, meta: x.problem ?? x.error ?? 'The school did not take it', action: 'Retake', onAction: () => _hasScanner ? _scan(replace: x) : _pick(replace: x), onTap: () => _options(x));
       }
       return switch (x.up) {
-        SheetUp.uploaded => Item(icon: Icons.cloud_done_outlined, tint: Tint.teal, title: who, meta: 'Uploaded · AI marking starts', right: 'Uploaded', rightTint: Tint.teal, onTap: () => _options(x)),
-        SheetUp.uploading => Item(icon: Icons.cloud_upload_outlined, tint: Tint.ink, title: who, meta: '$info · uploading…', right: 'Uploading', onTap: () => _options(x)),
-        SheetUp.failed when x.final_ => Item(icon: Icons.error_outline, tint: Tint.red, title: who, meta: x.error ?? 'The school did not take it', action: 'Retake', onAction: () => _hasScanner ? _scan(replace: x) : _pick(replace: x), onTap: () => _options(x)),
-        SheetUp.failed => Item(icon: Icons.sync_problem_outlined, tint: Tint.amber, title: who, meta: x.error ?? 'Upload failed · tries again', action: 'Retry', onAction: () => _retry(x), onTap: () => _options(x)),
-        SheetUp.waiting => Item(icon: Icons.hourglass_empty, tint: Tint.muted, title: who, meta: '$info · ${online ? 'waiting to upload' : 'waiting to upload · when online'}', right: 'Waiting', onTap: () => _options(x)),
+        SheetUp.uploading => Item(icon: Icons.cloud_upload_outlined, title: x.name, meta: info, right: 'Uploading', onTap: () => _options(x)),
+        SheetUp.failed => Item(icon: Icons.sync_problem_outlined, tint: Tint.amber, title: x.name, meta: x.error ?? 'Upload failed · tries again', action: 'Retry', onAction: () => _retry(x), onTap: () => _options(x)),
+        SheetUp.waiting => Item(icon: Icons.hourglass_empty, tint: Tint.muted, title: x.name, meta: online ? info : '$info · uploads when online', right: 'Waiting', onTap: () => _options(x)),
       };
     }
 
-    return Group(title: 'Scanned so far', top: wide ? 0 : 22, empty: 'No sheets yet.', children: [for (final x in list) row(x)]);
+    bool stuck(Sheet x) => x.problem != null || (x.up == SheetUp.failed && x.final_);
+    final problems = sheets.where((h) => h['status'] == SheetIs.problem).toList();
+    final papers = <String, List<Rec>>{};
+    for (final h in sheets) {
+      if (h['student'] != null && h['status'] != SheetIs.reading) (papers[hexOf(h['student'])] ??= []).add(h);
+    }
+    final reading = sheets.where((h) => h['status'] == SheetIs.reading).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Group(
+          title: 'To sort out',
+          top: wide ? 0 : 22,
+          children: [
+            for (final x in list.where(stuck)) local(x),
+            if (w != null)
+              for (final h in problems)
+                Item(
+                  icon: Icons.document_scanner_outlined,
+                  tint: Tint.amber,
+                  title: h['name'] == null ? 'Scanned page' : '${h['name']} · page ${h['page']}',
+                  meta: SheetProblem.words(h['problem'] as int?),
+                  action: 'Open',
+                  primary: true,
+                  onTap: () => _sort(h, w),
+                ),
+          ],
+        ),
+        Group(title: 'On this device', top: wide && problems.isEmpty && !list.any(stuck) ? 0 : 22, children: [for (final x in list.where((x) => !stuck(x)).toList().reversed) local(x)]),
+        Group(
+          title: 'Papers',
+          empty: 'No papers scanned yet.',
+          children: [
+            if (reading > 0) Item(icon: Icons.document_scanner_outlined, tint: Tint.muted, title: 'Reading ${plural(reading, 'scan')}', meta: 'They move to their students by themselves'),
+            for (final p in papers.entries) _paper(p.key, p.value, unsure[p.key] ?? 0),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// One student's paper: how many of its pages are here, and how far its marking is.
+  Item _paper(String student, List<Rec> pages, int unsure) {
+    final of = [for (final h in pages) (h['pages'] as int?) ?? 0].fold(0, (a, b) => a > b ? a : b);
+    final missing = of > pages.length;
+    final marked = pages.every((h) => h['status'] == SheetIs.marked) && !missing;
+    final (right, tint) = unsure > 0
+        ? ('$unsure to review', Tint.amber)
+        : marked
+        ? ('Marked', Tint.teal)
+        : missing
+        ? ('${of - pages.length} missing', Tint.amber)
+        : pages.any((h) => h['status'] == SheetIs.problem)
+        ? ('Needs you', Tint.amber)
+        : ('Marking', Tint.muted);
+    return Item(
+      icon: Icons.description_outlined,
+      tint: tint,
+      title: (pages.first['name'] as String?) ?? 'A student who left the class',
+      meta: of > 0 ? 'Page${pages.length == 1 ? '' : 's'} ${[for (final h in pages) h['page']].join(', ')} of $of' : plural(pages.length, 'page'),
+      right: right,
+      rightTint: tint,
+      onTap: () => openReview(context, widget.item, student: student),
+    );
   }
 
   String _size(int b) => b >= 1024 * 1024 ? '${(b / 1024 / 1024).toStringAsFixed(1)} MB' : '${(b / 1024).round()} KB';
 }
 
-/// Development: sample sheets in every state (unreadable, whose-is-it, waiting, failed, uploaded)
+/// Development: scans in every state (unreadable, waiting, failed, whose-is-it, half a paper, marked)
 /// so the list can be checked without files.
 void sampleSheets(SchoolCtx s, String item) {
   if (sheetsFor(s, item).isNotEmpty) return;
   final w = workById(s.db, s.access, item);
   final kids = w == null ? const <Pupil>[] : pupils(s.db, s.access, w.stream);
-  String? kid(int i) => i < kids.length ? kids[i].id : null;
   final now = DateTime.now().millisecondsSinceEpoch;
   _saveSheets(s, item, [
-    Sheet('/nowhere/1.jpg', 'IMG_2201.jpg', 1840000, now - 60000, null, student: kid(0), up: SheetUp.uploaded),
     Sheet('/nowhere/2.jpg', 'IMG_2202.jpg', 12000, now - 50000, 'Too small to read · scan again'),
-    Sheet('/nowhere/3.pdf', 'Scan 14 Jan.pdf', 3200000, now - 40000, null, student: kid(1)),
-    Sheet('/nowhere/4.jpg', 'IMG_2204.jpg', 1520000, now - 30000, null, student: kid(2), up: SheetUp.failed, error: 'No connection to the school · tries again', tries: 2),
-    Sheet('/nowhere/5.jpg', 'IMG_2205.jpg', 1610000, now - 20000, null),
+    Sheet('/nowhere/3.pdf', 'Scan 14 Jan.pdf', 3200000, now - 40000, null),
+    Sheet('/nowhere/4.jpg', 'IMG_2204.jpg', 1520000, now - 30000, null, up: SheetUp.failed, error: 'No connection to the school · tries again', tries: 2),
   ]);
+  void sheet(int? kid, int? page, int status, {int? problem, bool cuts = true}) => _row(s, {
+    'id': newId(), 'scan': newId(), 'item': bytesOf(item), 'student': kid == null || kid >= kids.length ? null : bytesOf(kids[kid].id), 'page': page, 'pages': page == null ? null : 2,
+    'cuts': cuts ? '[[null,null]]' : null, 'status': status, 'problem': problem, 'staff': newId(), 'created': now, 'updated': now,
+  });
+  sheet(null, null, SheetIs.problem, problem: SheetProblem.noCode);
+  sheet(null, null, SheetIs.problem, problem: SheetProblem.unreadable, cuts: false);
+  sheet(null, null, SheetIs.reading, cuts: false);
+  sheet(0, 1, SheetIs.marked);
+  sheet(0, 2, SheetIs.marked);
+  sheet(1, 1, SheetIs.read);
+  sheet(1, 2, SheetIs.read);
+  sheet(2, 2, SheetIs.read);
+}
+
+void _row(SchoolCtx s, Map<String, Object?> row) {
+  final keys = row.keys.toList();
+  s.db.execute('INSERT INTO sheets (${keys.map((k) => '"$k"').join(', ')}) VALUES (${List.filled(keys.length, '?').join(', ')})', row.values.toList());
 }

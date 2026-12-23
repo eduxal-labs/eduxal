@@ -229,9 +229,9 @@ Future<bool> removeMyPhoto(BuildContext context) async {
 
 final _scans = <String, Future<Uint8List?>>{};
 
-/// A scanned paper (results.scan), kept on the device once fetched (scans do not change).
+/// A scanned page (sheets.id, results.scan) or one answer cut from it ("sheet/n", answers.cuts), kept on the device once fetched (scans do not change).
 Future<Uint8List?> scanBytes(String school, String scan) => _scans.putIfAbsent(scan, () async {
-  final file = File('${session.dir}/scans/$school/$scan');
+  final file = File('${session.dir}/scans/$school/${scan.replaceAll('/', '-')}');
   if (await file.exists()) return file.readAsBytes();
   if (demoMode) return null;
   try {
@@ -247,9 +247,11 @@ Future<Uint8List?> scanBytes(String school, String scan) => _scans.putIfAbsent(s
 
 /// The scanned paper behind a result: a thumbnail that opens full screen with zoom.
 class ScanView extends StatelessWidget {
-  const ScanView({super.key, required this.scan, this.height = 220});
+  const ScanView({super.key, required this.scan, this.height = 220, this.title = 'Scanned paper'});
   final String scan;
-  final double height;
+  final String title;
+  /// Null shows the whole picture at its own shape.
+  final double? height;
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
@@ -257,8 +259,8 @@ class ScanView extends StatelessWidget {
       future: scanBytes(s.id, scan),
       builder: (context, snap) {
         final b = snap.data;
-        Widget box(Widget child) => Container(
-          height: height,
+        Widget box(Widget child, {bool picture = false}) => Container(
+          height: height ?? (picture ? null : 160),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kCardBorder)),
           clipBehavior: Clip.antiAlias,
@@ -269,7 +271,7 @@ class ScanView extends StatelessWidget {
         if (b == null || pdf) {
           return box(Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(b == null ? 'The scanned paper shows here when you are online.' : 'This paper was scanned as a PDF. Ask the teacher for a printed copy.', textAlign: TextAlign.center, style: Ex.text(size: 13.5, color: kMuted)),
+            child: Text(b == null ? 'The scan shows here when you are online.' : 'This paper was scanned as a PDF. Ask the teacher for a printed copy.', textAlign: TextAlign.center, style: Ex.text(size: 13.5, color: kMuted)),
           ));
         }
         return InkWell(
@@ -277,11 +279,11 @@ class ScanView extends StatelessWidget {
           onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
             builder: (_) => Scaffold(
               backgroundColor: Colors.black,
-              appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, leading: const CloseButton(), title: const Text('Scanned paper')),
+              appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, leading: const CloseButton(), title: Text(title)),
               body: InteractiveViewer(maxScale: 5, child: Center(child: Image.memory(b))),
             ),
           )),
-          child: box(Image.memory(b, fit: BoxFit.cover, width: double.infinity, errorBuilder: (_, _, _) => Text('This scan could not be shown.', style: Ex.text(size: 13.5, color: kMuted)))),
+          child: box(picture: true, Image.memory(b, fit: height == null ? BoxFit.fitWidth : BoxFit.cover, alignment: Alignment.topCenter, width: double.infinity, errorBuilder: (_, _, _) => Text('This scan could not be shown.', style: Ex.text(size: 13.5, color: kMuted)))),
         );
       },
     );
