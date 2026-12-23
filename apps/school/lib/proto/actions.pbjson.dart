@@ -88,6 +88,7 @@ const Resource$json = {
     {'1': 'RESOURCE_PRICES', '2': 66},
     {'1': 'RESOURCE_RATES', '2': 67},
     {'1': 'RESOURCE_SKILLS', '2': 68},
+    {'1': 'RESOURCE_PAYOUTS', '2': 69},
   ],
 };
 
@@ -121,7 +122,7 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'NFX1NIRUVUUxA8EhIKDlJFU09VUkNFX0hPVVJTED0SFwoTUkVTT1VSQ0VfRU5ST0xNRU5UUxA+'
     'EhMKD1JFU09VUkNFX09GRkVSUxA/EhUKEVJFU09VUkNFX01FRVRJTkdTEEASFQoRUkVTT1VSQ0'
     'VfUFJFU0VOQ0UQQRITCg9SRVNPVVJDRV9QUklDRVMQQhISCg5SRVNPVVJDRV9SQVRFUxBDEhMK'
-    'D1JFU09VUkNFX1NLSUxMUxBE');
+    'D1JFU09VUkNFX1NLSUxMUxBEEhQKEFJFU09VUkNFX1BBWU9VVFMQRQ==');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -1195,6 +1196,21 @@ const SkillsAction$json = {
 final $typed_data.Uint8List skillsActionDescriptor = $convert.base64Decode(
     'CgxTa2lsbHNBY3Rpb24SDwoLU0tJTExTX1ZJRVcQABIOCgpTS0lMTFNfQUREEAESEQoNU0tJTE'
     'xTX1JFTU9WRRAC');
+
+@$core.Deprecated('Use payoutsActionDescriptor instead')
+const PayoutsAction$json = {
+  '1': 'PayoutsAction',
+  '2': [
+    {'1': 'PAYOUTS_VIEW', '2': 0},
+    {'1': 'PAYOUTS_PAY', '2': 1},
+    {'1': 'PAYOUTS_UNDO', '2': 2},
+  ],
+};
+
+/// Descriptor for `PayoutsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List payoutsActionDescriptor = $convert.base64Decode(
+    'Cg1QYXlvdXRzQWN0aW9uEhAKDFBBWU9VVFNfVklFVxAAEg8KC1BBWU9VVFNfUEFZEAESEAoMUE'
+    'FZT1VUU19VTkRPEAI=');
 
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {
@@ -4852,3 +4868,46 @@ const SkillsRemove$json = {
 final $typed_data.Uint8List skillsRemoveDescriptor = $convert.base64Decode(
     'CgxTa2lsbHNSZW1vdmUSGAoHdGVhY2hlchgBIAEoDFIHdGVhY2hlchIYCgdzdWJqZWN0GAIgAS'
     'gMUgdzdWJqZWN0');
+
+@$core.Deprecated('Use payoutsPayDescriptor instead')
+const PayoutsPay$json = {
+  '1': 'PayoutsPay',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'teacher', '3': 2, '4': 1, '5': 12, '10': 'teacher'},
+    {'1': 'until', '3': 3, '4': 1, '5': 18, '10': 'until'},
+    {'1': 'amount', '3': 4, '4': 1, '5': 18, '10': 'amount'},
+    {'1': 'method', '3': 5, '4': 1, '5': 18, '10': 'method'},
+    {
+      '1': 'reference',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '9': 0,
+      '10': 'reference',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_reference'},
+  ],
+};
+
+/// Descriptor for `PayoutsPay`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List payoutsPayDescriptor = $convert.base64Decode(
+    'CgpQYXlvdXRzUGF5Eg4KAmlkGAEgASgMUgJpZBIYCgd0ZWFjaGVyGAIgASgMUgd0ZWFjaGVyEh'
+    'QKBXVudGlsGAMgASgSUgV1bnRpbBIWCgZhbW91bnQYBCABKBJSBmFtb3VudBIWCgZtZXRob2QY'
+    'BSABKBJSBm1ldGhvZBIhCglyZWZlcmVuY2UYBiABKAlIAFIJcmVmZXJlbmNliAEBQgwKCl9yZW'
+    'ZlcmVuY2U=');
+
+@$core.Deprecated('Use payoutsUndoDescriptor instead')
+const PayoutsUndo$json = {
+  '1': 'PayoutsUndo',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `PayoutsUndo`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List payoutsUndoDescriptor =
+    $convert.base64Decode('CgtQYXlvdXRzVW5kbxIOCgJpZBgBIAEoDFICaWQ=');

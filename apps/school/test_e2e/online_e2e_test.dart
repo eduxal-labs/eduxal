@@ -15,6 +15,7 @@ import 'package:eduxal_school/env.dart';
 import 'package:eduxal_school/online/online_data.dart';
 import 'package:eduxal_school/online/times.dart';
 import 'package:eduxal_school/proto/actions.pb.dart';
+import 'package:eduxal_school/screens/children_data.dart' show invoiceById, kidOf;
 import 'package:eduxal_school/ui/shell.dart' show destsFor;
 import 'package:eduxal_school/ui/today_items.dart' show computeToday, Go;
 import 'package:fixnum/fixnum.dart';
@@ -133,6 +134,21 @@ void main() {
     final t = takingOf(parent.sync.db, kids.first).single;
     expect(t.teacher, 'Tom Teacher');
     expect(t.times, offer.times);
+  });
+
+  test('the first month is billed, and paying it clears the subject', () async {
+    final k = kids.first;
+    expect(takingOf(parent.sync.db, k).single.bill, isNull, reason: 'no price yet');
+    await ok(owner, 'prices', 'set', PricesSet(subject: bytesOf(maths), kind: Int64(1), amount: Int64(150000)));
+    await until(() => takingOf(parent.sync.db, k).single.bill != null, what: 'the bill');
+    final t = takingOf(parent.sync.db, k).single, kid = kidOf(parent.sync.db, k)!;
+    expect((t.bill!.late(), t.until! > t.bill!.due), (false, true));
+    final inv = invoiceById(parent.sync.db, t.bill!.id)!;
+    expect((inv.name, inv.balance), ('Mathematics', 150000));
+    expect(computeToday(parent.sync.db, access(parent, userOf('Mary Mother'))).needs.where((n) => n.go == Go.pay).map((n) => (n.title, n.tag)), contains(('Mathematics', kid.first)));
+    await ok(owner, 'payments', 'cash', PaymentsCash(id: newId(), student: bytesOf(k), amount: Int64(150000), paid: Int64(DateTime.now().millisecondsSinceEpoch)));
+    await until(() => takingOf(parent.sync.db, k).single.bill == null, what: 'the subject to be paid');
+    expect(takingOf(parent.sync.db, kids.last).single.bill, isNotNull, reason: 'the other child has their own');
   });
 
   test('both sides see the coming lessons', () async {

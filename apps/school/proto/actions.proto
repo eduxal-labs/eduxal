@@ -76,6 +76,7 @@ enum Resource {
   RESOURCE_PRICES = 66;
   RESOURCE_RATES = 67;
   RESOURCE_SKILLS = 68;
+  RESOURCE_PAYOUTS = 69;
 }
 
 // ---- users (0) ----
@@ -1569,4 +1570,22 @@ message SkillsAdd {
 message SkillsRemove {
   bytes teacher = 1; // 12-byte id
   bytes subject = 2; // 12-byte id
+}
+
+// ---- payouts (69) ----
+enum PayoutsAction {
+  PAYOUTS_VIEW = 0; // View teacher pay (read)
+  PAYOUTS_PAY = 1; // Record that a teacher was paid
+  PAYOUTS_UNDO = 2; // Undo a payment to a teacher
+}
+message PayoutsPay {
+  bytes id = 1; // 12-byte id
+  bytes teacher = 2; // 12-byte id
+  sint64 until = 3; // ms since 1970
+  sint64 amount = 4; // cents
+  sint64 method = 5;
+  optional string reference = 6;
+}
+message PayoutsUndo {
+  bytes id = 1; // 12-byte id
 }

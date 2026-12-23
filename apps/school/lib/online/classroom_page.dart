@@ -16,7 +16,9 @@ import '../session.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'live.dart';
+import '../screens/children_pay.dart' show openPay;
 import 'online_data.dart';
+import 'pay.dart' show billOf;
 
 final _phone = Platform.isAndroid || Platform.isIOS;
 
@@ -31,15 +33,29 @@ void openClassroom(BuildContext context, Lesson l, {String? student}) {
       return session.tokens.value?.access ?? '';
     },
   );
-  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => ClassroomPage(room: room, title: l.subject.name, topic: l.topic, starts: l.starts)));
+  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (page) => ClassroomPage(
+        room: room,
+        title: l.subject.name,
+        topic: l.topic,
+        starts: l.starts,
+        onPay: student == null
+            ? null
+            : () {
+                Navigator.of(page).pop();
+                if (context.mounted) openPay(context, invoice: billOf(s.db, student, l.subject.id)?.id);
+              },
+      ),));
 }
 
 class ClassroomPage extends StatefulWidget {
-  const ClassroomPage({super.key, required this.room, required this.title, this.topic = '', this.starts = 0, this.join = true});
+  const ClassroomPage({super.key, required this.room, required this.title, this.topic = '', this.starts = 0, this.onPay, this.join = true});
   final Classroom room;
   final String title;
   final String topic;
   final int starts;
+
+  /// Opens the bill that keeps a student out.
+  final VoidCallback? onPay;
   @visibleForTesting
   final bool join;
   @override
@@ -139,7 +155,7 @@ class _ClassroomPageState extends State<ClassroomPage> {
       listenable: r,
       builder: (context, _) {
         if (_side == _Side.chat) _read = r.lines.length;
-        if (r.state == RoomState.out) return _Out(why: r.why ?? 'ended', teaching: r.teaching, starts: widget.starts);
+        if (r.state == RoomState.out) return _Out(why: r.why ?? 'ended', teaching: r.teaching, starts: widget.starts, onPay: widget.onPay);
         final size = MediaQuery.sizeOf(context), wide = isWide(context), onSide = _full || (!wide && size.width > size.height);
         final stage = _Stage(room: r, full: _full, onFull: _fill);
         if (onSide) {
@@ -550,10 +566,11 @@ class _People extends StatelessWidget {
 // ---------- after, or never in ----------
 
 class _Out extends StatelessWidget {
-  const _Out({required this.why, required this.teaching, required this.starts});
+  const _Out({required this.why, required this.teaching, required this.starts, this.onPay});
   final String why;
   final bool teaching;
   final int starts;
+  final VoidCallback? onPay;
   @override
   Widget build(BuildContext context) {
     final (icon, title, body) = switch (why) {
@@ -563,6 +580,7 @@ class _Out extends StatelessWidget {
       'too_early' => (LucideIcons.clock, 'It is too early', 'The door opens 15 minutes before ${whenWords(starts)}.'),
       'no_teacher' => (LucideIcons.userSearch, 'Still finding a teacher for this lesson', ''),
       'lesson_over' => (LucideIcons.circleCheckBig, 'This lesson is over', ''),
+      'unpaid' => (Icons.account_balance_wallet_outlined, 'This month is not paid yet', 'The lessons open as soon as it is.'),
       'room_full' => (LucideIcons.users, 'The room is full', ''),
       _ => (LucideIcons.circleAlert, 'You cannot open this lesson', ''),
     };
@@ -579,7 +597,12 @@ class _Out extends StatelessWidget {
                 Text(title, textAlign: TextAlign.center, style: Ex.heading(size: 21)),
                 if (body.isNotEmpty) ...[const SizedBox(height: 6), Text(body, textAlign: TextAlign.center, style: Ex.text(size: 14.5, color: kMuted))],
                 const SizedBox(height: 22),
-                FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+                if (why == 'unpaid' && onPay != null) ...[
+                  FilledButton(onPressed: onPay, child: const Text('Pay')),
+                  const SizedBox(height: 8),
+                  TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+                ] else
+                  FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
               ],
             ),
           ),

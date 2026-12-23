@@ -4,6 +4,7 @@
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../session.dart';
+import 'pay.dart' show Bill, billOf;
 import 'times.dart';
 
 /// System schools.kind of the online school.
@@ -12,6 +13,7 @@ bool isOnline(String school) => session.user.school(school)?['kind'] == 1;
 const onlineTables = {
   'hours', 'enrolments', 'offers', 'meetings', 'presence', 'prices', 'rates', 'skills', 'streams', 'placements',
   'allocations', 'subjects', 'grades', 'topics', 'lessons', 'users', 'students', 'guardians', 'settings', 'staff', 'teachers',
+  'invoices', 'payouts',
 };
 
 abstract final class Enrolled {
@@ -50,7 +52,7 @@ List<Span> spansOf(Db db, Object? holder) => onMyClock(db.select('SELECT day, st
 
 /// A subject a student takes.
 class Taking {
-  Taking(this.subject, this.kind, this.status, this.stream, this.streamName, this.teacher, this.times);
+  Taking(this.subject, this.kind, this.status, this.stream, this.streamName, this.teacher, this.times, this.until, this.bill);
   final Subject subject;
   final int kind;
   final int status;
@@ -58,10 +60,16 @@ class Taking {
   final String streamName;
   final String teacher;
   final List<Span> times;
+
+  /// End of the month that is billed; null when there is nothing to pay.
+  final int? until;
+
+  /// The bill for it while it is not paid.
+  final Bill? bill;
 }
 
 List<Taking> takingOf(Db db, String student) => [
-  for (final e in db.select('SELECT subject, kind, status FROM enrolments WHERE student = ? AND status <> ${Enrolled.stopped} ORDER BY created', [bytesOf(student)]))
+  for (final e in db.select('SELECT subject, kind, status, until FROM enrolments WHERE student = ? AND status <> ${Enrolled.stopped} ORDER BY created', [bytesOf(student)]))
     () {
       // while they move, a student keeps the class they have until the new one has a teacher
       final st = db.first(
@@ -77,6 +85,8 @@ List<Taking> takingOf(Db db, String student) => [
         (st?['name'] as String?) ?? '',
         personOf(db, st?['teacher']),
         st == null ? const [] : spansOf(db, st['id']),
+        e['until'] as int?,
+        billOf(db, student, hexOf(e['subject'])),
       );
     }(),
 ];

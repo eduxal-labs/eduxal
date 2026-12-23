@@ -122,6 +122,18 @@ void seedOnline(Db db) {
     s.ins('enrolments', {'student': students[2], 'subject': subjects['Grade 7 English'], 'kind': 1, 'status': Enrolled.waiting, 'since': s.ms, 'created': s.ms, 'updated': s.ms});
     if (!demoFamily) s.ins('offers', {'id': s.id(), 'stream': fresh, 'teacher': me, 'amount': 100000, 'status': 0, 'expires': s.ms + 20 * 3600000, 'created': s.ms, 'updated': s.ms});
 
+    // the month's bills: the first child's Mathematics is late, Science comes next week
+    void bill(Uint8List subject, String name, int number, int due, {required int until}) {
+      final id = s.id();
+      s.ins('invoices', {'id': id, 'student': students[0], 'number': number, 'total': 150000, 'waived': 0, 'due': due, 'status': 0, 'created': s.ms - 86400000, 'updated': s.ms});
+      s.ins('items', {'id': s.id(), 'invoice': id, 'subject': subject, 'name': name, 'amount': 150000});
+      db.execute('UPDATE enrolments SET until = ?, invoice = ? WHERE student = ? AND subject = ?', [until, id, students[0], subject]);
+    }
+
+    const aDay = 86400000;
+    bill(subjects['Grade 7 Mathematics']!, 'Mathematics, this month', 100001, s.ms - 2 * aDay, until: s.ms + 28 * aDay);
+    bill(subjects['Grade 7 Integrated Science']!, 'Integrated Science, next month', 100002, s.ms + 4 * aDay, until: s.ms + 34 * aDay);
+
     final day = DateTime(s.now.year, s.now.month, s.now.day);
     void lesson(Uint8List stream, Uint8List teacher, DateTime at, {int status = Meeting.planned, Uint8List? topic}) {
       final t = at.millisecondsSinceEpoch;
@@ -133,6 +145,15 @@ void seedOnline(Db db) {
     for (var i = 1; i < 4; i++) {
       lesson(maths, teacher, day.add(Duration(days: i * 2, hours: 18)), topic: topics[i % 3]);
       lesson(science, ruth, day.add(Duration(days: i * 2 - 1, hours: 17)), status: i == 2 ? Meeting.uncovered : Meeting.planned);
+    }
+    // lessons already taught, some of them paid
+    if (!demoFamily) {
+      final paid = s.id();
+      s.ins('payouts', {'id': paid, 'teacher': me, 'lessons': 4, 'amount': 320000, 'until': s.ms - 20 * aDay, 'method': 1, 'reference': 'SLK4X81Q', 'paid': s.ms - 18 * aDay, 'staff': me, 'created': s.ms - 18 * aDay});
+      for (final (who, stream, back, payout) in [for (var i = 1; i <= 4; i++) (me, maths, 2 * i, null), for (var i = 0; i < 4; i++) (me, maths, 20 + 2 * i, paid), for (var i = 1; i <= 3; i++) (ruth, science, 3 * i, null)]) {
+        final t = day.add(Duration(days: -back, hours: 18)).millisecondsSinceEpoch;
+        s.ins('meetings', {'id': s.id(), 'stream': stream, 'teacher': who, 'starts': t, 'ends': t + 3600000, 'began': t, 'ended': t + 3600000, 'slot': t, 'status': Meeting.done, 'amount': 80000, 'payout': payout, 'created': s.ms, 'updated': s.ms});
+      }
     }
     db.touch(db.select("SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => r['name'] as String));
   });

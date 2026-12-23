@@ -13,9 +13,10 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'lessons_page.dart' show LessonRow;
 import 'online_data.dart';
+import 'pay.dart' show TeacherPay;
 import 'times.dart';
 
-enum _Tab { classes, lessons, prices, rules }
+enum _Tab { classes, lessons, prices, pay, rules }
 
 class ManagePage extends StatefulWidget {
   const ManagePage({super.key, this.tab = 0});
@@ -25,28 +26,40 @@ class ManagePage extends StatefulWidget {
 }
 
 class _ManagePageState extends State<ManagePage> {
-  late _Tab _tab = _Tab.values[widget.tab];
+  late var _tab = _Tab.values[widget.tab];
   @override
-  Widget build(BuildContext context) => SectionPage(
-    children: [
-      const Heading('Online classes'),
-      const SizedBox(height: 6),
-      Segments<_Tab>(
-        items: const [(_Tab.classes, 'Classes'), (_Tab.lessons, 'Lessons'), (_Tab.prices, 'Prices'), (_Tab.rules, 'Setup')],
-        value: _tab,
-        onChanged: (v) => setState(() => _tab = v),
-      ),
-      TabBody(
-        id: _tab,
-        child: switch (_tab) {
-          _Tab.classes => const _Classes(),
-          _Tab.lessons => const _Lessons(),
-          _Tab.prices => const _Prices(),
-          _Tab.rules => const _Rules(),
-        },
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final a = School.of(context).access;
+    // whoever only pays people (a bursar) has nothing else to do here
+    if (!a.anywhere('settings', 'online')) return const SectionPage(children: [Heading('Online classes'), SizedBox(height: 6), TeacherPay()]);
+    return SectionPage(
+      children: [
+        const Heading('Online classes'),
+        const SizedBox(height: 6),
+        Segments<_Tab>(
+          items: [
+            const (_Tab.classes, 'Classes'),
+            const (_Tab.lessons, 'Lessons'),
+            const (_Tab.prices, 'Prices'),
+            if (a.anywhere('payouts', 'pay')) const (_Tab.pay, 'Pay'),
+            const (_Tab.rules, 'Setup'),
+          ],
+          value: _tab,
+          onChanged: (v) => setState(() => _tab = v),
+        ),
+        TabBody(
+          id: _tab,
+          child: switch (_tab) {
+            _Tab.classes => const _Classes(),
+            _Tab.lessons => const _Lessons(),
+            _Tab.prices => const _Prices(),
+            _Tab.pay => const TeacherPay(),
+            _Tab.rules => const _Rules(),
+          },
+        ),
+      ],
+    );
+  }
 }
 
 Widget _column(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);

@@ -52,6 +52,18 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a month that is not paid: the door leads to the bill', (t) async {
+    final r = room('a', 'student');
+    var paid = 0;
+    await t.pumpWidget(MaterialApp(theme: schoolTheme(), home: ClassroomPage(room: r, title: 'Mathematics', onPay: () => paid++, join: false)));
+    r.hear({'what': 'bye', 'why': 'unpaid'});
+    await t.pump();
+    expect(find.text('This month is not paid yet'), findsOneWidget);
+    await t.tap(find.text('Pay'));
+    expect(paid, 1);
+    await t.pumpWidget(const SizedBox());
+  });
+
   for (final size in const [Size(390, 844), Size(1280, 800)]) {
     testWidgets('the teacher at ${size.width}: raised hands first, new messages counted', (t) async {
       final r = room('t', 'teacher');

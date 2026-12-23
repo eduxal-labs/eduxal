@@ -319,6 +319,20 @@
    "label": "I am teacher of a rate"
   },
   {
+   "key": "payouts.teacher.id",
+   "name": "teacher",
+   "of": 69,
+   "of_name": "payouts",
+   "label": "I am teacher of a payout"
+  },
+  {
+   "key": "payouts.staff.id",
+   "name": "author",
+   "of": 69,
+   "of_name": "payouts",
+   "label": "I am author of a payout"
+  },
+  {
    "key": "skills.teacher.subject",
    "name": "teacher",
    "of": 17,
@@ -4563,6 +4577,12 @@
       "name": "amount",
       "type": "money",
       "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "subject",
+      "type": "id",
+      "nullable": true
      }
     ]
    },
@@ -6118,6 +6138,18 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "until",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "invoice",
+      "type": "id",
+      "nullable": true
      }
     ]
    },
@@ -6376,6 +6408,12 @@
       "n": 14,
       "name": "amount",
       "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 15,
+      "name": "payout",
+      "type": "id",
       "nullable": true
      }
     ]
@@ -6666,6 +6704,106 @@
      "message": "SkillsRemove"
     }
    ]
+  },
+  {
+   "n": 69,
+   "name": "payouts",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "teacher"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "teacher",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "lessons",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "until",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "method",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "reference",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "paid",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View teacher pay",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "pay",
+     "label": "Record that a teacher was paid",
+     "kind": "write",
+     "message": "PayoutsPay"
+    },
+    {
+     "n": 2,
+     "key": "undo",
+     "label": "Undo a payment to a teacher",
+     "kind": "write",
+     "message": "PayoutsUndo"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -6741,7 +6879,7 @@
   "CREATE TABLE IF NOT EXISTS \"invoices\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"structure\" BLOB, \"number\" INTEGER NOT NULL, \"total\" INTEGER NOT NULL, \"waived\" INTEGER NOT NULL, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"settled\" INTEGER NOT NULL, \"sent\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"invoices_student\" ON \"invoices\" (\"student\")",
   "CREATE INDEX IF NOT EXISTS \"invoices_structure\" ON \"invoices\" (\"structure\")",
-  "CREATE TABLE IF NOT EXISTS \"items\" (\"id\" BLOB NOT NULL, \"invoice\" BLOB NOT NULL, \"fee\" BLOB, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"items\" (\"id\" BLOB NOT NULL, \"invoice\" BLOB NOT NULL, \"fee\" BLOB, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"subject\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"items_invoice\" ON \"items\" (\"invoice\")",
   "CREATE TABLE IF NOT EXISTS \"waivers\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"percent\" INTEGER, \"amount\" INTEGER, \"line\" TEXT, \"sponsor\" TEXT, \"starts\" BLOB NOT NULL, \"ends\" BLOB, \"reason\" TEXT NOT NULL, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"ended\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"waivers_student\" ON \"waivers\" (\"student\")",
@@ -6773,12 +6911,12 @@
   "CREATE INDEX IF NOT EXISTS \"sheets_student_item\" ON \"sheets\" (\"student\", \"item\")",
   "CREATE INDEX IF NOT EXISTS \"sheets_item\" ON \"sheets\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"hours\" (\"holder\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"zone\" TEXT NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"holder\", \"day\", \"starts\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"enrolments\" (\"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"since\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"subject\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"enrolments\" (\"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"since\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"until\" INTEGER, \"invoice\" BLOB, PRIMARY KEY (\"student\", \"subject\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"enrolments_subject_status\" ON \"enrolments\" (\"subject\", \"status\")",
   "CREATE TABLE IF NOT EXISTS \"offers\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"meeting\" BLOB, \"amount\" INTEGER, \"status\" INTEGER NOT NULL, \"expires\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"offers_stream\" ON \"offers\" (\"stream\")",
   "CREATE INDEX IF NOT EXISTS \"offers_teacher\" ON \"offers\" (\"teacher\")",
-  "CREATE TABLE IF NOT EXISTS \"meetings\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"item\" BLOB, \"kind\" INTEGER, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"began\" INTEGER, \"ended\" INTEGER, \"recording\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"slot\" INTEGER, \"amount\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"meetings\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"item\" BLOB, \"kind\" INTEGER, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"began\" INTEGER, \"ended\" INTEGER, \"recording\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"slot\" INTEGER, \"amount\" INTEGER, \"payout\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"meetings_stream_starts\" ON \"meetings\" (\"stream\", \"starts\")",
   "CREATE INDEX IF NOT EXISTS \"meetings_starts\" ON \"meetings\" (\"starts\")",
   "CREATE TABLE IF NOT EXISTS \"presence\" (\"meeting\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"joined\" INTEGER NOT NULL, \"left\" INTEGER, \"seconds\" INTEGER NOT NULL, PRIMARY KEY (\"meeting\", \"student\")) WITHOUT ROWID",
@@ -6786,6 +6924,8 @@
   "CREATE TABLE IF NOT EXISTS \"prices\" (\"subject\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"subject\", \"kind\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"rates\" (\"id\" BLOB NOT NULL, \"subject\" BLOB, \"teacher\" BLOB, \"amount\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"skills\" (\"teacher\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"teacher\", \"subject\")) WITHOUT ROWID",
-  "CREATE INDEX IF NOT EXISTS \"skills_subject\" ON \"skills\" (\"subject\")"
+  "CREATE INDEX IF NOT EXISTS \"skills_subject\" ON \"skills\" (\"subject\")",
+  "CREATE TABLE IF NOT EXISTS \"payouts\" (\"id\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"lessons\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"until\" INTEGER NOT NULL, \"method\" INTEGER NOT NULL, \"reference\" TEXT, \"paid\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"payouts_teacher\" ON \"payouts\" (\"teacher\")"
  ]
 }

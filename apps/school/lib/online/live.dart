@@ -38,7 +38,7 @@ class ChatLine {
 }
 
 /// Why someone is not (or no longer) in the room: ended, removed, elsewhere, or what the door said
-/// (too_early, no_teacher, lesson_over, room_full, not_found).
+/// (too_early, no_teacher, lesson_over, room_full, unpaid, not_found).
 class Refusal implements Exception {
   Refusal(this.why);
   final String why;

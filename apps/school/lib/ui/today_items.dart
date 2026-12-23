@@ -148,7 +148,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
   for (final e in kids.entries) {
     final kid = bytesOf(e.key);
     for (final inv in db.select(
-      '''SELECT i.id, i.total, i.waived, i.due, coalesce((SELECT sum(amount) FROM settlements WHERE invoice = i.id), 0) AS paid, s.name AS sname
+      '''SELECT i.id, i.total, i.waived, i.due, coalesce((SELECT sum(amount) FROM settlements WHERE invoice = i.id), 0) AS paid, coalesce(s.name, (SELECT group_concat(j.name, ', ') FROM items t JOIN subjects j ON j.id = t.subject WHERE t.invoice = i.id)) AS sname
          FROM invoices i LEFT JOIN structures s ON s.id = i.structure WHERE i.student = ? AND i.status IN (0, 1)''',
       [kid],
     )) {

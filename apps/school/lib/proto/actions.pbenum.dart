@@ -153,6 +153,8 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(67, _omitEnumNames ? '' : 'RESOURCE_RATES');
   static const Resource RESOURCE_SKILLS =
       Resource._(68, _omitEnumNames ? '' : 'RESOURCE_SKILLS');
+  static const Resource RESOURCE_PAYOUTS =
+      Resource._(69, _omitEnumNames ? '' : 'RESOURCE_PAYOUTS');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -224,10 +226,11 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_PRICES,
     RESOURCE_RATES,
     RESOURCE_SKILLS,
+    RESOURCE_PAYOUTS,
   ];
 
   static final $core.List<Resource?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 68);
+      $pb.ProtobufEnum.$_initByValueList(values, 69);
   static Resource? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -1974,6 +1977,29 @@ class SkillsAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const SkillsAction._(super.value, super.name);
+}
+
+/// ---- payouts (69) ----
+class PayoutsAction extends $pb.ProtobufEnum {
+  static const PayoutsAction PAYOUTS_VIEW =
+      PayoutsAction._(0, _omitEnumNames ? '' : 'PAYOUTS_VIEW');
+  static const PayoutsAction PAYOUTS_PAY =
+      PayoutsAction._(1, _omitEnumNames ? '' : 'PAYOUTS_PAY');
+  static const PayoutsAction PAYOUTS_UNDO =
+      PayoutsAction._(2, _omitEnumNames ? '' : 'PAYOUTS_UNDO');
+
+  static const $core.List<PayoutsAction> values = <PayoutsAction>[
+    PAYOUTS_VIEW,
+    PAYOUTS_PAY,
+    PAYOUTS_UNDO,
+  ];
+
+  static final $core.List<PayoutsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static PayoutsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PayoutsAction._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

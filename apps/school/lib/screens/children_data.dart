@@ -385,7 +385,7 @@ class Invoice {
 List<Invoice> invoicesOf(Db db, Kid k) => [
   for (final r in db.select(
     '''
-    SELECT i.id, i.number, i.total, i.waived, i.due, i.status, i.structure, s.name AS sname,
+    SELECT i.id, i.number, i.total, i.waived, i.due, i.status, i.structure, coalesce(s.name, (SELECT group_concat(j.name, ', ') FROM items t JOIN subjects j ON j.id = t.subject WHERE t.invoice = i.id)) AS sname,
       coalesce((SELECT sum(amount) FROM settlements WHERE invoice = i.id), 0) AS paid
     FROM invoices i LEFT JOIN structures s ON s.id = i.structure
     WHERE i.student = ? AND i.status IN (0, 1, 2)

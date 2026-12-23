@@ -12,13 +12,14 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
-import '../screens/children.dart' show ChildChips, pickedChild, pickedChildOf;
+import '../screens/children.dart' show ChildChips, openPay, pickedChild, pickedChildOf;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'classroom_page.dart';
 import 'free_times.dart';
 import 'join_page.dart' show signUp;
 import 'online_data.dart';
+import 'pay.dart';
 import 'times.dart';
 
 class LessonsPage extends StatefulWidget {
@@ -127,10 +128,13 @@ class _Learner extends StatelessWidget {
                 for (final t in v.subjects)
                   Item(
                     icon: Icons.menu_book_outlined,
-                    tint: t.status == Enrolled.active ? Tint.teal : t.status == Enrolled.paused ? Tint.muted : Tint.amber,
+                    tint: t.bill?.late() ?? false ? Tint.red : t.status == Enrolled.active ? Tint.teal : t.status == Enrolled.paused ? Tint.muted : Tint.amber,
                     title: t.subject.name,
                     tag: t.kind == 1 ? 'Revision' : t.subject.gradeName,
                     meta: takingWords(t, me: me),
+                    action: t.bill == null ? null : 'Pay',
+                    primary: t.bill?.late() ?? false,
+                    onAction: () => openPay(context, invoice: t.bill?.id),
                     trailing: can
                         ? IconButton(tooltip: 'Change ${t.subject.name}', onPressed: () => _change(context, student, v.name, t), icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted))
                         : null,
@@ -158,7 +162,10 @@ class _Learner extends StatelessWidget {
       final ok = await confirm(
         context,
         title: what == 'pause' ? 'Pause ${t.subject.name}?' : 'Stop ${t.subject.name}?',
-        body: '$name leaves this class, and someone else may take the place.',
+        body: [
+          '$name leaves this class, and someone else may take the place.',
+          if (t.bill == null && (t.until ?? 0) > DateTime.now().millisecondsSinceEpoch) 'It is paid until ${dateWords(t.until!)}.',
+        ].join(' '),
         yes: what == 'pause' ? 'Pause' : 'Stop',
         danger: what == 'stop',
       );
@@ -188,9 +195,11 @@ class _Learner extends StatelessWidget {
 /// Where a subject stands, in words.
 String takingWords(Taking t, {bool me = false}) {
   final has = t.times.isNotEmpty && t.teacher.isNotEmpty;
+  final bill = t.bill;
+  if (bill?.late() ?? false) return 'Pay to open the lessons again';
   final cls = has ? '${lessonWords(t.times)} · ${t.teacher}' : '';
   return switch (t.status) {
-    Enrolled.active => cls.isEmpty ? 'In a class' : cls,
+    Enrolled.active => [cls.isEmpty ? 'In a class' : cls, if (bill != null) 'pay by ${dateWords(bill.due)}'].join(' · '),
     Enrolled.forming => 'Class found (${lessonWords(t.times)}), waiting for its teacher',
     Enrolled.paused => 'Paused',
     // moving to another class: the old one goes on until then
@@ -240,6 +249,7 @@ Future<void> takeSubject(BuildContext context, {required String student, require
                 onTap: () => set(() => pick = x.id),
               ),
           ]),
+          if (prices['$pick|$kind'] != null) ...[const SizedBox(height: 10), Text('Nothing to pay until a class starts.', style: Ex.mutedSmall)],
         ],
       ),
     ),
@@ -319,6 +329,7 @@ class _Teacher extends StatelessWidget {
             empty: ready ? 'Nothing yet. New classes are offered to you here.' : null,
             children: [for (final l in v.lessons) LessonRow(l, teaching: true)],
           ),
+          const EarnedRow(),
         ],
       );
     },
@@ -332,23 +343,23 @@ class OfferRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return Item(
-      icon: o.meeting == null ? Icons.groups_outlined : Icons.swap_horiz,
-      tint: Tint.amber,
-      title: o.subject.full,
-      tag: o.meeting == null ? null : 'One lesson',
-      meta: [
-        o.meeting == null ? lessonWords(o.times) : whenWords(o.starts ?? o.expires),
-        plural(o.students, 'student'),
-        if (o.amount != null) '${s.cash(o.amount)} a lesson',
-        'answer by ${whenWords(o.expires)}',
-      ].where((x) => x.isNotEmpty).join(' · '),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(tooltip: 'Decline', onPressed: () => _answer(context, false), icon: const Icon(Icons.close, color: Ex.redInk)),
-          IconButton.filled(tooltip: 'Accept', style: IconButton.styleFrom(backgroundColor: Tint.teal.fg, foregroundColor: Colors.white), onPressed: () => _answer(context, true), icon: const Icon(Icons.check)),
-        ],
-      ),
+        icon: o.meeting == null ? Icons.groups_outlined : Icons.swap_horiz,
+        tint: Tint.amber,
+        title: o.subject.full,
+        tag: o.meeting == null ? null : 'One lesson',
+        meta: [
+          o.meeting == null ? lessonWords(o.times) : whenWords(o.starts ?? o.expires),
+          plural(o.students, 'student'),
+          if (o.amount != null) '${s.cash(o.amount)} a lesson',
+          'answer by ${whenWords(o.expires)}',
+        ].where((x) => x.isNotEmpty).join(' · '),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(tooltip: 'Decline', onPressed: () => _answer(context, false), icon: const Icon(Icons.close, color: Ex.redInk)),
+            IconButton.filled(tooltip: 'Accept', style: IconButton.styleFrom(backgroundColor: Tint.teal.fg, foregroundColor: Colors.white), onPressed: () => _answer(context, true), icon: const Icon(Icons.check)),
+          ],
+        ),
     );
   }
 
@@ -374,7 +385,10 @@ class LessonRow extends StatelessWidget {
   final String? forStudent;
   final Widget? trailing;
   @override
-  Widget build(BuildContext context) => Item(
+  Widget build(BuildContext context) {
+    // a month that is not paid: straight to the bill, not to a closed door
+    final bill = forStudent == null ? null : billOf(School.of(context).db, forStudent!, l.subject.id), closed = bill?.late() ?? false;
+    return Item(
     icon: LucideIcons.video,
     tint: l.live ? Tint.teal : l.status == Meeting.uncovered ? Tint.amber : Tint.ink,
     title: l.subject.name,
@@ -385,14 +399,15 @@ class LessonRow extends StatelessWidget {
       if (l.topic.isNotEmpty) l.topic,
       if (l.status == Meeting.uncovered) 'finding another teacher' else if (teaching) l.streamName else if (l.teacherName.isNotEmpty) l.teacherName,
     ].join(' · '),
-    action: l.open() ? (teaching ? 'Open' : forStudent != null ? 'Join' : 'Look in') : null,
+    action: l.open() ? (teaching ? 'Open' : closed ? 'Pay to join' : forStudent != null ? 'Join' : 'Look in') : null,
     primary: forStudent != null || teaching,
-    onAction: () => openClassroom(context, l, student: forStudent),
+    onAction: () => closed ? openPay(context, invoice: bill!.id) : openClassroom(context, l, student: forStudent),
     trailing: trailing ??
         (teaching && l.status == Meeting.planned && !l.open()
             ? IconButton(tooltip: 'I cannot teach this one', onPressed: () => cannotTeach(context, l), icon: const Icon(Icons.event_busy_outlined, size: 20, color: kMuted))
             : null),
-  );
+    );
+  }
 }
 
 Future<void> cannotTeach(BuildContext context, Lesson l) async {

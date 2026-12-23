@@ -15978,6 +15978,186 @@ class SkillsRemove extends $pb.GeneratedMessage {
   void clearSubject() => $_clearField(2);
 }
 
+class PayoutsPay extends $pb.GeneratedMessage {
+  factory PayoutsPay({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? teacher,
+    $fixnum.Int64? until,
+    $fixnum.Int64? amount,
+    $fixnum.Int64? method,
+    $core.String? reference,
+  }) {
+    final result = PayoutsPay._();
+    if (id != null) result.id = id;
+    if (teacher != null) result.teacher = teacher;
+    if (until != null) result.until = until;
+    if (amount != null) result.amount = amount;
+    if (method != null) result.method = method;
+    if (reference != null) result.reference = reference;
+    return result;
+  }
+
+  PayoutsPay._();
+
+  factory PayoutsPay.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PayoutsPay()..mergeFromBuffer(data, registry);
+  factory PayoutsPay.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PayoutsPay()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PayoutsPay',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PayoutsPay.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'teacher', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'until', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'amount', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'method', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(6, _omitFieldNames ? '' : 'reference')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PayoutsPay clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PayoutsPay copyWith(void Function(PayoutsPay) updates) =>
+      super.copyWith((message) => updates(message as PayoutsPay)) as PayoutsPay;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PayoutsPay() / PayoutsPay.new instead')
+  static PayoutsPay create() => PayoutsPay._();
+  static $pb.GeneratedMessage $_createMessage() => PayoutsPay._();
+  @$core.override
+  PayoutsPay createEmptyInstance() => PayoutsPay._();
+  @$core.pragma('dart2js:noInline')
+  static PayoutsPay getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PayoutsPay>(PayoutsPay.$_createMessage);
+  static PayoutsPay? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get teacher => $_getN(1);
+  @$pb.TagNumber(2)
+  set teacher($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTeacher() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTeacher() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get until => $_getI64(2);
+  @$pb.TagNumber(3)
+  set until($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUntil() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUntil() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get amount => $_getI64(3);
+  @$pb.TagNumber(4)
+  set amount($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAmount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAmount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get method => $_getI64(4);
+  @$pb.TagNumber(5)
+  set method($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMethod() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMethod() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get reference => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set reference($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasReference() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearReference() => $_clearField(6);
+}
+
+class PayoutsUndo extends $pb.GeneratedMessage {
+  factory PayoutsUndo({
+    $core.List<$core.int>? id,
+  }) {
+    final result = PayoutsUndo._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  PayoutsUndo._();
+
+  factory PayoutsUndo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PayoutsUndo()..mergeFromBuffer(data, registry);
+  factory PayoutsUndo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PayoutsUndo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PayoutsUndo',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PayoutsUndo.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PayoutsUndo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PayoutsUndo copyWith(void Function(PayoutsUndo) updates) =>
+      super.copyWith((message) => updates(message as PayoutsUndo))
+          as PayoutsUndo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PayoutsUndo() / PayoutsUndo.new instead')
+  static PayoutsUndo create() => PayoutsUndo._();
+  static $pb.GeneratedMessage $_createMessage() => PayoutsUndo._();
+  @$core.override
+  PayoutsUndo createEmptyInstance() => PayoutsUndo._();
+  @$core.pragma('dart2js:noInline')
+  static PayoutsUndo getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PayoutsUndo>(
+          PayoutsUndo.$_createMessage);
+  static PayoutsUndo? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =
