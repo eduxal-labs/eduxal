@@ -24,6 +24,24 @@ String whyUnsure(int? code) => switch (code) {
   _ => 'The AI was not confident about this answer.',
 };
 
+/// How the student went about the answer, when it did not look confident (answers.manner). For teachers only.
+String? lookedLike(int? manner) => switch (manner) {
+  2 => 'Looks hesitant',
+  3 => 'Looks like a guess',
+  4 => 'Looks like the student did not know',
+  _ => null,
+};
+
+/// Questions a student should do again, the longest ago first: the latest answer did not look confident,
+/// whatever mark it got, and is at least a day old. A confident answer settles a question.
+List<String> toRedo(Db db, String student, {DateTime? now}) {
+  final latest = {for (final r in db.select('SELECT question, manner, updated FROM answers WHERE student = ? ORDER BY updated', [bytesOf(student)])) hexOf(r['question']): r};
+  final before = (now ?? DateTime.now()).subtract(const Duration(days: 1)).millisecondsSinceEpoch;
+  final open = latest.entries.where((e) => ((e.value['manner'] as int?) ?? 0) > 1 && (e.value['updated'] as int) < before).toList()
+    ..sort((a, b) => (a.value['updated'] as int).compareTo(b.value['updated'] as int));
+  return [for (final e in open) e.key];
+}
+
 /// The answers to a piece of work with the student's name, student by student, in the order they are
 /// on the paper. `unsure`: only those the AI was unsure about.
 List<Rec> answerRows(Db db, String item, {Object? student, bool unsure = false}) {

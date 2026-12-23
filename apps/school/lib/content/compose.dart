@@ -1,11 +1,13 @@
 // Each student's paper, chosen on the device from the published question bank: questions on the
 // topic (or lesson) being assessed, pitched by the student's mastery, plus some from their weakest
-// other topic when "gaps" is on; questions they already answered are left out where possible. The
-// choice is seeded by student and paper, so printing again gives the same paper while the bank is
-// unchanged. Each question's version is pinned on the paper by its QR code.
+// other topic when "gaps" is on; questions they already answered are left out where possible, except
+// for one they did not look confident about, which comes back (toRedo). The choice is seeded by
+// student and paper, so printing again gives the same paper while the bank is unchanged. Each
+// question's version is pinned on the paper by its QR code.
 
 import 'dart:math' as math;
 
+import '../data/answers.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import 'package:eduxal_core/content.dart';
@@ -73,7 +75,11 @@ Future<List<StudentPaper>> composePapers({
         if (gapPool.isNotEmpty) gapCount = math.min(gapPool.length, (count * 0.4).floor());
       }
     }
-    final chosen = [...order(main).take(count - gapCount), ...order(gapPool).take(gapCount)];
+    // Something to do again, when there is room for new questions beside it.
+    final known = {for (final p in [...gapPool, ...main]) p.id: p};
+    final again = count < 3 ? const <Published>[] : [for (final q in toRedo(db, st.student)) ?known[q]].take(1).toList();
+    final fresh = order(main.where((p) => !again.contains(p)).toList()).take(count - gapCount - again.length);
+    final chosen = [...fresh, ...order(gapPool.where((p) => !again.contains(p)).toList()).take(gapCount), ...again];
     final qs = <PaperQuestion>[];
     for (final p in chosen) {
       try {

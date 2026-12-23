@@ -329,7 +329,7 @@ void seedClasses(Seed s, Uint8List me) {
       s.ins('sheets', {'id': sheet, 'scan': sheet, 'item': cat2, 'student': open[i]['student'], 'page': 1, 'pages': 1, 'questions': 1, 'marks': unsure[i].$2, 'cuts': '[["x","y"]]', 'status': 2, 'staff': s.id(), 'created': s.ms, 'updated': s.ms});
       s.ins('answers', {
         'student': open[i]['student'], 'item': cat2, 'question': bytesOf('6763a1f0a1b2c3d4e5f6010${i % 4}'), 'version': bytesOf('6763a1f0a1b2c3d4e5f6aa01'), 'lesson': bytesOf('6763a1f0a1b2c3d4e5f60001'),
-        'score': unsure[i].$1, 'marks': unsure[i].$2, 'unsure': unsure[i].$3, 'points': '[92, 55, 12, 88]', 'cuts': '["${hexOf(sheet)}/0"]', 'marker': 0, 'updated': s.ms,
+        'score': unsure[i].$1, 'marks': unsure[i].$2, 'unsure': unsure[i].$3, 'manner': const [2, 1, 3, 4, 1, 1][i], 'points': '[92, 55, 12, 88]', 'cuts': '["${hexOf(sheet)}/0"]', 'marker': 0, 'updated': s.ms,
       });
     }
   }

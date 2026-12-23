@@ -3776,6 +3776,12 @@
       "name": "marker",
       "type": "int",
       "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "manner",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -7080,7 +7086,7 @@
   "CREATE TABLE IF NOT EXISTS \"results\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"scan\" BLOB, \"marker\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"released\" INTEGER, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"results_item\" ON \"results\" (\"item\")",
   "CREATE INDEX IF NOT EXISTS \"results_scan\" ON \"results\" (\"scan\")",
-  "CREATE TABLE IF NOT EXISTS \"answers\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"score\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"feedback\" TEXT, \"updated\" INTEGER NOT NULL, \"unsure\" INTEGER, \"points\" TEXT, \"cuts\" TEXT, \"version\" BLOB, \"lesson\" BLOB, \"marker\" INTEGER, PRIMARY KEY (\"student\", \"item\", \"question\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"answers\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"score\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"feedback\" TEXT, \"updated\" INTEGER NOT NULL, \"unsure\" INTEGER, \"points\" TEXT, \"cuts\" TEXT, \"version\" BLOB, \"lesson\" BLOB, \"marker\" INTEGER, \"manner\" INTEGER, PRIMARY KEY (\"student\", \"item\", \"question\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"answers_item\" ON \"answers\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"attempts\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"transfer\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"item\" BLOB, \"subject\" BLOB NOT NULL, \"content\" BLOB, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"date\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"attempts_student\" ON \"attempts\" (\"student\")",

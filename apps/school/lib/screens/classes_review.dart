@@ -34,6 +34,7 @@ class _Answer {
       score = (r['score'] as int?) ?? 0,
       max = (r['marks'] as int?) ?? 0,
       unsure = r['unsure'] as int?,
+      manner = r['manner'] as int?,
       byTeacher = r['marker'] != 0,
       cuts = cutsOf(r),
       points = pointsOf(r);
@@ -47,6 +48,7 @@ class _Answer {
   final int score;
   final int max;
   final int? unsure;
+  final int? manner;
   final bool byTeacher;
   final List<String> cuts;
   final List<int> points;
@@ -218,6 +220,19 @@ class _ReviewPageState extends State<ReviewPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(color: Tint.amber.bg, borderRadius: BorderRadius.circular(12)),
           child: Text(whyUnsure(_cur.unsure), style: Ex.text(size: 14, color: const Color(0xFF6B4100), height: 1.45)),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (lookedLike(_cur.manner) case final looks?) ...[
+        Tooltip(
+          message: 'An estimate from this answer alone. It does not change the mark.',
+          child: Row(
+            children: [
+              const Icon(LucideIcons.redo2, size: 17, color: kMuted),
+              const SizedBox(width: 8),
+              Expanded(child: Text('$looks. The question comes back later.', style: Ex.text(size: 13.5, color: kBody, height: 1.4))),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
       ],
