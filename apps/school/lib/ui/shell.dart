@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../data/access.dart';
 import '../data/catalogue.dart';
 import '../data/db.dart';
@@ -42,7 +43,7 @@ class Section {
   final IconData selectedIcon;
 }
 
-const _accessTables = {'_ready', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students'};
+const _accessTables = {'_ready', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings'};
 
 const _areaIcons = {
   'people': Icons.badge_outlined,
@@ -233,7 +234,10 @@ class _SchoolShellState extends State<SchoolShell> {
     return Watch<Access>(
       db: _sync.db,
       tables: _accessTables,
-      query: (db) => Access.compute(db, session.myId, Catalogue.current!, _sync.ready),
+      query: (db) {
+        readDays(db); // the school's teaching days, for screens without a database at hand
+        return Access.compute(db, session.myId, Catalogue.current!, _sync.ready);
+      },
       builder: (context, access) {
         final sections = sectionsFor(access);
         final single = !access.hasClasses && !access.hasOffice;

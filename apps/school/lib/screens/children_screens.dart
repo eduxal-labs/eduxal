@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -449,17 +450,18 @@ class TimetablePage extends StatelessWidget {
         );
       }
 
-      final schoolDay = wd <= 5;
-      final showDay = schoolDay ? wd : 1;
+      final schoolDay = teachesOn(wd);
+      final next = nextSchoolDay(DateTime.now()).weekday;
+      final showDay = schoolDay ? wd : next;
       final todayList = Group(
-        title: schoolDay ? 'Today · ${weekdays[wd - 1]}' : 'Next school day · Monday',
+        title: schoolDay ? 'Today · ${weekdays[wd - 1]}' : 'Next school day · ${weekdays[next - 1]}',
         empty: 'No lessons on this day.',
         children: [for (final l in week.on(showDay)) lesson(l, schoolDay)],
       );
       final others = Group(
         title: 'Other days',
         children: [
-          for (var d = 1; d <= 5; d++)
+          for (final d in teachingWeekdays())
             if (d != showDay) Item(icon: Icons.calendar_today_outlined, title: weekdays[d - 1], meta: week.on(d).map((x) => x.subject).join(', ')),
         ],
       );

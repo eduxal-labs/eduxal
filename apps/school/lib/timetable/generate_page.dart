@@ -11,6 +11,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -123,7 +124,7 @@ GenData loadGenData(Db db, {String? keepFrom}) {
           for (final r in db.select('SELECT sl.allocation, sl.day, sl.period, sl.span, a.stream FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = ? AND sl.week = 0', [bytesOf(keepFrom)]))
             TtPlacement(stream: hexOf(r['stream']), day: (r['day'] as int?) ?? 1, period: hexOf(r['period']), span: (r['span'] as int?) ?? 1, allocation: hexOf(r['allocation'])),
         ];
-  return GenData(TtInput(streams: ttStreams, allocations: ttAllocs, keep: keep), streams, allocs, teachers);
+  return GenData(TtInput(streams: ttStreams, allocations: ttAllocs, days: teachingWeekdays(readDays(db)), keep: keep), streams, allocs, teachers);
 }
 
 TtInput _withSeed(TtInput i, int seed) => TtInput(streams: i.streams, allocations: i.allocations, days: i.days, keep: i.keep, seed: seed, budgetMs: i.budgetMs);

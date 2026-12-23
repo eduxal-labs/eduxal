@@ -7,6 +7,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
@@ -202,8 +203,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
   }
 
   // Class teacher / cover: today's register
-  final wd = DateTime.now().weekday;
-  if (wd <= 5) {
+  if (isSchoolDay(DateTime.now())) {
     for (final s in a.classStreams.keys) {
       final taken = db.count('SELECT count(*) FROM registers WHERE stream = ? AND day = ?', [bytesOf(s), today]) > 0;
       if (taken || !a.can('registers', 'take', [(scope: Scope.stream, object: s)])) continue;

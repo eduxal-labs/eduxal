@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../ui/kit.dart';
 import '../data/ids.dart';
 import '../ui/scope.dart';
@@ -312,7 +313,7 @@ Widget _cell(String t, String s, _CellStyle st, {double minHeight = 48}) => Cont
   ),
 );
 
-/// School days of one month (Monday to Friday). Days with no mark are present; future days and
+/// School days of one month (the school's teaching days). Days with no mark are present; future days and
 /// days outside the term are grey.
 class MonthCalendar extends StatelessWidget {
   const MonthCalendar({super.key, required this.month, required this.marks, required this.from, required this.onMonth});
@@ -331,11 +332,12 @@ class MonthCalendar extends StatelessWidget {
     final first = DateTime.utc(month.year, month.month, 1);
     final days = <DateTime>[];
     for (var d = first; d.month == month.month; d = d.add(const Duration(days: 1))) {
-      if (d.weekday <= 5) days.add(d);
+      if (isSchoolDay(d)) days.add(d);
     }
-    final lead = days.isEmpty ? 0 : days.first.weekday - 1;
+    final cols = teachingWeekdays();
+    final lead = days.isEmpty ? 0 : cols.indexOf(days.first.weekday).clamp(0, cols.length);
     final cells = <Widget>[
-      for (final w in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+      for (final w in [for (final d in cols) weekdays[d - 1].substring(0, 3)])
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text(
@@ -374,7 +376,7 @@ class MonthCalendar extends StatelessWidget {
             ),
             child: LayoutBuilder(
               builder: (context, box) {
-                final w = (box.maxWidth - 4 * 6) / 5;
+                final w = (box.maxWidth - (cols.length - 1) * 6) / cols.length;
                 return Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -411,7 +413,7 @@ class MonthCalendar extends StatelessWidget {
 
 // ---------- week grid ----------
 
-/// The class's week: periods down, Monday to Friday across; breaks and lunch span the row.
+/// The class's week: periods down, the teaching days across; breaks and lunch span the row.
 class WeekGrid extends StatelessWidget {
   const WeekGrid({super.key, required this.week});
   final Week week;
@@ -438,7 +440,7 @@ class WeekGrid extends StatelessWidget {
       Row(
         children: [
           const SizedBox(width: 56),
-          for (var d = 1; d <= 5; d++) ...[const SizedBox(width: 6), Expanded(child: head(weekdays[d - 1].substring(0, 3), d == wd))],
+          for (final d in teachingWeekdays()) ...[const SizedBox(width: 6), Expanded(child: head(weekdays[d - 1].substring(0, 3), d == wd))],
         ],
       ),
     ];
@@ -472,7 +474,7 @@ class WeekGrid extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             time,
-            for (var d = 1; d <= 5; d++) ...[
+            for (final d in teachingWeekdays()) ...[
               const SizedBox(width: 6),
               Expanded(
                 child: Builder(

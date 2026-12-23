@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../content/pages.dart';
 
 import '../data/db.dart' show Rec;
@@ -114,7 +115,7 @@ class StreamPage extends StatelessWidget {
           if (teach.isNotEmpty) d.classTeacher || d.cover != null ? 'you teach $teach' : 'You teach $teach',
         ].join(' · ');
         final reg = d.register;
-        final weekend = DateTime.now().weekday > 5;
+        final weekend = !isSchoolDay(DateTime.now());
         final absent = reg == null ? 0 : reg.absent;
         final tiles = [
           TileData('Students', '${d.size}', note: '${d.girls} girls · ${d.size - d.girls} boys'),
@@ -141,7 +142,7 @@ class StreamPage extends StatelessWidget {
                 icon: Icons.fact_check_outlined,
                 tint: weekend ? Tint.ink : Tint.red,
                 title: 'Take today\'s register',
-                meta: weekend ? 'Not due on weekends' : 'Before 9:00',
+                meta: weekend ? 'Not a school day' : 'Before 9:00',
                 action: 'Take',
                 primary: !weekend,
                 onTap: () => openRegister(context, stream),

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../content/demo_content.dart' show demoLessonId;
+import '../data/days.dart';
 import '../content/pages.dart';
 
 import '../data/access.dart';
@@ -151,7 +152,7 @@ class _Overview {
   static _Overview load(SchoolCtx s) {
     final db = s.db;
     final a = s.access;
-    final weekday = DateTime.now().weekday <= 5;
+    final weekday = isSchoolDay(DateTime.now());
     final rows = <_StreamRow>[];
     var due = 0, students = 0;
     final all = works(db, a);

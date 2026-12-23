@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:intl/intl.dart';
 
+import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/scope.dart';
@@ -146,7 +147,7 @@ class Attendance {
   Attendance(this.marks, this.days);
   final List<Mark> marks;
 
-  /// School days so far this term (weekdays from the term start to today).
+  /// School days so far this term (teaching days from the term start to today).
   final int days;
 
   int get absent => marks.where((m) => isAbsent(m.status)).length;
@@ -166,7 +167,7 @@ int weekdaysBetween(int from, int to) {
   final end = DateTime.fromMillisecondsSinceEpoch(to, isUtc: true);
   var n = 0;
   while (!d.isAfter(end)) {
-    if (d.weekday <= 5) n++;
+    if (isSchoolDay(d)) n++;
     d = d.add(const Duration(days: 1));
   }
   return n;

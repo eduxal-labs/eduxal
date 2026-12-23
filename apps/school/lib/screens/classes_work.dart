@@ -10,6 +10,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../content/print_papers.dart';
 
 import '../data/ids.dart';
@@ -82,9 +83,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
 
   int _defaultDue() {
     var d = DateTime.now().add(Duration(days: widget.homework ? 2 : 3));
-    while (d.weekday > 5) {
-      d = d.add(const Duration(days: 1));
-    }
+    d = nextSchoolDay(d);
     return DateTime(d.year, d.month, d.day, 16).millisecondsSinceEpoch;
   }
 

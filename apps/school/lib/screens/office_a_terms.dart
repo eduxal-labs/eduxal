@@ -7,6 +7,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -405,7 +406,7 @@ class SchedulePage extends StatelessWidget {
 
 void openTimetable(BuildContext context, String id) => go(context, TimetablePage(id: id));
 
-const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+String _short(int weekday) => dayNames[weekday - 1].substring(0, 3);
 
 class TimetablePage extends StatefulWidget {
   const TimetablePage({super.key, required this.id});
@@ -416,7 +417,8 @@ class TimetablePage extends StatefulWidget {
 
 class _TimetablePageState extends State<TimetablePage> {
   String? _stream;
-  int _day = (DateTime.now().weekday - 1).clamp(0, 4);
+  // the weekday shown on phones (1 = Monday), today when the school teaches today
+  int _day = nextSchoolDay(DateTime.now()).weekday;
 
   @override
   Widget build(BuildContext context) {
@@ -486,7 +488,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 TableRow(
                   decoration: const BoxDecoration(color: Color(0xFFFAF9F5)),
                   children: [
-                    for (final h in ['', ..._days]) Padding(padding: const EdgeInsets.all(10), child: Text(h.toUpperCase(), style: Ex.text(size: 11.5, weight: FontWeight.w700, color: kMuted))),
+                    for (final h in ['', for (final w in teachingWeekdays()) _short(w)]) Padding(padding: const EdgeInsets.all(10), child: Text(h.toUpperCase(), style: Ex.text(size: 11.5, weight: FontWeight.w700, color: kMuted))),
                   ],
                 ),
                 for (final p in d.periods)
@@ -503,7 +505,7 @@ class _TimetablePageState extends State<TimetablePage> {
                           ],
                         ),
                       ),
-                      for (var dd = 1; dd <= 5; dd++)
+                      for (final dd in teachingWeekdays())
                         Padding(
                           padding: const EdgeInsets.all(10),
                           child: p['kind'] == 0 ? lessonCell(at['$dd:${hexOf(p['id'])}']) : Text(periodKinds[p['kind']] ?? '', style: Ex.text(size: 12.5, color: kMuted)),
@@ -518,22 +520,22 @@ class _TimetablePageState extends State<TimetablePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Segments<int>(
-                items: [for (var i = 0; i < 5; i++) (i, _days[i])],
+                items: [for (final w in teachingWeekdays()) (w, _short(w))],
                 value: _day,
                 onChanged: (v) => setState(() => _day = v),
               ),
               Group(
-                title: _days[_day],
+                title: dayNames[_day - 1],
                 top: 12,
                 children: [
                   for (final p in d.periods)
                     p['kind'] == 0
                         ? Item(
                             icon: Icons.menu_book_outlined,
-                            title: (at['${_day + 1}:${hexOf(p['id'])}']?['subject'] as String?) ?? 'Free',
-                            tint: at['${_day + 1}:${hexOf(p['id'])}'] == null ? Tint.muted : Tint.ink,
+                            title: (at['$_day:${hexOf(p['id'])}']?['subject'] as String?) ?? 'Free',
+                            tint: at['$_day:${hexOf(p['id'])}'] == null ? Tint.muted : Tint.ink,
                             meta:
-                                '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}${at['${_day + 1}:${hexOf(p['id'])}'] == null ? '' : ' · ${who(at['${_day + 1}:${hexOf(p['id'])}']!)}'}',
+                                '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}${at['$_day:${hexOf(p['id'])}'] == null ? '' : ' · ${who(at['$_day:${hexOf(p['id'])}']!)}'}',
                           )
                         : Item(icon: Icons.free_breakfast_outlined, tint: Tint.muted, title: p['name'] as String, meta: '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}'),
                 ],

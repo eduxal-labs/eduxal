@@ -5,6 +5,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
@@ -12,7 +13,7 @@ import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'today.dart' show hm;
 
-const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const _days = dayNames;
 
 class _Cell {
   const _Cell(this.subject, this.teacher, this.room, this.span);
@@ -75,7 +76,7 @@ class TimetablePage extends StatefulWidget {
 
 class _TimetablePageState extends State<TimetablePage> {
   String? stream;
-  int day = DateTime.now().weekday.clamp(1, 5);
+  int day = nextSchoolDay(DateTime.now()).weekday;
   bool picked = false;
 
   @override
@@ -137,7 +138,7 @@ class _TimetablePageState extends State<TimetablePage> {
     Wrap(
       spacing: 6,
       runSpacing: 6,
-      children: [for (var d = 1; d <= 5; d++) Toggle(_days[d - 1].substring(0, 3), on: day == d, onTap: () => setState(() => day = d))],
+      children: [for (final d in teachingWeekdays()) Toggle(_days[d - 1].substring(0, 3), on: day == d, onTap: () => setState(() => day = d))],
     ),
     Group(
       title: day == DateTime.now().weekday ? 'Today · ${_days[day - 1]}' : _days[day - 1],
@@ -194,7 +195,7 @@ class _TimetablePageState extends State<TimetablePage> {
               decoration: const BoxDecoration(color: Color(0xFFF7F6F1)),
               children: [
                 head('Time'),
-                for (var d = 1; d <= 5; d++) head(_days[d - 1], on: d == today),
+                for (final d in teachingWeekdays()) head(_days[d - 1], on: d == today),
               ],
             ),
             for (final p in g.periods)
@@ -205,7 +206,7 @@ class _TimetablePageState extends State<TimetablePage> {
                     padding: const EdgeInsets.all(10),
                     child: Text('${hm((p['starts'] as int?) ?? 0)}\n${hm((p['ends'] as int?) ?? 0)}', style: Ex.text(size: 12.5, color: kMuted, height: 1.3)),
                   ),
-                  for (var d = 1; d <= 5; d++)
+                  for (final d in teachingWeekdays())
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       child: p['kind'] != 0

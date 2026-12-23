@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Stat, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../data/days.dart';
 import '../data/db.dart';
 import '../ui/charts.dart';
 import '../ui/kit.dart';
@@ -93,11 +94,11 @@ class Board {
 }
 
 int _weekdaysBack(int days) {
-  // the last [days] school days (Mon to Fri), oldest first, as UTC midnights
+  // the last [days] school days (the school's teaching days), oldest first, as UTC midnights
   final out = <int>[];
   var d = DateTime.fromMillisecondsSinceEpoch(todayUtc(), isUtc: true);
   while (out.length < days) {
-    if (d.weekday <= 5) out.insert(0, d.millisecondsSinceEpoch);
+    if (isSchoolDay(d)) out.insert(0, d.millisecondsSinceEpoch);
     d = d.subtract(const Duration(days: 1));
   }
   return out.first;
