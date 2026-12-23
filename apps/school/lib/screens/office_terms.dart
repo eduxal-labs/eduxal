@@ -7,6 +7,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
@@ -15,9 +16,10 @@ import '../ui/summary.dart';
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_terms.dart';
+import 'office_days.dart';
 import '../timetable/generate_page.dart' show GeneratePage;
 
-const termTables = {'terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'placements', 'grades', 'changes'};
+const termTables = {'settings', 'terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'placements', 'grades', 'changes'};
 
 const timetableStatus = {0: 'Draft', 1: 'Published', 2: 'Archived'};
 
@@ -40,6 +42,7 @@ class TermsArea extends StatelessWidget {
     return SchoolWatch(
       tables: termTables,
       query: (db, s) => (
+        days: readDays(db),
         terms: db.select('SELECT * FROM terms ORDER BY starts DESC'),
         tts: db.select(
           'SELECT t.*, te.name AS term_name, (SELECT coalesce(sum(coalesce(sl.span, 1)), 0) FROM slots sl WHERE sl.timetable = t.id) AS n FROM timetables t LEFT JOIN terms te ON te.id = t.term '
@@ -68,6 +71,7 @@ class TermsArea extends StatelessWidget {
           empty: 'No terms yet.',
           trailing: canTerm ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context)) : null,
           children: [
+            teachingDaysItem(context, d.days),
             if (!hasNext)
               Item(
                 icon: Icons.event_outlined,
