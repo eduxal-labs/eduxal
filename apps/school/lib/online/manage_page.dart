@@ -188,7 +188,7 @@ class _Lessons extends StatelessWidget {
           for (final l in all)
             LessonRow(
               l,
-              trailing: l.live ? null : IconButton(tooltip: 'Change this lesson', onPressed: () => _change(context, l), icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted)),
+              trailing: l.open() ? null : IconButton(tooltip: 'Change this lesson', onPressed: () => _change(context, l), icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted)),
             ),
         ],
       ),

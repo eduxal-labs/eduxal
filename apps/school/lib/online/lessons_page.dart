@@ -2,6 +2,8 @@
 // Student: coming lessons, subjects with the class found for each, free times. Teacher: classes
 // offered to them, coming lessons, subjects they can teach, free times.
 
+import 'dart:async';
+
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:eduxal_school/ui/icons.dart';
 import 'package:fixnum/fixnum.dart';
@@ -13,6 +15,7 @@ import '../proto/actions.pb.dart';
 import '../screens/children.dart' show ChildChips, pickedChild, pickedChildOf;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'classroom_page.dart';
 import 'free_times.dart';
 import 'join_page.dart' show signUp;
 import 'online_data.dart';
@@ -27,6 +30,20 @@ class LessonsPage extends StatefulWidget {
 class _LessonsPageState extends State<LessonsPage> {
   /// For someone who both teaches here and has a child (or is a student) here.
   bool? _teaching;
+
+  /// The door to a lesson opens by the clock, not by a change in the school.
+  late final Timer _clock = Timer.periodic(const Duration(seconds: 20), (_) => setState(() {}));
+  @override
+  void initState() {
+    super.initState();
+    _clock;
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => SchoolWatch<bool>(
@@ -368,8 +385,11 @@ class LessonRow extends StatelessWidget {
       if (l.topic.isNotEmpty) l.topic,
       if (l.status == Meeting.uncovered) 'finding another teacher' else if (teaching) l.streamName else if (l.teacherName.isNotEmpty) l.teacherName,
     ].join(' · '),
+    action: l.open() ? (teaching ? 'Open' : forStudent != null ? 'Join' : 'Look in') : null,
+    primary: forStudent != null || teaching,
+    onAction: () => openClassroom(context, l, student: forStudent),
     trailing: trailing ??
-        (teaching && l.status == Meeting.planned
+        (teaching && l.status == Meeting.planned && !l.open()
             ? IconButton(tooltip: 'I cannot teach this one', onPressed: () => cannotTeach(context, l), icon: const Icon(Icons.event_busy_outlined, size: 20, color: kMuted))
             : null),
   );

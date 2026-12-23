@@ -28,5 +28,9 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Eduxal uses the camera to show you in live lessons you teach.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Eduxal uses the microphone so the class hears you in live lessons.</string>
 </dict>
 </plist>

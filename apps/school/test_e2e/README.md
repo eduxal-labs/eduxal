@@ -8,3 +8,12 @@ Start the engine with `wrangler dev` on port 8790 (DEV=1 in system/.dev.vars, mi
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/online_e2e_test.dart
 
 The engine-free tests in `test/` run with plain `flutter test`.
+
+## The live classroom, with real sound and pictures
+
+`sfu/` is a small stand-in for Cloudflare Realtime that speaks real WebRTC (Go: `cd test_e2e/sfu && go run .`, port 8796). The engine's test settings already point at it (`SFU_URL`).
+
+1. In services `school/`, `node test/room.mjs` makes a lesson that starts now and prints its address and sign-ins.
+2. `flutter build linux --debug -t test_e2e/classroom_app.dart`, then start two copies, each with `ROOM_URL` (address + query), `ROOM_TOKEN` and `ACT` (what it does by itself, for example `mic screen begin let:Amina` and `hand wait-speak mic`). Each prints what it sees every second.
+
+Without a sound card, use PulseAudio null sinks with a different `module-sine` tone for each copy, and record what the other one plays.

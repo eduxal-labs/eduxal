@@ -4,6 +4,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ids.dart';
+import '../online/classroom_page.dart' show openClassroom;
+import '../online/online_data.dart' show lessonsOf;
 import '../ui/account.dart';
 import '../ui/notifications.dart';
 import '../ui/scope.dart';
@@ -59,6 +61,11 @@ void openItem(BuildContext context, TodayItem item) {
       s.openSection('health');
     case Go.home:
       Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    case Go.live:
+      final [id, ...who] = t!.split('|');
+      final l = lessonsOf(s.db, where: 'm.id = ?', args: [bytesOf(id)]).firstOrNull;
+      if (l == null || !l.open()) return s.openSection('lessons');
+      openClassroom(context, l, student: who.firstOrNull);
     case Go.lessons:
       s.openSection('lessons');
     case Go.none:

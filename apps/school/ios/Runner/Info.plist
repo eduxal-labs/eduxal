@@ -19,7 +19,9 @@
 		<string>remote-notification</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Eduxal uses the camera to scan students' papers for marking.</string>
+	<string>Eduxal uses the camera to scan students' papers for marking, and to show you in live lessons you teach.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Eduxal uses the microphone so the class hears you in live lessons.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Eduxal uses Face ID to unlock the app when you turn on App lock.</string>
 	<key>CFBundleName</key>

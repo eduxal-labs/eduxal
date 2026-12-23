@@ -16,7 +16,7 @@ import 'kit.dart';
 import '../screens/classes_data.dart' show reportSet, isClassTeacher;
 import '../session.dart';
 
-enum Go { home, pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, lessons, none }
+enum Go { home, pay, register, review, scan, comments, transfer, transfers, visit, payments, waivers, incident, reports, notice, invites, term, timetable, rejected, child, stream, lessons, live, none }
 
 class TodayItem {
   TodayItem({
@@ -105,21 +105,21 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
 
   // Online school: lessons that start soon or run now (once per child), classes offered to me
   if (a.online) {
-    void lesson(Lesson l, String? tag) => needs.add(TodayItem(
+    void lesson(Lesson l, String? tag, {String? student}) => needs.add(TodayItem(
       icon: LucideIcons.video,
       tint: l.live ? Tint.teal : Tint.ink,
       title: l.subject.name,
       meta: l.live ? 'Live now' : whenWords(l.starts),
       tag: tag,
-      action: 'Open',
-      primary: l.live,
-      go: Go.lessons,
-      target: l.id,
+      action: l.open() ? (student == null ? 'Open' : 'Join') : 'See',
+      primary: l.open(),
+      go: l.open() ? Go.live : Go.lessons,
+      target: student == null ? l.id : '${l.id}|$student',
       when: l.starts,
     ));
     for (final c in a.children) {
       for (final l in studentLessons(db, c, limit: 3).where((l) => l.starts < now + 86400000)) {
-        lesson(l, c == a.self ? null : firstName(db.value('SELECT name FROM students WHERE id = ?', [bytesOf(c)]) as String?));
+        lesson(l, c == a.self ? null : firstName(db.value('SELECT name FROM students WHERE id = ?', [bytesOf(c)]) as String?), student: c);
       }
     }
     if (a.teacher) {
