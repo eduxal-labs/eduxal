@@ -77,6 +77,8 @@ enum Resource {
   RESOURCE_RATES = 67;
   RESOURCE_SKILLS = 68;
   RESOURCE_PAYOUTS = 69;
+  RESOURCE_TASKS = 70;
+  RESOURCE_REPLIES = 71;
 }
 
 // ---- users (0) ----
@@ -1448,6 +1450,7 @@ enum EnrolmentsAction {
   ENROLMENTS_RESUME = 3; // Resume a subject
   ENROLMENTS_STOP = 4; // Stop a subject
   ENROLMENTS_MOVE = 5; // Change stream
+  ENROLMENTS_SHARE = 6; // Bring progress from another school
 }
 message EnrolmentsJoin {
   bytes student = 1; // 12-byte id
@@ -1470,6 +1473,16 @@ message EnrolmentsMove {
   bytes student = 1; // 12-byte id
   bytes subject = 2; // 12-byte id
   bytes stream = 3; // 12-byte id
+}
+message EnrolmentsShare {
+  bytes student = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
+  message RowsItem {
+    bytes item = 1; // 12-byte id
+    sint64 kind = 2;
+    sint64 mastery = 3;
+  }
+  repeated RowsItem rows = 3;
 }
 
 // ---- offers (63) ----
@@ -1589,4 +1602,29 @@ message PayoutsPay {
 }
 message PayoutsUndo {
   bytes id = 1; // 12-byte id
+}
+
+// ---- tasks (70) ----
+enum TasksAction {
+  TASKS_VIEW = 0; // View practice (read)
+  TASKS_ANSWER = 1; // Answer a question
+  TASKS_HAND = 2; // Hand in
+  TASKS_MORE = 3; // Ask for practice
+}
+message TasksAnswer {
+  bytes id = 1; // 12-byte id
+  bytes question = 2; // 12-byte id
+  message PicksItem {
+    sint64 part = 1;
+    sint64 option = 2;
+  }
+  repeated PicksItem picks = 3;
+}
+message TasksHand {
+  bytes id = 1; // 12-byte id
+}
+message TasksMore {
+  bytes student = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
+  optional bytes topic = 3; // 12-byte id
 }

@@ -4,6 +4,7 @@
 
 import 'dart:typed_data';
 
+import '../content/demo_content.dart' show demoQuestion, demoQuestions;
 import '../env.dart';
 import '../online/online_data.dart' show Enrolled, Meeting;
 import '../online/times.dart';
@@ -24,7 +25,8 @@ List<Map<String, Object?>> onlineFamilyCan() {
     'students': ['list', 'view'],
     'reports': ['view'],
     'invoices': ['list', 'view'],
-    'enrolments': ['view', 'join', 'pause', 'resume', 'stop', 'move'],
+    'enrolments': ['view', 'join', 'pause', 'resume', 'stop', 'move', 'share'],
+    'tasks': ['view', 'answer', 'hand', 'more'],
     'hours': ['view', 'set'],
     'meetings': ['view'],
   };
@@ -146,6 +148,32 @@ void seedOnline(Db db) {
       lesson(maths, teacher, day.add(Duration(days: i * 2, hours: 18)), topic: topics[i % 3]);
       lesson(science, ruth, day.add(Duration(days: i * 2 - 1, hours: 17)), status: i == 2 ? Meeting.uncovered : Meeting.planned);
     }
+    // what the marks say so far, and the work waiting for the first child
+    for (final (i, kid) in students.take(8).indexed) {
+      for (final (j, topic) in topics.indexed) {
+        final mastery = [38 + i * 3, 72 - i * 4, 55 + i * 5][j];
+        s.ins('progress', {'student': kid, 'item': topic, 'kind': 0, 'status': mastery >= 60 ? 2 : 1, 'mastery': mastery, 'updated': s.ms});
+      }
+    }
+    void task(Uint8List kid, {required int kind, Uint8List? topic, required int status, int? due, int back = 0}) {
+      final id = s.id(), at = s.ms - back * 86400000;
+      var marks = 0, score = 0;
+      for (var i = 0; i < demoQuestions.length; i++) {
+        final (question, version, lesson, worth) = demoQuestion(i);
+        marks += worth;
+        s.ins('replies', {'task': id, 'question': bytesOf(question), 'version': bytesOf(version), 'lesson': bytesOf(lesson), 'marks': worth, 'position': i, 'picks': i == 0 ? '[null,1]' : null, 'photo': status == 2 ? at : null, 'updated': at});
+        if (status != 2) continue;
+        final got = i == 0 ? worth - 1 : i.isOdd ? worth : 0;
+        score += got;
+        s.ins('answers', {'student': kid, 'item': id, 'question': bytesOf(question), 'score': got, 'marks': worth, 'updated': at, 'marker': 0, 'unsure': i == 0 ? 1 : null});
+      }
+      s.ins('tasks', {'id': id, 'student': kid, 'subject': subjects['Grade 7 Mathematics'], 'kind': kind, 'topic': topic, 'marks': marks, 'status': status, 'due': due, 'done': status == 2 ? at : null, 'created': at, 'updated': at});
+      if (status == 2) s.ins('results', {'student': kid, 'item': id, 'kind': 3, 'score': score, 'marker': 0, 'status': 1, 'released': at, 'updated': at});
+    }
+
+    task(students[0], kind: 1, topic: topics[0], status: 0, due: day.add(const Duration(days: 2, hours: 18)).millisecondsSinceEpoch);
+    task(students[0], kind: 0, status: 2, back: 3);
+
     // lessons already taught, some of them paid
     if (demoFamily) {
       for (var i = 1; i <= 2; i++) {

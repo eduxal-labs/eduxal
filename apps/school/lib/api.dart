@@ -69,6 +69,14 @@ class SchoolApi {
   /// codes on them and marks them; what it finds comes back as `sheets`.
   Future<void> putScan(String school, String scan, Uint8List bytes, String mime, {required String item}) => c.request<Object?>('PUT', '/schools/$school/files/scans/$scan?item=$item', raw: bytes, rawType: mime);
 
+  /// The picture of a written answer in a student's practice.
+  Future<void> putAnswer(String school, String task, String question, Uint8List jpeg) => c.request<Object?>('PUT', '/schools/$school/files/answers/$task/$question', raw: jpeg, rawType: 'image/jpeg');
+  Future<void> deleteAnswer(String school, String task, String question) => c.request<Object?>('DELETE', '/schools/$school/files/answers/$task/$question');
+  Future<Uint8List> answerPhoto(String school, String task, String question) => c.bytes('/schools/$school/files/answers/$task/$question');
+
+  /// A question with its right answer, once the student's task it was in is marked.
+  Future<Json> solvedQuestion(String school, String id, String version, String task) => c.get('/schools/$school/content/questions/$id/$version', {'task': task});
+
   /// A transfer's package (the student's records as the new school receives them), from either school.
   Future<Json> transferPackage(String school, String transfer) => c.get('/schools/$school/files/transfers/$transfer/package');
 

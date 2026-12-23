@@ -6200,6 +6200,13 @@
      "label": "Change stream",
      "kind": "write",
      "message": "EnrolmentsMove"
+    },
+    {
+     "n": 6,
+     "key": "share",
+     "label": "Bring progress from another school",
+     "kind": "write",
+     "message": "EnrolmentsShare"
     }
    ]
   },
@@ -6420,6 +6427,12 @@
       "n": 15,
       "name": "payout",
       "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 16,
+      "name": "picked",
+      "type": "bool",
       "nullable": true
      }
     ]
@@ -6810,6 +6823,206 @@
      "message": "PayoutsUndo"
     }
    ]
+  },
+  {
+   "n": 70,
+   "name": "tasks",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student",
+      "subject"
+     ],
+     [
+      "status"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "topic",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "lesson",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "meeting",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "due",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "done",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View practice",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "answer",
+     "label": "Answer a question",
+     "kind": "write",
+     "message": "TasksAnswer"
+    },
+    {
+     "n": 2,
+     "key": "hand",
+     "label": "Hand in",
+     "kind": "write",
+     "message": "TasksHand"
+    },
+    {
+     "n": 3,
+     "key": "more",
+     "label": "Ask for practice",
+     "kind": "write",
+     "message": "TasksMore"
+    }
+   ]
+  },
+  {
+   "n": 71,
+   "name": "replies",
+   "follows": "tasks",
+   "table": {
+    "synced": true,
+    "pk": [
+     "task",
+     "question"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "task",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "question",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "version",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "lesson",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "picks",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "photo",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": []
   }
  ],
  "internal": [],
@@ -6922,7 +7135,7 @@
   "CREATE TABLE IF NOT EXISTS \"offers\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"meeting\" BLOB, \"amount\" INTEGER, \"status\" INTEGER NOT NULL, \"expires\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"offers_stream\" ON \"offers\" (\"stream\")",
   "CREATE INDEX IF NOT EXISTS \"offers_teacher\" ON \"offers\" (\"teacher\")",
-  "CREATE TABLE IF NOT EXISTS \"meetings\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"item\" BLOB, \"kind\" INTEGER, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"began\" INTEGER, \"ended\" INTEGER, \"recording\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"slot\" INTEGER, \"amount\" INTEGER, \"payout\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"meetings\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"item\" BLOB, \"kind\" INTEGER, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"began\" INTEGER, \"ended\" INTEGER, \"recording\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"slot\" INTEGER, \"amount\" INTEGER, \"payout\" BLOB, \"picked\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"meetings_stream_starts\" ON \"meetings\" (\"stream\", \"starts\")",
   "CREATE INDEX IF NOT EXISTS \"meetings_starts\" ON \"meetings\" (\"starts\")",
   "CREATE TABLE IF NOT EXISTS \"presence\" (\"meeting\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"joined\" INTEGER NOT NULL, \"left\" INTEGER, \"seconds\" INTEGER NOT NULL, PRIMARY KEY (\"meeting\", \"student\")) WITHOUT ROWID",
@@ -6932,6 +7145,10 @@
   "CREATE TABLE IF NOT EXISTS \"skills\" (\"teacher\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"teacher\", \"subject\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"skills_subject\" ON \"skills\" (\"subject\")",
   "CREATE TABLE IF NOT EXISTS \"payouts\" (\"id\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"lessons\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"until\" INTEGER NOT NULL, \"method\" INTEGER NOT NULL, \"reference\" TEXT, \"paid\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE INDEX IF NOT EXISTS \"payouts_teacher\" ON \"payouts\" (\"teacher\")"
+  "CREATE INDEX IF NOT EXISTS \"payouts_teacher\" ON \"payouts\" (\"teacher\")",
+  "CREATE TABLE IF NOT EXISTS \"tasks\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"topic\" BLOB, \"lesson\" BLOB, \"meeting\" BLOB, \"marks\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"due\" INTEGER, \"done\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"tasks_student_subject\" ON \"tasks\" (\"student\", \"subject\")",
+  "CREATE INDEX IF NOT EXISTS \"tasks_status\" ON \"tasks\" (\"status\")",
+  "CREATE TABLE IF NOT EXISTS \"replies\" (\"task\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"marks\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"picks\" TEXT, \"photo\" INTEGER, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"task\", \"question\")) WITHOUT ROWID"
  ]
 }

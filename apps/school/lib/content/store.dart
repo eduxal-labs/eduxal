@@ -119,6 +119,21 @@ class ContentStore {
   Future<Lesson> lesson(String id, String version) async => Lesson.of(await _version('lessons', id, version));
   Future<Question> question(String id, String version) async => Question.of(await _version('questions', id, version));
 
+  /// With the right answer and marking points, for whoever sees the marked task it was in. Kept apart, so
+  /// that the answer never comes along when the question is asked again.
+  Future<Question> solved(String id, String version, String task) async {
+    if (demoMode) return question(id, version);
+    final f = await _file('solved-$id-$version.json');
+    if (await f.exists()) return Question.of((jsonDecode(await f.readAsString()) as Map).cast<String, dynamic>());
+    try {
+      final j = await api.solvedQuestion(school, id, version, task);
+      await f.writeAsString(jsonEncode(j));
+      return Question.of(j);
+    } catch (_) {
+      return question(id, version);
+    }
+  }
+
   /// A lesson's image or video, kept for good once fetched.
   Future<Uint8List?> media(String lesson, String media) async {
     final key = '$school/media/$media';

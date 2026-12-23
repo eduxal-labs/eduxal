@@ -15,11 +15,13 @@ import '../proto/actions.pb.dart';
 import '../screens/children.dart' show ChildChips, openPay, pickedChild, pickedChildOf;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'class_page.dart';
 import 'classroom_page.dart';
 import 'free_times.dart';
 import 'join_page.dart' show signUp;
 import 'online_data.dart';
 import 'pay.dart';
+import 'practice.dart';
 import 'recorded.dart';
 import 'times.dart';
 
@@ -91,6 +93,7 @@ class _Learner extends StatelessWidget {
         final can = s.access.can('enrolments', 'join', [(scope: Scope.student, object: student)]);
         final canTimes = s.access.can('hours', 'set', [(scope: Scope.student, object: student)]);
         void add() => takeSubject(context, student: student, name: v.name, needTimes: v.free.isEmpty);
+        final doorOpen = v.lessons.any((l) => l.open());
         final times = Group(
           title: 'Free times',
           children: [
@@ -119,10 +122,13 @@ class _Learner extends StatelessWidget {
                 ],
               ),
             if (v.subjects.isEmpty || v.free.isEmpty) times,
+            // a lesson that can be joined comes before everything else
+            if (!doorOpen) PracticeGroup(student: student),
             Group(
               title: 'Coming lessons',
               children: [for (final l in v.lessons) LessonRow(l, forStudent: student)],
             ),
+            if (doorOpen) PracticeGroup(student: student),
             Group(
               title: 'Watch again',
               children: [for (final (r, subject) in v.again) RecordedRow(r, subject: subject, student: student)],
@@ -161,12 +167,14 @@ class _Learner extends StatelessWidget {
       title: t.subject.name,
       options: [
         ('watch', 'Recorded lessons', null),
+        if (t.status < Enrolled.paused) ('practice', 'Practise a topic', 'Five questions to do now'),
         if (t.status == Enrolled.paused) ('resume', 'Start again', 'Looks for a class at the free times') else ('pause', 'Pause', 'Gives up the place in the class for now'),
         ('stop', 'Stop taking it', 'You can take it again any time'),
       ],
     );
     if (what == null || !context.mounted) return;
     if (what == 'watch') return go(context, RecordedPage(subject: t.subject, student: student));
+    if (what == 'practice') return askPractice(context, student, t.subject);
     if (what != 'resume' && t.status == Enrolled.active) {
       final ok = await confirm(
         context,
@@ -411,6 +419,7 @@ class LessonRow extends StatelessWidget {
     ].join(' · '),
     action: l.open() ? (teaching ? 'Open' : closed ? 'Pay to join' : forStudent != null ? 'Join' : 'Look in') : null,
     primary: forStudent != null || teaching,
+    onTap: teaching ? () => go(context, ClassPage(stream: l.stream)) : null,
     onAction: () => closed ? openPay(context, invoice: bill!.id) : openClassroom(context, l, student: forStudent),
     trailing: trailing ??
         (teaching && l.status == Meeting.planned && !l.open()

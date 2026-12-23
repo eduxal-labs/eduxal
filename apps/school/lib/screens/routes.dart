@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/ids.dart';
 import '../online/classroom_page.dart' show openClassroom;
 import '../online/online_data.dart' show lessonsOf;
+import '../online/class_page.dart' show ClassPage;
+import '../online/practice.dart' show TaskPage, TasksPage;
 import '../ui/account.dart';
 import '../ui/notifications.dart';
 import '../ui/scope.dart';
@@ -66,6 +68,9 @@ void openItem(BuildContext context, TodayItem item) {
       final l = lessonsOf(s.db, where: 'm.id = ?', args: [bytesOf(id)]).firstOrNull;
       if (l == null || !l.open()) return s.openSection('lessons');
       openClassroom(context, l, student: who.firstOrNull);
+    case Go.task:
+      final [task, student] = t!.split('|');
+      go(context, TaskPage(student: student, task: task));
     case Go.lessons:
       s.openSection('lessons');
     case Go.none:
@@ -93,6 +98,12 @@ void devOpen(BuildContext context, SchoolCtx ctx, String key) {
       openAccount(c, school: ctx);
     case 'notifications':
       openNotifications(c);
+    case 'practice' || 'marked' || 'history' when ctx.access.online:
+      final t = first('SELECT id, student FROM tasks WHERE status = ${key == 'practice' ? 0 : 2} LIMIT 1');
+      if (t != null) go(c, key == 'history' ? TasksPage(student: hexOf(t['student'])) : TaskPage(student: hexOf(t['student']), task: hexOf(t['id'])));
+    case 'class' when ctx.access.online:
+      final id = hex('SELECT id FROM streams LIMIT 1');
+      if (id != null) go(c, ClassPage(stream: id));
     default:
       children.dev(c, ctx, key);
       classes.dev(c, ctx, key);

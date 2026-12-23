@@ -231,14 +231,17 @@ List<Work> resultsOf(Db db, Kid k) => [
   for (final r in db.select(
     '''
     SELECT r.item, r.kind, r.score, r.released, r.updated, r.scan, r.marker,
-      coalesce(a.title, h.title, ex.name) AS title, coalesce(a.marks, h.marks, p.marks, 0) AS marks, sub.name AS subject, p.id AS paper
+      coalesce(a.title, h.title, ex.name, CASE tk.kind WHEN 0 THEN 'Starting test' WHEN 1 THEN coalesce('Practice: ' || tp.name, 'Practice') END) AS title,
+      coalesce(a.marks, h.marks, p.marks, tk.marks, 0) AS marks, sub.name AS subject, p.id AS paper
     FROM results r
     LEFT JOIN assessments a ON a.id = r.item
     LEFT JOIN homeworks h ON h.id = r.item
     LEFT JOIN papers p ON p.id = r.item
     LEFT JOIN exams ex ON ex.id = p.exam
+    LEFT JOIN tasks tk ON tk.id = r.item
+    LEFT JOIN topics tp ON tp.id = tk.topic
     LEFT JOIN allocations al ON al.id = coalesce(a.allocation, h.allocation)
-    LEFT JOIN subjects sub ON sub.id = coalesce(al.subject, p.subject)
+    LEFT JOIN subjects sub ON sub.id = coalesce(al.subject, p.subject, tk.subject)
     WHERE r.student = ? AND r.released IS NOT NULL
     ORDER BY r.released DESC''',
     [k.bytes],

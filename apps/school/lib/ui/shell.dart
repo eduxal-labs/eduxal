@@ -30,6 +30,7 @@ import 'notifications.dart';
 import '../online/lessons_page.dart';
 import '../online/manage_page.dart';
 import '../online/online_data.dart' show isOnline;
+import '../online/practice.dart' show AnswerUploads;
 import '../screens/routes.dart';
 import '../screens/today.dart';
 import '../screens/audit_page.dart' show AuditPage;
@@ -174,6 +175,7 @@ class _SchoolShellState extends State<SchoolShell> {
     super.initState();
     // scanned sheets kept on this device upload whenever this school is online
     ScanUploads.watch(_sync);
+    AnswerUploads.of(_sync).kick();
     final s = widget.initialSection;
     if (s != null) _section = s == 'office' ? 'more' : s;
   }
@@ -184,6 +186,7 @@ class _SchoolShellState extends State<SchoolShell> {
     if (old.schoolId != widget.schoolId) {
       _sync = session.school(widget.schoolId);
       ScanUploads.watch(_sync);
+    AnswerUploads.of(_sync).kick();
       _section = 'today';
     }
   }

@@ -10,6 +10,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
 import '../data/ids.dart';
+import '../online/practice.dart' show TaskPage;
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/photo.dart' show ScanView;
@@ -22,7 +23,8 @@ import 'children_kit.dart';
 void openAttendance(BuildContext c, String kid, {bool explain = false}) => go(c, AttendancePage(kid: kid, explain: explain));
 void openReport(BuildContext c, String kid, {String? report}) => go(c, ReportPage(kid: kid, report: report));
 void openResults(BuildContext c, String kid) => go(c, ResultsPage(kid: kid));
-void openResult(BuildContext c, String kid, String item) => go(c, ResultPage(kid: kid, item: item));
+void openResult(BuildContext c, String kid, String item) =>
+    go(c, School.of(c).db.first('SELECT 1 FROM tasks WHERE id = ?', [bytesOf(item)]) == null ? ResultPage(kid: kid, item: item) : TaskPage(student: kid, task: item));
 void openTimetable(BuildContext c, String kid) => go(c, TimetablePage(kid: kid));
 void openFees(BuildContext c, String kid, {String? invoice, bool receipt = false, bool optional = false}) =>
     go(c, FeesPage(kid: kid, invoice: invoice, receipt: receipt, optional: optional));

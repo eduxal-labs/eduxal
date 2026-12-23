@@ -415,9 +415,17 @@ class QuestionView extends StatelessWidget {
     this.spaces = true,
     this.stemChanged = false,
     this.changedParts = const {},
+    this.picks,
+    this.onPick,
   });
   final Question q;
   final String? lesson;
+
+  /// The option chosen in each part (null = none), when someone answers or answered on screen.
+  final List<int?>? picks;
+
+  /// Makes the options tappable.
+  final void Function(int part, int option)? onPick;
   final MediaLoader load;
 
   /// Compare view: the stem changed, and which parts (by index) changed.
@@ -486,28 +494,19 @@ class QuestionView extends StatelessWidget {
                   figures(p.figures),
                   if (p.options.isNotEmpty)
                     for (final (i, o) in p.options.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 26,
-                              height: 26,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: answers && p.answer == i ? Ex.teal : null,
-                                border: Border.all(color: answers && p.answer == i ? Ex.teal : const Color(0xFF9AA1AE), width: 1.4),
-                              ),
-                              child: Text(
-                                letter(i),
-                                style: Ex.text(size: 12, weight: FontWeight.w700, color: answers && p.answer == i ? Ex.white : _muted),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(child: RichView(o)),
-                          ],
-                        ),
+                      _Option(
+                        letter(i),
+                        o,
+                        // right (once answers show), chosen, or chosen and wrong
+                        fill: answers && p.answer == i
+                            ? Ex.teal
+                            : (picks?.elementAtOrNull(pi) ?? -1) != i
+                            ? null
+                            : answers
+                            ? Ex.redInk
+                            : Ex.ink,
+                        chosen: picks?.elementAtOrNull(pi) == i,
+                        onTap: onPick == null ? null : () => onPick!(pi, i),
                       ),
                   if (spaces)
                     for (final sp in p.spaces)
@@ -522,6 +521,52 @@ class QuestionView extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _Option extends StatelessWidget {
+  const _Option(this.letter, this.text, {this.fill, required this.chosen, this.onTap});
+  final String letter;
+  final String text;
+  final Color? fill;
+  final bool chosen;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(
+      children: [
+        Container(
+          width: 26,
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: fill, border: Border.all(color: fill ?? const Color(0xFF9AA1AE), width: 1.4)),
+          child: Text(letter, style: Ex.text(size: 12, weight: FontWeight.w700, color: fill == null ? _muted : Ex.white)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: RichView(text)),
+      ],
+    );
+    if (onTap == null) return Padding(padding: const EdgeInsets.only(top: 8), child: row);
+    // a whole row to tap, not just the letter
+    return Semantics(
+      button: true,
+      selected: chosen,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Material(
+          color: chosen ? const Color(0xFFEEF0F6) : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: chosen ? Ex.ink : const Color(0xFFDDE0E8), width: chosen ? 1.6 : 1),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13), child: IgnorePointer(child: row)),
+          ),
+        ),
+      ),
     );
   }
 }
