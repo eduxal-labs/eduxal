@@ -58,7 +58,7 @@ class TodayData {
 
 const todayTables = {
   'changes', 'invoices', 'settlements', 'payments', 'requests', 'attendance', 'registers', 'visits', 'incidents',
-  'reports', 'results', 'notices', 'reads', 'waivers', 'memberships', 'terms', 'timetables', 'structures', 'assessments', 'homeworks',
+  'reports', 'results', 'answers', 'sheets', 'notices', 'reads', 'waivers', 'memberships', 'terms', 'timetables', 'structures', 'assessments', 'homeworks',
   'transfers',
 };
 
@@ -240,14 +240,18 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
   for (final t in a.teaching) {
     final alloc = bytesOf(t.allocation);
     for (final w in db.select(
-      '''SELECT x.id, x.title, x.due, (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status = 1) AS unsure,
-                (SELECT count(*) FROM results r WHERE r.item = x.id) AS got
+      '''SELECT x.id, x.title, x.due, (SELECT count(*) FROM answers a WHERE a.item = x.id AND a.unsure IS NOT NULL) AS unsure,
+                (SELECT count(*) FROM sheets h WHERE h.item = x.id AND h.status = 3) AS problems,
+                (SELECT count(*) FROM results r WHERE r.item = x.id) + (SELECT count(*) FROM sheets h WHERE h.item = x.id) AS got
          FROM (SELECT id, title, due FROM assessments WHERE allocation = ? UNION ALL SELECT id, title, due FROM homeworks WHERE allocation = ?) x''',
       [alloc, alloc],
     )) {
       final name = _stream(db, t.stream);
       if ((w['unsure'] as int) > 0) {
-        needs.add(TodayItem(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${w['unsure']} AI marks', meta: '${w['title']} · answers the AI was unsure about', tag: name, action: 'Review', go: Go.review, target: hexOf(w['id']), when: (w['due'] as int?) ?? now));
+        needs.add(TodayItem(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${plural(w['unsure'] as int, 'AI mark')}', meta: '${w['title']} · answers the AI was unsure about', tag: name, action: 'Review', go: Go.review, target: hexOf(w['id']), when: (w['due'] as int?) ?? now));
+      }
+      if ((w['problems'] as int) > 0) {
+        needs.add(TodayItem(icon: Icons.document_scanner_outlined, tint: Tint.amber, title: 'Sort out ${plural(w['problems'] as int, 'scanned page')}', meta: '${w['title']} · could not be read or matched to a student', tag: name, action: 'Open', go: Go.scan, target: hexOf(w['id']), when: (w['due'] as int?) ?? now));
       } else if ((w['got'] as int) == 0 && w['due'] != null && (w['due'] as int) <= now + 86400000 && (w['due'] as int) > now - 14 * 86400000) {
         needs.add(TodayItem(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w['title']} · due ${date(w['due'] as int)}', tag: name, action: 'Scan', go: Go.scan, target: hexOf(w['id']), when: w['due'] as int));
       }

@@ -18,11 +18,12 @@ import '../data/ids.dart';
 import 'package:eduxal_core/content.dart';
 import 'store.dart';
 
-const qrLayout = 1;
+/// The code at the bottom of a page: whose paper it is and which page, and how many pages, questions
+/// and marks this student's paper has, so a missing page or question is noticed when it is scanned.
+Uint8List pageCode(String student, String item, int page, {required int pages, required int questions, required int marks}) =>
+    Uint8List.fromList([2, ...bytesOf(student), ...bytesOf(item), page.clamp(1, 255), pages.clamp(1, 255), questions.clamp(0, 255), (marks >> 8) & 255, marks & 255]);
 
-Uint8List pageCode(String student, String item, int page) => Uint8List.fromList([qrLayout, ...bytesOf(student), ...bytesOf(item), page.clamp(1, 255)]);
-
-Uint8List questionCode(String question, String version) => Uint8List.fromList([qrLayout, ...bytesOf(question), ...bytesOf(version)]);
+Uint8List questionCode(String question, String version) => Uint8List.fromList([1, ...bytesOf(question), ...bytesOf(version)]);
 
 /// One question on a paper: the published version pinned for marking.
 class PaperQuestion {
@@ -73,12 +74,14 @@ Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, Content
   await r.prepare(papers);
   for (final p in papers) {
     int? first;
+    var pages = 1; // headers of every page are laid out before any footer is drawn
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 15 * _mm, marginRight: 15 * _mm, marginTop: 14 * _mm, marginBottom: 12 * _mm),
         header: (c) {
           first ??= c.pageNumber;
           final page = c.pageNumber - first! + 1;
+          if (page > pages) pages = page;
           return page == 1 ? _firstHead(info, p) : _runningHead(info, p);
         },
         footer: (c) {
@@ -87,11 +90,11 @@ Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, Content
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               pw.Expanded(
-                child: pw.Text('${p.name} · ${p.number} · page $page', style: pw.TextStyle(fontSize: 8, color: _muted)),
+                child: pw.Text('${p.name} · ${p.number} · page $page of $pages', style: pw.TextStyle(fontSize: 8, color: _muted)),
               ),
               pw.BarcodeWidget.fromBytes(
                 barcode: Barcode.qrCode(errorCorrectLevel: BarcodeQRCorrectionLevel.medium),
-                data: pageCode(p.student, info.item, page),
+                data: pageCode(p.student, info.item, page, pages: pages, questions: p.questions.length, marks: p.marks),
                 width: 15 * _mm,
                 height: 15 * _mm,
                 drawText: false,

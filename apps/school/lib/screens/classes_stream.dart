@@ -152,7 +152,9 @@ class StreamPage extends StatelessWidget {
             if (d.subjects.isNotEmpty) ...[
               Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework', action: 'New', onTap: () => openNewWork(context, allocation: d.subject!.allocation)),
               for (final w in d.work.where((w) => w.unsure > 0))
-                Item(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${w.unsure} AI marks', meta: w.title, action: 'Review', onTap: () => openReview(context, w.id)),
+                Item(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${plural(w.unsure, 'AI mark')}', meta: w.title, action: 'Review', onTap: () => openReview(context, w.id)),
+              for (final w in d.work.where((w) => w.problems > 0))
+                Item(icon: Icons.document_scanner_outlined, tint: Tint.amber, title: 'Sort out ${plural(w.problems, 'scanned page')}', meta: w.title, action: 'Open', onTap: () => openScan(context, w.id)),
               for (final w in d.work.where((w) => w.scansDue))
                 Item(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w.title} · due ${dueWords(w.due!)}', action: 'Scan', onTap: () => openScan(context, w.id)),
               if (d.work.isNotEmpty) Item(icon: Icons.edit_outlined, tint: Tint.ink, title: 'Enter scores by hand', meta: 'For work that was not scanned', onTap: () => _pickScores(context, d.work)),
@@ -211,7 +213,7 @@ class StreamPage extends StatelessWidget {
                 tint: w.unsure > 0 ? Tint.amber : w.got > 0 ? Tint.teal : Tint.ink,
                 title: w.title,
                 meta: '${dayMonth(w.due ?? w.created)} · ${w.state}',
-                onTap: () => w.unsure > 0 ? openReview(context, w.id) : w.got == 0 ? openScan(context, w.id) : openScores(context, w.id),
+                onTap: () => w.unsure > 0 ? openReview(context, w.id) : w.got == 0 || w.problems > 0 ? openScan(context, w.id) : openScores(context, w.id),
               ),
           ],
         );
@@ -290,7 +292,7 @@ class StudentPage extends StatelessWidget {
     final work = works(db, a, stream: stream);
     final results = <(Work, Rec)>[];
     for (final w in work) {
-      final r = db.first('SELECT score, marker, status, updated FROM results WHERE student = ? AND item = ?', [id, bytesOf(w.id)]);
+      final r = db.first('SELECT score, marker, status, updated, (SELECT count(*) FROM answers a WHERE a.student = r.student AND a.item = r.item AND a.unsure IS NOT NULL) AS unsure FROM results r WHERE student = ? AND item = ? AND status > 0', [id, bytesOf(w.id)]);
       if (r != null) results.add((w, r));
     }
     return _StudentData(
@@ -348,11 +350,11 @@ class StudentPage extends StatelessWidget {
             for (final (w, x) in d.results)
               Item(
                 icon: Icons.description_outlined,
-                tint: x['status'] == 1 && x['marker'] == 0 ? Tint.amber : Tint.teal,
+                tint: (x['unsure'] as int) > 0 ? Tint.amber : Tint.teal,
                 title: w.title,
                 meta: '${x['score']} of ${w.marks}${bandFor(s.db, w.marks == 0 ? null : (x['score'] as int) * 100 / w.marks) == null ? '' : ' · ${bandFor(s.db, (x['score'] as int) * 100 / w.marks)}'}${x['status'] == 1 && x['marker'] == 0 ? ' · to review' : ''}',
                 right: shortDay(w.due ?? w.created),
-                onTap: () => x['status'] == 1 && x['marker'] == 0 ? openReview(context, w.id) : openScores(context, w.id),
+                onTap: () => (x['unsure'] as int) > 0 ? openReview(context, w.id, student: student) : openScores(context, w.id),
               ),
           ],
         );

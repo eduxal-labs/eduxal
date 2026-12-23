@@ -67,6 +67,7 @@ enum Resource {
   RESOURCE_AUDIT = 57;
   RESOURCE_CHANNELS = 58;
   RESOURCE_SETTINGS = 59;
+  RESOURCE_SHEETS = 60;
 }
 
 // ---- users (0) ----
@@ -932,6 +933,9 @@ enum ResultsAction {
   RESULTS_REVIEW = 4; // Review
   RESULTS_EXPORT = 5; // Export (local)
   RESULTS_RELEASE = 6; // Release to guardians
+  RESULTS_PLACE = 7; // Say whose page it is
+  RESULTS_DISCARD = 8; // Throw a page away
+  RESULTS_REMARK = 9; // Read and mark again
 }
 message ResultsScan {
   bytes student = 1; // 12-byte id
@@ -955,6 +959,17 @@ message ResultsReview {
 message ResultsRelease {
   bytes item = 1; // 12-byte id
   repeated bytes students = 2; // 12-byte id
+}
+message ResultsPlace {
+  bytes sheet = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  sint64 page = 3;
+}
+message ResultsDiscard {
+  bytes sheet = 1; // 12-byte id
+}
+message ResultsRemark {
+  bytes sheet = 1; // 12-byte id
 }
 
 // ---- answers (38) ----

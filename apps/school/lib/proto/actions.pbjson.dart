@@ -79,6 +79,7 @@ const Resource$json = {
     {'1': 'RESOURCE_AUDIT', '2': 57},
     {'1': 'RESOURCE_CHANNELS', '2': 58},
     {'1': 'RESOURCE_SETTINGS', '2': 59},
+    {'1': 'RESOURCE_SHEETS', '2': 60},
   ],
 };
 
@@ -108,7 +109,8 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'VfUkVRVUVTVFMQMhIWChJSRVNPVVJDRV9JTkNJREVOVFMQMxIXChNSRVNPVVJDRV9DT05ESVRJ'
     'T05TEDQSEwoPUkVTT1VSQ0VfVklTSVRTEDUSFAoQUkVTT1VSQ0VfTk9USUNFUxA2EhQKEFJFU0'
     '9VUkNFX1RBUkdFVFMQNxISCg5SRVNPVVJDRV9SRUFEUxA4EhIKDlJFU09VUkNFX0FVRElUEDkS'
-    'FQoRUkVTT1VSQ0VfQ0hBTk5FTFMQOhIVChFSRVNPVVJDRV9TRVRUSU5HUxA7');
+    'FQoRUkVTT1VSQ0VfQ0hBTk5FTFMQOhIVChFSRVNPVVJDRV9TRVRUSU5HUxA7EhMKD1JFU09VUk'
+    'NFX1NIRUVUUxA8');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -725,6 +727,9 @@ const ResultsAction$json = {
     {'1': 'RESULTS_REVIEW', '2': 4},
     {'1': 'RESULTS_EXPORT', '2': 5},
     {'1': 'RESULTS_RELEASE', '2': 6},
+    {'1': 'RESULTS_PLACE', '2': 7},
+    {'1': 'RESULTS_DISCARD', '2': 8},
+    {'1': 'RESULTS_REMARK', '2': 9},
   ],
 };
 
@@ -732,7 +737,8 @@ const ResultsAction$json = {
 final $typed_data.Uint8List resultsActionDescriptor = $convert.base64Decode(
     'Cg1SZXN1bHRzQWN0aW9uEhAKDFJFU1VMVFNfVklFVxAAEhAKDFJFU1VMVFNfU0NBThABEhEKDV'
     'JFU1VMVFNfU0NPUkUQAhIUChBSRVNVTFRTX09WRVJSSURFEAMSEgoOUkVTVUxUU19SRVZJRVcQ'
-    'BBISCg5SRVNVTFRTX0VYUE9SVBAFEhMKD1JFU1VMVFNfUkVMRUFTRRAG');
+    'BBISCg5SRVNVTFRTX0VYUE9SVBAFEhMKD1JFU1VMVFNfUkVMRUFTRRAGEhEKDVJFU1VMVFNfUE'
+    'xBQ0UQBxITCg9SRVNVTFRTX0RJU0NBUkQQCBISCg5SRVNVTFRTX1JFTUFSSxAJ');
 
 @$core.Deprecated('Use answersActionDescriptor instead')
 const AnswersAction$json = {
@@ -3250,6 +3256,45 @@ const ResultsRelease$json = {
 final $typed_data.Uint8List resultsReleaseDescriptor = $convert.base64Decode(
     'Cg5SZXN1bHRzUmVsZWFzZRISCgRpdGVtGAEgASgMUgRpdGVtEhoKCHN0dWRlbnRzGAIgAygMUg'
     'hzdHVkZW50cw==');
+
+@$core.Deprecated('Use resultsPlaceDescriptor instead')
+const ResultsPlace$json = {
+  '1': 'ResultsPlace',
+  '2': [
+    {'1': 'sheet', '3': 1, '4': 1, '5': 12, '10': 'sheet'},
+    {'1': 'student', '3': 2, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'page', '3': 3, '4': 1, '5': 18, '10': 'page'},
+  ],
+};
+
+/// Descriptor for `ResultsPlace`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsPlaceDescriptor = $convert.base64Decode(
+    'CgxSZXN1bHRzUGxhY2USFAoFc2hlZXQYASABKAxSBXNoZWV0EhgKB3N0dWRlbnQYAiABKAxSB3'
+    'N0dWRlbnQSEgoEcGFnZRgDIAEoElIEcGFnZQ==');
+
+@$core.Deprecated('Use resultsDiscardDescriptor instead')
+const ResultsDiscard$json = {
+  '1': 'ResultsDiscard',
+  '2': [
+    {'1': 'sheet', '3': 1, '4': 1, '5': 12, '10': 'sheet'},
+  ],
+};
+
+/// Descriptor for `ResultsDiscard`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsDiscardDescriptor = $convert
+    .base64Decode('Cg5SZXN1bHRzRGlzY2FyZBIUCgVzaGVldBgBIAEoDFIFc2hlZXQ=');
+
+@$core.Deprecated('Use resultsRemarkDescriptor instead')
+const ResultsRemark$json = {
+  '1': 'ResultsRemark',
+  '2': [
+    {'1': 'sheet', '3': 1, '4': 1, '5': 12, '10': 'sheet'},
+  ],
+};
+
+/// Descriptor for `ResultsRemark`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsRemarkDescriptor = $convert
+    .base64Decode('Cg1SZXN1bHRzUmVtYXJrEhQKBXNoZWV0GAEgASgMUgVzaGVldA==');
 
 @$core.Deprecated('Use answersMarkDescriptor instead')
 const AnswersMark$json = {

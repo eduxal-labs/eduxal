@@ -70,7 +70,7 @@ class ClassesScreen extends StatelessWidget {
                   tint: w.unsure > 0 ? Tint.amber : Tint.ink,
                   title: w.title,
                   meta: [w.streamName, w.state, if ((sheets[w.id] ?? 0) > 0) '${plural(sheets[w.id]!, 'sheet')} to upload'].join(' · '),
-                  action: w.unsure > 0 ? 'Review' : 'Scan',
+                  action: w.unsure > 0 ? 'Review' : w.problems > 0 || w.reading > 0 ? 'Open' : 'Scan',
                   primary: w.unsure > 0,
                   onTap: () => w.unsure > 0 ? openReview(context, w.id) : openScan(context, w.id),
                 ),
@@ -195,7 +195,7 @@ class _Overview {
       final c = (x.cover == null ? 0 : 1).compareTo(y.cover == null ? 0 : 1);
       return c != 0 ? c : x.name.compareTo(y.name);
     });
-    final marking = [for (final w in all) if (w.unsure > 0 || w.scansDue) w]..sort((x, y) => (y.unsure > 0 ? 1 : 0).compareTo(x.unsure > 0 ? 1 : 0));
+    final marking = [for (final w in all) if (w.unsure > 0 || w.problems > 0 || w.reading > 0 || w.scansDue) w]..sort((x, y) => (y.unsure > 0 ? 1 : 0).compareTo(x.unsure > 0 ? 1 : 0));
     final comments = <_Comments>[];
     for (final st in a.streams) {
       final r = reportSet(db, a, st);
@@ -223,7 +223,7 @@ List<Place> streamChain(String stream) => [(scope: Scope.stream, object: stream)
 void openRegister(BuildContext context, String stream) => go(context, RegisterPage(stream: stream));
 
 /// Review AI marks for an assessment, homework or paper.
-void openReview(BuildContext context, String item) => go(context, ReviewPage(item: item));
+void openReview(BuildContext context, String item, {String? student}) => go(context, ReviewPage(item: item, student: student));
 
 /// Scan papers for an assessment or homework.
 void openScan(BuildContext context, String item) => go(context, ScanPage(item: item));

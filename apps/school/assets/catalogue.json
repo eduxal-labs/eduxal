@@ -289,6 +289,13 @@
    "of": 54,
    "of_name": "notices",
    "label": "I am reader of a notice"
+  },
+  {
+   "key": "sheets.staff.id",
+   "name": "author",
+   "of": 60,
+   "of_name": "sheets",
+   "label": "I am author of a sheet"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -3591,6 +3598,27 @@
      "label": "Release to guardians",
      "kind": "write",
      "message": "ResultsRelease"
+    },
+    {
+     "n": 7,
+     "key": "place",
+     "label": "Say whose page it is",
+     "kind": "write",
+     "message": "ResultsPlace"
+    },
+    {
+     "n": 8,
+     "key": "discard",
+     "label": "Throw a page away",
+     "kind": "write",
+     "message": "ResultsDiscard"
+    },
+    {
+     "n": 9,
+     "key": "remark",
+     "label": "Read and mark again",
+     "kind": "write",
+     "message": "ResultsRemark"
     }
    ]
   },
@@ -3652,6 +3680,42 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "unsure",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "points",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "cuts",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "version",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "lesson",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "marker",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -5728,6 +5792,117 @@
      "message": "SettingsDays"
     }
    ]
+  },
+  {
+   "n": 60,
+   "name": "sheets",
+   "follows": "results",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "scan"
+     ],
+     [
+      "student",
+      "item"
+     ],
+     [
+      "item"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "scan",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "student",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "page",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "pages",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "questions",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "marks",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "cuts",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "problem",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 13,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": []
   }
  ],
  "internal": [],
@@ -5785,7 +5960,7 @@
   "CREATE TABLE IF NOT EXISTS \"results\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"scan\" BLOB, \"marker\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"released\" INTEGER, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"results_item\" ON \"results\" (\"item\")",
   "CREATE INDEX IF NOT EXISTS \"results_scan\" ON \"results\" (\"scan\")",
-  "CREATE TABLE IF NOT EXISTS \"answers\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"score\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"feedback\" TEXT, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"item\", \"question\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"answers\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"score\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"feedback\" TEXT, \"updated\" INTEGER NOT NULL, \"unsure\" INTEGER, \"points\" TEXT, \"cuts\" TEXT, \"version\" BLOB, \"lesson\" BLOB, \"marker\" INTEGER, PRIMARY KEY (\"student\", \"item\", \"question\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"answers_item\" ON \"answers\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"attempts\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"transfer\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"item\" BLOB, \"subject\" BLOB NOT NULL, \"content\" BLOB, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"date\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"attempts_student\" ON \"attempts\" (\"student\")",
@@ -5829,6 +6004,10 @@
   "CREATE INDEX IF NOT EXISTS \"audit_resource_row\" ON \"audit\" (\"resource\", \"row\")",
   "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"channels\" (\"id\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"number\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"account\" TEXT, \"primary\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID"
+  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"sheets\" (\"id\" BLOB NOT NULL, \"scan\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"student\" BLOB, \"page\" INTEGER, \"pages\" INTEGER, \"questions\" INTEGER, \"marks\" INTEGER, \"cuts\" TEXT, \"status\" INTEGER NOT NULL, \"problem\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"sheets_scan\" ON \"sheets\" (\"scan\")",
+  "CREATE INDEX IF NOT EXISTS \"sheets_student_item\" ON \"sheets\" (\"student\", \"item\")",
+  "CREATE INDEX IF NOT EXISTS \"sheets_item\" ON \"sheets\" (\"item\")"
  ]
 }

@@ -339,16 +339,16 @@ class ResultPage extends StatelessWidget {
   final String kid;
   final String item;
   @override
-  Widget build(BuildContext context) => SchoolWatch<(Kid, Work?, List<Answer>, List<Band>)?>(
-    tables: const {'results', 'answers', 'assessments', 'homeworks', 'papers', 'bands'},
+  Widget build(BuildContext context) => SchoolWatch<(Kid, Work?, List<Answer>, List<Band>, List<String>)?>(
+    tables: const {'results', 'answers', 'sheets', 'assessments', 'homeworks', 'papers', 'bands'},
     query: (db, s) {
       final k = kidOf(db, kid);
       if (k == null) return null;
-      return (k, resultsOf(db, k).where((w) => w.item == item).firstOrNull, answersOf(db, k, item), bandsOf(db, k));
+      return (k, resultsOf(db, k).where((w) => w.item == item).firstOrNull, answersOf(db, k, item), bandsOf(db, k), pagesOf(db, k, item));
     },
     builder: (context, v) {
       if (v == null) return _gone();
-      final (k, w, answers, bands) = v;
+      final (k, w, answers, bands, pages) = v;
       if (w == null) {
         return const DrillPage(
           title: 'Result',
@@ -368,8 +368,12 @@ class ResultPage extends StatelessWidget {
               title: 'Scanned paper',
               top: isWide(context) ? 0 : 22,
               children: [
-                if (w.scanId != null) Padding(padding: const EdgeInsets.all(10), child: ScanView(scan: w.scanId!)),
-                const Item(icon: Icons.document_scanner_outlined, title: 'The marked paper', meta: 'Scanned by the teacher · tap to zoom'),
+                for (final (i, p) in (pages.isEmpty ? [?w.scanId] : pages).indexed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                    child: ScanView(scan: p, title: pages.length > 1 ? 'Page ${i + 1} of ${pages.length}' : 'Scanned paper'),
+                  ),
+                const Item(icon: Icons.document_scanner_outlined, title: 'The marked paper', meta: 'Tap a page to zoom'),
               ],
             ),
           const SizedBox(height: 14),

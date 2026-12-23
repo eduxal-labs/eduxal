@@ -135,6 +135,8 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(58, _omitEnumNames ? '' : 'RESOURCE_CHANNELS');
   static const Resource RESOURCE_SETTINGS =
       Resource._(59, _omitEnumNames ? '' : 'RESOURCE_SETTINGS');
+  static const Resource RESOURCE_SHEETS =
+      Resource._(60, _omitEnumNames ? '' : 'RESOURCE_SHEETS');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -197,10 +199,11 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_AUDIT,
     RESOURCE_CHANNELS,
     RESOURCE_SETTINGS,
+    RESOURCE_SHEETS,
   ];
 
   static final $core.List<Resource?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 59);
+      $pb.ProtobufEnum.$_initByValueList(values, 60);
   static Resource? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -1201,6 +1204,12 @@ class ResultsAction extends $pb.ProtobufEnum {
       ResultsAction._(5, _omitEnumNames ? '' : 'RESULTS_EXPORT');
   static const ResultsAction RESULTS_RELEASE =
       ResultsAction._(6, _omitEnumNames ? '' : 'RESULTS_RELEASE');
+  static const ResultsAction RESULTS_PLACE =
+      ResultsAction._(7, _omitEnumNames ? '' : 'RESULTS_PLACE');
+  static const ResultsAction RESULTS_DISCARD =
+      ResultsAction._(8, _omitEnumNames ? '' : 'RESULTS_DISCARD');
+  static const ResultsAction RESULTS_REMARK =
+      ResultsAction._(9, _omitEnumNames ? '' : 'RESULTS_REMARK');
 
   static const $core.List<ResultsAction> values = <ResultsAction>[
     RESULTS_VIEW,
@@ -1210,10 +1219,13 @@ class ResultsAction extends $pb.ProtobufEnum {
     RESULTS_REVIEW,
     RESULTS_EXPORT,
     RESULTS_RELEASE,
+    RESULTS_PLACE,
+    RESULTS_DISCARD,
+    RESULTS_REMARK,
   ];
 
   static final $core.List<ResultsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 9);
   static ResultsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
