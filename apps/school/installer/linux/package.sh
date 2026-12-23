@@ -23,7 +23,7 @@ Version: ${VERSION}
 Section: education
 Priority: optional
 Architecture: amd64
-Depends: libgtk-3-0
+Depends: libgtk-3-0, libpulse0
 Maintainer: Eduxal <support@eduxal.com>
 Homepage: https://eduxal.com
 Description: Eduxal
