@@ -297,6 +297,14 @@ void main() {
     expect(sub, isNotNull, reason: 'the curriculum copy has a subject');
     if (sub != null) {
       await until(() => d.count('reports', 'student = ? AND exam = ?', [kid, exam]) == 1, what: 'report derived', seconds: 10);
+      // A scan the school cannot read comes back as a page that needs a person, and can be thrown away.
+      final client = SchoolApi(ApiClient(base: base, tokens: d.tokens));
+      await client.putScan(school, hexOf(newId()), Uint8List.fromList('not a picture'.codeUnits), 'image/jpeg', item: hexOf(paper));
+      await until(() => d.count('sheets', 'item = ? AND status = 3 AND problem = 1', [paper]) == 1, what: 'the page is reported', seconds: 10);
+      d.sync.act('results', 'discard', ResultsDiscard(sheet: d.sync.db.value('SELECT id FROM sheets WHERE item = ?', [paper]) as List<int>), what: 'Discard');
+      await until(() => d.count('sheets', 'item = ?', [paper]) == 0, what: 'and thrown away');
+      await d.settled();
+      expect(d.count('changes', 'status = 3'), 0);
     }
     await d.sync.close();
   });

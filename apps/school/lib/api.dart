@@ -64,7 +64,10 @@ class SchoolApi {
       c.request<Object?>('PUT', '/schools/$school/files/notices/$notice/$file', raw: bytes, rawType: mime);
   Future<Uint8List> noticeFile(String school, String notice, String file) => c.bytes('/schools/$school/files/notices/$notice/$file');
   Future<Uint8List> scan(String school, String scan) => c.bytes('/schools/$school/files/scans/$scan');
-  Future<void> putScan(String school, String scan, Uint8List bytes, String mime) => c.request<Object?>('PUT', '/schools/$school/files/scans/$scan', raw: bytes, rawType: mime);
+
+  /// Scanned papers of one piece of work: any pages of any students, in any order. The school reads the
+  /// codes on them and marks them; what it finds comes back as `sheets`.
+  Future<void> putScan(String school, String scan, Uint8List bytes, String mime, {required String item}) => c.request<Object?>('PUT', '/schools/$school/files/scans/$scan?item=$item', raw: bytes, rawType: mime);
 
   /// A transfer's package (the student's records as the new school receives them), from either school.
   Future<Json> transferPackage(String school, String transfer) => c.get('/schools/$school/files/transfers/$transfer/package');

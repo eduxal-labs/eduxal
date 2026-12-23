@@ -322,17 +322,15 @@ void seedClasses(Seed s, Uint8List me) {
   // 7 Red CAT 2: the answers the AI was unsure about
   final cat2 = allocRed == null ? null : one("SELECT id FROM assessments WHERE allocation = ? AND title = 'Maths CAT 2'", [allocRed]);
   if (cat2 != null) {
-    const unsure = [
-      (2, 4, 'Working is right, but the last line is wrong: 18 ÷ 3 is 6.'),
-      (2, 3, 'Correct value, but no unit. I am not sure if you take a mark off for that.'),
-      (2, 4, 'Right answer with no working shown. The scheme gives 2 marks for the answer.'),
-      (1, 3, 'Stopped at 15/40, which is not fully simplified.'),
-      (4, 4, 'Looks fully correct, but the 6 in 680 is hard to read.'),
-      (1, 3, 'Used base × height without the half. Unit is correct.'),
-    ];
+    const unsure = [(2, 4, 1), (2, 3, 2), (2, 4, 1), (1, 3, 1), (4, 4, 3), (1, 3, 2)];
     final open = db.select('SELECT student FROM results WHERE item = ? AND marker = 0 AND status = 1 ORDER BY student', [cat2]);
     for (var i = 0; i < open.length && i < unsure.length; i++) {
-      s.ins('answers', {'student': open[i]['student'], 'item': cat2, 'question': s.id(), 'score': unsure[i].$1, 'marks': unsure[i].$2, 'feedback': unsure[i].$3, 'updated': s.ms});
+      final sheet = s.id();
+      s.ins('sheets', {'id': sheet, 'scan': sheet, 'item': cat2, 'student': open[i]['student'], 'page': 1, 'pages': 1, 'questions': 1, 'marks': unsure[i].$2, 'cuts': '[["x","y"]]', 'status': 2, 'staff': s.id(), 'created': s.ms, 'updated': s.ms});
+      s.ins('answers', {
+        'student': open[i]['student'], 'item': cat2, 'question': bytesOf('6763a1f0a1b2c3d4e5f6010${i % 4}'), 'version': bytesOf('6763a1f0a1b2c3d4e5f6aa01'), 'lesson': bytesOf('6763a1f0a1b2c3d4e5f60001'),
+        'score': unsure[i].$1, 'marks': unsure[i].$2, 'unsure': unsure[i].$3, 'points': '[92, 55, 12, 88]', 'cuts': '["${hexOf(sheet)}/0"]', 'marker': 0, 'updated': s.ms,
+      });
     }
   }
 
