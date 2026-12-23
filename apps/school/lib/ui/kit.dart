@@ -758,16 +758,21 @@ class Segments<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = Ex.text(size: 14, weight: FontWeight.w600);
-    double widthOf(String t) {
-      final tp = TextPainter(text: TextSpan(text: t, style: label), textDirection: TextDirection.ltr, maxLines: 1)..layout();
-      return tp.width + 28;
-    }
-
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxWidth.isFinite ? box.maxWidth - 8 : double.infinity;
-        final natural = [for (final it in items) widthOf(it.$2)];
+        // a row that does not fit first tightens its padding, then its type; it scrolls only as a
+        // last resort (same steps as core FilterTabs in the Console)
+        var label = Ex.text(size: 14, weight: FontWeight.w600);
+        List<double> measure(TextStyle st, double pad) => [
+          for (final it in items) (TextPainter(text: TextSpan(text: it.$2, style: st), textDirection: TextDirection.ltr, maxLines: 1)..layout()).width + pad,
+        ];
+        var natural = measure(label, 28);
+        for (final (size, pad) in const [(14.0, 22.0), (14.0, 16.0), (13.0, 16.0), (12.5, 16.0)]) {
+          if (natural.fold<double>(0, (a, b) => a + b) <= room) break;
+          label = Ex.text(size: size, weight: FontWeight.w600);
+          natural = measure(label, pad);
+        }
         final total = natural.fold<double>(0, (a, b) => a + b);
         List<double> widths;
         var scroll = false;
