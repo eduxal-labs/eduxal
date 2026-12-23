@@ -296,6 +296,34 @@
    "of": 60,
    "of_name": "sheets",
    "label": "I am author of a sheet"
+  },
+  {
+   "key": "offers.teacher.id",
+   "name": "teacher",
+   "of": 63,
+   "of_name": "offers",
+   "label": "I am teacher of an offer"
+  },
+  {
+   "key": "meetings.teacher.id",
+   "name": "teacher",
+   "of": 64,
+   "of_name": "meetings",
+   "label": "I am teacher of a meeting"
+  },
+  {
+   "key": "rates.teacher.id",
+   "name": "teacher",
+   "of": 67,
+   "of_name": "rates",
+   "label": "I am teacher of a rate"
+  },
+  {
+   "key": "skills.teacher.subject",
+   "name": "teacher",
+   "of": 17,
+   "of_name": "subjects",
+   "label": "I am teacher of a subject"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -2250,6 +2278,24 @@
       "n": 7,
       "name": "closed",
       "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "subject",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "kind",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "adult",
+      "type": "bool",
       "nullable": true
      }
     ]
@@ -5774,6 +5820,36 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "low",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "high",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "minutes",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "daily",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "weekly",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -5790,6 +5866,13 @@
      "label": "Set teaching days",
      "kind": "write",
      "message": "SettingsDays"
+    },
+    {
+     "n": 2,
+     "key": "online",
+     "label": "Set online lessons",
+     "kind": "write",
+     "message": "SettingsOnline"
     }
    ]
   },
@@ -5903,6 +5986,639 @@
     ]
    },
    "actions": []
+  },
+  {
+   "n": 61,
+   "name": "hours",
+   "table": {
+    "synced": true,
+    "pk": [
+     "holder",
+     "day",
+     "starts"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "holder",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "day",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "starts",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "ends",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "zone",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View free times",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "set",
+     "label": "Set free times",
+     "kind": "write",
+     "message": "HoursSet"
+    }
+   ]
+  },
+  {
+   "n": 62,
+   "name": "enrolments",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "subject"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "subject",
+      "status"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "since",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View subjects",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "join",
+     "label": "Take a subject",
+     "kind": "write",
+     "message": "EnrolmentsJoin"
+    },
+    {
+     "n": 2,
+     "key": "pause",
+     "label": "Pause a subject",
+     "kind": "write",
+     "message": "EnrolmentsPause"
+    },
+    {
+     "n": 3,
+     "key": "resume",
+     "label": "Resume a subject",
+     "kind": "write",
+     "message": "EnrolmentsResume"
+    },
+    {
+     "n": 4,
+     "key": "stop",
+     "label": "Stop a subject",
+     "kind": "write",
+     "message": "EnrolmentsStop"
+    },
+    {
+     "n": 5,
+     "key": "move",
+     "label": "Change stream",
+     "kind": "write",
+     "message": "EnrolmentsMove"
+    }
+   ]
+  },
+  {
+   "n": 63,
+   "name": "offers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "stream"
+     ],
+     [
+      "teacher"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "stream",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "teacher",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "meeting",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "amount",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "expires",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View offers",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "accept",
+     "label": "Accept",
+     "kind": "write",
+     "message": "OffersAccept"
+    },
+    {
+     "n": 2,
+     "key": "decline",
+     "label": "Decline",
+     "kind": "write",
+     "message": "OffersDecline"
+    },
+    {
+     "n": 3,
+     "key": "make",
+     "label": "Offer to a teacher",
+     "kind": "write",
+     "message": "OffersMake"
+    }
+   ]
+  },
+  {
+   "n": 64,
+   "name": "meetings",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "stream",
+      "starts"
+     ],
+     [
+      "starts"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "stream",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "teacher",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "item",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "kind",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "starts",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "ends",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "began",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "ended",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "recording",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View live lessons",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 65,
+   "name": "presence",
+   "table": {
+    "synced": true,
+    "pk": [
+     "meeting",
+     "student"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "meeting",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "joined",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "left",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "seconds",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View who joined",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 66,
+   "name": "prices",
+   "table": {
+    "synced": true,
+    "pk": [
+     "subject",
+     "kind"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View prices",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "set",
+     "label": "Set monthly price",
+     "kind": "write",
+     "message": "PricesSet"
+    },
+    {
+     "n": 2,
+     "key": "remove",
+     "label": "Remove price",
+     "kind": "write",
+     "message": "PricesRemove"
+    }
+   ]
+  },
+  {
+   "n": 67,
+   "name": "rates",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "subject",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 2,
+      "name": "teacher",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View lesson rates",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "set",
+     "label": "Set lesson rate",
+     "kind": "write",
+     "message": "RatesSet"
+    },
+    {
+     "n": 2,
+     "key": "remove",
+     "label": "Remove rate",
+     "kind": "write",
+     "message": "RatesRemove"
+    }
+   ]
+  },
+  {
+   "n": 68,
+   "name": "skills",
+   "table": {
+    "synced": true,
+    "pk": [
+     "teacher",
+     "subject"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "subject"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "teacher",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View subjects taught",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add subject taught",
+     "kind": "write",
+     "message": "SkillsAdd"
+    },
+    {
+     "n": 2,
+     "key": "remove",
+     "label": "Remove subject taught",
+     "kind": "write",
+     "message": "SkillsRemove"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -5934,7 +6650,7 @@
   "CREATE TABLE IF NOT EXISTS \"formats\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"weight\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"bands\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"terms\" (\"id\" BLOB NOT NULL, \"year\" INTEGER NOT NULL, \"number\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"year\", \"number\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, \"subject\" BLOB, \"kind\" INTEGER, \"adult\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"allocations\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"weekly\" INTEGER NOT NULL, \"doubles\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"stream\", \"subject\", \"teacher\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"allocations_teacher\" ON \"allocations\" (\"teacher\")",
   "CREATE TABLE IF NOT EXISTS \"schedules\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
@@ -6004,10 +6720,25 @@
   "CREATE INDEX IF NOT EXISTS \"audit_resource_row\" ON \"audit\" (\"resource\", \"row\")",
   "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"channels\" (\"id\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"number\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"account\" TEXT, \"primary\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"low\" INTEGER, \"high\" INTEGER, \"minutes\" INTEGER, \"daily\" INTEGER, \"weekly\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"sheets\" (\"id\" BLOB NOT NULL, \"scan\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"student\" BLOB, \"page\" INTEGER, \"pages\" INTEGER, \"questions\" INTEGER, \"marks\" INTEGER, \"cuts\" TEXT, \"status\" INTEGER NOT NULL, \"problem\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"sheets_scan\" ON \"sheets\" (\"scan\")",
   "CREATE INDEX IF NOT EXISTS \"sheets_student_item\" ON \"sheets\" (\"student\", \"item\")",
-  "CREATE INDEX IF NOT EXISTS \"sheets_item\" ON \"sheets\" (\"item\")"
+  "CREATE INDEX IF NOT EXISTS \"sheets_item\" ON \"sheets\" (\"item\")",
+  "CREATE TABLE IF NOT EXISTS \"hours\" (\"holder\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"zone\" TEXT NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"holder\", \"day\", \"starts\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"enrolments\" (\"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"since\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"subject\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"enrolments_subject_status\" ON \"enrolments\" (\"subject\", \"status\")",
+  "CREATE TABLE IF NOT EXISTS \"offers\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"meeting\" BLOB, \"amount\" INTEGER, \"status\" INTEGER NOT NULL, \"expires\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"offers_stream\" ON \"offers\" (\"stream\")",
+  "CREATE INDEX IF NOT EXISTS \"offers_teacher\" ON \"offers\" (\"teacher\")",
+  "CREATE TABLE IF NOT EXISTS \"meetings\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"item\" BLOB, \"kind\" INTEGER, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"began\" INTEGER, \"ended\" INTEGER, \"recording\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"meetings_stream_starts\" ON \"meetings\" (\"stream\", \"starts\")",
+  "CREATE INDEX IF NOT EXISTS \"meetings_starts\" ON \"meetings\" (\"starts\")",
+  "CREATE TABLE IF NOT EXISTS \"presence\" (\"meeting\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"joined\" INTEGER NOT NULL, \"left\" INTEGER, \"seconds\" INTEGER NOT NULL, PRIMARY KEY (\"meeting\", \"student\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"presence_student\" ON \"presence\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"prices\" (\"subject\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"subject\", \"kind\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"rates\" (\"id\" BLOB NOT NULL, \"subject\" BLOB, \"teacher\" BLOB, \"amount\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"skills\" (\"teacher\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"teacher\", \"subject\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"skills_subject\" ON \"skills\" (\"subject\")"
  ]
 }

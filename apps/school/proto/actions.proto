@@ -68,6 +68,14 @@ enum Resource {
   RESOURCE_CHANNELS = 58;
   RESOURCE_SETTINGS = 59;
   RESOURCE_SHEETS = 60;
+  RESOURCE_HOURS = 61;
+  RESOURCE_ENROLMENTS = 62;
+  RESOURCE_OFFERS = 63;
+  RESOURCE_MEETINGS = 64;
+  RESOURCE_PRESENCE = 65;
+  RESOURCE_PRICES = 66;
+  RESOURCE_RATES = 67;
+  RESOURCE_SKILLS = 68;
 }
 
 // ---- users (0) ----
@@ -1400,7 +1408,140 @@ enum ChannelsAction {
 enum SettingsAction {
   SETTINGS_VIEW = 0; // View (read)
   SETTINGS_DAYS = 1; // Set teaching days
+  SETTINGS_ONLINE = 2; // Set online lessons
 }
 message SettingsDays {
   sint64 days = 1;
+}
+message SettingsOnline {
+  sint64 low = 1;
+  sint64 high = 2;
+  sint64 minutes = 3;
+  bool daily = 4;
+  sint64 weekly = 5;
+}
+
+// ---- hours (61) ----
+enum HoursAction {
+  HOURS_VIEW = 0; // View free times (read)
+  HOURS_SET = 1; // Set free times
+}
+message HoursSet {
+  bytes holder = 1; // 12-byte id
+  sint64 kind = 2;
+  string zone = 3;
+  message RowsItem {
+    sint64 day = 1;
+    sint64 starts = 2;
+    sint64 ends = 3;
+  }
+  repeated RowsItem rows = 4;
+}
+
+// ---- enrolments (62) ----
+enum EnrolmentsAction {
+  ENROLMENTS_VIEW = 0; // View subjects (read)
+  ENROLMENTS_JOIN = 1; // Take a subject
+  ENROLMENTS_PAUSE = 2; // Pause a subject
+  ENROLMENTS_RESUME = 3; // Resume a subject
+  ENROLMENTS_STOP = 4; // Stop a subject
+  ENROLMENTS_MOVE = 5; // Change stream
+}
+message EnrolmentsJoin {
+  bytes student = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
+  sint64 kind = 3;
+}
+message EnrolmentsPause {
+  bytes student = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
+}
+message EnrolmentsResume {
+  bytes student = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
+}
+message EnrolmentsStop {
+  bytes student = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
+}
+message EnrolmentsMove {
+  bytes student = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
+  bytes stream = 3; // 12-byte id
+}
+
+// ---- offers (63) ----
+enum OffersAction {
+  OFFERS_VIEW = 0; // View offers (read)
+  OFFERS_ACCEPT = 1; // Accept
+  OFFERS_DECLINE = 2; // Decline
+  OFFERS_MAKE = 3; // Offer to a teacher
+}
+message OffersAccept {
+  bytes id = 1; // 12-byte id
+}
+message OffersDecline {
+  bytes id = 1; // 12-byte id
+}
+message OffersMake {
+  bytes id = 1; // 12-byte id
+  bytes stream = 2; // 12-byte id
+  bytes teacher = 3; // 12-byte id
+}
+
+// ---- meetings (64) ----
+enum MeetingsAction {
+  MEETINGS_VIEW = 0; // View live lessons (read)
+}
+
+// ---- presence (65) ----
+enum PresenceAction {
+  PRESENCE_VIEW = 0; // View who joined (read)
+}
+
+// ---- prices (66) ----
+enum PricesAction {
+  PRICES_VIEW = 0; // View prices (read)
+  PRICES_SET = 1; // Set monthly price
+  PRICES_REMOVE = 2; // Remove price
+}
+message PricesSet {
+  bytes subject = 1; // 12-byte id
+  sint64 kind = 2;
+  sint64 amount = 3; // cents
+}
+message PricesRemove {
+  bytes subject = 1; // 12-byte id
+  sint64 kind = 2;
+}
+
+// ---- rates (67) ----
+enum RatesAction {
+  RATES_VIEW = 0; // View lesson rates (read)
+  RATES_SET = 1; // Set lesson rate
+  RATES_REMOVE = 2; // Remove rate
+}
+message RatesSet {
+  bytes id = 1; // 12-byte id
+  optional bytes subject = 2; // 12-byte id
+  optional bytes teacher = 3; // 12-byte id
+  sint64 amount = 4; // cents
+}
+message RatesRemove {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- skills (68) ----
+enum SkillsAction {
+  SKILLS_VIEW = 0; // View subjects taught (read)
+  SKILLS_ADD = 1; // Add subject taught
+  SKILLS_REMOVE = 2; // Remove subject taught
+}
+message SkillsAdd {
+  bytes teacher = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
+}
+message SkillsRemove {
+  bytes teacher = 1; // 12-byte id
+  bytes subject = 2; // 12-byte id
 }
