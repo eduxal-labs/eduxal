@@ -259,16 +259,63 @@ class _CurriculumPageState extends State<CurriculumPage> {
           },
         );
 
-  Future<void> _remove(String l, Json r, VoidCallback after) {
-    final lesson = l == 'lessons';
-    return confirmAction(
+  Future<void> _retire(Json r, VoidCallback after) => confirmAction(
+    context,
+    title: 'Retire ${r.str('name')}?',
+    body: 'Schools stop getting it. Its versions, questions and history are kept, and it can be found again here.',
+    action: 'Retire lesson',
+    run: () async {
+      await api.retireLesson(r.str('id'));
+      toast('Lesson retired');
+      after();
+    },
+  );
+
+  /// Deletes a node for good. Asks the server what goes with it first, lists that, and
+  /// asks for the name to be typed when anything inside (or a lesson) would be lost.
+  Future<void> _delete(String l, Json r, VoidCallback after) async {
+    final name = r.str('name'), one = levelSingular[l]!, lesson = l == 'lessons';
+    final Json inside;
+    try {
+      inside = await api.nodeContents(l, r.str('id'));
+    } catch (e) {
+      toastError(e);
+      return;
+    }
+    if (!mounted) return;
+    if (inside['blocked'] == true) {
+      final used = (inside['used'] as Map?)?.cast<String, Object?>() ?? const {};
+      final who = deleteBlockers(used);
+      final canRetire = lesson && session.can('lessons', 'retire', _chain) && r.i('status') != 3;
+      await confirmAction(
+        context,
+        title: '$name can\'t be deleted',
+        body: '${who.isEmpty ? 'It is in use' : 'It is in use: ${who.join(', ')}'}. Deleting it would take it from them, so it can only be retired.',
+        action: canRetire ? 'Retire lesson instead' : 'Close',
+        danger: canRetire,
+        run: () async {
+          if (canRetire) {
+            await api.retireLesson(r.str('id'));
+            toast('Lesson retired');
+            after();
+          }
+        },
+      );
+      return;
+    }
+    final lost = deleteContents(l, inside);
+    final full = lost.isNotEmpty || lesson;
+    await openForm(
       context,
-      title: lesson ? 'Retire ${r.str('name')}?' : 'Remove ${r.str('name')}?',
-      body: lesson ? 'Schools stop getting it. Its history is kept.' : 'Only an empty ${levelSingular[l]} can be removed; remove what is inside first.',
-      action: lesson ? 'Retire lesson' : 'Remove ${levelSingular[l]}',
-      run: () async {
-        await api.deleteNode(l, r.str('id'));
-        toast(lesson ? 'Lesson retired' : 'Removed');
+      title: 'Delete $name for good?',
+      intro: '${deleteWarning(l, lost)}${full ? ' To confirm, type its name: $name' : ''}',
+      fields: full ? [FieldSpec('name', 'Its name', required: true, placeholder: name)] : const [],
+      submit: 'Delete $one',
+      danger: true,
+      onSubmit: (v) async {
+        if (full && (v.text('name') ?? '').trim() != name.trim()) throw 'Type the name exactly as shown to delete it.';
+        await api.deleteNode(l, r.str('id'), all: lost.isNotEmpty);
+        toast(lesson ? 'Lesson deleted' : '${one[0].toUpperCase()}${one.substring(1)} deleted');
         after();
       },
     );
@@ -306,7 +353,14 @@ class _CurriculumPageState extends State<CurriculumPage> {
           if (cur != null && curLevel != null && session.can(curLevel, 'edit', _chain))
             Tip(icon: Icons.edit_outlined, label: 'Edit ${levelSingular[curLevel]}', onPressed: () => _edit(curLevel, cur, _loadCurrent)),
           if (cur != null && d == 5 && session.can('lessons', 'retire', _chain) && cur.i('status') != 3)
-            Tip(icon: Icons.delete_outline, label: 'Retire lesson', danger: true, onPressed: () => _remove('lessons', cur, _loadCurrent)),
+            Tip(icon: Icons.archive_outlined, label: 'Retire lesson', onPressed: () => _retire(cur, _loadCurrent)),
+          if (cur != null && curLevel != null && session.can(curLevel, 'delete', _chain))
+            Tip(
+              icon: Icons.delete_outline,
+              label: 'Delete ${levelSingular[curLevel]}',
+              danger: true,
+              onPressed: () => _delete(curLevel, cur, () => context.go(_href(d - 1))),
+            ),
           if (_canCreate && !(d >= 1 && d <= 4)) Tip(icon: Icons.add, label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
         ];
         return RefreshIndicator(
@@ -472,8 +526,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
     final rowChain = [..._chain, (scope: levelScopes[_depth], object: id)];
     final reorder = l != 'curriculums' && session.can(l, l == 'lessons' ? 'edit' : 'reorder', _chain);
     final canEdit = session.can(l, 'edit', rowChain);
-    final canRemove = session.can(l, 'retire', rowChain) && r.i('status') != 3;
-    final removeLabel = l == 'lessons' ? 'Retire' : 'Remove';
+    final canDelete = session.can(l, 'delete', rowChain);
     final countries = r.strings('countries');
     final sub = switch (l) {
       'curriculums' => [
@@ -487,7 +540,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
     void up() => _move(l, rows, i, -1);
     void down() => _move(l, rows, i, 1);
     void edit() => _edit(l, r, _loadRows);
-    void remove() => _remove(l, r, _loadRows);
+    void remove() => _delete(l, r, _loadRows);
 
     final trailing = Row(
       mainAxisSize: MainAxisSize.min,
@@ -500,7 +553,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
           _SmallTip(icon: Icons.keyboard_arrow_down, label: 'Move down', onPressed: i == rows.length - 1 ? null : down),
         ],
         if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
-        if (canRemove) _SmallTip(icon: Icons.delete_outline, label: removeLabel, onPressed: remove),
+        if (canDelete) _SmallTip(icon: Icons.delete_outline, label: 'Delete', onPressed: remove),
         // Phones open the row with a tap, no chevron (as the web).
       ],
     );
@@ -516,4 +569,52 @@ class _SmallTip extends StatelessWidget {
   @override
   // The web's small round .ib.
   Widget build(BuildContext context) => Tip(icon: icon, label: label, size: 18, onPressed: onPressed);
+}
+
+/// What a delete would remove, below the node itself, as "3 topics", "12 lessons"…
+List<String> deleteContents(String level, Json c) {
+  final self = curriculumLevels.indexOf(level);
+  String plural(int n, String one, [String? many]) => '${n == 1 ? '1' : '$n'} ${n == 1 ? one : many ?? '${one}s'}';
+  final parts = <String>[];
+  for (final (i, l) in curriculumLevels.indexed) {
+    final n = (c[l] as num?)?.toInt() ?? 0;
+    final below = i == self ? n - 1 : n;
+    if (i >= self && below > 0) parts.add(plural(below, levelSingular[l]!));
+  }
+  void add(String key, String one, [String? many]) {
+    final n = (c[key] as num?)?.toInt() ?? 0;
+    if (n > 0) parts.add(plural(n, one, many));
+  }
+
+  add('questions', 'question');
+  add('versions', 'saved version');
+  add('reviews', 'review');
+  add('media', 'picture or video', 'pictures and videos');
+  add('files', 'file');
+  add('members', 'person\'s place on it', 'people\'s places on it');
+  add('roles', 'role given on it', 'roles given on it');
+  add('runs', 'AI run');
+  return parts;
+}
+
+/// Who still uses a node, from contents.used.
+List<String> deleteBlockers(Map<String, Object?> used) {
+  final out = <String>[];
+  void add(String key, String one, String many) {
+    final n = (used[key] as num?)?.toInt() ?? 0;
+    if (n > 0) out.add('$n ${n == 1 ? one : many}');
+  }
+
+  add('schools', 'school', 'schools');
+  add('plans', 'plan', 'plans');
+  add('subscriptions', 'subscription', 'subscriptions');
+  add('trials', 'hiring trial', 'hiring trials');
+  return out;
+}
+
+String deleteWarning(String level, List<String> lost) {
+  final one = levelSingular[level]!;
+  final what = lost.isEmpty ? 'Nothing is inside it.' : 'Everything inside goes with it: ${lost.join(', ')}.';
+  final retire = level == 'lessons' ? ' If it might be needed again, retire it instead.' : '';
+  return 'This removes the $one and cannot be undone. $what No school uses it yet.$retire';
 }

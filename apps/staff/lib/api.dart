@@ -239,7 +239,18 @@ class StaffApi {
   Future<Json> createNode(String level, ({String level, String id})? parent, Json b) =>
       c.post(parent == null ? '/system/$level' : '/system/${parent.level}/${parent.id}/$level', b);
   Future<Json> updateNode(String level, String id, Json b) => c.patch('/system/$level/$id', b);
-  Future<Json> deleteNode(String level, String id) => c.delete('/system/$level/$id');
+
+  /// Deletes a node and, with [all], everything under it (409 not_empty / in_use carry `contents`).
+  /// A lesson is deleted for good only with forever=1 (a bare DELETE retires it, for older builds).
+  Future<Json> deleteNode(String level, String id, {bool all = false}) =>
+      c.delete('/system/$level/$id', level == 'lessons' ? {'forever': '1'} : (all ? {'all': '1'} : null));
+
+  /// What deleting a node removes: { grades, subjects, topics, lessons, questions, versions, media, files, members, roles,
+  /// reviews, runs, used: { schools, plans, subscriptions, trials }, blocked }. Counts include the node at its own level.
+  Future<Json> nodeContents(String level, String id) => c.get('/system/$level/$id/contents');
+
+  /// Retire a lesson: schools stop getting it; its history is kept.
+  Future<Json> retireLesson(String id) => c.post('/system/lessons/$id/retire', {});
   Future<Json> offer(String curriculum, String code) => c.put('/system/curriculums/$curriculum/countries/$code');
   Future<Json> withdraw(String curriculum, String code) => c.delete('/system/curriculums/$curriculum/countries/$code');
 
