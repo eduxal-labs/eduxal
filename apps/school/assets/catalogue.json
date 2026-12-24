@@ -1796,6 +1796,18 @@
       "name": "ranking",
       "type": "bool",
       "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "identifier",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "numeric",
+      "type": "bool",
+      "nullable": true
      }
     ]
    },
@@ -7052,7 +7064,7 @@
   "CREATE TABLE IF NOT EXISTS \"records\" (\"student\" BLOB NOT NULL, \"transfer\" BLOB NOT NULL, \"school\" TEXT NOT NULL, \"joined\" INTEGER, \"left\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"transfer\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"transfers\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"way\" INTEGER NOT NULL, \"school\" TEXT, \"code\" TEXT, \"health\" INTEGER NOT NULL, \"incidents\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"user\" BLOB NOT NULL, \"expires\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"transfers_student\" ON \"transfers\" (\"student\")",
-  "CREATE TABLE IF NOT EXISTS \"curriculums\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"ranking\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"curriculums\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"ranking\" INTEGER NOT NULL, \"identifier\" TEXT, \"numeric\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"grades\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"subjects\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"topics\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",

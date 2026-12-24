@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../data/days.dart';
 import '../data/db.dart';
+import '../data/identifiers.dart';
 import '../data/answers.dart';
 import '../data/ids.dart';
 import '../ui/scope.dart';
@@ -61,7 +62,7 @@ String firstOf(String n) => n.trim().split(' ').first;
 
 /// One child as the guardian sees them.
 class Kid {
-  Kid(this.id, this.name, this.number, this.stream, this.grade, this.gradeName, this.streamName, this.curriculum, this.schedule);
+  Kid(this.id, this.name, this.number, this.stream, this.grade, this.gradeName, this.streamName, this.curriculum, this.schedule, {this.official});
   final String id;
   final String name;
   final int number;
@@ -71,6 +72,9 @@ class Kid {
   final String streamName;
   final String? curriculum;
   final String? schedule;
+
+  /// The curriculum's own number when it asks for one and the school has it, e.g. ("Assessment number", "A1234").
+  final (String, String)? official;
 
   String get first => firstOf(name);
   List<int> get bytes => bytesOf(id);
@@ -102,7 +106,15 @@ Kid? kidOf(Db db, String hex) {
     (r['sname'] as String?) ?? '',
     h(r['curriculum']),
     h(r['schedule']),
+    official: _official(db, hexOf(r['id']), h(r['stream'])),
   );
+}
+
+(String, String)? _official(Db db, String student, String? stream) {
+  final cn = numberForStream(db, stream);
+  if (cn == null) return null;
+  final v = db.value('SELECT value FROM identifiers WHERE student = ? AND scheme = ?', [bytesOf(student), cn.scheme]) as String?;
+  return v == null ? null : (cn.label, v);
 }
 
 /// The user's children here, in name order.

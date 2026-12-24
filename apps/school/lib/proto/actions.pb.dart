@@ -2615,6 +2615,7 @@ class StudentsAdmit extends $pb.GeneratedMessage {
     $fixnum.Int64? born,
     $core.List<$core.int>? stream,
     $core.String? phone,
+    $core.String? identifier,
   }) {
     final result = StudentsAdmit._();
     if (id != null) result.id = id;
@@ -2624,6 +2625,7 @@ class StudentsAdmit extends $pb.GeneratedMessage {
     if (born != null) result.born = born;
     if (stream != null) result.stream = stream;
     if (phone != null) result.phone = phone;
+    if (identifier != null) result.identifier = identifier;
     return result;
   }
 
@@ -2653,6 +2655,7 @@ class StudentsAdmit extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         6, _omitFieldNames ? '' : 'stream', $pb.PbFieldType.OY)
     ..aOS(7, _omitFieldNames ? '' : 'phone')
+    ..aOS(8, _omitFieldNames ? '' : 'identifier')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2739,6 +2742,15 @@ class StudentsAdmit extends $pb.GeneratedMessage {
   $core.bool hasPhone() => $_has(6);
   @$pb.TagNumber(7)
   void clearPhone() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get identifier => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set identifier($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasIdentifier() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearIdentifier() => $_clearField(8);
 }
 
 class StudentsEdit extends $pb.GeneratedMessage {
@@ -3069,6 +3081,7 @@ class StudentsImport_RowsItem extends $pb.GeneratedMessage {
     $fixnum.Int64? born,
     $core.List<$core.int>? stream,
     $core.String? phone,
+    $core.String? identifier,
   }) {
     final result = StudentsImport_RowsItem._();
     if (id != null) result.id = id;
@@ -3078,6 +3091,7 @@ class StudentsImport_RowsItem extends $pb.GeneratedMessage {
     if (born != null) result.born = born;
     if (stream != null) result.stream = stream;
     if (phone != null) result.phone = phone;
+    if (identifier != null) result.identifier = identifier;
     return result;
   }
 
@@ -3107,6 +3121,7 @@ class StudentsImport_RowsItem extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         6, _omitFieldNames ? '' : 'stream', $pb.PbFieldType.OY)
     ..aOS(7, _omitFieldNames ? '' : 'phone')
+    ..aOS(8, _omitFieldNames ? '' : 'identifier')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3195,6 +3210,15 @@ class StudentsImport_RowsItem extends $pb.GeneratedMessage {
   $core.bool hasPhone() => $_has(6);
   @$pb.TagNumber(7)
   void clearPhone() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get identifier => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set identifier($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasIdentifier() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearIdentifier() => $_clearField(8);
 }
 
 class StudentsImport extends $pb.GeneratedMessage {

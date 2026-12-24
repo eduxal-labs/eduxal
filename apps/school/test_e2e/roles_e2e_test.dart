@@ -27,6 +27,7 @@ import 'package:eduxal_school/screens/children_pay.dart' show payHow;
 import 'package:eduxal_school/screens/office_fees.dart' show FeesData;
 import 'package:eduxal_school/screens/invoices_send.dart' show owing;
 import 'package:eduxal_school/data/days.dart';
+import 'package:eduxal_school/data/identifiers.dart';
 import 'package:eduxal_school/timetable/generate_page.dart' show loadGenData;
 import 'package:eduxal_school/proto/actions.pb.dart';
 import 'package:eduxal_school/sync/school.dart';
@@ -203,7 +204,7 @@ void main() {
     final admin = await signIn(adminPhone, 'Admin Person');
     final a = admin['access'] as String;
     final stamp = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
-    final (_, cur) = await call('POST', '/system/curriculums', token: a, json: {'name': 'Roles $stamp', 'description': 'test'});
+    final (_, cur) = await call('POST', '/system/curriculums', token: a, json: {'name': 'Roles $stamp', 'description': 'test', 'identifier': 'Assessment number', 'numeric': 1});
     final (_, g) = await call('POST', '/system/curriculums/${cur['id']}/grades', token: a, json: {'name': 'Grade 7'});
     grade = g['id'] as String;
     maths = (await call('POST', '/system/grades/$grade/subjects', token: a, json: {'name': 'Mathematics'})).$2['id'] as String;
@@ -693,6 +694,32 @@ void main() {
     await ok(ownerDev, 'students', 'release', StudentsRelease(id: b(chege)));
     await until(() => sam.count('students') == 0, what: 'the student loses access', seconds: 20);
     await sam.sync.close();
+  });
+
+  test('student numbers: a whole-number admission number, and the curriculum\'s own number under its label', () async {
+    final db = ownerDev.sync.db;
+    final cn = numberForStream(db, blue);
+    expect(cn?.label, 'Assessment number', reason: 'the curriculum\'s setting syncs to the school');
+    expect(cn!.numeric, isTrue);
+    expect(cn.scheme, hexOf(db.value('SELECT curriculum FROM grades WHERE id = ?', [b(grade)])));
+    // admitted with the next free admission number and their assessment number
+    final eva = id();
+    await ok(ownerDev, 'students', 'admit', StudentsAdmit(id: b(eva), name: 'Eva Example', number: Int64(0), gender: Int64(1), stream: b(blue), identifier: '7001'));
+    await until(() => ownerDev.count('identifiers', 'student = ? AND scheme = ? AND value = ?', [b(eva), cn.scheme, '7001']) > 0, what: 'the number syncs back');
+    final n = db.value('SELECT number FROM students WHERE id = ?', [b(eva)]) as int;
+    expect(n, greaterThan(0));
+    // the same numbers again are refused, and so are letters
+    expect(await send(ownerDev, 'students', 'admit', StudentsAdmit(id: newId(), name: 'Copy', number: Int64(n), gender: Int64(0), stream: b(blue))), 'number_taken');
+    expect(await send(ownerDev, 'students', 'admit', StudentsAdmit(id: newId(), name: 'Copy two', number: Int64(0), gender: Int64(0), stream: b(blue), identifier: '7001')), 'identifier_taken');
+    expect(await send(ownerDev, 'identifiers', 'add', IdentifiersAdd(student: b(brian), scheme: cn.scheme, value: 'A7')), 'identifier_not_numeric');
+    // left out at admission, added later
+    await ok(ownerDev, 'identifiers', 'add', IdentifiersAdd(student: b(brian), scheme: cn.scheme, value: '7002'));
+    await until(() => ownerDev.count('identifiers', 'student = ? AND scheme = ?', [b(brian), cn.scheme]) > 0, what: 'added later');
+    // a guardian sees it on the child's page and the report card
+    final ben = await join('ben');
+    await until(() => kidOf(ben.sync.db, brian)?.official != null, what: 'the guardian has it');
+    expect(kidOf(ben.sync.db, brian)!.official, ('Assessment number', '7002'));
+    await ben.sync.close();
   });
 
   test('device notifications: news that syncs in is announced once, never the first download, and muted kinds stay quiet', () async {

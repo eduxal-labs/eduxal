@@ -97,6 +97,7 @@ Future<Uint8List> reportPdf({
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
                 if (kid.number > 0) pw.Text('Adm. no. ${kid.number}', style: pw.TextStyle(fontSize: 9, color: muted)),
+                if (kid.official case (final label, final value)) pw.Text('$label $value', style: pw.TextStyle(fontSize: 9, color: muted)),
                 if (r.published != null) pw.Text('Published ${DateFormat('d MMM y').format(DateTime.fromMillisecondsSinceEpoch(r.published!))}', style: pw.TextStyle(fontSize: 9, color: muted)),
               ],
             ),

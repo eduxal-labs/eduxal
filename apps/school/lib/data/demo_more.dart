@@ -486,7 +486,7 @@ void seedOfficeA(Seed s, Uint8List me) {
     s.ins('users', {'id': dad, 'name': 'Peter Achieng', 'phone': '+254722111222'});
     s.ins('memberships', {'user': dad, 'owner': 0, 'status': 1, 'created': s.ms, 'updated': s.ms});
     s.ins('guardians', {'student': amina, 'user': dad, 'kind': 1, 'primary': 0, 'fees': 1, 'pickup': 1, 'created': s.ms, 'updated': s.ms});
-    s.ins('identifiers', {'student': amina, 'scheme': 'UPI', 'value': 'K4Q7-2231-0091', 'created': s.ms});
+    s.ins('identifiers', {'student': amina, 'scheme': hexOf(s.db.value('SELECT id FROM curriculums LIMIT 1')), 'value': 'A2231009', 'created': s.ms});
     // she started the year in 7 Red and moved to 7 Blue
     final red = db.value("SELECT s.id FROM streams s JOIN grades g ON g.id = s.grade WHERE g.name = 'Grade 7' AND s.name = 'Red'");
     if (red != null) s.ins('placements', {'stream': red, 'student': amina, 'joined': s.ms - 330 * 86400000, 'left': s.ms - 300 * 86400000});

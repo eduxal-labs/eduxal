@@ -77,7 +77,7 @@ class _PastPageState extends State<PastPage> {
             children.add(Note('Read-only: these are ${k.name}\'s records from ${school['name'] ?? k.schoolName}, as the new school received them. They stay on this device.', tint: Tint.muted, icon: Icons.lock_outline));
             children.add(Group(title: 'Child', children: [
               ValueRow(icon: Icons.person_outline, label: 'Name', value: (st['name'] as String?) ?? k.name),
-              ValueRow(icon: Icons.badge_outlined, label: 'Admission number', value: (st['number'] as String?) ?? '', empty: 'None'),
+              ValueRow(icon: Icons.badge_outlined, label: 'Admission number', value: '${st['number'] ?? ''}'.replaceAll(RegExp(r'^0$'), ''), empty: 'None'),
               ValueRow(icon: Icons.school_outlined, label: 'Left', value: (school['name'] as String?) ?? k.schoolName),
               if (k.to.isNotEmpty) ValueRow(icon: Icons.arrow_forward, label: 'Moved to', value: k.to),
             ]));

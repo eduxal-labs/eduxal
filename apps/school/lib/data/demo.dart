@@ -143,7 +143,7 @@ void _sunrise(Db db) {
 
     // curriculum
     final cur = s.id();
-    s.ins('curriculums', {'id': cur, 'name': 'CBC', 'ranking': 1});
+    s.ins('curriculums', {'id': cur, 'name': 'CBC', 'ranking': 1, 'identifier': 'Assessment number', 'numeric': 0});
     final g7 = s.id(), g8 = s.id();
     s.ins('grades', {'id': g7, 'curriculum': cur, 'name': 'Grade 7', 'position': 7});
     s.ins('grades', {'id': g8, 'curriculum': cur, 'name': 'Grade 8', 'position': 8});

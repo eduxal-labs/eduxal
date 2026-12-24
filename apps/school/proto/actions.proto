@@ -340,6 +340,7 @@ message StudentsAdmit {
   optional sint64 born = 5; // ms since 1970
   optional bytes stream = 6; // 12-byte id
   optional string phone = 7;
+  optional string identifier = 8;
 }
 message StudentsEdit {
   bytes id = 1; // 12-byte id
@@ -369,6 +370,7 @@ message StudentsImport {
     optional sint64 born = 5; // ms since 1970
     optional bytes stream = 6; // 12-byte id
     optional string phone = 7;
+    optional string identifier = 8;
   }
   repeated RowsItem rows = 1;
 }

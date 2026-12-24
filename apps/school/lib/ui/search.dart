@@ -37,10 +37,10 @@ List<Hit> search(SchoolCtx s, String q) {
   if (q.trim().length < 2) return const [];
   final db = s.db;
   final out = <Hit>[];
-  for (final r in db.select('SELECT id, name, number FROM students WHERE name LIKE ? OR number LIKE ? ORDER BY name LIMIT 20', [like, like])) {
+  for (final r in db.select('SELECT id, name, number FROM students WHERE name LIKE ? OR number LIKE ? OR id IN (SELECT student FROM identifiers WHERE value LIKE ?) ORDER BY name LIMIT 20', [like, like, like])) {
     final id = hexOf(r['id']);
     final mine = s.access.children.contains(id);
-    out.add(Hit(Icons.person_outline, r['name'] as String, mine ? 'Your child' : 'Student · ${r['number'] ?? ''}', (c) => mine ? children.openChild(c, id) : office.openStudent(c, id)));
+    out.add(Hit(Icons.person_outline, r['name'] as String, mine ? 'Your child' : 'Student · admission ${r['number'] ?? ''}', (c) => mine ? children.openChild(c, id) : office.openStudent(c, id)));
   }
   for (final r in db.select('SELECT u.id, u.name, st.title FROM users u JOIN staff st ON st.user = u.id WHERE u.name LIKE ? ORDER BY u.name LIMIT 10', [like])) {
     out.add(Hit(Icons.badge_outlined, r['name'] as String, (r['title'] as String?) ?? 'Staff', (c) => office.openPerson(c, hexOf(r['id']))));

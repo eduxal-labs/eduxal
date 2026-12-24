@@ -1,7 +1,7 @@
 // Students: the admit form and one student's page for staff.
 //
 // Admitting: the student has no sign-in. One step sends students.admit (with the class), the
-// official learner number if given (identifiers.add) and the first guardian's invite
+// curriculum's own number if it asks for one (identifiers.add, scheme = curriculum id; data/identifiers.dart) and the first guardian's invite
 // (guardians.link by phone). The school gives the guardian their id, so until it answers the
 // guardian shows from the outbox as "invite waiting to sync".
 
@@ -24,6 +24,7 @@ import '../ui/summary.dart';
 import 'office_a_common.dart';
 import 'invoices_send.dart' show owing, sendOne;
 import 'student_signin.dart';
+import '../data/identifiers.dart';
 import 'children_screens.dart' show After;
 import 'office_students.dart';
 import 'transfers.dart';
@@ -32,8 +33,6 @@ const genders = {1: 'Girl', 0: 'Boy'};
 const studentStatus = {0: 'Active', 1: 'Transferred', 2: 'Graduated', 3: 'Left'};
 const guardianKinds = {0: 'Mother', 1: 'Father', 2: 'Guardian', 3: 'Other relative'};
 
-/// The official learner number's scheme for the school's country.
-String learnerScheme(SchoolCtx s) => s.currency == 'KSh' ? 'UPI' : 'Learner number';
 
 /// Classes with how many students each: (id, "7 Blue · 24 students").
 List<(String, String)> classChoices(Db db) => [
@@ -104,7 +103,8 @@ class _AdmitPageState extends State<AdmitPage> {
         f(const FieldSpec('born', 'Date of birth', type: FieldType.date)),
         f(const FieldSpec('number', 'Admission number', type: FieldType.number, required: true, hint: 'The next free number; you can change it')),
         f(FieldSpec('stream', 'Class', type: FieldType.select, required: true, options: classes)),
-        f(FieldSpec('learner', 'Official learner number', hint: 'Optional · for example UPI in Kenya')),
+        if (numberForStream(s.db, _v['stream'] as String?) case final cn?)
+          f(FieldSpec('learner', cn.label, type: cn.numeric ? FieldType.number : FieldType.text, hint: 'You can add it later from the student\'s page')),
         FindPerson(label: 'Student\'s own phone number', autofocus: false, onChanged: (g) => setState(() => _own = g)),
         Text(_own == null ? 'Optional: with a phone of their own, the student signs in to see their work, results and timetable.' : 'They get an invitation and sign in like anyone else.', style: Ex.mutedSmall),
       ],
@@ -144,33 +144,30 @@ class _AdmitPageState extends State<AdmitPage> {
     if (!(_form.currentState?.validate() ?? false)) return;
     final name = (_v['name'] as String).trim();
     final number = int.tryParse('${_v['number']}'.trim());
-    if (number == null) return toast('The admission number must be a number.', bad: true);
+    if (number == null || number < 1 || number > 99999) return toast('The admission number is a whole number from 1 to 99999.', bad: true);
     if (s.db.count('SELECT count(*) FROM students WHERE number = ?', [number]) > 0) return toast('Admission number $number is taken.', bad: true);
     final stream = _v['stream'] as String;
     final gender = int.parse(_v['gender'] as String);
     final born = _v['born'] as int?;
-    final learner = ((_v['learner'] as String?) ?? '').trim();
+    final cn = numberForStream(s.db, _v['stream'] as String?);
+    final learner = cn == null ? '' : ('${_v['learner'] ?? ''}').trim();
+    if (cn?.check(learner) case final bad?) return toast(bad, bad: true);
+    if (cn != null && learner.isNotEmpty && s.db.count('SELECT count(*) FROM identifiers WHERE scheme = ? AND value = ?', [cn.scheme, learner]) > 0) {
+      return toast('Another student already has ${cn.label.toLowerCase()} $learner.', bad: true);
+    }
     final id = newId();
     final now = DateTime.now().millisecondsSinceEpoch;
     s.sync.act(
       'students',
       'admit',
-      StudentsAdmit(id: id, name: name, number: Int64(number), gender: Int64(gender), born: born == null ? null : Int64(born), stream: bytesOf(stream), phone: _own?.phone),
+      StudentsAdmit(id: id, name: name, number: Int64(number), gender: Int64(gender), born: born == null ? null : Int64(born), stream: bytesOf(stream), phone: _own?.phone, identifier: learner.isEmpty ? null : learner),
       what: 'Admit $name',
       local: (l) {
         l.put('students', {'id': id, 'name': name, 'number': number, 'gender': gender, 'born': born, 'status': 0, 'created': now, 'updated': now});
         l.put('placements', {'stream': bytesOf(stream), 'student': id, 'joined': now});
+        if (cn != null && learner.isNotEmpty) l.put('identifiers', {'student': id, 'scheme': cn.scheme, 'value': learner, 'created': now});
       },
     );
-    if (learner.isNotEmpty) {
-      s.sync.act(
-        'identifiers',
-        'add',
-        IdentifiersAdd(student: id, scheme: learnerScheme(s), value: learner),
-        what: 'Add $name\'s official learner number',
-        local: (l) => l.put('identifiers', {'student': id, 'scheme': learnerScheme(s), 'value': learner, 'created': now}),
-      );
-    }
     if (canLink) {
       linkGuardian(
         s,
@@ -323,9 +320,27 @@ class StudentPage extends StatelessWidget {
             Item(icon: Icons.tag, title: 'Admission number ${st['number']}', meta: 'Admitted ${date(st['created'] as int?)}'),
             Item(icon: Icons.cake_outlined, title: genders[st['gender']] ?? 'Not given', meta: st['born'] == null ? 'Date of birth not given' : 'Born ${date(st['born'] as int)}'),
             ?signInItem(context, student: student, name: name.split(' ').first, user: st['user'], chain: chain),
-            for (final i in d.ids) Item(icon: Icons.badge_outlined, title: i['value'] as String, meta: 'Official number · ${i['scheme']}'),
-            if (a.can('identifiers', 'add', chain) && !d.ids.any((i) => i['scheme'] == learnerScheme(s)))
-              Item(icon: Icons.badge_outlined, tint: Tint.muted, title: 'No ${learnerScheme(s)} yet', meta: 'Official learner number, optional', action: 'Add', onAction: () => _addNumber(context, name)),
+            for (final i in d.ids)
+              if (curriculumNumbers(s.db).where((c) => c.scheme == i['scheme']).firstOrNull case final cn? when cn.check(i['value'] as String) != null)
+                // saved before the curriculum turned to whole numbers: kept, but flagged
+                Item(
+                  icon: Icons.badge_outlined,
+                  tint: Tint.amber,
+                  title: i['value'] as String,
+                  meta: '${cn.label} · not a whole number, needs a fix',
+                  onTap: a.can('identifiers', 'edit', chain) ? () => _addNumber(context, name, cn, edit: true, value: i['value'] as String) : null,
+                )
+              else
+                Item(
+                  icon: Icons.badge_outlined,
+                  title: i['value'] as String,
+                  meta: schemeLabel(s.db, i['scheme'] as String),
+                  onTap: a.can('identifiers', 'edit', chain) && curriculumNumbers(s.db).any((c) => c.scheme == i['scheme'])
+                      ? () => _addNumber(context, name, curriculumNumbers(s.db).firstWhere((c) => c.scheme == i['scheme']), edit: true, value: i['value'] as String)
+                      : null,
+                ),
+            if (numberForStream(s.db, current == null ? null : hexOf(current['stream'])) case final cn? when a.can('identifiers', 'add', chain) && !d.ids.any((i) => i['scheme'] == cn.scheme))
+              Item(icon: Icons.badge_outlined, tint: Tint.muted, title: 'No ${cn.label.toLowerCase()} yet', meta: 'Asked for by the curriculum · optional', action: 'Add', onAction: () => _addNumber(context, name, cn)),
           ],
         );
         final page = DrillPage(
@@ -379,7 +394,7 @@ class StudentPage extends StatelessWidget {
       onSubmit: (v) async {
         final name = v.text('name')!.trim();
         final number = int.tryParse('${v.text('number')}'.trim());
-        if (number == null) throw ApiError(400, 'number', 'The admission number must be a number.');
+        if (number == null || number < 1 || number > 99999) throw ApiError(400, 'number', 'The admission number is a whole number from 1 to 99999.');
         if (number != st['number'] && s.db.count('SELECT count(*) FROM students WHERE number = ?', [number]) > 0) {
           throw ApiError(409, 'number_taken', 'Admission number $number is taken.');
         }
@@ -466,23 +481,27 @@ class StudentPage extends StatelessWidget {
 
   Future<void> _addGuardian(BuildContext context, String name) => go(context, GuardianInvitePage(student: student, studentName: name));
 
-  Future<void> _addNumber(BuildContext context, String name) async {
+  Future<void> _addNumber(BuildContext context, String name, CurriculumNumber cn, {bool edit = false, String? value}) async {
     final s = School.of(context);
-    final scheme = learnerScheme(s);
+    final scheme = cn.scheme;
     await openForm(
       context,
-      title: '$scheme for $name',
+      title: '${cn.label} for $name',
       submit: 'Save',
-      fields: [FieldSpec('value', scheme, required: true, max: 40)],
+      fields: [FieldSpec('value', cn.label, type: cn.numeric ? FieldType.number : FieldType.text, required: true, max: 40, value: value)],
       onSubmit: (v) async {
+        if (cn.check(v.text('value') ?? '') case final bad?) throw ApiError(0, 'bad_args', bad);
+        if (s.db.count('SELECT count(*) FROM identifiers WHERE scheme = ? AND value = ? AND student <> ?', [scheme, v.text('value'), bytesOf(student)]) > 0) {
+          throw ApiError(0, 'identifier_taken', 'Another student already has ${cn.label.toLowerCase()} ${v.text('value')}.');
+        }
         s.sync.act(
           'identifiers',
-          'add',
-          IdentifiersAdd(student: bytesOf(student), scheme: scheme, value: v.text('value')),
-          what: 'Add $name\'s $scheme',
+          edit ? 'edit' : 'add',
+          edit ? IdentifiersEdit(student: bytesOf(student), scheme: scheme, value: v.text('value')) : IdentifiersAdd(student: bytesOf(student), scheme: scheme, value: v.text('value')),
+          what: '${edit ? 'Change' : 'Add'} $name\'s ${cn.label.toLowerCase()}',
           local: (l) => l.put('identifiers', {'student': bytesOf(student), 'scheme': scheme, 'value': v.text('value'), 'created': DateTime.now().millisecondsSinceEpoch}),
         );
-        done('$scheme saved.', offline: !s.sync.online);
+        done('${cn.label} saved.', offline: !s.sync.online);
       },
     );
   }

@@ -265,6 +265,7 @@ class KidView {
     final more = Group(
       title: k.id == s.access.self ? 'More' : 'More about ${k.first}',
       children: [
+        if (k.number > 0) Item(icon: Icons.badge_outlined, title: 'Admission number ${k.number}', meta: k.official == null ? null : '${k.official!.$1} ${k.official!.$2}'),
         Item(icon: Icons.fact_check_outlined, title: 'Attendance', meta: '${att.pct}% · $attendanceLine', onTap: () => openAttendance(context, k.id)),
         Item(
           icon: Icons.description_outlined,

@@ -1938,11 +1938,21 @@ const StudentsAdmit$json = {
       '17': true
     },
     {'1': 'phone', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'phone', '17': true},
+    {
+      '1': 'identifier',
+      '3': 8,
+      '4': 1,
+      '5': 9,
+      '9': 3,
+      '10': 'identifier',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_born'},
     {'1': '_stream'},
     {'1': '_phone'},
+    {'1': '_identifier'},
   ],
 };
 
@@ -1951,7 +1961,8 @@ final $typed_data.Uint8List studentsAdmitDescriptor = $convert.base64Decode(
     'Cg1TdHVkZW50c0FkbWl0Eg4KAmlkGAEgASgMUgJpZBISCgRuYW1lGAIgASgJUgRuYW1lEhYKBm'
     '51bWJlchgDIAEoElIGbnVtYmVyEhYKBmdlbmRlchgEIAEoElIGZ2VuZGVyEhcKBGJvcm4YBSAB'
     'KBJIAFIEYm9ybogBARIbCgZzdHJlYW0YBiABKAxIAVIGc3RyZWFtiAEBEhkKBXBob25lGAcgAS'
-    'gJSAJSBXBob25liAEBQgcKBV9ib3JuQgkKB19zdHJlYW1CCAoGX3Bob25l');
+    'gJSAJSBXBob25liAEBEiMKCmlkZW50aWZpZXIYCCABKAlIA1IKaWRlbnRpZmllcogBAUIHCgVf'
+    'Ym9ybkIJCgdfc3RyZWFtQggKBl9waG9uZUINCgtfaWRlbnRpZmllcg==');
 
 @$core.Deprecated('Use studentsEditDescriptor instead')
 const StudentsEdit$json = {
@@ -2073,22 +2084,33 @@ const StudentsImport_RowsItem$json = {
       '17': true
     },
     {'1': 'phone', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'phone', '17': true},
+    {
+      '1': 'identifier',
+      '3': 8,
+      '4': 1,
+      '5': 9,
+      '9': 3,
+      '10': 'identifier',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_born'},
     {'1': '_stream'},
     {'1': '_phone'},
+    {'1': '_identifier'},
   ],
 };
 
 /// Descriptor for `StudentsImport`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List studentsImportDescriptor = $convert.base64Decode(
     'Cg5TdHVkZW50c0ltcG9ydBI9CgRyb3dzGAEgAygLMikuZWR1eGFsLnNjaG9vbC52MS5TdHVkZW'
-    '50c0ltcG9ydC5Sb3dzSXRlbVIEcm93cxrNAQoIUm93c0l0ZW0SDgoCaWQYASABKAxSAmlkEhIK'
+    '50c0ltcG9ydC5Sb3dzSXRlbVIEcm93cxqBAgoIUm93c0l0ZW0SDgoCaWQYASABKAxSAmlkEhIK'
     'BG5hbWUYAiABKAlSBG5hbWUSFgoGbnVtYmVyGAMgASgSUgZudW1iZXISFgoGZ2VuZGVyGAQgAS'
     'gSUgZnZW5kZXISFwoEYm9ybhgFIAEoEkgAUgRib3JuiAEBEhsKBnN0cmVhbRgGIAEoDEgBUgZz'
-    'dHJlYW2IAQESGQoFcGhvbmUYByABKAlIAlIFcGhvbmWIAQFCBwoFX2Jvcm5CCQoHX3N0cmVhbU'
-    'IICgZfcGhvbmU=');
+    'dHJlYW2IAQESGQoFcGhvbmUYByABKAlIAlIFcGhvbmWIAQESIwoKaWRlbnRpZmllchgIIAEoCU'
+    'gDUgppZGVudGlmaWVyiAEBQgcKBV9ib3JuQgkKB19zdHJlYW1CCAoGX3Bob25lQg0KC19pZGVu'
+    'dGlmaWVy');
 
 @$core.Deprecated('Use studentsAccountDescriptor instead')
 const StudentsAccount$json = {
