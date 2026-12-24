@@ -165,16 +165,15 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   await tap(p, 'Delete topic'); await p.waitForTimeout(1500);
   check((await get(`/system/topics/${e.id}`)) === 404, `empty topic deleted ${w}`);
 
-  // 4) In use (a plan bundles the grade): refused, with who uses it.
+  // 4) A plan bundles the grade: no longer a block, but the prompt says the plan loses it.
   const plan = await call('POST', '/system/plans', { token: A, json: { name: `Plan ${w} ${stamp}`, price: 100, currency: 'KES', unit: 0, months: 12, grades: [g.id] } });
-  if (plan.status < 300) {
-    await go(p, `/curriculum/${cur.id}`);
-    await tap(p, 'Delete'); await p.waitForTimeout(600);
-    const sb = await snap(p);
-    check(sb.includes("can't be deleted") && sb.includes('1 plan'), `in use: refused with who ${w}`, sb.split('\n').filter((l) => /text|heading/.test(l)).slice(-12).join('\n'));
-    await tap(p, 'Close');
-    check((await get(`/system/grades/${g.id}`)) === 200, `grade kept ${w}`);
-  } else check(false, 'plan made', plan.body);
+  check(plan.status < 300, 'plan made', plan.body);
+  await go(p, `/curriculum/${cur.id}`);
+  await tap(p, 'Delete'); await p.waitForTimeout(600);
+  const sb = await snap(p);
+  check(sb.includes('Delete Grade 1 for good?') && sb.includes('1 plan lose the deleted grades'), `plan warned, not blocked ${w}`, sb.split('\n').filter((l) => /text|heading/.test(l)).slice(-12).join('\n'));
+  await tap(p, 'Cancel');
+  check((await get(`/system/grades/${g.id}`)) === 200, `grade kept after cancel ${w}`);
   check(bad.filter((b) => !/^409/.test(b)).length === 0, `no API errors ${w}`, bad);
   await ctx.close();
 }

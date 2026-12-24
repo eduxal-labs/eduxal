@@ -284,17 +284,16 @@ class _CurriculumPageState extends State<CurriculumPage> {
     }
     if (!mounted) return;
     if (inside['blocked'] == true) {
-      final used = (inside['used'] as Map?)?.cast<String, Object?>() ?? const {};
-      final who = deleteBlockers(used);
       final canRetire = lesson && session.can('lessons', 'retire', _chain) && r.i('status') != 3;
+      final unchecked = deleteUnchecked(inside);
       await confirmAction(
         context,
-        title: '$name can\'t be deleted',
-        body: '${who.isEmpty ? 'It is in use' : 'It is in use: ${who.join(', ')}'}. Deleting it would take it from them, so it can only be retired.',
-        action: canRetire ? 'Retire lesson instead' : 'Close',
-        danger: canRetire,
+        title: unchecked ? '$name can\'t be deleted right now' : '$name can\'t be deleted',
+        body: deleteRefusal(l, inside),
+        action: canRetire && !unchecked ? 'Retire lesson instead' : 'Close',
+        danger: canRetire && !unchecked,
         run: () async {
-          if (canRetire) {
+          if (canRetire && !unchecked) {
             await api.retireLesson(r.str('id'));
             toast('Lesson retired');
             after();
@@ -308,7 +307,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
     await openForm(
       context,
       title: 'Delete $name for good?',
-      intro: '${deleteWarning(l, lost)}${full ? ' To confirm, type its name: $name' : ''}',
+      intro: '${deleteWarning(l, lost, inside)}${full ? ' To confirm, type its name: $name' : ''}',
       fields: full ? [FieldSpec('name', 'Its name', required: true, placeholder: name)] : const [],
       submit: 'Delete $one',
       danger: true,
@@ -531,6 +530,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
     final sub = switch (l) {
       'curriculums' => [
         r.s('description'),
+        r.s('identifier'),
         countries.isNotEmpty ? countries.map(session.countryName).join(', ') : 'Not offered anywhere yet',
       ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
       'lessons' => r.i('minutes') > 0 ? '${r.i('minutes')} min' : 'No length set',
@@ -597,24 +597,40 @@ List<String> deleteContents(String level, Json c) {
   return parts;
 }
 
-/// Who still uses a node, from contents.used.
-List<String> deleteBlockers(Map<String, Object?> used) {
-  final out = <String>[];
-  void add(String key, String one, String many) {
-    final n = (used[key] as num?)?.toInt() ?? 0;
-    if (n > 0) out.add('$n ${n == 1 ? one : many}');
-  }
+int _count(Object? v) => v is num ? v.toInt() : (v is List ? v.length : 0);
+String _plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
 
-  add('schools', 'school', 'schools');
-  add('plans', 'plan', 'plans');
-  add('subscriptions', 'subscription', 'subscriptions');
-  add('trials', 'hiring trial', 'hiring trials');
-  return out;
+/// Some adopting school couldn't be asked whether it uses the content: the delete is refused for now.
+bool deleteUnchecked(Json c) => _count((c['used'] as Map?)?['unchecked']) > 0;
+
+/// Why a delete is refused: what schools or hiring already use (only real use blocks a delete).
+String deleteRefusal(String level, Json c) {
+  if (deleteUnchecked(c)) return 'Some schools that adopted this curriculum couldn\'t be checked for use. Try again later.';
+  final used = (c['used'] as Map?) ?? const {};
+  final lessons = [for (final x in (used['lessons'] as List?) ?? const []) (x as Map)['name']?.toString() ?? 'A lesson'];
+  final questions = _count(used['questions']), trials = _count(used['trials']);
+  if (level == 'lessons') {
+    final how = [if (lessons.isNotEmpty || questions > 0) 'schools', if (trials > 0) 'hiring trials'];
+    return 'This lesson is used in ${how.isEmpty ? 'schools' : how.join(' and ')}, so it can only be retired. Students\' past marks are kept.';
+  }
+  final parts = <String>[
+    if (lessons.isNotEmpty) 'Used in schools: ${lessons.join(', ')}.',
+    if (questions > 0 && lessons.isEmpty) '${_plural(questions, 'question')} inside ${questions == 1 ? 'is' : 'are'} used in schools.',
+    if (trials > 0) '${_plural(trials, 'hiring trial')} ${trials == 1 ? 'uses' : 'use'} questions inside.',
+  ];
+  return '${parts.join(' ')} Retire ${lessons.length == 1 ? 'that lesson' : 'those lessons'} instead; everything else inside can be deleted on its own.';
 }
 
-String deleteWarning(String level, List<String> lost) {
+String deleteWarning(String level, List<String> lost, [Json c = const {}]) {
   final one = levelSingular[level]!;
   final what = lost.isEmpty ? 'Nothing is inside it.' : 'Everything inside goes with it: ${lost.join(', ')}.';
+  final schools = _count(c['schools']), plans = _count(c['plans']), subs = _count(c['subscriptions']);
+  final who = [
+    if (schools > 0)
+      '${_plural(schools, 'school')} that adopted the curriculum lose${schools == 1 ? 's' : ''} it from their syllabus, though none has used it yet.',
+    if (plans > 0) '${_plural(plans, 'plan')}${subs > 0 ? ' and ${_plural(subs, 'subscription')}' : ''} lose the deleted grades.',
+  ];
+  final use = who.isEmpty ? 'No school uses it.' : who.join(' ');
   final retire = level == 'lessons' ? ' If it might be needed again, retire it instead.' : '';
-  return 'This removes the $one and cannot be undone. $what No school uses it yet.$retire';
+  return 'This removes the $one and cannot be undone. $what $use$retire';
 }
