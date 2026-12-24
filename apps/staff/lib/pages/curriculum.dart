@@ -608,17 +608,21 @@ String deleteRefusal(String level, Json c) {
   if (deleteUnchecked(c)) return 'Some schools that adopted this curriculum couldn\'t be checked for use. Try again later.';
   final used = (c['used'] as Map?) ?? const {};
   final lessons = [for (final x in (used['lessons'] as List?) ?? const []) (x as Map)['name']?.toString() ?? 'A lesson'];
+  final nodes = [for (final x in (used['nodes'] as List?) ?? const []) (x as Map)['name']?.toString() ?? 'A part'];
   final questions = _count(used['questions']), trials = _count(used['trials']);
   if (level == 'lessons') {
     final how = [if (lessons.isNotEmpty || questions > 0) 'schools', if (trials > 0) 'hiring trials'];
     return 'This lesson is used in ${how.isEmpty ? 'schools' : how.join(' and ')}, so it can only be retired. Students\' past marks are kept.';
   }
   final parts = <String>[
-    if (lessons.isNotEmpty) 'Used in schools: ${lessons.join(', ')}.',
+    if (nodes.isNotEmpty || lessons.isNotEmpty) 'Used in schools: ${[...nodes, ...lessons].join(', ')}.',
     if (questions > 0 && lessons.isEmpty) '${_plural(questions, 'question')} inside ${questions == 1 ? 'is' : 'are'} used in schools.',
     if (trials > 0) '${_plural(trials, 'hiring trial')} ${trials == 1 ? 'uses' : 'use'} questions inside.',
   ];
-  return '${parts.join(' ')} Retire ${lessons.length == 1 ? 'that lesson' : 'those lessons'} instead; everything else inside can be deleted on its own.';
+  final end = lessons.isNotEmpty || nodes.isEmpty
+      ? 'Retire ${lessons.length == 1 ? 'that lesson' : 'those lessons'} instead; everything else inside can be deleted on its own.'
+      : 'Schools build on it, so it stays; anything inside that no school uses can be deleted on its own.';
+  return '${parts.join(' ')} $end';
 }
 
 String deleteWarning(String level, List<String> lost, [Json c = const {}]) {
