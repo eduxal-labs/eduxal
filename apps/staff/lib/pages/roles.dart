@@ -423,14 +423,14 @@ class _RoleDetailState extends State<RoleDetail> {
   Widget _body(Json r, Json cat) => PanelBody(
     children: [
       PanelHead(
-        leading: const RowIcon(LucideIcons.key, size: 56),
+        leading: RowIcon(LucideIcons.key, size: isWide(context) ? 56 : 72),
         title: r.str('name'),
-        lines: [Text(r.s('description') ?? 'No description')],
+        lines: [Text(r.s('description') ?? 'Role')],
         chips: [if (_hasChips(r)) _RoleChips(r)],
       ),
       Toolbar(
         children: [
-          if (session.can('roles', 'edit')) Tip(icon: LucideIcons.pencil, label: 'Edit name and description', onPressed: () => _edit(r)),
+          if (session.can('roles', 'edit')) Tip(icon: LucideIcons.pencil, label: 'Edit', onPressed: () => _edit(r)),
           if (session.can('roles', 'clone'))
             Tip(
               icon: LucideIcons.copy,
@@ -450,7 +450,7 @@ class _RoleDetailState extends State<RoleDetail> {
                 if (await toggleRole(context, r)) await _reload();
               },
             ),
-          if (session.can('roles', 'delete')) Tip(icon: LucideIcons.trash2, label: 'Delete role', danger: true, onPressed: () => _remove(r)),
+          if (session.can('roles', 'delete')) Tip(icon: LucideIcons.trash2, label: 'Delete', danger: true, onPressed: () => _remove(r)),
         ],
       ),
       const SizedBox(height: 10),

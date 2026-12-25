@@ -114,6 +114,12 @@ class StaffApp extends StatelessWidget {
               title: 'This account is suspended',
               body: 'Contact Eduxal support if you think this is a mistake.',
             ),
+            // Offline: reloads by itself once Eduxal can be reached (ErrorState watches the connection).
+            Status.error when isOffline(session.loadError) => Scaffold(
+              body: Center(
+                child: ErrorState(error: session.loadError, retry: session.load),
+              ),
+            ),
             Status.error => _Notice(icon: Icons.error_outline, title: 'Could not load your access', body: errorText(session.loadError), retry: true),
             _ => const _Splash(),
           },

@@ -356,14 +356,18 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
               ),
             ),
           ),
-        PanelHead(leading: const RowIcon(LucideIcons.building, size: 56), title: d.str('name'), lines: [Text(d.s('description') ?? 'No description')]),
+        PanelHead(
+          leading: RowIcon(LucideIcons.building, size: isWide(context) ? 56 : 72),
+          title: d.str('name'),
+          lines: [Text(d.s('description') ?? 'Department')],
+        ),
         Toolbar(
           children: [
-            if (session.can('departments', 'edit', chain)) Tip(icon: LucideIcons.pencil, label: 'Edit department', onPressed: () => _edit(d)),
+            if (session.can('departments', 'edit', chain)) Tip(icon: LucideIcons.pencil, label: 'Edit', onPressed: () => _edit(d)),
             if (session.canAny('relations', 'assign role'))
               Tip(
                 icon: LucideIcons.key,
-                label: 'Grant a role to this department',
+                label: 'Grant role',
                 onPressed: () {
                   widget.onLeave();
                   context.go('/roles?grant=1&department=${d.str('id')}');
@@ -371,6 +375,15 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
               ),
           ],
         ),
+        KeyFacts([
+          KeyFact('Members', n(members.length)),
+          KeyFact(
+            'Head',
+            members.where((m) => m.b('head')).map((m) => m.str('name')).firstOrNull ?? 'None',
+            tone: members.any((m) => m.b('head')) ? null : Tone.wait,
+          ),
+          if (children.isNotEmpty) KeyFact('Inside', n(children.length)),
+        ]),
         if (children.isNotEmpty || canCreate)
           DrawerBlock(
             title: 'Departments inside',
@@ -394,7 +407,6 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
           // Adding is a + at the section's edge that opens a picker (Geek, Dec 21), not a select in the list.
           trailing: _canAdd(chain) ? Tip(icon: LucideIcons.plus, label: 'Add member', size: 16, onPressed: _busy ? null : () => _add(d, addable)) : null,
           children: [
-            if (members.isEmpty && _canAdd(chain)) Text('Nobody yet.', style: Ex.mutedSmall),
             for (final (i, m) in members.indexed)
               LineItem(
                 last: i == members.length - 1,

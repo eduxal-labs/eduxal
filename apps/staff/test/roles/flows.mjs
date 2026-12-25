@@ -46,7 +46,7 @@ const maths = (await call('POST', `/system/grades/${g7.id}/subjects`, { token: A
 const topic = (await call('POST', `/system/subjects/${maths.id}/topics`, { token: A, json: { name: 'Fractions' } })).body;
 const lesson = (await call('POST', `/system/topics/${topic.id}/lessons`, { token: A, json: { name: 'Adding fractions ' + stamp, minutes: 40 } })).body;
 const author = await staff('Flow Author', { role: '000000000000000000000003', scope: 2, object: maths.id });
-const v1 = (await call('POST', `/system/lessons/${lesson.id}/versions`, { token: author.access, json: { content: { notes: 'Find a common denominator.', outcomes: ['add fractions'] } } })).body;
+const v1 = (await call('POST', `/system/lessons/${lesson.id}/versions`, { token: author.access, json: { content: { title: 'Adding fractions', objectives: ['add fractions'], blocks: [{ type: 'text', text: 'Find a common denominator.' }] } } })).body;
 await call('POST', `/system/lessons/${lesson.id}/submit`, { token: author.access, json: {} });
 
 const browser = await chromium.launch();
@@ -70,7 +70,7 @@ const snap = (p) => p.locator('body').ariaSnapshot();
 const button = (p, name) => p.getByRole('button', { name }).first();
 const tap = async (p, name) => { await button(p, name).click({ timeout: 8000 }); await p.waitForTimeout(1500); };
 async function flow(name, fn) {
-  try { await fn(); } catch (e) { fails++; console.error('FAIL', name, String(e.message).split('\n')[0]); }
+  try { await fn(); } catch (e) { fails++; console.error('FAIL', name, String(e.message).split('\n').slice(0, 3).join(' | ')); try { await (globalThis.lastPage)?.screenshot({ path: '/tmp/look/flow-' + name.replace(/\W/g, '') + '.png' }); } catch {} }
 }
 
 for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
@@ -79,7 +79,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
   // 1. A reviewer scoped to Grade 7 Mathematics approves the lesson from Reviews.
   await flow(`reviewer approves @${w}`, async () => {
     const rev = await staff('Flow Reviewer ' + w, { role: '000000000000000000000004', scope: 2, object: maths.id });
-    const { p, ctx, bad } = await as(rev, vp);
+    const { p, ctx, bad } = await as(rev, vp); globalThis.lastPage = p;
     await go(p, '/reviews');
     await tap(p, new RegExp('Adding fractions ' + stamp));
     check(!/button "Edit lesson/.test(await snap(p)), `reviewer sees no lesson edit @${w}`);
@@ -95,7 +95,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
   await flow(`support suspends @${w}`, async () => {
     const sup = await staff('Flow Support ' + w, { role: '000000000000000000000008' });
     const victim = await signIn(phone(), 'Flow Victim ' + w);
-    const { p, ctx, bad } = await as(sup, vp);
+    const { p, ctx, bad } = await as(sup, vp); globalThis.lastPage = p;
     await go(p, `/users/${victim.user}`);
     const t = await snap(p);
     const can = (await call('GET', '/system/me', { token: sup.access })).body.can;
@@ -122,7 +122,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
   // 3. A curriculum head (relationship, no role) adds a grade.
   await flow(`head adds a grade @${w}`, async () => {
     const head = await staff('Flow Head ' + w, { head: cur.id });
-    const { p, ctx, bad } = await as(head, vp);
+    const { p, ctx, bad } = await as(head, vp); globalThis.lastPage = p;
     await go(p, `/curriculum/${cur.id}`);
     // One + per tab: on the Grades tab it is "Add a grade" itself.
     await tap(p, /^Add a grade/);
@@ -141,9 +141,9 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
     const boss = await staff('Flow Boss ' + w, { dept: dept.id });
     await call('PUT', `/system/departments/${dept.id}/members/${boss.id}`, { token: A, json: { head: true } });
     const member = await staff('Flow Member ' + w, { dept: dept.id });
-    const { p, ctx, bad } = await as(boss, vp);
+    const { p, ctx, bad } = await as(boss, vp); globalThis.lastPage = p;
     await go(p, `/staff/${member.id}`);
-    await tap(p, /^Edit job title/);
+    await tap(p, /^Job title/);
     await p.getByRole('textbox').first().fill('Senior agent');
     await tap(p, /^Update$/);
     const s = (await call('GET', `/system/staff/${member.id}`, { token: A })).body;

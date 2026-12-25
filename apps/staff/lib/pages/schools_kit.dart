@@ -139,8 +139,12 @@ class SelectFilter extends StatelessWidget {
 /// The row under the tabs (Geek, Dec 20): the search, and a filter icon at its right that opens the filters
 /// ([SelectFilter]s are not shown as dropdowns any more). A dot on the icon tells that a filter is on.
 class FilterBar extends StatelessWidget {
-  const FilterBar({super.key, required this.children});
+  const FilterBar({super.key, required this.children, this.tabs});
   final List<Widget> children;
+
+  /// The page's tabs. With no search field, the filter icon sits on the tabs' line at the right (tabs squeeze,
+  /// then scroll) instead of alone on a line of its own (Geek, Dec 25: never a line holding only an icon).
+  final Widget? tabs;
   @override
   Widget build(BuildContext context) {
     final filters = children.whereType<SelectFilter>().toList();
@@ -151,46 +155,70 @@ class FilterBar extends StatelessWidget {
     ];
     final button = filters.isEmpty ? null : FilterButton(filters: filters);
     final wide = isWide(context);
-    if (wide) {
-      // Desktop: the search, the filter icon, then the filters that are on as chips that clear them (as the web).
+    if (tabs != null && search == null && rest.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 8),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
           children: [
-            if (search != null) SizedBox(width: search.width, child: search),
-            ?button,
-            ...rest,
-            for (final f in filters.where(FilterButton._on))
-              InputChip(
-                label: Text('${f.label}: ${f.options.firstWhere((o) => o.$1 == f.value).$2}'),
-                labelStyle: Ex.text(size: 13, weight: FontWeight.w600),
-                onDeleted: () => f.onChanged(f.options.first.$1),
-                deleteButtonTooltipMessage: 'Clear ${f.label.toLowerCase()}',
-                backgroundColor: Ex.white,
-                side: const BorderSide(color: Ex.line3),
-                shape: const StadiumBorder(),
-              ),
+            if (wide) Flexible(child: tabs!) else Expanded(child: tabs!),
+            if (button != null) ...[const SizedBox(width: 8), button],
           ],
         ),
       );
     }
-    return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final lead = tabs == null ? const <Widget>[] : [tabs!];
+    if (wide) {
+      // Desktop: the search, the filter icon, then the filters that are on as chips that clear them (as the web).
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          ...lead,
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (search != null) SizedBox(width: search.width, child: search),
+                ?button,
+                ...rest,
+                for (final f in filters.where(FilterButton._on))
+                  InputChip(
+                    label: Text('${f.label}: ${f.options.firstWhere((o) => o.$1 == f.value).$2}'),
+                    labelStyle: Ex.text(size: 13, weight: FontWeight.w600),
+                    onDeleted: () => f.onChanged(f.options.first.$1),
+                    deleteButtonTooltipMessage: 'Clear ${f.label.toLowerCase()}',
+                    backgroundColor: Ex.white,
+                    side: const BorderSide(color: Ex.line3),
+                    shape: const StadiumBorder(),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...lead,
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (search != null) Expanded(child: search) else const Spacer(),
-              if (button != null) ...[const SizedBox(width: 8), button],
+              Row(
+                children: [
+                  if (search != null) Expanded(child: search) else const Spacer(),
+                  if (button != null) ...[const SizedBox(width: 8), button],
+                ],
+              ),
+              if (rest.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: rest)],
             ],
           ),
-          if (rest.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: rest)],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -586,38 +614,5 @@ class FactGrid extends StatelessWidget {
   const FactGrid(this.facts, {super.key});
   final List<(String, String)> facts;
   @override
-  Widget build(BuildContext context) {
-    Widget cell((String, String) f) => Container(
-      padding: const EdgeInsets.fromLTRB(0, 12, 8, 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Ex.line2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
-          SelectableText(f.$2, style: Ex.text(size: 15, weight: FontWeight.w600)),
-        ],
-      ),
-    );
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Ex.line)),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < facts.length; i += 2)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: cell(facts[i])),
-                  Expanded(child: i + 1 < facts.length ? cell(facts[i + 1]) : const SizedBox.shrink()),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => FactCard([for (final (k, v) in facts) (k, SelectableText(v))]);
 }

@@ -105,6 +105,11 @@ class _StaffPageState extends State<StaffPage> {
       final paused = all?.where((s) => s.i('status') == 2).length;
       final left = all?.where((s) => s.i('status') == 3).length;
       final deps = session.departmentList.value;
+      final tabs = FilterTabs<String>(
+        value: _show,
+        options: [('current', 'Current', current), ('paused', 'Paused', paused), ('left', 'Left', left)],
+        onChanged: (v) => _filter('show', v == 'current' ? null : v),
+      );
       return SingleChildScrollView(
         child: PageBody(
           child: Column(
@@ -117,13 +122,10 @@ class _StaffPageState extends State<StaffPage> {
                   if (session.canAny('employments', 'hire')) Tip(icon: LucideIcons.userPlus, label: 'Add a teacher or staff', primary: true, onPressed: _hire),
                 ],
               ),
-              FilterTabs<String>(
-                value: _show,
-                options: [('current', 'Current', current), ('paused', 'Paused', paused), ('left', 'Left', left)],
-                onChanged: (v) => _filter('show', v == 'current' ? null : v),
-              ),
+              if (deps.isEmpty) tabs,
               if (deps.isNotEmpty)
                 FilterBar(
+                  tabs: tabs,
                   children: [
                     SelectFilter(
                       label: 'Department',
@@ -304,32 +306,31 @@ class _StaffDetailState extends State<StaffDetail> {
     return PanelBody(
       children: [
         PanelHead(
-          leading: PersonAvatar(name: s.str('name'), id: s.s('id'), photo: s.n('photo'), size: 56),
+          leading: PersonAvatar(name: s.str('name'), id: s.s('id'), photo: s.n('photo'), size: isWide(context) ? 56 : 72),
           title: s.str('name'),
-          lines: [Text(s.str('title'))],
+          lines: [Text('${s.str('title')} · ${s.str('phone')}')],
           chips: [StatusChip(label(staffStatus, status))],
         ),
         if (status < 3)
           Toolbar(
             children: [
-              if (session.canAny('staff', 'edit title')) Tip(icon: LucideIcons.pencil, label: 'Edit job title', onPressed: () => _editTitle(s)),
+              if (session.canAny('staff', 'edit title')) Tip(icon: LucideIcons.pencil, label: 'Job title', onPressed: () => _editTitle(s)),
               if (session.canAny('relations', 'assign role'))
-                Tip(icon: LucideIcons.key, label: 'Grant a role', onPressed: () => _goTo('/roles?grant=1&holder=${s.str('id')}')),
+                Tip(icon: LucideIcons.key, label: 'Grant role', onPressed: () => _goTo('/roles?grant=1&holder=${s.str('id')}')),
               if (!self && session.can('staff', 'change status'))
                 Tip(icon: status == 2 ? LucideIcons.play : LucideIcons.pause, label: status == 2 ? 'Resume' : 'Pause', onPressed: () => _pause(s)),
               if (!self && (session.can('employments', 'fire') || session.can('employments', 'record quit')))
-                Tip(icon: LucideIcons.doorOpen, label: 'Record leaving', danger: true, onPressed: () => _leave(s)),
+                Tip(icon: LucideIcons.doorOpen, label: 'Leaving', danger: true, onPressed: () => _leave(s)),
             ],
           ),
-        const SizedBox(height: 10),
-        FactGrid([
-          ('Phone', SelectableText(s.str('phone'))),
-          ('Email', Text(s.s('email') ?? '—')),
-          ('Licence', Text(s.s('license') == null ? '—' : '${s.str('license')}${s.s('issuer') != null ? ' · ${s.str('issuer')}' : ''}')),
-          ('Staff since', Text(date(s.n('created')))),
+        KeyFacts([
+          KeyFact('Departments', n(s.list('departments').length)),
+          KeyFact('Roles', n(s.list('roles').length)),
+          KeyFact('Staff since', date(s.n('created'))),
         ]),
         DrawerBlock(
           title: 'Departments',
+          count: s.list('departments').length,
           empty: 'In no department.',
           children: [
             for (final (i, d) in s.list('departments').indexed)
@@ -348,6 +349,7 @@ class _StaffDetailState extends State<StaffDetail> {
         if (s.list('members').isNotEmpty)
           DrawerBlock(
             title: 'Relationships',
+            count: s.list('members').length,
             empty: 'Not related to any curriculum, grade, subject or topic.',
             children: [
               for (final (i, m) in s.list('members').indexed)
@@ -367,6 +369,7 @@ class _StaffDetailState extends State<StaffDetail> {
           ),
         DrawerBlock(
           title: 'Roles held directly',
+          count: s.list('roles').length,
           empty: 'No roles. Department roles and head roles apply on top.',
           children: [
             for (final (i, r) in s.list('roles').indexed)
@@ -406,6 +409,10 @@ class _StaffDetailState extends State<StaffDetail> {
               ),
           ],
         ),
+        InfoRows([
+          ('Email', s.s('email') ?? '—'),
+          ('Licence', s.s('license') == null ? '—' : '${s.str('license')}${s.s('issuer') != null ? ' · ${s.str('issuer')}' : ''}'),
+        ]),
       ],
     );
   }

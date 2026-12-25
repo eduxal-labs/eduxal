@@ -355,43 +355,19 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
           ],
         ),
         const SizedBox(height: 16),
-        // As the web's bill toolbar: icon buttons on the left, the main action pushed to the right (all right on phones).
-        Row(
-          spacing: 8,
-          children: [
-            if (!isWide(context)) const Spacer(),
-            if (_canEdit && status != 3) Tip(icon: Icons.edit_outlined, label: 'Edit seats, discount and dates', onPressed: _busy ? null : () => _edit(s)),
-            if (can('subscriptions', 'change grades') && can('plans', 'view') && status != 3 && (pg?.isNotEmpty ?? false))
-              Tip(icon: Icons.layers_outlined, label: 'Change grades', onPressed: _busy ? null : () => _grades(s)),
-            if (can('invoices', 'issue') && (status == 1 || status == 2))
-              Tip(
-                icon: Icons.receipt_long_outlined,
-                label: 'Draft an invoice for this school',
-                onPressed: () => context.go('/billing/invoices?school=${s.str('school')}&new=1'),
-              ),
-            if (can('subscriptions', 'cancel') && status != 3)
-              Tip(icon: Icons.block, label: 'Cancel subscription', danger: true, onPressed: _busy ? null : () => _cancel(s)),
-            if (isWide(context)) const Spacer(),
-            if (status == 0 && mayActivate)
-              FilledButton.icon(
-                onPressed: _busy ? null : () => _setStatus(s, 1, 'Subscription active'),
-                icon: const Icon(Icons.check, size: 18),
-                label: const Text('Activate'),
-              ),
-            if (status == 2 && mayActivate)
-              FilledButton.icon(
-                onPressed: _busy ? null : () => _setStatus(s, 1, 'Back to active'),
-                icon: const Icon(Icons.check, size: 18),
-                label: const Text('Mark active'),
-              ),
-            if (status == 3 && mayActivate)
-              OutlinedButton.icon(
-                onPressed: _busy ? null : () => _setStatus(s, 1, 'Subscription restored'),
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Restore'),
-              ),
-          ],
-        ),
+        DetailActions([
+          if (status == 0 && mayActivate)
+            Tip(icon: Icons.check, label: 'Activate', primary: true, onPressed: _busy ? null : () => _setStatus(s, 1, 'Subscription active')),
+          if (status == 2 && mayActivate)
+            Tip(icon: Icons.check, label: 'Mark active', primary: true, onPressed: _busy ? null : () => _setStatus(s, 1, 'Back to active')),
+          if (status == 3 && mayActivate) Tip(icon: Icons.refresh, label: 'Restore', onPressed: _busy ? null : () => _setStatus(s, 1, 'Subscription restored')),
+          if (_canEdit && status != 3) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: _busy ? null : () => _edit(s)),
+          if (can('subscriptions', 'change grades') && can('plans', 'view') && status != 3 && (pg?.isNotEmpty ?? false))
+            Tip(icon: Icons.layers_outlined, label: 'Grades', onPressed: _busy ? null : () => _grades(s)),
+          if (can('invoices', 'issue') && (status == 1 || status == 2))
+            Tip(icon: Icons.receipt_long_outlined, label: 'Invoice', onPressed: () => context.go('/billing/invoices?school=${s.str('school')}&new=1')),
+          if (can('subscriptions', 'cancel') && status != 3) Tip(icon: Icons.block, label: 'Cancel', danger: true, onPressed: _busy ? null : () => _cancel(s)),
+        ]),
         const SizedBox(height: 18),
         FactGrid([
           ('Seats', Text(s.i('unit') == 0 ? n(s.i('seats')) : 'Whole school')),

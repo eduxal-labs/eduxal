@@ -35,8 +35,7 @@ class LessonDetail extends StatelessWidget {
           ('Status', StatusChip(label(contentStatus, l.i('status')))),
           ('Planned length', Text(l.i('minutes') > 0 ? '${l.i('minutes')} min' : '—')),
           ('Live version', content == null ? const Text('None yet') : Tooltip(message: content, child: Text(date(versionTime(content))))),
-          ('Created', Text(date(l.n('created')))),
-          ('Updated', Text(dateTime(l.n('updated')))),
+          ('Updated', Text(ago(l.n('updated')))),
         ]),
         const SizedBox(height: 18),
         LessonWorkspace(lesson: l, chain: chain, args: args, onChanged: onChanged),
@@ -51,46 +50,7 @@ class FactsRow extends StatelessWidget {
   const FactsRow(this.facts, {super.key});
   final List<(String, Widget)> facts;
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final phone = !isWide(context);
-      final cols = phone ? 2 : (box.maxWidth / 160).floor().clamp(1, facts.length);
-      Widget cell((String, Widget) f) => Container(
-        padding: const EdgeInsets.fromLTRB(0, 12, 8, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
-            const SizedBox(height: 4),
-            DefaultTextStyle.merge(
-              style: Ex.text(size: 15, weight: FontWeight.w600),
-              child: f.$2,
-            ),
-          ],
-        ),
-      );
-      return Container(
-        decoration: BoxDecoration(
-          border: const Border(
-            top: BorderSide(color: Ex.line),
-            bottom: BorderSide(color: Ex.line),
-          ),
-        ),
-        child: Column(
-          children: [
-            for (var r = 0; r * cols < facts.length; r++)
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [for (var j = 0; j < cols; j++) Expanded(child: r * cols + j < facts.length ? cell(facts[r * cols + j]) : const SizedBox.shrink())],
-                ),
-              ),
-          ],
-        ),
-      );
-    },
-  );
+  Widget build(BuildContext context) => FactCard(facts);
 }
 
 const _tabs = ['content', 'questions', 'versions', 'ai'];
