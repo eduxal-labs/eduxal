@@ -76,6 +76,19 @@ class _ShellState extends State<Shell> {
     );
   }
 
+  /// A section the person's roles don't open (a link or an old bookmark) shows one clear "No access" page
+  /// instead of its tabs over an error.
+  Widget get _gated {
+    final s = sectionOf(Uri.parse(widget.location).path);
+    if (s == null || s.visible()) return widget.child;
+    return EmptyState(
+      icon: LucideIcons.lock,
+      title: 'No access to ${s.label}',
+      body: 'Your roles do not open this page. Ask an Admin if you need it.',
+      action: OutlinedButton(onPressed: () => context.go('/'), child: const Text('Go to overview')),
+    );
+  }
+
   Widget _desktop(BuildContext context, String? current) {
     final visible = visibleSections();
     return Scaffold(
@@ -155,7 +168,7 @@ class _ShellState extends State<Shell> {
           ),
           Expanded(
             // As the web: no top bar; Ctrl/Cmd+K opens the palette.
-            child: widget.child,
+            child: _gated,
           ),
         ],
       ),
@@ -175,7 +188,7 @@ class _ShellState extends State<Shell> {
         : inRest != null
         ? (inRest.label, '/more')
         : null;
-    final idx = path == '/more' ? bottom.length : bottom.indexWhere((s) => s.id == current);
+    final idx = path == '/more' && rest.isNotEmpty ? bottom.length : bottom.indexWhere((s) => s.id == current);
     // As the web's .tk.open .tk-pane: an open review covers the whole screen, with its own back button.
     if (RegExp(r'^/reviews/[^/]+/[^/]+').hasMatch(path)) {
       return PopScope(
@@ -183,7 +196,7 @@ class _ShellState extends State<Shell> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) context.go(trailBack() ?? '/reviews');
         },
-        child: Scaffold(body: widget.child),
+        child: Scaffold(body: _gated),
       );
     }
     // The phone's own back: the same as the Back arrow; on a tab other than Home, go Home; on Home, leave.
@@ -241,7 +254,7 @@ class _ShellState extends State<Shell> {
               ),
           ],
         ),
-        body: widget.child,
+        body: _gated,
         // The page's main action floats at the bottom right.
         floatingActionButton: const _PageFab(),
         bottomNavigationBar: sub != null
@@ -285,6 +298,13 @@ class MorePage extends StatelessWidget {
           return n == null ? null : NumberFormat.decimalPattern().format(n);
         }
 
+        if (rest.isEmpty) {
+          return const EmptyState(
+            icon: LucideIcons.layoutGrid,
+            title: 'Nothing more here',
+            body: 'Your roles open only the pages in the bar below. Ask an Admin if you need more.',
+          );
+        }
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
           children: [

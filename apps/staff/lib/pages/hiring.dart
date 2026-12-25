@@ -118,7 +118,9 @@ class _OpeningsState extends State<_Openings> {
               PageHead(
                 title: 'Hiring',
                 sub: 'Openings on the careers page and the people applying to them. Screen, interview, set a marking trial, then make an offer.',
-                actions: [if (creatable.isNotEmpty) Tip(icon: LucideIcons.plus, label: 'New opening', primary: true, onPressed: () => _create(creatable))],
+                actions: [
+                  if (creatable.isNotEmpty) Tip(icon: LucideIcons.briefcasePlus, label: 'New opening', primary: true, onPressed: () => _create(creatable)),
+                ],
               ),
               if (!session.canAny('openings', 'list'))
                 const EmptyState(

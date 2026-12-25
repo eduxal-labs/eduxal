@@ -109,7 +109,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
           PageHead(
             title: 'Schools',
             sub: sub,
-            actions: [if (canRegister) Tip(icon: LucideIcons.plus, label: 'Register a school', primary: true, onPressed: _register)],
+            actions: [if (canRegister) Tip(icon: LucideIcons.buildingComplexPlus, label: 'Register a school', primary: true, onPressed: _register)],
           ),
           FilterTabs<String>(value: status, options: _statusTabs, onChanged: (v) => _set({'status': v})),
           FilterBar(
@@ -446,7 +446,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
             count: curriculums.length,
             // Actions sit at the section's edge as icon buttons, not as a form inside it (Geek, Dec 21).
             trailing: session.can('adoptions', 'adopt curriculum') && _catalog != null
-                ? Tip(icon: LucideIcons.plus, label: 'Add a curriculum', size: 18, onPressed: () => _adopt(s, catalog))
+                ? Tip(icon: LucideIcons.bookPlus, label: 'Add a curriculum', size: 18, onPressed: () => _adopt(s, catalog))
                 : null,
             children: [
               if (curriculums.isEmpty)
@@ -589,7 +589,7 @@ class _SchoolBillingState extends State<SchoolBilling> {
             count: _subs?.length,
             trailing: canSub
                 ? Tip(
-                    icon: LucideIcons.plus,
+                    icon: LucideIcons.creditCardPlus,
                     label: 'Add a subscription',
                     size: 18,
                     onPressed: () => widget.leave('/billing/subscriptions?school=$school&new=1'),

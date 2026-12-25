@@ -26,7 +26,7 @@ List<_Item> _actions() {
   bool c(String r, String a) => session.canAny(r, a);
   return [
     for (final s in visibleSections()) _Item('Pages', s.label, s.icon, s.path),
-    if (c('schools', 'register')) const _Item('Actions', 'Register a school', Icons.add, '/schools?new=1'),
+    if (c('schools', 'register')) const _Item('Actions', 'Register a school', LucideIcons.buildingComplexPlus, '/schools?new=1'),
     if (c('employments', 'hire')) const _Item('Actions', 'Hire staff', Icons.person_add_alt, '/staff?new=1'),
     if (c('departments', 'create')) const _Item('Actions', 'Add a department', Icons.apartment_outlined, '/departments?new=1'),
     if (c('roles', 'create')) const _Item('Actions', 'New role', Icons.key_outlined, '/roles?new=1'),
