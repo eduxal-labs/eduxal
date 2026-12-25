@@ -15,7 +15,11 @@ import '../ui/scope.dart';
 /// An Office area's own page: heading, the main action (phone: fixed at the bottom; desktop:
 /// top right), lists, and on desktop a right rail.
 class AreaPage extends StatelessWidget {
-  const AreaPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.icon = Icons.add, this.asFab = true, this.tools = const []});
+  const AreaPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.icon = Icons.add, this.asFab = true, this.tools = const [], this.tabs});
+
+  /// The page's tabs (Segments). Phones put them on one line with [tools], so no line holds only
+  /// an icon button: the tabs take the room that is left and shrink, then scroll, to fit.
+  final Widget? tabs;
 
   /// Small icon buttons at the right edge of the heading line (e.g. payment details).
   final List<Widget> tools;
@@ -45,6 +49,14 @@ class AreaPage extends StatelessWidget {
               child: Text(action!),
             ),
       children: [
+        if (tabs != null && !wide)
+          Row(
+            children: [
+              Expanded(child: tabs!),
+              for (final t in tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+            ],
+          )
+        else ...[
         Heading(
           title,
           subtitle: subtitle,
@@ -58,6 +70,8 @@ class AreaPage extends StatelessWidget {
                   ],
                 ),
         ),
+          if (tabs != null) ...[const SizedBox(height: 10), Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!))],
+        ],
         const SizedBox(height: 6),
         ...children,
         if (!wide) ...rail,

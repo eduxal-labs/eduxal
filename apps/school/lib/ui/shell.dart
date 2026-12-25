@@ -365,7 +365,8 @@ class _SchoolShellState extends State<SchoolShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Scaffold(
+      child: BarToolsScope(
+      builder: (context, slot) => Scaffold(
       appBar: AppBar(
         titleSpacing: 4,
         leadingWidth: 62,
@@ -384,6 +385,7 @@ class _SchoolShellState extends State<SchoolShell> {
           ],
         ),
         actions: [
+          slot,
           IconButton(tooltip: 'Search', onPressed: () => openSearch(_inner, ctx), icon: const Icon(Icons.search)),
           NotificationsButton(ctx: ctx),
           _SyncAvatar(sync: _sync),
@@ -404,6 +406,7 @@ class _SchoolShellState extends State<SchoolShell> {
               selected: idx,
               onSelected: (i) => _tab(sections[i].key),
             ),
+      ),
       ),
     );
   }
@@ -715,18 +718,21 @@ class DestPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ctx = School.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 4,
-        leadingWidth: 62,
-        leading: const Center(child: BackSquare(size: 40)),
-        title: Text(destLabel(dest), style: Ex.heading(size: 17)),
-        actions: [
-          IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),
-          const SizedBox(width: 6),
-        ],
+    return BarToolsScope(
+      builder: (context, slot) => Scaffold(
+        appBar: AppBar(
+          titleSpacing: 4,
+          leadingWidth: 62,
+          leading: const Center(child: BackSquare(size: 40)),
+          title: Text(destLabel(dest), style: Ex.heading(size: 17)),
+          actions: [
+            slot,
+            IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),
+            const SizedBox(width: 6),
+          ],
+        ),
+        body: destPage(dest),
       ),
-      body: destPage(dest),
     );
   }
 }

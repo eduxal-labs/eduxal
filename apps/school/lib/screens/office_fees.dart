@@ -75,7 +75,6 @@ class _FeesAreaState extends State<FeesArea> {
       tables: const {'invoices', 'payments', 'settlements', 'structures', 'fees', 'waivers', 'requests', 'students', 'terms', 'channels'},
       query: (db, s) => FeesData(db, scope),
       builder: (context, d) {
-        final wide = isWide(context);
         final canRecord = s.access.anywhere('payments', 'cash') || s.access.anywhere('payments', 'bank');
         final canPush = s.access.anywhere('requests', 'push');
         final ch = d.channel;
@@ -226,7 +225,7 @@ class _FeesAreaState extends State<FeesArea> {
         final canChannels = s.access.anywhere('channels', 'manage');
         return AreaPage(
           title: 'Fees',
-          subtitle: d.term?.name,
+          subtitle: scope == null ? d.term?.name : null,
           // the + adds to what the tab lists: payments
           action: canRecord && tab == 'payments' ? 'Record a payment' : null,
           onAction: () => openRecord(context),
@@ -240,15 +239,8 @@ class _FeesAreaState extends State<FeesArea> {
                 icon: Badge(isLabelVisible: ch == null, smallSize: 8, backgroundColor: Tint.amber.fg, child: const Icon(LucideIcons.creditCard, size: 20)),
               ),
           ],
+          tabs: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
           children: [
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: wide ? 560 : double.infinity),
-                child: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
-              ),
-            ),
             TabBody(
               id: tab,
               child: switch (tab) {

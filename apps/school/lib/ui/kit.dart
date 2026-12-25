@@ -349,6 +349,9 @@ class Heading extends StatelessWidget {
     if (!isWide(context) && !keepOnPhone) {
       final sub = subtitle ?? '';
       if (sub.isEmpty && trailing == null) return const SizedBox.shrink();
+      // only icon buttons and no words: they go up into the app bar, never a line of their own
+      final bar = BarTools.maybeOf(context);
+      if (sub.isEmpty && bar != null) return _ToBar(bar: bar, child: trailing!);
       return Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: Row(
@@ -1021,4 +1024,83 @@ class HeroIcon extends StatelessWidget {
       child: Icon(icon, size: d * 0.42, color: tone.fg),
     );
   }
+}
+
+/// Phones: where a page's icon buttons go when it has nothing else to put beside them (Geek, Dec 25:
+/// a line holding only an icon button is wasted space). Screens with an app bar wrap themselves in
+/// [BarToolsScope] and put its slot in the bar's actions; a phone [Heading] with no words hands its
+/// trailing buttons to it.
+class BarTools extends InheritedWidget {
+  const BarTools({super.key, required this.tools, required super.child});
+  final ValueNotifier<(Object, Widget)?> tools;
+  static ValueNotifier<(Object, Widget)?>? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<BarTools>()?.tools;
+  @override
+  bool updateShouldNotify(BarTools old) => false;
+}
+
+/// Gives a screen a [BarTools] slot: `builder` gets the slot widget to place in its app bar actions.
+class BarToolsScope extends StatefulWidget {
+  const BarToolsScope({super.key, required this.builder});
+  final Widget Function(BuildContext context, Widget slot) builder;
+  @override
+  State<BarToolsScope> createState() => _BarToolsScopeState();
+}
+
+class _BarToolsScopeState extends State<BarToolsScope> {
+  final _tools = ValueNotifier<(Object, Widget)?>(null);
+
+  @override
+  void dispose() {
+    _tools.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slot = ValueListenableBuilder<(Object, Widget)?>(
+      valueListenable: _tools,
+      builder: (context, v, _) => v == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(right: 4), child: v.$2),
+    );
+    return BarTools(tools: _tools, child: widget.builder(context, slot));
+  }
+}
+
+class _ToBar extends StatefulWidget {
+  const _ToBar({required this.bar, required this.child});
+  final ValueNotifier<(Object, Widget)?> bar;
+  final Widget child;
+  @override
+  State<_ToBar> createState() => _ToBarState();
+}
+
+class _ToBarState extends State<_ToBar> {
+  void _push() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) widget.bar.value = (this, widget.child);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _push();
+  }
+
+  @override
+  void didUpdateWidget(_ToBar old) {
+    super.didUpdateWidget(old);
+    _push();
+  }
+
+  @override
+  void dispose() {
+    final bar = widget.bar;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        if (bar.value?.$1 == this) bar.value = null;
+      } catch (_) {} // the screen closed too
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

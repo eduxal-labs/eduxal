@@ -220,22 +220,25 @@ class _TermPageState extends State<TermPage> {
         ),
       );
     }
-    return Scaffold(
-      appBar: _bar(context),
-      body: body,
-      bottomNavigationBar: sections.length < 2
-          ? null
-          : CurveBar(items: [for (final x in sections) (x.icon, x.label)], selected: at, onSelected: (n) => setState(() => _key = sections[n].key)),
+    return BarToolsScope(
+      builder: (context, slot) => Scaffold(
+        appBar: _bar(context, slot),
+        body: body,
+        bottomNavigationBar: sections.length < 2
+            ? null
+            : CurveBar(items: [for (final x in sections) (x.icon, x.label)], selected: at, onSelected: (n) => setState(() => _key = sections[n].key)),
+      ),
     );
   }
 
-  PreferredSizeWidget _bar(BuildContext context) {
+  PreferredSizeWidget _bar(BuildContext context, [Widget? slot]) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final t = widget.term;
     return AppBar(
       titleSpacing: 4,
       leadingWidth: 62,
       leading: const Center(child: BackSquare(size: 40)),
+      actions: [?slot, const SizedBox(width: 8)],
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
