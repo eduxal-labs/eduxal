@@ -188,8 +188,11 @@ class Pill extends StatelessWidget {
 
 /// A titled card of rows separated by hairlines. Empty groups are not drawn.
 class Group extends StatelessWidget {
-  const Group({super.key, required this.title, required this.children, this.trailing, this.empty, this.top = 22});
+  const Group({super.key, required this.title, required this.children, this.trailing, this.empty, this.top = 22, this.count});
   final String title;
+
+  /// Shown muted after the title (detail pages: how many rows the section holds).
+  final int? count;
   final List<Widget> children;
   final Widget? trailing;
 
@@ -210,7 +213,14 @@ class Group extends StatelessWidget {
               padding: const EdgeInsets.only(left: 6, bottom: 10),
               child: Row(
                 children: [
-                  Expanded(child: GroupTitle(title)),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(child: GroupTitle(title)),
+                        if (count != null) ...[const SizedBox(width: 6), Text('$count', style: Ex.text(size: 12, weight: FontWeight.w600, color: Ex.faint))],
+                      ],
+                    ),
+                  ),
                   ?trailing,
                 ],
               ),
@@ -900,5 +910,98 @@ class StorageBar extends StatelessWidget {
               ],
             ),
           ),
+  );
+}
+
+/// A page about one thing (a student, a staff member, a class...), laid out the same way everywhere so
+/// people can skim (Geek, Dec 25; /mnt/project-files/design/detail-pages-spec.md): hero (who or what),
+/// what needs attention, labelled actions, key facts, sections by importance, and Details last.
+/// The phone app bar names the kind ("Student"), never the name the hero already shows.
+class DetailPage extends StatelessWidget {
+  const DetailPage({
+    super.key,
+    required this.kind,
+    required this.hero,
+    this.attention = const [],
+    this.actions = const [],
+    this.facts = const [],
+    this.children = const [],
+    this.details = const [],
+    this.detailRows = const [],
+    this.fab,
+  });
+
+  /// What the page is about, in a word: the phone app bar's title.
+  final String kind;
+  final DetailHero hero;
+  final List<Attention> attention;
+  final List<Tip> actions;
+  final List<KeyFact> facts;
+
+  /// The sections (DetailSection), most needed first.
+  final List<Widget> children;
+
+  /// Reference facts as label and value ("Details", last; on desktop at the right).
+  final List<(String, String)> details;
+
+  /// Extra rows inside Details that are more than a label and a value (an Add button, a fix).
+  final List<Widget> detailRows;
+  final Widget? fab;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    final detail = details.isEmpty && detailRows.isEmpty
+        ? null
+        : detailRows.isEmpty
+        ? Group(title: 'Details', top: 20, children: [for (final (k, v) in details) InfoRow(k, v)])
+        : Group(title: 'Details', top: 20, children: [for (final (k, v) in details) InfoRow(k, v), ...detailRows]);
+    final body = <Widget>[
+      hero,
+      NeedsAttention(attention),
+      DetailActions(actions),
+      KeyFacts(facts),
+      ...children,
+      if (!wide) ?detail,
+    ];
+    if (!wide) {
+      return Scaffold(
+        appBar: AppBar(
+          leadingWidth: 68,
+          leading: Navigator.of(context).canPop() ? const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())) : null,
+          title: Text(kind, style: Ex.heading(size: 17)),
+        ),
+        body: SectionPage(fab: fab, children: body),
+      );
+    }
+    return Scaffold(
+      body: SectionPage(
+        rail: [if (detail != null) Padding(padding: const EdgeInsets.only(top: 40), child: detail)],
+        children: [
+          const Align(alignment: Alignment.centerLeft, child: BackSquare()),
+          const SizedBox(height: 14),
+          ...body,
+        ],
+      ),
+    );
+  }
+}
+
+/// One label-and-value row of Details, like core InfoRows, for Details that also hold other rows.
+class InfoRow extends StatelessWidget {
+  const InfoRow(this.label, this.value, {super.key});
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 2, child: Text(label, style: Ex.text(size: 14, color: Ex.muted))),
+        const SizedBox(width: 12),
+        Expanded(flex: 3, child: SelectableText(value, textAlign: TextAlign.end, style: Ex.text(size: 14, weight: FontWeight.w500))),
+      ],
+    ),
   );
 }

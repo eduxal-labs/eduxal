@@ -233,50 +233,10 @@ class StudentPage extends StatelessWidget {
         final canStatus = a.can('students', 'status', chain);
         final status = (st['status'] as int?) ?? 0;
         final canRelease = status == 0 && d.transfer?.open != true && a.can('transfers', 'release', chain);
-        final profile = Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
-          child: Row(
-            children: [
-              StudentPhoto(student: student, name: name, size: 64, stamp: st['photo'] as int?),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: Ex.text(size: 17, weight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text(status == 0 ? 'Admission ${st['number']} · $klass' : '${studentStatus[status] ?? 'Not active'} · admission ${st['number']}', style: Ex.mutedSmall),
-                  ],
-                ),
-              ),
-              if (canPhoto || canEdit || canStatus || canRelease)
-                PopupMenuButton<String>(
-                  tooltip: 'Change',
-                  icon: const Icon(Icons.more_vert),
-                  onSelected: (k) => switch (k) {
-                    'photo' => changeStudentPhoto(context, student: student, name: name),
-                    'nophoto' => removeStudentPhoto(context, student: student, name: name),
-                    'edit' => _edit(context, st),
-                    'transfer' => openRelease(context, student: student, name: name),
-                    _ => _status(context, name, status),
-                  },
-                  itemBuilder: (c) => [
-                    if (canPhoto) PopupMenuItem(value: 'photo', child: Text(st['photo'] == null ? 'Add a photo' : 'Change photo')),
-                    if (canPhoto && st['photo'] != null) const PopupMenuItem(value: 'nophoto', child: Text('Remove photo')),
-                    if (canEdit) const PopupMenuItem(value: 'edit', child: Text('Edit details')),
-                    if (canStatus) const PopupMenuItem(value: 'status', child: Text('Change status')),
-                    if (canRelease) const PopupMenuItem(value: 'transfer', child: Text('Transfer to another school')),
-                  ],
-                ),
-            ],
-          ),
-        );
-
         String flags(Map<String, Object?> g) => [if (g['primary'] == 1) 'main contact', if (g['fees'] == 1) 'pays fees', if (g['pickup'] == 1) 'may collect'].join(', ');
         final guardians = Group(
           title: 'Guardians',
+          count: d.guardians.length + d.pending.length,
           empty: 'No guardian yet. Invite one so the family gets the app.',
           trailing: canLink ? PlusButton(tooltip: 'Invite a guardian', onPressed: () => _addGuardian(context, name)) : null,
           children: [
@@ -301,6 +261,7 @@ class StudentPage extends StatelessWidget {
         );
         final history = Group(
           title: 'Classes',
+          count: d.places.length,
           empty: 'Not placed in a class.',
           children: [
             for (final p in d.places)
@@ -313,12 +274,7 @@ class StudentPage extends StatelessWidget {
               ),
           ],
         );
-        final details = Group(
-          title: 'Details',
-          top: wide ? 0 : 22,
-          children: [
-            Item(icon: Icons.tag, title: 'Admission number ${st['number']}', meta: 'Admitted ${date(st['created'] as int?)}'),
-            Item(icon: Icons.cake_outlined, title: genders[st['gender']] ?? 'Not given', meta: st['born'] == null ? 'Date of birth not given' : 'Born ${date(st['born'] as int)}'),
+        final detailRows = <Widget>[
             ?signInItem(context, student: student, name: name.split(' ').first, user: st['user'], chain: chain),
             for (final i in d.ids)
               if (curriculumNumbers(s.db).where((c) => c.scheme == i['scheme']).firstOrNull case final cn? when cn.check(i['value'] as String) != null)
@@ -341,36 +297,57 @@ class StudentPage extends StatelessWidget {
                 ),
             if (numberForStream(s.db, current == null ? null : hexOf(current['stream'])) case final cn? when a.can('identifiers', 'add', chain) && !d.ids.any((i) => i['scheme'] == cn.scheme))
               Item(icon: Icons.badge_outlined, tint: Tint.muted, title: 'No ${cn.label.toLowerCase()} yet', meta: 'Asked for by the curriculum · optional', action: 'Add', onAction: () => _addNumber(context, name, cn)),
+        ];
+        final flagged = d.ids.where((i) => curriculumNumbers(s.db).any((c) => c.scheme == i['scheme'] && c.check(i['value'] as String) != null)).length;
+        final notInApp = d.guardians.length - inApp;
+        final canSend = balance > 0 && a.anywhere('invoices', 'send');
+        final page = DetailPage(
+          kind: 'Student',
+          hero: DetailHero(
+            leading: StudentPhoto(student: student, name: name, size: wide ? 56 : 72, stamp: st['photo'] as int?),
+            title: name,
+            subtitle: status == 0 ? '$klass · admission ${st['number']}' : '${studentStatus[status] ?? 'Not active'} · admission ${st['number']}',
+            closeRoom: false,
+          ),
+          attention: [
+            if (balance > 0) (text: '${s.cash(balance)} owed to the school', tone: Tone.bad),
+            if (current == null && status == 0) (text: 'Not placed in a class', tone: Tone.wait),
+            if (d.guardians.isEmpty && d.pending.isEmpty) (text: 'No guardian yet', tone: Tone.wait),
+            if (notInApp > 0) (text: notInApp == 1 ? '1 guardian is not in the app yet' : '$notInApp guardians are not in the app yet', tone: Tone.wait),
+            if (flagged > 0) (text: 'A curriculum number is not a whole number', tone: Tone.wait),
           ],
-        );
-        final page = DrillPage(
-          title: name,
-          subtitle: '${st['number']} · $klass',
-          action: canMove ? (current == null ? 'Place in a class' : 'Move class') : null,
-          onAction: () => _move(context, name, current == null ? null : hexOf(current['stream'])),
           actions: [
-            if (balance > 0 && a.anywhere('invoices', 'send'))
-              IconButton(
-                tooltip: 'Send the invoice to guardians',
+            if (canMove) Tip(icon: Icons.swap_horiz, label: current == null ? 'Place in class' : 'Move class', primary: true, onPressed: () => _move(context, name, current == null ? null : hexOf(current['stream']))),
+            if (canSend)
+              Tip(
+                icon: LucideIcons.send,
+                label: 'Send invoice',
                 onPressed: () {
                   final o = owing(s.db, student: student);
                   if (o.isNotEmpty) sendOne(context, o.first);
                 },
-                icon: const Icon(LucideIcons.send, size: 21),
               ),
+            if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit details', onPressed: () => _edit(context, st)),
+            if (canPhoto) Tip(icon: Icons.photo_camera_outlined, label: st['photo'] == null ? 'Add a photo' : 'Change photo', onPressed: () => changeStudentPhoto(context, student: student, name: name)),
+            if (canPhoto && st['photo'] != null) Tip(icon: LucideIcons.imageOff, label: 'Remove photo', onPressed: () => removeStudentPhoto(context, student: student, name: name)),
+            if (canRelease) Tip(icon: LucideIcons.arrowRightLeft, label: 'Transfer to another school', onPressed: () => openRelease(context, student: student, name: name)),
+            if (canStatus) Tip(icon: Icons.flag_outlined, label: 'Change status', danger: true, onPressed: () => _status(context, name, status)),
           ],
-          rail: wide ? narrow([details]) : const [],
+          facts: [
+            KeyFact('Balance', s.cash(balance), tone: balance > 0 ? Tone.bad : Tone.ok),
+            KeyFact('Guardians in the app', '$inApp of ${d.guardians.length}', tone: d.guardians.isNotEmpty && inApp == 0 ? Tone.wait : null),
+          ],
+          details: [
+            ('Admission number', '${st['number']}'),
+            ('Admitted', date(st['created'] as int?)),
+            ('Gender', genders[st['gender']] ?? 'Not given'),
+            ('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
+          ],
+          detailRows: detailRows,
           children: [
-            profile,
-            Tiles([
-              TileData('Class', klass, note: current == null ? null : 'Since ${date(current['joined'] as int?)}'),
-              TileData('Balance', s.cash(balance), note: balance > 0 ? 'Owed to the school' : 'Nothing owed', tint: balance > 0 ? Tint.red : Tint.teal),
-              TileData('Guardians in the app', '$inApp of ${d.guardians.length}', tint: inApp == 0 ? Tint.amber : Tint.muted),
-            ]),
             ?transferGroup(context, d.transfer, chain),
             guardians,
             history,
-            if (!wide) details,
           ],
         );
         return release ? After(when: canRelease, run: (c) => openRelease(c, student: student, name: name), child: page) : page;
