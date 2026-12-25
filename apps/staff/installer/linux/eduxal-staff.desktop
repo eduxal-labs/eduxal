@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Console
+Comment=Eduxal Console, the staff dashboard
+Exec=eduxal-staff
+Icon=eduxal-staff
+Categories=Office;Education;
+StartupWMClass=eduxal_staff
+Terminal=false

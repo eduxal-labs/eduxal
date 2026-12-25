@@ -1,0 +1,93 @@
+// Entry points between sections, so Today, search and notifications can open any screen
+// without knowing how it is built. Each section file implements its own entries.
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/ids.dart';
+import '../ui/account.dart';
+import '../ui/notifications.dart';
+import '../ui/scope.dart';
+import '../ui/search.dart';
+import '../ui/today_items.dart';
+import 'children.dart' as children;
+import 'classes.dart' as classes;
+import 'office.dart' as office;
+import 'school_tab.dart' as school;
+import 'rejected.dart';
+
+/// Opens what resolves a Today item.
+void openItem(BuildContext context, TodayItem item) {
+  final s = School.of(context);
+  final t = item.target;
+  switch (item.go) {
+    case Go.pay:
+      children.openPay(context, invoice: t);
+    case Go.child:
+      if (t != null) children.openChild(context, t);
+    case Go.transfer:
+      if (t != null) children.openTransfer(context, t);
+    case Go.register:
+      if (t != null) classes.openRegister(context, t);
+    case Go.review:
+      if (t != null) classes.openReview(context, t);
+    case Go.scan:
+      if (t != null) classes.openScan(context, t);
+    case Go.comments:
+      if (t != null) classes.openComments(context, t);
+    case Go.stream:
+      if (t != null) classes.openStream(context, t);
+    case Go.notice:
+      if (t != null) school.openNotice(context, t);
+    case Go.rejected:
+      if (t != null) openRejected(context, t);
+    case Go.transfers:
+      s.openSection('students');
+    case Go.payments:
+      s.openSection('fees');
+    case Go.waivers:
+      s.openSection('fees');
+    case Go.invites:
+      s.openSection('people');
+    case Go.incident:
+      s.openSection('discipline');
+    case Go.reports:
+      s.openSection('exams');
+    case Go.term:
+    case Go.timetable:
+      s.openSection('terms');
+    case Go.visit:
+      s.openSection('health');
+    case Go.home:
+      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    case Go.none:
+      break;
+  }
+}
+
+/// Development (START=school/section/screen): opens a screen by key so it can be checked
+/// without tapping through. Each section adds its screens here.
+void devOpen(BuildContext context, SchoolCtx ctx, String key) {
+  final c = context;
+  final first = (String q) => ctx.db.first(q);
+  String? hex(String q) {
+    final r = first(q);
+    return r == null ? null : hexOf(r.values.first);
+  }
+
+  switch (key) {
+    case 'rejected':
+      final id = hex('SELECT id FROM changes WHERE status = 3 LIMIT 1');
+      if (id != null) openRejected(c, id);
+    case 'search':
+      openSearch(c, ctx);
+    case 'account':
+      openAccount(c, school: ctx);
+    case 'notifications':
+      openNotifications(c);
+    default:
+      children.dev(c, ctx, key);
+      classes.dev(c, ctx, key);
+      office.dev(c, ctx, key);
+      school.dev(c, ctx, key);
+  }
+}

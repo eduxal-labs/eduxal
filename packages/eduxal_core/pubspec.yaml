@@ -1,0 +1,34 @@
+name: eduxal_core
+description: Shared code for Eduxal Flutter apps (staff app, and later the school app) - API client, brand theme, formatting and common widgets.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.3
+  intl: ^0.20.2
+  material_ui: ^1.14.0
+  lucide_icons_flutter: ^4.0.5
+  flutter_math_fork: ^0.7.4
+  flutter_svg: 2.5.1
+  connectivity_plus: ^7.3.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/logo.png
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: fonts/Inter.ttf
+    - family: PlusJakartaSans
+      fonts:
+        - asset: fonts/PlusJakartaSans.ttf

@@ -1,0 +1,170 @@
+// HTTP client for the Eduxal System API (https://api.eduxal.com).
+// Ids are 24-char hex strings, times are Unix ms, errors are { error, message },
+// paged lists are { items, next }. Bodies are decoded into plain JSON maps (see json.dart).
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import 'tokens.dart';
+
+typedef Json = Map<String, dynamic>;
+
+class ApiError implements Exception {
+  ApiError(this.status, this.code, this.message, {this.data = const {}});
+  final int status;
+  final String code;
+  final String message;
+
+  /// The whole error body, for fields beyond error/message (e.g. `retry` on 429).
+  final Map data;
+  @override
+  String toString() => 'ApiError($status, $code, $message)';
+}
+
+/// Human text for an error from any source.
+String errorText(Object? e) {
+  if (e is String) return e;
+  if (e is ApiError) {
+    if (e.code == 'sent_back') return 'Reviewers sent this version back. Save a new version with the changes to submit again.';
+    if (e.code == 'school_not_opened') return "The school's owner must open the school in the app once first.";
+    if (e.code == 'school_unavailable') return "The school can't be reached right now. Try again in a moment.";
+    if (e.code == 'channel_exists') return 'That number is already set up for payments.';
+    if (e.code == 'credentials_rejected') return 'Safaricom rejected these keys. Check the consumer key, secret and passkey.';
+    if (e.code == 'invalid_content') return 'Not saved: ${e.message}';
+    if (e.code == 'last_admin') {
+      return 'Not changed: nobody else could manage roles afterwards. Give another active staff member role management first.';
+    }
+    // The server's 403 text names internal resources ("may not view on jobs"): say it plainly.
+    if (e.status == 403 && e.message.startsWith('you may not ')) return 'Your roles do not allow this. Ask an Admin if you need it.';
+    final m = e.message.isNotEmpty ? e.message : e.code.replaceAll('_', ' ');
+    return m.isEmpty ? 'Something went wrong. Try again.' : m[0].toUpperCase() + m.substring(1);
+  }
+  if (e is http.ClientException || e is TimeoutException) {
+    return 'Could not reach Eduxal. Check your connection and try again.';
+  }
+  return 'Something went wrong. Try again.';
+}
+
+class ApiClient {
+  ApiClient({required this.base, required this.tokens, http.Client? client}) : _http = client ?? http.Client();
+
+  final String base;
+  final TokenStore tokens;
+  final http.Client _http;
+  Future<bool>? _refreshing;
+
+  Uri uri(String path, [Map<String, Object?>? query]) {
+    final q = <String, String>{};
+    query?.forEach((k, v) {
+      if (v != null && v != '') q[k] = '$v';
+    });
+    return Uri.parse('$base$path').replace(queryParameters: q.isEmpty ? null : q);
+  }
+
+  Future<http.Response> _send(String method, String path, {Map<String, Object?>? query, Object? body, Uint8List? raw, String? rawType, String? bearer}) {
+    final req = http.Request(method, uri(path, query));
+    if (bearer != null) req.headers['authorization'] = 'Bearer $bearer';
+    if (raw != null) {
+      req.bodyBytes = raw;
+      req.headers['content-type'] = rawType ?? 'application/octet-stream';
+    } else if (body != null) {
+      req.body = jsonEncode(body);
+      req.headers['content-type'] = 'application/json';
+    }
+    return _http.send(req).then(http.Response.fromStream).timeout(const Duration(seconds: 45));
+  }
+
+  T _parse<T>(http.Response res) {
+    if (res.statusCode == 204 || res.body.isEmpty && res.statusCode < 300) return null as T;
+    Object? data;
+    try {
+      data = jsonDecode(utf8.decode(res.bodyBytes));
+    } catch (_) {
+      data = null;
+    }
+    if (res.statusCode >= 400) {
+      final e = data is Map ? data : const {};
+      throw ApiError(res.statusCode, (e['error'] as String?) ?? 'http_${res.statusCode}', (e['message'] as String?) ?? res.reasonPhrase ?? '', data: e);
+    }
+    return data as T;
+  }
+
+  /// One refresh at a time: POST /auth/refresh with the refresh token as the bearer. Rotates both tokens.
+  Future<bool> refresh() {
+    final pending = _refreshing;
+    if (pending != null) return pending;
+    final current = tokens.value;
+    if (current == null) return Future.value(false);
+    final f = () async {
+      try {
+        final res = await _send('POST', '/auth/refresh', bearer: current.refresh);
+        if (res.statusCode >= 400) {
+          if (res.statusCode == 401 || res.statusCode == 403) await tokens.set(null);
+          return false;
+        }
+        await tokens.set(Tokens.fromJson(jsonDecode(res.body) as Json));
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        _refreshing = null;
+      }
+    }();
+    _refreshing = f;
+    return f;
+  }
+
+  /// Sends a request; with auth, refreshes once on 401 and retries.
+  Future<T> request<T>(
+    String method,
+    String path, {
+    Map<String, Object?>? query,
+    Object? body,
+    Uint8List? raw,
+    String? rawType,
+    String? bearer,
+    bool auth = true,
+  }) async {
+    if (!auth || bearer != null) {
+      return _parse<T>(await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: bearer));
+    }
+    var t = tokens.value;
+    if (t == null) throw ApiError(401, 'missing_token', 'sign in first');
+    if (t.expires > 0 && t.expires - DateTime.now().millisecondsSinceEpoch < 30000 && await refresh()) t = tokens.value!;
+    var res = await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: t.access);
+    if (res.statusCode == 401 && await refresh()) {
+      res = await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: tokens.value!.access);
+    }
+    return _parse<T>(res);
+  }
+
+  /// Raw bytes of an authenticated GET (photos, CVs). Throws ApiError on failure.
+  Future<Uint8List> bytes(String path) async {
+    var t = tokens.value;
+    if (t == null) throw ApiError(401, 'missing_token', 'sign in first');
+    var res = await _send('GET', path, bearer: t.access);
+    if (res.statusCode == 401 && await refresh()) res = await _send('GET', path, bearer: tokens.value!.access);
+    if (res.statusCode >= 400) _parse<Object?>(res);
+    return res.bodyBytes;
+  }
+
+  Future<Json> get(String path, [Map<String, Object?>? query]) async => (await request<Json?>('GET', path, query: query)) ?? {};
+  Future<Json> post(String path, [Object? body]) async => (await request<Json?>('POST', path, body: body ?? const {})) ?? {};
+  Future<Json> patch(String path, Object body) async => (await request<Json?>('PATCH', path, body: body)) ?? {};
+  Future<Json> put(String path, [Object? body]) async => (await request<Json?>('PUT', path, body: body ?? const {})) ?? {};
+  Future<Json> delete(String path, [Map<String, Object?>? query]) async => (await request<Json?>('DELETE', path, query: query)) ?? {};
+
+  /// GET of a list answer `{ items }`.
+  Future<List<Json>> items(String path, [Map<String, Object?>? query]) async => listOf((await get(path, query))['items']);
+}
+
+/// A JSON list as maps.
+List<Json> listOf(Object? v) => v is List ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : <Json>[];
+
+/// For debug prints without leaking tokens.
+void apiLog(String s) {
+  if (kDebugMode) debugPrint(s);
+}

@@ -1,0 +1,895 @@
+// Building blocks every screen in the app uses, matching the agreed mockups:
+// grouped rows in a white card (icon in a tinted square, title, tag, meta, right text, action),
+// summary tiles, the "Now" card, the Office area grid, sheets (bottom sheet on phones, side panel
+// on desktop) and small confirm dialogs. Phones and desktops get different layouts, not a
+// wrapped desktop: check `isWide(context)` and build each.
+
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:eduxal_school/ui/icons.dart';
+
+import '../data/db.dart' show storageFull;
+
+import 'scope.dart';
+
+/// Tints from the mockups: background, foreground.
+enum Tint {
+  red(Color(0xFFFDECEA), Color(0xFFB42318)),
+  amber(Color(0xFFFFF4E0), Color(0xFF8A5300)),
+  teal(Color(0xFFE0F5F1), Color(0xFF00695C)),
+  ink(Color(0xFFEEF0F6), Color(0xFF141A4A)),
+  muted(Color(0xFFF2F1EC), Color(0xFF5B6075));
+
+  const Tint(this.bg, this.fg);
+  final Color bg;
+  final Color fg;
+}
+
+// The app's look (Geek, Dec 20 reference): a cool light background, white cards with large
+// rounded corners and soft borders, plain line icons, uppercase group labels, roomy rows.
+const kBg = Color(0xFFF5F6F8);
+const kLine = Color(0xFFF0F1F4);
+const kCardBorder = Color(0xFFEAECF0);
+const kMuted = Color(0xFF5B6075);
+const kBody = Color(0xFF3D4366);
+
+/// One row in a group.
+class Item extends StatelessWidget {
+  const Item({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.tint = Tint.ink,
+    this.meta,
+    this.tag,
+    this.tagTint = Tint.ink,
+    this.waiting = false,
+    this.right,
+    this.rightTint = Tint.muted,
+    this.action,
+    this.primary = false,
+    this.onAction,
+    this.onTap,
+    this.leading,
+    this.trailing,
+    this.danger = false,
+    this.chevron = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final Tint tint;
+  final String? meta;
+
+  /// Context chip: the child, stream or area this row belongs to.
+  final String? tag;
+  final Tint tagTint;
+
+  /// Made on this device, not yet confirmed by the school.
+  final bool waiting;
+  final String? right;
+  final Tint rightTint;
+
+  /// Button label (e.g. Pay, Take, Review). `onAction` runs it; without it `onTap` does.
+  final String? action;
+  final bool primary;
+  final VoidCallback? onAction;
+  final VoidCallback? onTap;
+
+  /// Replaces the icon (e.g. an avatar).
+  final Widget? leading;
+
+  /// An icon button (or other small control) at the end of the row.
+  final Widget? trailing;
+
+  /// A destructive row (delete, leave): the title is red too.
+  final bool danger;
+
+  /// Shows a chevron (only on settings-style rows such as the profile page; lists have none).
+  final bool chevron;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    final lead =
+        leading ??
+        SizedBox(
+          width: 28,
+          child: Icon(icon, size: 20, color: tint == Tint.ink ? kBody : tint.fg),
+        );
+    final titleLine = Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(title, style: Ex.text(size: wide ? 14.5 : 15, weight: FontWeight.w400, height: 1.3, color: danger ? Ex.redInk : Ex.ink)),
+        if (tag != null) Pill(tag!, tint: tagTint),
+        if (waiting) const Pill('Waiting to sync', tint: Tint.amber),
+      ],
+    );
+    final metaText = meta == null || meta!.isEmpty ? null : Text(meta!, style: Ex.text(size: wide ? 13.5 : 13, color: kMuted, height: 1.4));
+    final button = action == null
+        ? null
+        : SizedBox(
+            height: wide ? 34 : 40,
+            child: primary
+                ? FilledButton(
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                    onPressed: onAction ?? onTap,
+                    child: Text(action!),
+                  )
+                : OutlinedButton(
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                    onPressed: onAction ?? onTap,
+                    child: Text(action!),
+                  ),
+          );
+    final rightText = right == null
+        ? null
+        : Text(right!, style: rightTint == Tint.muted ? Ex.text(size: 14, color: kMuted) : Ex.text(size: 13, weight: FontWeight.w600, color: rightTint.fg));
+
+    final Widget body = wide
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 58),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  lead,
+                  const SizedBox(width: 14),
+                  Expanded(flex: 4, child: titleLine),
+                  const SizedBox(width: 14),
+                  Expanded(flex: 6, child: metaText ?? const SizedBox()),
+                  if (rightText != null) ...[const SizedBox(width: 12), rightText],
+                  if (button != null) ...[const SizedBox(width: 12), button],
+                  if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+                ],
+              ),
+            ),
+          )
+        : Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, trailing == null ? 14 : 4, 12),
+            child: Row(
+              children: [
+                lead,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [titleLine, if (metaText != null) ...[const SizedBox(height: 2), metaText]],
+                  ),
+                ),
+                if (rightText != null) ...[const SizedBox(width: 10), rightText],
+                if (button != null) ...[const SizedBox(width: 10), button],
+                if (trailing != null) ...[const SizedBox(width: 4), trailing!],
+                if (chevron && button == null && trailing == null && onTap != null && !danger) ...[const SizedBox(width: 6), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
+              ],
+            ),
+          );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(onTap: onTap, child: body),
+    );
+  }
+}
+
+/// A small rounded label.
+class Pill extends StatelessWidget {
+  const Pill(this.text, {super.key, this.tint = Tint.ink});
+  final String text;
+  final Tint tint;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(color: tint == Tint.ink ? const Color(0xFFEEF0F6) : tint.bg, borderRadius: BorderRadius.circular(999)),
+    child: Text(text, style: Ex.text(size: 12, weight: FontWeight.w600, color: tint == Tint.ink ? kBody : tint.fg)),
+  );
+}
+
+/// A titled card of rows separated by hairlines. Empty groups are not drawn.
+class Group extends StatelessWidget {
+  const Group({super.key, required this.title, required this.children, this.trailing, this.empty, this.top = 22});
+  final String title;
+  final List<Widget> children;
+  final Widget? trailing;
+
+  /// Shown inside the card when there are no rows; without it the whole group hides.
+  final String? empty;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty && empty == null) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(top: top),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title.isNotEmpty || trailing != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 6, bottom: 10),
+              child: Row(
+                children: [
+                  Expanded(child: GroupTitle(title)),
+                  ?trailing,
+                ],
+              ),
+            ),
+          CardList(
+            children.isEmpty
+                ? [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(empty!, style: Ex.text(size: 14, color: kMuted)),
+                    ),
+                  ]
+                : children,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class GroupTitle extends StatelessWidget {
+  const GroupTitle(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) =>
+      Text(text.toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w600, color: const Color(0xFF6B7186)).copyWith(letterSpacing: 0.8));
+}
+
+/// White card with hairlines between children.
+class CardList extends StatelessWidget {
+  const CardList(this.children, {super.key});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[if (i > 0) const Divider(height: 1, thickness: 1, color: kLine), children[i]],
+      ],
+    ),
+  );
+}
+
+/// A summary number.
+class TileData {
+  const TileData(this.label, this.value, {this.note, this.tint = Tint.muted, this.onTap});
+  final String label;
+  final String value;
+  final String? note;
+  final Tint tint;
+  final VoidCallback? onTap;
+}
+
+/// Summary tiles: 2 by 2 on phones, one row of up to 4 on desktop.
+class Tiles extends StatelessWidget {
+  const Tiles(this.tiles, {super.key});
+  final List<TileData> tiles;
+  @override
+  Widget build(BuildContext context) {
+    if (tiles.isEmpty) return const SizedBox.shrink();
+    final wide = isWide(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // One row on desktop when each tile still gets room for an amount (KSh 120,000) and its
+        // label; otherwise two per row, as on phones.
+        var per = wide ? tiles.length.clamp(1, 4) : 2;
+        if (per > 2 && (box.maxWidth - (per - 1) * 10) / per < 160) per = 2;
+        final w = (box.maxWidth - (per - 1) * 10) / per;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final t in tiles)
+              SizedBox(
+                width: w,
+                child: Material(
+                  color: Ex.white,
+                  shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: t.onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t.label, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(t.value, maxLines: 1, style: Ex.heading(size: 22, weight: FontWeight.w800, color: t.tint == Tint.muted ? Ex.ink : t.tint.fg)),
+                          ),
+                          if (t.note != null) ...[
+                            const SizedBox(height: 2),
+                            Text(t.note!, style: Ex.text(size: 12.5, color: kMuted), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Page heading inside a school section.
+class Heading extends StatelessWidget {
+  const Heading(this.title, {super.key, this.subtitle, this.trailing, this.keepOnPhone = false});
+  final String title;
+
+  /// Show the title on phones too (when nothing else on screen names it, e.g. a child's name).
+  final bool keepOnPhone;
+  final String? subtitle;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) {
+    // Phones: the app bar (or the selected tab) already names the page, so no second big title;
+    // a short fact under it (a date, a class) stays as one small line.
+    if (!isWide(context) && !keepOnPhone) {
+      final sub = subtitle ?? '';
+      if (sub.isEmpty && trailing == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(
+          children: [
+            Expanded(child: Text(sub, style: Ex.text(size: 14, color: kMuted))),
+            ?trailing,
+          ],
+        ),
+      );
+    }
+    return Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Ex.heading(size: isWide(context) ? 24 : 22, weight: FontWeight.w700)),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(subtitle!, style: Ex.text(size: 14.5, color: kMuted)),
+              ],
+            ],
+          ),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+  }
+}
+
+/// Scrolling page body with the app's padding; on desktop an optional right rail (360 px).
+class SectionPage extends StatelessWidget {
+  const SectionPage({super.key, required this.children, this.rail = const [], this.bottom, this.fab});
+  final List<Widget> children;
+  final List<Widget> rail;
+
+  /// Phone only: the page's add/create action as a round button at the bottom right (see [AddFab]).
+  final Widget? fab;
+
+  /// Phone only: a main action fixed at the bottom (e.g. Save register).
+  final Widget? bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    if (!wide) {
+      final list0 = ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, fab == null ? 28 : 96), children: [...children, ...rail]);
+      final list = fab == null
+          ? list0
+          : Stack(
+              children: [
+                Positioned.fill(child: list0),
+                Positioned(right: 16, bottom: 16, child: fab!),
+              ],
+            );
+      if (bottom == null) return list;
+      return Column(
+        children: [
+          Expanded(child: list),
+          Container(
+            decoration: const BoxDecoration(color: kBg, border: Border(top: BorderSide(color: kLine))),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            child: SafeArea(top: false, child: SizedBox(width: double.infinity, child: bottom)),
+          ),
+        ],
+      );
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
+          child: rail.isEmpty
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
+                    const SizedBox(width: 28),
+                    SizedBox(
+                      width: 360,
+                      // rail rows lay out like phone rows: the desktop row has no room at 360 px
+                      child: MediaQuery(
+                        data: MediaQuery.of(context).copyWith(size: Size(Ex.wide - 1, MediaQuery.sizeOf(context).height)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rail),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A drill-down screen: phone = full screen with back arrow, title, and the main action as a
+/// full-width button fixed at the bottom; desktop = same page inside the shell with a back link
+/// and the action at the top right.
+class DrillPage extends StatelessWidget {
+  const DrillPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.actions = const []});
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+  final List<Widget> rail;
+  final String? action;
+  final VoidCallback? onAction;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    if (!wide) {
+      return Scaffold(
+        appBar: AppBar(
+          leadingWidth: 68,
+          leading: Navigator.of(context).canPop() ? const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())) : null,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Ex.heading(size: 17)),
+              if (subtitle != null) Text(subtitle!, style: Ex.text(size: 12.5, color: kMuted)),
+            ],
+          ),
+          actions: actions,
+        ),
+        body: SectionPage(
+          bottom: action == null ? null : FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: onAction, child: Text(action!)),
+          children: children,
+          rail: rail,
+        ),
+      );
+    }
+    return Scaffold(
+      body: SectionPage(
+        rail: rail,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: const BackSquare(),
+          ),
+          const SizedBox(height: 6),
+          Heading(
+            title,
+            subtitle: subtitle,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...actions,
+                if (action != null) ...[const SizedBox(width: 8), FilledButton(onPressed: onAction, child: Text(action!))],
+              ],
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens a choice or detail: bottom sheet on phones (main button at the thumb), side panel on desktop.
+/// `builder` gets a `close` callback. Returns what the sheet popped.
+Future<T?> openSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, String? action, Future<T?> Function(BuildContext)? onAction, bool danger = false}) {
+  Widget body(BuildContext c) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Flexible(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: builder(c))),
+      if (action != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          child: FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: danger ? Ex.redInk : null),
+            onPressed: () async {
+              final r = await onAction?.call(c);
+              if (c.mounted) Navigator.of(c).pop(r);
+            },
+            child: Text(action),
+          ),
+        ),
+    ],
+  );
+  // Sheets open on the root navigator, above the school: hand the school down to them.
+  final school = School.maybeOf(context);
+  final inner = body;
+  Widget body2(BuildContext c) => school == null ? inner(c) : School(ctx: school, child: Builder(builder: inner));
+  // The desktop panel has no title bar of its own (only a close button at the top right), so the
+  // sheet's title is drawn here, clear of that button.
+  if (isWide(context)) {
+    return openPanel<T>(
+      context,
+      title: title,
+      builder: (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(20, 28, 72, 8), child: Text(title, style: Ex.heading(size: 19))),
+          Expanded(child: body2(c)),
+        ],
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (c) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.88),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(title, style: Ex.heading(size: 19))),
+            Flexible(child: body2(c)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Label / value lines used inside sheets.
+class Line extends StatelessWidget {
+  const Line(this.k, this.v, {super.key});
+  final String k;
+  final String v;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (k.isNotEmpty) Text(k, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted)),
+        Text(v, style: Ex.text(size: 15, height: 1.45)),
+      ],
+    ),
+  );
+}
+
+/// A coloured note box (tip, warning).
+class Note extends StatelessWidget {
+  const Note(this.text, {super.key, this.tint = Tint.teal, this.icon = Icons.info_outline});
+  final String text;
+  final Tint tint;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(color: tint.bg, borderRadius: BorderRadius.circular(12)),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 19, color: tint.fg),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: Ex.text(size: 13.5, color: tint.fg, height: 1.45))),
+      ],
+    ),
+  );
+}
+
+/// Small centred confirmation (anything that tells guardians, cannot be undone by the same
+/// person, or removes data from the device). Destructive buttons are red.
+Future<bool> confirm(BuildContext context, {required String title, required String body, required String yes, bool danger = false, String no = 'Cancel'}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
+        FilledButton(style: danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null, onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+      ],
+    ),
+  );
+  return r ?? false;
+}
+
+/// Short message at the bottom after an action; says when the work waits for the internet.
+void done(String text, {bool offline = false}) => toast(offline ? '$text Saved on this device, sends when online.' : text);
+
+/// Round initials (or photo later) for people.
+class Face extends StatelessWidget {
+  const Face(this.name, {super.key, this.size = 36, this.color});
+  final String name;
+  final double size;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) => Initials(name: name, size: size);
+}
+
+/// Keeps a form a readable width on wide screens (no effect on phones).
+List<Widget> formWidth(List<Widget> children, {double max = 640}) => [
+  for (final c in children)
+    Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: c)),
+];
+
+/// A labelled value row (label small above the value), tapped to edit it.
+class ValueRow extends StatelessWidget {
+  const ValueRow({super.key, required this.icon, required this.label, required this.value, this.empty, this.onTap});
+  final IconData icon;
+  final String label;
+  final String value;
+
+  /// Shown, muted, when there is no value.
+  final String? empty;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
+        child: Row(
+          children: [
+            SizedBox(width: 28, child: Icon(icon, size: 20, color: kBody)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Ex.text(size: 12.5, color: kMuted)),
+                  const SizedBox(height: 1),
+                  Text(value.isEmpty ? (empty ?? '') : value, style: Ex.text(size: 15, color: value.isEmpty ? kMuted : Ex.ink)),
+                ],
+              ),
+            ),
+            if (onTap != null) const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The back button of full pages: a white rounded square, as in the reference.
+class BackSquare extends StatelessWidget {
+  const BackSquare({super.key, this.onPressed, this.tooltip = 'Back', this.size = 40});
+  final VoidCallback? onPressed;
+  final String tooltip;
+  final double size;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: Material(
+      color: Ex.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(size * 0.3), side: const BorderSide(color: kCardBorder)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(size * 0.3),
+        onTap: onPressed ?? () => Navigator.of(context).maybePop(),
+        child: Tooltip(message: tooltip, child: Icon(Icons.chevron_left, size: size * 0.55, color: Ex.ink)),
+      ),
+    ),
+  );
+}
+
+/// The customer app's theme: the shared Eduxal theme on the cool light background, cards and
+/// sheets with large rounded corners.
+ThemeData schoolTheme() {
+  final t = eduxalTheme();
+  return t.copyWith(
+    scaffoldBackgroundColor: kBg,
+    colorScheme: t.colorScheme.copyWith(surface: kBg, surfaceContainerLow: const Color(0xFFF0F2F5), surfaceContainer: const Color(0xFFF0F2F5), outlineVariant: kCardBorder),
+    dividerColor: kLine,
+    dividerTheme: const DividerThemeData(color: kLine, space: 1, thickness: 1),
+    appBarTheme: t.appBarTheme.copyWith(backgroundColor: kBg, shape: const Border()),
+    bottomSheetTheme: t.bottomSheetTheme.copyWith(
+      backgroundColor: kBg,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    ),
+    cardTheme: t.cardTheme.copyWith(color: Ex.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: kCardBorder))),
+  );
+}
+
+/// The round add button at the bottom right of a phone page.
+class AddFab extends StatelessWidget {
+  const AddFab({super.key, required this.tooltip, required this.onPressed, this.icon = Icons.add});
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => FloatingActionButton(
+    heroTag: null,
+    tooltip: tooltip,
+    onPressed: onPressed,
+    backgroundColor: Ex.ink,
+    foregroundColor: Ex.white,
+    elevation: 3,
+    shape: const CircleBorder(),
+    child: Icon(icon, size: 24),
+  );
+}
+
+/// Tabs as a button group (a light track with the chosen option as a raised white button), in
+/// place of underlined tabs and Material segmented buttons. One white thumb glides from the old
+/// option to the new one (no per-option flashing, no label weight change, so nothing jumps).
+/// Scrolls sideways when the options don't fit.
+class Segments<T> extends StatelessWidget {
+  const Segments({super.key, required this.items, required this.value, required this.onChanged, this.expand = true});
+  final List<(T, String)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  /// Share the width equally (when they fit); otherwise size to the labels and scroll.
+  final bool expand;
+
+  static const _glide = Duration(milliseconds: 280);
+  static const _curve = Curves.easeOutCubic;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Ex.text(size: 14, weight: FontWeight.w600);
+    double widthOf(String t) {
+      final tp = TextPainter(text: TextSpan(text: t, style: label), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+      return tp.width + 28;
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room = box.maxWidth.isFinite ? box.maxWidth - 8 : double.infinity;
+        final natural = [for (final it in items) widthOf(it.$2)];
+        final total = natural.fold<double>(0, (a, b) => a + b);
+        List<double> widths;
+        var scroll = false;
+        if (expand && natural.every((w) => w <= room / items.length)) {
+          widths = List.filled(items.length, room / items.length); // equal shares
+        } else if (expand && total <= room) {
+          widths = [for (final w in natural) w * room / total]; // each its label's share of the row
+        } else {
+          widths = natural;
+          scroll = true;
+        }
+        final at = items.indexWhere((it) => it.$1 == value);
+        final left = at <= 0 ? 0.0 : widths.take(at).fold<double>(0, (a, b) => a + b);
+        final track = Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: const Color(0xFFEBEDF1), borderRadius: BorderRadius.circular(12)),
+          child: SizedBox(
+            height: 36,
+            width: widths.fold<double>(0, (a, b) => a + b),
+            child: Stack(
+              children: [
+                if (at >= 0)
+                  AnimatedPositioned(
+                    duration: _glide,
+                    curve: _curve,
+                    left: left,
+                    top: 0,
+                    bottom: 0,
+                    width: widths[at],
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Ex.white,
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 1))],
+                      ),
+                    ),
+                  ),
+                Row(
+                  children: [
+                    for (final (i, it) in items.indexed)
+                      Semantics(
+                        selected: i == at,
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onChanged(it.$1),
+                          child: SizedBox(
+                            width: widths[i],
+                            height: 36,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: AnimatedDefaultTextStyle(
+                                  duration: _glide,
+                                  curve: _curve,
+                                  style: label.copyWith(color: i == at ? Ex.ink : kMuted),
+                                  child: Text(it.$2, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+        if (!scroll) return track;
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: track),
+        );
+      },
+    );
+  }
+}
+
+/// Switches a tab's body with a short, calm cross-fade and a small rise, so changing tabs
+/// never snaps. Give each body a different [id].
+class TabBody extends StatelessWidget {
+  const TabBody({super.key, required this.id, required this.child});
+  final Object id;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 260),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+    transitionBuilder: (child, a) => FadeTransition(
+      opacity: a,
+      child: SlideTransition(position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(a), child: child),
+    ),
+    child: KeyedSubtree(key: ValueKey(id), child: child),
+  );
+}
+
+
+/// A warning strip when the device ran out of room for the school's data (see db.dart).
+class StorageBar extends StatelessWidget {
+  const StorageBar({super.key});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: storageFull,
+    builder: (context, full, _) => !full
+        ? const SizedBox.shrink()
+        : Container(
+            width: double.infinity,
+            color: Tint.red.bg,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Icon(LucideIcons.hardDrive, size: 18, color: Tint.red.fg),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('This device is full. Free some space so new work can be saved and your schools can keep syncing.', style: Ex.text(size: 13, color: Tint.red.fg, height: 1.35)),
+                ),
+                IconButton(tooltip: 'Hide', visualDensity: VisualDensity.compact, onPressed: () => storageFull.value = false, icon: Icon(Icons.close, size: 18, color: Tint.red.fg)),
+              ],
+            ),
+          ),
+  );
+}

@@ -1,0 +1,332 @@
+// Classes: what the teacher screens read from the school's tables on this device. Streams come
+// from access (allocations taught, class teacher or register cover with its end date); everything
+// else is plain queries on registers, attendance, assessments, homeworks, results, reports, lines
+// and progress. Nothing here writes.
+
+import '../data/access.dart';
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../sync/school.dart' show Local;
+import '../ui/today_items.dart' show dayStart;
+
+/// Tables the Classes screens read, so they refresh when any of them change.
+const classTables = {
+  'streams', 'grades', 'placements', 'students', 'allocations', 'subjects', 'registers', 'attendance', 'assessments', 'homeworks',
+  'results', 'answers', 'reports', 'lines', 'progress', 'topics', 'lessons', 'terms', 'bands', 'guardians', 'users', 'conditions', 'changes', 'papers', 'exams',
+};
+
+/// Attendance statuses (attendance stores only exceptions; no row means present).
+abstract final class Att {
+  static const absent = 0;
+  static const late = 1;
+  static const excused = 2;
+  static const sick = 3;
+  static const leftEarly = 4;
+}
+
+/// "7 Blue": the grade's number and the stream name.
+String streamName(Db db, String hex) {
+  final r = db.first('SELECT s.name, g.name AS grade FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE s.id = ?', [bytesOf(hex)]);
+  if (r == null) return 'Class';
+  final g = (r['grade'] as String?) ?? '';
+  final digits = RegExp(r'\d+').firstMatch(g)?.group(0);
+  return '${digits ?? g} ${r['name']}'.trim();
+}
+
+int streamSize(Db db, String hex) => db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]);
+
+/// Short subject name for lines like "Maths · 40 students".
+String shortSubject(String name) => switch (name) {
+  'Mathematics' => 'Maths',
+  'Integrated Science' => 'Science',
+  'Social Studies' => 'Social',
+  _ => name,
+};
+
+class Pupil {
+  Pupil(this.id, this.name, this.number, this.gender, {this.mine = false});
+  final String id;
+  final String name;
+  final int number;
+  final int gender;
+
+  /// The teacher is also a guardian of this student.
+  final bool mine;
+}
+
+List<Pupil> pupils(Db db, Access a, String stream) => [
+  for (final r in db.select(
+    'SELECT st.id, st.name, st.number, st.gender FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name',
+    [bytesOf(stream)],
+  ))
+    Pupil(hexOf(r['id']), (r['name'] as String?) ?? '', (r['number'] as int?) ?? 0, (r['gender'] as int?) ?? 0, mine: a.children.contains(hexOf(r['id']))),
+];
+
+/// One subject the user teaches in a stream.
+class Taught {
+  Taught(this.allocation, this.stream, this.subject, this.subjectName, this.streamName, this.size);
+  final String allocation;
+  final String stream;
+  final String subject;
+  final String subjectName;
+  final String streamName;
+  final int size;
+  String get label => '$streamName · ${shortSubject(subjectName)}';
+}
+
+List<Taught> taught(Db db, Access a, {String? stream}) {
+  final out = <Taught>[];
+  for (final t in a.teaching) {
+    if (stream != null && t.stream != stream) continue;
+    final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
+    out.add(Taught(t.allocation, t.stream, t.subject, sub, streamName(db, t.stream), streamSize(db, t.stream)));
+  }
+  out.sort((x, y) => x.label.compareTo(y.label));
+  return out;
+}
+
+/// One piece of work (assessment or homework) for an allocation the user teaches.
+class Work {
+  Work({
+    required this.id,
+    required this.homework,
+    required this.title,
+    required this.marks,
+    required this.due,
+    required this.created,
+    required this.allocation,
+    required this.stream,
+    required this.streamName,
+    required this.subjectName,
+    required this.got,
+    required this.unsure,
+    required this.aiMarked,
+    required this.released,
+    required this.mean,
+  });
+  final String id;
+  final bool homework;
+  final String title;
+  final int marks;
+  final int? due;
+  final int created;
+  final String allocation;
+  final String stream;
+  final String streamName;
+  final String subjectName;
+
+  /// Results on the device; AI results still to review; results marked by the AI; released ones.
+  final int got;
+  final int unsure;
+  final int aiMarked;
+  final int released;
+  final double? mean;
+
+  int get kind => homework ? 1 : 0;
+  bool get waitingForScans => got == 0;
+  bool get scansDue => got == 0 && due != null && due! <= DateTime.now().millisecondsSinceEpoch + 86400000;
+
+  /// What state it is in, in plain words.
+  String get state {
+    if (unsure > 0) return '$aiMarked marked by AI · $unsure to review';
+    if (got == 0) return due != null && due! < DateTime.now().millisecondsSinceEpoch + 86400000 ? 'due ${dueWords(due!)} · waiting for scans' : 'due ${dueWords(due ?? created)}';
+    if (released > 0 && released >= got) return 'released to guardians';
+    return 'all marked${mean == null ? '' : ' · mean ${mean!.toStringAsFixed(1)} of $marks'}';
+  }
+}
+
+String dueWords(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(d.year, d.month, d.day);
+  final diff = day.difference(today).inDays;
+  if (diff == 0) return 'today';
+  if (diff == 1) return 'tomorrow';
+  if (diff == -1) return 'yesterday';
+  return dayMonth(ms);
+}
+
+const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/// "13 January".
+String dayMonth(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${d.day} ${_months[d.month - 1]}';
+}
+
+/// "Tuesday 13 January".
+String longDay(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
+}
+
+/// "13 Jan".
+String shortDay(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${d.day} ${_months[d.month - 1].substring(0, 3)}';
+}
+
+String ordinal(int x) {
+  final t = x % 100;
+  if (t >= 11 && t <= 13) return '${x}th';
+  return '$x${switch (x % 10) { 1 => 'st', 2 => 'nd', 3 => 'rd', _ => 'th' }}';
+}
+
+List<Work> works(Db db, Access a, {String? stream, String? only}) {
+  final out = <Work>[];
+  for (final t in a.teaching) {
+    if (stream != null && t.stream != stream) continue;
+    final alloc = bytesOf(t.allocation);
+    final sname = streamName(db, t.stream);
+    final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
+    for (final w in db.select(
+      '''SELECT x.id, x.hw, x.title, x.marks, x.due, x.created,
+                (SELECT count(*) FROM results r WHERE r.item = x.id) AS got,
+                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status = 1) AS unsure,
+                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0) AS ai,
+                (SELECT count(*) FROM results r WHERE r.item = x.id AND r.released IS NOT NULL) AS released,
+                (SELECT avg(score) FROM results r WHERE r.item = x.id) AS mean
+         FROM (SELECT id, 0 AS hw, title, marks, due, created FROM assessments WHERE allocation = ?
+               UNION ALL SELECT id, 1 AS hw, title, marks, due, created FROM homeworks WHERE allocation = ?) x
+         ORDER BY coalesce(x.due, x.created) DESC''',
+      [alloc, alloc],
+    )) {
+      final id = hexOf(w['id']);
+      if (only != null && id != only) continue;
+      out.add(Work(
+        id: id,
+        homework: w['hw'] == 1,
+        title: (w['title'] as String?) ?? 'Work',
+        marks: (w['marks'] as int?) ?? 0,
+        due: w['due'] as int?,
+        created: (w['created'] as int?) ?? 0,
+        allocation: t.allocation,
+        stream: t.stream,
+        streamName: sname,
+        subjectName: sub,
+        got: w['got'] as int,
+        unsure: w['unsure'] as int,
+        aiMarked: w['ai'] as int,
+        released: w['released'] as int,
+        mean: (w['mean'] as num?)?.toDouble(),
+      ));
+    }
+  }
+  out.sort((x, y) => (y.due ?? y.created).compareTo(x.due ?? x.created));
+  return out;
+}
+
+/// One piece of work by id, if the user teaches it.
+Work? workById(Db db, Access a, String id) => works(db, a, only: id).firstOrNull;
+
+/// Today's register for a stream: null when not taken.
+({int created, String staff, int late, int absent})? registerToday(Db db, String stream) {
+  final day = dayStart();
+  final r = db.first('SELECT r.created, u.name FROM registers r LEFT JOIN users u ON u.id = r.staff WHERE r.stream = ? AND r.day = ?', [bytesOf(stream), day]);
+  if (r == null) return null;
+  final counts = db.first(
+    '''SELECT sum(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) AS late, sum(CASE WHEN a.status IN (0, 2, 3) THEN 1 ELSE 0 END) AS absent
+       FROM attendance a JOIN placements p ON p.student = a.student AND p.stream = ? WHERE a.day = ?''',
+    [bytesOf(stream), day],
+  );
+  return (created: (r['created'] as int?) ?? 0, staff: (r['name'] as String?) ?? '', late: (counts?['late'] as int?) ?? 0, absent: (counts?['absent'] as int?) ?? 0);
+}
+
+/// The current term (or the latest one).
+Rec? currentTerm(Db db) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  return db.first('SELECT * FROM terms WHERE starts <= ? AND ends >= ? ORDER BY starts DESC LIMIT 1', [now, now]) ?? db.first('SELECT * FROM terms ORDER BY starts DESC LIMIT 1');
+}
+
+/// Share of register days a student was in school this term, or null when no register was taken.
+double? attendanceRate(Db db, String stream, String student) {
+  final from = (currentTerm(db)?['starts'] as int?) ?? 0;
+  final days = db.count('SELECT count(*) FROM registers WHERE stream = ? AND day >= ?', [bytesOf(stream), from]);
+  if (days == 0) return null;
+  final away = db.count('SELECT count(*) FROM attendance WHERE student = ? AND day >= ? AND status IN (0, 2, 3)', [bytesOf(student), from]);
+  return ((days - away) / days).clamp(0, 1).toDouble();
+}
+
+/// Mean mastery (0 to 100) of a student over a subject's topics, or of the class when student is null.
+double? mastery(Db db, String subject, {String? student, String? stream}) {
+  if (student != null) {
+    return (db.value('SELECT avg(mastery) FROM progress WHERE student = ? AND item IN (SELECT id FROM topics WHERE subject = ?)', [bytesOf(student), bytesOf(subject)]) as num?)?.toDouble();
+  }
+  return (db.value(
+    '''SELECT avg(mastery) FROM progress WHERE item IN (SELECT id FROM topics WHERE subject = ?)
+       AND student IN (SELECT student FROM placements WHERE stream = ? AND "left" IS NULL)''',
+    [bytesOf(subject), bytesOf(stream ?? '')],
+  ) as num?)?.toDouble();
+}
+
+/// The weakest topic of a student in a subject, other than `except`.
+String? weakestTopic(Db db, String subject, String student, {String? except}) {
+  final r = db.first(
+    'SELECT t.name FROM progress p JOIN topics t ON t.id = p.item WHERE p.student = ? AND t.subject = ? AND t.id != ? ORDER BY p.mastery LIMIT 1',
+    [bytesOf(student), bytesOf(subject), bytesOf(except ?? '')],
+  );
+  return r?['name'] as String?;
+}
+
+String pct(double? x) => x == null ? '—' : '${(x * 100).round()}%';
+
+/// Band label for a percentage (0 to 100) from the curriculum's bands.
+String? bandFor(Db db, num? percent) {
+  if (percent == null) return null;
+  final p = percent.round();
+  return db.value('SELECT label FROM bands WHERE subject IS NULL AND min <= ? AND max >= ? ORDER BY position LIMIT 1', [p, p]) as String?;
+}
+
+/// Reports for a stream this term (the latest set), with what the user still has to write.
+class ReportSet {
+  ReportSet(this.title, this.total, this.classWritten, this.subject, this.lineTotal, this.lineWritten);
+  final String title;
+  final int total;
+  final int classWritten;
+
+  /// The subject the user writes line comments for here (if they teach one).
+  final ({String id, String name})? subject;
+  final int lineTotal;
+  final int lineWritten;
+}
+
+ReportSet? reportSet(Db db, Access a, String stream) {
+  final st = bytesOf(stream);
+  final latest = db.first('SELECT term, exam FROM reports WHERE stream = ? ORDER BY updated DESC LIMIT 1', [st]);
+  if (latest == null) return null;
+  final term = latest['term'];
+  // one set at a time: the exam's reports, or the term report (a student has one of each)
+  final total = db.count('SELECT count(*) FROM reports WHERE stream = ? AND term = ? AND exam IS ?', [st, term, latest['exam']]);
+  final written = db.count("SELECT count(*) FROM reports WHERE stream = ? AND term = ? AND exam IS ? AND coalesce(comment, '') != ''", [st, term, latest['exam']]);
+  final termName = (db.value('SELECT name FROM terms WHERE id = ?', [term]) as String?) ?? 'Term';
+  final exam = latest['exam'] == null ? null : db.value('SELECT name FROM exams WHERE id = ?', [latest['exam']]) as String?;
+  final mine = a.teaching.where((t) => t.stream == stream).firstOrNull;
+  ({String id, String name})? subject;
+  var lt = 0, lw = 0;
+  if (mine != null) {
+    final name = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(mine.subject)]) as String?) ?? 'Subject';
+    subject = (id: mine.subject, name: name);
+    lt = total;
+    lw = db.count(
+      "SELECT count(*) FROM lines l JOIN reports r ON r.id = l.report WHERE r.stream = ? AND r.term = ? AND r.exam IS ? AND l.subject = ? AND coalesce(l.comment, '') != ''",
+      [st, term, latest['exam'], bytesOf(mine.subject)],
+    );
+  }
+  return ReportSet(exam == null ? '$termName reports' : '$exam reports', total, written, subject, lt, lw);
+}
+
+/// The user writes the class teacher comment here (class teacher, not register cover).
+bool isClassTeacher(Access a, String stream) => a.classStreams.containsKey(stream) && a.classStreams[stream] == null;
+
+/// Register cover with an end date.
+int? coverUntil(Access a, String stream) => a.classStreams[stream];
+
+/// Changes some columns of a row through `Local.put`, keeping the others (put inserts the whole
+/// row, so NOT NULL columns must be present even when the row exists).
+void patch(Local l, Db db, String table, Map<String, Object?> pk, Map<String, Object?> changes) {
+  final where = pk.keys.map((k) => '"$k" = ?').join(' AND ');
+  final before = db.first('SELECT * FROM "$table" WHERE $where', pk.values.toList());
+  l.put(table, {...?before, ...pk, ...changes});
+}

@@ -1,0 +1,695 @@
+// Timetable solver, run on the device (phone or PC); the school only checks the draft for clashes.
+// Pure Dart: no Flutter, no database. Given the classes with their bell periods, who teaches what
+// (allocations) and, optionally, lessons to keep where they are, it places every lesson so that:
+//   * a teacher is never in two places at once (periods of different bell schedules clash when
+//     their times overlap),
+//   * a class has one lesson per period,
+//   * an allocation never gets more than its weekly lessons,
+//   * double lessons take two lesson periods in a row, with no break or lunch between them.
+// Softer goals, traded against each other in one cost: a subject at most once a day (a double counts
+// once), no teacher overloaded on one day or waiting long between lessons, heavy subjects not last.
+//
+// How: hardest lessons first (doubles, busy teachers, full classes), each to its cheapest free
+// period; a lesson with no free period moves the one or two lessons in its way back to the queue
+// (an ejection chain, bounded). Several such starts with different random orders, the best kept,
+// then a local search (move one lesson, or swap two lessons of a class) with simulated annealing.
+// The same input and seed give the same result, unless the time budget cuts the work short.
+
+import 'dart:isolate';
+import 'dart:math';
+import 'dart:typed_data';
+
+/// One bell period of a class's schedule. Only `kind` 0 (lesson) periods take lessons.
+class TtPeriod {
+  const TtPeriod(this.id, {this.kind = 0, required this.position, this.starts = 0, this.ends = 0});
+  final String id;
+  final int kind;
+  final int position;
+
+  /// Minutes after midnight; used to find clashes between different bell schedules.
+  final int starts;
+  final int ends;
+}
+
+/// A class with its bell periods (any order; sorted by position here).
+class TtStream {
+  const TtStream(this.id, this.periods);
+  final String id;
+  final List<TtPeriod> periods;
+}
+
+/// A teacher teaches a subject to a class `weekly` lessons a week, `doubles` of them as doubles.
+class TtAllocation {
+  const TtAllocation({required this.id, required this.stream, required this.subject, required this.teacher, required this.weekly, this.doubles = 0, this.heavy = false});
+  final String id;
+  final String stream;
+  final String subject;
+  final String teacher;
+  final int weekly;
+  final int doubles;
+
+  /// A demanding subject (Maths, sciences): better not in the last lesson of the day.
+  final bool heavy;
+}
+
+/// A lesson in the week: `period` is the first period, `span` 2 for a double.
+class TtPlacement {
+  const TtPlacement({required this.stream, required this.day, required this.period, required this.span, required this.allocation, this.kept = false});
+  final String stream;
+  final int day;
+  final String period;
+  final int span;
+  final String allocation;
+
+  /// Kept from the timetable it was asked to keep (not moved).
+  final bool kept;
+}
+
+enum TtReason { noBellTimes, noDoubleRoom, classFull, teacherFull, noCommonFree }
+
+/// A lesson that found no place, and why in plain words.
+class TtUnplaced {
+  const TtUnplaced({required this.allocation, required this.stream, required this.span, required this.reason, required this.words});
+  final String allocation;
+  final String stream;
+  final int span;
+  final TtReason reason;
+  final String words;
+}
+
+class TtInput {
+  const TtInput({
+    required this.streams,
+    required this.allocations,
+    this.days = const [1, 2, 3, 4, 5],
+    this.keep = const [],
+    this.seed = 1,
+    this.budgetMs = 2000,
+    this.restarts = 6,
+    this.steps = 0,
+  });
+  final List<TtStream> streams;
+  final List<TtAllocation> allocations;
+
+  /// Teaching days, 1 = Monday.
+  final List<int> days;
+
+  /// Lessons to keep where they are (e.g. from the published timetable).
+  final List<TtPlacement> keep;
+  final int seed;
+
+  /// Wall-clock limit for all the work. Within it, results depend only on the seed.
+  final int budgetMs;
+  final int restarts;
+
+  /// Local search steps; 0 = chosen from the size of the problem.
+  final int steps;
+}
+
+class TtResult {
+  const TtResult({required this.placements, required this.unplaced, required this.score, required this.lessons, required this.placed, required this.repeats, required this.millis, required this.seed});
+  final List<TtPlacement> placements;
+  final List<TtUnplaced> unplaced;
+
+  /// Soft cost of the placed lessons: lower is better (0 = every goal met).
+  final int score;
+
+  /// Lessons asked for (a double counts 2) and placed.
+  final int lessons;
+  final int placed;
+
+  /// Times a subject comes twice (or more) in one class on one day, doubles counted once.
+  final int repeats;
+  final int millis;
+  final int seed;
+}
+
+/// Runs [solve] off the UI isolate.
+Future<TtResult> solveInBackground(TtInput input) => Isolate.run(() => solve(input));
+
+TtResult solve(TtInput input) => _Solver(input).run();
+
+// ---------------------------------------------------------------------------------------------
+
+const _unplacedCost = 1000;
+
+class _Unit {
+  _Unit(this.alloc, this.stream, this.teacher, this.span, this.heavy);
+  final int alloc;
+  final int stream;
+  final int teacher;
+  final int span;
+  final bool heavy;
+  int day = -1;
+  int start = -1;
+  bool locked = false;
+  int tabu = -1;
+}
+
+class _Solver {
+  _Solver(this.input) : rng = Random(input.seed);
+  final TtInput input;
+  Random rng;
+  final watch = Stopwatch();
+
+  late final int nDays = input.days.length;
+  // streams
+  final streamIds = <String>[];
+  final streamIndex = <String, int>{};
+  final periods = <List<TtPeriod>>[]; // per stream, by position
+  final gp = <Int32List>[]; // stream local period -> global period
+  final starts1 = <List<int>>[];
+  final starts2 = <List<int>>[];
+  final lastLesson = <int>[];
+  final cells = <Int32List>[]; // stream: day * L + local -> unit
+  // global periods
+  final gIndex = <String, int>{};
+  final gStarts = <int>[];
+  final gEnds = <int>[];
+  late final List<List<int>> conflicts;
+  // teachers
+  final teacherIndex = <String, int>{};
+  final teacherAt = <Int32List>[]; // teacher: day * G + global -> unit
+  final teacherLoad = <int>[];
+  late final List<int> teacherCap;
+  late final List<List<int>> teacherDay; // teacher * D + day -> units
+  // allocations
+  late final Int32List allocDay; // alloc * D + day -> units placed
+  final units = <_Unit>[];
+  int iter = 0;
+
+  int get nG => gStarts.length;
+
+  void _setup() {
+    for (final s in input.streams) {
+      if (streamIndex.containsKey(s.id)) continue;
+      final si = streamIds.length;
+      streamIds.add(s.id);
+      streamIndex[s.id] = si;
+      final ps = [...s.periods]..sort((a, b) => a.position.compareTo(b.position));
+      periods.add(ps);
+      final g = Int32List(ps.length);
+      for (var i = 0; i < ps.length; i++) {
+        g[i] = gIndex.putIfAbsent(ps[i].id, () {
+          gStarts.add(ps[i].starts);
+          gEnds.add(ps[i].ends);
+          return gStarts.length - 1;
+        });
+      }
+      gp.add(g);
+      starts1.add([for (var i = 0; i < ps.length; i++) if (ps[i].kind == 0) i]);
+      starts2.add([for (var i = 0; i + 1 < ps.length; i++) if (ps[i].kind == 0 && ps[i + 1].kind == 0) i]);
+      lastLesson.add(starts1.last.isEmpty ? -1 : starts1.last.last);
+      cells.add(Int32List(nDays * ps.length)..fillRange(0, nDays * ps.length, -1));
+    }
+    conflicts = [
+      for (var a = 0; a < nG; a++)
+        gEnds[a] <= gStarts[a]
+            ? [a]
+            : [for (var b = 0; b < nG; b++) if (b == a || (gEnds[b] > gStarts[b] && gStarts[a] < gEnds[b] && gStarts[b] < gEnds[a])) b],
+    ];
+    allocDay = Int32List(input.allocations.length * nDays);
+    for (var ai = 0; ai < input.allocations.length; ai++) {
+      final a = input.allocations[ai];
+      final ti = teacherIndex.putIfAbsent(a.teacher, () {
+        teacherAt.add(Int32List(nDays * nG)..fillRange(0, nDays * nG, -1));
+        teacherLoad.add(0);
+        return teacherAt.length - 1;
+      });
+      final si = streamIndex[a.stream] ?? -1;
+      final weekly = max(0, a.weekly);
+      final doubles = min(max(0, a.doubles), weekly ~/ 2);
+      teacherLoad[ti] += weekly;
+      for (var k = 0; k < doubles; k++) {
+        units.add(_Unit(ai, si, ti, 2, a.heavy));
+      }
+      for (var k = 0; k < weekly - 2 * doubles; k++) {
+        units.add(_Unit(ai, si, ti, 1, a.heavy));
+      }
+    }
+    teacherCap = [for (final l in teacherLoad) (l / max(1, nDays)).ceil() + 1];
+    teacherDay = [for (var i = 0; i < teacherAt.length * nDays; i++) <int>[]];
+    // lessons to keep: each takes one unit of its allocation with the same span
+    final allocIndex = {for (var i = 0; i < input.allocations.length; i++) input.allocations[i].id: i};
+    for (final k in input.keep) {
+      final ai = allocIndex[k.allocation];
+      final d = input.days.indexOf(k.day);
+      if (ai == null || d < 0) continue;
+      final u = units.indexWhere((x) => x.alloc == ai && x.span == k.span && !x.locked);
+      if (u < 0) continue;
+      final unit = units[u];
+      if (unit.stream < 0) continue;
+      final li = periods[unit.stream].indexWhere((p) => p.id == k.period);
+      if (li < 0 || !(unit.span == 1 ? starts1 : starts2)[unit.stream].contains(li)) continue;
+      if (!_free(u, d, li)) continue;
+      _place(u, d, li);
+      unit.locked = true;
+    }
+  }
+
+  int _len(int si) => periods[si].length;
+
+  bool _free(int u, int d, int li) {
+    final x = units[u];
+    final c = cells[x.stream], L = _len(x.stream), g = gp[x.stream], t = teacherAt[x.teacher];
+    for (var k = 0; k < x.span; k++) {
+      final o = c[d * L + li + k];
+      if (o >= 0 && o != u) return false;
+      for (final q in conflicts[g[li + k]]) {
+        final o2 = t[d * nG + q];
+        if (o2 >= 0 && o2 != u) return false;
+      }
+    }
+    return true;
+  }
+
+  /// Lessons in the way of placing `u` at (d, li).
+  List<int> _blockers(int u, int d, int li) {
+    final x = units[u];
+    final c = cells[x.stream], L = _len(x.stream), g = gp[x.stream], t = teacherAt[x.teacher];
+    final out = <int>[];
+    for (var k = 0; k < x.span; k++) {
+      final o = c[d * L + li + k];
+      if (o >= 0 && o != u && !out.contains(o)) out.add(o);
+      for (final q in conflicts[g[li + k]]) {
+        final o2 = t[d * nG + q];
+        if (o2 >= 0 && o2 != u && !out.contains(o2)) out.add(o2);
+      }
+    }
+    return out;
+  }
+
+  void _place(int u, int d, int li) {
+    final x = units[u];
+    final c = cells[x.stream], L = _len(x.stream), g = gp[x.stream], t = teacherAt[x.teacher];
+    for (var k = 0; k < x.span; k++) {
+      c[d * L + li + k] = u;
+      t[d * nG + g[li + k]] = u;
+    }
+    x.day = d;
+    x.start = li;
+    allocDay[x.alloc * nDays + d]++;
+    teacherDay[x.teacher * nDays + d].add(u);
+  }
+
+  void _remove(int u) {
+    final x = units[u];
+    final d = x.day, li = x.start;
+    if (d < 0) return;
+    final c = cells[x.stream], L = _len(x.stream), g = gp[x.stream], t = teacherAt[x.teacher];
+    for (var k = 0; k < x.span; k++) {
+      c[d * L + li + k] = -1;
+      t[d * nG + g[li + k]] = -1;
+    }
+    allocDay[x.alloc * nDays + d]--;
+    teacherDay[x.teacher * nDays + d].remove(u);
+    x.day = -1;
+    x.start = -1;
+  }
+
+  // ---------- cost ----------
+
+  int _allocDayCost(int ai, int d) {
+    final c = allocDay[ai * nDays + d];
+    return c > 1 ? 8 * (c - 1) * (c - 1) : 0;
+  }
+
+  int _teacherDayCost(int ti, int d) {
+    final us = teacherDay[ti * nDays + d];
+    if (us.isEmpty) return 0;
+    var n = 0;
+    for (final u in us) {
+      n += units[u].span;
+    }
+    final over = n - teacherCap[ti];
+    var cost = over > 0 ? 4 * over * over : 0;
+    if (us.length > 1) {
+      // waiting between lessons: about one point per free period
+      final spans = [
+        for (final u in us) (gStarts[gp[units[u].stream][units[u].start]], gEnds[gp[units[u].stream][units[u].start + units[u].span - 1]]),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+      for (var i = 1; i < spans.length; i++) {
+        final gap = spans[i].$1 - spans[i - 1].$2;
+        if (gap > 0) cost += gap ~/ 35;
+      }
+    }
+    return cost;
+  }
+
+  int _unitCost(int u) {
+    final x = units[u];
+    if (x.day < 0) return _unplacedCost * x.span;
+    return x.heavy && x.start + x.span - 1 == lastLesson[x.stream] ? 3 : 0;
+  }
+
+  /// Cost of everything that `us` and days `ds` touch.
+  int _around(List<int> us, List<int> ds) {
+    var cost = 0;
+    final seenA = <int>{}, seenT = <int>{};
+    for (final u in us) {
+      final x = units[u];
+      cost += _unitCost(u);
+      for (final d in ds) {
+        if (d < 0) continue;
+        if (seenA.add(x.alloc * nDays + d)) cost += _allocDayCost(x.alloc, d);
+        if (seenT.add(x.teacher * nDays + d)) cost += _teacherDayCost(x.teacher, d);
+      }
+    }
+    return cost;
+  }
+
+  int _total() {
+    var cost = 0;
+    for (var u = 0; u < units.length; u++) {
+      cost += _unitCost(u);
+    }
+    for (var a = 0; a < input.allocations.length; a++) {
+      for (var d = 0; d < nDays; d++) {
+        cost += _allocDayCost(a, d);
+      }
+    }
+    for (var t = 0; t < teacherAt.length; t++) {
+      for (var d = 0; d < nDays; d++) {
+        cost += _teacherDayCost(t, d);
+      }
+    }
+    return cost;
+  }
+
+  int _unplacedLessons() {
+    var n = 0;
+    for (final x in units) {
+      if (x.day < 0 && x.stream >= 0) n += x.span;
+    }
+    return n;
+  }
+
+  List<int> _startsOf(int u) {
+    final x = units[u];
+    return x.stream < 0 ? const [] : (x.span == 1 ? starts1 : starts2)[x.stream];
+  }
+
+  // ---------- construction ----------
+
+  /// Puts `u` in its cheapest free place; false when there is none.
+  bool _placeBest(int u) {
+    final ss = _startsOf(u);
+    var best = -1, bestD = -1, bestL = -1;
+    for (var d = 0; d < nDays; d++) {
+      for (final li in ss) {
+        if (!_free(u, d, li)) continue;
+        final before = _around([u], [d]);
+        _place(u, d, li);
+        final c = (_around([u], [d]) - before) * 4 + rng.nextInt(4);
+        _remove(u);
+        if (best < 0 || c < best) {
+          best = c;
+          bestD = d;
+          bestL = li;
+        }
+      }
+    }
+    if (bestD < 0) return false;
+    _place(u, bestD, bestL);
+    return true;
+  }
+
+  /// Places `u` by moving the fewest lessons out of its way; they go back to `queue`.
+  bool _eject(int u, List<int> queue) {
+    final ss = _startsOf(u);
+    var best = -1, bestD = -1, bestL = -1;
+    List<int>? bestB;
+    for (var d = 0; d < nDays; d++) {
+      for (final li in ss) {
+        final b = _blockers(u, d, li);
+        if (b.isEmpty || b.length > 2) continue;
+        var ok = true, w = 0;
+        for (final v in b) {
+          if (units[v].locked || units[v].tabu > iter) ok = false;
+          w += units[v].span;
+        }
+        if (!ok) continue;
+        final c = w * 100 + rng.nextInt(60);
+        if (best < 0 || c < best) {
+          best = c;
+          bestD = d;
+          bestL = li;
+          bestB = b;
+        }
+      }
+    }
+    if (bestB == null) return false;
+    for (final v in bestB) {
+      _remove(v);
+      queue.add(v);
+    }
+    _place(u, bestD, bestL);
+    units[u].tabu = iter + 8 + rng.nextInt(8);
+    return true;
+  }
+
+  /// Places the queued lessons, kicking others out of the way at most `kicks` times. Returns what
+  /// is left unplaced.
+  List<int> _fill(List<int> queue, int kicks) {
+    final left = <int>[];
+    var i = 0;
+    while (i < queue.length) {
+      final u = queue[i++];
+      iter++;
+      if (units[u].day >= 0 || units[u].stream < 0) continue;
+      if (_placeBest(u)) continue;
+      if (kicks > 0 && _eject(u, queue)) {
+        kicks--;
+        continue;
+      }
+      left.add(u);
+    }
+    return left;
+  }
+
+  void _clear() {
+    for (var u = 0; u < units.length; u++) {
+      if (!units[u].locked) _remove(u);
+      units[u].tabu = -1;
+    }
+  }
+
+  List<int> _order() {
+    final load = List.filled(streamIds.length, 0);
+    for (final x in units) {
+      if (x.stream >= 0) load[x.stream] += x.span;
+    }
+    final key = <int, double>{};
+    final order = <int>[];
+    for (var u = 0; u < units.length; u++) {
+      final x = units[u];
+      if (x.locked || x.stream < 0) continue;
+      final room = max(1, nDays * starts1[x.stream].length);
+      key[u] = (x.span == 2 ? 1000 : 0) + teacherLoad[x.teacher] * 3 + 100 * load[x.stream] / room + rng.nextDouble() * 12;
+      order.add(u);
+    }
+    order.sort((a, b) => key[b]!.compareTo(key[a]!));
+    return order;
+  }
+
+  bool get _late => watch.elapsedMilliseconds > input.budgetMs;
+
+  TtResult run() {
+    watch.start();
+    _setup();
+    final kicks = units.length * 30;
+    List<(int, int)>? best;
+    var bestU = 1 << 30, bestC = 1 << 30;
+    for (var r = 0; r < max(1, input.restarts); r++) {
+      if (r > 0 && watch.elapsedMilliseconds > input.budgetMs * 0.45) break;
+      rng = Random(input.seed * 7919 + r);
+      _clear();
+      var left = _fill(_order(), kicks);
+      // the ejection chain may have left lessons out that fit now
+      left = _fill(left, 0);
+      final un = _unplacedLessons(), c = _total();
+      if (un < bestU || (un == bestU && c < bestC)) {
+        bestU = un;
+        bestC = c;
+        best = _snapshot();
+      }
+      if (bestU == 0 && r >= 1 && bestC == 0) break;
+    }
+    _restore(best!);
+    rng = Random(input.seed * 104729 + 1);
+    _search();
+    return _result();
+  }
+
+  List<(int, int)> _snapshot() => [for (final x in units) (x.day, x.start)];
+
+  void _restore(List<(int, int)> s) {
+    for (var u = 0; u < units.length; u++) {
+      if (!units[u].locked) _remove(u);
+    }
+    for (var u = 0; u < units.length; u++) {
+      if (!units[u].locked && s[u].$1 >= 0) _place(u, s[u].$1, s[u].$2);
+    }
+  }
+
+  // ---------- local search ----------
+
+  void _search() {
+    final movable = [for (var u = 0; u < units.length; u++) if (!units[u].locked && units[u].stream >= 0) u];
+    if (movable.isEmpty) return;
+    final steps = input.steps > 0 ? input.steps : min(400000, 250 * movable.length);
+    var cost = _total();
+    var bestCost = cost;
+    var best = _snapshot();
+    const t0 = 3.0, t1 = 0.05;
+    for (var step = 0; step < steps; step++) {
+      if ((step & 255) == 0 && _late) break;
+      final temp = t0 * pow(t1 / t0, step / steps);
+      // now and then, try again to fit a lesson that has no place
+      if (step % 50 == 0) {
+        final un = [for (final u in movable) if (units[u].day < 0) u];
+        if (un.isNotEmpty) {
+          cost += _tryInsert(un[rng.nextInt(un.length)]);
+          if (cost < bestCost) {
+            bestCost = cost;
+            best = _snapshot();
+          }
+          continue;
+        }
+      }
+      final u = movable[rng.nextInt(movable.length)];
+      final x = units[u];
+      if (x.day < 0) continue;
+      final ss = _startsOf(u);
+      final d = rng.nextInt(nDays), li = ss[rng.nextInt(ss.length)];
+      if (d == x.day && li == x.start) continue;
+      final d0 = x.day, l0 = x.start;
+      final b = _blockers(u, d, li);
+      int delta;
+      if (b.isEmpty) {
+        final before = _around([u], [d0, d]);
+        _remove(u);
+        _place(u, d, li);
+        delta = _around([u], [d0, d]) - before;
+        if (!_accept(delta, temp)) {
+          _remove(u);
+          _place(u, d0, l0);
+          continue;
+        }
+      } else if (b.length == 1 && units[b.first].stream == x.stream && units[b.first].span == x.span && !units[b.first].locked && units[b.first].start == li && units[b.first].day == d) {
+        // swap two lessons of the same class
+        final v = b.first;
+        final before = _around([u, v], [d0, d]);
+        _remove(u);
+        _remove(v);
+        if (!_free(u, d, li) || !_free(v, d0, l0)) {
+          _place(u, d0, l0);
+          _place(v, d, li);
+          continue;
+        }
+        _place(u, d, li);
+        _place(v, d0, l0);
+        delta = _around([u, v], [d0, d]) - before;
+        if (!_accept(delta, temp)) {
+          _remove(u);
+          _remove(v);
+          _place(u, d0, l0);
+          _place(v, d, li);
+          continue;
+        }
+      } else {
+        continue;
+      }
+      cost += delta;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = _snapshot();
+      }
+    }
+    _restore(best);
+  }
+
+  bool _accept(int delta, num temp) => delta <= 0 || rng.nextDouble() < exp(-delta / temp);
+
+  /// A short ejection chain for one unplaced lesson; kept only if fewer lessons are left out.
+  /// Returns the change in cost.
+  int _tryInsert(int u) {
+    final before = _total();
+    final unBefore = _unplacedLessons();
+    final snap = _snapshot();
+    iter += 1000;
+    _fill([u], 40);
+    // lessons kicked out and not put back stay out; keep the result only when it is better
+    final after = _total();
+    if (_unplacedLessons() < unBefore || (_unplacedLessons() == unBefore && after <= before)) return after - before;
+    _restore(snap);
+    return 0;
+  }
+
+  // ---------- result ----------
+
+  TtResult _result() {
+    final placements = <TtPlacement>[];
+    final unplaced = <TtUnplaced>[];
+    var lessons = 0, placed = 0;
+    final streamNeed = List.filled(streamIds.length, 0);
+    final teacherNeed = List.filled(teacherAt.length, 0);
+    for (final x in units) {
+      if (x.stream >= 0) streamNeed[x.stream] += x.span;
+      teacherNeed[x.teacher] += x.span;
+    }
+    for (final x in units) {
+      final a = input.allocations[x.alloc];
+      lessons += x.span;
+      if (x.day >= 0) {
+        placed += x.span;
+        placements.add(TtPlacement(stream: a.stream, day: input.days[x.day], period: periods[x.stream][x.start].id, span: x.span, allocation: a.id, kept: x.locked));
+        continue;
+      }
+      final (reason, words) = _why(x, streamNeed, teacherNeed);
+      unplaced.add(TtUnplaced(allocation: a.id, stream: a.stream, span: x.span, reason: reason, words: words));
+    }
+    var repeats = 0;
+    for (final c in allocDay) {
+      if (c > 1) repeats += c - 1;
+    }
+    return TtResult(placements: placements, unplaced: unplaced, score: _total() - _unplacedCost * (lessons - placed), lessons: lessons, placed: placed, repeats: repeats, millis: watch.elapsedMilliseconds, seed: input.seed);
+  }
+
+  (TtReason, String) _why(_Unit x, List<int> streamNeed, List<int> teacherNeed) {
+    if (x.stream < 0 || starts1[x.stream].isEmpty) return (TtReason.noBellTimes, 'The class has no bell times with lesson periods.');
+    if (x.span == 2 && starts2[x.stream].isEmpty) {
+      return (TtReason.noDoubleRoom, 'A double lesson needs two lesson periods in a row with no break between, and the bell times have none.');
+    }
+    final room = nDays * starts1[x.stream].length;
+    if (streamNeed[x.stream] > room) return (TtReason.classFull, 'The class has ${streamNeed[x.stream]} lessons a week but only $room lesson periods.');
+    final cap = nDays * _teacherPeriods(x.teacher);
+    if (teacherNeed[x.teacher] > cap) return (TtReason.teacherFull, 'The teacher has ${teacherNeed[x.teacher]} lessons a week but there are only $cap lesson periods.');
+    return (TtReason.noCommonFree, x.span == 2 ? 'No two periods in a row left where both the class and the teacher are free.' : 'No period left where both the class and the teacher are free.');
+  }
+
+  /// Most lessons a teacher can give in a day: lesson periods of their classes that do not overlap.
+  int _teacherPeriods(int ti) {
+    final gs = <int>{};
+    for (final x in units) {
+      if (x.teacher != ti || x.stream < 0) continue;
+      for (final li in starts1[x.stream]) {
+        gs.add(gp[x.stream][li]);
+      }
+    }
+    final list = gs.toList()..sort((a, b) => gEnds[a].compareTo(gEnds[b]));
+    var n = 0, end = -1 << 30;
+    final seenBad = <int>{};
+    for (final g in list) {
+      if (gEnds[g] <= gStarts[g]) {
+        if (seenBad.add(g)) n++;
+        continue;
+      }
+      if (gStarts[g] >= end) {
+        n++;
+        end = gEnds[g];
+      }
+    }
+    return n;
+  }
+}

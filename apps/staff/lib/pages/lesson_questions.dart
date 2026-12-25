@@ -1,0 +1,466 @@
+// The lesson's question bank (mirrors the questions half of dashboard/src/pages/Lesson.tsx): the list,
+// one question (?q=<id>) in a side panel on desktop or a page on phones, and the question editor.
+
+import 'package:eduxal_core/content.dart' show RichLine;
+import 'package:eduxal_core/eduxal_core.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+
+import '../api.dart';
+import '../session.dart';
+import 'content_doc.dart';
+import 'content_widgets.dart';
+import 'jobs_widgets.dart';
+import 'question_editor.dart';
+
+class QuestionsTab extends StatefulWidget {
+  const QuestionsTab({super.key, required this.lesson, required this.chain, required this.questions, required this.error, required this.reload, this.openId});
+  final Json lesson;
+  final List<Place> chain;
+  final List<Json>? questions;
+  final Object? error;
+  final Future<void> Function() reload;
+
+  /// `?q=<id>`: the question to show.
+  final String? openId;
+  @override
+  State<QuestionsTab> createState() => _QuestionsTabState();
+}
+
+class _QuestionsTabState extends State<QuestionsTab> {
+  bool _retired = false;
+  String? _opened;
+
+  List<Place> _chainOf(String q) => [...widget.chain, (scope: 8, object: q)];
+  bool get _lessonRetired => widget.lesson.i('status') == 3;
+  bool get _canAdd => session.can('questions', 'draft', widget.chain) && !_lessonRetired;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncOpen();
+  }
+
+  @override
+  void didUpdateWidget(covariant QuestionsTab old) {
+    super.didUpdateWidget(old);
+    _syncOpen();
+  }
+
+  /// Opens the question named in the address once; closing it takes ?q away.
+  void _syncOpen() {
+    final id = widget.openId;
+    if (id == null || id == _opened) return;
+    _opened = id;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await openPanel<void>(
+        context,
+        wide: true,
+        title: 'Question',
+        builder: (_) => QuestionPanel(
+          id: id,
+          row: widget.questions?.where((x) => x.str('id') == id).firstOrNull,
+          lessonId: widget.lesson.str('id'),
+          chain: _chainOf(id),
+          lessonRetired: _lessonRetired,
+          onChanged: widget.reload,
+        ),
+      );
+      _opened = null;
+      if (mounted && widget.openId == id) setQuery(context, {'q': null});
+    });
+  }
+
+  Future<void> _add() async {
+    final id = await openQuestionEditor(context, lesson: widget.lesson.str('id'), canSubmit: session.can('questions', 'submit for review', widget.chain));
+    if (id == null || !mounted) return;
+    forget();
+    await widget.reload();
+    if (mounted) setQuery(context, {'q': id});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = widget.questions;
+    final retiredCount = (all ?? const []).where((q) => q.i('status') == 3).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionTitle(
+          'Questions',
+          top: 0,
+          trailing: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (retiredCount > 0)
+                FilterChip(selected: _retired, onSelected: (v) => setState(() => _retired = v), label: Text('Retired (${n(retiredCount)})')),
+              if (_canAdd)
+                PageFab(
+                  fab: FabButton(icon: Icons.add, label: 'Add a question', onPressed: _add),
+                ),
+            ],
+          ),
+        ),
+        if (widget.error != null && all == null)
+          ErrorState(error: widget.error, retry: widget.reload)
+        else if (all == null)
+          const Skeleton(rows: 4, height: 64)
+        else
+          _list(all.where((q) => _retired || q.i('status') != 3).toList()),
+      ],
+    );
+  }
+
+  Widget _list(List<Json> list) {
+    if (list.isEmpty) {
+      return EmptyState(
+        icon: Icons.layers_outlined,
+        title: 'No questions yet',
+        body: _canAdd ? 'Add questions with the add button. Each one is reviewed like the lesson.' : 'Nobody has written questions for this lesson.',
+      );
+    }
+    return Column(
+      children: [
+        Group(
+          children: [
+            for (final (i, q) in list.indexed)
+              Opacity(
+                opacity: q.i('status') == 3 ? 0.6 : 1,
+                child: LineTile(
+                  selected: widget.openId == q.str('id'),
+                  onTap: () => setQuery(context, {'q': q.str('id')}),
+                  leading: Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(8)),
+                    child: Text(
+                      '${i + 1}',
+                      style: Ex.text(size: 13, weight: FontWeight.w700, color: Ex.muted),
+                    ),
+                  ),
+                  title: q.str('stem').isEmpty
+                      ? Text('No text yet', style: Ex.text(color: Ex.muted))
+                      : RichLine(q.str('stem'), maxLines: 2, style: Ex.text(weight: FontWeight.w500)),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusChip(label(questionKind, q.i('kind'))),
+                        Text(marksText(q.i('marks')), style: Ex.mutedSmall),
+                        Difficulty(q.i('difficulty')),
+                        if (q.i('source') == 1) const ToneChip('AI', tone: Tone.info),
+                      ],
+                    ),
+                  ),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [StatusChip(label(contentStatus, q.i('status')))]),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ---------- one question ----------
+
+class QuestionPanel extends StatefulWidget {
+  const QuestionPanel({
+    super.key,
+    required this.id,
+    this.row,
+    required this.lessonId,
+    required this.chain,
+    required this.lessonRetired,
+    required this.onChanged,
+  });
+  final String id;
+  final Json? row;
+  final String lessonId;
+  final List<Place> chain;
+  final bool lessonRetired;
+  final Future<void> Function() onChanged;
+  @override
+  State<QuestionPanel> createState() => _QuestionPanelState();
+}
+
+class _QuestionPanelState extends State<QuestionPanel> {
+  Json? _row;
+  ItemData? _it;
+  Object? _error;
+  Mode _mode = Mode.draft;
+  Json? _viewing; // an older version's info, when one is open
+  Future<Json>? _old;
+  bool _busy = false;
+
+  Json? get _q => _row ?? widget.row;
+  int get _status => _q?.i('status') ?? 0;
+  bool _may(String a) => session.can('questions', a, widget.chain);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load({bool forgetCache = false}) async {
+    if (forgetCache) forget();
+    try {
+      final r = await Future.wait<Object>([api.question(widget.id), loadItem('questions', widget.id)]);
+      if (mounted) {
+        setState(() {
+          _row = r[0] as Json;
+          _it = r[1] as ItemData;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _changed() async {
+    await _load(forgetCache: true);
+    await widget.onChanged();
+  }
+
+  void _act(Future<void> Function() run) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await run();
+    } catch (e) {
+      toastError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _submit() => _act(() async {
+    await api.submit('questions', widget.id, _it!.latest!.str('version'));
+    toast('Question sent for review');
+    await _changed();
+  });
+
+  void _publish() => confirmAction(
+    context,
+    title: 'Publish this question now?',
+    body: 'It goes live without waiting for three approvals.',
+    action: 'Publish now',
+    danger: false,
+    run: () async {
+      await api.publish('questions', widget.id, _it!.latest!.str('version'));
+      toast('Question published');
+      await _changed();
+    },
+  );
+
+  void _retire() => confirmAction(
+    context,
+    title: 'Retire this question?',
+    body: 'It leaves the question bank and any review in progress stops. Its versions and reviews are kept.',
+    action: 'Retire question',
+    run: () async {
+      await api.retireQuestion(widget.id);
+      toast('Question retired');
+      await _changed();
+    },
+  );
+
+  Future<void> _edit() async {
+    final src = _it?.draft ?? _it?.liveDoc;
+    final id = await openQuestionEditor(
+      context,
+      lesson: widget.lessonId,
+      question: _q,
+      initial: readQuestion(src?.obj('content')),
+      canSubmit: session.can('questions', 'submit for review', widget.chain),
+    );
+    if (id != null) await _changed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q;
+    final it = _it;
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (q != null) _head(q, it),
+        const SizedBox(height: 14),
+        if (_error != null)
+          ErrorState(error: _error, retry: _changed)
+        else if (it == null || q == null)
+          const Skeleton(rows: 4, height: 64)
+        else
+          ..._body(q, it),
+      ],
+    );
+  }
+
+  Widget _head(Json q, ItemData? it) {
+    final live = _status != 3;
+    final wide = isWide(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Question', style: Ex.heading(size: 21)),
+              const SizedBox(height: 3),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  StatusChip(label(questionKind, q.i('kind'))),
+                  Text(marksText(q.i('marks')), style: Ex.mutedSmall),
+                  Difficulty(q.i('difficulty')),
+                  Text('${sourceName(q['source'])} · added ${ago(q.n('created'))}', style: Ex.mutedSmall),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (live && _may('edit') && !widget.lessonRetired) ...[
+          SizedBox(width: wide ? 14 : 8),
+          Tip(icon: Icons.edit_outlined, label: 'Edit (saves a new version)', onPressed: it == null ? null : _edit),
+        ],
+        if (live && _may('retire')) ...[
+          SizedBox(width: wide ? 14 : 8),
+          Tip(icon: Icons.delete_outline, label: 'Retire question', danger: true, onPressed: _retire),
+        ],
+        if (live && it?.latest != null && session.can('jobs', 'start AI run', widget.chain)) ...[
+          SizedBox(width: wide ? 14 : 8),
+          // Phones: a 40px round button, as the web's .ai-try-btn; wider screens show the label.
+          if (wide)
+            Tooltip(
+              message: 'Try marking a sample answer',
+              child: OutlinedButton(
+                onPressed: () => openTryMarking(context, q),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [Icon(Icons.auto_awesome_outlined, size: 16), SizedBox(width: 8), Text('Try marking')],
+                ),
+              ),
+            )
+          else
+            Tip(icon: Icons.auto_awesome_outlined, label: 'Try marking a sample answer', onPressed: () => openTryMarking(context, q)),
+        ],
+        // Room for the panel's floating close button.
+        const SizedBox(width: 50),
+      ],
+    );
+  }
+
+  List<Widget> _body(Json q, ItemData it) {
+    final showPublish = _may('publish') && it.pending && _status != 3;
+    final showSubmit = _may('submit for review') && it.pending && _status == 0 && !it.sentBack;
+    return [
+      // As the web's state bar: status on the left, publish and submit on the right.
+      StateBar(
+        status: StatusLine(status: _status, item: it),
+        actions: [
+          if (showPublish) OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
+          if (showSubmit)
+            FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit for review')),
+        ],
+      ),
+      if (it.sentBack && _status == 0) SentBackNote(canEdit: _may('edit')),
+      if (it.verdicts.isNotEmpty) ...[const SizedBox(height: 10), VerdictList(reviews: it.verdicts)],
+      if (canReview(widget.chain, _status, it.review))
+        ReviewBox(kind: 'questions', object: widget.id, version: it.review!.str('version'), chain: widget.chain, onDone: (_) => _changed()),
+      const SizedBox(height: 16),
+      if (_viewing != null) _older(q) else _current(q, it),
+      const SizedBox(height: 6),
+      Details(
+        summary: Text.rich(
+          TextSpan(
+            children: [
+              const TextSpan(text: 'Versions '),
+              TextSpan(
+                text: '(${n(it.items.length)})',
+                style: Ex.text(color: Ex.muted),
+              ),
+            ],
+          ),
+        ),
+        child: VersionList(
+          items: it.items,
+          needed: it.needed,
+          selected: _viewing?.s('version'),
+          onOpen: (v) => setState(() {
+            final latest = v.s('version') == it.latest?.s('version');
+            _viewing = latest ? null : v;
+            _old = latest ? null : fetchVersion('questions', widget.id, v.str('version'));
+          }),
+        ),
+      ),
+    ];
+  }
+
+  Widget _older(Json q) {
+    final v = _viewing!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text('Viewing an older version · ${v.s('author_name') ?? sourceName(v['source'])} · ${dateTime(v.n('created'))}', style: Ex.mutedSmall),
+            TextButton(onPressed: () => setState(() => _viewing = null), child: const Text('Back to latest')),
+          ],
+        ),
+        FutureBuilder<Json>(
+          future: _old,
+          builder: (context, snap) => snap.data == null
+              ? (snap.hasError ? ErrorState(error: snap.error) : const Skeleton(rows: 2))
+              : ContentView(kind: 'questions', content: snap.data!.obj('content'), qkind: q.i('kind'), marks: q.i('marks'), lesson: widget.lessonId),
+        ),
+      ],
+    );
+  }
+
+  Widget _current(Json q, ItemData it) {
+    final both = it.draftV != null && it.live != null;
+    final switcher = both ? ModeSwitch(value: _mode, onChanged: (m) => setState(() => _mode = m)) : null;
+    if (both && _mode == Mode.compare) {
+      return Column(
+        children: [
+          switcher!,
+          SideBySide(
+            kind: 'questions',
+            qkind: q.i('kind'),
+            lesson: widget.lessonId,
+            left: ('Live', it.liveDoc?.obj('content')),
+            right: ('Latest draft', it.draft?.obj('content')),
+          ),
+        ],
+      );
+    }
+    final v = _mode == Mode.live || it.draftV == null ? it.liveDoc : it.draft;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ?switcher,
+        if (v == null)
+          Text('No version saved yet.', style: Ex.text(color: Ex.muted))
+        else
+          ContentView(kind: 'questions', content: v.obj('content'), qkind: q.i('kind'), marks: q.i('marks'), lesson: widget.lessonId),
+      ],
+    );
+  }
+}

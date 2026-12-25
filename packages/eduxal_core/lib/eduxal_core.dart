@@ -1,0 +1,18 @@
+/// Shared code for Eduxal Flutter apps: API client, brand theme, formatting and common widgets.
+library;
+
+export 'src/action_icons.dart';
+export 'src/icon_map.g.dart';
+export 'src/api/client.dart';
+export 'src/api/json.dart';
+export 'src/api/tokens.dart';
+export 'src/format.dart';
+export 'src/icons.dart';
+export 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
+export 'src/theme.dart';
+export 'src/widgets/basics.dart';
+export 'src/widgets/code_boxes.dart';
+export 'src/widgets/dialogs.dart';
+export 'src/widgets/detail.dart';
+export 'src/widgets/loads.dart';
+export 'src/widgets/curve_bar.dart';
