@@ -23,11 +23,13 @@ class NetWatch with WidgetsBindingObserver {
     if (_on != null) return;
     final w = _on = NetWatch._();
     WidgetsBinding.instance.addObserver(w);
-    try {
+    // guarded: on Linux the plugin talks to NetworkManager over the system bus, and a machine
+    // without one fails asynchronously; that must stay quiet (resume and retries still work)
+    runZonedGuarded(() {
       w._sub = Connectivity().onConnectivityChanged.listen((r) {
         if (r.any((x) => x != ConnectivityResult.none)) session.netBack();
       }, onError: (Object _) {});
-    } catch (_) {}
+    }, (_, _) {});
   }
 
   @override
