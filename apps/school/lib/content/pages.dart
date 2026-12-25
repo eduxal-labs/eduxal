@@ -3,6 +3,7 @@
 // stays on the device for offline use. People who work at the school see answers and rubric
 // points; guardians get questions without them (the school worker leaves them out).
 
+import '../ui/network.dart' show RetryWhenOnline;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -67,9 +68,15 @@ class TopicPage extends StatefulWidget {
   State<TopicPage> createState() => _TopicPageState();
 }
 
-class _TopicPageState extends State<TopicPage> {
+class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
   late final ContentStore _store = ContentStore(School.of(context).id);
   late Future<TopicContent> _content = _store.topic(widget.topic);
+  bool _failed = false;
+
+  @override
+  void whenBackOnline() {
+    if (_failed) setState(() => (_failed = false, _content = _store.topic(widget.topic)));
+  }
   late String _tab = widget.tab;
 
   @override
@@ -80,6 +87,7 @@ class _TopicPageState extends State<TopicPage> {
       future: _content,
       builder: (context, snap) {
         final c = snap.data;
+        _failed = snap.hasError;
         Widget body;
         if (c == null) {
           body = Padding(
@@ -206,19 +214,28 @@ class LessonPage extends StatefulWidget {
   State<LessonPage> createState() => _LessonPageState();
 }
 
-class _LessonPageState extends State<LessonPage> {
+class _LessonPageState extends State<LessonPage> with RetryWhenOnline {
   late final ContentStore _store = ContentStore(School.of(context).id);
-  late final Future<Lesson> _lesson = _store.lesson(widget.id, widget.version).then((l) {
+  late Future<Lesson> _lesson = _get();
+  bool _failed = false;
+
+  Future<Lesson> _get() => _store.lesson(widget.id, widget.version).then((l) {
     // pictures and videos too, so the lesson opens offline next time
     _store.keep(widget.id, widget.version).ignore();
     return l;
   });
 
   @override
+  void whenBackOnline() {
+    if (_failed) setState(() => (_failed = false, _lesson = _get()));
+  }
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<Lesson>(
     future: _lesson,
     builder: (context, snap) {
       final l = snap.data;
+      _failed = snap.hasError;
       return DrillPage(
         title: l?.title ?? widget.name,
         children: [

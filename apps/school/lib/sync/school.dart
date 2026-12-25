@@ -169,7 +169,9 @@ class SchoolSync extends ChangeNotifier {
       final ch = IOWebSocketChannel.connect(
         Uri.parse('$syncBase/schools/$id/sync'),
         headers: {'authorization': 'Bearer ${tokens.value!.access}'},
-        connectTimeout: const Duration(seconds: 20),
+        connectTimeout: const Duration(seconds: 15),
+        // a link that died without closing (Wi-Fi gone) is noticed within ~40 s, not never
+        pingInterval: const Duration(seconds: 20),
       );
       _ch = ch;
       ch.ready.then((_) {
@@ -204,7 +206,8 @@ class SchoolSync extends ChangeNotifier {
     }
     _retry?.cancel();
     _retry = Timer(Duration(seconds: _backoff), connect);
-    _backoff = (_backoff * 2).clamp(1, 60);
+    // capped low: a network that comes back is used within seconds (NetWatch also retries at once)
+    _backoff = (_backoff * 2).clamp(1, 15);
   }
 
   /// Set by the session: refreshes the access token.
@@ -406,6 +409,16 @@ class SchoolSync extends ChangeNotifier {
   }
 
   bool get online => _ch != null && link != Link.offline;
+
+  /// [online] as a listenable that changes only when it flips: screens rebuild on it (School).
+  final onlineNow = ValueNotifier<bool>(demoMode);
+
+  @override
+  void notifyListeners() {
+    final o = demoMode || online;
+    if (onlineNow.value != o) onlineNow.value = o;
+    super.notifyListeners();
+  }
 
   /// A refused change: what the user did, why, and how much was undone.
   Map<String, Object?>? rejected(String changeHex) {

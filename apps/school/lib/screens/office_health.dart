@@ -13,6 +13,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import 'academics.dart' show scopedTerm;
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_a_common.dart' show PlusButton;
@@ -43,14 +44,17 @@ class HealthArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final week = DateTime.now().millisecondsSinceEpoch - 7 * 86400000;
+    final scoped = scopedTerm(context);
+    // inside a term: that term's visits; otherwise the last week
+    final week = scoped?.starts ?? DateTime.now().millisecondsSinceEpoch - 7 * 86400000;
+    final until = scoped?.ends ?? DateTime.now().millisecondsSinceEpoch + 86400000;
     return SchoolWatch<(List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>, int)>(
       tables: const {'visits', 'conditions', 'students', 'placements'},
       query: (db, s) => (
         db.select('$_visitSql WHERE v.outcome = ? ORDER BY v.time', [Outcome.resting]),
-        db.select('$_visitSql WHERE v.outcome != ? AND v.time > ? ORDER BY v.time DESC', [Outcome.resting, week]),
+        db.select('$_visitSql WHERE v.outcome != ? AND v.time > ? AND v.time <= ? ORDER BY v.time DESC', [Outcome.resting, week, until]),
         db.select('SELECT c.*, st.name AS sname FROM conditions c JOIN students st ON st.id = c.student ORDER BY c.severity DESC, st.name'),
-        db.count('SELECT count(*) FROM visits WHERE time > ?', [week]),
+        db.count('SELECT count(*) FROM visits WHERE time > ? AND time <= ?', [week, until]),
       ),
       builder: (context, v) {
         final (inBay, recent, conditions, weekCount) = v;

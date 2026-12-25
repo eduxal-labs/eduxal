@@ -127,6 +127,19 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A network came up or the app came back: try the System API and every school now.
+  void netBack() {
+    if (tokens.value == null || demoMode) return;
+    _retryIn = 10;
+    if (offline) {
+      _again?.cancel();
+      unawaited(refresh());
+    }
+    for (final s in _schools.values) {
+      s.syncNow();
+    }
+  }
+
   /// The sync engine for one school (opened on first use). Signed out, screens that are still
   /// closing get an empty stand-in, so a wiped school file is not created again.
   SchoolSync school(String id) {

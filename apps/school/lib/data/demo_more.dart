@@ -495,6 +495,9 @@ void seedOfficeA(Seed s, Uint8List me) {
   // terms and timetable: last year's term 3, a second bell schedule, a draft timetable
   final y = s.now.year;
   s.ins('terms', {'id': s.id(), 'year': y - 1, 'number': 3, 'name': 'Term 3 ${y - 1}', 'starts': s.ms - 150 * 86400000, 'ends': s.ms - 90 * 86400000, 'created': s.ms});
+  s.ins('terms', {'id': s.id(), 'year': y - 1, 'number': 2, 'name': 'Term 2 ${y - 1}', 'starts': s.ms - 250 * 86400000, 'ends': s.ms - 170 * 86400000, 'created': s.ms});
+  s.ins('terms', {'id': s.id(), 'year': y - 1, 'number': 1, 'name': 'Term 1 ${y - 1}', 'starts': s.ms - 350 * 86400000, 'ends': s.ms - 270 * 86400000, 'created': s.ms});
+  s.ins('terms', {'id': s.id(), 'year': y, 'number': 2, 'name': 'Term 2 $y', 'starts': s.ms + 75 * 86400000, 'ends': s.ms + 160 * 86400000, 'created': s.ms});
   final lower = s.id();
   s.ins('schedules', {'id': lower, 'name': 'Lower primary', 'created': s.ms});
   final times = [(480, 515, 0, 'Period 1'), (515, 550, 0, 'Period 2'), (550, 580, 1, 'Break'), (580, 615, 0, 'Period 3'), (615, 650, 0, 'Period 4'), (650, 720, 2, 'Lunch'), (720, 755, 0, 'Period 5')];

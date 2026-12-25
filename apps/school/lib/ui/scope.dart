@@ -3,6 +3,7 @@
 // screen (full screen on phones, inside the sidebar layout on desktop) keeping the school.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
@@ -29,8 +30,10 @@ class SchoolCtx {
   String cash(int? cents) => money(cents ?? 0, currency);
 }
 
-class School extends InheritedWidget {
-  const School({super.key, required this.ctx, required super.child});
+/// The open school for the screens below. It also rebuilds them when the school's connection
+/// comes or goes, so "needs a connection" notes and buttons follow the network by themselves.
+class School extends InheritedNotifier<ValueListenable<bool>> {
+  School({super.key, required this.ctx, required super.child}) : super(notifier: ctx.sync.onlineNow);
   final SchoolCtx ctx;
 
   static SchoolCtx of(BuildContext context) {
@@ -42,7 +45,7 @@ class School extends InheritedWidget {
   static SchoolCtx? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<School>()?.ctx;
 
   @override
-  bool updateShouldNotify(School old) => old.ctx != ctx;
+  bool updateShouldNotify(School old) => old.ctx != ctx || super.updateShouldNotify(old);
 }
 
 /// Opens a drill-down screen. Phones: a full-screen route over the bottom bar. Desktop: inside

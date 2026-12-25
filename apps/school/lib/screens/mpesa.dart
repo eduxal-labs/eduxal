@@ -225,10 +225,14 @@ class _ChannelsPageState extends State<ChannelsPage> {
   SchoolCtx get s => School.of(context);
   bool get _live => !demoMode && s.sync.online;
 
+  /// Whether the list came from the server (else from this device's copy, while offline).
+  bool _fresh = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_items == null && !_loading) _load();
+    // first open, and again once the connection is back (School rebuilds this page when it flips)
+    if (!_loading && (_items == null || (_live && !_fresh))) _load();
   }
 
   /// The synced rows (only active channels are copied): what the demo and offline devices show.
@@ -245,7 +249,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
     setState(() => _loading = true);
     try {
       final items = await api.channels(s.id);
-      if (mounted) setState(() => (_items = channelItems(items), _error = null));
+      if (mounted) setState(() => (_items = channelItems(items), _error = null, _fresh = true));
     } catch (e) {
       if (mounted) setState(() => (_items = _synced(), _error = e));
     } finally {

@@ -60,7 +60,8 @@ class _AuditPageState extends State<AuditPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_items.isEmpty && !_loading && !_done && _error == null) _load();
+    // first open, and again once the connection is back after a failed load
+    if (_items.isEmpty && !_loading && !_done && (_error == null || School.of(context).sync.online)) _load();
   }
 
   Map<String, Object?> _query() => {

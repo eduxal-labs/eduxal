@@ -6,6 +6,8 @@
 // Desktop: sidebar with every destination in its group, the school switcher on top and the account
 // at the bottom, search on top.
 
+import '../screens/academics.dart';
+import '../screens/children_data.dart' show currentTerm;
 import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -81,11 +83,8 @@ const _destInfo = {
   'people': Dest('people', 'Staff', Icons.badge_outlined, 'People'),
   'roles': Dest('roles', 'Roles and access', Icons.key_outlined, 'People'),
   'terms': Dest('terms', 'Terms and timetable', Icons.event_outlined, 'Learning'),
-  'exams': Dest('exams', 'Exams and reports', Icons.description_outlined, 'Learning'),
-  'fees': Dest('fees', 'Fees', Icons.account_balance_wallet_outlined, 'Money'),
-  'health': Dest('health', 'Health', Icons.medical_services_outlined, 'Care'),
-  'discipline': Dest('discipline', 'Discipline', Icons.flag_outlined, 'Care'),
-  'notices': Dest('notices', 'Write notices', Icons.campaign_outlined, 'School'),
+  // exams, grades, fees, health, discipline and notices belong to a term, so they open inside one
+  'academics': Dest('academics', 'Academics', Icons.school_outlined, 'Learning'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
 };
@@ -94,10 +93,10 @@ const _destInfo = {
 const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 
 /// Short bar labels where the full name is long.
-const _barLabel = {'terms': 'Timetable', 'exams': 'Exams', 'roles': 'Roles', 'notices': 'Notices', 'history': 'History'};
+const _barLabel = {'terms': 'Timetable', 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'fees', 'exams', 'people', 'terms', 'health', 'discipline', 'notices', 'roles', 'history', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'people', 'terms', 'roles', 'history', 'school'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Learning', 'Money', 'Care', 'School'];
 
@@ -106,7 +105,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -140,6 +139,7 @@ Widget destPage(String key) => switch (key) {
   'more' => const MorePage(),
   'today' => const TodayScreen(),
   'history' => const AuditPage(),
+  'academics' => const AcademicsScreen(),
   _ => areaPage(key),
 };
 
@@ -177,7 +177,12 @@ class _SchoolShellState extends State<SchoolShell> {
     ScanUploads.watch(_sync);
     AnswerUploads.of(_sync).kick();
     final s = widget.initialSection;
-    if (s != null) _section = s == 'office' ? 'more' : s;
+    if (s != null && termAreas.contains(s)) {
+      _section = 'academics';
+      _termStart = s;
+    } else if (s != null) {
+      _section = s == 'office' ? 'more' : s;
+    }
   }
 
   @override
@@ -193,6 +198,9 @@ class _SchoolShellState extends State<SchoolShell> {
 
   /// A context below this school's scope (search actions open sheets that need it).
   BuildContext get _inner => (isWide(context) ? _content.currentContext : _pageKey.currentContext) ?? context;
+
+  /// A term section asked for at start (development START), opened once the shell is built.
+  String? _termStart;
 
   Spot get _here => (section: _section, area: null);
 
@@ -216,6 +224,24 @@ class _SchoolShellState extends State<SchoolShell> {
   /// Desktop: switches the content (Back returns).
   void _select(String key) {
     final wide = isWide(context);
+    // a term's section (a Home card about fees, a notification about a visit): open the current
+    // term at that section; with no term yet, the Academics list
+    if (termAreas.contains(key)) {
+      final t = currentTerm(_sync.db);
+      final ctx = _ctx;
+      if (t == null || ctx == null) {
+        if (_barKeys.contains('academics') || wide) _select('academics');
+        return;
+      }
+      final route = MaterialPageRoute<void>(builder: (_) => School(ctx: ctx, child: TermPage(term: t, section: key)));
+      if (!wide) {
+        Navigator.of(context).push(route);
+      } else {
+        if (_section != 'academics') _select('academics');
+        WidgetsBinding.instance.addPostFrameCallback((_) => _content.currentState?.push(route));
+      }
+      return;
+    }
     final onTop = ModalRoute.of(context)?.isCurrent ?? true;
     if (!wide && (!_barKeys.contains(key) || !onTop)) {
       _push(key);
@@ -291,6 +317,11 @@ class _SchoolShellState extends State<SchoolShell> {
         );
         _ctx = ctx;
         final page = _page(single, access);
+        if (_termStart != null) {
+          final k = _termStart!;
+          _termStart = null;
+          WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _select(k) : null);
+        }
         if (!_started && widget.initialScreen != null) {
           _started = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {

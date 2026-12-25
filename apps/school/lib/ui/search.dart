@@ -1,6 +1,7 @@
 // Search: runs on the device (works offline), finds only what this user's data holds (students,
 // staff, streams, notices) plus actions they can take. Desktop opens it with Ctrl K.
 
+import '../screens/academics.dart' show termSectionsFor;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
@@ -69,6 +70,7 @@ List<Hit> search(SchoolCtx s, String q) {
     if (a.anywhere('terms', 'create')) ('Create a term', 'new term dates calendar', Icons.event_outlined, (c) => createTerm(c, s)),
     if (a.anywhere('relations', 'assign')) ('Give a role', 'access permission cover role', Icons.key_outlined, (c) => go(c, const GrantPage())),
     for (final d in destsFor(a)) ('Open ${d.label}', d.group, d.icon, (c) => s.openSection(d.key)),
+    for (final t in termSectionsFor(a)) ('Open ${t.label} this term', 'academics term ${t.key}', t.icon, (c) => s.openSection(t.key)),
     ('School notices', 'announcements', Icons.campaign_outlined, (c) => s.openSection('school')),
   ];
   for (final x in acts) {

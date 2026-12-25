@@ -11,6 +11,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'academics.dart' show scopedTerm;
 import 'exam_marks.dart';
 import 'office.dart';
 import 'office_a_common.dart' show PlusButton;
@@ -91,16 +92,21 @@ List<ReportSet> reportSets(Db db, Object? term) {
   return out;
 }
 
+/// Which half of the area a term page shows: its exams, or its grades (report cards by class).
+enum ExamsPart { both, exams, grades }
+
 class ExamsArea extends StatelessWidget {
-  const ExamsArea({super.key});
+  const ExamsArea({super.key, this.part = ExamsPart.both});
+  final ExamsPart part;
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
+    final scoped = scopedTerm(context);
     return SchoolWatch<(String, List<Map<String, Object?>>, List<ReportSet>)>(
       tables: const {'exams', 'papers', 'reports', 'terms', 'placements'},
       query: (db, s) {
-        final t = currentTerm(db);
+        final t = scoped ?? currentTerm(db);
         final exams = db.select(
           'SELECT e.id, e.name, e.starts, e.ends, e.status, (SELECT count(*) FROM papers p WHERE p.exam = e.id) AS papers FROM exams e WHERE e.term = ? ORDER BY e.starts',
           [t?.id],
@@ -109,7 +115,8 @@ class ExamsArea extends StatelessWidget {
       },
       builder: (context, v) {
         final (term, exams, sets) = v;
-        final termId = currentTerm(s.db)?.id;
+        final termId = (scoped ?? currentTerm(s.db))?.id;
+        final showExams = part != ExamsPart.grades, showGrades = part != ExamsPart.exams;
         final ready = sets.where((x) => x.ready).toList();
         final canPublish = s.access.anywhere('reports', 'publish_all');
         final byExam = <String, List<ReportSet>>{};
@@ -118,14 +125,15 @@ class ExamsArea extends StatelessWidget {
         }
         final note = const Note('Publishing tells guardians. Reports stay live after that: a corrected mark updates the mean and position.', tint: Tint.muted);
         return AreaPage(
-          title: 'Exams and reports',
-          subtitle: term,
-          action: canPublish && ready.isNotEmpty ? 'Publish the ready reports' : null,
+          title: switch (part) { ExamsPart.exams => 'Exams', ExamsPart.grades => 'Grades', _ => 'Exams and reports' },
+          subtitle: scoped == null ? term : null,
+          action: showGrades && canPublish && ready.isNotEmpty ? 'Publish the ready reports' : null,
           onAction: () => publishSets(context, ready),
           icon: Icons.campaign_outlined,
           asFab: false,
-          rail: [note],
+          rail: [if (showGrades) note],
           children: [
+            if (showExams)
             Group(
               title: 'Exams',
               empty: 'No exams this term yet.',
@@ -143,6 +151,7 @@ class ExamsArea extends StatelessWidget {
                   ),
               ],
             ),
+            if (showGrades)
             for (final ex in byExam.entries)
               TableGroup(
                 title: ex.key == 'Term report' ? 'Term reports by class' : '${ex.key} reports by class',
@@ -161,7 +170,7 @@ class ExamsArea extends StatelessWidget {
                     ),
                 ],
               ),
-            if (byExam.isEmpty) const Group(title: 'Reports by class', empty: 'No reports have been made this term yet.', children: []),
+            if (showGrades && byExam.isEmpty) const Group(title: 'Reports by class', empty: 'No reports have been made this term yet.', children: []),
           ],
         );
       },

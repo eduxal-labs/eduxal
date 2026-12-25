@@ -16,14 +16,18 @@ import 'office.dart';
 import 'office_a_common.dart' show devGo;
 import 'office_b_common.dart';
 import 'office_b_fees.dart';
+import 'academics.dart' show scopedTerm;
 import 'mpesa.dart';
 import 'invoices_send.dart';
 import '../ui/summary.dart' show streamName;
 
 class FeesData {
-  FeesData(this.db);
+  FeesData(this.db, [this.scope]);
   final Db db;
-  late final term = currentTerm(db);
+
+  /// The term a term page opened Fees on: structures and payments are then that term's.
+  final ({Object? id, String name, int starts, int ends})? scope;
+  late final term = scope ?? currentTerm(db);
   late final billed = (db.value('SELECT sum(total - waived) FROM invoices WHERE status != 3') as int?) ?? 0;
   late final _owing = db.first('''SELECT count(DISTINCT student) AS n, coalesce(sum(bal), 0) AS total FROM (
       SELECT i.student, i.total - i.waived - coalesce((SELECT sum(amount) FROM settlements WHERE invoice = i.id), 0) AS bal
@@ -37,11 +41,16 @@ class FeesData {
       AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.student = p.student AND i.status IN (0, 1)) ORDER BY p.paid DESC''');
   late final failed = db.select(failedRequestsSql, [DateTime.now().millisecondsSinceEpoch - 7 * 86400000]);
   late final channel = db.first('SELECT kind, number, name FROM channels WHERE provider = 0 AND status = 2 ORDER BY "primary" DESC LIMIT 1');
-  late final structures = db.select('SELECT st.*, t.name AS tname FROM structures st LEFT JOIN terms t ON t.id = st.term ORDER BY t.starts DESC, st.status, st.name');
+  late final structures = scope == null
+      ? db.select('SELECT st.*, t.name AS tname FROM structures st LEFT JOIN terms t ON t.id = st.term ORDER BY t.starts DESC, st.status, st.name')
+      : db.select('SELECT st.*, t.name AS tname FROM structures st LEFT JOIN terms t ON t.id = st.term WHERE st.term = ? ORDER BY st.status, st.name', [scope!.id]);
   late final waivers = db.select(pendingWaiversSql);
   late final owed = owing(db);
-  late final recent = db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
-      ORDER BY p.paid DESC LIMIT 8''');
+  late final recent = scope == null
+      ? db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
+      ORDER BY p.paid DESC LIMIT 8''')
+      : db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
+      WHERE p.paid BETWEEN ? AND ? ORDER BY p.paid DESC LIMIT 200''', [scope!.starts, scope!.ends]);
 }
 
 class FeesArea extends StatefulWidget {
@@ -61,9 +70,10 @@ class _FeesAreaState extends State<FeesArea> {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
+    final scope = scopedTerm(context);
     return SchoolWatch<FeesData>(
       tables: const {'invoices', 'payments', 'settlements', 'structures', 'fees', 'waivers', 'requests', 'students', 'terms', 'channels'},
-      query: (db, s) => FeesData(db),
+      query: (db, s) => FeesData(db, scope),
       builder: (context, d) {
         final wide = isWide(context);
         final canRecord = s.access.anywhere('payments', 'cash') || s.access.anywhere('payments', 'bank');

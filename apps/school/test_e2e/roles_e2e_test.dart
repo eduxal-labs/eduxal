@@ -12,6 +12,7 @@
 
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
+import 'package:eduxal_school/screens/academics.dart' show termSectionsFor;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -288,13 +289,13 @@ void main() {
 
   final expected = <String, ({List<String> bar, List<String> office, bool single})>{
     // owner with no children: the busiest office work in the bar, the rest under More
-    'owner': (bar: ['today', 'students', 'fees', 'exams', 'more'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline'], single: false),
+    'owner': (bar: ['today', 'students', 'academics', 'people', 'more'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline'], single: false),
     // every teacher may report incidents, which they do (and follow up) in Discipline
-    'tom': (bar: ['today', 'classes', 'discipline', 'school'], office: ['discipline'], single: false),
-    'tina': (bar: ['today', 'classes', 'discipline', 'school'], office: ['discipline'], single: false),
-    'gary': (bar: ['today', 'children', 'classes', 'discipline', 'school'], office: ['discipline'], single: false),
-    'ben': (bar: ['today', 'children', 'fees', 'school'], office: ['fees'], single: false),
-    'nina': (bar: ['today', 'health', 'school'], office: ['health'], single: false),
+    'tom': (bar: ['today', 'classes', 'academics', 'school'], office: ['discipline'], single: false),
+    'tina': (bar: ['today', 'classes', 'academics', 'school'], office: ['discipline'], single: false),
+    'gary': (bar: ['today', 'children', 'classes', 'academics', 'school'], office: ['discipline'], single: false),
+    'ben': (bar: ['today', 'children', 'academics', 'school'], office: ['fees'], single: false),
+    'nina': (bar: ['today', 'academics', 'school'], office: ['health'], single: false),
     'pat': (bar: ['today', 'children', 'school'], office: [], single: true),
     'kim': (bar: ['today', 'school'], office: [], single: true),
   };
@@ -303,6 +304,8 @@ void main() {
     test('$person: sections, bar and More match their roles; app and school agree on every probe', () async {
       final d = person == 'owner' ? ownerDev : await join(person);
       final v = view(d, person);
+      // Academics: the term sections each one may open
+      expect([for (final t in termSectionsFor(accessOf(d, person))) t.key], {'owner': ['grades', 'exams', 'fees', 'health', 'discipline', 'notices'], 'tom': ['discipline'], 'tina': ['discipline'], 'gary': ['discipline'], 'ben': ['fees'], 'nina': ['health'], 'pat': <String>[], 'kim': <String>[]}[person], reason: 'term sections');
       final want = expected[person]!;
       // ignore: avoid_print
       print('$person  bar=${v.bar}  more=${v.more}  office=${v.office}  single=${v.single}');
@@ -346,7 +349,7 @@ void main() {
     final d = await join('cara');
     final v = view(d, 'cara');
     expect(v.office, ['fees']);
-    expect(v.bar, ['today', 'fees', 'school']);
+    expect(v.bar, ['today', 'academics', 'school']);
     final bad = await disagreements(d, 'cara');
     expect(bad, isEmpty, reason: bad.join('\n'));
     expect(accessOf(d, 'cara').can('payments', 'cash', studentChain(d, amina)), isTrue);
@@ -513,8 +516,8 @@ void main() {
     // ignore: avoid_print
     print('gary (all)  $v');
     expect(v.office, ['fees', 'health', 'discipline']);
-    expect(v.bar, ['today', 'children', 'classes', 'fees', 'more']);
-    expect(v.more, ['health', 'discipline', 'school']);
+    expect(v.bar, ['today', 'children', 'classes', 'academics', 'school']);
+    expect(v.more, isEmpty);
     final asks = needsTheyCannotDo(d, 'gary');
     expect(asks, isEmpty, reason: asks.join('\n'));
     final bad = await disagreements(d, 'gary');

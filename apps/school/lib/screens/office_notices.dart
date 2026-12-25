@@ -7,6 +7,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import 'academics.dart' show scopedTerm;
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_b_common.dart';
@@ -18,10 +19,15 @@ class NoticesArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
+    // inside a term: drafts and what was published during it
+    final scoped = scopedTerm(context);
     return SchoolWatch<List<Map<String, Object?>>>(
       tables: const {'notices', 'targets', 'reads', 'guardians', 'staff'},
       query: (db, s) => [
-        for (final n in db.select('SELECT * FROM notices ORDER BY published IS NOT NULL, pinned DESC, coalesce(published, updated) DESC'))
+        for (final n in db.select(
+          'SELECT * FROM notices WHERE (? IS NULL OR published IS NULL OR published BETWEEN ? AND ?) ORDER BY published IS NOT NULL, pinned DESC, coalesce(published, updated) DESC',
+          [scoped?.starts, scoped?.starts, scoped?.ends],
+        ))
           () {
             final ts = targetsOf(db, n['id']);
             final r = recipients(db, ts, (n['audience'] as int?) ?? 0);

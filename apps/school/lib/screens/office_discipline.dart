@@ -11,6 +11,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import 'academics.dart' show scopedTerm;
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_b_common.dart';
@@ -56,24 +57,26 @@ class DisciplineArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
+    final scoped = scopedTerm(context);
     return SchoolWatch<(List<Event>, List<Event>, List<Event>, List<Map<String, Object?>>, int)>(
       tables: const {'incidents', 'students', 'placements'},
       query: (db, s) {
         // the current term; before the first term starts (or between terms), the last 90 days
-        final term = currentTerm(db);
+        final term = scoped ?? currentTerm(db);
         final now = DateTime.now().millisecondsSinceEpoch;
-        final since = term == null || term.starts > now ? now - 90 * 86400000 : term.starts;
+        final since = term == null || (scoped == null && term.starts > now) ? now - 90 * 86400000 : term.starts;
+        final until = scoped?.ends ?? now + 86400000;
         return (
           events(db, 'i.status = 0 AND i.action IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NOT NULL'),
-          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE i.created >= ? ORDER BY i.created DESC', [since]),
+          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE i.created >= ? AND i.created <= ? ORDER BY i.created DESC', [since, until]),
           since,
         );
       },
       builder: (context, v) {
         final (waiting, untold, open, term, since) = v;
-        final inTerm = currentTerm(s.db)?.starts == since;
+        final inTerm = (scoped ?? currentTerm(s.db))?.starts == since;
         final canDecide = s.access.anywhere('incidents', 'decide');
         final canNotify = s.access.anywhere('incidents', 'notify');
         final canClose = s.access.anywhere('incidents', 'close');
