@@ -208,12 +208,16 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
   late final _name = TextEditingController(text: widget.row?.str('name') ?? '');
   late final _description = TextEditingController(text: widget.row?.str('description') ?? '');
   late final Set<String> _picked = {...widget.before};
+  late final _identifier = TextEditingController(text: widget.row?.s('identifier') ?? '');
+  late bool _needs = (widget.row?.s('identifier') ?? '').isNotEmpty;
+  late bool _numeric = widget.row == null || (widget.row!.s('identifier') ?? '').isEmpty || widget.row!.i('numeric') == 1;
   final _form = GlobalKey<FormState>();
 
   @override
   void dispose() {
     _name.dispose();
     _description.dispose();
+    _identifier.dispose();
     super.dispose();
   }
 
@@ -221,12 +225,29 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
     if (!(_form.currentState?.validate() ?? false)) return;
     final row = widget.row;
     final name = _name.text.trim(), description = _description.text.trim();
+    final had = (row?.s('identifier') ?? '').isNotEmpty;
+    if (had && !_needs) {
+      final ok = await confirmAction(
+        context,
+        title: 'Stop asking for ${row!.s('identifier')}?',
+        body: 'Numbers already saved on students are kept.',
+        action: 'Stop asking',
+        run: () async {},
+      );
+      if (!ok || !mounted) return;
+    }
     await run(() async {
       final body = <String, dynamic>{'name': name};
       if (description.isNotEmpty) {
         body['description'] = description;
       } else if (row != null) {
         body['description'] = null;
+      }
+      if (_needs) {
+        body['identifier'] = _identifier.text.trim();
+        body['numeric'] = _numeric ? 1 : 0;
+      } else if (had) {
+        body['identifier'] = null;
       }
       final String id;
       if (row != null) {
@@ -285,6 +306,50 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
               keyboardType: TextInputType.multiline,
             ),
           ),
+          // A number the curriculum gives each student (CBC: assessment number), beside the school's admission number.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MergeSemantics(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text('Students need a curriculum number', style: Ex.text(size: 14, weight: FontWeight.w600)),
+                    ),
+                    Switch(value: _needs, onChanged: busy ? null : (v) => setState(() => _needs = v)),
+                  ],
+                ),
+              ),
+              Text(
+                'For a number this curriculum gives each student, such as an assessment number. Schools ask for it when they admit a student, and it can be added later.',
+                style: Ex.mutedSmall,
+              ),
+            ],
+          ),
+          if (_needs) ...[
+            _Above(
+              "What it's called",
+              field: TextFormField(
+                controller: _identifier,
+                maxLength: 60,
+                buildCounter: _noCounter,
+                decoration: const InputDecoration(hintText: 'Assessment number'),
+                validator: (v) => _needs && (v ?? '').trim().isEmpty ? "Enter what it's called." : null,
+                textInputAction: TextInputAction.done,
+              ),
+            ),
+            _Above(
+              'Kind',
+              field: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _Pill(label: 'Whole number', on: _numeric, radio: true, onTap: busy ? null : () => setState(() => _numeric = true)),
+                  _Pill(label: 'Text', on: !_numeric, radio: true, onTap: busy ? null : () => setState(() => _numeric = false)),
+                ],
+              ),
+            ),
+          ],
           if (session.canAny('offerings', 'add') && countries.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,8 +424,11 @@ class _Above extends StatelessWidget {
 
 /// A toggle pill with a flag, as the web's multi field.
 class _Pill extends StatelessWidget {
-  const _Pill({required this.code, required this.label, required this.on, this.onTap});
-  final String code;
+  const _Pill({this.code, required this.label, required this.on, this.onTap, this.radio = false});
+  final String? code;
+
+  /// One of a choice: a round mark instead of the checkbox.
+  final bool radio;
   final String label;
   final bool on;
   final VoidCallback? onTap;
@@ -385,13 +453,12 @@ class _Pill extends StatelessWidget {
                 height: 16,
                 decoration: BoxDecoration(
                   color: on ? Ex.tealInk : Ex.white,
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(radio ? 8 : 3),
                   border: Border.all(color: on ? Ex.tealInk : Ex.muted, width: 1.2),
                 ),
                 child: on ? const Icon(LucideIcons.check, size: 12, color: Colors.white) : null,
               ),
-              const SizedBox(width: 7),
-              Flag(code, width: 19, height: 14, radius: 2),
+              if (code != null) ...[const SizedBox(width: 7), Flag(code!, width: 19, height: 14, radius: 2)],
               const SizedBox(width: 7),
               Text(
                 label,

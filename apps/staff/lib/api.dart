@@ -239,7 +239,18 @@ class StaffApi {
   Future<Json> createNode(String level, ({String level, String id})? parent, Json b) =>
       c.post(parent == null ? '/system/$level' : '/system/${parent.level}/${parent.id}/$level', b);
   Future<Json> updateNode(String level, String id, Json b) => c.patch('/system/$level/$id', b);
-  Future<Json> deleteNode(String level, String id) => c.delete('/system/$level/$id');
+
+  /// Deletes a node and, with [all], everything under it (409 not_empty / in_use carry `contents`).
+  /// A lesson is deleted for good only with forever=1 (a bare DELETE retires it, for older builds).
+  Future<Json> deleteNode(String level, String id, {bool all = false}) =>
+      c.delete('/system/$level/$id', level == 'lessons' ? {'forever': '1'} : (all ? {'all': '1'} : null));
+
+  /// What deleting a node removes: { grades, subjects, topics, lessons, questions, versions, media, files, members, roles,
+  /// reviews, runs, used: { schools, plans, subscriptions, trials }, blocked }. Counts include the node at its own level.
+  Future<Json> nodeContents(String level, String id) => c.get('/system/$level/$id/contents');
+
+  /// Retire a lesson: schools stop getting it; its history is kept.
+  Future<Json> retireLesson(String id) => c.post('/system/lessons/$id/retire', {});
   Future<Json> offer(String curriculum, String code) => c.put('/system/curriculums/$curriculum/countries/$code');
   Future<Json> withdraw(String curriculum, String code) => c.delete('/system/curriculums/$curriculum/countries/$code');
 
@@ -262,6 +273,17 @@ class StaffApi {
 
   /// Subscription: { id, school, school_name, plan, plan_name, price, currency, unit, months, seats, discount, status (0 trial,1 active,2 past due,3 cancelled), starts, ends, created, updated }
   Future<List<Json>> subscriptions({String? school, int? status}) => c.items('/system/subscriptions', {'school': school, 'status': status});
+
+  /// A school's payment channels: [{id, provider 0 M-Pesa, kind 0 paybill|1 till, number, name, account, primary, status, created, updated}].
+  /// Credentials are never read back.
+  Future<List<Json>> channels(String school) => c.items('/system/schools/$school/channels');
+
+  /// {kind, number, name, account?, key, secret, passkey, sandbox?, store?, primary?} -> {items, id, callbacks, confirm, validate}
+  Future<Json> addChannel(String school, Map<String, Object?> body) => c.post('/system/schools/$school/channels', body);
+
+  /// {name?, account?, primary?, status? 2|3, key+secret+passkey to rotate} -> {items}
+  Future<Json> updateChannel(String school, String id, Map<String, Object?> body) => c.patch('/system/schools/$school/channels/$id', body);
+  Future<Json> removeChannel(String school, String id) => c.delete('/system/schools/$school/channels/$id');
 
   /// + grades [{id,name}], usage [{month, learners, updated}]
   Future<Json> subscription(String id) => c.get('/system/subscriptions/$id');

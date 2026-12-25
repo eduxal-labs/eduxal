@@ -70,3 +70,6 @@ const offerStatus = <int, Label>{
   4: ('Withdrawn', Tone.off),
 };
 const payUnit = <int, String>{0: 'month', 1: 'hour', 2: 'reviewed item'};
+
+const channelStatus = <int, Label>{0: ('Pending', Tone.wait), 1: ('Verified', Tone.info), 2: ('Active', Tone.ok), 3: ('Disabled', Tone.off)};
+const channelKind = {0: 'Paybill', 1: 'Till'};

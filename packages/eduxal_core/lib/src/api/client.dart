@@ -29,6 +29,10 @@ String errorText(Object? e) {
   if (e is String) return e;
   if (e is ApiError) {
     if (e.code == 'sent_back') return 'Reviewers sent this version back. Save a new version with the changes to submit again.';
+    if (e.code == 'school_not_opened') return "The school's owner must open the school in the app once first.";
+    if (e.code == 'school_unavailable') return "The school can't be reached right now. Try again in a moment.";
+    if (e.code == 'channel_exists') return 'That number is already set up for payments.';
+    if (e.code == 'credentials_rejected') return 'Safaricom rejected these keys. Check the consumer key, secret and passkey.';
     if (e.code == 'invalid_content') return 'Not saved: ${e.message}';
     if (e.code == 'last_admin') {
       return 'Not changed: nobody else could manage roles afterwards. Give another active staff member role management first.';

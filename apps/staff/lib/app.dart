@@ -90,6 +90,7 @@ class StaffApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: theme,
             scaffoldMessengerKey: messengerKey,
+            builder: toastHost,
             routerConfig: router,
           );
         }
@@ -98,6 +99,7 @@ class StaffApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: theme,
           scaffoldMessengerKey: messengerKey,
+          builder: toastHost,
           home: switch (session.status) {
             Status.signedOut => const SignInPage(),
             Status.notStaff => _Notice(
@@ -160,7 +162,10 @@ class _SplashState extends State<_Splash> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Semantics(label: 'Loading', child: Image(image: Ex.logo, width: 56, height: 56)),
+            Semantics(
+              label: 'Loading',
+              child: Image(image: Ex.logo, width: 56, height: 56),
+            ),
             AnimatedOpacity(
               opacity: _stage >= 1 ? 1 : 0,
               duration: const Duration(milliseconds: 300),

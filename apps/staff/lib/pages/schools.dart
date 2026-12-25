@@ -9,6 +9,7 @@ import '../api.dart';
 import '../labels.dart';
 import '../route_args.dart';
 import '../session.dart';
+import 'school_payments.dart';
 import 'school_register.dart';
 import 'schools_kit.dart';
 import 'staff_shared.dart' show Toolbar, showSheet;
@@ -464,6 +465,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
           ),
 
           SchoolBilling(school: s.str('id'), leave: widget.leave),
+          SchoolPayments(school: s.str('id')),
 
           // Owners
           DetailBlock(
