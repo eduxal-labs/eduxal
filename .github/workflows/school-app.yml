@@ -72,6 +72,44 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: android-bundle, path: apps/school/eduxal-android.aab, retention-days: 30 }
 
+  # Installs an APK from the website, then installs this run's APK over it on an Android 14 emulator,
+  # the way a phone updates, and keeps what the installer said (Geek's phone said "App not installed").
+  update:
+    needs: [android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: android, path: apk }
+      - name: Older builds from the website
+        run: |
+          curl -fsSL -o dec24.apk https://files.eduxal.com/app/builds/20261224-110818/android/eduxal-android.apk
+          curl -fsSL -o dec25.apk https://files.eduxal.com/app/builds/20261225-164400/android/eduxal-android.apk
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          for f in dec24.apk dec25.apk apk/eduxal-android.apk; do echo "== $f"; "$AAPT" dump badging "$f" | grep -E "^package:|sdkVersion|targetSdk"; done | tee update.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            echo "== fresh install of Dec 24" >> update.txt; adb install dec24.apk >> update.txt 2>&1 || echo "FAILED" >> update.txt
+            adb shell monkey -p com.eduxal.school -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 15; adb shell am force-stop com.eduxal.school
+            echo "== Dec 25 16:44 over Dec 24 (both versionCode 1)" >> update.txt; adb install -r dec25.apk >> update.txt 2>&1 || echo "FAILED" >> update.txt
+            echo "== this run over Dec 25" >> update.txt; adb install -r apk/eduxal-android.apk >> update.txt 2>&1 || echo "FAILED" >> update.txt
+            adb shell dumpsys package com.eduxal.school | grep -E "versionCode|versionName|installerPackageName|firstInstallTime|lastUpdateTime" >> update.txt || true
+            adb logcat -d | grep -iE "PackageManager|PackageInstaller|INSTALL_FAILED" | tail -40 >> update.txt || true
+      - if: always()
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          cat update.txt || true
+          gh release delete app-update-check --yes --cleanup-tag || true
+          gh release create app-update-check update.txt --prerelease --target "${{ github.sha }}" --title "Eduxal update check" --notes "Installs older website APKs, then this run's APK over them on an Android 14 emulator (${GITHUB_SHA::7})." || true
+
   linux:
     runs-on: ubuntu-22.04
     defaults: { run: { working-directory: apps/school } }

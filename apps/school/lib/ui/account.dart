@@ -7,6 +7,7 @@
 import 'package:country_flags/country_flags.dart';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, CodeBoxes, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
@@ -140,6 +141,7 @@ class _AccountBodyState extends State<AccountBody> {
                 Item(icon: LucideIcons.trash2, title: 'Delete account', tint: Tint.red, danger: true, onTap: _delete),
               ],
             ),
+            const VersionLabel(),
           ],
         );
       },
@@ -768,5 +770,34 @@ class _SessionRowState extends State<SessionRow> {
     if (days == 1) return 'Yesterday';
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return t.year == now.year ? '${t.day} ${m[t.month - 1]}' : '${t.day} ${m[t.month - 1]} ${t.year}';
+  }
+}
+
+
+/// The installed version at the foot of the profile page, e.g. "Version 0.1.0 (build 66)", so anyone
+/// can tell which build a phone runs. Same wording and place in Console.
+class VersionLabel extends StatelessWidget {
+  const VersionLabel({super.key});
+
+  static final Future<PackageInfo> _info = PackageInfo.fromPlatform();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PackageInfo>(
+      future: _info,
+      builder: (context, snap) {
+        final i = snap.data;
+        if (i == null) return const SizedBox(height: 40);
+        final build = i.buildNumber.isEmpty ? '' : ' (build ${i.buildNumber})';
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Text(
+            'Version ${i.version}$build',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF6B7280)),
+          ),
+        );
+      },
+    );
   }
 }
