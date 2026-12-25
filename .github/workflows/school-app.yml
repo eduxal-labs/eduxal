@@ -152,7 +152,10 @@ jobs:
         with: { name: windows, path: apps/school/eduxal-setup.exe, retention-days: 14 }
 
   macos:
-    runs-on: macos-latest
+    # Intel runner: Apple-silicon macos-latest jobs sat in GitHub's queue and were dropped ("not acquired
+    # by Runner ... capacity constraints") on Dec 25. Flutter's release build is universal (Intel + Apple
+    # silicon) either way.
+    runs-on: macos-15-intel
     defaults: { run: { working-directory: apps/school } }
     steps:
       - uses: actions/checkout@v4
@@ -171,7 +174,7 @@ jobs:
 
   # iOS is only built (no signing team yet), so a broken iOS build shows here; nothing is published.
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     defaults: { run: { working-directory: apps/school } }
     steps:
       - uses: actions/checkout@v4
@@ -182,7 +185,8 @@ jobs:
       - run: flutter build ios --release --build-number=${{ github.run_number }} --no-codesign $FCM
 
   preview:
-    needs: [android, linux, windows, macos]
+    # the Mac build follows on its own (publish-mac), so it never holds the other platforms back
+    needs: [android, linux, windows]
     # macOS runners are sometimes unavailable: publish the other platforms anyway (the last good Mac
     # build stays in latest.json)
     if: ${{ !cancelled() && needs.android.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' }}
@@ -194,7 +198,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          rm -f out/*.aab
+          rm -f out/*.aab out/*.dmg
           gh release delete app-preview --yes --cleanup-tag || true
           gh release create app-preview out/* --prerelease --target "${{ github.sha }}" \
             --title "Eduxal app preview" \
@@ -203,7 +207,7 @@ jobs:
   # Puts the builds on files.eduxal.com under app/builds/ only (the old app's builds/ and app/builds/
   # are never touched), with app/builds/latest.json and index.json in the same format as the old app's.
   publish:
-    needs: [android, linux, windows, macos]
+    needs: [android, linux, windows]
     # macOS runners are sometimes unavailable: publish the other platforms anyway (the last good Mac
     # build stays in latest.json)
     if: ${{ !cancelled() && needs.android.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' }}
@@ -246,13 +250,8 @@ jobs:
           cp out/eduxal-android.apk up/android/
           # no Mac build this time: keep pointing at the last good one
           rclone copyto "r2:${R2_BUCKET}/app/builds/latest.json" prev.json 2>/dev/null || echo '{}' > prev.json
-          if [ -f out/eduxal-macos.dmg ]; then
-            cp out/eduxal-macos.dmg up/macos/
-            MAC="$P/macos/eduxal-macos.dmg"; MACSIZE=$(stat -c %s up/macos/eduxal-macos.dmg)
-          else
-            MAC=$(jq -r '.artifacts.macos // empty' prev.json); MACSIZE=$(jq -r '.sizes.macos // 0' prev.json)
-            echo "::warning::No macOS build in this run; latest.json keeps ${MAC:-none}"
-          fi
+          # the Mac build is added by publish-mac when it finishes; until then keep the last good one
+          MAC=$(jq -r '.artifacts.macos // empty' prev.json); MACSIZE=$(jq -r '.sizes.macos // 0' prev.json)
           cp out/eduxal-setup.exe up/windows/
           cp out/eduxal-linux-x64.deb out/eduxal-linux-x64.AppImage up/linux/
           size() { stat -c %s "$1"; }
@@ -276,3 +275,61 @@ jobs:
           curl -sf -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
             -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
             --data '{"files":["https://files.eduxal.com/app/builds/latest.json","https://files.eduxal.com/app/builds/index.json"]}' || echo "Cache purge failed (files still update within the cache time)"
+
+  # The Mac .dmg on its own: once publish has put this run's other builds up, add the .dmg to the same
+  # build folder and point latest.json at it (only while latest.json is still this run's, so an older
+  # Mac build never replaces a newer one), and attach it to the app-preview release.
+  publish-mac:
+    needs: [macos, publish]
+    if: ${{ !cancelled() && needs.macos.result == 'success' && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: macos, path: out }
+      - name: Install rclone
+        run: curl -fsSL https://rclone.org/install.sh | sudo bash
+      - name: Configure rclone for R2
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+        run: |
+          mkdir -p ~/.config/rclone
+          cat > ~/.config/rclone/rclone.conf << EOC
+          [r2]
+          type = s3
+          provider = Cloudflare
+          access_key_id = ${R2_ACCESS_KEY_ID}
+          secret_access_key = ${R2_SECRET_ACCESS_KEY}
+          endpoint = https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
+          acl = private
+          no_check_bucket = true
+          EOC
+      - name: Add the Mac build to app/builds/
+        env:
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          rclone copyto "r2:${R2_BUCKET}/app/builds/latest.json" latest.json
+          if [ "$(jq -r .commit latest.json)" != "$SHA" ]; then echo "::notice::A newer build is published; its own Mac build follows it"; exit 0; fi
+          BUILD=$(jq -r .build latest.json); P="app/builds/${BUILD}"
+          rclone copyto out/eduxal-macos.dmg "r2:${R2_BUCKET}/${P}/macos/eduxal-macos.dmg"
+          SIZE=$(stat -c %s out/eduxal-macos.dmg)
+          jq --arg m "$P/macos/eduxal-macos.dmg" --argjson s "$SIZE" '.artifacts.macos = $m | .sizes.macos = $s' latest.json > new.json
+          rclone copyto "r2:${R2_BUCKET}/app/builds/index.json" index.json 2>/dev/null || echo '[]' > index.json
+          jq --arg b "$BUILD" --arg m "$P/macos/eduxal-macos.dmg" --argjson s "$SIZE" 'map(if .build == $b then (.artifacts.macos = $m | .sizes.macos = $s) else . end)' index.json > newindex.json
+          rclone copyto new.json "r2:${R2_BUCKET}/app/builds/latest.json"
+          rclone copyto newindex.json "r2:${R2_BUCKET}/app/builds/index.json"
+          cat new.json
+      - name: Attach to the app-preview release
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: gh release upload app-preview out/eduxal-macos.dmg --clobber || true
+      - name: Purge the cached app latest.json and index.json
+        env:
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          curl -sf -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
+            --data '{"files":["https://files.eduxal.com/app/builds/latest.json","https://files.eduxal.com/app/builds/index.json"]}' || echo "Cache purge failed"
