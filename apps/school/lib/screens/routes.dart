@@ -1,7 +1,7 @@
 // Entry points between sections, so Today, search and notifications can open any screen
 // without knowing how it is built. Each section file implements its own entries.
 
-import 'grades.dart' show GradePage, SubjectPage;
+import 'grades.dart' show GradePage, SubjectPage, ClassTopicPage, ClassLessonPage;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ids.dart';
@@ -107,6 +107,17 @@ void devOpen(BuildContext context, SchoolCtx ctx, String key) {
       if (st != null) {
         go(c, _GradeDev(grade: hexOf(st['grade']), year: (st['year'] as int?) ?? DateTime.now().year, stream: key == 'grade' ? null : hexOf(st['id']), subjects: key == 'grade-subjects'));
       }
+    case 'class-topic' || 'class-mastery' || 'class-lesson':
+      final al = first('SELECT a.stream, a.subject FROM allocations a JOIN topics t ON t.subject = a.subject LIMIT 1');
+      if (al == null) return;
+      final t = first("SELECT id FROM topics WHERE subject = x'${hexOf(al['subject'])}' ORDER BY position LIMIT 1");
+      if (t == null) return;
+      if (key == 'class-lesson') {
+        final l = first("SELECT id, name FROM lessons WHERE topic = x'${hexOf(t['id'])}' ORDER BY position LIMIT 1");
+        if (l != null) go(c, ClassLessonPage(lesson: hexOf(l['id']), topic: hexOf(t['id']), stream: hexOf(al['stream']), name: (l['name'] as String?) ?? ''));
+        return;
+      }
+      go(c, ClassTopicPage(topic: hexOf(t['id']), stream: hexOf(al['stream']), tab: key == 'class-mastery' ? 'mastery' : 'lessons'));
     case 'subject':
       final id = hex('SELECT id FROM allocations LIMIT 1');
       if (id != null) go(c, SubjectPage(allocation: id));

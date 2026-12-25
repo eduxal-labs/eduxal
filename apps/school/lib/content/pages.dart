@@ -206,10 +206,13 @@ class _QuestionCard extends StatelessWidget {
 
 /// One lesson to read; it is kept on the device (with its pictures and videos) once opened.
 class LessonPage extends StatefulWidget {
-  const LessonPage({super.key, required this.id, required this.version, required this.name});
+  const LessonPage({super.key, required this.id, required this.version, required this.name, this.embedded = false});
   final String id;
   final String version;
   final String name;
+
+  /// Only the lesson, for a tab inside another page (no app bar of its own).
+  final bool embedded;
   @override
   State<LessonPage> createState() => _LessonPageState();
 }
@@ -236,9 +239,7 @@ class _LessonPageState extends State<LessonPage> with RetryWhenOnline {
     builder: (context, snap) {
       final l = snap.data;
       _failed = snap.hasError;
-      return DrillPage(
-        title: l?.title ?? widget.name,
-        children: [
+      final children = <Widget>[
           if (l == null)
             Padding(
               padding: const EdgeInsets.only(top: 40),
@@ -265,8 +266,9 @@ class _LessonPageState extends State<LessonPage> with RetryWhenOnline {
                 ),
               ),
             ),
-        ],
-      );
+      ];
+      if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+      return DrillPage(title: l?.title ?? widget.name, children: children);
     },
   );
 }

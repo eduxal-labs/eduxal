@@ -16,6 +16,8 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../content/pages.dart' show LessonPage;
+import '../content/store.dart' show ContentStore;
 import 'academics.dart' show scopedTerm;
 import 'classes.dart' as classes;
 import 'classes_data.dart' show streamName, streamSize, Taught;
@@ -523,7 +525,7 @@ Future<void> assignTeacher(BuildContext context, {required String stream, requir
 
 /// One subject of one class: its assessments and assignments, each with its +.
 class SubjectPage extends StatefulWidget {
-  const SubjectPage({super.key, required this.allocation, this.tab = 'assessments'});
+  const SubjectPage({super.key, required this.allocation, this.tab = 'topics'});
   final String allocation;
   final String tab;
   @override
@@ -575,7 +577,11 @@ class _SubjectPageState extends State<SubjectPage> {
         final subject = (row['sname'] as String?) ?? 'Subject';
         final taught = Taught(widget.allocation, stream, hexOf(row['subject']), subject, klass, size);
         void add() => go(context, NewWorkPage(homework: _tab == 'assignments', allocation: widget.allocation, given: taught));
-        final canAdd = _tab == 'assignments' ? canHw : canTest;
+        final canAdd = _tab == 'topics'
+            ? false
+            : _tab == 'assignments'
+            ? canHw
+            : canTest;
         Widget list(List<Map<String, Object?>> rows, bool homework) => Group(
           title: '',
           top: 12,
@@ -611,7 +617,7 @@ class _SubjectPageState extends State<SubjectPage> {
                 children: [
                   Expanded(
                     child: Segments<String>(
-                      items: [('assessments', 'Assessments · ${v.tests.length}'), ('assignments', 'Assignments · ${v.homeworks.length}')],
+                      items: [('topics', 'Topics'), ('assessments', 'Assessments · ${v.tests.length}'), ('assignments', 'Assignments · ${v.homeworks.length}')],
                       value: _tab,
                       onChanged: (t) => setState(() => _tab = t),
                     ),
@@ -619,11 +625,264 @@ class _SubjectPageState extends State<SubjectPage> {
                   if (canAdd && isWide(context)) Padding(padding: const EdgeInsets.only(left: 8), child: addButton),
                 ],
               ),
-              TabBody(id: _tab, child: _tab == 'assignments' ? list(v.homeworks, true) : list(v.tests, false)),
+              TabBody(
+                id: _tab,
+                child: _tab == 'topics'
+                    ? _Topics(subject: hexOf(row['subject']), stream: stream)
+                    : _tab == 'assignments'
+                    ? list(v.homeworks, true)
+                    : list(v.tests, false),
+              ),
             ],
           ),
         );
       },
     );
   }
+}
+
+// ---------- topics, lessons and mastery (Geek, Dec 25) ----------
+
+/// Class mastery of an item (topic or lesson): the class mean and how many started, mastered
+/// (80%+) and struggle (under 50%). progress.mastery is 0 to 100; no row means not started.
+({double? mean, int started, int mastered, int struggling}) _classMastery(Db db, List<Object?> students, Object? item) {
+  if (students.isEmpty) return (mean: null, started: 0, mastered: 0, struggling: 0);
+  final inList = students.map((_) => '?').join(',');
+  final r = db.first('SELECT avg(mastery) AS m, count(*) AS n, sum(mastery >= 80) AS hi, sum(mastery < 50) AS lo FROM progress WHERE item = ? AND student IN ($inList)', [
+    item,
+    ...students,
+  ]);
+  return (mean: (r?['m'] as num?)?.toDouble(), started: (r?['n'] as int?) ?? 0, mastered: (r?['hi'] as int?) ?? 0, struggling: (r?['lo'] as int?) ?? 0);
+}
+
+List<Object?> _studentsOf(Db db, String stream) => [
+  for (final r in db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(stream)])) r['student'],
+];
+
+Tint _masteryTint(double? m) => m == null ? Tint.muted : (m >= 80 ? Tint.teal : (m >= 50 ? Tint.ink : Tint.red));
+String _pct(double? m) => m == null ? 'Not started' : '${m.round()}%';
+
+class _Topics extends StatelessWidget {
+  const _Topics({required this.subject, required this.stream});
+  final String subject;
+  final String stream;
+  @override
+  Widget build(BuildContext context) => SchoolWatch<List<(String, String, int, double?)>>(
+    tables: const {'topics', 'lessons', 'progress', 'placements'},
+    query: (db, s) {
+      final kids = _studentsOf(db, stream);
+      return [
+        for (final t in db.select('SELECT id, name FROM topics WHERE subject = ? ORDER BY position', [bytesOf(subject)]))
+          (hexOf(t['id']), (t['name'] as String?) ?? '', db.count('SELECT count(*) FROM lessons WHERE topic = ?', [t['id']]), _classMastery(db, kids, t['id']).mean),
+      ];
+    },
+    builder: (context, topics) => Group(
+      title: '',
+      top: 12,
+      empty: 'No topics for this subject on this device yet.',
+      children: [
+        for (final t in topics)
+          Item(
+            icon: LucideIcons.bookOpenText,
+            tint: _masteryTint(t.$4),
+            title: t.$2,
+            meta: '${plural(t.$3, 'lesson')} · class mastery ${_pct(t.$4)}',
+            onTap: () => go(context, ClassTopicPage(topic: t.$1, stream: stream)),
+          ),
+      ],
+    ),
+  );
+}
+
+/// A topic as one class meets it: its lessons, and the students' mastery.
+class ClassTopicPage extends StatefulWidget {
+  const ClassTopicPage({super.key, required this.topic, required this.stream, this.tab = 'lessons'});
+  final String topic;
+  final String stream;
+  final String tab;
+  @override
+  State<ClassTopicPage> createState() => _ClassTopicPageState();
+}
+
+class _ClassTopicPageState extends State<ClassTopicPage> {
+  late String _tab = widget.tab;
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final id = bytesOf(widget.topic);
+    return SchoolWatch<({String name, List<(String, String, double?)> lessons})>(
+      tables: const {'topics', 'lessons', 'progress', 'placements'},
+      query: (db, s) {
+        final kids = _studentsOf(db, widget.stream);
+        return (
+          name: (db.value('SELECT name FROM topics WHERE id = ?', [id]) as String?) ?? 'Topic',
+          lessons: [
+            for (final l in db.select('SELECT id, name FROM lessons WHERE topic = ? ORDER BY position', [id]))
+              (hexOf(l['id']), (l['name'] as String?) ?? '', _classMastery(db, kids, l['id']).mean),
+          ],
+        );
+      },
+      builder: (context, v) => _TwoTabs(
+        title: v.name,
+        subtitle: streamName(s.db, widget.stream),
+        tabs: [('lessons', 'Lessons · ${v.lessons.length}'), ('mastery', 'Mastery')],
+        tab: _tab,
+        onTab: (t) => setState(() => _tab = t),
+        body: _tab == 'mastery'
+            ? _Mastery(item: widget.topic, stream: widget.stream)
+            : Group(
+                title: '',
+                top: 12,
+                empty: 'No lessons in this topic yet.',
+                children: [
+                  for (final l in v.lessons)
+                    Item(
+                      icon: LucideIcons.fileText,
+                      tint: _masteryTint(l.$3),
+                      title: l.$2,
+                      meta: 'Class mastery ${_pct(l.$3)}',
+                      onTap: () => go(context, ClassLessonPage(lesson: l.$1, topic: widget.topic, stream: widget.stream, name: l.$2)),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// A lesson for one class: the lesson's files, and the students' mastery of it.
+class ClassLessonPage extends StatefulWidget {
+  const ClassLessonPage({super.key, required this.lesson, required this.topic, required this.stream, required this.name, this.tab = 'lesson'});
+  final String lesson;
+  final String topic;
+  final String stream;
+  final String name;
+  final String tab;
+  @override
+  State<ClassLessonPage> createState() => _ClassLessonPageState();
+}
+
+class _ClassLessonPageState extends State<ClassLessonPage> {
+  late String _tab = widget.tab;
+
+  /// The published version, from the topic's content list (empty: the latest the server has).
+  late final Future<String> _version = ContentStore(
+    School.of(context).id,
+  ).topic(widget.topic).then((c) => c.lessons.where((l) => l.id == widget.lesson).firstOrNull?.version ?? '').catchError((Object _) => '');
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return _TwoTabs(
+      title: widget.name,
+      subtitle: streamName(s.db, widget.stream),
+      tabs: const [('lesson', 'Lesson'), ('mastery', 'Mastery')],
+      tab: _tab,
+      onTab: (t) => setState(() => _tab = t),
+      body: _tab == 'mastery'
+          ? _Mastery(item: widget.lesson, stream: widget.stream)
+          : FutureBuilder<String>(
+              future: _version,
+              builder: (context, snap) => !snap.hasData
+                  ? const Padding(
+                      padding: EdgeInsets.only(top: 40),
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: LessonPage(id: widget.lesson, version: snap.data!, name: widget.name, embedded: true),
+                    ),
+            ),
+    );
+  }
+}
+
+/// A drill-down page whose body switches between tabs.
+class _TwoTabs extends StatelessWidget {
+  const _TwoTabs({required this.title, required this.subtitle, required this.tabs, required this.tab, required this.onTab, required this.body});
+  final String title;
+  final String subtitle;
+  final List<(String, String)> tabs;
+  final String tab;
+  final ValueChanged<String> onTab;
+  final Widget body;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      titleSpacing: 4,
+      leadingWidth: 62,
+      leading: const Center(child: BackSquare(size: 40)),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis),
+          Text(subtitle, style: Ex.text(size: 12, color: kMuted)),
+        ],
+      ),
+    ),
+    body: SectionPage(
+      children: [
+        Segments<String>(items: tabs, value: tab, onChanged: onTab),
+        TabBody(id: tab, child: body),
+      ],
+    ),
+  );
+}
+
+/// The class's mastery of a topic or lesson: the numbers, then every student, weakest first.
+class _Mastery extends StatelessWidget {
+  const _Mastery({required this.item, required this.stream});
+  final String item;
+  final String stream;
+  @override
+  Widget build(BuildContext context) => SchoolWatch<({double? mean, int started, int mastered, int struggling, int size, List<(String, String, int?)> rows})>(
+    tables: const {'progress', 'placements', 'students'},
+    query: (db, s) {
+      final kids = _studentsOf(db, stream);
+      final m = _classMastery(db, kids, bytesOf(item));
+      final rows = [
+        for (final r in db.select(
+          'SELECT st.id, st.name, pr.mastery FROM placements p JOIN students st ON st.id = p.student '
+          'LEFT JOIN progress pr ON pr.student = st.id AND pr.item = ? WHERE p.stream = ? AND p."left" IS NULL '
+          'ORDER BY pr.mastery IS NULL, pr.mastery, st.name',
+          [bytesOf(item), bytesOf(stream)],
+        ))
+          (hexOf(r['id']), (r['name'] as String?) ?? '', r['mastery'] as int?),
+      ];
+      return (mean: m.mean, started: m.started, mastered: m.mastered, struggling: m.struggling, size: kids.length, rows: rows);
+    },
+    builder: (context, v) {
+      final s = School.of(context);
+      final office = s.access.officeAreas.any((x) => x.key == 'students');
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 12),
+          KeyFacts([
+            KeyFact('Class mastery', _pct(v.mean), tone: v.mean == null ? null : (v.mean! >= 80 ? Tone.ok : (v.mean! < 50 ? Tone.bad : null))),
+            KeyFact('Started', '${v.started} of ${v.size}'),
+            KeyFact('Mastered (80%+)', '${v.mastered}', tone: Tone.ok),
+            KeyFact('Struggling (under 50%)', '${v.struggling}', tone: v.struggling > 0 ? Tone.bad : null),
+          ]),
+          Group(
+            title: 'Students',
+            count: v.rows.length,
+            empty: 'No students in this class.',
+            children: [
+              for (final r in v.rows)
+                Item(
+                  icon: Icons.person_outline,
+                  leading: Face(r.$2),
+                  title: r.$2,
+                  meta: r.$3 == null ? 'Not started' : '${r.$3}% mastery',
+                  tag: r.$3 == null ? null : (r.$3! >= 80 ? 'Mastered' : (r.$3! < 50 ? 'Struggling' : null)),
+                  tagTint: r.$3 != null && r.$3! >= 80 ? Tint.teal : Tint.red,
+                  onTap: () => office ? openStudent(context, r.$1) : classes.openStudent(context, r.$1, stream: stream),
+                ),
+            ],
+          ),
+        ],
+      );
+    },
+  );
 }
