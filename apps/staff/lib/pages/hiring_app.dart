@@ -168,7 +168,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
     return PanelBody(
       children: [
         PanelHead(
-          leading: PersonAvatar(name: a.str('user_name'), id: a.s('user'), photo: a.n('photo'), size: 56),
+          leading: PersonAvatar(name: a.str('user_name'), id: a.s('user'), photo: a.n('photo'), size: isWide(context) ? 56 : 72),
           title: a.str('user_name'),
           lines: [
             // One run of text, so it wraps as the web's line does.
@@ -189,33 +189,19 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
             if (a.s('license') != null) ToneChip('Licence ${a.str('license')}${a.s('issuer') != null ? ' · ${a.str('issuer')}' : ''}'),
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: isWide(context) ? Alignment.centerLeft : Alignment.centerRight,
-                  child: TipGroup(
-                  tips: [
-                    Tip(
-                      icon: LucideIcons.fileText,
-                      label: 'View CV',
-                      onPressed: () => showSheet<void>(context, (c) => CvView(app: a), maxWidth: 760),
-                    ),
-                    if (canSchedule && main?.$1 != 'Schedule interview')
-                      Tip(icon: LucideIcons.calendar, label: 'Schedule an interview', onPressed: _busy ? null : () => _interview(a)),
-                    if (canTrial) Tip(icon: LucideIcons.target, label: 'Set a marking trial', onPressed: _busy ? null : () => _trial(a, o)),
-                    if (canOffer && main?.$1 != 'Make offer') Tip(icon: LucideIcons.send, label: 'Make an offer', onPressed: _busy ? null : () => _offer(a, o)),
-                    if (canReject) Tip(icon: LucideIcons.ban, label: 'Reject', danger: true, onPressed: _busy ? null : () => _reject(a, o)),
-                  ],
-                  ),
-                ),
-              ),
-              if (main != null) FilledButton.icon(onPressed: _busy ? null : main.$3, icon: Icon(main.$2, size: 16), label: Text(main.$1)),
-            ],
+        DetailActions([
+          if (main != null) Tip(icon: main.$2, label: main.$1, primary: true, onPressed: _busy ? null : main.$3),
+          Tip(
+            icon: LucideIcons.fileText,
+            label: 'CV',
+            onPressed: () => showSheet<void>(context, (c) => CvView(app: a), maxWidth: 760),
           ),
-        ),
+          if (canSchedule && main?.$1 != 'Schedule interview')
+            Tip(icon: LucideIcons.calendar, label: 'Interview', onPressed: _busy ? null : () => _interview(a)),
+          if (canTrial) Tip(icon: LucideIcons.target, label: 'Marking trial', onPressed: _busy ? null : () => _trial(a, o)),
+          if (canOffer && main?.$1 != 'Make offer') Tip(icon: LucideIcons.send, label: 'Offer', onPressed: _busy ? null : () => _offer(a, o)),
+          if (canReject) Tip(icon: LucideIcons.ban, label: 'Reject', danger: true, onPressed: _busy ? null : () => _reject(a, o)),
+        ]),
         if (stage == 3) Hint('Waiting for ${a.str('user_name')} to accept or decline the offer in the app.', icon: LucideIcons.clock),
         if (stage == 4)
           Padding(
@@ -452,6 +438,7 @@ class InterviewCard extends StatefulWidget {
   final VoidCallback onEdit;
   final void Function(int status, String text) onStatus;
   final VoidCallback onCancel;
+
   /// The caller saved their scorecard: the application as it is now.
   final ValueChanged<Json> onScored;
 
@@ -535,7 +522,10 @@ class _InterviewCardState extends State<InterviewCard> {
               if (actions.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6, bottom: 8),
-                  child: Align(alignment: Alignment.centerRight, child: TipGroup(tips: actions, spacing: 6)),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: TipGroup(tips: actions, spacing: 6),
+                  ),
                 )
               else
                 const SizedBox(height: 10),
@@ -707,7 +697,13 @@ class _ScorecardFormState extends State<ScorecardForm> with SheetForm {
     if (!wide) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [label, const SizedBox(height: 6), dots]);
     }
-    return Row(children: [SizedBox(width: 150, child: label), const SizedBox(width: 12), Expanded(child: dots)]);
+    return Row(
+      children: [
+        SizedBox(width: 150, child: label),
+        const SizedBox(width: 12),
+        Expanded(child: dots),
+      ],
+    );
   }
 
   Widget _dots<T>(T? value, List<(T, String, Tone)> options, ValueChanged<T> onChanged) => Wrap(
@@ -715,12 +711,7 @@ class _ScorecardFormState extends State<ScorecardForm> with SheetForm {
     runSpacing: 6,
     children: [
       for (final (v, text, tone) in options)
-        _Dot(
-          text: text,
-          on: v == value,
-          fill: tone == Tone.ok ? Ex.tealInk : (tone == Tone.bad ? Ex.redInk : Ex.ink),
-          onTap: busy ? null : () => onChanged(v),
-        ),
+        _Dot(text: text, on: v == value, fill: tone == Tone.ok ? Ex.tealInk : (tone == Tone.bad ? Ex.redInk : Ex.ink), onTap: busy ? null : () => onChanged(v)),
     ],
   );
 
@@ -735,10 +726,20 @@ class _ScorecardFormState extends State<ScorecardForm> with SheetForm {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final c in criteria) ...[
-          _rate(c.$2, _dots<int>(_scores[c.$1], [for (final v in [1, 2, 3, 4, 5]) (v, '$v', Tone.info)], (v) => setState(() => _scores[c.$1] = v))),
+          _rate(
+            c.$2,
+            _dots<int>(_scores[c.$1], [
+              for (final v in [1, 2, 3, 4, 5]) (v, '$v', Tone.info),
+            ], (v) => setState(() => _scores[c.$1] = v)),
+          ),
           const SizedBox(height: 12),
         ],
-        _rate('Verdict', _dots<int>(_verdict, [for (final v in [0, 1, 2, 3]) (v, verdictName[v]!.$1, verdictName[v]!.$2)], (v) => setState(() => _verdict = v))),
+        _rate(
+          'Verdict',
+          _dots<int>(_verdict, [
+            for (final v in [0, 1, 2, 3]) (v, verdictName[v]!.$1, verdictName[v]!.$2),
+          ], (v) => setState(() => _verdict = v)),
+        ),
         const SizedBox(height: 12),
         const FieldLabel('Notes', optional: true),
         TextField(
@@ -788,7 +789,10 @@ class _Dot extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Center(
             widthFactor: 1,
-            child: Text(text, style: Ex.text(size: 14, weight: FontWeight.w600, color: on ? Ex.white : Ex.ink)),
+            child: Text(
+              text,
+              style: Ex.text(size: 14, weight: FontWeight.w600, color: on ? Ex.white : Ex.ink),
+            ),
           ),
         ),
       ),
@@ -947,7 +951,10 @@ class _InterviewFormState extends State<InterviewForm> with SheetForm {
                 TextSpan(
                   children: [
                     const TextSpan(text: 'Panel'),
-                    TextSpan(text: ' · ${n(_panel.length)} picked', style: Ex.text(size: 14, color: Ex.muted)),
+                    TextSpan(
+                      text: ' · ${n(_panel.length)} picked',
+                      style: Ex.text(size: 14, color: Ex.muted),
+                    ),
                   ],
                 ),
                 style: Ex.text(size: 14, weight: FontWeight.w600),
@@ -956,7 +963,10 @@ class _InterviewFormState extends State<InterviewForm> with SheetForm {
             if (people.length > 6)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: TextField(onChanged: (v) => setState(() => _q = v), decoration: const InputDecoration(hintText: 'Find staff by name or title')),
+                child: TextField(
+                  onChanged: (v) => setState(() => _q = v),
+                  decoration: const InputDecoration(hintText: 'Find staff by name or title'),
+                ),
               ),
             // As the web's .hire-people: a bordered box of compact rows that scrolls past 220px.
             Container(
@@ -997,7 +1007,11 @@ class _InterviewFormState extends State<InterviewForm> with SheetForm {
                                 TextSpan(
                                   children: [
                                     TextSpan(text: p.id == me ? '${p.name} (you)' : p.name),
-                                    if (p.title.isNotEmpty) TextSpan(text: ' · ${p.title}', style: Ex.text(size: 13, color: Ex.muted)),
+                                    if (p.title.isNotEmpty)
+                                      TextSpan(
+                                        text: ' · ${p.title}',
+                                        style: Ex.text(size: 13, color: Ex.muted),
+                                      ),
                                   ],
                                 ),
                                 maxLines: 1,

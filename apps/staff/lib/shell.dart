@@ -222,6 +222,11 @@ class _ShellState extends State<Shell> {
                   ],
                 ),
           actions: [
+            // The page's own icon actions (PageHead on phones), before the avatar.
+            ValueListenableBuilder<Widget?>(
+              valueListenable: pageBar,
+              builder: (context, bar, _) => bar == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(right: 10), child: bar),
+            ),
             if (path != '/profile')
               Padding(
                 padding: const EdgeInsets.only(right: 12),

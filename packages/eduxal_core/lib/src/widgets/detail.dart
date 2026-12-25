@@ -27,11 +27,22 @@ class DetailHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final texts = [
-      SelectableText(title, style: Ex.heading(size: wide ? 21 : 22, weight: FontWeight.w700), textAlign: wide ? TextAlign.start : TextAlign.center),
+      Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: Ex.heading(size: wide ? 21 : 22, weight: FontWeight.w700),
+          textAlign: wide ? TextAlign.start : TextAlign.center,
+        ),
+      ),
       if (subtitle != null && subtitle!.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 3),
-          child: Text(subtitle!, style: Ex.text(size: 14, color: Ex.muted), textAlign: wide ? TextAlign.start : TextAlign.center),
+          child: Text(
+            subtitle!,
+            style: Ex.text(size: 14, color: Ex.muted),
+            textAlign: wide ? TextAlign.start : TextAlign.center,
+          ),
         ),
       for (final l in lines)
         Padding(
@@ -107,7 +118,10 @@ class NeedsAttention extends StatelessWidget {
                     ),
                     const SizedBox(width: 9),
                     Expanded(
-                      child: Text(i.text, style: Ex.text(size: 14, weight: FontWeight.w600, color: i.tone.fg)),
+                      child: Text(
+                        i.text,
+                        style: Ex.text(size: 14, weight: FontWeight.w600, color: i.tone.fg),
+                      ),
                     ),
                   ],
                 ),
@@ -148,8 +162,8 @@ class DetailActions extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+        spacing: 6,
+        runSpacing: 6,
         children: [
           for (final a in shown) _Pill(a),
           if (rest.isNotEmpty) MoreTips(tips: rest),
@@ -168,6 +182,8 @@ class _Pill extends StatelessWidget {
     return Semantics(
       button: true,
       label: t.label,
+      enabled: t.onPressed != null,
+      onTap: t.onPressed,
       excludeSemantics: true,
       child: Material(
         color: t.primary ? Ex.ink : Ex.white,
@@ -180,13 +196,16 @@ class _Pill extends StatelessWidget {
           onTap: t.onPressed,
           hoverColor: t.danger ? Ex.redSoft : Ex.paper3,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(t.icon, size: 17, color: fg),
-                const SizedBox(width: 7),
-                Text(t.label, style: Ex.text(size: 13.5, weight: FontWeight.w600, color: fg)),
+                Icon(t.icon, size: 16, color: fg),
+                const SizedBox(width: 6),
+                Text(
+                  t.label,
+                  style: Ex.text(size: 13, weight: FontWeight.w600, color: fg),
+                ),
               ],
             ),
           ),
@@ -205,6 +224,8 @@ class _Captioned extends StatelessWidget {
     return Semantics(
       button: true,
       label: t.label,
+      enabled: t.onPressed != null,
+      onTap: t.onPressed,
       excludeSemantics: true,
       child: InkWell(
         onTap: t.onPressed,
@@ -245,7 +266,10 @@ class _MoreCaptioned extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Padding(padding: const EdgeInsets.only(top: 4), child: MoreTips(tips: tips, label: 'More')),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: MoreTips(tips: tips, label: 'More'),
+      ),
       const SizedBox(height: 6),
       Text('More', style: Ex.text(size: 12, weight: FontWeight.w500)),
     ],
@@ -282,6 +306,7 @@ class KeyFacts extends StatelessWidget {
       return Semantics(
         button: f.onTap != null,
         label: '${f.label}: ${f.value}',
+        onTap: f.onTap,
         excludeSemantics: true,
         child: InkWell(
           onTap: f.onTap,
@@ -290,14 +315,23 @@ class KeyFacts extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  f.value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Ex.heading(size: 18, weight: FontWeight.w700).copyWith(color: color),
+                // Long values (a date) shrink to fit rather than being cut.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    f.value,
+                    maxLines: 1,
+                    style: Ex.heading(size: 18, weight: FontWeight.w700).copyWith(color: color),
+                  ),
                 ),
                 const SizedBox(height: 2),
-                Text(f.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 12.5, color: Ex.muted)),
+                Text(
+                  f.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Ex.text(size: 12.5, color: Ex.muted),
+                ),
               ],
             ),
           ),
@@ -362,14 +396,21 @@ class DetailSection extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 20, 2, 8),
             child: Row(
               children: [
-                Flexible(
-                  child: Text(
-                    title.toUpperCase(),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      text: title.toUpperCase(),
+                      children: [
+                        if (count != null)
+                          TextSpan(
+                            text: '  $count',
+                            style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.faint),
+                          ),
+                      ],
+                    ),
                     style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted).copyWith(letterSpacing: 0.78),
                   ),
                 ),
-                if (count != null) ...[const SizedBox(width: 6), Text('$count', style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.faint))],
-                const Spacer(),
                 ?trailing,
               ],
             ),
@@ -419,15 +460,81 @@ class InfoRows extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 2, child: Text(k, style: Ex.text(size: 14, color: Ex.muted))),
+              Expanded(
+                flex: 2,
+                child: Text(k, style: Ex.text(size: 14, color: Ex.muted)),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 flex: 3,
-                child: SelectableText(v, textAlign: TextAlign.end, style: Ex.text(size: 14, weight: FontWeight.w500)),
+                child: SelectableText(
+                  v,
+                  textAlign: TextAlign.end,
+                  style: Ex.text(size: 14, weight: FontWeight.w500),
+                ),
               ),
             ],
           ),
         ),
     ],
   );
+}
+
+/// Label-over-value facts in a white card, in columns (2 in a side panel or on a phone, up to 4 when wide).
+/// For pages whose facts are all worth seeing together (an invoice's amount, due date, paid…).
+class FactCard extends StatelessWidget {
+  const FactCard(this.facts, {super.key, this.maxColumns = 4});
+  final List<(String, Widget)> facts;
+  final int maxColumns;
+  @override
+  Widget build(BuildContext context) {
+    if (facts.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cols = (box.maxWidth >= 720 ? 4 : (box.maxWidth >= 540 ? 3 : 2)).clamp(1, maxColumns).clamp(1, facts.length);
+        final rows = (facts.length / cols).ceil();
+        Widget cell((String, Widget) f) => Padding(
+          padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
+              const SizedBox(height: 2),
+              DefaultTextStyle.merge(
+                style: Ex.text(size: 15, weight: FontWeight.w600),
+                child: f.$2,
+              ),
+            ],
+          ),
+        );
+        return Container(
+          margin: const EdgeInsets.only(bottom: 4),
+          decoration: BoxDecoration(
+            color: Ex.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Ex.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var r = 0; r < rows; r++) ...[
+                if (r > 0) const Divider(height: 1, thickness: 1, color: Ex.paper2),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < cols; i++) ...[
+                        if (i > 0) const VerticalDivider(width: 1, thickness: 1, color: Ex.paper2),
+                        Expanded(child: r * cols + i < facts.length ? cell(facts[r * cols + i]) : const SizedBox.shrink()),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

@@ -392,40 +392,20 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
           ],
         ),
         const SizedBox(height: 16),
-        // As the web's drawer toolbar: icon buttons on the left, the main action pushed to the right.
-        // Phones put everything on the right.
-        Row(
-          spacing: 8,
-          children: [
-            if (!isWide(context)) const Spacer(),
-            if (status == 0 && mayIssue) Tip(icon: Icons.add, label: 'Add an adjustment', onPressed: _busy ? null : () => _adjust(i)),
-            if (status == 1 && mayIssue) Tip(icon: Icons.schedule, label: 'Mark overdue', onPressed: _busy ? null : () => _move(i, 3, 'Marked overdue')),
-            if (status == 3 && mayIssue) Tip(icon: Icons.refresh, label: 'Mark issued again', onPressed: _busy ? null : () => _move(i, 1, 'Marked issued')),
-            if (status != 2 && status != 4 && can('invoices', 'void'))
-              Tip(
-                icon: Icons.block,
-                danger: true,
-                label: i.i('paid') > 0 ? 'Void (refund its payments first)' : 'Void invoice',
-                onPressed: _busy || i.i('paid') > 0 ? null : () => _void(i),
-              ),
-            if (isWide(context)) const Spacer(),
-            if (status == 0 && mayIssue)
-              _withTip(
-                why,
-                FilledButton.icon(
-                  onPressed: _busy || why != null ? null : () => _issue(i),
-                  icon: const Icon(Icons.send_outlined, size: 18),
-                  label: const Text('Issue invoice'),
-                ),
-              ),
-            if ((status == 1 || status == 3) && can('payments', 'record payment'))
-              FilledButton.icon(
-                onPressed: _busy ? null : () => _pay(i),
-                icon: const Icon(Icons.payments_outlined, size: 18),
-                label: const Text('Record payment'),
-              ),
-          ],
-        ),
+        NeedsAttention([
+          if (late && status != 2 && status != 4 && _balance(i) > 0) (text: '${money(_balance(i), cur)} past due since ${date(i.n('due'))}', tone: Tone.bad),
+          if (status == 0 && mayIssue && why != null) (text: why, tone: Tone.wait),
+        ]),
+        DetailActions([
+          if (status == 0 && mayIssue) Tip(icon: Icons.send_outlined, label: 'Issue', primary: true, onPressed: _busy || why != null ? null : () => _issue(i)),
+          if ((status == 1 || status == 3) && can('payments', 'record payment'))
+            Tip(icon: Icons.payments_outlined, label: 'Record payment', primary: true, onPressed: _busy ? null : () => _pay(i)),
+          if (status == 0 && mayIssue) Tip(icon: Icons.add, label: 'Adjustment', onPressed: _busy ? null : () => _adjust(i)),
+          if (status == 1 && mayIssue) Tip(icon: Icons.schedule, label: 'Mark overdue', onPressed: _busy ? null : () => _move(i, 3, 'Marked overdue')),
+          if (status == 3 && mayIssue) Tip(icon: Icons.refresh, label: 'Mark issued', onPressed: _busy ? null : () => _move(i, 1, 'Marked issued')),
+          if (status != 2 && status != 4 && can('invoices', 'void'))
+            Tip(icon: Icons.block, danger: true, label: 'Void', onPressed: _busy || i.i('paid') > 0 ? null : () => _void(i)),
+        ]),
         const SizedBox(height: 18),
         FactGrid([
           ('Total', Text(money(i.i('amount'), cur))),
@@ -495,7 +475,6 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
 }
 
 /// The button, with a tooltip saying why it is disabled when there is a reason.
-Widget _withTip(String? why, Widget child) => why == null ? child : Tooltip(message: why, child: child);
 
 class _PaymentRow extends StatelessWidget {
   const _PaymentRow({required this.p, required this.refund, required this.canRefund});

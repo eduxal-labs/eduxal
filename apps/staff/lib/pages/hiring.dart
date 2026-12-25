@@ -593,17 +593,11 @@ class _OpeningPageState extends State<OpeningPage> {
     final wide = isWide(context);
     final closes = o.n('closes');
     final actions = [
-      if (st < 3 && session.can('openings', 'edit', chain)) Tip(icon: LucideIcons.pencil, label: 'Edit opening', onPressed: _busy ? null : () => _edit(o)),
+      if (st < 3 && session.can('openings', 'edit', chain)) Tip(icon: LucideIcons.pencil, label: 'Edit', onPressed: _busy ? null : () => _edit(o)),
       if (st == 1 && session.can('openings', 'publish', chain))
-        Tip(icon: LucideIcons.pause, label: 'Pause: stop taking applications for now', onPressed: _busy ? null : () => _move(o, 'pause', 'Opening paused')),
+        Tip(icon: LucideIcons.pause, label: 'Pause', onPressed: _busy ? null : () => _move(o, 'pause', 'Opening paused')),
       if (st < 3 && session.can('openings', 'close', chain))
-        Tip(icon: LucideIcons.archive, label: 'Close opening', danger: true, onPressed: _busy ? null : () => _close(o)),
-      if ((st == 0 || st == 2) && session.can('openings', 'publish', chain))
-        FilledButton.icon(
-          onPressed: _busy ? null : () => _move(o, 'publish', st == 0 ? 'Published to the careers page' : 'Taking applications again'),
-          icon: const Icon(LucideIcons.send, size: 16),
-          label: Text(st == 0 ? 'Publish' : 'Resume'),
-        ),
+        Tip(icon: LucideIcons.archive, label: 'Close', danger: true, onPressed: _busy ? null : () => _close(o)),
     ];
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,15 +622,18 @@ class _OpeningPageState extends State<OpeningPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // As the web: the buttons sit right of the title, level with its top on phones.
-        Row(
-          crossAxisAlignment: wide ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Expanded(child: head),
-            if (actions.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: actions)],
-          ],
-        ),
+        head,
         const SizedBox(height: 14),
+        DetailActions([
+          if ((st == 0 || st == 2) && session.can('openings', 'publish', chain))
+            Tip(
+              icon: LucideIcons.send,
+              label: st == 0 ? 'Publish' : 'Resume',
+              primary: true,
+              onPressed: _busy ? null : () => _move(o, 'publish', st == 0 ? 'Published to the careers page' : 'Taking applications again'),
+            ),
+          ...actions.whereType<Tip>(),
+        ]),
         FactGrid(wide: true, [
           ('Seats', Text('${n(o.i('hired'))} of ${n(o.i('seats'))} filled')),
           ('In the running', Text(n(o.i('applicants')))),

@@ -232,43 +232,7 @@ class FactGrid extends StatelessWidget {
   const FactGrid(this.facts, {super.key});
   final List<(String, Widget)> facts;
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final cols = box.maxWidth >= 480 ? 4 : 2;
-      final w = (box.maxWidth - (cols - 1) * 12) / cols;
-      // Ruled above and below, as the web's .facts.bill-facts.
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: Ex.line),
-            bottom: BorderSide(color: Ex.line),
-          ),
-        ),
-        child: Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final f in facts)
-              SizedBox(
-                width: w,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted)),
-                    const SizedBox(height: 3),
-                    DefaultTextStyle.merge(
-                      style: Ex.text(size: 15, weight: FontWeight.w600),
-                      child: f.$2,
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      );
-    },
-  );
+  Widget build(BuildContext context) => FactCard(facts);
 }
 
 /// A small heading inside a detail, with an optional count.
@@ -281,8 +245,17 @@ class BlockTitle extends StatelessWidget {
     padding: const EdgeInsets.only(top: 22, bottom: 6),
     child: Row(
       children: [
-        Text(text, style: Ex.heading(size: 15)),
-        if (count != null && count!.isNotEmpty) ...[const SizedBox(width: 6), Text(count!, style: Ex.mutedSmall)],
+        Text(
+          text.toUpperCase(),
+          style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted).copyWith(letterSpacing: 0.78),
+        ),
+        if (count != null && count!.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(
+            count!,
+            style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.faint),
+          ),
+        ],
       ],
     ),
   );

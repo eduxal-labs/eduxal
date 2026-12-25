@@ -1,6 +1,10 @@
 // Small building blocks shared by every page: chips, avatars, empty and error states, headings, facts.
 
+import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:http/http.dart' as http;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -204,23 +208,107 @@ class EmptyState extends StatelessWidget {
   );
 }
 
-class ErrorState extends StatelessWidget {
+/// A failure that a working connection would fix (no network, a timeout, the server briefly away).
+bool isOffline(Object? e) => e is http.ClientException || e is TimeoutException || (e is ApiError && e.status >= 502 && e.status <= 504);
+
+/// Could not load. When the cause is the connection, it reloads by itself as soon as the device is back on a
+/// network, when the app comes back to the front, and every few seconds meanwhile (up to 15 s apart), so a page
+/// that failed offline recovers without a tap.
+class ErrorState extends StatefulWidget {
   const ErrorState({super.key, required this.error, this.retry});
   final Object? error;
   final VoidCallback? retry;
   @override
-  Widget build(BuildContext context) => EmptyState(
-    icon: Icons.error_outline,
-    title: error is ApiError && (error as ApiError).status == 403 ? 'You do not have access to this' : 'Could not load this',
-    body: errorText(error),
-    action: retry == null ? null : OutlinedButton.icon(onPressed: retry, icon: const Icon(Icons.refresh, size: 18), label: const Text('Try again')),
-  );
+  State<ErrorState> createState() => _ErrorStateState();
+}
+
+class _ErrorStateState extends State<ErrorState> with WidgetsBindingObserver {
+  StreamSubscription<List<ConnectivityResult>>? _net;
+  Timer? _timer;
+  int _tries = 0;
+
+  bool get _auto => widget.retry != null && isOffline(widget.error);
+
+  @override
+  void initState() {
+    super.initState();
+    _watch();
+  }
+
+  @override
+  void didUpdateWidget(ErrorState old) {
+    super.didUpdateWidget(old);
+    if (_auto && _net == null) _watch();
+    if (!_auto) _stop();
+  }
+
+  void _watch() {
+    if (!_auto) return;
+    WidgetsBinding.instance.addObserver(this);
+    try {
+      _net = Connectivity().onConnectivityChanged.listen((r) {
+        if (r.any((x) => x != ConnectivityResult.none)) _retry();
+      });
+    } catch (_) {
+      // No connectivity plugin on this platform: the timer still retries.
+    }
+    _schedule();
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    final secs = [3, 6, 10, 15][_tries.clamp(0, 3)];
+    _timer = Timer(Duration(seconds: secs), _retry);
+  }
+
+  void _retry() {
+    if (!mounted || !_auto) return;
+    _tries++;
+    widget.retry!();
+    if (mounted) _schedule();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _retry();
+  }
+
+  void _stop() {
+    _net?.cancel();
+    _net = null;
+    _timer?.cancel();
+    _timer = null;
+    WidgetsBinding.instance.removeObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.error;
+    return EmptyState(
+      icon: _auto ? LucideIcons.wifiOff : Icons.error_outline,
+      title: _auto ? 'Waiting for a connection' : (e is ApiError && e.status == 403 ? 'You do not have access to this' : 'Could not load this'),
+      body: _auto ? 'This page loads by itself as soon as Eduxal can be reached.' : errorText(e),
+      action: widget.retry == null
+          ? null
+          : OutlinedButton.icon(onPressed: widget.retry, icon: const Icon(Icons.refresh, size: 18), label: const Text('Try again')),
+    );
+  }
 }
 
 /// Page title, an optional line under it, and actions on the right (wrapping under on phones).
 /// The page's floating button (bottom right), set by [PageHead] from its primary action or by [PageFab];
 /// the app's shell shows it.
 final pageFab = ValueNotifier<Widget?>(null);
+
+/// A page's icon actions shown in the phone app bar (beside the profile avatar), so no line of the page holds
+/// only icon buttons (Geek, Dec 25). The app's phone shell draws it; set through [PageBar].
+final pageBar = ValueNotifier<Widget?>(null);
 
 /// A 56 px ink floating button for [pageFab].
 class FabButton extends StatelessWidget {
@@ -270,6 +358,16 @@ class PageHead extends StatelessWidget {
     if (!wide) {
       // Phones (Geek, Dec 20): the app bar already names the page, so no title or description here, except on
       // drill-downs, where the title names the item. The primary action becomes the floating button.
+      // With no drill-down title, icon actions go up into the app bar rather than alone on a line.
+      if (back == null && rest.isNotEmpty && rest.every((a) => a is Tip)) {
+        return PageFab(
+          fab: fab,
+          child: PageBar(
+            bar: TipGroup(tips: rest.cast<Tip>(), keep: 2, spacing: 6),
+            child: const SizedBox(height: 4),
+          ),
+        );
+      }
       return PageFab(
         fab: fab,
         child: back == null && rest.isEmpty
@@ -362,6 +460,54 @@ class _PageFabState extends State<PageFab> {
     final mine = _last ?? widget.fab;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mine != null && identical(pageFab.value, mine)) pageFab.value = null;
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Puts [bar] in the phone app bar while it is shown (see [pageBar]); clears it when it goes.
+class PageBar extends StatefulWidget {
+  const PageBar({super.key, required this.bar, this.child = const SizedBox.shrink()});
+  final Widget? bar;
+  final Widget child;
+  @override
+  State<PageBar> createState() => _PageBarState();
+}
+
+class _PageBarState extends State<PageBar> {
+  Widget? _last;
+
+  void _set() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final bar = widget.bar;
+    if (bar != null) {
+      pageBar.value = _last = bar;
+    } else if (_last != null) {
+      if (identical(pageBar.value, _last)) pageBar.value = null;
+      _last = null;
+    }
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _set();
+  }
+
+  @override
+  void didUpdateWidget(PageBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _set();
+  }
+
+  @override
+  void dispose() {
+    final mine = _last ?? widget.bar;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mine != null && identical(pageBar.value, mine)) pageBar.value = null;
     });
     super.dispose();
   }

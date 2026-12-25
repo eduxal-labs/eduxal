@@ -12,7 +12,7 @@ import '../session.dart';
 import 'school_payments.dart';
 import 'school_register.dart';
 import 'schools_kit.dart';
-import 'staff_shared.dart' show Toolbar, showSheet;
+import 'staff_shared.dart' show showSheet;
 
 const _statusTabs = [('', 'All', null), ('1', 'Active', null), ('0', 'Trial', null), ('2', 'Suspended', null), ('3', 'Closed', null)];
 const _kinds = [('0', 'School'), ('1', 'Eduxal online school')];
@@ -179,6 +179,16 @@ class SchoolDetail extends StatefulWidget {
 }
 
 class _SchoolDetailState extends State<SchoolDetail> {
+  final _overdue = ValueNotifier<List<Json>>(const []);
+  final _channels = ValueNotifier<int?>(null);
+
+  @override
+  void dispose() {
+    _overdue.dispose();
+    _channels.dispose();
+    super.dispose();
+  }
+
   Json? _s;
   Object? _error;
   List<Json>? _members;
@@ -394,50 +404,46 @@ class _SchoolDetailState extends State<SchoolDetail> {
     return RefreshIndicator(
       onRefresh: _changed,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+        padding: EdgeInsets.fromLTRB(isWide(context) ? 22 : 16, 18, isWide(context) ? 22 : 16, 32),
         children: [
-          Row(
-            children: [
-              SchoolMark(name: s.str('name'), id: s.s('id'), size: 56),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SelectableText(s.str('name'), style: Ex.heading(size: 21)),
-                    const SizedBox(height: 2),
-                    Text('${_place(s)} · since ${date(s.n('created'))}', style: Ex.mutedSmall),
-                    const SizedBox(height: 6),
-                    StatusChip(label(schoolStatus, s.n('status'))),
-                  ],
-                ),
-              ),
-            ],
+          DetailHero(
+            leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: isWide(context) ? 56 : 72),
+            title: s.str('name'),
+            subtitle: [schoolKind[s.i('kind')], _place(s)].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
+            chips: [StatusChip(label(schoolStatus, s.n('status')))],
           ),
-          const SizedBox(height: 14),
-          Toolbar(
-            children: [
-              if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit school', onPressed: () => _edit(s)),
-              if (canEdit) Tip(icon: Icons.person_add_alt, label: 'Add an owner', onPressed: () => _addOwner(s)),
-              if (session.can('settings', 'set residency') || session.can('settings', 'set replica'))
-                Tip(icon: Icons.public, label: 'Data residency', onPressed: () => _settings(s)),
-              if (session.can('schools', 'change status') || session.can('schools', 'close'))
-                Tip(icon: Icons.block, label: 'Change status', danger: true, onPressed: () => _setStatus(s)),
-            ],
+          ListenableBuilder(
+            listenable: Listenable.merge([_overdue, _channels]),
+            builder: (context, _) {
+              final due = _overdue.value;
+              final owed = due.fold<int>(0, (t, i) => t + i.i('amount') - i.i('paid'));
+              return NeedsAttention([
+                if (due.isNotEmpty)
+                  (text: '${due.length == 1 ? '1 invoice' : '${due.length} invoices'} overdue · ${money(owed, due.first.str('currency'))}', tone: Tone.bad),
+                if (s.i('agreed') == 0) (text: 'Data agreement not accepted yet', tone: Tone.wait),
+                if (s.list('owners').where((o) => o.i('status') == 1).isEmpty) (text: 'No active owner', tone: Tone.wait),
+                if (_channels.value == 0) (text: 'No paybill or till, so parents cannot pay fees through Eduxal', tone: Tone.wait),
+              ]);
+            },
           ),
-          const SizedBox(height: 18),
-          FactGrid([
-            ('Short name', s.str('slug')),
-            ('Kind', schoolKind[s.i('kind')] ?? '${s.i('kind')}'),
-            ('Members', n(s.i('members'))),
-            ('Data agreement', s.i('agreed') > 0 ? 'Accepted ${date(s.n('agreed'))}' : 'Not yet accepted'),
-            ('Residency', residencyName[settings?.i('residency') ?? 0] ?? '—'),
-            ('Serving copy', settings?.s('replica') ?? 'None'),
+          DetailActions([
+            if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(s)),
+            if (canEdit) Tip(icon: Icons.person_add_alt, label: 'Add owner', onPressed: () => _addOwner(s)),
+            if (session.can('settings', 'set residency') || session.can('settings', 'set replica'))
+              Tip(icon: Icons.public, label: 'Residency', onPressed: () => _settings(s)),
+            if (session.can('schools', 'change status') || session.can('schools', 'close'))
+              Tip(icon: Icons.block, label: 'Status', danger: true, onPressed: () => _setStatus(s)),
+          ]),
+          KeyFacts([
+            KeyFact('Members', n(s.i('members'))),
+            KeyFact('Curriculums', n(curriculums.length), tone: curriculums.isEmpty ? Tone.wait : null),
+            KeyFact('Owners', n(s.list('owners').length)),
           ]),
 
           // Curriculums
           DetailBlock(
             title: 'Curriculums',
+            count: curriculums.length,
             // Actions sit at the section's edge as icon buttons, not as a form inside it (Geek, Dec 21).
             trailing: session.can('adoptions', 'adopt curriculum') && _catalog != null
                 ? Tip(icon: LucideIcons.plus, label: 'Add a curriculum', size: 18, onPressed: () => _adopt(s, catalog))
@@ -464,12 +470,13 @@ class _SchoolDetailState extends State<SchoolDetail> {
             ],
           ),
 
-          SchoolBilling(school: s.str('id'), leave: widget.leave),
-          SchoolPayments(school: s.str('id')),
+          SchoolBilling(school: s.str('id'), leave: widget.leave, overdue: _overdue),
+          SchoolPayments(school: s.str('id'), count: _channels),
 
           // Owners
           DetailBlock(
             title: 'Owners',
+            count: s.list('owners').length,
             children: [
               if (s.list('owners').isEmpty) const Muted('No owners.'),
               for (final o in s.list('owners'))
@@ -487,9 +494,8 @@ class _SchoolDetailState extends State<SchoolDetail> {
           // Members
           DetailBlock(
             title: 'Members',
-            trailing: _members == null ? null : Text(n(_members!.length), style: Ex.mutedSmall),
+            count: _members?.length,
             children: [
-              const Muted('Ordinary members are added inside the school. Learner records stay in the school.'),
               if (_members == null)
                 const Skeleton(rows: 2, height: 40)
               else if (_members!.isEmpty)
@@ -508,6 +514,13 @@ class _SchoolDetailState extends State<SchoolDetail> {
                   ),
             ],
           ),
+          InfoRows([
+            ('Short name', s.str('slug')),
+            ('Data agreement', s.i('agreed') > 0 ? 'Accepted ${date(s.n('agreed'))}' : 'Not yet accepted'),
+            ('Residency', residencyName[settings?.i('residency') ?? 0] ?? '—'),
+            ('Serving copy', settings?.s('replica') ?? 'None'),
+            ('On Eduxal since', date(s.n('created'))),
+          ]),
         ],
       ),
     );
@@ -518,8 +531,11 @@ class _SchoolDetailState extends State<SchoolDetail> {
 
 /// A school's subscriptions and invoices, for those who may view billing.
 class SchoolBilling extends StatefulWidget {
-  const SchoolBilling({super.key, required this.school, required this.leave});
+  const SchoolBilling({super.key, required this.school, required this.leave, this.overdue});
   final String school;
+
+  /// Told the school's overdue invoices once they load (for the page's Needs attention).
+  final ValueNotifier<List<Json>>? overdue;
   final void Function(String path) leave;
   @override
   State<SchoolBilling> createState() => _SchoolBillingState();
@@ -540,9 +556,10 @@ class _SchoolBillingState extends State<SchoolBilling> {
           .then((l) => mounted ? setState(() => _subs = l) : null, onError: (_) => mounted ? setState(() => _subs = const []) : null);
     }
     if (_canInvoices) {
-      api
-          .invoices(school: widget.school)
-          .then((l) => mounted ? setState(() => _invoices = l) : null, onError: (_) => mounted ? setState(() => _invoices = const []) : null);
+      api.invoices(school: widget.school).then((l) {
+        widget.overdue?.value = l.where((i) => i.i('status') == 3).toList();
+        if (mounted) setState(() => _invoices = l);
+      }, onError: (_) => mounted ? setState(() => _invoices = const []) : null);
     }
   }
 
@@ -563,65 +580,65 @@ class _SchoolBillingState extends State<SchoolBilling> {
     final school = widget.school;
     final canSub = session.can('subscriptions', 'subscribe');
     final canInvoice = session.can('invoices', 'issue') && subs.any((s) => s.i('status') == 1 || s.i('status') == 2);
-    return DetailBlock(
-      title: 'Billing',
-      trailing: canSub || canInvoice
-          ? TipGroup(
-              spacing: 6,
-              tips: [
-                if (canSub)
-                  Tip(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_canSubs)
+          DetailBlock(
+            title: 'Subscriptions',
+            count: _subs?.length,
+            trailing: canSub
+                ? Tip(
                     icon: LucideIcons.plus,
                     label: 'Add a subscription',
                     size: 18,
                     onPressed: () => widget.leave('/billing/subscriptions?school=$school&new=1'),
+                  )
+                : null,
+            children: [
+              if (_subs == null)
+                const Skeleton(rows: 1, height: 44)
+              else if (subs.isEmpty)
+                const Muted('No subscription. The school is on its trial or not billed yet.')
+              else
+                for (final s in subs)
+                  _line(
+                    title: s.str('plan_name'),
+                    sub: [
+                      s.i('unit') == 0 ? '${n(s.i('seats'))} seats' : 'Whole school',
+                      if (s.i('discount') > 0) '${s.i('discount')}% off',
+                      '${money(((s.i('unit') == 0 ? s.i('seats') : 1) * s.i('price') * (100 - s.i('discount')) / 100).round(), s.str('currency'))} per ${periodName(s.i('months'))}',
+                      'until ${date(s.n('ends'))}',
+                    ].join(' · '),
+                    status: label(subscriptionStatus, s.n('status')),
+                    path: '/billing/subscriptions/${s.str('id')}',
                   ),
-                if (canInvoice)
-                  Tip(icon: LucideIcons.receipt, label: 'Draft an invoice', size: 18, onPressed: () => widget.leave('/billing/invoices?school=$school&new=1')),
-              ],
-            )
-          : null,
-      children: [
-        if (_canSubs)
-          if (_subs == null)
-            const Skeleton(rows: 1, height: 44)
-          else if (subs.isEmpty)
-            const Muted('No subscriptions.')
-          else
-            for (final s in subs)
-              _line(
-                title: s.str('plan_name'),
-                sub: [
-                  s.i('unit') == 0 ? '${n(s.i('seats'))} seats' : 'Whole school',
-                  if (s.i('discount') > 0) '${s.i('discount')}% off',
-                  '${money(((s.i('unit') == 0 ? s.i('seats') : 1) * s.i('price') * (100 - s.i('discount')) / 100).round(), s.str('currency'))} per ${periodName(s.i('months'))}',
-                  'until ${date(s.n('ends'))}',
-                ].join(' · '),
-                status: label(subscriptionStatus, s.n('status')),
-                path: '/billing/subscriptions/${s.str('id')}',
-              ),
+            ],
+          ),
         if (_canInvoices)
-          if (_invoices == null)
-            const Skeleton(rows: 1, height: 44)
-          else if (invoices.isEmpty)
-            const Muted('No invoices.')
-          else ...[
-            for (final i in invoices.take(5))
-              _line(
-                title: money(i.i('amount'), i.str('currency')),
-                sub: 'Due ${date(i.n('due'))}${i.i('paid') > 0 && i.i('status') != 2 ? ' · ${money(i.i('paid'), i.str('currency'))} paid' : ''}',
-                status: label(invoiceStatus, i.n('status')),
-                path: '/billing/invoices/${i.str('id')}',
-              ),
-            if (invoices.length > 5)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: LinkText('All ${n(invoices.length)} invoices', onTap: () => widget.leave('/billing/invoices?school=$school')),
-                ),
-              ),
-          ],
+          DetailBlock(
+            title: 'Invoices',
+            count: _invoices?.length,
+            trailing: canInvoice
+                ? Tip(icon: LucideIcons.receipt, label: 'Draft an invoice', size: 18, onPressed: () => widget.leave('/billing/invoices?school=$school&new=1'))
+                : null,
+            children: [
+              if (_invoices == null)
+                const Skeleton(rows: 1, height: 44)
+              else if (invoices.isEmpty)
+                const Muted('No invoices.')
+              else ...[
+                for (final i in invoices.take(5))
+                  _line(
+                    title: money(i.i('amount'), i.str('currency')),
+                    sub: 'Due ${date(i.n('due'))}${i.i('paid') > 0 && i.i('status') != 2 ? ' · ${money(i.i('paid'), i.str('currency'))} paid' : ''}',
+                    status: label(invoiceStatus, i.n('status')),
+                    path: '/billing/invoices/${i.str('id')}',
+                  ),
+                if (invoices.length > 5) LinkText('All ${n(invoices.length)} invoices', onTap: () => widget.leave('/billing/invoices?school=$school')),
+              ],
+            ],
+          ),
       ],
     );
   }

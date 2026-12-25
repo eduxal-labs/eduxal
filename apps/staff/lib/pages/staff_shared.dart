@@ -593,35 +593,7 @@ class PanelHead extends StatelessWidget {
   final List<Widget> lines;
   final List<Widget> chips;
   @override
-  // Leaves room on the right for the panel's close button, as the web's drawer head does.
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12, right: 48),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        leading,
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SelectableText(title, style: Ex.heading(size: 21)),
-              for (final l in lines)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: DefaultTextStyle.merge(style: Ex.mutedSmall, child: l),
-                ),
-              if (chips.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Wrap(spacing: 6, runSpacing: 6, children: chips),
-                ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => DetailHero(leading: leading, title: title, lines: lines, chips: chips);
 }
 
 /// Actions under a panel head: icon buttons for minor actions, labelled buttons for decisions.
@@ -631,6 +603,13 @@ class Toolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (children.isEmpty) return const SizedBox.shrink();
+    // Only actions: labelled, as every detail page's actions (detail-pages-spec).
+    if (children.every((c) => c is Tip || c is DangerButton)) {
+      return DetailActions([
+        for (final c in children)
+          if (c is Tip) c else if (c is DangerButton) Tip(icon: c.icon, label: c.label, danger: true, onPressed: c.onPressed),
+      ]);
+    }
     final wide = isWide(context);
     final items = compactActions(context, children);
     return Padding(

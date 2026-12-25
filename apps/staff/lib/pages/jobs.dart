@@ -146,10 +146,13 @@ class _JobsPageState extends State<JobsPage> {
         sub: 'Lesson checks, question checks and marking trials on Gemini (gemini-decision-2). Only input tokens are billed, at \$0.10 per million.',
       ),
       // Totals live on Home (Geek, Dec 21: stats belong on the home page, list pages show content).
-      FilterTabs<String>(value: tab, options: [for (final t in _tabs) (t, _tabLabel[t]!, null)], onChanged: (v) => _go({'status': v == 'all' ? null : v})),
-      const SizedBox(height: 12),
-      // Filters behind the filter icon, as every list (no always-on dropdowns).
+      // Filters behind the filter icon, on the tabs' line (no always-on dropdowns, no line holding only an icon).
       FilterBar(
+        tabs: FilterTabs<String>(
+          value: tab,
+          options: [for (final t in _tabs) (t, _tabLabel[t]!, null)],
+          onChanged: (v) => _go({'status': v == 'all' ? null : v}),
+        ),
         children: [
           SelectFilter(
             label: 'Kind',

@@ -13,47 +13,7 @@ class FactGrid extends StatelessWidget {
   static Widget text(String v) => Text(v);
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final cols = wide ? (box.maxWidth / 160).floor().clamp(1, facts.length) : 2;
-      final w = box.maxWidth / cols;
-      final rows = (facts.length / cols).ceil();
-      Widget fact((String, Widget) f) => Container(
-        width: w,
-        padding: const EdgeInsets.fromLTRB(0, 12, 8, 12),
-        decoration: BoxDecoration(
-          border: wide ? null : const Border(bottom: BorderSide(color: Ex.line2)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(f.$1, style: Ex.text(size: 12.5, color: Ex.muted, height: 1.5)),
-            DefaultTextStyle.merge(
-              style: Ex.text(size: 15, weight: FontWeight.w600, height: 1.45),
-              child: f.$2,
-            ),
-          ],
-        ),
-      );
-      return Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: const BorderSide(color: Ex.line),
-            bottom: wide ? const BorderSide(color: Ex.line) : BorderSide.none,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var r = 0; r < rows; r++)
-              IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final f in facts.skip(r * cols).take(cols)) fact(f)]),
-              ),
-          ],
-        ),
-      );
-    },
-  );
+  Widget build(BuildContext context) => FactCard(facts);
 }
 
 /// A drawer block: a 15 px heading (with an optional count and trailing control), then its rows.
@@ -66,39 +26,16 @@ class DrawerBlock extends StatelessWidget {
   final List<Widget> children;
   final String? empty;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: title),
-                      if (count != null)
-                        TextSpan(
-                          text: ' ${n(count!)}',
-                          style: Ex.text(size: 13, color: Ex.muted),
-                        ),
-                    ],
-                  ),
-                  style: Ex.heading(size: 15),
-                ),
-              ),
-              ?trailing,
-            ],
-          ),
-        ),
-        ?sub,
-        if (children.isEmpty && empty != null) Text(empty!, style: Ex.mutedSmall),
-        ...children,
-      ],
-    ),
+  // A section of a detail page (detail-pages-spec): uppercase label, count, actions; rows in a white group.
+  Widget build(BuildContext context) => DetailSection(
+    title: title,
+    count: count,
+    trailing: trailing,
+    empty: empty,
+    children: [
+      if (sub != null) Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: sub),
+      ...children,
+    ],
   );
 }
 
@@ -113,10 +50,11 @@ class LineItem extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
+    final grouped = InGroup.of(context);
     final row = Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: grouped ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12) : const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        border: last ? null : const Border(bottom: BorderSide(color: Ex.line2)),
+        border: last || grouped ? null : const Border(bottom: BorderSide(color: Ex.line2)),
       ),
       child: Row(
         crossAxisAlignment: top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
