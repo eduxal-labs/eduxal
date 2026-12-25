@@ -131,7 +131,10 @@ class RolePage extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(
                   children: [
-                    const Expanded(child: GroupTitle('What this role can do')),
+                    const GroupTitle('What this role can do'),
+                    const SizedBox(width: 6),
+                    Text('${resources.length}', style: Ex.text(size: 12, weight: FontWeight.w600, color: Ex.faint)),
+                    const Spacer(),
                     if (d.waitingPerms) const Padding(padding: EdgeInsets.only(right: 8), child: Pill('Waiting to sync', tint: Tint.amber)),
                     if (canAdd) PlusButton(tooltip: 'Add a resource', onPressed: () => _addResource(context, d.perms.keys.toSet())),
                   ],
@@ -161,7 +164,7 @@ class RolePage extends StatelessWidget {
 
         final holders = Group(
           title: 'Who holds it',
-          top: wide ? 0 : 22,
+          count: d.holders.length,
           empty: 'Nobody holds it yet.',
           trailing: canGive ? PlusButton(tooltip: 'Give this role', onPressed: () => go(context, GrantPage(role: id))) : null,
           children: [
@@ -196,28 +199,45 @@ class RolePage extends StatelessWidget {
           ],
         );
 
-        final tools = <Widget>[
-          if (a.anywhere('roles', 'edit')) IconButton(tooltip: 'Edit name and description', icon: const Icon(Icons.edit_outlined), onPressed: () => _edit(context, r)),
-          if (a.anywhere('roles', 'clone')) IconButton(tooltip: 'Copy this role', icon: const Icon(Icons.copy_outlined), onPressed: () => _clone(context, name, d.perms)),
-          if (a.anywhere('roles', 'enable'))
-            IconButton(tooltip: on ? 'Turn this role off' : 'Turn this role on', icon: Icon(on ? Icons.toggle_on_outlined : Icons.toggle_off_outlined), onPressed: () => _toggle(context, name, on)),
-          if (a.anywhere('roles', 'delete'))
-            IconButton(tooltip: 'Delete this role', icon: const Icon(Icons.delete_outline, color: Ex.redInk), onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders.length)),
-        ];
         final desc = (r['description'] as String?) ?? '';
-        return DrillPage(
-          title: name,
-          subtitle: '${d.everyone ? 'Held by everyone in the school · ' : ''}${d.kind} · ${on ? 'On' : 'Off'}',
-          action: canGive ? 'Give this role' : null,
-          onAction: () => go(context, GrantPage(role: id)),
-          actions: tools,
-          rail: wide ? narrow([holders]) : const [],
-          children: [
-            if (desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(desc, style: Ex.text(size: 14.5, color: kBody))),
-            if (!on) ...[const SizedBox(height: 12), const Note('This role is off. Holders keep it but it allows nothing until you turn it on.', tint: Tint.amber, icon: Icons.toggle_off_outlined)],
-            allows,
-            if (!wide) holders,
+        final people = d.holders.where((h) => h['kind'] == 0).length;
+        return DetailPage(
+          kind: 'Role',
+          hero: DetailHero(
+            leading: Container(
+              width: wide ? 56 : 72,
+              height: wide ? 56 : 72,
+              decoration: BoxDecoration(color: on ? Tint.teal.bg : const Color(0xFFEEF0F6), shape: BoxShape.circle),
+              child: Icon(Icons.key_outlined, size: wide ? 24 : 30, color: on ? Tint.teal.fg : kMuted),
+            ),
+            title: name,
+            subtitle: d.everyone ? '${d.kind} · held by everyone in the school' : d.kind,
+            lines: [if (desc.isNotEmpty) Text(desc)],
+            chips: [if (!on) const Pill('Off', tint: Tint.amber)],
+            closeRoom: false,
+          ),
+          attention: [
+            if (!on) (text: 'This role is off: holders keep it but it allows nothing until it is turned on', tone: Tone.wait),
+            if (d.waitingPerms) (text: 'Changes to what it allows are waiting to sync', tone: Tone.wait),
           ],
+          actions: [
+            if (canGive) Tip(icon: Icons.person_add_alt, label: 'Give this role', primary: true, onPressed: () => go(context, GrantPage(role: id))),
+            if (a.anywhere('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(context, r)),
+            if (a.anywhere('roles', 'clone')) Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _clone(context, name, d.perms)),
+            if (a.anywhere('roles', 'enable')) Tip(icon: on ? Icons.toggle_off_outlined : Icons.toggle_on_outlined, label: on ? 'Turn off' : 'Turn on', onPressed: () => _toggle(context, name, on)),
+            if (a.anywhere('roles', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders.length)),
+          ],
+          facts: [
+            KeyFact('Held by', d.everyone ? 'Everyone' : plural(people, 'person'), onTap: null),
+            KeyFact('Resources', '${resources.length}'),
+          ],
+          details: [
+            ('Kind', d.kind),
+            if (r['parent_name'] != null) ('Copied from', r['parent_name'] as String),
+            ('State', on ? 'On' : 'Off'),
+            if (r['created'] != null) ('Created', date(r['created'] as int?)),
+          ],
+          children: [allows, holders],
         );
       },
     );

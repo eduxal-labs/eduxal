@@ -595,70 +595,49 @@ class ReadsPage extends StatelessWidget {
         final pinned = n['pinned'] == 1;
         final ended = n['expires'] != null && (n['expires'] as int) < DateTime.now().millisecondsSinceEpoch;
         final waiting = total - readers.length;
-        return DrillPage(
-          title: 'Who has read it',
-          subtitle: ['${n['title']}', '${readers.length} of $total', if (n['reminded'] != null) 'reminded ${ago(n['reminded'] as int?)}'].join(' · '),
-          action: waiting > 0 && !ended && n['published'] != null && s.access.anywhere('notices', 'remind') ? 'Remind those who have not read' : null,
-          onAction: () => _remind(context, n, waiting),
-          actions: [
-            if (!ended && s.access.anywhere('notices', 'pin'))
-              IconButton(tooltip: pinned ? 'Unpin' : 'Pin to the top', onPressed: () => pin(context, n, !pinned), icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined)),
-            if (!ended && s.access.anywhere('notices', 'withdraw'))
-              IconButton(
-                tooltip: 'Withdraw',
-                onPressed: () => _withdraw(context, n),
-                icon: Icon(actionIcon('withdraw', resource: 'notices')),
-              ),
+        final canRemind = waiting > 0 && !ended && n['published'] != null && s.access.anywhere('notices', 'remind');
+        return DetailPage(
+          kind: 'Notice',
+          hero: DetailHero(
+            leading: const HeroIcon(Icons.campaign_outlined),
+            title: '${n['title']}',
+            subtitle: 'To ${n['line']}',
+            chips: [
+              if (pinned) const ToneChip('Pinned', tone: Tone.ok),
+              if (ended) const ToneChip('Ended', tone: Tone.off),
+            ],
+            closeRoom: false,
+          ),
+          attention: [
+            if (waiting > 0 && !ended) (text: '${plural(waiting, 'person', 'people')} have not opened it', tone: Tone.wait),
+            if ((n['noGuardian'] as int) > 0) (text: '${plural(n['noGuardian'] as int, 'student')} in it have no guardian in the app yet', tone: Tone.wait),
           ],
-          rail: [
-            Narrow(
-              child: Group(
-                title: 'The notice',
-                top: isWide(context) ? 0 : 22,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          children: [
-                            Pill(n['line'] as String),
-                            if (pinned) const Pill('Pinned', tint: Tint.teal),
-                            if (ended) const Pill('Ended', tint: Tint.muted),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text('${n['body']}', style: Ex.text(size: 14, color: kBody, height: 1.5)),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Published ${when(n['published'] as int?)}${n['expires'] == null ? '' : ' · ${ended ? 'ended' : 'removed after'} ${longDate(n['expires'] as int)}'}',
-                          style: Ex.text(size: 12.5, color: kMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (waiting > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Note('${plural(waiting, 'person', 'people')} have not opened this notice.', tint: Tint.amber),
-              ),
-            if ((n['noGuardian'] as int) > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Note('${plural(n['noGuardian'] as int, 'student')} in it have no guardian in the app yet. Invite one from the student\'s page.', tint: Tint.muted),
-              ),
+          actions: [
+            if (canRemind) Tip(icon: Icons.notifications_active_outlined, label: 'Remind', primary: true, onPressed: () => _remind(context, n, waiting)),
+            if (!ended && s.access.anywhere('notices', 'pin')) Tip(icon: pinned ? Icons.push_pin : Icons.push_pin_outlined, label: pinned ? 'Unpin' : 'Pin to top', onPressed: () => pin(context, n, !pinned)),
+            if (!ended && s.access.anywhere('notices', 'withdraw')) Tip(icon: actionIcon('withdraw', resource: 'notices'), label: 'Withdraw', danger: true, onPressed: () => _withdraw(context, n)),
+          ],
+          facts: [
+            KeyFact('Read', total == 0 ? '0' : '${readers.length} · ${(readers.length * 100 / total).round()}%', tone: Tone.ok),
+            KeyFact('Not read yet', '$waiting', tone: waiting > 0 ? Tone.wait : null),
+          ],
+          details: [
+            ('Published', when(n['published'] as int?)),
+            if (n['expires'] != null) (ended ? 'Ended' : 'Removed after', longDate(n['expires'] as int)),
+            if (n['reminded'] != null) ('Last reminder', ago(n['reminded'] as int?)),
+            ('Sent to', '$total'),
           ],
           children: [
-            const SizedBox(height: 10),
-            Tiles([
-              TileData('Read', '${readers.length}', note: total == 0 ? null : '${(readers.length * 100 / total).round()}% of $total', tint: Tint.teal),
-              TileData('Not read yet', '$waiting', tint: waiting > 0 ? Tint.amber : Tint.muted),
-            ]),
+            Group(
+              title: 'The notice',
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text('${n['body']}', style: Ex.text(size: 14, color: kBody, height: 1.5)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
             TableGroup(
               title: 'Not read yet',
               cols: const [Col('Guardian', 3), Col('Student', 3), Col('Class', 2)],
@@ -676,6 +655,7 @@ class ReadsPage extends StatelessWidget {
             ),
             Group(
               title: 'Read',
+              count: readers.isEmpty ? null : readers.length,
               children: [for (final r in readers) Item(icon: Icons.done_all, tint: Tint.teal, title: r.name, meta: when(r.at))],
             ),
           ],

@@ -540,66 +540,45 @@ class StructurePage extends StatelessWidget {
         final waived = st['waived'] as Map<String, Object?>?;
         final next = st['next'] as Map<String, Object?>?;
         final invoices = st['invoices'] as int;
-        String? action;
-        VoidCallback? onAction;
-        if (status == 0 && s.access.anywhere('structures', 'publish')) {
-          action = 'Publish';
-          onAction = () => _publish(context, st);
-        } else if (status == 1 && s.access.anywhere('structures', 'copy')) {
-          action = next == null ? 'Copy to next term' : 'Copy to ${next['name']}';
-          onAction = () => _copy(context, st, next);
-        }
-        return DrillPage(
-          title: (st['name'] as String?) ?? 'Fee structure',
-          subtitle: [structureState(status), if (status != 0) '${plural(invoices, 'invoice')} made', 'due ${longDate(st['due'] as int?)}'].join(' · '),
-          action: action,
-          onAction: onAction,
-          actions: [
-            if (status == 1 && s.access.anywhere('structures', 'close'))
-              TextButton.icon(onPressed: () => _close(context, st), icon: Icon(actionIcon('close'), size: 18), label: const Text('Close')),
+        final missing = st['missing'] as int;
+        final canRefresh = missing > 0 && s.access.anywhere('structures', 'refresh');
+        final required = lines.where((f) => f['optional'] != 1).fold(0, (n, f) => n + ((f['amount'] as int?) ?? 0));
+        return DetailPage(
+          kind: 'Fee structure',
+          hero: DetailHero(
+            leading: const HeroIcon(Icons.receipt_long_outlined),
+            title: (st['name'] as String?) ?? 'Fee structure',
+            subtitle: [st['applies'] as String, if (st['tname'] != null) st['tname'] as String].join(' · '),
+            chips: [ToneChip(structureState(status), tone: status == 0 ? Tone.info : (status == 1 ? Tone.ok : Tone.off))],
+            closeRoom: false,
+          ),
+          attention: [
+            if (missing > 0) (text: '${plural(missing, 'student')} joined after publishing and ${missing == 1 ? 'has' : 'have'} no invoice yet', tone: Tone.wait),
           ],
-          rail: [
-            Narrow(
-              child: Group(
-                title: 'Applies to',
-                top: isWide(context) ? 0 : 22,
-                children: [
-                  Item(icon: Icons.groups_outlined, title: st['applies'] as String, meta: '${st['tname'] ?? ''} · ${cash(s, st['per'] as int)} per student'),
-                  if ((waived?['n'] as int? ?? 0) > 0)
-                    Item(
-                      icon: Icons.account_balance_wallet_outlined,
-                      title: 'Waivers used',
-                      meta: '${plural(waived!['n'] as int, 'student')} · ${cash(s, waived['total'] as int)} in total',
-                    ),
-                ],
-              ),
-            ),
-            if ((st['missing'] as int) > 0 && s.access.anywhere('structures', 'refresh'))
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Note('${plural(st['missing'] as int, 'student')} joined after this was published and ${(st['missing'] as int) == 1 ? 'has' : 'have'} no invoice from it yet.', tint: Tint.amber),
-                    const SizedBox(height: 10),
-                    OutlinedButton(onPressed: () => _refresh(context, st), child: Text('Invoice ${plural(st['missing'] as int, 'new student')}')),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Note(
-                status == 0
-                    ? 'A draft makes no invoices. Publishing makes one for every student it applies to, and then it cannot be edited.'
-                    : 'A published structure cannot be edited, so old invoices never change. Close it, or copy it to next term and edit the copy.',
-                tint: Tint.muted,
-              ),
-            ),
+          actions: [
+            if (status == 0 && s.access.anywhere('structures', 'publish')) Tip(icon: LucideIcons.send, label: 'Publish', primary: true, onPressed: () => _publish(context, st)),
+            if (canRefresh) Tip(icon: Icons.receipt_long_outlined, label: 'Invoice ${plural(missing, 'new student')}', primary: true, onPressed: () => _refresh(context, st)),
+            if (status == 1 && s.access.anywhere('structures', 'copy'))
+              Tip(icon: Icons.copy_outlined, label: next == null ? 'Copy to next term' : 'Copy to ${next['name']}', onPressed: () => _copy(context, st, next)),
+            if (status == 1 && s.access.anywhere('structures', 'close')) Tip(icon: actionIcon('close'), label: 'Close', danger: true, onPressed: () => _close(context, st)),
+          ],
+          facts: [
+            KeyFact('Per student', cash(s, st['per'] as int)),
+            KeyFact('Invoices made', status == 0 ? 'None yet' : '$invoices'),
+            KeyFact('Due', longDate(st['due'] as int?)),
+            KeyFact('Waivers', (waived?['n'] as int? ?? 0) == 0 ? 'None' : '${waived!['n']}'),
+          ],
+          details: [
+            ('Applies to', st['applies'] as String),
+            if (st['tname'] != null) ('Term', st['tname'] as String),
+            ('Required lines total', cash(s, required)),
+            if ((waived?['n'] as int? ?? 0) > 0) ('Waived in total', cash(s, waived!['total'] as int)),
+            ('Status', structureState(status)),
           ],
           children: [
             TableGroup(
               title: 'Lines',
-              top: 16,
+              top: 20,
               cols: const [Col('Item', 3), Col('Amount', 2), Col('Required', 2)],
               rows: [
                 for (final f in lines)
@@ -614,6 +593,15 @@ class StructurePage extends StatelessWidget {
                   ),
               ],
               empty: 'No lines yet.',
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Note(
+                status == 0
+                    ? 'A draft makes no invoices. Publishing makes one for every student it applies to, and then it cannot be edited.'
+                    : 'A published structure cannot be edited, so old invoices never change. Close it, or copy it to next term and edit the copy.',
+                tint: Tint.muted,
+              ),
             ),
           ],
         );

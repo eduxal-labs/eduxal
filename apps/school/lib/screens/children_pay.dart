@@ -321,30 +321,37 @@ class _TransferPageState extends State<TransferPage> {
           Item(icon: Icons.qr_code, tint: (t?.status ?? -1) >= 3 && t?.status != 5 ? Tint.teal : Tint.ink, title: 'You get a code', meta: 'The new school types it to receive ${k.first}'),
         ],
       );
-      final Widget? note = switch (t?.status) {
-        null => Note('No transfer is open for ${k.first}. If ${k.first} is moving, ask ${s.name} to release them. You approve here, then the new school receives ${k.first} with a code.', tint: Tint.muted),
-        0 when !canApprove => Note('${s.name} has released ${k.first}. Another guardian approves this transfer.', tint: Tint.muted),
-        0 => Note('${s.name} has released ${k.first}. Check what goes with them and approve.', tint: Tint.amber),
-        1 => Note(
-          'The transfer is waiting on fees${owed > 0 ? ': ${s.amount(owed)} is owed' : ''}. Once the fees are paid, or the school lifts the hold, you can approve it here.',
-          tint: Tint.amber,
-          icon: Icons.warning_amber_rounded,
-        ),
-        2 => const Note('Approved. The school is preparing the records; the code shows here in a moment.', tint: Tint.muted, icon: Icons.hourglass_empty),
-        3 => null,
-        4 => Note('Done. ${k.first} moved to ${t!.school ?? 'the new school'}.', tint: Tint.teal, icon: Icons.check_circle_outline),
-        5 => Note('This transfer was cancelled. ${k.first} stays at ${s.name}.', tint: Tint.muted),
-        _ => Note('The code expired before the new school used it. Ask ${s.name} to start the transfer again.', tint: Tint.muted),
+      // one plain line for the states the chip alone doesn't explain (attention covers the rest)
+      final String? line = switch (t?.status) {
+        null => 'If ${k.first} is moving, ask ${s.name} to release them. You approve here, then the new school receives ${k.first} with a code.',
+        0 when !canApprove => 'Another guardian approves this transfer.',
+        2 => 'The code shows here in a moment.',
+        4 => '${k.first} moved to ${t!.school ?? 'the new school'}.',
+        5 => '${k.first} stays at ${s.name}.',
+        6 => 'Ask ${s.name} to start the transfer again.',
+        _ => null,
       };
-      return DrillPage(
-        title: 'Transfer',
-        subtitle: t == null ? k.name : '${k.name} · ${transferState(t)}',
-        action: canApprove ? 'Approve transfer' : (t?.status == 1 && owed > 0 ? 'Pay fees' : null),
-        onAction: canApprove ? () => _approve(s, k, t) : () => openPay(context),
-        rail: railOf(context, [const Note('Nothing is lost. You keep a full copy for good, whatever you choose here.', tint: Tint.teal)]),
+      return DetailPage(
+        kind: 'Transfer',
+        hero: DetailHero(
+          leading: Face(k.name, size: isWide(context) ? 56 : 72),
+          title: k.name,
+          subtitle: t == null ? 'No transfer is open' : (t.status == 4 ? 'Moved from ${s.name}' : 'Moving from ${s.name}'),
+          chips: [if (t != null && t.status != 1) Pill(transferState(t), tint: transferTint(t.status))],
+          closeRoom: false,
+        ),
+        attention: [
+          if (t?.status == 0 && canApprove) (text: '${s.name} has released ${k.first}: check what goes with them and approve', tone: Tone.wait),
+          if (t?.status == 1) (text: owed > 0 ? '${s.amount(owed)} owed: the transfer waits until the fees are paid or the school lifts the hold' : 'The transfer waits on fees', tone: Tone.bad),
+        ],
+        actions: [
+          if (canApprove) Tip(icon: Icons.check, label: 'Approve transfer', primary: true, onPressed: () => _approve(s, k, t)),
+          if (t?.status == 1 && owed > 0) Tip(icon: Icons.payments_outlined, label: 'Pay fees', primary: true, onPressed: () => openPay(context)),
+          if (canSave) Tip(icon: Icons.download_outlined, label: 'Save records', onPressed: () => savePackage(context, t)),
+        ],
         children: [
-          if (note != null) ...[const SizedBox(height: 14), note],
-          if (t != null && t.status == 3 && t.code != null) TransferCode(code: t.code!, expires: t.expires, first: k.first),
+          if (line != null) Padding(padding: const EdgeInsets.only(top: 4), child: Note(line, tint: Tint.muted)),
+          if (t != null && t.status == 3 && t.code != null) Padding(padding: const EdgeInsets.only(top: 18), child: TransferCode(code: t.code!, expires: t.expires, first: k.first)),
           if (t != null && t.status <= 1)
             RecordsChoice(
               first: k.first,
@@ -358,12 +365,8 @@ class _TransferPageState extends State<TransferPage> {
               title: 'Going with ${k.first}',
               children: [Item(icon: Icons.folder_outlined, title: goingWith(t.health, t.incidents).replaceFirst('s', 'S'), meta: 'As you chose when approving', waiting: t.waiting)],
             ),
-          if (canSave)
-            Group(
-              title: 'Your copy',
-              children: [Item(icon: Icons.download_outlined, title: 'Save ${k.first}\'s records', meta: 'The same package the new school receives', onTap: () => savePackage(context, t))],
-            ),
           if (t == null || t.open) steps,
+          const Padding(padding: EdgeInsets.only(top: 18), child: Note('Nothing is lost. You keep a full copy for good, whatever you choose here.', tint: Tint.teal)),
         ],
       );
     },

@@ -69,46 +69,66 @@ class ClassPage extends StatelessWidget {
         ],
       );
     },
-    builder: (context, v) => DrillPage(
-      title: v.name,
-      subtitle: v.subject.name,
-      rail: [
-        Group(
-          title: 'Topics',
-          top: isWide(context) ? 0 : 22,
-          children: [for (final t in v.topics) Item(icon: LucideIcons.bookOpen, tint: t.weak * 2 > t.size ? Tint.amber : Tint.ink, title: t.name, meta: t.words, right: t.average == null ? null : '${t.average}%')],
-        ),
-      ],
-      children: [
-        Group(
-          title: 'Coming lessons',
-          children: [
-            for (final l in v.coming)
-              Item(
-                icon: LucideIcons.video,
-                title: l.topic.isEmpty ? 'Chosen nearer the day' : l.topic,
-                meta: whenWords(l.starts),
-                trailing: IconButton(tooltip: 'Choose the topic', onPressed: () => chooseTopic(context, l), icon: const Icon(LucideIcons.pencil, size: 18, color: kMuted)),
-              ),
-          ],
-        ),
-        Group(
-          title: 'Students',
-          children: [
-            for (final p in v.students)
-              Item(
-                icon: Icons.person_outline,
-                leading: Face(p.name),
-                title: p.name,
-                meta: _doing(p.tasks),
-                right: p.average == null ? null : '${p.average}%',
-                rightTint: (p.average ?? 100) < _known ? Tint.amber : Tint.teal,
-                onTap: () => go(context, TasksPage(student: p.id)),
-              ),
-          ],
-        ),
-      ],
-    ),
+    builder: (context, v) {
+      final weak = v.topics.where((t) => t.weak * 2 > t.size).toList();
+      final behind = v.students.where((p) => (p.average ?? 100) < _known).length;
+      final open = v.students.where((p) => p.tasks.any((t) => t.todo)).length;
+      final unchosen = v.coming.where((l) => l.topic.isEmpty).length;
+      final marked = v.students.where((p) => p.average != null).toList();
+      final mean = marked.isEmpty ? null : (marked.fold<int>(0, (n, p) => n + p.average!) / marked.length).round();
+      return DetailPage(
+        kind: 'Class',
+        hero: DetailHero(leading: HeroIcon(LucideIcons.users), title: v.name, subtitle: '${v.subject.name} · ${plural(v.students.length, 'student')}', closeRoom: false),
+        attention: [
+          if (weak.isNotEmpty) (text: weak.length == 1 ? 'Most students find ${weak.first.name} hard' : 'Most students find ${weak.length} topics hard', tone: Tone.wait),
+          if (unchosen > 0) (text: unchosen == 1 ? '1 coming lesson has no topic yet' : '$unchosen coming lessons have no topic yet', tone: Tone.wait),
+        ],
+        facts: [
+          KeyFact('Class average', mean == null ? 'None yet' : '$mean%', tone: mean != null && mean < _known ? Tone.wait : null),
+          KeyFact('Finding it hard', '$behind of ${v.students.length}', tone: behind > 0 ? Tone.wait : null),
+          KeyFact('Next lesson', v.coming.isEmpty ? 'None' : whenWords(v.coming.first.starts)),
+          KeyFact('Work not handed in', '$open', tone: open > 0 ? Tone.wait : null),
+        ],
+        children: [
+          Group(
+            title: 'Coming lessons',
+            count: v.coming.length,
+            empty: 'No lessons booked yet.',
+            children: [
+              for (final l in v.coming)
+                Item(
+                  icon: LucideIcons.video,
+                  title: l.topic.isEmpty ? 'Chosen nearer the day' : l.topic,
+                  meta: whenWords(l.starts),
+                  trailing: IconButton(tooltip: 'Choose the topic', onPressed: () => chooseTopic(context, l), icon: const Icon(LucideIcons.pencil, size: 18, color: kMuted)),
+                ),
+            ],
+          ),
+          Group(
+            title: 'Students',
+            count: v.students.length,
+            empty: 'No students in this class yet.',
+            children: [
+              for (final p in v.students)
+                Item(
+                  icon: Icons.person_outline,
+                  leading: Face(p.name),
+                  title: p.name,
+                  meta: _doing(p.tasks),
+                  right: p.average == null ? null : '${p.average}%',
+                  rightTint: (p.average ?? 100) < _known ? Tint.amber : Tint.teal,
+                  onTap: () => go(context, TasksPage(student: p.id)),
+                ),
+            ],
+          ),
+          Group(
+            title: 'Topics',
+            count: v.topics.length,
+            children: [for (final t in v.topics) Item(icon: LucideIcons.bookOpen, tint: t.weak * 2 > t.size ? Tint.amber : Tint.ink, title: t.name, meta: t.words, right: t.average == null ? null : '${t.average}%')],
+          ),
+        ],
+      );
+    },
   );
 
   static String _doing(List<Task> tasks) {

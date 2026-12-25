@@ -147,20 +147,39 @@ class ExamPage extends StatelessWidget {
           3 => 'Open for marking. Report means and positions follow each mark. Publish the reports from Exams and reports.',
           _ => 'Finished. Marks can still be corrected; reports update by themselves.',
         }, tint: Tint.muted);
-        return DrillPage(
-          title: name,
-          subtitle: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${examStates[status]}',
-          action: step,
-          onAction: key == null ? null : () => _step(context, e, key),
-          actions: [
-            if (status == 0 && a.anywhere('exams', 'delete'))
-              IconButton(tooltip: 'Delete the exam', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context, e)),
+        final got = papers.fold(0, (n, p) => n + ((p['got'] as int?) ?? 0));
+        final want = papers.fold(0, (n, p) => n + ((p['kids'] as int?) ?? 0));
+        return DetailPage(
+          kind: 'Exam',
+          hero: DetailHero(
+            leading: const HeroIcon(Icons.description_outlined),
+            title: name,
+            subtitle: dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0),
+            chips: [ToneChip(examStates[status], tone: status == 4 ? Tone.ok : (status == 3 ? Tone.wait : Tone.info))],
+            closeRoom: false,
+          ),
+          attention: [
+            if (status == 0 && papers.isEmpty) (text: 'No papers yet: add one for each grade and subject', tone: Tone.wait),
+            if (status == 3 && want > got) (text: '${want - got} marks still to enter', tone: Tone.wait),
           ],
-          rail: isWide(context) ? [note] : const [],
+          actions: [
+            if (step != null) Tip(icon: Icons.check_circle_outline, label: step, primary: true, onPressed: () => _step(context, e, key!)),
+            if (canAdd) Tip(icon: Icons.add, label: 'Add a paper', onPressed: () => addPaper(context, exam: e)),
+            if (status == 0 && a.anywhere('exams', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete exam', danger: true, onPressed: () => _delete(context, e)),
+          ],
+          facts: [
+            KeyFact('Papers', '${papers.length}'),
+            KeyFact('Marks in', status >= 2 ? '$got of $want' : 'Not yet', tone: status >= 2 && want > 0 && got >= want ? Tone.ok : null),
+          ],
+          details: [
+            ('Starts', longDate((e['starts'] as int?) ?? 0)),
+            ('Ends', longDate((e['ends'] as int?) ?? 0)),
+            ('Status', examStates[status]),
+          ],
           children: [
-            if (!isWide(context)) ...[const SizedBox(height: 4), note],
             Group(
               title: 'Papers',
+              count: papers.isEmpty ? null : papers.length,
               empty: canAdd ? 'No papers yet. Add one for each grade and subject.' : 'No papers.',
               trailing: canAdd ? PlusButton(tooltip: 'Add a paper', onPressed: () => addPaper(context, exam: e)) : null,
               children: [
@@ -180,6 +199,8 @@ class ExamPage extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 14),
+            note,
           ],
         );
       },

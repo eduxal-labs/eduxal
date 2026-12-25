@@ -273,35 +273,36 @@ class ClassReportsPage extends StatelessWidget {
         final canOne = s.access.anywhere('reports', 'publish');
         String mean(Object? m) => m == null ? 'No marks yet' : 'Mean ${((m as int) / 100).toStringAsFixed(0)}%';
         String pos(Map<String, Object?> r) => r['rank'] == null ? '' : '${r['rank']} of ${r['cohort']}';
-        return DrillPage(
-          title: '${x.cls} ${x.examName.toLowerCase()} reports',
-          subtitle: '${x.state} · ${x.published} of ${x.reports} published',
-          action: canAll ? 'Publish ${plural(x.toPublish, 'report')}' : null,
-          onAction: () => publishSets(context, [x]),
-          rail: [
-            if (missing.isNotEmpty)
-              Narrow(
-                child: Group(
-                  title: 'Comments missing',
-                  top: isWide(context) ? 0 : 22,
-                  children: [for (final r in missing) Item(icon: Icons.edit_note, tint: Tint.amber, title: (r['name'] as String?) ?? '', meta: 'The class teacher writes this')],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Note(
-                missing.isEmpty ? 'Every comment is in. Publishing tells guardians.' : 'Reports can be published for the whole class once every comment is in.',
-                tint: Tint.muted,
-              ),
-            ),
+        return DetailPage(
+          kind: 'Class reports',
+          hero: DetailHero(
+            leading: const HeroIcon(Icons.groups_outlined),
+            title: '${x.cls} · ${x.examName}',
+            subtitle: 'Reports',
+            chips: [ToneChip(x.state, tone: x.allPublished ? Tone.ok : (x.marking ? Tone.wait : Tone.info))],
+            closeRoom: false,
+          ),
+          attention: [
+            if (missing.isNotEmpty) (text: '${plural(missing.length, 'comment')} missing: the class teacher writes them', tone: Tone.wait),
+            if (x.marking) (text: '${x.students - x.results} results still to come in', tone: Tone.wait),
+          ],
+          actions: [
+            if (canAll) Tip(icon: LucideIcons.send, label: 'Publish ${plural(x.toPublish, 'report')}', primary: true, onPressed: () => publishSets(context, [x])),
+          ],
+          facts: [
+            KeyFact('Results in', '${x.results} of ${x.students}', tone: x.marking ? Tone.wait : Tone.ok),
+            KeyFact('Comments', '${x.comments} of ${x.reports}', tone: x.missingComments > 0 ? Tone.wait : Tone.ok),
+            KeyFact('Published', '${x.published} of ${x.reports}', tone: x.allPublished ? Tone.ok : null),
+            KeyFact('To publish', '${x.toPublish}'),
           ],
           children: [
-            const SizedBox(height: 6),
-            Tiles([
-              TileData('Results in', '${x.results} of ${x.students}', tint: x.marking ? Tint.amber : Tint.teal),
-              TileData('Comments', '${x.comments} of ${x.reports}', tint: x.missingComments > 0 ? Tint.amber : Tint.teal),
-              TileData('Published', '${x.published}', note: x.allPublished ? 'Guardians can see them' : null),
-            ]),
+            if (missing.isNotEmpty)
+              Group(
+                title: 'Comments missing',
+                count: missing.length,
+                children: [for (final r in missing) Item(icon: Icons.edit_note, tint: Tint.amber, title: (r['name'] as String?) ?? '', meta: 'The class teacher writes this')],
+              ),
+            const SizedBox(height: 22),
             TableGroup(
               title: 'Students',
               cols: const [Col('Student', 3), Col('Mean', 2), Col('Position', 2), Col('Comment', 2), Col('State', 2)],
@@ -325,6 +326,13 @@ class ClassReportsPage extends StatelessWidget {
                     onAction: () => _publishOne(context, r),
                   ),
               ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Note(
+                missing.isEmpty ? 'Every comment is in. Publishing tells guardians.' : 'Reports can be published for the whole class once every comment is in.',
+                tint: Tint.muted,
+              ),
             ),
           ],
         );

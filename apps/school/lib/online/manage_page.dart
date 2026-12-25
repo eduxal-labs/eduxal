@@ -155,11 +155,26 @@ class _Classes extends StatelessWidget {
       context,
       title: c.name,
       action: canOffer ? 'Offer to a teacher' : null,
+      // same order as every detail page: what needs attention, then the people, then the reference facts
       builder: (_) => _column([
-        Line('Lessons', lessonWords(c.times)),
-        Line('Teacher', c.teacher.isNotEmpty ? c.teacher : c.asked.isNotEmpty ? 'Offered to ${c.asked}' : 'None yet'),
-        const SizedBox(height: 8),
-        CardList([for (final n in students) Item(icon: Icons.person_outline, title: n)]),
+        NeedsAttention([
+          if (c.teacher.isEmpty) (text: c.asked.isNotEmpty ? 'Waiting for ${c.asked} to accept' : 'No teacher yet', tone: Tone.wait),
+        ]),
+        Group(
+          title: 'Students',
+          count: students.length,
+          top: 0,
+          empty: 'No students yet.',
+          children: [for (final n in students) Item(icon: Icons.person_outline, leading: Face(n), title: n)],
+        ),
+        Group(
+          title: 'Details',
+          top: 20,
+          children: [
+            InfoRow('Lessons', lessonWords(c.times)),
+            InfoRow('Teacher', c.teacher.isNotEmpty ? c.teacher : c.asked.isNotEmpty ? 'Offered to ${c.asked}' : 'None yet'),
+          ],
+        ),
       ]),
       onAction: (_) async {
         final t = await _pickTeacher(context, c.subject.id, 'Offer ${c.name}');

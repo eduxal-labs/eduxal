@@ -247,16 +247,30 @@ class EarnedRow extends StatelessWidget {
 class EarnedPage extends StatelessWidget {
   const EarnedPage({super.key});
   @override
-  Widget build(BuildContext context) => SchoolWatch<List<Payout>>(
+  Widget build(BuildContext context) => SchoolWatch<({Owed? owed, List<Payout> paid})>(
     tables: _tables,
-    query: (db, s) => payoutsOf(db, teacher: s.meBytes),
-    builder: (context, paid) {
-      final s = School.of(context);
-      return DrillPage(
-        title: 'Pay',
+    query: (db, s) => (owed: owedTo(db, teacher: s.meBytes).firstOrNull, paid: payoutsOf(db, teacher: s.meBytes)),
+    builder: (context, v) {
+      final s = School.of(context), o = v.owed, paid = v.paid;
+      final taught = _taught(s, s.me);
+      final total = paid.fold<int>(0, (n, p) => n + p.amount);
+      return DetailPage(
+        kind: 'Pay',
+        hero: DetailHero(
+          leading: HeroIcon(Icons.payments_outlined),
+          title: 'Pay for lessons',
+          subtitle: o == null ? (paid.isEmpty ? 'Nothing taught yet' : 'All lessons paid') : '${plural(o.lessons, 'lesson')} since ${dateWords(o.since)} to be paid',
+          closeRoom: false,
+        ),
+        facts: [
+          KeyFact('To be paid', s.cash(o?.amount ?? 0), tone: o == null ? null : Tone.wait),
+          KeyFact('Last paid', paid.isEmpty ? 'Not yet' : dateWords(paid.first.paid)),
+          KeyFact('Paid so far', s.cash(total)),
+          KeyFact('Payments', '${paid.length}'),
+        ],
         children: [
-          Group(title: 'To be paid', empty: 'Nothing.', children: _taught(s, s.me)),
-          Group(title: 'Paid', children: [for (final p in paid) _PaidRow(p, mine: true)]),
+          Group(title: 'To be paid', count: taught.length, empty: 'Nothing.', children: taught),
+          Group(title: 'Paid', count: paid.length, empty: 'No payments yet.', children: [for (final p in paid) _PaidRow(p, mine: true)]),
         ],
       );
     },

@@ -703,46 +703,64 @@ class _TaskPageState extends State<TaskPage> {
 
   Widget _look(BuildContext context, Task t, List<Reply> replies, Map<String, Shot> shots, bool handing) {
     final marked = t.status == TaskStatus.marked;
-    return DrillPage(
-      title: t.name,
-      subtitle: [t.subject.name, if (t.score != null) '${t.score} of ${t.marks}'].join(' · '),
+    final right = replies.where((r) => r.score != null && r.score! >= r.of).length;
+    final unsure = marked && replies.any((r) => r.unsure);
+    return DetailPage(
+      kind: t.kind == 0 ? 'Starting test' : 'Practice',
+      hero: DetailHero(
+        leading: HeroIcon(t.kind == 0 ? LucideIcons.clipboardList : LucideIcons.notebookPen),
+        title: t.name,
+        subtitle: t.subject.name,
+        chips: [if (marked) const Pill('Marked', tint: Tint.teal) else if (t.status == TaskStatus.handed && !handing) const Pill('Being marked', tint: Tint.ink)],
+        closeRoom: false,
+      ),
+      attention: [
+        if (handing) (text: 'The pictures are being sent. It is handed in as soon as they arrive.', tone: Tone.wait),
+        if (!marked && !handing && t.status != TaskStatus.handed) (text: 'Not handed in yet', tone: Tone.wait),
+        if (unsure) (text: 'A teacher may still change some marks', tone: Tone.wait),
+      ],
+      facts: [
+        KeyFact('Score', t.score == null ? 'Not marked' : '${t.score} of ${t.marks}', tone: t.score == null ? null : (t.score! * 2 < t.marks ? Tone.wait : Tone.ok)),
+        KeyFact(marked ? 'Fully right' : 'Answered', marked ? '$right of ${replies.length}' : '${t.answered} of ${t.questions}'),
+      ],
+      details: [
+        ('Questions', '${t.questions}'),
+        ('Marks', '${t.marks}'),
+        (t.status == TaskStatus.open || t.status == TaskStatus.failed ? 'Given' : 'Handed in', date(t.at)),
+        if (t.due != null) ('Due', date(t.due)),
+      ],
       children: [
-        const SizedBox(height: 14),
-        if (!marked)
-          Note(handing ? 'The pictures are being sent. It is handed in as soon as they arrive.' : t.status == TaskStatus.handed ? 'Being marked. The marks show here.' : 'Not handed in yet.', tint: Tint.muted),
-        for (final (i, r) in replies.indexed)
-          Align(
-            alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: _Card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: Text('Question ${i + 1}', style: Ex.text(size: 13, weight: FontWeight.w700, color: kMuted))),
-                          if (marked && r.score != null) Pill('${r.score} of ${r.of}', tint: r.score! >= r.of ? Tint.teal : r.score == 0 ? Tint.red : Tint.amber),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      FutureBuilder<Question>(
-                        future: _question(r, solved: marked),
-                        builder: (context, snap) => snap.data == null
-                            ? (snap.hasError ? _retry(r) : const LinearProgressIndicator(minHeight: 2))
-                            : QuestionView(q: snap.data!, lesson: r.lesson, load: _store.media, spaces: false, picks: r.picks, answers: marked && snap.data!.parts.any((p) => p.rubric.isNotEmpty)),
-                      ),
-                      if (r.photo != null || shots[r.question] != null) Padding(padding: const EdgeInsets.only(top: 14), child: AnswerPicture(task: t.id, reply: r, shot: shots[r.question])),
-                      if (r.feedback.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Note(r.feedback, icon: LucideIcons.messageSquare)),
-                      if (marked && r.unsure) Padding(padding: const EdgeInsets.only(top: 12), child: Text('A teacher may still change this mark.', style: Ex.text(size: 13, color: kMuted))),
-                    ],
-                  ),
+        Group(
+          title: 'Questions',
+          count: replies.length,
+          children: [
+            for (final (i, r) in replies.indexed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text('Question ${i + 1}', style: Ex.text(size: 13, weight: FontWeight.w700, color: kMuted))),
+                        if (marked && r.score != null) Pill('${r.score} of ${r.of}', tint: r.score! >= r.of ? Tint.teal : r.score == 0 ? Tint.red : Tint.amber),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    FutureBuilder<Question>(
+                      future: _question(r, solved: marked),
+                      builder: (context, snap) => snap.data == null
+                          ? (snap.hasError ? _retry(r) : const LinearProgressIndicator(minHeight: 2))
+                          : QuestionView(q: snap.data!, lesson: r.lesson, load: _store.media, spaces: false, picks: r.picks, answers: marked && snap.data!.parts.any((p) => p.rubric.isNotEmpty)),
+                    ),
+                    if (r.photo != null || shots[r.question] != null) Padding(padding: const EdgeInsets.only(top: 14), child: AnswerPicture(task: t.id, reply: r, shot: shots[r.question])),
+                    if (r.feedback.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Note(r.feedback, icon: LucideIcons.messageSquare)),
+                    if (marked && r.unsure) Padding(padding: const EdgeInsets.only(top: 12), child: Text('A teacher may still change this mark.', style: Ex.text(size: 13, color: kMuted))),
+                  ],
                 ),
               ),
-            ),
-          ),
+          ],
+        ),
       ],
     );
   }

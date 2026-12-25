@@ -16,6 +16,7 @@ import 'children_kit.dart';
 import 'children_pay.dart' as pay;
 import 'children_screens.dart';
 import 'transfers.dart';
+import '../ui/photo.dart' show StudentPhoto;
 
 /// The child picked in each school (by school id), shared by the chips, the section and Today.
 final _picked = <String, ValueNotifier<String?>>{};
@@ -64,28 +65,26 @@ class ChildrenScreen extends StatelessWidget {
         final wide = isWide(context);
         final k = view.kid;
         final parts = view.parts(context, s);
+        final top = <Widget>[parts.hero, NeedsAttention(parts.attention), DetailActions(parts.actions), KeyFacts(parts.facts)];
         if (!wide) {
           return SectionPage(
             children: [
-              Heading(k.first, subtitle: k.cls),
-              if (kids.length > 1) ...[const SizedBox(height: 16), KidAvatars(kids: kids, selected: k.id, onPick: (x) => pickChild(s, x))],
-              const SizedBox(height: 18),
-              Tiles(parts.tiles),
+              if (kids.length > 1) ...[KidAvatars(kids: kids, selected: k.id, onPick: (x) => pickChild(s, x)), const SizedBox(height: 18)],
+              ...top,
               ...parts.main,
               ...parts.rail,
+              parts.details,
             ],
           );
         }
         return SectionPage(
           children: [
-            Heading(k.first, subtitle: k.cls),
-            if (kids.length > 1) ...[const SizedBox(height: 14), KidTabs(kids: kids, selected: k.id, onPick: (x) => pickChild(s, x))],
-            const SizedBox(height: 20),
-            Tiles(parts.tiles),
+            if (kids.length > 1) ...[KidTabs(kids: kids, selected: k.id, onPick: (x) => pickChild(s, x)), const SizedBox(height: 20)],
+            ...top,
             LayoutBuilder(
               builder: (context, box) {
                 final rail = box.maxWidth >= 860;
-                if (!rail) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...parts.main, ...parts.rail]);
+                if (!rail) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...parts.main, ...parts.rail, parts.details]);
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -95,7 +94,7 @@ class ChildrenScreen extends StatelessWidget {
                     const SizedBox(width: 24),
                     SizedBox(
                       width: box.maxWidth >= 1100 ? 400 : 340,
-                      child: railRows(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: parts.rail)),
+                      child: railRows(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...parts.rail, parts.details])),
                     ),
                   ],
                 );
@@ -177,7 +176,17 @@ class KidView {
     return '${week.slots.length} lessons a week';
   }
 
-  ({List<TileData> tiles, List<Widget> main, List<Widget> rail}) parts(BuildContext context, SchoolCtx s) {
+  ({
+    List<TileData> tiles,
+    DetailHero hero,
+    List<Attention> attention,
+    List<Tip> actions,
+    List<KeyFact> facts,
+    List<Widget> main,
+    List<Widget> rail,
+    Widget details,
+  })
+  parts(BuildContext context, SchoolCtx s) {
     final k = kid;
     final rep = reports.firstOrNull;
     final last = work.firstOrNull;
@@ -212,26 +221,54 @@ class KidView {
           : TileData('Latest work', score(last.score, last.marks), note: last.title, onTap: () => openResult(context, k.id, last.item)),
     ];
 
+    final self = k.id == s.access.self;
     final sick = visits.where((v) => v.open).toList();
+    final tr = transferFor(s.db, k.id);
+    final today = todayUtc();
+    final todayMark = att.marks.where((m) => m.day == today).firstOrNull;
+    final overdue = invoices.where((i) => i.balance > 0 && i.due < now).toList();
+    final approve = tr != null && tr.open && tr.status == 0 && !self;
+    final hero = DetailHero(
+      leading: StudentPhoto(student: k.id, name: k.name, size: isWide(context) ? 56 : 72),
+      title: k.name,
+      subtitle: k.cls,
+      closeRoom: false,
+    );
+    final attention = <Attention>[
+      if (sick.isNotEmpty) (text: 'In the sick bay now · ${sick.first.complaint}', tone: Tone.bad),
+      if (todayMark != null && isAbsent(todayMark.status)) (text: todayMark.reason == null || todayMark.reason!.isEmpty ? 'Absent today' : 'Absent today · ${todayMark.reason}', tone: Tone.bad),
+      if (todayMark != null && todayMark.status == 1) (text: 'Late today', tone: Tone.wait),
+      if (overdue.isNotEmpty) (text: 'Fees overdue · ${s.amount(overdue.fold(0, (a, i) => a + i.balance))} since ${dayMonth(overdue.first.due)}', tone: Tone.bad),
+      if (approve) (text: 'A transfer to another school needs your approval', tone: Tone.wait),
+    ];
+    final actions = <Tip>[
+      if (balance > 0) Tip(icon: Icons.payments_outlined, label: 'Pay fees', primary: true, onPressed: () => openPay(context, invoice: due?.id)),
+      if (approve) Tip(icon: Icons.swap_horiz, label: 'Approve transfer', primary: balance <= 0, onPressed: () => openTransfer(context, k.id)),
+      Tip(icon: Icons.description_outlined, label: 'Report card', onPressed: () => openReport(context, k.id)),
+      Tip(icon: Icons.edit_note, label: 'All results', onPressed: () => openResults(context, k.id)),
+      Tip(icon: Icons.calendar_view_week_outlined, label: 'Timetable', onPressed: () => openTimetable(context, k.id)),
+    ];
+    final facts = [
+      KeyFact('Attendance', '${att.pct}%', tone: att.absent == 0 && att.late == 0 ? Tone.ok : null, onTap: () => openAttendance(context, k.id)),
+      KeyFact('Fees balance', s.amount(balance), tone: overdue.isNotEmpty ? Tone.bad : (balance > 0 ? Tone.wait : Tone.ok), onTap: () => openFees(context, k.id)),
+      rep == null
+          ? KeyFact('Report card', 'Not out yet', onTap: () => openReport(context, k.id))
+          : KeyFact(rep.title, rep.band.isNotEmpty ? rep.band : rep.meanText, onTap: () => openReport(context, k.id)),
+      last == null
+          ? const KeyFact('Latest work', 'None yet')
+          : KeyFact('Latest work · ${last.title}', score(last.score, last.marks), onTap: () => openResult(context, k.id, last.item)),
+    ];
     final health = Group(
       title: 'Health',
       children: [
-        for (final v in sick)
-          Item(
-            icon: Icons.medical_services_outlined,
-            tint: Tint.red,
-            title: 'In the sick bay now',
-            meta:
-                '${v.complaint} · seen by the nurse at ${clock(DateTime.fromMillisecondsSinceEpoch(v.time).hour * 60 + DateTime.fromMillisecondsSinceEpoch(v.time).minute)}',
-            right: shortDay(v.time),
-            onTap: () => openHealth(context, k.id),
-          ),
         for (final c in conditions.where((c) => c.severity >= 2))
           Item(icon: Icons.warning_amber_rounded, tint: Tint.red, title: c.name, meta: c.notes, onTap: () => openHealth(context, k.id)),
       ],
     );
+    final unpaid = invoices.where((i) => i.balance > 0).length;
     final fees = Group(
-      title: 'Fees',
+      title: 'Fees to pay',
+      count: unpaid == 0 ? null : unpaid,
       children: [
         for (final i in invoices.where((i) => i.balance > 0))
           Item(
@@ -248,6 +285,7 @@ class KidView {
     );
     final results = Group(
       title: 'Recent results',
+      count: work.isEmpty ? null : work.length,
       children: [
         for (final (i, w) in work.take(3).indexed)
           Item(
@@ -263,22 +301,9 @@ class KidView {
     );
     final paidCount = payments.length;
     final more = Group(
-      title: k.id == s.access.self ? 'More' : 'More about ${k.first}',
+      title: self ? 'More' : 'More about ${k.first}',
       children: [
-        if (k.number > 0) Item(icon: Icons.badge_outlined, title: 'Admission number ${k.number}', meta: k.official == null ? null : '${k.official!.$1} ${k.official!.$2}'),
-        Item(icon: Icons.fact_check_outlined, title: 'Attendance', meta: '${att.pct}% · $attendanceLine', onTap: () => openAttendance(context, k.id)),
-        Item(
-          icon: Icons.description_outlined,
-          title: 'Report card',
-          meta: rep == null ? 'Not out yet' : [rep.title, if (rep.band.isNotEmpty) rep.band, if (rep.rank != null) rep.position].join(' · '),
-          onTap: () => openReport(context, k.id),
-        ),
-        Item(
-          icon: Icons.edit_note,
-          title: 'All results',
-          meta: work.isEmpty ? 'No marks released yet' : '${work.length} ${work.length == 1 ? 'piece' : 'pieces'} of work this term',
-          onTap: () => openResults(context, k.id),
-        ),
+        Item(icon: Icons.fact_check_outlined, title: 'Attendance', meta: attendanceLine, onTap: () => openAttendance(context, k.id)),
         Item(icon: Icons.calendar_view_week_outlined, title: 'Timetable', meta: timetableLine, onTap: () => openTimetable(context, k.id)),
         Item(
           icon: Icons.receipt_long_outlined,
@@ -302,10 +327,10 @@ class KidView {
         ),
       ],
     );
-    final teachersGroup = Group(title: 'Teachers', top: 22, children: [for (final t in teachers) teacherRow(context, t)]);
-    final tr = transferFor(s.db, k.id);
+    final teachersGroup = Group(title: 'Teachers', top: 22, count: teachers.isEmpty ? null : teachers.length, children: [for (final t in teachers) teacherRow(context, t)]);
     // a student who signs in sees their own move; approving it is their guardians' job
-    final moving = tr == null || !tr.open || k.id == s.access.self
+    // waiting for approval is said at the top (with its action); later steps show here
+    final moving = tr == null || !tr.open || self || tr.status == 0
         ? null
         : Group(
             title: 'Moving school',
@@ -322,7 +347,25 @@ class KidView {
               ),
             ],
           );
-    return (tiles: tiles, main: [?moving, health, fees, results, more], rail: [teachersGroup]);
+    final details = Group(
+      title: 'Details',
+      top: 20,
+      children: [
+        InfoRow('Class', k.cls.isEmpty ? 'Not in a class' : k.cls),
+        if (k.number > 0) InfoRow('Admission number', '${k.number}'),
+        if (k.official != null) InfoRow(k.official!.$1, k.official!.$2),
+      ],
+    );
+    return (
+      tiles: tiles,
+      hero: hero,
+      attention: attention,
+      actions: actions,
+      facts: facts,
+      main: [?moving, fees, health, results, more],
+      rail: [teachersGroup],
+      details: details,
+    );
   }
 }
 
@@ -380,11 +423,13 @@ class ChildPage extends StatelessWidget {
       return After(
         when: call && t != null,
         run: (c) => callTeacher(c, t!.name, t.phone),
-        child: DrillPage(
-          title: v.kid.first,
-          subtitle: v.kid.cls,
-          rail: railOf(context, p.rail),
-          children: [const SizedBox(height: 14), Tiles(p.tiles), ...p.main],
+        child: DetailPage(
+          kind: v.kid.id == School.of(context).access.self ? 'My work' : 'Child',
+          hero: p.hero,
+          attention: p.attention,
+          actions: p.actions,
+          facts: p.facts,
+          children: [...p.main, ...p.rail, p.details],
         ),
       );
     },

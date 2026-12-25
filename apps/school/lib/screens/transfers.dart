@@ -451,56 +451,39 @@ class TransferOfficePage extends StatelessWidget {
       final canSave = t.status >= 3 && t.status != 5 && a.can('transfers', 'download', chain);
       final owed = owedBy(s.db, t.student);
       final who = (s.db.value('SELECT name FROM users WHERE id = ?', [t.row['user']]) as String?) ?? 'Someone';
-      final note = switch (t.status) {
-        0 => Note('A guardian of ${t.first} approves in the app and chooses what goes. The code shows here once they do.', tint: Tint.muted),
-        1 => Note(
-          '${t.first} owes ${s.cash(owed)}. The transfer waits until the fees are settled${canOverride ? ', or lift the hold now' : ', or someone who can lifts the hold'}.',
-          tint: Tint.amber,
-          icon: Icons.warning_amber_rounded,
+      return DetailPage(
+        kind: 'Transfer',
+        hero: DetailHero(
+          leading: Face(t.name, size: isWide(context) ? 56 : 72),
+          title: t.name,
+          subtitle: t.leaving ? 'Moving to ${t.school ?? 'a school not known yet'}' : 'Arrived from ${t.school ?? 'another school'}',
+          chips: [if (t.status != 1 && t.status != 6) Pill(transferState(t), tint: transferTint(t.status)), if (t.waiting) const Pill('Waiting to sync', tint: Tint.amber)],
+          closeRoom: false,
         ),
-        2 => const Note('Approved. The school is preparing the records; the code shows here in a moment.', tint: Tint.muted, icon: Icons.hourglass_empty),
-        6 => const Note('The code expired before the new school used it. Start a new transfer if the student still moves.', tint: Tint.muted),
-        _ => null,
-      };
-      return DrillPage(
-        title: t.leaving ? 'Transfer of ${t.name}' : '${t.name} arrived',
-        subtitle: transferState(t),
-        action: canOverride ? 'Lift the fee hold' : (canApprove ? 'Approve for the family' : null),
-        onAction: canOverride ? () => liftHold(context, t) : (canApprove ? () => _approveForFamily(context, t) : null),
+        attention: [
+          if (t.status == 1) (text: '${t.first} owes ${s.cash(owed)}: the transfer waits until the fees are settled', tone: Tone.bad),
+          if (t.status == 6) (text: 'The code expired before the new school used it. Start a new transfer if the student still moves', tone: Tone.wait),
+        ],
+        actions: [
+          if (canOverride) Tip(icon: LucideIcons.lockOpen, label: 'Lift the fee hold', primary: true, onPressed: () => liftHold(context, t)),
+          if (canApprove) Tip(icon: Icons.check, label: 'Approve for the family', primary: true, onPressed: () => _approveForFamily(context, t)),
+          if (canSave) Tip(icon: Icons.download_outlined, label: 'Save the records', onPressed: () => savePackage(context, t)),
+          if (canCancel) Tip(icon: Icons.cancel_outlined, label: 'Cancel transfer', danger: true, onPressed: () => _cancel(context, t)),
+        ],
+        facts: [
+          if (t.leaving) KeyFact('Owed to the school', s.cash(owed), tone: owed > 0 ? Tone.bad : Tone.ok),
+          KeyFact('Last change', ago(t.updated)),
+          if (!t.leaving) KeyFact('Received', date(t.updated)),
+        ],
+        details: [
+          (t.leaving ? 'To' : 'From', t.school ?? (t.leaving ? 'Filled in when the new school uses the code' : 'Another school')),
+          ('Going with ${t.first}', goingWith(t.health, t.incidents)),
+          ('Started by', who),
+          ('Started', date(t.created)),
+          if (t.status == 3 && t.expires > 0) ('Code works until', '${date(t.expires)} (codes last 30 days)'),
+        ],
         children: [
-          if (note != null) ...[const SizedBox(height: 14), note],
-          if (t.status == 3 && t.leaving && t.code != null) TransferCode(code: t.code!, expires: t.expires, first: t.first),
-          Group(
-            title: 'Details',
-            children: [
-              Item(icon: Icons.swap_horiz, tint: transferTint(t.status), title: transferState(t), waiting: t.waiting, meta: 'Last change ${ago(t.updated)}'),
-              Item(
-                icon: Icons.school_outlined,
-                title: t.leaving ? 'To ${t.school ?? 'a school not known yet'}' : 'From ${t.school ?? 'another school'}',
-                meta: t.leaving ? 'Filled in when the new school uses the code' : 'Received at ${s.name}',
-              ),
-              Item(icon: Icons.folder_outlined, title: 'Going with ${t.first}', meta: goingWith(t.health, t.incidents)),
-              Item(icon: Icons.person_outline, title: 'Started by $who', meta: date(t.created)),
-              if (t.status == 3 && t.expires > 0)
-                Item(icon: Icons.schedule, title: 'Code works until ${date(t.expires)}', meta: 'Codes last 30 days, then a new transfer is needed'),
-            ],
-          ),
-          if (canSave || canCancel)
-            Group(
-              title: 'More',
-              children: [
-                if (canSave)
-                  Item(icon: Icons.download_outlined, title: 'Save the records', meta: 'The package the new school receives, as a file', onTap: () => savePackage(context, t)),
-                if (canCancel)
-                  Item(
-                    icon: Icons.cancel_outlined,
-                    tint: Tint.red,
-                    title: 'Cancel the transfer',
-                    meta: t.status == 3 ? 'The code stops working' : '${t.first} stays here',
-                    onTap: () => _cancel(context, t),
-                  ),
-              ],
-            ),
+          if (t.status == 3 && t.leaving && t.code != null) Padding(padding: const EdgeInsets.only(top: 18), child: TransferCode(code: t.code!, expires: t.expires, first: t.first)),
         ],
       );
     },

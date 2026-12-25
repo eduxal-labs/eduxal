@@ -48,70 +48,94 @@ class _PastPageState extends State<PastPage> {
   @override
   Widget build(BuildContext context) {
     final k = widget.kid;
-    return Scaffold(
-      appBar: AppBar(
-        shape: const Border(),
-        leadingWidth: 72,
-        leading: const Padding(padding: EdgeInsets.only(left: 16), child: Center(child: BackSquare())),
-        title: Text(k.name, style: Ex.heading(size: 18, weight: FontWeight.w700)),
-      ),
-      body: FutureBuilder<Json?>(
-        future: _pkg,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-          final j = snap.data;
-          final children = <Widget>[];
-          if (j == null) {
-            children.add(
-              Note(
-                session.offline
-                    ? 'The records are not on this device yet. Connect to the internet and open this again.'
-                    : 'The records could not be fetched. The school that ${k.name} moved to keeps them too; ask them if this keeps happening.',
-                tint: Tint.amber,
-              ),
-            );
-            children.add(Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => setState(() => _pkg = pastPackage(session.dir, session.user, k.transfer)), child: const Text('Try again'))));
-          } else {
-            final st = (j['student'] as Map?)?.cast<String, dynamic>() ?? const {};
-            final school = (j['school'] as Map?)?.cast<String, dynamic>() ?? const {};
-            children.add(Note('Read-only: these are ${k.name}\'s records from ${school['name'] ?? k.schoolName}, as the new school received them. They stay on this device.', tint: Tint.muted, icon: Icons.lock_outline));
-            children.add(Group(title: 'Child', children: [
-              ValueRow(icon: Icons.person_outline, label: 'Name', value: (st['name'] as String?) ?? k.name),
-              ValueRow(icon: Icons.badge_outlined, label: 'Admission number', value: '${st['number'] ?? ''}'.replaceAll(RegExp(r'^0$'), ''), empty: 'None'),
-              ValueRow(icon: Icons.school_outlined, label: 'Left', value: (school['name'] as String?) ?? k.schoolName),
-              if (k.to.isNotEmpty) ValueRow(icon: Icons.arrow_forward, label: 'Moved to', value: k.to),
-            ]));
-            final classes = [for (final c in (j['classes'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
-            children.add(Group(title: 'Classes', children: [
-              for (final c in classes)
-                Item(icon: Icons.groups_outlined, title: [c['grade'], c['stream']].whereType<String>().join(' '), meta: [if (c['year'] != null) '${c['year']}', '${_day(c['joined'])} to ${_day(c['left'])}'].join(' · ')),
-            ]));
-            final reports = [for (final r in (j['reports'] as List? ?? const [])) (r as Map).cast<String, dynamic>()];
-            children.add(Group(title: 'Report cards', children: [
-              for (final r in reports)
-                Item(
-                  icon: Icons.description_outlined,
-                  title: [r['term'], r['exam']].whereType<String>().join(' · ').ifEmpty('Report'),
-                  meta: [
-                    if (r['mean'] != null) 'Mean ${_num(r['mean'])}',
-                    if (r['band'] != null) '${r['band']}',
-                    if (r['rank'] != null && r['cohort'] != null) 'Position ${r['rank']} of ${r['cohort']}',
-                  ].join(' · '),
-                  onTap: () => _report(context, r),
-                ),
-            ]));
-            final attempts = [for (final a in (j['attempts'] as List? ?? const [])) (a as Map).cast<String, dynamic>()]..sort((a, b) => ((b['date'] as int?) ?? 0).compareTo((a['date'] as int?) ?? 0));
-            children.add(Group(title: 'Marked work', children: [
-              for (final a in attempts.take(50))
-                Item(icon: Icons.assignment_outlined, title: (a['title'] as String?) ?? 'Work', meta: _day(a['date']), right: a['score'] == null ? null : '${_num(a['score'])}/${_num(a['marks'])}'),
-            ]));
-          }
-          return ListView(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + MediaQuery.paddingOf(context).bottom),
-            children: [Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)))],
+    return FutureBuilder<Json?>(
+      future: _pkg,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return Scaffold(
+            appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text('Past school', style: Ex.heading(size: 17))),
+            body: const Center(child: CircularProgressIndicator()),
           );
-        },
-      ),
+        }
+        final j = snap.data;
+        final wide = isWide(context);
+        final st = (j?['student'] as Map?)?.cast<String, dynamic>() ?? const {};
+        final school = (j?['school'] as Map?)?.cast<String, dynamic>() ?? const {};
+        final schoolName = (school['name'] as String?) ?? k.schoolName;
+        final hero = DetailHero(
+          leading: Face(k.name, size: wide ? 56 : 72),
+          title: (st['name'] as String?) ?? k.name,
+          subtitle: k.to.isNotEmpty ? 'Moved from $schoolName to ${k.to}' : 'Former student of $schoolName',
+          chips: const [Pill('Read-only', tint: Tint.muted)],
+          closeRoom: false,
+        );
+        if (j == null) {
+          return DetailPage(
+            kind: 'Past school',
+            hero: hero,
+            attention: [
+              (
+                text: session.offline
+                    ? 'The records are not on this device yet. Connect to the internet and open this again'
+                    : 'The records could not be fetched. The school ${k.name} moved to keeps them too; ask them if this keeps happening',
+                tone: Tone.wait,
+              ),
+            ],
+            actions: [Tip(icon: Icons.refresh, label: 'Try again', primary: true, onPressed: () => setState(() => _pkg = pastPackage(session.dir, session.user, k.transfer)))],
+          );
+        }
+        final classes = [for (final c in (j['classes'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
+        final reports = [for (final r in (j['reports'] as List? ?? const [])) (r as Map).cast<String, dynamic>()];
+        final attempts = [for (final a in (j['attempts'] as List? ?? const [])) (a as Map).cast<String, dynamic>()]..sort((a, b) => ((b['date'] as int?) ?? 0).compareTo((a['date'] as int?) ?? 0));
+        final number = '${st['number'] ?? ''}'.replaceAll(RegExp(r'^0$'), '');
+        return DetailPage(
+          kind: 'Past school',
+          hero: hero,
+          facts: [KeyFact('Report cards', '${reports.length}'), KeyFact('Marked work', '${attempts.length}')],
+          details: [
+            ('Admission number', number.isEmpty ? 'None' : number),
+            ('Left', schoolName),
+            if (k.to.isNotEmpty) ('Moved to', k.to),
+            ('Kept', 'On this device, as the new school received them'),
+          ],
+          children: [
+            Group(
+              title: 'Report cards',
+              count: reports.length,
+              empty: 'No report cards came with the records.',
+              children: [
+                for (final r in reports)
+                  Item(
+                    icon: Icons.description_outlined,
+                    title: [r['term'], r['exam']].whereType<String>().join(' · ').ifEmpty('Report'),
+                    meta: [
+                      if (r['mean'] != null) 'Mean ${_num(r['mean'])}',
+                      if (r['band'] != null) '${r['band']}',
+                      if (r['rank'] != null && r['cohort'] != null) 'Position ${r['rank']} of ${r['cohort']}',
+                    ].join(' · '),
+                    onTap: () => _report(context, r),
+                  ),
+              ],
+            ),
+            Group(
+              title: 'Classes',
+              count: classes.length,
+              children: [
+                for (final c in classes)
+                  Item(icon: Icons.groups_outlined, title: [c['grade'], c['stream']].whereType<String>().join(' '), meta: [if (c['year'] != null) '${c['year']}', '${_day(c['joined'])} to ${_day(c['left'])}'].join(' · ')),
+              ],
+            ),
+            Group(
+              title: 'Marked work',
+              count: attempts.length,
+              children: [
+                for (final a in attempts.take(50))
+                  Item(icon: Icons.assignment_outlined, title: (a['title'] as String?) ?? 'Work', meta: _day(a['date']), right: a['score'] == null ? null : '${_num(a['score'])}/${_num(a['marks'])}'),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -130,7 +154,12 @@ class _PastPageState extends State<PastPage> {
             children: [
               Text([r['term'], r['exam']].whereType<String>().join(' · ').ifEmpty('Report'), style: Ex.heading(size: 20, weight: FontWeight.w700)),
               if (r['stream'] != null) Text('${r['stream']}', style: Ex.text(size: 14, color: kMuted)),
-              Group(title: 'Subjects', children: [
+              const SizedBox(height: 14),
+              KeyFacts([
+                r['band'] != null ? KeyFact('Grade', '${r['band']}${r['mean'] != null ? ' · mean ${_num(r['mean'])}' : ''}') : KeyFact('Mean', r['mean'] == null ? '–' : _num(r['mean'])),
+                r['rank'] != null && r['cohort'] != null ? KeyFact('Position', '${r['rank']} of ${r['cohort']}') : KeyFact('Subjects', '${lines.length}'),
+              ]),
+              Group(title: 'Subjects', count: lines.length, children: [
                 for (final l in lines) Item(icon: Icons.menu_book_outlined, title: (l['subject'] as String?) ?? 'Subject', meta: (l['comment'] as String?) ?? '', right: [_num(l['score']), if (l['band'] != null) '${l['band']}'].join(' · ')),
               ]),
               if ((r['comment'] as String?)?.isNotEmpty ?? false) Group(title: 'Class teacher', children: [Padding(padding: const EdgeInsets.all(16), child: Text(r['comment'] as String))]),

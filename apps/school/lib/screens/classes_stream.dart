@@ -12,6 +12,7 @@ import '../content/pages.dart';
 import '../data/db.dart' show Rec;
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/photo.dart' show StudentPhoto;
 import '../ui/scope.dart';
 import 'classes.dart';
 import 'classes_data.dart';
@@ -117,48 +118,44 @@ class StreamPage extends StatelessWidget {
         final reg = d.register;
         final weekend = !isSchoolDay(DateTime.now());
         final absent = reg == null ? 0 : reg.absent;
-        final tiles = [
-          TileData('Students', '${d.size}', note: '${d.girls} girls · ${d.size - d.girls} boys'),
-          if (reg != null)
-            TileData('Present today', '${d.size - absent}', note: '${reg.absent} absent · ${reg.late} late', tint: Tint.teal)
-          else
-            TileData(
-              'Present today',
-              'Not taken',
-              note: !d.held ? 'Taken by the class teacher' : weekend ? 'No register due today' : 'Register is due',
-              tint: d.held && !weekend ? Tint.red : Tint.muted,
-              onTap: d.held ? () => openRegister(context, stream) : null,
-            ),
-          if (d.subject != null && wide) TileData('${shortSubject(d.subject!.subjectName)} mastery', pct(d.classMastery == null ? null : d.classMastery! / 100), note: 'Class average'),
-          if (d.subject != null)
-            TileData('To mark', '${d.unsure}', note: d.unsure == 0 ? 'All caught up' : 'Answers the AI was unsure about', tint: d.unsure == 0 ? Tint.teal : Tint.amber),
+        final due = d.held && reg == null && !weekend;
+        final problems = d.work.fold(0, (a, w) => a + w.problems);
+        final scans = d.work.where((w) => w.scansDue).toList();
+        final facts = [
+          KeyFact('Students', '${d.size}'),
+          reg != null
+              ? KeyFact('Present today', '${d.size - absent}', tone: Tone.ok, onTap: () => openRegister(context, stream))
+              : KeyFact('Present today', 'Not taken', tone: due ? Tone.bad : null, onTap: d.held ? () => openRegister(context, stream) : null),
+          if (d.subject != null) ...[
+            KeyFact('${shortSubject(d.subject!.subjectName)} mastery', pct(d.classMastery == null ? null : d.classMastery! / 100)),
+            KeyFact('To mark', '${d.unsure}', tone: d.unsure == 0 ? Tone.ok : Tone.wait),
+          ],
         ];
+        final attention = <Attention>[
+          if (due) (text: 'Today\'s register is not taken yet', tone: Tone.bad),
+          if (d.unsure > 0) (text: '${plural(d.unsure, 'AI mark')} to review', tone: Tone.wait),
+          if (problems > 0) (text: '${plural(problems, 'scanned page')} to sort out', tone: Tone.wait),
+        ];
+        final actions = <Tip>[
+          if (d.held) Tip(icon: Icons.fact_check_outlined, label: reg == null ? 'Take register' : 'Register', primary: due, onPressed: () => openRegister(context, stream)),
+          if (d.subjects.isNotEmpty) Tip(icon: Icons.add, label: 'Set new work', primary: !due, onPressed: () => openNewWork(context, allocation: d.subject!.allocation)),
+          if (scans.isNotEmpty) Tip(icon: Icons.document_scanner_outlined, label: 'Upload scans', onPressed: () => openScan(context, scans.first.id)),
+          if (d.subjects.isNotEmpty && d.work.isNotEmpty) Tip(icon: Icons.edit_outlined, label: 'Enter scores', onPressed: () => _pickScores(context, d.work)),
+          if (d.reports != null && (d.classTeacher || d.subject != null)) Tip(icon: Icons.edit_note, label: 'Report comments', onPressed: () => openComments(context, stream)),
+          if (d.subject != null)
+            Tip(icon: LucideIcons.bookOpen, label: 'Lessons and questions', onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName))),
+        ];
+        // per-piece-of-work jobs (the page-wide ones are the actions above)
         final todo = Group(
-          title: 'Do',
-          top: wide ? 0 : 22,
+          title: 'To do',
           children: [
-            if (d.held && reg == null)
-              Item(
-                icon: Icons.fact_check_outlined,
-                tint: weekend ? Tint.ink : Tint.red,
-                title: 'Take today\'s register',
-                meta: weekend ? 'Not a school day' : 'Before 9:00',
-                action: 'Take',
-                primary: !weekend,
-                onTap: () => openRegister(context, stream),
-              ),
             if (reg != null)
               Item(icon: Icons.fact_check_outlined, tint: Tint.teal, title: 'Today\'s register', meta: 'Taken at ${time(reg.created)} · ${reg.absent} absent · ${reg.late} late', onTap: () => openRegister(context, stream)),
-            if (d.subjects.isNotEmpty) ...[
-              Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework', action: 'New', onTap: () => openNewWork(context, allocation: d.subject!.allocation)),
-              for (final w in d.work.where((w) => w.unsure > 0))
-                Item(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${plural(w.unsure, 'AI mark')}', meta: w.title, action: 'Review', onTap: () => openReview(context, w.id)),
-              for (final w in d.work.where((w) => w.problems > 0))
-                Item(icon: Icons.document_scanner_outlined, tint: Tint.amber, title: 'Sort out ${plural(w.problems, 'scanned page')}', meta: w.title, action: 'Open', onTap: () => openScan(context, w.id)),
-              for (final w in d.work.where((w) => w.scansDue))
-                Item(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w.title} · due ${dueWords(w.due!)}', action: 'Scan', onTap: () => openScan(context, w.id)),
-              if (d.work.isNotEmpty) Item(icon: Icons.edit_outlined, tint: Tint.ink, title: 'Enter scores by hand', meta: 'For work that was not scanned', onTap: () => _pickScores(context, d.work)),
-            ],
+            for (final w in d.work.where((w) => w.unsure > 0))
+              Item(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${plural(w.unsure, 'AI mark')}', meta: w.title, action: 'Review', onTap: () => openReview(context, w.id)),
+            for (final w in d.work.where((w) => w.problems > 0))
+              Item(icon: Icons.document_scanner_outlined, tint: Tint.amber, title: 'Sort out ${plural(w.problems, 'scanned page')}', meta: w.title, action: 'Open', onTap: () => openScan(context, w.id)),
+            for (final w in scans) Item(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w.title} · due ${dueWords(w.due!)}', action: 'Scan', onTap: () => openScan(context, w.id)),
             if (d.reports != null && (d.classTeacher || d.subject != null))
               Item(
                 icon: Icons.edit_note,
@@ -189,6 +186,7 @@ class StreamPage extends StatelessWidget {
               )
             : Group(
                 title: 'Students',
+                count: d.rows.isEmpty ? null : d.rows.length,
                 empty: 'No students are placed here yet.',
                 children: [
                   for (final r in d.rows)
@@ -205,6 +203,7 @@ class StreamPage extends StatelessWidget {
               );
         final workGroup = Group(
           title: 'Work this term',
+          count: d.work.isEmpty ? null : d.work.length,
           empty: d.subjects.isEmpty ? null : 'No work set yet this term.',
           children: [
             for (final w in d.work)
@@ -217,27 +216,20 @@ class StreamPage extends StatelessWidget {
               ),
           ],
         );
-        return DrillPage(
-          title: d.name,
-          subtitle: sub,
-          actions: [
-            if (d.subject != null)
-              IconButton(
-                tooltip: '${shortSubject(d.subject!.subjectName)} lessons and questions',
-                onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName)),
-                icon: const Icon(LucideIcons.bookOpen, size: 21),
-              ),
+        return DetailPage(
+          kind: 'Class',
+          hero: DetailHero(leading: const HeroIcon(Icons.groups_outlined), title: d.name, subtitle: sub, closeRoom: false),
+          attention: attention,
+          actions: actions,
+          facts: facts,
+          details: [
+            ('Girls', '${d.girls}'),
+            ('Boys', '${d.size - d.girls}'),
+            ('Class teacher', d.classTeacher ? 'You' : 'Someone else'),
+            if (d.cover != null) ('Register cover until', longDay(d.cover!)),
+            if (reg == null) ('Register', !d.held ? 'Taken by the class teacher' : weekend ? 'No register due today' : 'Due today'),
           ],
-          rail: wide ? [Narrow(todo), Narrow(workGroup)] : const [],
-          action: !wide && d.held && reg == null && !weekend ? 'Take register' : null,
-          onAction: () => openRegister(context, stream),
-          children: [
-            const SizedBox(height: 12),
-            Tiles(tiles),
-            if (!wide) todo,
-            students,
-            if (!wide) workGroup,
-          ],
+          children: [todo, if (wide) const SizedBox(height: 22), students, workGroup],
         );
       },
     );
@@ -323,14 +315,19 @@ class StudentPage extends StatelessWidget {
         final away = d.absences.where((r) => r['status'] != Att.late && r['status'] != Att.leftEarly).length;
         final subName = d.subject == null ? null : shortSubject(d.subject!.subjectName);
         final r = d.report;
-        final tiles = [
-          TileData('Attendance', pct(d.att), note: away == 0 ? 'No days absent' : '${plural(away, 'day')} absent'),
-          if (subName != null) TileData('$subName mastery', pct(d.mastery == null ? null : d.mastery! / 100), note: d.weak == null ? null : 'Weak: ${d.weak}', tint: (d.mastery ?? 100) < 60 ? Tint.amber : Tint.muted),
-          if (r != null && r['mean'] != null)
-            TileData('Report mean', '${((r['mean'] as int) / 100).round()}%', note: r['rank'] == null ? null : '${ordinal(r['rank'] as int)} of ${r['cohort']}', tint: Tint.teal),
+        final facts = [
+          KeyFact('Attendance', pct(d.att), tone: away == 0 ? Tone.ok : null),
+          KeyFact('Days absent', '$away', tone: away > 0 ? Tone.wait : null),
+          if (subName != null) KeyFact('$subName mastery', pct(d.mastery == null ? null : d.mastery! / 100), tone: (d.mastery ?? 100) < 60 ? Tone.wait : null),
+          if (subName != null || (r != null && r['mean'] != null))
+            r != null && r['mean'] != null
+                ? KeyFact(r['rank'] == null ? 'Report mean' : 'Report mean · ${ordinal(r['rank'] as int)} of ${r['cohort']}', '${((r['mean'] as int) / 100).round()}%', tone: Tone.ok)
+                : const KeyFact('Report mean', 'Not out yet'),
         ];
+        final toReview = d.results.where((x) => (x.$2['unsure'] as int) > 0).length;
         final guardians = Group(
           title: 'Guardians',
+          count: d.guardians.isEmpty ? null : d.guardians.length,
           empty: 'No guardian uses the app yet.',
           children: [
             for (final g in d.guardians)
@@ -345,6 +342,7 @@ class StudentPage extends StatelessWidget {
         );
         final work = Group(
           title: subName == null ? 'Work with you' : '$subName with you',
+          count: d.results.isEmpty ? null : d.results.length,
           empty: subName == null ? null : 'No results yet.',
           children: [
             for (final (w, x) in d.results)
@@ -360,6 +358,7 @@ class StudentPage extends StatelessWidget {
         );
         final absences = Group(
           title: 'Absences and late days',
+          count: d.absences.isEmpty ? null : d.absences.length,
           children: [
             for (final a in d.absences)
               Item(
@@ -372,7 +371,6 @@ class StudentPage extends StatelessWidget {
         );
         final health = Group(
           title: 'For emergencies',
-          top: wide ? 0 : 22,
           children: [for (final c in d.conditions) Item(icon: Icons.warning_amber_rounded, tint: Tint.amber, title: c['name'] as String? ?? 'Condition', meta: c['notes'] as String?)],
         );
         final note = d.mine
@@ -381,18 +379,21 @@ class StudentPage extends StatelessWidget {
                 child: Note('You can edit their marks and attendance because you teach them. Because they are your child, each edit is noted for the head.', tint: Tint.muted),
               )
             : const SizedBox.shrink();
-        return DrillPage(
-          title: d.name,
-          subtitle: ['Adm ${d.number}', d.streamName, if (d.mine) 'your child'].join(' · '),
-          rail: wide ? [Narrow(health), note] : const [],
-          children: [
-            const SizedBox(height: 12),
-            Tiles(tiles),
-            guardians,
-            work,
-            absences,
-            if (!wide) ...[health, note],
+        return DetailPage(
+          kind: 'Student',
+          hero: DetailHero(
+            leading: StudentPhoto(student: student, name: d.name, size: wide ? 56 : 72),
+            title: d.name,
+            subtitle: [d.streamName, if (d.mine) 'your child'].join(' · '),
+            closeRoom: false,
+          ),
+          attention: [
+            for (final c in d.conditions.where((c) => (c['severity'] as int? ?? 0) >= 2)) (text: 'Critical condition · ${c['name'] ?? 'see below'}', tone: Tone.bad),
+            if (toReview > 0) (text: '${plural(toReview, 'result')} to review', tone: Tone.wait),
           ],
+          facts: facts,
+          details: [('Admission number', '${d.number}'), ('Class', d.streamName), if (d.weak != null) ('Weakest topic', d.weak!)],
+          children: [work, guardians, absences, health, note],
         );
       },
     );
@@ -403,3 +404,4 @@ class StudentPage extends StatelessWidget {
     if (ok) await launchUrl(Uri.parse('tel:${phone.replaceAll(' ', '')}'));
   }
 }
+

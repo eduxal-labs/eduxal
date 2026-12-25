@@ -1005,3 +1005,20 @@ class InfoRow extends StatelessWidget {
     ),
   );
 }
+
+/// The round picture of a detail page's hero when the thing has no photo (a report, a class, a visit).
+class HeroIcon extends StatelessWidget {
+  const HeroIcon(this.icon, {super.key, this.tone = Tone.ok});
+  final IconData icon;
+  final Tone tone;
+  @override
+  Widget build(BuildContext context) {
+    final d = isWide(context) ? 56.0 : 72.0;
+    return Container(
+      width: d,
+      height: d,
+      decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
+      child: Icon(icon, size: d * 0.42, color: tone.fg),
+    );
+  }
+}

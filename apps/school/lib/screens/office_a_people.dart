@@ -403,8 +403,12 @@ class PersonPage extends StatelessWidget {
         final status = (p['status'] as int?) ?? 0;
         final canGive = s.access.anywhere('relations', 'assign') && giveableRoles(s).isNotEmpty;
         final canRevoke = s.access.anywhere('relations', 'revoke');
+        final title = (p['title'] as String?) ?? '';
+        final isTeacher = p['license'] != null || d.teaches.isNotEmpty;
+        final roleCount = d.roles.length + (p['owner'] == 1 && d.roles.isNotEmpty ? 1 : 0);
         final roles = Group(
           title: 'Roles',
+          count: roleCount,
           empty: p['owner'] == 1 ? 'Owner: can do everything here.' : 'No role yet.',
           trailing: canGive ? PlusButton(tooltip: 'Give a role', onPressed: () => go(context, GrantPage(holder: user))) : null,
           children: [
@@ -434,41 +438,60 @@ class PersonPage extends StatelessWidget {
         );
         final teaches = Group(
           title: 'Teaches',
+          count: d.teaches.length,
           children: [
             for (final t in d.teaches)
               Item(icon: Icons.menu_book_outlined, title: '${t['subject']} · ${placeName(s.db, Scope.stream, t['stream'])}', meta: '${t['weekly'] ?? 0} lessons a week'),
           ],
         );
-        final details = Group(
-          title: 'Details',
-          top: wide ? 0 : 22,
+        final depts = Group(
+          title: 'Departments',
+          count: d.depts.length,
           children: [
-            Item(icon: Icons.call_outlined, title: (p['phone'] as String?) ?? 'No phone', meta: (p['email'] as String?) ?? 'No email'),
-            Item(icon: Icons.badge_outlined, title: (p['title'] as String?)?.isNotEmpty == true ? p['title'] as String : 'No job title', meta: '${staffStatus[status]}${p['license'] != null ? ' · licence ${p['license']}' : ''}'),
-            Item(icon: Icons.event_outlined, title: p['member'] == 0 ? 'Invited, not joined yet' : 'Joined', meta: date(p['joined'] as int?)),
             for (final dp in d.depts) Item(icon: Icons.apartment_outlined, title: dp['name'] as String, meta: dp['head'] == 1 ? 'Head of department' : 'Member of the department'),
           ],
         );
-        final change = Group(
-          title: 'Change',
-          children: [
-            if (s.access.anywhere('staff', 'title')) Item(icon: Icons.edit_outlined, title: 'Edit job title', meta: 'How the school names their job', action: 'Edit', onAction: () => _title(context, name, p['title'] as String?)),
-            if (s.access.anywhere('staff', 'status')) Item(icon: Icons.event_busy_outlined, title: 'Change status', meta: 'Active, on leave or left', action: 'Change', onAction: () => _status(context, name, status)),
-            if (s.access.anywhere('memberships', 'revoke') && p['owner'] != 1 && user != s.me)
-              Item(icon: Icons.person_remove_outlined, tint: Tint.red, title: 'Remove from ${s.name}', meta: 'They lose access at once', action: 'Remove', onAction: () => _remove(context, name)),
+        final weekly = d.teaches.fold<int>(0, (n, t) => n + ((t['weekly'] as int?) ?? 0));
+        final classes = {for (final t in d.teaches) hexOf(t['stream'])}.length;
+        final expiring = d.roles.where((r) => r['expires'] != null && (r['expires'] as int) < now + 7 * 86400000).length;
+        return DetailPage(
+          kind: isTeacher ? 'Teacher' : 'Staff member',
+          hero: DetailHero(
+            leading: Face(name, size: wide ? 56 : 72),
+            title: name,
+            subtitle: [
+              if (p['owner'] == 1) 'Owner',
+              title.isNotEmpty ? title : (isTeacher ? 'Teacher' : 'Staff'),
+            ].join(' · '),
+            chips: [
+              if (status != 0) Pill(staffStatus[status]!, tint: status == 1 ? Tint.amber : Tint.muted),
+            ],
+            closeRoom: false,
+          ),
+          attention: [
+            if (p['member'] == 0) (text: 'Has not accepted the invitation yet', tone: Tone.wait),
+            if (expiring > 0) (text: expiring == 1 ? '1 role ends within a week' : '$expiring roles end within a week', tone: Tone.wait),
           ],
-        );
-        return DrillPage(
-          title: name,
-          subtitle: [(p['title'] as String?) ?? '', if (p['owner'] == 1) 'Owner', staffStatus[status]!].where((x) => x.isNotEmpty).join(' · '),
-          action: canGive ? 'Give a role' : null,
-          onAction: () => go(context, GrantPage(holder: user)),
-          rail: wide ? narrow([details, change]) : const [],
+          actions: [
+            if (canGive) Tip(icon: Icons.key_outlined, label: 'Give a role', primary: true, onPressed: () => go(context, GrantPage(holder: user))),
+            if (s.access.anywhere('staff', 'title')) Tip(icon: Icons.edit_outlined, label: 'Edit job title', onPressed: () => _title(context, name, p['title'] as String?)),
+            if (s.access.anywhere('staff', 'status')) Tip(icon: Icons.event_busy_outlined, label: 'Change status', onPressed: () => _status(context, name, status)),
+            if (s.access.anywhere('memberships', 'revoke') && p['owner'] != 1 && user != s.me) Tip(icon: Icons.person_remove_outlined, label: 'Remove', danger: true, onPressed: () => _remove(context, name)),
+          ],
+          facts: [
+            if (d.teaches.isNotEmpty) ...[KeyFact('Classes taught', '$classes'), KeyFact('Lessons a week', '$weekly')],
+            if (d.teaches.isEmpty) ...[KeyFact('Roles', p['owner'] == 1 ? 'Owner' : '${d.roles.length}'), KeyFact('Departments', '${d.depts.length}')],
+          ],
+          details: [
+            ('Phone', (p['phone'] as String?) ?? 'Not given'),
+            ('Email', (p['email'] as String?) ?? 'Not given'),
+            if (p['license'] != null) ('Teaching licence', '${p['license']}'),
+            (p['member'] == 0 ? 'Invited' : 'Joined', date(p['joined'] as int?)),
+          ],
           children: [
-            if (!wide) details,
             roles,
-            teaches,
-            if (!wide) change,
+            if (d.teaches.isNotEmpty) teaches,
+            if (d.depts.isNotEmpty) depts,
           ],
         );
       },

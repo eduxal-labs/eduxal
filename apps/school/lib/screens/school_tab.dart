@@ -44,6 +44,7 @@ class SchoolTab extends StatelessWidget {
         final side = <Widget>[
           if (timetables) Group(
             title: 'Timetables',
+            count: tts.length,
             top: wide ? 0 : 22,
             empty: 'No timetable has been published yet.',
             children: [
@@ -133,6 +134,7 @@ void openNotice(BuildContext context, String notice) {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Line('From', from),
+        if (n['expires'] != null) Line('Until', longDate(n['expires'] as int)),
         Line('Message', (n['body'] as String?) ?? ''),
         for (final (i, f) in files.indexed)
           Item(
@@ -143,7 +145,6 @@ void openNotice(BuildContext context, String notice) {
             action: 'Save',
             onAction: () => saveNoticeFile(s, n['id'], f, (n['title'] as String?) ?? 'Notice', i + 1),
           ),
-        if (n['expires'] != null) Line('Until', longDate(n['expires'] as int)),
         const SizedBox(height: 10),
         Note(
           seen == null ? 'Marked as read. The school can see who has read each notice.' : 'You read this ${when(seen)}. The school can see who has read each notice.',
@@ -173,6 +174,7 @@ class NoticesGroup extends StatelessWidget {
     },
     builder: (context, rows) => Group(
       title: 'Notices',
+      count: limit == null ? rows.length : null,
       top: top,
       empty: all ? 'No notices right now.' : null,
       children: [
