@@ -355,27 +355,23 @@ class ShowMore extends StatelessWidget {
 
 /// A block of a detail panel: heading, then rows.
 class DetailBlock extends StatelessWidget {
-  const DetailBlock({super.key, required this.title, this.trailing, required this.children});
+  const DetailBlock({super.key, required this.title, this.trailing, required this.children, this.count});
   final String title;
   final Widget? trailing;
   final List<Widget> children;
+  final int? count;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  // A section of a detail page (detail-pages-spec): uppercase label + count + actions, rows in a white group.
+  Widget build(BuildContext context) => DetailSection(
+    title: title,
+    count: count,
+    trailing: trailing,
     children: [
-      // A drawer's section heading is the web's h3 (16px, bold), smaller than a page's h2.
-      Padding(
-        padding: const EdgeInsets.only(top: 22, bottom: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(title, style: Ex.heading(size: 16, weight: FontWeight.w700)),
-            ),
-            ?trailing,
-          ],
-        ),
-      ),
-      ...children,
+      for (final c in children)
+        if (c is ItemLine || c is Muted || c is InkWell || c is Skeleton)
+          c
+        else
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: c),
     ],
   );
 }
@@ -385,7 +381,13 @@ class Muted extends StatelessWidget {
   const Muted(this.text, {super.key});
   final String text;
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => InGroup.of(context)
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Text(text, style: Ex.text(size: 14, color: Ex.muted)),
+        )
+      : _plain(context);
+  Widget _plain(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Text(text, style: Ex.mutedSmall),
   );
@@ -546,28 +548,37 @@ class ItemLine extends StatelessWidget {
   final List<Widget> trailing;
   final bool top;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: Ex.line2)),
-    ),
-    child: Row(
-      crossAxisAlignment: top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-      children: [
-        if (leading != null) ...[leading!, const SizedBox(width: 10)],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DefaultTextStyle.merge(style: Ex.text(size: 14.5), child: title),
-              if (sub != null) ...[const SizedBox(height: 2), DefaultTextStyle.merge(style: Ex.mutedSmall, child: sub!)],
-            ],
+  Widget build(BuildContext context) {
+    // Inside a section's white group the group draws the lines; rows get the group's inner padding.
+    final grouped = InGroup.of(context);
+    return Container(
+      padding: grouped ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12) : const EdgeInsets.symmetric(vertical: 10),
+      decoration: grouped
+          ? null
+          : const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Ex.line2)),
+            ),
+      child: Row(
+        crossAxisAlignment: top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 10)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DefaultTextStyle.merge(
+                  style: Ex.text(size: 14.5, weight: FontWeight.w600),
+                  child: title,
+                ),
+                if (sub != null) ...[const SizedBox(height: 2), DefaultTextStyle.merge(style: Ex.mutedSmall, child: sub!)],
+              ],
+            ),
           ),
-        ),
-        for (final t in trailing) Padding(padding: const EdgeInsets.only(left: 8), child: t),
-      ],
-    ),
-  );
+          for (final t in trailing) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+        ],
+      ),
+    );
+  }
 }
 
 /// The web's `.facts`: label over value in two columns, a line above and between rows.
