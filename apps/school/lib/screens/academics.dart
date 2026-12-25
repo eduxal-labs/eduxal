@@ -196,10 +196,11 @@ class _TermPageState extends State<TermPage> {
     final s = School.of(context);
     final sections = termSectionsFor(s.access);
     if (sections.isEmpty) {
-      return Scaffold(
-        appBar: _bar(context),
-        body: const Center(child: Note('Nothing in this term is open to you.', tint: Tint.muted)),
-      );
+      // access to every section here ended while the page was open: go back rather than show a dead end
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).maybePop();
+      });
+      return const Scaffold();
     }
     final i = sections.indexWhere((x) => x.key == _key);
     final at = i < 0 ? 0 : i;

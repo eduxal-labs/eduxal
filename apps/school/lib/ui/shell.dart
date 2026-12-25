@@ -230,6 +230,13 @@ class _SchoolShellState extends State<SchoolShell> {
     final wide = isWide(context);
     // a term's section (a Home card about fees, a notification about a visit): open the current
     // term at that section; with no term yet, the Academics list
+    // never open what this person can't use (Geek, Dec 25: don't show a page only to say "no access");
+    // a link to such a place lands on the first page they can use
+    final ac = _ctx?.access;
+    if (ac != null && (termAreas.contains(key) ? !termSectionsFor(ac).any((t) => t.key == key) : !{'today', 'more', for (final d in destsFor(ac)) d.key}.contains(key))) {
+      if (_section != 'today') _select('today');
+      return;
+    }
     if (termAreas.contains(key)) {
       final t = currentTerm(_sync.db);
       final ctx = _ctx;
