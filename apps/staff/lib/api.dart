@@ -274,6 +274,17 @@ class StaffApi {
   /// Subscription: { id, school, school_name, plan, plan_name, price, currency, unit, months, seats, discount, status (0 trial,1 active,2 past due,3 cancelled), starts, ends, created, updated }
   Future<List<Json>> subscriptions({String? school, int? status}) => c.items('/system/subscriptions', {'school': school, 'status': status});
 
+  /// A school's payment channels: [{id, provider 0 M-Pesa, kind 0 paybill|1 till, number, name, account, primary, status, created, updated}].
+  /// Credentials are never read back.
+  Future<List<Json>> channels(String school) => c.items('/system/schools/$school/channels');
+
+  /// {kind, number, name, account?, key, secret, passkey, sandbox?, store?, primary?} -> {items, id, callbacks, confirm, validate}
+  Future<Json> addChannel(String school, Map<String, Object?> body) => c.post('/system/schools/$school/channels', body);
+
+  /// {name?, account?, primary?, status? 2|3, key+secret+passkey to rotate} -> {items}
+  Future<Json> updateChannel(String school, String id, Map<String, Object?> body) => c.patch('/system/schools/$school/channels/$id', body);
+  Future<Json> removeChannel(String school, String id) => c.delete('/system/schools/$school/channels/$id');
+
   /// + grades [{id,name}], usage [{month, learners, updated}]
   Future<Json> subscription(String id) => c.get('/system/subscriptions/$id');
   Future<Json> subscribe(Json b) => c.post('/system/subscriptions', b);

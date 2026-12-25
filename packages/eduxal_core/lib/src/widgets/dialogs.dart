@@ -13,29 +13,108 @@ import 'basics.dart';
 /// Set as MaterialApp.scaffoldMessengerKey so toasts work from anywhere.
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
+/// The toast shown now, drawn by [toastHost] above every route (dialogs and side sheets included).
+final _toast = ValueNotifier<({String text, bool bad, int id})?>(null);
+int _toastIds = 0;
+bool _hostMounted = false;
+
+/// MaterialApp(builder: toastHost): draws toasts above all routes, so they show over side sheets and dialogs
+/// (a ScaffoldMessenger snackbar sits under them on wide screens).
+Widget toastHost(BuildContext context, Widget? child) => Stack(children: [child ?? const SizedBox.shrink(), const _ToastLayer()]);
+
 void toast(String text, {bool bad = false}) {
+  if (_hostMounted) {
+    final id = ++_toastIds;
+    _toast.value = (text: text, bad: bad, id: id);
+    Future.delayed(Duration(milliseconds: bad ? 6000 : 3500), () {
+      if (_toast.value?.id == id) _toast.value = null;
+    });
+    return;
+  }
   final m = messengerKey.currentState;
   if (m == null) return;
   m.hideCurrentSnackBar();
-  // As the web: at the bottom right on wide screens, at most 420 wide; across the bottom on phones.
-  final w = MediaQuery.maybeSizeOf(m.context)?.width ?? 0;
-  final wide = w >= 760;
   m.showSnackBar(
     SnackBar(
-      margin: wide ? EdgeInsets.only(left: (w - 444).clamp(24, double.infinity).toDouble(), right: 24, bottom: 24) : const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      content: Text(text),
       backgroundColor: bad ? Ex.redInk : Ex.ink,
       duration: Duration(milliseconds: bad ? 6000 : 3500),
-      content: Row(
-        children: [
-          Icon(bad ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 18),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text)),
-        ],
-      ),
     ),
   );
+}
+
+class _ToastLayer extends StatefulWidget {
+  const _ToastLayer();
+  @override
+  State<_ToastLayer> createState() => _ToastLayerState();
+}
+
+class _ToastLayerState extends State<_ToastLayer> {
+  @override
+  void initState() {
+    super.initState();
+    _hostMounted = true;
+  }
+
+  @override
+  void dispose() {
+    _hostMounted = false;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final bottom = MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom;
+    // As the web: at the bottom right on wide screens, at most 420 wide; across the bottom on phones.
+    final wide = size.width >= 760;
+    return ValueListenableBuilder(
+      valueListenable: _toast,
+      builder: (context, t, _) => Positioned(
+        left: wide ? null : 16,
+        right: wide ? 24 : 16,
+        bottom: (wide ? 24 : 16) + bottom,
+        width: wide ? 420 : null,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          transitionBuilder: (c, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0, .25), end: Offset.zero).animate(a),
+              child: c,
+            ),
+          ),
+          child: t == null
+              ? const SizedBox.shrink()
+              : Semantics(
+                  key: ValueKey(t.id),
+                  liveRegion: true,
+                  child: Material(
+                    color: t.bad ? Ex.redInk : Ex.ink,
+                    elevation: 6,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _toast.value = null,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                        child: Row(
+                          children: [
+                            Icon(t.bad ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 18),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(t.text, style: Ex.text(size: 14, color: Colors.white)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
 }
 
 void toastError(Object? e) => toast(errorText(e), bad: true);
