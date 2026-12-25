@@ -8,8 +8,11 @@ import 'schools_kit.dart';
 
 /// Payments section of the school page: list, add, edit, activate/disable, set primary, rotate keys, remove.
 class SchoolPayments extends StatefulWidget {
-  const SchoolPayments({super.key, required this.school});
+  const SchoolPayments({super.key, required this.school, this.count});
   final String school;
+
+  /// Told how many channels there are once they load (the page's Needs attention).
+  final ValueNotifier<int?>? count;
   @override
   State<SchoolPayments> createState() => _SchoolPaymentsState();
 }
@@ -29,6 +32,7 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     try {
       final l = await api.channels(widget.school);
       if (mounted) {
+        widget.count?.value = l.length;
         setState(() {
           _items = l;
           _error = null;
@@ -40,7 +44,11 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
   }
 
   void _take(Json r) {
-    if (r['items'] is List) setState(() => _items = listOf(r['items']));
+    if (r['items'] is List && mounted) {
+      final l = listOf(r['items']);
+      widget.count?.value = l.length;
+      setState(() => _items = l);
+    }
   }
 
   static const _keyFields = [
@@ -149,6 +157,7 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     final items = _items;
     return DetailBlock(
       title: 'Payments',
+      count: items?.length,
       trailing: may('add') ? Tip(icon: LucideIcons.plus, label: 'Add a paybill or till', size: 18, onPressed: _add) : null,
       children: [
         if (_error != null && items == null)

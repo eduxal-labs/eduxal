@@ -13,7 +13,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'schools_kit.dart';
 import '../phone_field.dart';
-import 'staff_shared.dart' show Toolbar, showSheet;
+import 'staff_shared.dart' show showSheet;
 
 class UsersPage extends StatefulWidget {
   const UsersPage({super.key, this.args = const RouteArgs()});
@@ -492,6 +492,16 @@ class _UserDetailState extends State<UserDetail> {
     },
   );
 
+  /// What the person is, in plain words, for the subtitle.
+  String _who(Json u) {
+    final staff = u.obj('staff');
+    if (staff != null && staff.str('title').isNotEmpty) return '${staff.str('title')} at Eduxal';
+    final m = u.list('memberships');
+    if (m.any((x) => x.b('owner'))) return 'School owner';
+    if (m.isNotEmpty) return m.length == 1 ? 'Member of ${m.first.str('name')}' : 'Member of ${m.length} schools';
+    return 'Eduxal account';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_error != null) return ErrorState(error: _error, retry: _load);
@@ -503,55 +513,48 @@ class _UserDetailState extends State<UserDetail> {
     return RefreshIndicator(
       onRefresh: _changed,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+        padding: EdgeInsets.fromLTRB(isWide(context) ? 22 : 16, 18, isWide(context) ? 22 : 16, 32),
         children: [
-          Row(
-            children: [
-              PersonAvatar(id: u.str('id'), name: u.str('name'), photo: u.n('photo'), size: 56),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SelectableText(u.str('name'), style: Ex.heading(size: 20)),
-                    const SizedBox(height: 2),
-                    SelectableText('${u.str('phone')}${u.s('email') != null ? ' · ${u.str('email')}' : ''}', style: Ex.mutedSmall),
-                    const SizedBox(height: 6),
-                    StatusChip(label(userStatus, u.n('status'))),
-                  ],
-                ),
-              ),
-            ],
+          DetailHero(
+            leading: PersonAvatar(id: u.str('id'), name: u.str('name'), photo: u.n('photo'), size: isWide(context) ? 56 : 72),
+            title: u.str('name'),
+            subtitle: '${_who(u)} · ${u.str('phone')}',
+            chips: [StatusChip(label(userStatus, u.n('status')))],
           ),
-          const SizedBox(height: 14),
+          NeedsAttention([
+            for (final x in u.list('suspensions'))
+              if ((x.s('dispute') ?? '').isNotEmpty && x.i('status') == 0) (text: 'Disputes a suspension', tone: Tone.bad),
+            if (u.i('verified') == 0) (text: 'Has never signed in', tone: Tone.wait),
+          ]),
           if (_self)
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text('This is you. Change your own details under ', style: Ex.mutedSmall),
-                LinkText('Profile', style: Ex.text(size: 13), onTap: () => openProfile(context)),
-                Text('.', style: Ex.mutedSmall),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Wrap(
+                alignment: isWide(context) ? WrapAlignment.start : WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('This is you. Change your own details under ', style: Ex.mutedSmall),
+                  LinkText('Profile', style: Ex.text(size: 13), onTap: () => openProfile(context)),
+                  Text('.', style: Ex.mutedSmall),
+                ],
+              ),
             )
           else
-            Toolbar(
-              children: [
-                if (session.can('users', 'support edit')) Tip(icon: Icons.edit_outlined, label: 'Edit contact details', onPressed: () => _edit(u)),
-                if (canRevoke) Tip(icon: Icons.logout, label: 'Sign out everywhere', onPressed: () => _signOutAll(u)),
-                if (session.can('suspensions', 'suspend') && u.i('status') != 3)
-                  Tip(icon: Icons.block, label: 'Suspend', danger: true, onPressed: () => _suspend(u)),
-              ],
-            ),
-          const SizedBox(height: 18),
-          FactGrid([
-            ('Joined', date(u.n('created'))),
-            ('Last code', u.i('verified') > 0 ? ago(u.n('verified')) : 'Never signed in'),
-            ('Terms', u.i('terms') > 0 ? 'Accepted ${date(u.n('terms'))}' : 'Not accepted'),
-            ('Eduxal staff', staff == null ? 'No' : '${staff.str('title')} · ${staffStatus[staff.n('status')]?.$1 ?? ''}'),
+            DetailActions([
+              if (session.can('users', 'support edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(u)),
+              if (canRevoke) Tip(icon: Icons.logout, label: 'Sign out all', onPressed: () => _signOutAll(u)),
+              if (session.can('suspensions', 'suspend') && u.i('status') != 3)
+                Tip(icon: Icons.block, label: 'Suspend', danger: true, onPressed: () => _suspend(u)),
+            ]),
+          KeyFacts([
+            KeyFact('Schools', n(u.list('memberships').length)),
+            KeyFact('Devices', n(u.list('sessions').length)),
+            KeyFact('Last signed in', u.i('verified') > 0 ? ago(u.n('verified')) : 'Never', tone: u.i('verified') > 0 ? null : Tone.wait),
           ]),
 
           DetailBlock(
             title: 'Schools',
+            count: u.list('memberships').length,
             children: [
               if (u.list('memberships').isEmpty) const Muted('Not in any school.'),
               for (final m in u.list('memberships'))
@@ -573,6 +576,7 @@ class _UserDetailState extends State<UserDetail> {
 
           DetailBlock(
             title: 'Signed-in devices',
+            count: u.list('sessions').length,
             children: [
               if (u.list('sessions').isEmpty) const Muted('No active sessions.'),
               for (final s in u.list('sessions'))
@@ -597,17 +601,13 @@ class _UserDetailState extends State<UserDetail> {
             children: [
               if (u.list('suspensions').isEmpty) const Muted('Never suspended.'),
               for (final s in u.list('suspensions'))
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Ex.line2)),
-                  ),
-                  child: Column(
+                ItemLine(
+                  top: true,
+                  title: Text(s.str('reason')),
+                  sub: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(s.str('reason'), style: Ex.text(size: 14.5)),
-                      const SizedBox(height: 2),
-                      Text('${date(s.n('created'))}${s.i('ends') > 0 ? ' → ${date(s.n('ends'))}' : ''}', style: Ex.mutedSmall),
+                      Text('${date(s.n('created'))}${s.i('ends') > 0 ? ' → ${date(s.n('ends'))}' : ''}'),
                       if ((s.s('dispute') ?? '').isNotEmpty) _Quote(s.str('dispute')),
                       const SizedBox(height: 8),
                       Wrap(
@@ -621,6 +621,12 @@ class _UserDetailState extends State<UserDetail> {
                 ),
             ],
           ),
+          InfoRows([
+            if (u.s('email') != null) ('Email', u.str('email')),
+            ('Joined', date(u.n('created'))),
+            ('Terms', u.i('terms') > 0 ? 'Accepted ${date(u.n('terms'))}' : 'Not accepted'),
+            ('Eduxal staff', staff == null ? 'No' : '${staff.str('title')} · ${staffStatus[staff.n('status')]?.$1 ?? ''}'),
+          ]),
         ],
       ),
     );
