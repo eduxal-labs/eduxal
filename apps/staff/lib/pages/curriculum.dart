@@ -18,6 +18,14 @@ import 'lesson.dart';
 import 'staff_shared.dart' show showSheet;
 
 const curriculumLevels = ['curriculums', 'grades', 'subjects', 'topics', 'lessons'];
+
+/// The + icon for adding a node of this level: the item's icon with a + (Geek, Dec 25: like the add-user button).
+IconData addIcon(String? level) => switch (level) {
+  'curriculums' => LucideIcons.bookPlus,
+  'lessons' => LucideIcons.filePlus,
+  _ => LucideIcons.folderPlus,
+};
+
 const levelSingular = {'curriculums': 'curriculum', 'grades': 'grade', 'subjects': 'subject', 'topics': 'topic', 'lessons': 'lesson'};
 const _placeholder = {
   'curriculums': 'CBC',
@@ -360,7 +368,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
               danger: true,
               onPressed: () => _delete(curLevel, cur, () => context.go(_href(d - 1))),
             ),
-          if (_canCreate && !(d >= 1 && d <= 4)) Tip(icon: Icons.add, label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
+          if (_canCreate && !(d >= 1 && d <= 4)) Tip(icon: addIcon(_childLevel), label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
         ];
         return RefreshIndicator(
           onRefresh: () async => _load(),
@@ -440,7 +448,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                     ),
                   if (canUpload && tab == 1)
                     (
-                      LucideIcons.upload,
+                      LucideIcons.filePlus,
                       'Upload a file',
                       () {
                         setState(() => _tab = 1);
@@ -449,7 +457,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                     ),
                   if (_canCreate && tab == 0)
                     (
-                      LucideIcons.book,
+                      addIcon(_childLevel),
                       'Add a ${levelSingular[_childLevel]}',
                       () {
                         setState(() => _tab = 0);

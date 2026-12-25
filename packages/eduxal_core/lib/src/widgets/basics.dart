@@ -290,11 +290,13 @@ class _ErrorStateState extends State<ErrorState> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final e = widget.error;
+    // No access: trying again changes nothing, so no button.
+    final denied = e is ApiError && e.status == 403;
     return EmptyState(
-      icon: _auto ? LucideIcons.wifiOff : Icons.error_outline,
-      title: _auto ? 'Waiting for a connection' : (e is ApiError && e.status == 403 ? 'You do not have access to this' : 'Could not load this'),
+      icon: _auto ? LucideIcons.wifiOff : (denied ? LucideIcons.lock : Icons.error_outline),
+      title: _auto ? 'Waiting for a connection' : (denied ? 'You do not have access to this' : 'Could not load this'),
       body: _auto ? 'This page loads by itself as soon as Eduxal can be reached.' : errorText(e),
-      action: widget.retry == null
+      action: widget.retry == null || denied
           ? null
           : OutlinedButton.icon(onPressed: widget.retry, icon: const Icon(Icons.refresh, size: 18), label: const Text('Try again')),
     );

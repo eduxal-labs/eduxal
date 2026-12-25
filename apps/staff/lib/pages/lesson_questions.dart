@@ -97,7 +97,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                 FilterChip(selected: _retired, onSelected: (v) => setState(() => _retired = v), label: Text('Retired (${n(retiredCount)})')),
               if (_canAdd)
                 PageFab(
-                  fab: FabButton(icon: Icons.add, label: 'Add a question', onPressed: _add),
+                  fab: FabButton(icon: LucideIcons.messageSquarePlus, label: 'Add a question', onPressed: _add),
                 ),
             ],
           ),

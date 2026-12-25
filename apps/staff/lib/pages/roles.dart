@@ -144,7 +144,7 @@ class _RolesPageState extends State<RolesPage> {
             PageHead(
               title: 'Roles',
               sub: 'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
-              actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.plus, label: 'New role', primary: true, onPressed: _create)],
+              actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.shieldPlus, label: 'New role', primary: true, onPressed: _create)],
             ),
             if (!_canRoles)
               const EmptyState(icon: LucideIcons.key, title: 'You cannot list roles')
@@ -480,7 +480,7 @@ class _RoleDetailState extends State<RoleDetail> {
         children: [
           Expanded(child: Text('${n(total)} action${total == 1 ? '' : 's'} on ${n(rows.length)} resource${rows.length == 1 ? '' : 's'}', style: Ex.mutedSmall)),
           if (_editable && _canAdd && free.isNotEmpty)
-            Tip(icon: LucideIcons.plus, label: 'Add resource', size: 16, primary: true, onPressed: _busy ? null : () => _add(r, cat, free, perms, null)),
+            Tip(icon: LucideIcons.listPlus, label: 'Add resource', size: 16, primary: true, onPressed: _busy ? null : () => _add(r, cat, free, perms, null)),
         ],
       ),
       if (_editable)
@@ -577,7 +577,7 @@ class _RoleDetailState extends State<RoleDetail> {
                     children: [
                       // As the web: the + only shows while the line has actions left to add.
                       if (_canAdd && more)
-                        Tip(icon: LucideIcons.plus, label: 'Add actions', size: 16, onPressed: _busy ? null : () => _add(r, cat, free, perms, res)),
+                        Tip(icon: LucideIcons.listPlus, label: 'Add actions', size: 16, onPressed: _busy ? null : () => _add(r, cat, free, perms, res)),
                       if (_canRemove && acts.every((a) => _mine(res.str('name'), a.str('name'), perms['$id:${a.i('id')}'], actWhere(a.i('id'))))) ...[
                         const SizedBox(width: 6),
                         Tip(
@@ -796,7 +796,7 @@ class _RoleDetailState extends State<RoleDetail> {
             Expanded(child: Text('${n(holders.length)} more holder${holders.length == 1 ? '' : 's'}', style: Ex.mutedSmall)),
             if (grantable)
               Tip(
-                icon: LucideIcons.plus,
+                icon: LucideIcons.userPlus,
                 label: 'Give this role to someone',
                 size: 16,
                 primary: true,

@@ -111,7 +111,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                 sub: all == null ? 'Loading…' : '${n(all.length)} departments',
                 actions: [
                   if (session.canAny('departments', 'create'))
-                    Tip(icon: LucideIcons.plus, label: 'Add a department', primary: true, onPressed: () => _create()),
+                    Tip(icon: LucideIcons.layersPlus, label: 'Add a department', primary: true, onPressed: () => _create()),
                 ],
               ),
               FetchedView<List<Json>>(fetched: _list, rows: 4, builder: (c, list) => _rows(list)),
@@ -389,7 +389,9 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
             title: 'Departments inside',
             count: children.length,
             empty: 'None yet.',
-            trailing: canCreate ? Tip(icon: LucideIcons.plus, label: 'Add a department inside', size: 16, onPressed: () => widget.onAdd(d.str('id'))) : null,
+            trailing: canCreate
+                ? Tip(icon: LucideIcons.layersPlus, label: 'Add a department inside', size: 16, onPressed: () => widget.onAdd(d.str('id')))
+                : null,
             children: [
               for (final c in children)
                 DepartmentRow(
@@ -405,7 +407,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
           count: members.length,
           empty: 'Nobody yet.',
           // Adding is a + at the section's edge that opens a picker (Geek, Dec 21), not a select in the list.
-          trailing: _canAdd(chain) ? Tip(icon: LucideIcons.plus, label: 'Add member', size: 16, onPressed: _busy ? null : () => _add(d, addable)) : null,
+          trailing: _canAdd(chain) ? Tip(icon: LucideIcons.userPlus, label: 'Add member', size: 16, onPressed: _busy ? null : () => _add(d, addable)) : null,
           children: [
             for (final (i, m) in members.indexed)
               LineItem(

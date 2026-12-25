@@ -158,7 +158,7 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     return DetailBlock(
       title: 'Payments',
       count: items?.length,
-      trailing: may('add') ? Tip(icon: LucideIcons.plus, label: 'Add a paybill or till', size: 18, onPressed: _add) : null,
+      trailing: may('add') ? Tip(icon: LucideIcons.creditCardPlus, label: 'Add a paybill or till', size: 18, onPressed: _add) : null,
       children: [
         if (_error != null && items == null)
           ErrorState(error: _error, retry: _load)
