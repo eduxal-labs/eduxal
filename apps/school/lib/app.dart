@@ -16,6 +16,7 @@ class EduxalApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: schoolTheme(),
     scaffoldMessengerKey: messengerKey,
+    builder: toastHost,
     home: ListenableBuilder(
       listenable: session,
       builder: (context, _) => session.status == Status.signedOut
