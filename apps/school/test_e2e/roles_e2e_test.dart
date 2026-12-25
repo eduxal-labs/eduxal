@@ -305,7 +305,7 @@ void main() {
       final d = person == 'owner' ? ownerDev : await join(person);
       final v = view(d, person);
       // Academics: the term sections each one may open
-      expect([for (final t in termSectionsFor(accessOf(d, person))) t.key], {'owner': ['grades', 'exams', 'fees', 'health', 'discipline', 'notices'], 'tom': ['discipline'], 'tina': ['discipline'], 'gary': ['discipline'], 'ben': ['fees'], 'nina': ['health'], 'pat': <String>[], 'kim': <String>[]}[person], reason: 'term sections');
+      expect([for (final t in termSectionsFor(accessOf(d, person))) t.key], {'owner': ['grades', 'exams', 'fees', 'health', 'discipline', 'notices'], 'tom': ['grades', 'discipline'], 'tina': ['grades', 'discipline'], 'gary': ['grades', 'discipline'], 'ben': ['fees'], 'nina': ['health'], 'pat': <String>[], 'kim': <String>[]}[person], reason: 'term sections');
       final want = expected[person]!;
       // ignore: avoid_print
       print('$person  bar=${v.bar}  more=${v.more}  office=${v.office}  single=${v.single}');

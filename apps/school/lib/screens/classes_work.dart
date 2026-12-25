@@ -47,9 +47,13 @@ class _KindChoiceState extends State<KindChoice> {
 }
 
 class NewWorkPage extends StatefulWidget {
-  const NewWorkPage({super.key, required this.homework, this.allocation, this.step = 1});
+  const NewWorkPage({super.key, required this.homework, this.allocation, this.given, this.step = 1});
   final bool homework;
   final String? allocation;
+
+  /// The class and subject when opened from a subject page by someone who may set work there
+  /// without teaching it (a head of department, the principal).
+  final Taught? given;
 
   /// Step to open at (development screenshots).
   final int step;
@@ -74,6 +78,12 @@ class _NewWorkPageState extends State<NewWorkPage> {
   String? _topic;
   String? _lesson;
   final Set<String> _hwTopics = {};
+
+  /// Where topics may come from: this grade's subject and the same subject in earlier grades of the
+  /// curriculum (grade id, grade name, subject id), this grade first.
+  List<(String, String, String)> _sources = [];
+  String? _source;
+  final Map<String, String> _names = {};
   int _questions = 10;
   bool _gaps = true;
   final _title = TextEditingController();
@@ -94,6 +104,8 @@ class _NewWorkPageState extends State<NewWorkPage> {
     _loaded = true;
     final s = School.of(context);
     _classes = taught(s.db, s.access);
+    final given = widget.given;
+    if (given != null && !_classes.any((c) => c.allocation == given.allocation)) _classes = [given, ..._classes];
     _class = _classes.where((t) => t.allocation == widget.allocation).firstOrNull ?? _classes.firstOrNull;
     _loadTopics();
   }
@@ -107,19 +119,44 @@ class _NewWorkPageState extends State<NewWorkPage> {
   void _loadTopics() {
     final s = School.of(context);
     final c = _class;
-    _topics = c == null
+    _sources = [];
+    if (c != null) {
+      final me = s.db.first('SELECT sub.name, g.curriculum, g.position FROM subjects sub JOIN grades g ON g.id = sub.grade WHERE sub.id = ?', [bytesOf(c.subject)]);
+      if (me != null) {
+        _sources = [
+          for (final r in s.db.select(
+            'SELECT sub.id, g.id AS grade, g.name FROM subjects sub JOIN grades g ON g.id = sub.grade WHERE g.curriculum = ? AND g.position <= ? AND lower(sub.name) = lower(?) ORDER BY g.position DESC',
+            [me['curriculum'], me['position'], me['name']],
+          ))
+            (hexOf(r['grade']), (r['name'] as String?) ?? '', hexOf(r['id'])),
+        ];
+      }
+      if (!_sources.any((x) => x.$3 == c.subject)) _sources = [('', '', c.subject), ..._sources];
+    }
+    _source = _sources.firstOrNull?.$3;
+    _hwTopics.clear();
+    _loadSource(first: true);
+  }
+
+  /// The topics of the chosen grade's subject. Homework keeps topics picked in other grades, so one
+  /// piece of work can mix them; an assessment takes the first topic of the grade shown.
+  void _loadSource({bool first = false}) {
+    final s = School.of(context);
+    final sub = _source;
+    _topics = sub == null
         ? []
         : [
-            for (final t in s.db.select('SELECT id, name FROM topics WHERE subject = ? ORDER BY position', [bytesOf(c.subject)]))
+            for (final t in s.db.select('SELECT id, name FROM topics WHERE subject = ? ORDER BY position', [bytesOf(sub)]))
               _Topic(hexOf(t['id']), (t['name'] as String?) ?? '', [
                 for (final l in s.db.select('SELECT id, name FROM lessons WHERE topic = ? ORDER BY position', [t['id']])) (hexOf(l['id']), (l['name'] as String?) ?? ''),
               ]),
           ];
+    for (final t in _topics) {
+      _names[t.id] = t.name;
+    }
     _topic = _topics.firstOrNull?.id;
     _lesson = null;
-    _hwTopics
-      ..clear()
-      ..addAll(_topics.take(1).map((t) => t.id));
+    if (first) _hwTopics.addAll(_topics.take(1).map((t) => t.id));
     _suggestTitle();
   }
 
@@ -127,7 +164,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
   int get _marks => _questions * 2;
 
   String get _focusName {
-    if (_homework) return _topics.where((t) => _hwTopics.contains(t.id)).map((t) => t.name).join(', ');
+    if (_homework) return [for (final id in _hwTopics) ?_names[id]].join(', ');
     final l = _topicRow?.lessons.where((x) => x.$1 == _lesson).firstOrNull;
     return l?.$2 ?? _topicRow?.name ?? '';
   }
@@ -323,6 +360,25 @@ class _NewWorkPageState extends State<NewWorkPage> {
                     }),
                   ),
           ),
+          if (_sources.length > 1)
+            Field(
+              label: 'Grade',
+              hint: _homework ? 'Topics can come from this grade and earlier ones, mixed' : 'The topic can come from this grade or an earlier one',
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Segments<String>(
+                  items: [for (final x in _sources) (x.$3, x.$2)],
+                  value: _source ?? _sources.first.$3,
+                  expand: false,
+                  onChanged: (v) => setState(() {
+                    _source = v;
+                    _loadSource();
+                  }),
+                ),
+              ),
+            ),
+          if (_homework && _hwTopics.any((id) => !_topics.any((t) => t.id == id)))
+            Field(label: 'Picked in other grades', child: Text([for (final id in _hwTopics) if (!_topics.any((t) => t.id == id)) ?_names[id]].join(', '), style: Ex.text(size: 14, color: kBody))),
           if (_topics.isEmpty)
             Field(label: 'Topic', child: Text('No topics for ${_class?.subjectName ?? 'this subject'} on this device yet.', style: Ex.text(size: 14, color: kMuted)))
           else if (!_homework) ...[

@@ -125,7 +125,7 @@ class ExamsArea extends StatelessWidget {
         }
         final note = const Note('Publishing tells guardians. Reports stay live after that: a corrected mark updates the mean and position.', tint: Tint.muted);
         return AreaPage(
-          title: switch (part) { ExamsPart.exams => 'Exams', ExamsPart.grades => 'Grades', _ => 'Exams and reports' },
+          title: switch (part) { ExamsPart.exams => 'Exams', ExamsPart.grades => 'Report cards', _ => 'Exams and reports' },
           subtitle: scoped == null ? term : null,
           action: showGrades && canPublish && ready.isNotEmpty ? 'Publish the ready reports' : null,
           onAction: () => publishSets(context, ready),

@@ -15,6 +15,7 @@ import '../ui/scope.dart';
 import 'children_data.dart' show Term, currentTerm;
 import 'office_a_terms.dart' show createTerm;
 import 'office_discipline.dart';
+import 'grades.dart';
 import 'office_exams.dart';
 import 'office_fees.dart';
 import 'office_health.dart';
@@ -44,7 +45,7 @@ class TermSection {
 }
 
 const _sections = [
-  TermSection('grades', 'Grades', Icons.leaderboard_outlined),
+  TermSection('grades', 'Grades', Icons.school_outlined),
   TermSection('exams', 'Exams', Icons.description_outlined),
   TermSection('fees', 'Fees', Icons.account_balance_wallet_outlined),
   TermSection('health', 'Health', Icons.medical_services_outlined),
@@ -60,15 +61,16 @@ List<TermSection> termSectionsFor(Access a) {
   final areas = {for (final x in a.officeAreas) x.key};
   return [
     for (final t in _sections)
-      if (areas.contains(t.key == 'grades' ? 'exams' : t.key)) t,
+      // Grades = the school's grades and classes: for teachers and whoever runs students or classes
+      if (t.key == 'grades' ? a.teaching.isNotEmpty || areas.contains('students') || areas.contains('terms') : areas.contains(t.key)) t,
   ];
 }
 
 bool hasAcademics(Access a) => termSectionsFor(a).isNotEmpty;
 
 Widget _sectionPage(String key) => switch (key) {
-  'grades' => const ExamsArea(part: ExamsPart.grades),
-  'exams' => const ExamsArea(part: ExamsPart.exams),
+  'grades' => const GradesArea(),
+  'exams' => const ExamsArea(),
   'fees' => const FeesArea(),
   'health' => const HealthArea(),
   'discipline' => const DisciplineArea(),

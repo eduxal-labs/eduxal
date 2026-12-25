@@ -1,0 +1,629 @@
+// Grades inside a term (Geek, Dec 25): the school's grades and their classes, nothing about exams.
+// Grades → a grade page with an "All" tab (the grade's numbers) and a tab per class (stream) →
+// a class has Students and Subjects (who teaches what, + to assign a teacher) → a subject has
+// Assessments and Assignments, each with its +. Topics for new work may come from this grade and
+// the earlier grades of the same subject (classes_work.dart). Every add shows only to people the
+// school lets do it.
+
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:fixnum/fixnum.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:eduxal_school/ui/icons.dart';
+
+import '../data/access.dart';
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../proto/actions.pb.dart';
+import '../ui/kit.dart';
+import '../ui/scope.dart';
+import 'academics.dart' show scopedTerm;
+import 'classes.dart' as classes;
+import 'classes_data.dart' show streamName, streamSize, Taught;
+import 'classes_work.dart' show NewWorkPage;
+import 'office.dart' show openStudent;
+import 'office_a_common.dart' show PlusButton;
+import 'children_data.dart' show todayUtc;
+
+/// The year a term page is about (streams are per year); outside a term, this year.
+int _yearOf(BuildContext context, Db db) {
+  final t = scopedTerm(context);
+  final y = t == null ? null : db.value('SELECT year FROM terms WHERE id = ?', [t.id]) as int?;
+  return y ?? DateTime.now().year;
+}
+
+List<Place> _streamChain(String stream, String grade) => [(scope: Scope.stream, object: stream), (scope: Scope.grade, object: grade)];
+
+class _Grade {
+  _Grade(this.id, this.name, this.curriculum, this.streams, this.students);
+  final String id;
+  final String name;
+  final String curriculum;
+  final List<(String, String)> streams;
+  final int students;
+}
+
+/// The Grades section of a term: grades that have classes that year, + to start another grade.
+class GradesArea extends StatelessWidget {
+  const GradesArea({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final year = _yearOf(context, s.db);
+    return SchoolWatch<List<_Grade>>(
+      tables: const {'grades', 'streams', 'placements', 'curriculums'},
+      query: (db, s) {
+        final out = <_Grade>[];
+        for (final g in db.select(
+          '''SELECT g.id, g.name, c.name AS cname FROM grades g LEFT JOIN curriculums c ON c.id = g.curriculum
+            WHERE EXISTS (SELECT 1 FROM streams st WHERE st.grade = g.id AND st.year = ? AND st.closed IS NULL) ORDER BY c.name, g.position''',
+          [year],
+        )) {
+          final streams = [
+            for (final st in db.select('SELECT id, name FROM streams WHERE grade = ? AND year = ? AND closed IS NULL ORDER BY name', [g['id'], year]))
+              (hexOf(st['id']), (st['name'] as String?) ?? ''),
+          ];
+          final n = db.count('SELECT count(*) FROM placements p JOIN streams st ON st.id = p.stream WHERE st.grade = ? AND st.year = ? AND p."left" IS NULL', [g['id'], year]);
+          out.add(_Grade(hexOf(g['id']), (g['name'] as String?) ?? '', (g['cname'] as String?) ?? '', streams, n));
+        }
+        return out;
+      },
+      builder: (context, grades) {
+        final canAdd = s.access.anywhere('streams', 'create');
+        final curricula = {for (final g in grades) g.curriculum}.length;
+        return SectionPage(
+          fab: canAdd && !isWide(context) ? AddFab(tooltip: 'Add a grade', onPressed: () => addGrade(context, year)) : null,
+          children: [
+            Heading(
+              'Grades',
+              trailing: canAdd && isWide(context)
+                  ? FilledButton.icon(onPressed: () => addGrade(context, year), icon: const Icon(Icons.add, size: 18), label: const Text('Add a grade'))
+                  : null,
+            ),
+            if (grades.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 40),
+                child: Column(
+                  children: [
+                    Icon(Icons.school_outlined, size: 44, color: kMuted),
+                    const SizedBox(height: 12),
+                    Text('No grades yet', style: Ex.heading(size: 18)),
+                    const SizedBox(height: 6),
+                    Text(
+                      canAdd ? 'Add a grade from the curricula the school follows.' : 'Grades show here once the school adds them.',
+                      textAlign: TextAlign.center,
+                      style: Ex.text(size: 14, color: kMuted),
+                    ),
+                  ],
+                ),
+              ),
+            for (final cur in {for (final g in grades) g.curriculum})
+              Group(
+                title: curricula > 1 ? cur : '',
+                top: 12,
+                children: [
+                  for (final g in grades.where((x) => x.curriculum == cur))
+                    Item(
+                      icon: Icons.school_outlined,
+                      title: g.name,
+                      meta: '${g.streams.length == 1 ? g.streams.first.$2 : g.streams.map((x) => x.$2).join(', ')} · ${plural(g.students, 'student')}',
+                      onTap: () => go(context, GradePage(grade: g.id, year: year)),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Starts a grade: picks one of the curricula's grades the school has no class in yet, then names
+/// its first class (a grade lives in the school through its classes).
+Future<void> addGrade(BuildContext context, int year) async {
+  final s = School.of(context);
+  final free = [
+    for (final g in s.db.select(
+      '''SELECT g.id, g.name, c.name AS cname FROM grades g LEFT JOIN curriculums c ON c.id = g.curriculum
+        WHERE NOT EXISTS (SELECT 1 FROM streams st WHERE st.grade = g.id AND st.year = ? AND st.closed IS NULL) ORDER BY c.name, g.position''',
+      [year],
+    ))
+      (hexOf(g['id']), g['name'] as String? ?? '', g['cname'] as String?),
+  ];
+  if (free.isEmpty) {
+    toast(
+      s.db.count('SELECT count(*) FROM grades') == 0
+          ? 'The school has no curriculum yet. Eduxal adds one when the school is set up.'
+          : 'Every grade of the school\'s curricula is already here.',
+    );
+    return;
+  }
+  final multi = {for (final f in free) f.$3}.length > 1;
+  final grade = await pickOne<String>(context, title: 'Add a grade', options: [for (final f in free) (f.$1, f.$2, multi ? f.$3 : null)]);
+  if (grade == null || !context.mounted) return;
+  await addStream(context, grade, year, first: true);
+}
+
+/// Adds a class (stream) to a grade.
+Future<void> addStream(BuildContext context, String grade, int year, {bool first = false}) async {
+  final s = School.of(context);
+  final gname = (s.db.value('SELECT name FROM grades WHERE id = ?', [bytesOf(grade)]) as String?) ?? 'the grade';
+  final bells = [for (final b in s.db.select('SELECT id, name FROM schedules ORDER BY name')) (hexOf(b['id']), b['name'] as String)];
+  var name = '';
+  final ok = await openForm(
+    context,
+    title: first ? 'Add $gname' : 'Add a class to $gname',
+    intro: first ? 'Name its first class. Add more classes from the grade page.' : null,
+    submit: first ? 'Add grade' : 'Add class',
+    fields: [
+      const FieldSpec('name', 'Class name', required: true, placeholder: 'Blue, Red, A …', max: 30),
+      if (bells.isNotEmpty) FieldSpec('schedule', 'Bell times', type: FieldType.select, options: bells, value: bells.first.$1),
+    ],
+    onSubmit: (v) async {
+      name = v.text('name')!.trim();
+      if (s.db.count('SELECT count(*) FROM streams WHERE grade = ? AND year = ? AND closed IS NULL AND lower(name) = lower(?)', [bytesOf(grade), year, name]) > 0) {
+        throw ApiError(409, 'name_taken', '$gname already has a class called $name.');
+      }
+      final id = newId();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final sch = v.text('schedule');
+      s.sync.act(
+        'streams',
+        'create',
+        StreamsCreate(id: id, grade: bytesOf(grade), name: name, year: Int64(year), schedule: sch == null ? null : bytesOf(sch)),
+        what: 'Add the class $gname $name',
+        local: (l) =>
+            l.put('streams', {'id': id, 'grade': bytesOf(grade), 'name': name, 'year': year, 'schedule': sch == null ? null : bytesOf(sch), 'created': now, 'updated': now}),
+      );
+    },
+  );
+  if (ok) done(first ? '$gname added with the class $name.' : 'Class $name added.', offline: !s.sync.online);
+}
+
+/// One grade: an "All" tab with the grade's numbers and a tab per class.
+class GradePage extends StatefulWidget {
+  const GradePage({super.key, required this.grade, required this.year, this.stream, this.inner = 'students'});
+  final String grade;
+  final int year;
+  final String? stream;
+
+  /// The class tab to open on: students or subjects.
+  final String inner;
+  @override
+  State<GradePage> createState() => _GradePageState();
+}
+
+class _GradePageState extends State<GradePage> {
+  late String _tab = widget.stream ?? 'all';
+  late String _inner = widget.inner;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final g = bytesOf(widget.grade);
+    return SchoolWatch<({String name, List<(String, String)> streams})>(
+      tables: const {'grades', 'streams'},
+      query: (db, s) => (
+        name: (db.value('SELECT name FROM grades WHERE id = ?', [g]) as String?) ?? 'Grade',
+        streams: [
+          for (final st in db.select('SELECT id, name FROM streams WHERE grade = ? AND year = ? AND closed IS NULL ORDER BY name', [g, widget.year]))
+            (hexOf(st['id']), (st['name'] as String?) ?? ''),
+        ],
+      ),
+      builder: (context, d) {
+        final tab = d.streams.any((x) => x.$1 == _tab) ? _tab : 'all';
+        final canAddStream = s.access.can('streams', 'create', [(scope: Scope.grade, object: widget.grade)]);
+        final canAllocate = tab != 'all' && s.access.can('allocations', 'allocate', _streamChain(tab, widget.grade));
+        final tabs = Segments<String>(items: [('all', 'All'), for (final st in d.streams) (st.$1, st.$2)], value: tab, expand: false, onChanged: (v) => setState(() => _tab = v));
+        final addStreamButton = IconButton.outlined(
+          tooltip: 'Add a class to ${d.name}',
+          onPressed: () => addStream(context, widget.grade, widget.year),
+          icon: const Icon(Icons.add, size: 20),
+        );
+        final body = tab == 'all'
+            ? _AllTab(grade: widget.grade, year: widget.year, streams: d.streams, onOpen: (st) => setState(() => _tab = st))
+            : _StreamTab(key: ValueKey(tab), grade: widget.grade, stream: tab, tab: _inner, onTab: (v) => setState(() => _inner = v));
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 4,
+            leadingWidth: 62,
+            leading: const Center(child: BackSquare(size: 40)),
+            title: Text(d.name, style: Ex.heading(size: 17)),
+          ),
+          body: SectionPage(
+            fab: !isWide(context) && canAllocate && _inner == 'subjects'
+                ? AddFab(
+                    tooltip: 'Assign a teacher',
+                    onPressed: () => assignTeacher(context, stream: tab, grade: widget.grade),
+                  )
+                : null,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(alignment: Alignment.centerLeft, child: tabs),
+                  ),
+                  if (canAddStream) Padding(padding: const EdgeInsets.only(left: 8), child: addStreamButton),
+                ],
+              ),
+              const SizedBox(height: 6),
+              TabBody(id: tab, child: body),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AllTab extends StatelessWidget {
+  const _AllTab({required this.grade, required this.year, required this.streams, required this.onOpen});
+  final String grade;
+  final int year;
+  final List<(String, String)> streams;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final g = bytesOf(grade);
+    return SchoolWatch<({int girls, int boys, int subjects, int taught, int present, int marked, List<(String, String, int, String?)> rows})>(
+      tables: const {'placements', 'students', 'subjects', 'allocations', 'attendance', 'registers', 'streams', 'relations'},
+      query: (db, s) {
+        final ids = [for (final st in streams) bytesOf(st.$1)];
+        final inList = ids.isEmpty ? 'NULL' : ids.map((_) => '?').join(',');
+        int count(String sql, [List<Object?> more = const []]) => db.count(sql, [...ids, ...more]);
+        final day = todayUtc();
+        final girls = count('SELECT count(*) FROM placements p JOIN students st ON st.id = p.student WHERE p.stream IN ($inList) AND p."left" IS NULL AND st.gender = 1');
+        final all = count('SELECT count(*) FROM placements p WHERE p.stream IN ($inList) AND p."left" IS NULL');
+        final subjects = db.count('SELECT count(*) FROM subjects WHERE grade = ?', [g]);
+        final taught = count('SELECT count(DISTINCT stream || subject) FROM allocations WHERE stream IN ($inList)');
+        // registers record only who was not present: present = students of the classes registered today minus those marked absent
+        final marked = count('SELECT count(*) FROM placements p WHERE p."left" IS NULL AND p.stream IN ($inList) AND p.stream IN (SELECT stream FROM registers WHERE day = ?)', [
+          day,
+        ]);
+        final absent = count(
+          'SELECT count(*) FROM attendance a JOIN placements p ON p.student = a.student AND p."left" IS NULL WHERE p.stream IN ($inList) AND a.day = ? AND a.status IN (0, 2, 3)',
+          [day],
+        );
+        final present = (marked - absent).clamp(0, marked);
+        return (
+          girls: girls,
+          boys: all - girls,
+          subjects: subjects,
+          taught: taught,
+          present: present,
+          marked: marked,
+          rows: [
+            for (final st in streams)
+              (
+                st.$1,
+                st.$2,
+                streamSize(db, st.$1),
+                db.value(
+                      'SELECT u.name FROM relations r JOIN users u ON u.id = r.holder JOIN roles ro ON ro.id = r.role WHERE r.resource = ? AND r.object = ? AND ro.name = ? LIMIT 1',
+                      [Scope.stream, bytesOf(st.$1), 'Class teacher'],
+                    )
+                    as String?,
+              ),
+          ],
+        );
+      },
+      builder: (context, v) {
+        final students = v.girls + v.boys;
+        final missing = streams.length * v.subjects - v.taught;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            NeedsAttention([
+              if (v.subjects > 0 && missing > 0) (text: missing == 1 ? '1 subject has no teacher in a class' : '$missing class subjects have no teacher', tone: Tone.wait),
+            ]),
+            KeyFacts([
+              KeyFact('Students', '$students'),
+              KeyFact('Classes', '${streams.length}'),
+              KeyFact('Girls · boys', '${v.girls} · ${v.boys}'),
+              KeyFact('Present today', v.marked == 0 ? 'Not taken' : '${v.present} of ${v.marked}', tone: v.marked == 0 ? Tone.wait : null),
+            ]),
+            Group(
+              title: 'Classes',
+              count: streams.length,
+              children: [
+                for (final r in v.rows)
+                  Item(icon: Icons.groups_outlined, title: r.$2, meta: '${plural(r.$3, 'student')}${r.$4 == null ? '' : ' · class teacher ${r.$4}'}', onTap: () => onOpen(r.$1)),
+              ],
+            ),
+            Group(
+              title: 'Subjects',
+              count: v.subjects,
+              empty: 'The curriculum lists no subjects for this grade.',
+              children: [
+                for (final sub in s.db.select('SELECT id, name FROM subjects WHERE grade = ? ORDER BY position', [g]))
+                  () {
+                    final n = s.db.count(
+                      'SELECT count(DISTINCT stream) FROM allocations WHERE subject = ? AND stream IN (${streams.isEmpty ? 'NULL' : streams.map((_) => '?').join(',')})',
+                      [sub['id'], for (final st in streams) bytesOf(st.$1)],
+                    );
+                    return Item(
+                      icon: Icons.menu_book_outlined,
+                      tint: n < streams.length ? Tint.amber : Tint.ink,
+                      title: (sub['name'] as String?) ?? '',
+                      meta: n == streams.length ? 'A teacher in every class' : 'A teacher in $n of ${streams.length} classes',
+                    );
+                  }(),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _StreamTab extends StatelessWidget {
+  const _StreamTab({super.key, required this.grade, required this.stream, required this.tab, required this.onTab});
+  final String grade;
+  final String stream;
+  final String tab;
+  final ValueChanged<String> onTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final st = bytesOf(stream);
+    return SchoolWatch<({List<Map<String, Object?>> students, List<Map<String, Object?>> subjects})>(
+      tables: const {'placements', 'students', 'subjects', 'allocations', 'users', 'streams'},
+      query: (db, s) => (
+        students: db.select('SELECT st.id, st.name, st.number FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [
+          st,
+        ]),
+        subjects: db.select(
+          '''SELECT sub.id, sub.name, a.id AS allocation, a.weekly, u.name AS teacher FROM subjects sub
+             LEFT JOIN allocations a ON a.subject = sub.id AND a.stream = ? LEFT JOIN users u ON u.id = a.teacher
+             WHERE sub.grade = ? ORDER BY sub.position''',
+          [st, bytesOf(grade)],
+        ),
+      ),
+      builder: (context, v) {
+        final a = s.access;
+        final chain = _streamChain(stream, grade);
+        final canAllocate = a.can('allocations', 'allocate', chain);
+        final office = a.officeAreas.any((x) => x.key == 'students');
+        final students = Group(
+          title: 'Students',
+          count: v.students.length,
+          empty: 'No students in this class yet.',
+          children: [
+            for (final p in v.students)
+              Item(
+                icon: Icons.person_outline,
+                leading: Face((p['name'] as String?) ?? ''),
+                title: (p['name'] as String?) ?? '',
+                meta: 'Admission ${p['number']}',
+                onTap: () => office ? openStudent(context, hexOf(p['id'])) : classes.openStudent(context, hexOf(p['id']), stream: stream),
+              ),
+          ],
+        );
+        final subjects = Group(
+          title: 'Subjects',
+          count: v.subjects.length,
+          empty: 'The curriculum lists no subjects for this grade.',
+          trailing: canAllocate && isWide(context)
+              ? PlusButton(
+                  tooltip: 'Assign a teacher',
+                  onPressed: () => assignTeacher(context, stream: stream, grade: grade),
+                )
+              : null,
+          children: [
+            for (final sub in v.subjects)
+              Item(
+                icon: Icons.menu_book_outlined,
+                tint: sub['allocation'] == null ? Tint.amber : Tint.ink,
+                title: (sub['name'] as String?) ?? '',
+                meta: sub['allocation'] == null ? 'No teacher yet' : '${sub['teacher'] ?? 'A teacher'} · ${plural((sub['weekly'] as int?) ?? 0, 'lesson')} a week',
+                onTap: sub['allocation'] != null
+                    ? () => go(context, SubjectPage(allocation: hexOf(sub['allocation'])))
+                    : canAllocate
+                    ? () => assignTeacher(context, stream: stream, grade: grade, subject: hexOf(sub['id']))
+                    : null,
+              ),
+          ],
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Segments<String>(items: [('students', 'Students · ${v.students.length}'), ('subjects', 'Subjects · ${v.subjects.length}')], value: tab, onChanged: onTab),
+              ),
+            ),
+            TabBody(id: tab, child: tab == 'subjects' ? subjects : students),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Gives a subject of a class to a teacher (or changes its teacher).
+Future<void> assignTeacher(BuildContext context, {required String stream, required String grade, String? subject}) async {
+  final s = School.of(context);
+  final st = bytesOf(stream);
+  final subjects = [
+    for (final r in s.db.select(
+      'SELECT sub.id, sub.name, a.id AS allocation FROM subjects sub LEFT JOIN allocations a ON a.subject = sub.id AND a.stream = ? WHERE sub.grade = ? ORDER BY sub.position',
+      [st, bytesOf(grade)],
+    ))
+      (hexOf(r['id']), (r['name'] as String?) ?? '', r['allocation'] == null ? null : hexOf(r['allocation'])),
+  ];
+  final teachers = [
+    for (final r in s.db.select(
+      'SELECT t.user, u.name FROM teachers t JOIN users u ON u.id = t.user LEFT JOIN staff sf ON sf.user = t.user WHERE sf.status IS NULL OR sf.status = 0 ORDER BY u.name',
+    ))
+      (hexOf(r['user']), (r['name'] as String?) ?? ''),
+  ];
+  if (subjects.isEmpty) return toast('The curriculum lists no subjects for this grade.', bad: true);
+  if (teachers.isEmpty) return toast('Add a teacher to the school first (Staff).', bad: true);
+  final klass = streamName(s.db, stream);
+  final ok = await openForm(
+    context,
+    title: 'Assign a teacher · $klass',
+    submit: 'Assign',
+    fields: [
+      FieldSpec(
+        'subject',
+        'Subject',
+        type: FieldType.select,
+        required: true,
+        value: subject ?? subjects.firstWhere((x) => x.$3 == null, orElse: () => subjects.first).$1,
+        options: [for (final x in subjects) (x.$1, x.$3 == null ? x.$2 : '${x.$2} (change teacher)')],
+      ),
+      FieldSpec('teacher', 'Teacher', type: FieldType.select, required: true, options: teachers),
+      const FieldSpec('weekly', 'Lessons a week', type: FieldType.number, required: true, value: '5'),
+    ],
+    onSubmit: (v) async {
+      final sub = subjects.firstWhere((x) => x.$1 == v.text('subject'));
+      final teacher = v.text('teacher')!;
+      final weekly = int.tryParse('${v.text('weekly')}'.trim());
+      if (weekly == null || weekly < 0 || weekly > 40) throw ApiError(400, 'weekly', 'Lessons a week is a whole number from 0 to 40.');
+      final who = teachers.firstWhere((x) => x.$1 == teacher).$2;
+      if (sub.$3 != null) {
+        s.sync.act(
+          'allocations',
+          'teacher',
+          AllocationsTeacher(id: bytesOf(sub.$3!), teacher: bytesOf(teacher)),
+          what: '$who teaches ${sub.$2} in $klass',
+          local: (l) => l.put('allocations', {'id': bytesOf(sub.$3!), 'teacher': bytesOf(teacher)}),
+        );
+        return;
+      }
+      final id = newId();
+      s.sync.act(
+        'allocations',
+        'allocate',
+        AllocationsAllocate(id: id, stream: st, subject: bytesOf(sub.$1), teacher: bytesOf(teacher), weekly: Int64(weekly), doubles: Int64(0)),
+        what: '$who teaches ${sub.$2} in $klass',
+        local: (l) => l.put('allocations', {
+          'id': id,
+          'stream': st,
+          'subject': bytesOf(sub.$1),
+          'teacher': bytesOf(teacher),
+          'weekly': weekly,
+          'doubles': 0,
+          'created': DateTime.now().millisecondsSinceEpoch,
+        }),
+      );
+    },
+  );
+  if (ok) done('Teacher assigned.', offline: !s.sync.online);
+}
+
+/// One subject of one class: its assessments and assignments, each with its +.
+class SubjectPage extends StatefulWidget {
+  const SubjectPage({super.key, required this.allocation, this.tab = 'assessments'});
+  final String allocation;
+  final String tab;
+  @override
+  State<SubjectPage> createState() => _SubjectPageState();
+}
+
+class _SubjectPageState extends State<SubjectPage> {
+  late String _tab = widget.tab;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final al = bytesOf(widget.allocation);
+    final term = scopedTerm(context);
+    final from = term?.starts ?? 0;
+    final to = term?.ends ?? 1 << 52;
+    return SchoolWatch<({Map<String, Object?>? a, List<Map<String, Object?>> tests, List<Map<String, Object?>> homeworks})>(
+      tables: const {'allocations', 'assessments', 'homeworks', 'results', 'subjects', 'streams', 'users'},
+      query: (db, s) => (
+        a: db.first(
+          'SELECT a.*, sub.name AS sname, sub.grade, u.name AS teacher FROM allocations a JOIN subjects sub ON sub.id = a.subject LEFT JOIN users u ON u.id = a.teacher WHERE a.id = ?',
+          [al],
+        ),
+        tests: db.select(
+          '''SELECT x.*, (SELECT count(*) FROM results r WHERE r.item = x.id) AS got FROM assessments x
+             WHERE x.allocation = ? AND x.created BETWEEN ? AND ? ORDER BY coalesce(x.due, x.created) DESC''',
+          [al, from, to],
+        ),
+        homeworks: db.select(
+          '''SELECT x.*, (SELECT count(*) FROM results r WHERE r.item = x.id) AS got FROM homeworks x
+             WHERE x.allocation = ? AND x.created BETWEEN ? AND ? ORDER BY coalesce(x.due, x.created) DESC''',
+          [al, from, to],
+        ),
+      ),
+      builder: (context, v) {
+        final row = v.a;
+        if (row == null)
+          return const DrillPage(
+            title: 'Subject',
+            children: [Note('This subject is no longer on this device.', tint: Tint.muted)],
+          );
+        final stream = hexOf(row['stream']);
+        final grade = hexOf(row['grade']);
+        final chain = [(scope: Scope.subject, object: hexOf(row['subject'])), ..._streamChain(stream, grade)];
+        final canTest = s.access.can('assessments', 'create', chain);
+        final canHw = s.access.can('homeworks', 'set', chain);
+        final size = streamSize(s.db, stream);
+        final klass = streamName(s.db, stream);
+        final subject = (row['sname'] as String?) ?? 'Subject';
+        final taught = Taught(widget.allocation, stream, hexOf(row['subject']), subject, klass, size);
+        void add() => go(context, NewWorkPage(homework: _tab == 'assignments', allocation: widget.allocation, given: taught));
+        final canAdd = _tab == 'assignments' ? canHw : canTest;
+        Widget list(List<Map<String, Object?>> rows, bool homework) => Group(
+          title: '',
+          top: 12,
+          empty: homework ? 'No assignments this term yet.' : 'No assessments this term yet.',
+          children: [
+            for (final w in rows)
+              Item(
+                icon: homework ? Icons.assignment_outlined : Icons.description_outlined,
+                title: (w['title'] as String?) ?? '',
+                meta: [if (w['due'] != null) 'Due ${date(w['due'] as int)}', '${w['marks']} marks', '${w['got']} of $size results'].join(' · '),
+                onTap: () => classes.openScores(context, hexOf(w['id'])),
+              ),
+          ],
+        );
+        final addButton = IconButton.outlined(tooltip: _tab == 'assignments' ? 'New assignment' : 'New assessment', onPressed: add, icon: const Icon(Icons.add, size: 20));
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 4,
+            leadingWidth: 62,
+            leading: const Center(child: BackSquare(size: 40)),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$subject · $klass', style: Ex.heading(size: 17)),
+                Text(row['teacher'] == null ? 'No teacher yet' : 'Taught by ${row['teacher']}', style: Ex.text(size: 12, color: kMuted)),
+              ],
+            ),
+          ),
+          body: SectionPage(
+            fab: canAdd && !isWide(context) ? AddFab(tooltip: _tab == 'assignments' ? 'New assignment' : 'New assessment', onPressed: add) : null,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Segments<String>(
+                      items: [('assessments', 'Assessments · ${v.tests.length}'), ('assignments', 'Assignments · ${v.homeworks.length}')],
+                      value: _tab,
+                      onChanged: (t) => setState(() => _tab = t),
+                    ),
+                  ),
+                  if (canAdd && isWide(context)) Padding(padding: const EdgeInsets.only(left: 8), child: addButton),
+                ],
+              ),
+              TabBody(id: _tab, child: _tab == 'assignments' ? list(v.homeworks, true) : list(v.tests, false)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

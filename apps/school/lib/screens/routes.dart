@@ -1,6 +1,7 @@
 // Entry points between sections, so Today, search and notifications can open any screen
 // without knowing how it is built. Each section file implements its own entries.
 
+import 'grades.dart' show GradePage, SubjectPage;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ids.dart';
@@ -101,6 +102,14 @@ void devOpen(BuildContext context, SchoolCtx ctx, String key) {
     case 'practice' || 'marked' || 'history' when ctx.access.online:
       final t = first('SELECT id, student FROM tasks WHERE status = ${key == 'practice' ? 0 : 2} LIMIT 1');
       if (t != null) go(c, key == 'history' ? TasksPage(student: hexOf(t['student'])) : TaskPage(student: hexOf(t['student']), task: hexOf(t['id'])));
+    case 'grade' || 'grade-stream' || 'grade-subjects':
+      final st = first('SELECT id, grade, year FROM streams WHERE closed IS NULL ORDER BY year DESC LIMIT 1');
+      if (st != null) {
+        go(c, _GradeDev(grade: hexOf(st['grade']), year: (st['year'] as int?) ?? DateTime.now().year, stream: key == 'grade' ? null : hexOf(st['id']), subjects: key == 'grade-subjects'));
+      }
+    case 'subject':
+      final id = hex('SELECT id FROM allocations LIMIT 1');
+      if (id != null) go(c, SubjectPage(allocation: id));
     case 'class' when ctx.access.online:
       final id = hex('SELECT id FROM streams LIMIT 1');
       if (id != null) go(c, ClassPage(stream: id));
@@ -110,4 +119,15 @@ void devOpen(BuildContext context, SchoolCtx ctx, String key) {
       office.dev(c, ctx, key);
       school.dev(c, ctx, key);
   }
+}
+
+/// Development: a grade page opened on a class (and its Subjects tab).
+class _GradeDev extends StatelessWidget {
+  const _GradeDev({required this.grade, required this.year, this.stream, this.subjects = false});
+  final String grade;
+  final int year;
+  final String? stream;
+  final bool subjects;
+  @override
+  Widget build(BuildContext context) => GradePage(grade: grade, year: year, stream: stream, inner: subjects ? 'subjects' : 'students');
 }
