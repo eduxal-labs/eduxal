@@ -87,6 +87,12 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
+            # Update check: install recent published APKs, then this build over them, as a phone would.
+            for B in 20261222-155947 20261223-115847 20261224-111032 20261224-112021 20261225-163838; do curl -fsSL -o old-$B.apk https://files.eduxal.com/staff/builds/$B/android/eduxal-staff-android.apk || true; done
+            APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1); AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1); for F in old-*.apk apk/eduxal-staff-android.apk; do echo "== $F"; "$AAPT" dump badging "$F" | head -1; "$APKSIGNER" verify --print-certs "$F" | grep "SHA-256"; done > update.txt 2>&1 || true
+            for B in 20261222-155947 20261223-115847 20261224-111032 20261225-163838; do adb uninstall com.eduxal.staff > /dev/null 2>&1 || true; echo "== update from $B: $(adb install old-$B.apk 2>&1 | tail -1) -> $(adb install -r apk/eduxal-staff-android.apk 2>&1 | tail -1)"; done >> update.txt 2>&1 || true
+            cat update.txt
+            adb uninstall com.eduxal.staff > /dev/null 2>&1 || true
             adb install -r apk/eduxal-staff-android.apk
             # Phones not set to US English once stopped the app before its first frame; start it as a Kenyan phone.
             adb shell cmd locale set-app-locales com.eduxal.staff --locales en-KE || true
@@ -106,7 +112,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
         run: |
           gh release delete staff-smoke --yes --cleanup-tag || true
-          gh release create staff-smoke smoke.png logcat.txt --prerelease --target "${{ github.sha }}" --title "Console start-up check" --notes "Screenshot and log of the release APK 40 s after launch on an Android 14 emulator (${GITHUB_SHA::7})." || true
+          gh release create staff-smoke smoke.png logcat.txt update.txt --prerelease --target "${{ github.sha }}" --title "Console start-up check" --notes "Screenshot and log of the release APK 40 s after launch on an Android 14 emulator (${GITHUB_SHA::7})." || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -116,6 +122,7 @@ jobs:
             smoke.png
             logcat.txt
             top.txt
+            update.txt
 
   linux:
     runs-on: ubuntu-22.04

@@ -248,6 +248,7 @@ class _ProfileState extends State<_Profile> {
           Group(
             children: [Entry(icon: LucideIcons.logOut, title: 'Sign out', danger: true, onTap: () => session.signOut())],
           ),
+          const AppVersion(),
         ],
       );
       return widget.page
