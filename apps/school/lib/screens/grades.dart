@@ -214,7 +214,7 @@ class _GradePageState extends State<GradePage> {
         final tab = d.streams.any((x) => x.$1 == _tab) ? _tab : 'all';
         final canAddStream = s.access.can('streams', 'create', [(scope: Scope.grade, object: widget.grade)]);
         final canAllocate = tab != 'all' && s.access.can('allocations', 'allocate', _streamChain(tab, widget.grade));
-        final tabs = Segments<String>(items: [('all', 'All'), for (final st in d.streams) (st.$1, st.$2)], value: tab, expand: false, onChanged: (v) => setState(() => _tab = v));
+        final tabs = Segments<String>(items: [('all', 'All'), for (final st in d.streams) (st.$1, st.$2)], value: tab, onChanged: (v) => setState(() => _tab = v));
         final addStreamButton = IconButton.outlined(
           tooltip: 'Add a class to ${d.name}',
           onPressed: () => addStream(context, widget.grade, widget.year),
@@ -390,8 +390,8 @@ class _StreamTab extends StatelessWidget {
         final canAllocate = a.can('allocations', 'allocate', chain);
         final office = a.officeAreas.any((x) => x.key == 'students');
         final students = Group(
-          title: 'Students',
-          count: v.students.length,
+          title: '',
+          top: 12,
           empty: 'No students in this class yet.',
           children: [
             for (final p in v.students)
@@ -405,8 +405,8 @@ class _StreamTab extends StatelessWidget {
           ],
         );
         final subjects = Group(
-          title: 'Subjects',
-          count: v.subjects.length,
+          title: '',
+          top: 12,
           empty: 'The curriculum lists no subjects for this grade.',
           trailing: canAllocate && isWide(context)
               ? PlusButton(
