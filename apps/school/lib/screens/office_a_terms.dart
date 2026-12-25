@@ -285,7 +285,7 @@ class SchedulePage extends StatelessWidget {
         final used = Group(
           title: 'Classes on these bell times',
           top: wide ? 0 : 22,
-          empty: 'No class follows it yet. Pick it from a class under Terms and timetable.',
+          empty: 'No class follows it yet. Pick it from a class under Timetable.',
           children: [for (final c in d.classes) Item(icon: Icons.groups_outlined, title: c)],
         );
         return DrillPage(
@@ -477,7 +477,7 @@ class _TimetablePageState extends State<TimetablePage> {
               );
         final Widget body;
         if (d.periods.isEmpty) {
-          body = const Note('This class has no bell times yet. Pick a bell schedule for it under Terms and timetable.', tint: Tint.amber);
+          body = const Note('This class has no bell times yet. Pick a bell schedule for it under Timetable.', tint: Tint.amber);
         } else if (wide) {
           body = CardList([
             Table(

@@ -82,9 +82,10 @@ const _destInfo = {
   'students': Dest('students', 'Students', Icons.groups_outlined, 'People'),
   'people': Dest('people', 'Staff', Icons.badge_outlined, 'People'),
   'roles': Dest('roles', 'Roles and access', Icons.key_outlined, 'People'),
-  'terms': Dest('terms', 'Terms and timetable', Icons.event_outlined, 'Learning'),
+  // terms are made and changed in Academics; this page keeps the timetables, bell times and teaching days
+  'terms': Dest('terms', 'Timetable', Icons.event_outlined, 'School'),
   // exams, grades, fees, health, discipline and notices belong to a term, so they open inside one
-  'academics': Dest('academics', 'Academics', Icons.school_outlined, 'Learning'),
+  'academics': Dest('academics', 'Academics', Icons.school_outlined, 'School'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
 };
@@ -93,12 +94,12 @@ const _destInfo = {
 const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 
 /// Short bar labels where the full name is long.
-const _barLabel = {'terms': 'Timetable', 'roles': 'Roles', 'history': 'History'};
+const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
 const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'people', 'terms', 'roles', 'history', 'school'];
 
-const moreGroups = ['Family', 'Teaching', 'People', 'Learning', 'Money', 'Care', 'School'];
+const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
 /// Every destination this person may open, in priority order (Home not included).
 List<Dest> destsFor(Access a) {
@@ -112,7 +113,10 @@ List<Dest> destsFor(Access a) {
 /// The phone bar: Home, up to three destinations, and More when anything is left over.
 List<Section> sectionsFor(Access a) {
   final all = destsFor(a);
-  final bar = all.length <= 4 ? all : all.take(3).toList();
+  var bar = all.length <= 4 ? all : all.take(3).toList();
+  // Academics is a tab of its own (Geek, Dec 25): it never hides in More
+  final ac = all.where((d) => d.key == 'academics').firstOrNull;
+  if (ac != null && !bar.contains(ac)) bar = [...bar.take(2), ac];
   Section sec(Dest d) => Section(d.key, _barLabel[d.key] ?? d.label, d.icon, d.icon);
   return [
     const Section('today', 'Home', Icons.home_outlined, Icons.home),

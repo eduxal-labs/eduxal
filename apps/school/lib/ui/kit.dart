@@ -1104,3 +1104,27 @@ class _ToBarState extends State<_ToBar> {
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
+
+/// A page (or tab) with nothing in it yet: icon, what is missing, one line on what goes here and,
+/// for people who may add, one icon button that joins + with the item's icon (Geek, Dec 25: like
+/// Console's add-user button, e.g. LucideIcons.calendarPlus for a term). Never leave a page blank.
+/// While this shows, the page leaves its FAB out: the button here is the way to add.
+class EmptyPage extends StatelessWidget {
+  const EmptyPage({super.key, required this.icon, required this.title, this.body, this.addIcon, this.addLabel, this.onAdd});
+  final IconData icon;
+  final String title;
+  final String? body;
+
+  /// The combined icon (+ joined with the item's icon) and its tooltip.
+  final IconData? addIcon;
+  final String? addLabel;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) => EmptyState(
+    icon: icon,
+    title: title,
+    body: body,
+    action: onAdd == null || addIcon == null ? null : Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: onAdd),
+  );
+}

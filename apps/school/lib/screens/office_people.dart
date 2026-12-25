@@ -79,7 +79,10 @@ PeopleData peopleData(Db db) {
   final staff = [
     for (final r in db.select(
       'SELECT u.id, u.name, u.phone, st.title, st.status FROM staff st JOIN users u ON u.id = st.user '
-      'LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1 ORDER BY u.name',
+      'LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1 '
+      // owners run the school even when they were never added as staff, so they are listed too
+      "UNION SELECT u.id, u.name, u.phone, '' AS title, 0 AS status FROM memberships m JOIN users u ON u.id = m.user "
+      'WHERE m.owner = 1 AND m.status = 1 AND m.user NOT IN (SELECT user FROM staff) ORDER BY 2',
     ))
       StaffRow(
         hexOf(r['id']),
@@ -188,12 +191,29 @@ class _PeopleAreaState extends State<PeopleArea> {
                       waiting: p.waiting,
                       tag: p.status == 0 ? null : staffStatus[p.status],
                       tagTint: Tint.amber,
-                      meta: '${p.title.isEmpty ? 'No title' : p.title} · ${p.roles}',
+                      meta: p.title.isEmpty ? p.roles : '${p.title} · ${p.roles}',
                       onTap: () => openPersonPage(context, p.id),
                     ),
                 ],
               );
         final tab = d.invites.isEmpty ? 'staff' : _tab;
+        // nobody yet (a new school, or only invites from before): say so, never a blank page
+        final none = d.staff.isEmpty && d.invites.isEmpty;
+        if (none) {
+          return SectionPage(
+            children: [
+              AreaHead('People'),
+              EmptyPage(
+                icon: Icons.badge_outlined,
+                title: 'No staff yet',
+                body: canInvite ? 'Add teachers and staff by their phone number. They see this school once they accept.' : 'Teachers and staff show here once the school adds them.',
+                addIcon: LucideIcons.userPlus,
+                addLabel: 'Add a teacher or staff',
+                onAdd: canInvite ? invite : null,
+              ),
+            ],
+          );
+        }
         return SectionPage(
           fab: canInvite ? areaFab(context, 'Add someone', invite) : null,
           children: [

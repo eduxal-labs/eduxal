@@ -658,7 +658,7 @@ class StructurePage extends StatelessWidget {
   Future<void> _copy(BuildContext context, Map<String, Object?> st, Map<String, Object?>? next) async {
     final s = School.of(context);
     if (next == null) {
-      await inform(context, title: 'Create the next term first', body: 'A copy belongs to a term. Create the next term in Terms and timetable, then copy this structure to it.');
+      await inform(context, title: 'Create the next term first', body: 'A copy belongs to a term. Create the next term in Academics, then copy this structure to it.');
       return;
     }
     final id = newId();

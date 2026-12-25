@@ -1,4 +1,4 @@
-// Office > Terms and timetable: the school calendar (terms, create the next one), timetables
+// Timetable (More > School): teaching days, timetables
 // (drafts to publish, the published one to view, a new empty draft, or one made automatically on
 // this device), and on the side the classes with their bell times and the bell schedules
 // with their periods. Bell schedules, one timetable and the term dialogs are in office_a_terms.dart.
@@ -63,36 +63,8 @@ class TermsArea extends StatelessWidget {
       ),
       builder: (context, d) {
         final wide = isWide(context);
-        final now = DateTime.now().millisecondsSinceEpoch;
-        final hasNext = d.terms.any((t) => ((t['starts'] as int?) ?? 0) > now);
-        final canTerm = a.anywhere('terms', 'create');
-        final terms = Group(
-          title: 'Terms',
-          empty: 'No terms yet.',
-          trailing: canTerm ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context)) : null,
-          children: [
-            teachingDaysItem(context, d.days),
-            if (!hasNext)
-              Item(
-                icon: Icons.event_outlined,
-                tint: Tint.amber,
-                title: nextTermName(s.db),
-                meta: 'Not created yet · fee structures and the timetable need it',
-                action: canTerm ? 'Create' : null,
-                primary: true,
-                onAction: () => createTerm(context),
-              ),
-            for (final t in d.terms.take(6))
-              Item(
-                icon: Icons.calendar_month_outlined,
-                tint: termWhen(t).endsWith('ended') ? Tint.muted : Tint.teal,
-                title: t['name'] as String,
-                waiting: d.waitTerms.contains(hexOf(t['id'])),
-                meta: termWhen(t),
-                onTap: a.anywhere('terms', 'edit') ? () => editTerm(context, t) : null,
-              ),
-          ],
-        );
+        // terms themselves are created and changed in Academics
+        final terms = Group(title: 'School week', children: [teachingDaysItem(context, d.days)]);
         final tts = Group(
           title: 'Timetables',
           trailing: a.anywhere('timetables', 'create') ? PlusButton(tooltip: 'Start an empty draft', onPressed: () => newDraft(context)) : null,
@@ -157,7 +129,7 @@ class TermsArea extends StatelessWidget {
         return SectionPage(
           rail: wide ? narrow([classes, bells]) : const [],
           children: [
-            AreaHead('Terms and timetable', subtitle: current == null ? null : '${current['name']} · ${termWhen(current).split(' · ').last}'),
+            AreaHead('Timetable', subtitle: current == null ? null : '${current['name']} · ${termWhen(current).split(' · ').last}'),
             terms,
             tts,
             if (!wide) ...[classes, bells],
@@ -175,12 +147,10 @@ String nextTermName(Db db) {
 }
 
 AreaSummary termsSummary(SchoolCtx s) {
-  final now = DateTime.now().millisecondsSinceEpoch;
-  final cur = s.db.first('SELECT name FROM terms WHERE starts <= ? AND ends >= ? LIMIT 1', [now, now]);
   final streams = s.db.count('SELECT count(*) FROM streams WHERE closed IS NULL');
-  final next = s.access.anywhere('terms', 'create') && s.db.count('SELECT count(*) FROM terms WHERE starts > ?', [now]) == 0 ? 1 : 0;
   final drafts = s.access.anywhere('timetables', 'publish') ? s.db.count('SELECT count(*) FROM timetables WHERE status = 0') : 0;
-  return AreaSummary('${cur?['name'] ?? 'No term now'} · ${plural(streams, 'class', 'classes')}', next + drafts);
+  final published = s.db.count('SELECT count(*) FROM timetables WHERE status = 1') > 0;
+  return AreaSummary('${published ? 'Timetable published' : 'No timetable yet'} · ${plural(streams, 'class', 'classes')}', drafts);
 }
 
 /// START screens for this area: term, bells, tt (a timetable), generate (make a draft automatically).

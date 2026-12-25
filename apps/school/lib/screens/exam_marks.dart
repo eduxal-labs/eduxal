@@ -74,7 +74,7 @@ List<PaperToMark> papersToMark(SchoolCtx s) {
 /// exams.create for the current (or given) term.
 Future<void> newExam(BuildContext context, {required Object? term, required String termName}) async {
   final s = School.of(context);
-  if (term == null) return toast('Create the term first, under Terms and timetable.', bad: true);
+  if (term == null) return toast('Create the term first, in Academics.', bad: true);
   final today = DateTime.now();
   final start = DateTime.utc(today.year, today.month, today.day).millisecondsSinceEpoch + 7 * _day;
   var name = '';

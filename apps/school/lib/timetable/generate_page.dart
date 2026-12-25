@@ -441,7 +441,7 @@ class _GeneratePageState extends State<GeneratePage> {
   Widget _classGrid(GenData d, TtResult r, String? st, bool wide) {
     if (st == null) return const Note('No classes yet.', tint: Tint.muted);
     final periods = d.periods[st] ?? const <TtPeriod>[];
-    if (periods.where((p) => p.kind == 0).isEmpty) return const Note('This class has no bell times with lessons yet. Pick a bell schedule for it under Terms and timetable.', tint: Tint.amber);
+    if (periods.where((p) => p.kind == 0).isEmpty) return const Note('This class has no bell times with lessons yet. Pick a bell schedule for it under Timetable.', tint: Tint.amber);
     final cells = <String, _Cell>{};
     for (final p in r.placements) {
       if (p.stream != st) continue;

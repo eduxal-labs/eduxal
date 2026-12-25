@@ -80,7 +80,7 @@ class _HomePageState extends State<HomePage> {
         if (!_autoOpened && startAt.isNotEmpty) {
           _autoOpened = true;
           final parts = startAt.split('/');
-          final id = parts[0] == 'hillside' ? demoHillside : parts[0] == 'sunrise' ? demoSunrise : parts[0] == 'online' || parts[0] == 'family' ? demoOnline : parts[0];
+          final id = parts[0] == 'hillside' ? demoHillside : parts[0] == 'blank' ? demoBlank : parts[0] == 'fresh' ? demoFresh : parts[0] == 'sunrise' ? demoSunrise : parts[0] == 'online' || parts[0] == 'family' ? demoOnline : parts[0];
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             Navigator.of(context).push(MaterialPageRoute(

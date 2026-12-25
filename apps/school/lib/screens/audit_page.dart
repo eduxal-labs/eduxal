@@ -219,10 +219,9 @@ class _AuditPageState extends State<AuditPage> {
             child: Note(_error!, tint: Tint.amber),
           ),
         if (_items.isEmpty && !_loading && _error == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 18),
-            child: Note(_active > 0 ? 'No changes match these filters.' : 'No changes yet.', tint: Tint.muted),
-          ),
+          _active > 0
+              ? const EmptyPage(icon: Icons.history, title: 'Nothing matches', body: 'No change matches these filters.')
+              : const EmptyPage(icon: Icons.history, title: 'No changes yet', body: 'Every change anyone makes at this school is listed here, newest first.'),
         for (final d in byDay.entries) Group(title: longDayWord(d.key), top: 18, children: [for (final e in d.value) _row(context, s, e)]),
         if (_loading)
           const Padding(

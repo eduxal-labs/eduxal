@@ -126,7 +126,7 @@ const areas = [
   Area('people', 'People', ['memberships', 'staff', 'teachers', 'departments', 'assignments']),
   Area('roles', 'Roles and access', ['roles', 'relations', 'permissions']),
   Area('students', 'Students', ['students', 'placements', 'identifiers', 'guardians']),
-  Area('terms', 'Terms and timetable', ['terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'allocations']),
+  Area('terms', 'Timetable', ['terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'allocations']),
   Area('exams', 'Exams and reports', ['exams', 'papers', 'reports', 'lines']),
   Area('fees', 'Fees', ['structures', 'fees', 'invoices', 'items', 'waivers', 'payments', 'settlements', 'requests']),
   Area('notices', 'Notices', ['notices', 'targets']),

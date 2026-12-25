@@ -172,6 +172,21 @@ class RolesArea extends StatelessWidget {
                     ),
                 ],
               );
+        if (d.roles.isEmpty) {
+          return SectionPage(
+            children: [
+              AreaHead('Roles and access'),
+              EmptyPage(
+                icon: Icons.key_outlined,
+                title: 'No roles yet',
+                body: canCreate ? 'Owners can do everything. Make a role, such as Bursar or Class teacher, to let others do part of it.' : 'Roles the school makes show here.',
+                addIcon: LucideIcons.shieldPlus,
+                addLabel: 'New role',
+                onAdd: canCreate ? () => createRole(context) : null,
+              ),
+            ],
+          );
+        }
         return SectionPage(
           fab: canGive ? areaFab(context, 'Give a role', give) : null,
           rail: wide ? narrow([ending, const SizedBox(height: 14), note]) : const [],

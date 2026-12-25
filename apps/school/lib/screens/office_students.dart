@@ -219,6 +219,21 @@ class _StudentsAreaState extends State<StudentsArea> {
                     ),
                 ],
               );
+        if (all.isEmpty) {
+          return SectionPage(
+            children: [
+              Heading('Students', trailing: const TransfersButton()),
+              EmptyPage(
+                icon: Icons.groups_outlined,
+                title: 'No students yet',
+                body: canAdmit ? 'Admit students one by one, or claim a student moving from another school with Transfers.' : 'Students show here once the school admits them.',
+                addIcon: LucideIcons.userPlus,
+                addLabel: 'Admit a student',
+                onAdd: canAdmit ? admit : null,
+              ),
+            ],
+          );
+        }
         return SectionPage(
           fab: canAdmit ? areaFab(context, 'Admit a student', admit) : null,
           children: [

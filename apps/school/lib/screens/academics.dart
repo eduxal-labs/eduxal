@@ -13,7 +13,8 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'children_data.dart' show Term, currentTerm;
-import 'office_a_terms.dart' show createTerm;
+import 'office_a_terms.dart' show createTerm, editTerm;
+import 'office_terms.dart' show nextTermName;
 import 'office_discipline.dart';
 import 'grades.dart';
 import 'office_exams.dart';
@@ -103,33 +104,37 @@ class AcademicsScreen extends StatelessWidget {
           byYear.putIfAbsent(y, () => []).add(t);
         }
         return SectionPage(
-          fab: canCreate && isWide(context) == false ? AddFab(tooltip: 'Create a term', onPressed: () => createTerm(context)) : null,
+          fab: canCreate && terms.isNotEmpty && isWide(context) == false ? AddFab(tooltip: 'Create a term', onPressed: () => createTerm(context)) : null,
           children: [
             Heading(
               'Academics',
-              trailing: canCreate && isWide(context)
-                  ? IconButton.outlined(tooltip: 'Create a term', onPressed: () => createTerm(context), icon: const Icon(Icons.add, size: 20))
+              trailing: canCreate && terms.isNotEmpty && isWide(context)
+                  ? Tip(icon: LucideIcons.calendarPlus, label: 'Create a term', onPressed: () => createTerm(context))
                   : null,
             ),
             if (terms.isEmpty)
+              EmptyPage(
+                icon: Icons.calendar_month_outlined,
+                title: 'No terms yet',
+                body: canCreate ? 'Create the first term. Exams, grades, fees and the rest are kept by term.' : 'Exams, grades, fees and the rest show here once the school creates a term.',
+                addIcon: LucideIcons.calendarPlus,
+                addLabel: 'Create a term',
+                onAdd: canCreate ? () => createTerm(context) : null,
+              ),
+            if (terms.isNotEmpty && canCreate && !terms.any((t) => t.starts > now))
               Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Column(
-                  children: [
-                    Icon(Icons.calendar_month_outlined, size: 44, color: kMuted),
-                    const SizedBox(height: 12),
-                    Text('No terms yet', style: Ex.heading(size: 18)),
-                    const SizedBox(height: 6),
-                    Text(
-                      canCreate
-                          ? 'Create the first term. Exams, grades, fees and the rest are kept by term.'
-                          : 'Exams, grades, fees and the rest show here once the school creates a term.',
-                      textAlign: TextAlign.center,
-                      style: Ex.text(size: 14, color: kMuted),
-                    ),
-                    if (canCreate) ...[const SizedBox(height: 16), FilledButton(onPressed: () => createTerm(context), child: const Text('Create a term'))],
-                  ],
-                ),
+                padding: const EdgeInsets.only(top: 8),
+                child: CardList([
+                  Item(
+                    icon: Icons.event_outlined,
+                    tint: Tint.amber,
+                    title: nextTermName(s.db),
+                    meta: 'Not created yet · fee structures and the timetable need it',
+                    action: 'Create',
+                    primary: true,
+                    onAction: () => createTerm(context),
+                  ),
+                ]),
               ),
             for (final y in byYear.entries) ...[
               _YearDivider(y.key),
@@ -240,7 +245,17 @@ class _TermPageState extends State<TermPage> {
       titleSpacing: 4,
       leadingWidth: 62,
       leading: const Center(child: BackSquare(size: 40)),
-      actions: [?slot, const SizedBox(width: 8)],
+      actions: [
+        ?slot,
+        // terms are created and changed here now (the Terms list left More with the Learning group)
+        if (School.of(context).access.anywhere('terms', 'edit'))
+          IconButton(
+            tooltip: 'Edit this term',
+            icon: const Icon(LucideIcons.pencil, size: 20),
+            onPressed: () => editTerm(context, {'id': bytesOf(t.id), 'name': t.name, 'starts': t.starts, 'ends': t.ends}),
+          ),
+        const SizedBox(width: 8),
+      ],
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

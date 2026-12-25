@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 
+import '../env.dart';
 import '../session.dart';
 import 'access.dart';
 import 'catalogue.dart';
@@ -20,6 +21,12 @@ const demoMe = '64a000000000000000000001';
 const demoSunrise = '64b000000000000000000001';
 const demoHillside = '64b000000000000000000002';
 
+/// A school just registered: only its owner, nothing else (to see every empty state).
+const demoBlank = '64b000000000000000000004';
+
+/// A school with only its owner and the current term (to see every empty section inside a term).
+const demoFresh = '64b000000000000000000005';
+
 class Demo {
   static Future<void> install(Session s) async {
     if (s.tokens.value == null) {
@@ -29,6 +36,8 @@ class Demo {
     s.user.setSchools([
       {'school': demoSunrise, 'name': 'Sunrise Academy', 'owner': 1, 'status': 1, 'school_status': 1, 'country': 'KE'},
       {'school': demoHillside, 'name': 'Hillside Junior School', 'owner': 0, 'status': 1, 'school_status': 1, 'country': 'KE'},
+      {'school': demoBlank, 'name': 'Maple Grove School', 'owner': 1, 'status': 1, 'school_status': 1, 'country': 'KE'},
+      if (startAt.startsWith('fresh')) {'school': demoFresh, 'name': 'Cedar Hill School', 'owner': 1, 'status': 1, 'school_status': 1, 'country': 'KE'},
       {'school': '64b000000000000000000003', 'name': 'Baraka Girls High', 'owner': 0, 'status': 0, 'school_status': 1, 'country': 'KE'},
       if (demoOnlineOpen) {'school': demoOnline, 'name': 'Eduxal Online School', 'kind': 1, 'owner': demoFamily ? 0 : 1, 'status': 1, 'school_status': 1, 'country': 'KE'},
     ]);
@@ -36,6 +45,27 @@ class Demo {
     s.user.putJson('ready:$demoHillside', {'owner': false, 'user': demoMe, 'can': _guardianCan()});
     final sun = s.school(demoSunrise).db;
     if (sun.count('SELECT count(*) FROM students') == 0) _sunrise(sun);
+    s.user.putJson('ready:$demoBlank', {'owner': true, 'user': demoMe, 'can': []});
+    final blank = s.school(demoBlank).db;
+    if (blank.count('SELECT count(*) FROM users') == 0) {
+      final b = Seed(blank);
+      blank.tx(() {
+        b.ins('users', {'id': bytesOf(demoMe), 'name': 'Grace Achieng', 'phone': '+254711000345'});
+        b.ins('memberships', {'user': bytesOf(demoMe), 'owner': 1, 'status': 1, 'created': b.ms, 'updated': b.ms});
+      });
+    }
+    if (startAt.startsWith('fresh')) {
+      s.user.putJson('ready:$demoFresh', {'owner': true, 'user': demoMe, 'can': []});
+      final fresh = s.school(demoFresh).db;
+      if (fresh.count('SELECT count(*) FROM users') == 0) {
+        final b = Seed(fresh);
+        fresh.tx(() {
+          b.ins('users', {'id': bytesOf(demoMe), 'name': 'Grace Achieng', 'phone': '+254711000345'});
+          b.ins('memberships', {'user': bytesOf(demoMe), 'owner': 1, 'status': 1, 'created': b.ms, 'updated': b.ms});
+          b.ins('terms', {'id': b.id(), 'year': b.now.year, 'number': 1, 'name': 'Term 1 ${b.now.year}', 'starts': b.ms - 30 * 86400000, 'ends': b.ms + 60 * 86400000, 'created': b.ms});
+        });
+      }
+    }
     final hill = s.school(demoHillside).db;
     if (hill.count('SELECT count(*) FROM students') == 0) _hillside(hill);
     if (demoOnlineOpen) {

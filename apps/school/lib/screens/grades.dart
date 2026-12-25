@@ -74,30 +74,22 @@ class GradesArea extends StatelessWidget {
         final canAdd = s.access.anywhere('streams', 'create');
         final curricula = {for (final g in grades) g.curriculum}.length;
         return SectionPage(
-          fab: canAdd && !isWide(context) ? AddFab(tooltip: 'Add a grade', onPressed: () => addGrade(context, year)) : null,
+          fab: canAdd && grades.isNotEmpty && !isWide(context) ? AddFab(tooltip: 'Add a grade', onPressed: () => addGrade(context, year)) : null,
           children: [
             Heading(
               'Grades',
-              trailing: canAdd && isWide(context)
+              trailing: canAdd && grades.isNotEmpty && isWide(context)
                   ? FilledButton.icon(onPressed: () => addGrade(context, year), icon: const Icon(Icons.add, size: 18), label: const Text('Add a grade'))
                   : null,
             ),
             if (grades.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Column(
-                  children: [
-                    Icon(Icons.school_outlined, size: 44, color: kMuted),
-                    const SizedBox(height: 12),
-                    Text('No grades yet', style: Ex.heading(size: 18)),
-                    const SizedBox(height: 6),
-                    Text(
-                      canAdd ? 'Add a grade from the curricula the school follows.' : 'Grades show here once the school adds them.',
-                      textAlign: TextAlign.center,
-                      style: Ex.text(size: 14, color: kMuted),
-                    ),
-                  ],
-                ),
+              EmptyPage(
+                icon: Icons.school_outlined,
+                title: 'No grades yet',
+                body: canAdd ? 'Add a grade from the curricula the school follows.' : 'Grades show here once the school adds them.',
+                addIcon: LucideIcons.layersPlus,
+                addLabel: 'Add a grade',
+                onAdd: canAdd ? () => addGrade(context, year) : null,
               ),
             for (final cur in {for (final g in grades) g.curriculum})
               Group(
