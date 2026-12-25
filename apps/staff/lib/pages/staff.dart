@@ -311,6 +311,10 @@ class _StaffDetailState extends State<StaffDetail> {
           lines: [Text('${s.str('title')} · ${s.str('phone')}')],
           chips: [StatusChip(label(staffStatus, status))],
         ),
+        NeedsAttention([
+          if (status == 2) (text: 'Paused', tone: Tone.wait),
+          if (status < 3 && s.list('roles').isEmpty && s.list('departments').isEmpty) (text: 'No roles or departments yet', tone: Tone.wait),
+        ]),
         if (status < 3)
           Toolbar(
             children: [
