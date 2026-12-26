@@ -5,6 +5,7 @@
 library;
 
 export 'src/content/model.dart';
+export 'src/content/player.dart';
 export 'src/content/rich.dart';
 export 'src/content/space_geom.dart';
 export 'src/content/tex_image.dart';

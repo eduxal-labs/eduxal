@@ -103,6 +103,12 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
   await p.waitForTimeout(1500);
   t = await snap(p);
   check(/Source: Jane Doe, CC BY 4\.0, example\.org/.test(t), `source line under the video @${w}`, t.slice(0, 1500));
+  // Plays inside the lesson (core LessonPlayer), not in another app.
+  await p.getByRole('button', { name: /^Play/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(2500);
+  const vid = await p.evaluate(() => { const v = document.querySelector('video'); if (!v) return null; const r = v.getBoundingClientRect(); return { ready: v.readyState, w: r.width, h: r.height, err: v.error?.code ?? null }; });
+  check(vid && vid.ready >= 1 && vid.err == null, `video plays in the lesson @${w}`, vid);
+  check(vid && vid.h <= vp.height * 0.7 + 2 && vid.w <= vp.width, `video fits the screen @${w}`, vid);
+  check(/Pause|Play/.test(await snap(p)), `player controls shown @${w}`);
   check(bad.length === 0, `no failed requests @${w}`, bad);
   await ctx.close();
 }

@@ -425,16 +425,10 @@ Future<Uint8List?> loadMedia(String lesson, String id) async {
 }
 
 /// Videos open in the device's player (Console has no inline player).
-Widget videoTile(BuildContext context, String lesson, cx.Media video, cx.Media? poster) => MediaScope(
-  lesson: lesson,
-  child: MediaVideo(
-    id: video.id,
-    info: {'type': video.type, 'size': ?video.size, 'seconds': ?video.seconds, 'poster': ?poster?.id},
-    media: {
-      if (poster != null) poster.id: {'type': poster.type, 'width': ?poster.width, 'height': ?poster.height},
-    },
-  ),
-);
+/// Lesson videos play in place (core LessonPlayer: the video's shape, at most 70% of the screen high, controls and
+/// full screen; Windows and Linux through fvp); the editor's own tiles stay posters (MediaVideo).
+Widget videoTile(BuildContext context, String lesson, cx.Media video, cx.Media? poster) =>
+    cx.LessonPlayer(key: ValueKey('video:${video.id}'), load: loadMedia, lesson: lesson, video: video, poster: poster);
 
 class LessonView extends StatelessWidget {
   const LessonView({super.key, required this.doc, this.other});
