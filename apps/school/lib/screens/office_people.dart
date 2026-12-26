@@ -1,6 +1,7 @@
 // Office > People: content and actions only (the numbers are on Home). Tabs: Staff (titles and
-// roles in plain words; phone rows, desktop table) and Invites waiting (resend or cancel), shown
-// while any wait. Add someone is the + button.
+// roles in plain words; phone rows, desktop table), Teachers (what each teaches and their licence),
+// Departments (office_departments.dart) and Invites waiting (resend or cancel), shown while any
+// wait. The + adds what the open tab lists.
 // The invite form and one person's page are in office_a_people.dart.
 
 import 'dart:async';
@@ -9,6 +10,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/access.dart' show Scope;
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -17,6 +19,7 @@ import '../ui/scope.dart';
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_people.dart';
+import 'office_departments.dart';
 
 const staffStatus = {0: 'Active', 1: 'On leave', 2: 'Left'};
 
@@ -41,14 +44,28 @@ class InviteRow {
   final bool waiting;
 }
 
+class TeacherRow {
+  const TeacherRow(this.id, this.name, this.license, this.status, this.teaches, this.waiting);
+  final String id;
+  final String name;
+  final String? license;
+  final int status;
+
+  /// "Mathematics 7 Blue, 8 Red · English 7 Blue", or empty when they teach no class yet.
+  final String teaches;
+  final bool waiting;
+}
+
 class PeopleData {
-  const PeopleData(this.staff, this.invites, this.guardians, this.guardiansIn, this.owners, this.teachers);
+  const PeopleData(this.staff, this.invites, this.guardians, this.guardiansIn, this.owners, this.teachers, {this.teacherRows = const [], this.departments = const []});
   final List<StaffRow> staff;
   final List<InviteRow> invites;
   final int guardians;
   final int guardiansIn;
   final List<String> owners;
   final int teachers;
+  final List<TeacherRow> teacherRows;
+  final List<DeptRow> departments;
 }
 
 /// A person's roles in plain words: "Owner · Class teacher 7 Blue · Teaches Mathematics".
@@ -108,13 +125,30 @@ PeopleData peopleData(Db db) {
     db.count('SELECT count(DISTINCT g.user) FROM guardians g JOIN memberships m ON m.user = g.user WHERE m.status = 1'),
     [for (final r in db.select('SELECT u.name FROM memberships m JOIN users u ON u.id = m.user WHERE m.owner = 1 AND m.status = 1 ORDER BY u.name')) r['name'] as String],
     db.count('SELECT count(*) FROM teachers'),
+    teacherRows: [
+      for (final r in db.select(
+        'SELECT u.id, u.name, t.license, st.status FROM teachers t JOIN users u ON u.id = t.user LEFT JOIN staff st ON st.user = t.user '
+        'LEFT JOIN memberships m ON m.user = t.user WHERE m.status IS NULL OR m.status = 1 ORDER BY u.name',
+      ))
+        TeacherRow(hexOf(r['id']), r['name'] as String, r['license'] as String?, (r['status'] as int?) ?? 0, teachesOf(db, r['id']!), waitUsers.contains(hexOf(r['id']))),
+    ],
+    departments: departmentsOf(db),
   );
+}
+
+/// What a teacher teaches, by subject: "Mathematics 7 Blue, 8 Red · English 7 Blue".
+String teachesOf(Db db, Object user) {
+  final by = <String, List<String>>{};
+  for (final r in db.select('SELECT s.name, a.stream FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? ORDER BY s.name', [user])) {
+    (by[r['name'] as String] ??= []).add(placeName(db, Scope.stream, r['stream']));
+  }
+  return [for (final e in by.entries) '${e.key} ${e.value.join(', ')}'].join(' · ');
 }
 
 /// Invites listed here are for staff and members; guardians' invites belong to their student.
 const notGuardian = '(m.user IN (SELECT user FROM staff) OR m.user NOT IN (SELECT user FROM guardians))';
 
-const peopleTables = {'staff', 'users', 'memberships', 'relations', 'roles', 'assignments', 'allocations', 'guardians', 'teachers', 'changes'};
+const peopleTables = {'staff', 'users', 'memberships', 'relations', 'roles', 'assignments', 'allocations', 'guardians', 'teachers', 'departments', 'changes'};
 
 class PeopleArea extends StatefulWidget {
   const PeopleArea({super.key});
@@ -180,7 +214,7 @@ class _PeopleAreaState extends State<PeopleArea> {
                 ),
               )
             : Group(
-                title: plural(d.staff.length, 'member') + ' of staff',
+                title: '${plural(d.staff.length, 'member')} of staff',
                 top: 18,
                 children: [
                   for (final p in d.staff)
@@ -196,7 +230,6 @@ class _PeopleAreaState extends State<PeopleArea> {
                     ),
                 ],
               );
-        final tab = d.invites.isEmpty ? 'staff' : _tab;
         // nobody yet (a new school, or only invites from before): say so, never a blank page
         final none = d.staff.isEmpty && d.invites.isEmpty;
         if (none) {
@@ -206,7 +239,9 @@ class _PeopleAreaState extends State<PeopleArea> {
               EmptyPage(
                 icon: Icons.badge_outlined,
                 title: 'No staff yet',
-                body: canInvite ? 'Add teachers and staff by their phone number. They see this school once they accept.' : 'Teachers and staff show here once the school adds them.',
+                body: canInvite
+                    ? 'Add teachers and staff by their phone number. They see this school once they accept.'
+                    : 'Teachers and staff show here once the school adds them.',
                 addIcon: LucideIcons.userPlus,
                 addLabel: 'Add a teacher or staff',
                 onAdd: canInvite ? invite : null,
@@ -214,21 +249,89 @@ class _PeopleAreaState extends State<PeopleArea> {
             ],
           );
         }
-        return SectionPage(
-          fab: canInvite ? areaFab(context, 'Add someone', invite) : null,
-          children: [
-            AreaHead('People', action: canInvite ? 'Add someone' : null, onAction: invite),
-            if (d.invites.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: wide ? 420 : double.infinity),
-                  child: Segments<String>(items: [('staff', 'Staff'), ('invites', 'Invites · ${d.invites.length}')], value: tab, onChanged: (v) => setState(() => _tab = v)),
+        final rawTab = _tab;
+        final showDepts = d.departments.isNotEmpty || s.access.anywhere('departments', 'create');
+        final tabs = <(String, String)>[
+          ('staff', 'Staff'),
+          ('teachers', 'Teachers'),
+          if (showDepts) ('departments', 'Departments'),
+          if (d.invites.isNotEmpty) ('invites', 'Invites · ${d.invites.length}'),
+        ];
+        final tab = tabs.any((t) => t.$1 == rawTab) ? rawTab : 'staff';
+        final teachers = d.teacherRows.isEmpty
+            ? EmptyPage(
+                icon: LucideIcons.graduationCap,
+                title: 'No teachers yet',
+                body: canInvite ? 'Add a teacher by their phone number, or open someone on the staff and make them a teacher.' : 'Teachers show here once the school adds them.',
+                addIcon: LucideIcons.userPlus,
+                addLabel: 'Add a teacher',
+                onAdd: canInvite ? () => go(context, const InvitePage(teacher: true)) : null,
+              )
+            : wide
+            ? Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: ATable(
+                  columns: const [('Name', 14), ('Teaches', 18), ('Licence', 10), ('Status', 6)],
+                  rows: [
+                    for (final t in d.teacherRows)
+                      ARow([
+                        nameCell(t.name, waiting: t.waiting),
+                        cell(t.teaches.isEmpty ? 'No classes yet' : t.teaches, muted: t.teaches.isEmpty),
+                        cell(t.license ?? 'Not given', muted: t.license == null),
+                        cell(staffStatus[t.status] ?? 'Active', tint: t.status == 0 ? null : Tint.amber),
+                      ], onTap: () => openPersonPage(context, t.id)),
+                  ],
                 ),
+              )
+            : Group(
+                title: plural(d.teacherRows.length, 'teacher'),
+                top: 18,
+                children: [
+                  for (final t in d.teacherRows)
+                    Item(
+                      icon: LucideIcons.graduationCap,
+                      leading: Face(t.name),
+                      title: t.name,
+                      waiting: t.waiting,
+                      tag: t.status == 0 ? null : staffStatus[t.status],
+                      tagTint: Tint.amber,
+                      meta: t.teaches.isEmpty ? 'No classes yet' : t.teaches,
+                      onTap: () => openPersonPage(context, t.id),
+                    ),
+                ],
+              );
+        // the + adds what the open tab lists (Geek: the FAB only on the tab it adds to)
+        final canDept = s.access.anywhere('departments', 'create');
+        final (String? addLabel, IconData addIcon, VoidCallback? add) = switch (tab) {
+          'teachers' when d.teacherRows.isNotEmpty && canInvite => ('Add a teacher', LucideIcons.userPlus, () => go(context, const InvitePage(teacher: true))),
+          'departments' when d.departments.isNotEmpty && canDept => ('Create a department', departmentAddIcon, () => createDepartment(context)),
+          'staff' || 'invites' when canInvite => ('Add someone', LucideIcons.userPlus, invite),
+          _ => (null, LucideIcons.userPlus, null),
+        };
+        return SectionPage(
+          fab: add == null ? null : areaFab(context, addLabel, add),
+          children: [
+            AreaHead(
+              'People',
+              more: [if (wide && add != null) Tip(icon: addIcon, label: addLabel!, primary: true, onPressed: add)],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: wide ? 520 : double.infinity),
+                child: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
               ),
-            ],
-            TabBody(id: tab, child: tab == 'invites' ? invites : staff),
+            ),
+            TabBody(
+              id: tab,
+              child: switch (tab) {
+                'invites' => invites,
+                'teachers' => teachers,
+                'departments' => DepartmentsTab(rows: d.departments),
+                _ => staff,
+              },
+            ),
           ],
         );
       },
@@ -277,12 +380,7 @@ class _InviteItem extends StatelessWidget {
               ],
             ),
           ),
-          if (canResend)
-            OutlinedButton(
-              onPressed: () => resendInvite(context, i),
-              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 36)),
-              child: const Text('Resend'),
-            ),
+          if (canResend) Tip(icon: LucideIcons.send, label: 'Resend the invite', size: 16, onPressed: () => resendInvite(context, i)),
           if (canCancel)
             IconButton(
               tooltip: 'Cancel invite',

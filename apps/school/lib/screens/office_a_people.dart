@@ -24,6 +24,8 @@ import '../ui/find_person.dart';
 import 'office_a_common.dart';
 import 'office_a_grant.dart';
 import 'office_people.dart';
+import 'office_departments.dart';
+import 'office_b_common.dart' show inform;
 
 String _key(SchoolCtx s) => 'officea:invites:${s.id}';
 
@@ -59,7 +61,16 @@ void reconcileInvites(SchoolCtx s) {
       s.db.touch({'staff', 'teachers', 'memberships', 'users'});
     });
     if (m['role'] != null) {
-      giveRole(s, role: m['role'] as String, scope: m['scope'] as int, object: m['object'] as String, kind: 0, holder: hexOf(real['id']), expires: m['expires'] as int?, what: 'Give ${m['roleName']} to ${m['name']}');
+      giveRole(
+        s,
+        role: m['role'] as String,
+        scope: m['scope'] as int,
+        object: m['object'] as String,
+        kind: 0,
+        holder: hexOf(real['id']),
+        expires: m['expires'] as int?,
+        what: 'Give ${m['roleName']} to ${m['name']}',
+      );
     }
   }
   s.sync.store.putJson(_key(s), {'items': keep});
@@ -69,7 +80,10 @@ void reconcileInvites(SchoolCtx s) {
 enum _Kind { teacher, staff, member }
 
 class InvitePage extends StatefulWidget {
-  const InvitePage({super.key});
+  const InvitePage({super.key, this.teacher = false});
+
+  /// Opened from the Teachers tab: start on "A teacher" when this person may add staff.
+  final bool teacher;
   @override
   State<InvitePage> createState() => _InvitePageState();
 }
@@ -83,6 +97,7 @@ class _InvitePageState extends State<InvitePage> {
   int _scope = Scope.school;
   String? _object;
   bool _dirty = false;
+  bool _started = false;
 
   void _set(String k, Object? v) => setState(() {
     _v[k] = v;
@@ -100,7 +115,8 @@ class _InvitePageState extends State<InvitePage> {
     final name = f.name ?? 'They';
     return switch (_kind!) {
       _Kind.teacher when f.teacher => '$name is already a teacher here.',
-      _Kind.teacher when f.staff && !School.of(context).access.anywhere('teachers', 'register') => '$name is already staff here. Someone who can register teachers can make them one.',
+      _Kind.teacher when f.staff && !School.of(context).access.anywhere('teachers', 'register') =>
+        '$name is already staff here. Someone who can register teachers can make them one.',
       _Kind.staff when f.staff => '$name is already staff here.',
       _Kind.member when f.member == 1 => '$name already belongs to this school.',
       _Kind.member when f.member == 0 => '$name is already invited. Resend the invite from People if they lost it.',
@@ -116,6 +132,11 @@ class _InvitePageState extends State<InvitePage> {
     final canMember = s.access.anywhere('memberships', 'invite');
     final kinds = [if (canStaff) _Kind.teacher, if (canStaff) _Kind.staff, if (canMember) _Kind.member];
     if (_kind == null && kinds.length == 1) _kind = kinds.single;
+    if (_kind == null && widget.teacher && !_started && kinds.contains(_Kind.teacher)) {
+      _kind = _Kind.teacher;
+      _v['title'] = 'Teacher';
+    }
+    _started = true;
     final kind = _kind;
     final f = _found;
     final blocked = f == null || kind == null ? null : _blocked(f);
@@ -141,14 +162,18 @@ class _InvitePageState extends State<InvitePage> {
               children: [
                 Icon(_kindIcon(kind), color: Ex.teal),
                 const SizedBox(width: 10),
-                Expanded(child: Text(_kindTitle(kind), style: Ex.text(size: 15.5, weight: FontWeight.w700))),
+                Expanded(
+                  child: Text(_kindTitle(kind), style: Ex.text(size: 15.5, weight: FontWeight.w700)),
+                ),
                 if (kinds.length > 1)
-                  TextButton(
+                  Tip(
+                    icon: LucideIcons.repeat,
+                    label: 'Add someone else instead',
+                    size: 16,
                     onPressed: () => setState(() {
                       _kind = null;
                       _found = null;
                     }),
-                    child: const Text('Change'),
                   ),
               ],
             ),
@@ -164,14 +189,21 @@ class _InvitePageState extends State<InvitePage> {
                 field(const FieldSpec('name', 'Their name', required: true, hint: 'As it should show in the school')),
                 field(const FieldSpec('email', 'Email', type: FieldType.email, hint: 'Optional')),
               ],
-              if (kind != _Kind.member && !upgrade) field(FieldSpec('title', 'Job title', required: true, placeholder: kind == _Kind.teacher ? 'Teacher, Head of Science …' : 'Bursar, Nurse, Cook …')),
+              if (kind != _Kind.member && !upgrade)
+                field(FieldSpec('title', 'Job title', required: true, placeholder: kind == _Kind.teacher ? 'Teacher, Head of Science …' : 'Bursar, Nurse, Cook …')),
               if (kind == _Kind.teacher && canLicense) ...[
                 field(const FieldSpec('license', 'Teaching licence number', required: true, hint: 'As on their teaching certificate')),
                 field(const FieldSpec('issuer', 'Issued by', placeholder: 'The body that registers teachers')),
               ],
               if (roles.isNotEmpty)
                 FieldInput(
-                  spec: FieldSpec('role', 'Role to give now', type: FieldType.select, options: [('', 'None yet'), ...roles], hint: kind == _Kind.teacher ? 'Subject teacher comes by itself from who teaches what' : null),
+                  spec: FieldSpec(
+                    'role',
+                    'Role to give now',
+                    type: FieldType.select,
+                    options: [('', 'None yet'), ...roles],
+                    hint: kind == _Kind.teacher ? 'Subject teacher comes by itself from who teaches what' : null,
+                  ),
                   value: _role ?? '',
                   onChanged: (v) => setState(() {
                     final r = v as String?;
@@ -200,17 +232,27 @@ class _InvitePageState extends State<InvitePage> {
       const SizedBox(height: 12),
       const Note('Only the number is needed for someone who already uses Eduxal. Their name and photo come from their own account.', tint: Tint.muted),
     ];
-    final action = upgrade ? 'Make them a teacher' : (f?.exists == true ? 'Add to ${s.name}' : 'Send invite');
+    // one icon button in the bar (Geek, Dec 26: no big button carrying the school's name)
+    final label = upgrade ? 'Make them a teacher' : (f?.exists == true ? (kind == _Kind.teacher ? 'Add this teacher' : 'Add them') : 'Send the invite');
+    final icon = upgrade ? LucideIcons.graduationCap : (f?.exists == true ? LucideIcons.userCheck : LucideIcons.send);
     return FormGuard(
       form: _form,
       dirty: _dirty,
       child: DrillPage(
         title: 'Add someone',
         subtitle: 'Start with their phone number',
-        action: kind == null ? null : action,
-        onAction: ready ? () => _submit(s, roles, upgrade) : null,
+        actions: [
+          if (kind != null)
+            Padding(
+              padding: EdgeInsets.only(right: wide ? 0 : 12),
+              child: Tip(icon: icon, label: label, primary: true, onPressed: ready ? () => _submit(s, roles, upgrade) : null),
+            ),
+        ],
         rail: wide ? notes : const [],
-        children: formWidth([...steps, if (!wide) ...[const SizedBox(height: 14), ...notes]]),
+        children: formWidth([
+          ...steps,
+          if (!wide) ...[const SizedBox(height: 14), ...notes],
+        ]),
       ),
     );
   }
@@ -334,7 +376,10 @@ class _KindChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Ex.white,
-    shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(12)),
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: kCardBorder),
+      borderRadius: BorderRadius.circular(12),
+    ),
     child: InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
@@ -381,7 +426,7 @@ class PersonPage extends StatelessWidget {
       tables: peopleTables,
       query: (db, s) => (
         p: db.first(
-          'SELECT u.name, u.phone, u.email, st.title, st.status, st.created, m.owner, m.status AS member, m.created AS joined, t.license '
+          'SELECT u.name, u.phone, u.email, st.title, st.status, st.created, m.owner, m.status AS member, m.created AS joined, t.license, t.issuer, t.user AS teacher '
           'FROM users u LEFT JOIN staff st ON st.user = u.id LEFT JOIN memberships m ON m.user = u.id LEFT JOIN teachers t ON t.user = u.id WHERE u.id = ?',
           [id],
         ),
@@ -392,12 +437,19 @@ class PersonPage extends StatelessWidget {
           [now, id, id],
         ),
         teaches: db.select('SELECT a.stream, s.name AS subject, a.weekly FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? ORDER BY s.name', [id]),
-        depts: db.select('SELECT d.name, a.head FROM assignments a JOIN departments d ON d.id = a.department WHERE a.staff = ? ORDER BY d.name', [id]),
+        depts: db.select('SELECT d.id, d.name, a.head FROM assignments a JOIN departments d ON d.id = a.department WHERE a.staff = ? ORDER BY d.name', [id]),
         waiting: waitingIds(db, 'relations'),
+        owners: db.count('SELECT count(*) FROM memberships WHERE owner = 1 AND status = 1'),
+        allDepts: db.count('SELECT count(*) FROM departments'),
       ),
       builder: (context, d) {
         final p = d.p;
-        if (p == null) return const DrillPage(title: 'Person', children: [Note('This person is no longer on this device.', tint: Tint.muted)]);
+        if (p == null) {
+          return const DrillPage(
+            title: 'Person',
+            children: [Note('This person is no longer on this device.', tint: Tint.muted)],
+          );
+        }
         final name = p['name'] as String;
         final wide = isWide(context);
         final status = (p['status'] as int?) ?? 0;
@@ -410,7 +462,12 @@ class PersonPage extends StatelessWidget {
           title: 'Roles',
           count: roleCount,
           empty: p['owner'] == 1 ? 'Owner: can do everything here.' : 'No role yet.',
-          trailing: canGive ? PlusButton(tooltip: 'Give a role', onPressed: () => go(context, GrantPage(holder: user))) : null,
+          trailing: canGive
+              ? PlusButton(
+                  tooltip: 'Give a role',
+                  onPressed: () => go(context, GrantPage(holder: user)),
+                )
+              : null,
           children: [
             if (p['owner'] == 1 && d.roles.isNotEmpty) const Item(icon: Icons.verified_user_outlined, tint: Tint.teal, title: 'Owner', meta: 'Can do everything here'),
             for (final r in d.roles)
@@ -419,20 +476,28 @@ class PersonPage extends StatelessWidget {
                 tint: r['expires'] == null ? Tint.ink : Tint.amber,
                 title: r['name'] as String,
                 waiting: d.waiting.contains(hexOf(r['role'])),
-                meta: '${placeName(s.db, r['resource'] as int, r['object'])}'
+                meta:
+                    '${placeName(s.db, r['resource'] as int, r['object'])}'
                     '${r['kind'] == 1 ? ' · through ${r['dept'] ?? 'a department'}' : ''}'
                     ' · ${r['expires'] == null ? 'no end date' : 'until ${date(r['expires'] as int)}'}',
-                action: canRevoke && r['kind'] == 0 ? 'Remove' : null,
-                onAction: () => takeRole(
-                  context,
-                  role: hexOf(r['role']),
-                  roleName: r['name'] as String,
-                  scope: r['resource'] as int,
-                  object: hexOf(r['object']),
-                  kind: 0,
-                  holder: user,
-                  holderName: name,
-                ),
+                trailing: !(canRevoke && r['kind'] == 0)
+                    ? null
+                    : Tip(
+                        icon: LucideIcons.x,
+                        label: 'Take this role away',
+                        size: 16,
+                        danger: true,
+                        onPressed: () => takeRole(
+                          context,
+                          role: hexOf(r['role']),
+                          roleName: r['name'] as String,
+                          scope: r['resource'] as int,
+                          object: hexOf(r['object']),
+                          kind: 0,
+                          holder: user,
+                          holderName: name,
+                        ),
+                      ),
               ),
           ],
         );
@@ -444,13 +509,44 @@ class PersonPage extends StatelessWidget {
               Item(icon: Icons.menu_book_outlined, title: '${t['subject']} · ${placeName(s.db, Scope.stream, t['stream'])}', meta: '${t['weekly'] ?? 0} lessons a week'),
           ],
         );
+        final canAssign = s.access.anywhere('assignments', 'add') && d.allDepts > d.depts.length && p['created'] != null;
+        final canUnassign = s.access.anywhere('assignments', 'remove');
+        final canHead = s.access.anywhere('assignments', 'head');
         final depts = Group(
           title: 'Departments',
           count: d.depts.length,
+          empty: 'Not in a department.',
+          trailing: canAssign
+              ? PlusButton(
+                  tooltip: 'Add to a department',
+                  icon: LucideIcons.building2,
+                  onPressed: () => addToDepartment(context, user: user, name: name),
+                )
+              : null,
           children: [
-            for (final dp in d.depts) Item(icon: Icons.apartment_outlined, title: dp['name'] as String, meta: dp['head'] == 1 ? 'Head of department' : 'Member of the department'),
+            for (final dp in d.depts)
+              Item(
+                icon: Icons.apartment_outlined,
+                title: dp['name'] as String,
+                meta: dp['head'] == 1 ? 'Head of department' : 'Member of the department',
+                onTap: canHead || canUnassign
+                    ? () => departmentMember(
+                        context,
+                        user: user,
+                        name: name,
+                        dept: hexOf(dp['id']),
+                        deptName: dp['name'] as String,
+                        head: dp['head'] == 1,
+                        canHead: canHead,
+                        canRemove: canUnassign,
+                      )
+                    : null,
+              ),
           ],
         );
+        final isOwner = p['owner'] == 1;
+        final iOwn = s.access.owner;
+        final teacherRow = p['teacher'] != null;
         final weekly = d.teaches.fold<int>(0, (n, t) => n + ((t['weekly'] as int?) ?? 0));
         final classes = {for (final t in d.teaches) hexOf(t['stream'])}.length;
         final expiring = d.roles.where((r) => r['expires'] != null && (r['expires'] as int) < now + 7 * 86400000).length;
@@ -459,13 +555,8 @@ class PersonPage extends StatelessWidget {
           hero: DetailHero(
             leading: Face(name, size: wide ? 56 : 72),
             title: name,
-            subtitle: [
-              if (p['owner'] == 1) 'Owner',
-              title.isNotEmpty ? title : (isTeacher ? 'Teacher' : 'Staff'),
-            ].join(' · '),
-            chips: [
-              if (status != 0) Pill(staffStatus[status]!, tint: status == 1 ? Tint.amber : Tint.muted),
-            ],
+            subtitle: [if (p['owner'] == 1) 'Owner', title.isNotEmpty ? title : (isTeacher ? 'Teacher' : 'Staff')].join(' · '),
+            chips: [if (status != 0) Pill(staffStatus[status]!, tint: status == 1 ? Tint.amber : Tint.muted)],
             closeRoom: false,
           ),
           attention: [
@@ -473,10 +564,23 @@ class PersonPage extends StatelessWidget {
             if (expiring > 0) (text: expiring == 1 ? '1 role ends within a week' : '$expiring roles end within a week', tone: Tone.wait),
           ],
           actions: [
-            if (canGive) Tip(icon: Icons.key_outlined, label: 'Give a role', primary: true, onPressed: () => go(context, GrantPage(holder: user))),
+            if (canGive)
+              Tip(
+                icon: Icons.key_outlined,
+                label: 'Give a role',
+                primary: true,
+                onPressed: () => go(context, GrantPage(holder: user)),
+              ),
             if (s.access.anywhere('staff', 'title')) Tip(icon: Icons.edit_outlined, label: 'Edit job title', onPressed: () => _title(context, name, p['title'] as String?)),
             if (s.access.anywhere('staff', 'status')) Tip(icon: Icons.event_busy_outlined, label: 'Change status', onPressed: () => _status(context, name, status)),
-            if (s.access.anywhere('memberships', 'revoke') && p['owner'] != 1 && user != s.me) Tip(icon: Icons.person_remove_outlined, label: 'Remove', danger: true, onPressed: () => _remove(context, name)),
+            if (teacherRow && s.access.anywhere('teachers', 'license'))
+              Tip(icon: LucideIcons.idCard, label: 'Edit teaching licence', onPressed: () => _license(context, name, p['license'] as String?, p['issuer'] as String?)),
+            if (iOwn && !isOwner && p['member'] == 1) Tip(icon: LucideIcons.shieldCheck, label: 'Make an owner', onPressed: () => _own(context, name)),
+            if (iOwn && isOwner) Tip(icon: LucideIcons.shieldOff, label: 'Remove as an owner', onPressed: () => _disown(context, name, d.owners)),
+            if (teacherRow && s.access.anywhere('teachers', 'remove'))
+              Tip(icon: LucideIcons.bookX, label: 'No longer a teacher', danger: true, onPressed: () => _unteach(context, name, d.teaches.length)),
+            if (s.access.anywhere('memberships', 'revoke') && p['owner'] != 1 && user != s.me)
+              Tip(icon: Icons.person_remove_outlined, label: 'Remove', danger: true, onPressed: () => _remove(context, name)),
           ],
           facts: [
             if (d.teaches.isNotEmpty) ...[KeyFact('Classes taught', '$classes'), KeyFact('Lessons a week', '$weekly')],
@@ -488,14 +592,101 @@ class PersonPage extends StatelessWidget {
             if (p['license'] != null) ('Teaching licence', '${p['license']}'),
             (p['member'] == 0 ? 'Invited' : 'Joined', date(p['joined'] as int?)),
           ],
-          children: [
-            roles,
-            if (d.teaches.isNotEmpty) teaches,
-            if (d.depts.isNotEmpty) depts,
-          ],
+          children: [roles, if (d.teaches.isNotEmpty) teaches, if (d.depts.isNotEmpty || canAssign) depts],
         );
       },
     );
+  }
+
+  Future<void> _license(BuildContext context, String name, String? license, String? issuer) async {
+    final s = School.of(context);
+    await openForm(
+      context,
+      title: 'Teaching licence of $name',
+      submit: 'Save',
+      fields: [
+        FieldSpec('license', 'Teaching licence number', required: true, value: license ?? '', max: 40, hint: 'As on their teaching certificate'),
+        FieldSpec('issuer', 'Issued by', value: issuer ?? '', max: 80, placeholder: 'The body that registers teachers'),
+      ],
+      onSubmit: (v) async {
+        s.sync.act(
+          'teachers',
+          'license',
+          TeachersLicense(user: bytesOf(user), license: v.text('license'), issuer: v.text('issuer')),
+          what: 'Change $name\'s teaching licence',
+          local: (l) => l.put('teachers', {'user': bytesOf(user), 'license': v.text('license'), 'issuer': v.text('issuer')}),
+        );
+        done('Licence saved.', offline: !s.sync.online);
+      },
+    );
+  }
+
+  /// Stops being a teacher (they stay staff). The engine refuses while they still teach a class.
+  Future<void> _unteach(BuildContext context, String name, int classes) async {
+    final s = School.of(context);
+    if (classes > 0) {
+      await inform(
+        context,
+        title: '$name still teaches',
+        body: 'Give their ${classes == 1 ? 'subject' : '$classes subjects'} to another teacher first, under each class\'s Subjects. Then they can stop being a teacher.',
+      );
+      return;
+    }
+    final ok = await confirm(
+      context,
+      title: '$name is no longer a teacher?',
+      body: 'They stay on the staff with their job title and roles. Their teaching licence is taken off.',
+      yes: 'Remove as teacher',
+      danger: true,
+    );
+    if (!ok || !context.mounted) return;
+    s.sync.act(
+      'teachers',
+      'remove',
+      TeachersRemove(user: bytesOf(user)),
+      what: '$name is no longer a teacher',
+      local: (l) => l.remove('teachers', {'user': bytesOf(user)}),
+    );
+    done('$name is no longer a teacher.', offline: !s.sync.online);
+  }
+
+  Future<void> _own(BuildContext context, String name) async {
+    final s = School.of(context);
+    final ok = await confirm(context, title: 'Make $name an owner?', body: 'Owners can do everything at ${s.name}, including adding and removing other owners.', yes: 'Make owner');
+    if (!ok || !context.mounted) return;
+    s.sync.act(
+      'memberships',
+      'own',
+      MembershipsOwn(user: bytesOf(user)),
+      what: 'Make $name an owner',
+      local: (l) => l.put('memberships', {'user': bytesOf(user), 'owner': 1, 'updated': DateTime.now().millisecondsSinceEpoch}),
+    );
+    done('$name is now an owner.', offline: !s.sync.online);
+  }
+
+  Future<void> _disown(BuildContext context, String name, int owners) async {
+    final s = School.of(context);
+    if (owners <= 1) {
+      await inform(context, title: '${s.name} needs an owner', body: '$name is the only owner. Make someone else an owner first.');
+      return;
+    }
+    final me = user == s.me;
+    final ok = await confirm(
+      context,
+      title: me ? 'Stop being an owner?' : 'Remove $name as an owner?',
+      body: me ? 'You keep the roles you were given, but no longer do everything here.' : 'They stay at the school with the roles they were given.',
+      yes: 'Remove as owner',
+      danger: true,
+    );
+    if (!ok || !context.mounted) return;
+    s.sync.act(
+      'memberships',
+      'disown',
+      MembershipsDisown(user: bytesOf(user)),
+      what: 'Remove $name as an owner',
+      local: (l) => l.put('memberships', {'user': bytesOf(user), 'owner': 0, 'updated': DateTime.now().millisecondsSinceEpoch}),
+    );
+    done(me ? 'You are no longer an owner.' : '$name is no longer an owner.', offline: !s.sync.online);
   }
 
   Future<void> _title(BuildContext context, String name, String? title) async {
@@ -520,7 +711,14 @@ class PersonPage extends StatelessWidget {
 
   Future<void> _status(BuildContext context, String name, int now) async {
     final s = School.of(context);
-    final pick = await pickOne<int>(context, title: '$name is', options: [for (final e in staffStatus.entries) if (e.key != now) (e.key, e.value, null)]);
+    final pick = await pickOne<int>(
+      context,
+      title: '$name is',
+      options: [
+        for (final e in staffStatus.entries)
+          if (e.key != now) (e.key, e.value, null),
+      ],
+    );
     if (pick == null) return;
     s.sync.act(
       'staff',
@@ -534,9 +732,21 @@ class PersonPage extends StatelessWidget {
 
   Future<void> _remove(BuildContext context, String name) async {
     final s = School.of(context);
-    final ok = await confirm(context, title: 'Remove $name from ${s.name}?', body: 'They lose access at once and the school leaves their app. Work they recorded stays.', yes: 'Remove', danger: true);
+    final ok = await confirm(
+      context,
+      title: 'Remove $name from ${s.name}?',
+      body: 'They lose access at once and the school leaves their app. Work they recorded stays.',
+      yes: 'Remove',
+      danger: true,
+    );
     if (!ok || !context.mounted) return;
-    s.sync.act('memberships', 'revoke', MembershipsRevoke(user: bytesOf(user)), what: 'Remove $name from the school', local: (l) => l.put('memberships', {'user': bytesOf(user), 'status': 3, 'updated': DateTime.now().millisecondsSinceEpoch}));
+    s.sync.act(
+      'memberships',
+      'revoke',
+      MembershipsRevoke(user: bytesOf(user)),
+      what: 'Remove $name from the school',
+      local: (l) => l.put('memberships', {'user': bytesOf(user), 'status': 3, 'updated': DateTime.now().millisecondsSinceEpoch}),
+    );
     done('$name removed.', offline: !s.sync.online);
     Navigator.of(context).maybePop();
   }

@@ -48,7 +48,11 @@ String roleKind(Db db, String id, String? parent) {
         : c.isEmpty && p.length == 1 && cat != null
         ? cat.pathWords('@${p.first}')
         : null;
-    return label != null ? cap(label) : c.isEmpty && p.isEmpty ? 'Everyone, no conditions' : 'Everyone, with conditions';
+    return label != null
+        ? cap(label)
+        : c.isEmpty && p.isEmpty
+        ? 'Everyone, no conditions'
+        : 'Everyone, with conditions';
   }
   return parent == null ? 'Given by hand' : 'Copy of $parent';
 }
@@ -75,7 +79,9 @@ List<RoleRow> roleRows(Db db) {
   final wait = waitingIds(db, 'roles');
   final names = {for (final r in db.select('SELECT id, name FROM roles')) hexOf(r['id']): r['name'] as String};
   return [
-    for (final r in db.select('SELECT r.id, r.name, r.enabled, r.parent, (SELECT count(*) FROM permissions p WHERE p.role = r.id) AS n FROM roles r ORDER BY r.enabled DESC, r.name'))
+    for (final r in db.select(
+      'SELECT r.id, r.name, r.enabled, r.parent, (SELECT count(*) FROM permissions p WHERE p.role = r.id) AS n FROM roles r ORDER BY r.enabled DESC, r.name',
+    ))
       RoleRow(
         hexOf(r['id']),
         r['name'] as String,
@@ -88,7 +94,11 @@ List<RoleRow> roleRows(Db db) {
   ];
 }
 
-String people(int n) => n < 0 ? 'Everyone' : n == 0 ? 'Nobody' : plural(n, 'person', 'people');
+String people(int n) => n < 0
+    ? 'Everyone'
+    : n == 0
+    ? 'Nobody'
+    : plural(n, 'person', 'people');
 
 class RolesArea extends StatelessWidget {
   const RolesArea({super.key});
@@ -129,10 +139,13 @@ class RolesArea extends StatelessWidget {
               ),
           ],
         );
-        const note = Note('Owners can do everything. Every role can be changed, copied, turned off or deleted. A role held by everyone in the school reaches people through its "only where" conditions, such as guardians of a student or whoever teaches a class.', tint: Tint.muted);
+        const note = Note(
+          'Owners can do everything. Every role can be changed, copied, turned off or deleted. A role held by everyone in the school reaches people through its "only where" conditions, such as guardians of a student or whoever teaches a class.',
+          tint: Tint.muted,
+        );
         final newRole = canCreate
             ? (wide
-                  ? OutlinedButton.icon(onPressed: () => createRole(context), icon: const Icon(Icons.add, size: 18), label: const Text('New role'))
+                  ? Tip(icon: LucideIcons.squarePlus, label: 'New role', onPressed: () => createRole(context))
                   : PlusButton(tooltip: 'New role', onPressed: () => createRole(context)))
             : null;
         final list = wide
@@ -142,16 +155,13 @@ class RolesArea extends StatelessWidget {
                   columns: const [('Role', 14), ('Held by', 8), ('Kind', 14), ('Allows', 7), ('State', 5)],
                   rows: [
                     for (final r in d.roles)
-                      ARow(
-                        [
-                          nameCell(r.name, waiting: r.waiting),
-                          cell(people(r.held), muted: true),
-                          cell(r.kind, muted: true),
-                          cell(plural(r.actions, 'action'), muted: true),
-                          cell(r.on ? 'On' : 'Off', tint: r.on ? Tint.teal : Tint.red),
-                        ],
-                        onTap: () => openRole(context, r.id),
-                      ),
+                      ARow([
+                        nameCell(r.name, waiting: r.waiting),
+                        cell(people(r.held), muted: true),
+                        cell(r.kind, muted: true),
+                        cell(plural(r.actions, 'action'), muted: true),
+                        cell(r.on ? 'On' : 'Off', tint: r.on ? Tint.teal : Tint.red),
+                      ], onTap: () => openRole(context, r.id)),
                   ],
                 ),
               )
@@ -191,7 +201,13 @@ class RolesArea extends StatelessWidget {
           fab: canGive ? areaFab(context, 'Give a role', give) : null,
           rail: wide ? narrow([ending, const SizedBox(height: 14), note]) : const [],
           children: [
-            AreaHead('Roles and access', action: canGive ? 'Give a role' : null, onAction: give, more: [?newRole]),
+            AreaHead(
+              'Roles and access',
+              more: [
+                ?newRole,
+                if (canGive && wide) ...[const SizedBox(width: 8), Tip(icon: Icons.key_outlined, label: 'Give a role', primary: true, onPressed: give)],
+              ],
+            ),
             list,
             if (!wide) ...[ending, const SizedBox(height: 14), note],
           ],
@@ -230,7 +246,13 @@ void devRoles(BuildContext c, SchoolCtx s, String key) {
         for (final a in ['list', 'view']) {
           final act = res.action(a);
           if (act == null) continue;
-          s.db.execute('INSERT OR REPLACE INTO permissions (role, resource, action, created, path) VALUES (?, ?, ?, ?, ?)', [r['id'], res.id, act.id, DateTime.now().millisecondsSinceEpoch, path]);
+          s.db.execute('INSERT OR REPLACE INTO permissions (role, resource, action, created, path) VALUES (?, ?, ?, ?, ?)', [
+            r['id'],
+            res.id,
+            act.id,
+            DateTime.now().millisecondsSinceEpoch,
+            path,
+          ]);
         }
         s.db.touch({'permissions'});
       }

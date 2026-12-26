@@ -4,7 +4,7 @@
 // already has an Eduxal account: if so the person is shown (name, what they already are here) and
 // nobody retypes their details; if not, the form asks for the name. The school limits numbers that
 // are looked up and not added (10 a day per person per school) so nobody can guess numbers to read
-// names: the limit and how many are left are shown, and the Find button waits out a 429.
+// names: the limit and how many are left are shown, and the find (search) button waits out a 429.
 // Offline, nothing can be looked up: the form asks for the name and the school uses the existing
 // account's details if the number turns out to have one.
 
@@ -167,7 +167,9 @@ class _FindPersonState extends State<FindPerson> {
       }
       setState(() {
         _state = FindState.idle;
-        _error = e.code == 'phone_invalid' ? 'That is not a valid phone number for ${_list.firstWhere((c) => c['code'] == _country, orElse: () => {'name': 'that country'})['name']}.' : errorText(e);
+        _error = e.code == 'phone_invalid'
+            ? 'That is not a valid phone number for ${_list.firstWhere((c) => c['code'] == _country, orElse: () => {'name': 'that country'})['name']}.'
+            : errorText(e);
       });
       return;
     } catch (_) {
@@ -188,8 +190,26 @@ class _FindPersonState extends State<FindPerson> {
       'SELECT u.id, u.name, m.status AS member, (SELECT count(*) FROM staff WHERE user = u.id) AS staff, (SELECT count(*) FROM teachers WHERE user = u.id) AS teacher FROM users u LEFT JOIN memberships m ON m.user = u.id WHERE u.phone = ?',
       [phone],
     );
-    if (u != null) return {'found': true, 'user': {'id': hexOf(u['id']), 'name': u['name']}, 'member': u['member'], 'staff': u['staff'] != 0, 'teacher': u['teacher'] != 0, 'left': 9};
-    if (phone.endsWith('0700')) return {'found': true, 'user': {'id': '64a0000000000000000000ff', 'name': 'Faith Wanjiru'}, 'member': null, 'staff': false, 'teacher': false, 'left': 9};
+    if (u != null) {
+      return {
+        'found': true,
+        'user': {'id': hexOf(u['id']), 'name': u['name']},
+        'member': u['member'],
+        'staff': u['staff'] != 0,
+        'teacher': u['teacher'] != 0,
+        'left': 9,
+      };
+    }
+    if (phone.endsWith('0700')) {
+      return {
+        'found': true,
+        'user': {'id': '64a0000000000000000000ff', 'name': 'Faith Wanjiru'},
+        'member': null,
+        'staff': false,
+        'teacher': false,
+        'left': 9,
+      };
+    }
     return {'found': false, 'left': 8};
   }
 
@@ -203,7 +223,10 @@ class _FindPersonState extends State<FindPerson> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.label, style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted)),
+        Text(
+          widget.label,
+          style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
+        ),
         const SizedBox(height: 6),
         Row(
           children: [
@@ -240,11 +263,22 @@ class _FindPersonState extends State<FindPerson> {
               ),
             ),
             const SizedBox(width: 8),
+            // an icon button (Geek, Dec 26: no wordy Find button)
             SizedBox(
+              width: 52,
               height: 52,
-              child: FilledButton(
-                onPressed: canFind ? () => _find(s) : null,
-                child: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Find'),
+              child: Tooltip(
+                message: 'Find this number',
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: canFind ? () => _find(s) : null,
+                  child: busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(LucideIcons.search, size: 22, semanticLabel: 'Find'),
+                ),
               ),
             ),
           ],
@@ -295,7 +329,10 @@ class _FindPersonState extends State<FindPerson> {
         ],
       ),
     ),
-    FindState.missing => const Note('Nobody uses Eduxal with this number yet. Add their name. When they sign in to Eduxal with this number, the school is there to accept.', tint: Tint.muted),
+    FindState.missing => const Note(
+      'Nobody uses Eduxal with this number yet. Add their name. When they sign in to Eduxal with this number, the school is there to accept.',
+      tint: Tint.muted,
+    ),
     _ => const Note('You are offline, so the number cannot be checked. Add their name; if they already use Eduxal, their own details are kept.', tint: Tint.amber),
   };
 }

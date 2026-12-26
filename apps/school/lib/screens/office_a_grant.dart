@@ -95,7 +95,14 @@ void giveRole(SchoolCtx s, {required String role, required int scope, required S
   s.sync.act(
     'relations',
     'assign',
-    RelationsAssign(role: bytesOf(role), scope: Int64(scope), object: bytesOf(object), kind: Int64(kind), holder: bytesOf(holder), expires: expires == null ? null : Int64(expires)),
+    RelationsAssign(
+      role: bytesOf(role),
+      scope: Int64(scope),
+      object: bytesOf(object),
+      kind: Int64(kind),
+      holder: bytesOf(holder),
+      expires: expires == null ? null : Int64(expires),
+    ),
     what: what,
     local: (l) => l.put('relations', {
       'role': bytesOf(role),
@@ -111,13 +118,27 @@ void giveRole(SchoolCtx s, {required String role, required int scope, required S
 }
 
 /// Takes a role back (relations.revoke) after asking.
-Future<void> takeRole(BuildContext context, {required String role, required String roleName, required int scope, required String object, required int kind, required String holder, required String holderName}) async {
+Future<void> takeRole(
+  BuildContext context, {
+  required String role,
+  required String roleName,
+  required int scope,
+  required String object,
+  required int kind,
+  required String holder,
+  required String holderName,
+}) async {
   final s = School.of(context);
   if (refuseLockout(s, role: role, revoke: (role, scope, object, kind))) return;
   final ok = await confirm(
     context,
     title: 'Remove $roleName from $holderName?',
-    body: '${kind == Holder.everyone ? 'Everyone in the school loses' : kind == Holder.department ? 'Everyone in $holderName loses' : '$holderName loses'} what it allows at once, on every device. Work already recorded stays.',
+    body:
+        '${kind == Holder.everyone
+            ? 'Everyone in the school loses'
+            : kind == Holder.department
+            ? 'Everyone in $holderName loses'
+            : '$holderName loses'} what it allows at once, on every device. Work already recorded stays.',
     yes: 'Remove role',
     danger: true,
   );
@@ -146,7 +167,11 @@ class GrantPage extends StatefulWidget {
 
 class _GrantPageState extends State<GrantPage> {
   final _form = GlobalKey<FormState>();
-  late int _kind = widget.everyone ? Holder.everyone : widget.department != null ? Holder.department : Holder.user;
+  late int _kind = widget.everyone
+      ? Holder.everyone
+      : widget.department != null
+      ? Holder.department
+      : Holder.user;
   late String? _holder = widget.department ?? widget.holder;
   late String? _role = widget.role;
   int _scope = Scope.school;
@@ -184,22 +209,33 @@ class _GrantPageState extends State<GrantPage> {
       top: wide ? 18 : 0,
       children: [
         Segments<int>(
-            items: [(Holder.user, 'A person'), if (depts.isNotEmpty) (Holder.department, 'Department'), (Holder.everyone, 'Everyone')],
-            value: _kind,
-            onChanged: (v) => _set(() {
-              _kind = v;
-              _holder = null;
-            }),
-          ),
-        if (_kind == Holder.everyone)
-          const Note('Everyone in the school holds it. Give it "only where" conditions so it reaches the right people, for example guardians of a student or whoever teaches a class.', tint: Tint.muted, icon: Icons.groups_outlined)
-        else
-        FieldInput(
-          key: ValueKey('holder$_kind'),
-          spec: FieldSpec('holder', _kind == 0 ? 'Person' : 'Department', type: FieldType.select, required: true, options: _kind == 0 ? people : depts, hint: _kind == 1 ? 'Everyone in it holds the role' : null),
-          value: _holder,
-          onChanged: (v) => _set(() => _holder = v as String?),
+          items: [(Holder.user, 'A person'), if (depts.isNotEmpty) (Holder.department, 'Department'), (Holder.everyone, 'Everyone')],
+          value: _kind,
+          onChanged: (v) => _set(() {
+            _kind = v;
+            _holder = null;
+          }),
         ),
+        if (_kind == Holder.everyone)
+          const Note(
+            'Everyone in the school holds it. Give it "only where" conditions so it reaches the right people, for example guardians of a student or whoever teaches a class.',
+            tint: Tint.muted,
+            icon: Icons.groups_outlined,
+          )
+        else
+          FieldInput(
+            key: ValueKey('holder$_kind'),
+            spec: FieldSpec(
+              'holder',
+              _kind == 0 ? 'Person' : 'Department',
+              type: FieldType.select,
+              required: true,
+              options: _kind == 0 ? people : depts,
+              hint: _kind == 1 ? 'Everyone in it holds the role' : null,
+            ),
+            value: _holder,
+            onChanged: (v) => _set(() => _holder = v as String?),
+          ),
         FieldInput(
           spec: FieldSpec('role', 'Role', type: FieldType.select, required: true, options: roles, hint: s.access.owner ? null : 'Only roles you hold yourself'),
           value: _role,
@@ -228,8 +264,12 @@ class _GrantPageState extends State<GrantPage> {
       child: DrillPage(
         title: 'Give a role',
         subtitle: 'You can only give what you hold yourself',
-        action: 'Give role',
-        onAction: () => _submit(s, people, depts, roles),
+        actions: [
+          Padding(
+            padding: EdgeInsets.only(right: isWide(context) ? 0 : 12),
+            child: Tip(icon: Icons.key_outlined, label: 'Give the role', primary: true, onPressed: roles.isEmpty ? null : () => _submit(s, people, depts, roles)),
+          ),
+        ],
         rail: wide ? [note] : const [],
         children: [
           if (roles.isEmpty) const Note('You do not hold a role you could give.', tint: Tint.amber, icon: Icons.lock_outline) else form,
@@ -249,7 +289,12 @@ class _GrantPageState extends State<GrantPage> {
     final expires = _until == null ? null : _until! + 86400000 - 1;
     giveRole(s, role: _role!, scope: _scope, object: _object!, kind: _kind, holder: _holder!, expires: expires, what: 'Give $role to $who ($where)$until');
     _dirty = false;
-    done(_kind == Holder.everyone ? 'Everyone in the school holds $role${_scope == Scope.school ? '' : ' for $where'}$until.' : '${cap(who)} is $role${_scope == Scope.school ? '' : ' for $where'}$until.', offline: !s.sync.online);
+    done(
+      _kind == Holder.everyone
+          ? 'Everyone in the school holds $role${_scope == Scope.school ? '' : ' for $where'}$until.'
+          : '${cap(who)} is $role${_scope == Scope.school ? '' : ' for $where'}$until.',
+      offline: !s.sync.online,
+    );
     Navigator.of(context).pop(true);
   }
 }

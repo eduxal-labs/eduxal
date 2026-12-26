@@ -91,10 +91,17 @@ class _StudentsAreaState extends State<StudentsArea> {
         };
         final q = _q.toLowerCase();
         // a typed curriculum number (e.g. an assessment number) finds its student too
-        final byNumber = q.length < 2 ? const <String>{} : {for (final r in s.db.select('SELECT student FROM identifiers WHERE lower(value) LIKE ?', ['%$q%'])) hexOf(r['student'])};
+        final byNumber = q.length < 2
+            ? const <String>{}
+            : {
+                for (final r in s.db.select('SELECT student FROM identifiers WHERE lower(value) LIKE ?', ['%$q%'])) hexOf(r['student']),
+              };
         final rows = [
           for (final r in all)
-            if ((q.isEmpty || r.name.toLowerCase().contains(q) || '${r.number}'.contains(q) || byNumber.contains(r.id)) && (_class == null || r.stream == _class) && (!_noGuardian || r.inApp == 0)) r,
+            if ((q.isEmpty || r.name.toLowerCase().contains(q) || '${r.number}'.contains(q) || byNumber.contains(r.id)) &&
+                (_class == null || r.stream == _class) &&
+                (!_noGuardian || r.inApp == 0))
+              r,
         ];
         void admit() => go(context, const AdmitPage());
         final sortedClasses = classes.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
@@ -237,7 +244,10 @@ class _StudentsAreaState extends State<StudentsArea> {
         return SectionPage(
           fab: canAdmit ? areaFab(context, 'Admit a student', admit) : null,
           children: [
-            AreaHead('Students', action: canAdmit ? 'Admit a student' : null, onAction: admit),
+            AreaHead(
+              'Students',
+              more: [if (canAdmit && isWide(context)) Tip(icon: LucideIcons.userPlus, label: 'Admit a student', primary: true, onPressed: admit)],
+            ),
             filters,
             list,
           ],
