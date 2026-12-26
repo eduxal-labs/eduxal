@@ -85,31 +85,118 @@ class FormError extends StatelessWidget {
   );
 }
 
-/// Under a version reviewers sent back: it can't be submitted again; a new version can.
-class SentBackNote extends StatelessWidget {
-  const SentBackNote({super.key, required this.canEdit});
+/// "Amina, Juma (AI)" from hold holders { name, source }.
+String holderNames(List<Json> hs) => hs.map((h) => '${h.s('name') ?? 'Someone'}${h.s('source') == 'ai' ? ' (AI)' : ''}').join(', ');
+
+/// Before writing a new version of a sent-back item: take the fix hold (Geek, Dec 26), so two people never
+/// fix the same thing. False (with a toast naming who) while someone else, or their AI, is fixing it.
+Future<bool> startFix(String kind, String id) async {
+  try {
+    await api.hold(kind, id, 1);
+    return true;
+  } on ApiError catch (e) {
+    if (e.code == 'held') {
+      final h = e.data['holder'];
+      toast(h is Map ? '${holderNames([h.cast<String, dynamic>()])} is fixing this' : e.message, bad: true);
+      return false;
+    }
+    toast(errorText(e), bad: true);
+    return false;
+  }
+}
+
+/// Lets go of your own fix hold when you leave the editor without saving.
+void endFix(String kind, String id) => api.release(kind, id, 1).ignore();
+
+/// Under a version reviewers sent back: it can't be submitted again; a new version can. Says who is fixing it,
+/// and lets those who may release holds free someone else's.
+class SentBackNote extends StatefulWidget {
+  const SentBackNote({super.key, required this.canEdit, required this.kind, required this.id, required this.chain});
   final bool canEdit;
+  final String kind;
+  final String id;
+  final List<Place> chain;
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(top: 12),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: Ex.amberSoft, borderRadius: BorderRadius.circular(12)),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(LucideIcons.undo2, size: 18, color: Ex.amberInk),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            canEdit
-                ? 'Reviewers sent this version back. Save a new version with the changes to submit again.'
-                : 'Reviewers sent this version back. It needs a new version before it can be reviewed again.',
-            style: Ex.text(size: 13.5, color: Ex.amberInk),
+  State<SentBackNote> createState() => _SentBackNoteState();
+}
+
+class _SentBackNoteState extends State<SentBackNote> {
+  Json? _fixer;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant SentBackNote old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final h = await api.holds(widget.kind, widget.id);
+      if (mounted) setState(() => _fixer = listOf(h['fix']).firstOrNull);
+    } catch (_) {
+      // Who is fixing is a hint; the save itself is refused while someone else holds it.
+    }
+  }
+
+  bool get _mine {
+    final me = session.me?.s('id') ?? session.account?.s('id');
+    return me != null && _fixer?.s('staff') == me;
+  }
+
+  Future<void> _release() async {
+    final f = _fixer;
+    if (f == null) return;
+    setState(() => _busy = true);
+    try {
+      await api.release(widget.kind, widget.id, 1, staff: _mine ? null : f.s('staff'));
+      toast(_mine ? 'You stopped fixing this' : '${holderNames([f])} no longer holds it');
+      if (mounted) setState(() => _fixer = null);
+    } catch (e) {
+      toast(errorText(e), bad: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = _fixer;
+    final mine = _mine;
+    final canRelease = f != null && (mine || session.can('reviews', 'release holds', widget.chain));
+    final text = f != null
+        ? (mine
+              ? 'Reviewers sent this version back. You are fixing it until ${dateTime(f.n('expires'))}; saving a new version ends that.'
+              : 'Reviewers sent this version back. ${holderNames([f])} is fixing it until ${dateTime(f.n('expires'))}.')
+        : widget.canEdit
+        ? 'Reviewers sent this version back. Save a new version with the changes to submit again.'
+        : 'Reviewers sent this version back. It needs a new version before it can be reviewed again.';
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Ex.amberSoft, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(f != null && !mine ? LucideIcons.lock : LucideIcons.undo2, size: 18, color: Ex.amberInk),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: Ex.text(size: 13.5, color: Ex.amberInk)),
           ),
-        ),
-      ],
-    ),
-  );
+          if (canRelease) ...[
+            const SizedBox(width: 8),
+            Tip(icon: LucideIcons.lockOpen, label: 'Release', hint: mine ? 'Stop fixing' : 'Release their hold', size: 16, onPressed: _busy ? null : _release),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// A round icon in a tone, as at the start of a row.

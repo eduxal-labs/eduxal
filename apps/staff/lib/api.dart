@@ -355,7 +355,19 @@ class StaffApi {
   Future<Json> updateQuestion(String id, Json b) => c.patch('/system/questions/$id', b);
   Future<Json> retireQuestion(String id) => c.delete('/system/questions/$id');
 
-  /// Queue item: { kind, id, name, stem, path, curriculum, version, submitted, approvals, needed }
+  // ---------- holds (Geek, Dec 26): 3 review places per version, one fixer of a sent-back item ----------
+  /// Takes or renews a hold (24 h): kind 0 review, 1 fix. -> { version, kind, staff, name, source, expires, holders }.
+  /// 409 full {holders} (review: three are on it) or held {holder} (fix: someone else is fixing).
+  Future<Json> hold(String kind, String object, int hold) => c.post('/system/holds', {'resource': kind == 'lessons' ? 7 : 8, 'object': object, 'kind': hold});
+
+  /// { review: [holder], fix: [holder] }, holder = { staff, name, source 'person'|'ai', expires }
+  Future<Json> holds(String kind, String object) => c.get('/system/holds', {'resource': kind == 'lessons' ? 7 : 8, 'object': object});
+
+  /// Lets go of your hold, or someone else's with reviews.release holds.
+  Future<Json> release(String kind, String object, int hold, {String? staff}) =>
+      c.delete('/system/holds/${kind == 'lessons' ? 7 : 8}/$object', {'kind': hold, 'staff': staff});
+
+  /// Queue item: { kind, id, name, stem, path, curriculum, version, submitted, approvals, needed, held (mine), places (left), holders }
   Future<List<Json>> reviewQueue() => c.items('/system/reviews/queue');
 
   /// Review row: { id, resource, object, version, staff, staff_name, verdict, comment, created, lesson, name, path, stem }

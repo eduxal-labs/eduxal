@@ -263,10 +263,26 @@ class _ReviewQueueState extends State<ReviewQueue> {
           if (x.str('stem').isNotEmpty) RichLine(x.str('stem'), style: Ex.text(size: 13)),
           Text(x.str('path'), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 4),
-          Approvals(count: x.i('approvals'), needed: x.n('needed')),
+          Row(
+            children: [
+              Approvals(count: x.i('approvals'), needed: x.n('needed')),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(_places(x), style: Ex.mutedSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
         ],
       ),
     );
+  }
+
+  /// Review places (Geek, Dec 26): yours for 24 hours once opened; three people at most per version.
+  String _places(Json x) {
+    if (x['held'] == true) return 'Yours';
+    final p = x['places'];
+    if (p is! num) return '';
+    return p == 1 ? '1 place left' : '${n(p.toInt())} places left';
   }
 
   Widget _pane() {
@@ -293,6 +309,16 @@ class _ReviewQueueState extends State<ReviewQueue> {
         ],
       );
     }
-    return ReviewPane(key: ValueKey('${x.str('kind')}:${x.str('id')}:${x.str('version')}'), item: x, onBack: _back, onDone: () => _done(x));
+    return ReviewPane(
+      key: ValueKey('${x.str('kind')}:${x.str('id')}:${x.str('version')}'),
+      item: x,
+      onBack: _back,
+      onDone: () => _done(x),
+      onHeld: _load,
+      onLeft: () {
+        _back();
+        _load();
+      },
+    );
   }
 }
