@@ -17,6 +17,7 @@ import '../ui/scope.dart';
 import 'classes.dart';
 import 'classes_data.dart';
 import 'classes_ui.dart';
+import 'work_edit.dart' show WorkMenu;
 
 class _Row {
   _Row(this.p, this.att, this.mastery, this.last);
@@ -74,10 +75,10 @@ class StreamPage extends StatelessWidget {
     for (final k in kids) {
       var last = '—';
       if (mine.isNotEmpty) {
-        final r = db.first(
-          'SELECT item, score FROM results WHERE student = ? AND item IN (${List.filled(mine.length, '?').join(', ')}) ORDER BY updated DESC LIMIT 1',
-          [bytesOf(k.id), ...mine.keys.map(bytesOf)],
-        );
+        final r = db.first('SELECT item, score FROM results WHERE student = ? AND item IN (${List.filled(mine.length, '?').join(', ')}) ORDER BY updated DESC LIMIT 1', [
+          bytesOf(k.id),
+          ...mine.keys.map(bytesOf),
+        ]);
         if (r != null) {
           final w = mine[hexOf(r['item'])]!;
           last = '${w.title.replaceFirst('${shortSubject(w.subjectName)} ', '')} · ${r['score']} / ${w.marks}';
@@ -138,24 +139,53 @@ class StreamPage extends StatelessWidget {
         ];
         final actions = <Tip>[
           if (d.held) Tip(icon: Icons.fact_check_outlined, label: reg == null ? 'Take register' : 'Register', primary: due, onPressed: () => openRegister(context, stream)),
-          if (d.subjects.isNotEmpty) Tip(icon: Icons.add, label: 'Set new work', primary: !due, onPressed: () => openNewWork(context, allocation: d.subject!.allocation)),
+          if (d.subjects.isNotEmpty)
+            Tip(
+              icon: Icons.add,
+              label: 'Set new work',
+              primary: !due,
+              onPressed: () => openNewWork(context, allocation: d.subject!.allocation),
+            ),
           if (scans.isNotEmpty) Tip(icon: Icons.document_scanner_outlined, label: 'Upload scans', onPressed: () => openScan(context, scans.first.id)),
           if (d.subjects.isNotEmpty && d.work.isNotEmpty) Tip(icon: Icons.edit_outlined, label: 'Enter scores', onPressed: () => _pickScores(context, d.work)),
           if (d.reports != null && (d.classTeacher || d.subject != null)) Tip(icon: Icons.edit_note, label: 'Report comments', onPressed: () => openComments(context, stream)),
           if (d.subject != null)
-            Tip(icon: LucideIcons.bookOpen, label: 'Lessons and questions', onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName))),
+            Tip(
+              icon: LucideIcons.bookOpen,
+              label: 'Lessons and questions',
+              onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName)),
+            ),
         ];
         // per-piece-of-work jobs (the page-wide ones are the actions above)
         final todo = Group(
           title: 'To do',
           children: [
             if (reg != null)
-              Item(icon: Icons.fact_check_outlined, tint: Tint.teal, title: 'Today\'s register', meta: 'Taken at ${time(reg.created)} · ${reg.absent} absent · ${reg.late} late', onTap: () => openRegister(context, stream)),
+              Item(
+                icon: Icons.fact_check_outlined,
+                tint: Tint.teal,
+                title: 'Today\'s register',
+                meta: 'Taken at ${time(reg.created)} · ${reg.absent} absent · ${reg.late} late',
+                onTap: () => openRegister(context, stream),
+              ),
             for (final w in d.work.where((w) => w.unsure > 0))
-              Item(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${plural(w.unsure, 'AI mark')}', meta: w.title, action: 'Review', onTap: () => openReview(context, w.id)),
+              Item(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${plural(w.unsure, 'AI mark')}', meta: w.title, onTap: () => openReview(context, w.id)),
             for (final w in d.work.where((w) => w.problems > 0))
-              Item(icon: Icons.document_scanner_outlined, tint: Tint.amber, title: 'Sort out ${plural(w.problems, 'scanned page')}', meta: w.title, action: 'Open', onTap: () => openScan(context, w.id)),
-            for (final w in scans) Item(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w.title} · due ${dueWords(w.due!)}', action: 'Scan', onTap: () => openScan(context, w.id)),
+              Item(
+                icon: Icons.document_scanner_outlined,
+                tint: Tint.amber,
+                title: 'Sort out ${plural(w.problems, 'scanned page')}',
+                meta: w.title,
+                onTap: () => openScan(context, w.id),
+              ),
+            for (final w in scans)
+              Item(
+                icon: Icons.document_scanner_outlined,
+                tint: Tint.ink,
+                title: 'Upload scans',
+                meta: '${w.title} · due ${dueWords(w.due!)}',
+                onTap: () => openScan(context, w.id),
+              ),
             if (d.reports != null && (d.classTeacher || d.subject != null))
               Item(
                 icon: Icons.edit_note,
@@ -170,11 +200,24 @@ class StreamPage extends StatelessWidget {
         final students = wide
             ? TableCard(
                 title: 'Students',
-                cols: [const Col('Student', flex: 16), const Col('Adm', flex: 6), const Col('Attendance', flex: 10), if (subName != null) Col(subName, flex: 8), if (subName != null) const Col('Last result', flex: 11)],
+                cols: [
+                  const Col('Student', flex: 16),
+                  const Col('Adm', flex: 6),
+                  const Col('Attendance', flex: 10),
+                  if (subName != null) Col(subName, flex: 8),
+                  if (subName != null) const Col('Last result', flex: 11),
+                ],
                 rows: [
                   for (final r in d.rows)
                     [
-                      Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [Text(r.p.name, style: Ex.text(size: 14, weight: FontWeight.w600)), if (r.p.mine) const Pill('Your child', tint: Tint.teal)]),
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(r.p.name, style: Ex.text(size: 14, weight: FontWeight.w600)),
+                          if (r.p.mine) const Pill('Your child', tint: Tint.teal),
+                        ],
+                      ),
                       '${r.p.number}',
                       pct(r.att),
                       if (subName != null) pct(r.mastery == null ? null : r.mastery! / 100),
@@ -209,10 +252,19 @@ class StreamPage extends StatelessWidget {
             for (final w in d.work)
               Item(
                 icon: Icons.description_outlined,
-                tint: w.unsure > 0 ? Tint.amber : w.got > 0 ? Tint.teal : Tint.ink,
+                tint: w.unsure > 0
+                    ? Tint.amber
+                    : w.got > 0
+                    ? Tint.teal
+                    : Tint.ink,
                 title: w.title,
                 meta: '${dayMonth(w.due ?? w.created)} · ${w.state}',
-                onTap: () => w.unsure > 0 ? openReview(context, w.id) : w.got == 0 || w.problems > 0 ? openScan(context, w.id) : openScores(context, w.id),
+                onTap: () => w.unsure > 0
+                    ? openReview(context, w.id)
+                    : w.got == 0 || w.problems > 0
+                    ? openScan(context, w.id)
+                    : openScores(context, w.id),
+                trailing: WorkMenu(id: w.id),
               ),
           ],
         );
@@ -227,7 +279,15 @@ class StreamPage extends StatelessWidget {
             ('Boys', '${d.size - d.girls}'),
             ('Class teacher', d.classTeacher ? 'You' : 'Someone else'),
             if (d.cover != null) ('Register cover until', longDay(d.cover!)),
-            if (reg == null) ('Register', !d.held ? 'Taken by the class teacher' : weekend ? 'No register due today' : 'Due today'),
+            if (reg == null)
+              (
+                'Register',
+                !d.held
+                    ? 'Taken by the class teacher'
+                    : weekend
+                    ? 'No register due today'
+                    : 'Due today',
+              ),
           ],
           children: [todo, if (wide) const SizedBox(height: 22), students, workGroup],
         );
@@ -242,7 +302,9 @@ class StreamPage extends StatelessWidget {
       title: 'Enter scores for',
       builder: (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [for (final w in list) OptionTile(title: w.title, meta: '${dayMonth(w.due ?? w.created)} · out of ${w.marks}', on: false, onTap: () => Navigator.of(c).pop(w.id))],
+        children: [
+          for (final w in list) OptionTile(title: w.title, meta: '${dayMonth(w.due ?? w.created)} · out of ${w.marks}', on: false, onTap: () => Navigator.of(c).pop(w.id)),
+        ],
       ),
     );
     if (id != null && context.mounted) openScores(context, id);
@@ -252,7 +314,21 @@ class StreamPage extends StatelessWidget {
 // ---------- one student ----------
 
 class _StudentData {
-  _StudentData(this.name, this.number, this.streamName, this.mine, this.att, this.absences, this.subject, this.mastery, this.weak, this.report, this.guardians, this.results, this.conditions);
+  _StudentData(
+    this.name,
+    this.number,
+    this.streamName,
+    this.mine,
+    this.att,
+    this.absences,
+    this.subject,
+    this.mastery,
+    this.weak,
+    this.report,
+    this.guardians,
+    this.results,
+    this.conditions,
+  );
   final String name;
   final int number;
   final String streamName;
@@ -284,7 +360,10 @@ class StudentPage extends StatelessWidget {
     final work = works(db, a, stream: stream);
     final results = <(Work, Rec)>[];
     for (final w in work) {
-      final r = db.first('SELECT score, marker, status, updated, (SELECT count(*) FROM answers a WHERE a.student = r.student AND a.item = r.item AND a.unsure IS NOT NULL) AS unsure FROM results r WHERE student = ? AND item = ? AND status > 0', [id, bytesOf(w.id)]);
+      final r = db.first(
+        'SELECT score, marker, status, updated, (SELECT count(*) FROM answers a WHERE a.student = r.student AND a.item = r.item AND a.unsure IS NOT NULL) AS unsure FROM results r WHERE student = ? AND item = ? AND status > 0',
+        [id, bytesOf(w.id)],
+      );
       if (r != null) results.add((w, r));
     }
     return _StudentData(
@@ -298,7 +377,10 @@ class StudentPage extends StatelessWidget {
       subject == null ? null : mastery(db, subject.subject, student: student),
       subject == null ? null : weakestTopic(db, subject.subject, student),
       db.first('SELECT mean, rank, cohort, comment FROM reports WHERE student = ? ORDER BY updated DESC LIMIT 1', [id]),
-      db.select('SELECT g.kind, g."primary", g.fees, g.pickup, u.name, u.phone, u.id FROM guardians g LEFT JOIN users u ON u.id = g.user WHERE g.student = ? ORDER BY g."primary" DESC', [id]),
+      db.select(
+        'SELECT g.kind, g."primary", g.fees, g.pickup, u.name, u.phone, u.id FROM guardians g LEFT JOIN users u ON u.id = g.user WHERE g.student = ? ORDER BY g."primary" DESC',
+        [id],
+      ),
       results,
       db.select('SELECT name, notes, severity FROM conditions WHERE student = ? ORDER BY severity DESC', [id]),
     );
@@ -321,7 +403,11 @@ class StudentPage extends StatelessWidget {
           if (subName != null) KeyFact('$subName mastery', pct(d.mastery == null ? null : d.mastery! / 100), tone: (d.mastery ?? 100) < 60 ? Tone.wait : null),
           if (subName != null || (r != null && r['mean'] != null))
             r != null && r['mean'] != null
-                ? KeyFact(r['rank'] == null ? 'Report mean' : 'Report mean · ${ordinal(r['rank'] as int)} of ${r['cohort']}', '${((r['mean'] as int) / 100).round()}%', tone: Tone.ok)
+                ? KeyFact(
+                    r['rank'] == null ? 'Report mean' : 'Report mean · ${ordinal(r['rank'] as int)} of ${r['cohort']}',
+                    '${((r['mean'] as int) / 100).round()}%',
+                    tone: Tone.ok,
+                  )
                 : const KeyFact('Report mean', 'Not out yet'),
         ];
         final toReview = d.results.where((x) => (x.$2['unsure'] as int) > 0).length;
@@ -335,8 +421,16 @@ class StudentPage extends StatelessWidget {
                 icon: Icons.person_outline,
                 title: sameId(g['id'], s.meBytes) ? '${g['name'] ?? 'Guardian'} (you)' : '${g['name'] ?? 'Guardian'}',
                 meta: ['Guardian', if (g['primary'] == 1) 'primary', if (g['fees'] == 1) 'pays fees', if (g['pickup'] == 1) 'can collect'].join(' · '),
-                action: sameId(g['id'], s.meBytes) || (g['phone'] as String? ?? '').isEmpty ? null : 'Call',
-                onTap: sameId(g['id'], s.meBytes) || (g['phone'] as String? ?? '').isEmpty ? null : () => _call(context, g['name'] as String? ?? 'Guardian', g['phone'] as String? ?? ''),
+                trailing: sameId(g['id'], s.meBytes) || (g['phone'] as String? ?? '').isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Call',
+                        onPressed: () => _call(context, g['name'] as String? ?? 'Guardian', g['phone'] as String? ?? ''),
+                        icon: const Icon(Icons.call_outlined, size: 20),
+                      ),
+                onTap: sameId(g['id'], s.meBytes) || (g['phone'] as String? ?? '').isEmpty
+                    ? null
+                    : () => _call(context, g['name'] as String? ?? 'Guardian', g['phone'] as String? ?? ''),
               ),
           ],
         );
@@ -350,7 +444,8 @@ class StudentPage extends StatelessWidget {
                 icon: Icons.description_outlined,
                 tint: (x['unsure'] as int) > 0 ? Tint.amber : Tint.teal,
                 title: w.title,
-                meta: '${x['score']} of ${w.marks}${bandFor(s.db, w.marks == 0 ? null : (x['score'] as int) * 100 / w.marks) == null ? '' : ' · ${bandFor(s.db, (x['score'] as int) * 100 / w.marks)}'}${x['status'] == 1 && x['marker'] == 0 ? ' · to review' : ''}',
+                meta:
+                    '${x['score']} of ${w.marks}${bandFor(s.db, w.marks == 0 ? null : (x['score'] as int) * 100 / w.marks) == null ? '' : ' · ${bandFor(s.db, (x['score'] as int) * 100 / w.marks)}'}${x['status'] == 1 && x['marker'] == 0 ? ' · to review' : ''}',
                 right: shortDay(w.due ?? w.created),
                 onTap: () => (x['unsure'] as int) > 0 ? openReview(context, w.id, student: student) : openScores(context, w.id),
               ),
@@ -364,14 +459,21 @@ class StudentPage extends StatelessWidget {
               Item(
                 icon: a['status'] == Att.late || a['status'] == Att.leftEarly ? Icons.schedule : Icons.event_busy_outlined,
                 tint: a['status'] == Att.late || a['status'] == Att.leftEarly ? Tint.amber : Tint.red,
-                title: '${longDay(a['day'] as int)} · ${a['status'] == Att.late ? 'late' : a['status'] == Att.leftEarly ? 'left early' : 'absent'}',
+                title:
+                    '${longDay(a['day'] as int)} · ${a['status'] == Att.late
+                        ? 'late'
+                        : a['status'] == Att.leftEarly
+                        ? 'left early'
+                        : 'absent'}',
                 meta: (a['reason'] as String?) ?? (a['status'] == Att.late || a['status'] == Att.leftEarly ? 'Reason not given' : 'Reason not known yet'),
               ),
           ],
         );
         final health = Group(
           title: 'For emergencies',
-          children: [for (final c in d.conditions) Item(icon: Icons.warning_amber_rounded, tint: Tint.amber, title: c['name'] as String? ?? 'Condition', meta: c['notes'] as String?)],
+          children: [
+            for (final c in d.conditions) Item(icon: Icons.warning_amber_rounded, tint: Tint.amber, title: c['name'] as String? ?? 'Condition', meta: c['notes'] as String?),
+          ],
         );
         final note = d.mine
             ? const Padding(
@@ -404,4 +506,3 @@ class StudentPage extends StatelessWidget {
     if (ok) await launchUrl(Uri.parse('tel:${phone.replaceAll(' ', '')}'));
   }
 }
-

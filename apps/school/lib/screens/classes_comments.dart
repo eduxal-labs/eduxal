@@ -14,6 +14,7 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'classes_data.dart';
+import 'work_edit.dart' show WorkMenu;
 
 class _Entry {
   _Entry(this.report, this.student, this.name, this.facts, this.hint, this.text) : ctrl = TextEditingController(text: text);
@@ -90,13 +91,11 @@ class _CommentsPageState extends State<CommentsPage> {
         final rank = r['rank'] == null ? null : '${ordinal(r['rank'] as int)} of ${r['cohort']}';
         final att = attendanceRate(db, widget.stream, student);
         if (_class) {
-          final lines = db.select('SELECT l.score, sb.name FROM lines l JOIN subjects sb ON sb.id = l.subject WHERE l.report = ? AND l.score IS NOT NULL ORDER BY l.score', [r['id']]);
+          final lines = db.select('SELECT l.score, sb.name FROM lines l JOIN subjects sb ON sb.id = l.subject WHERE l.report = ? AND l.score IS NOT NULL ORDER BY l.score', [
+            r['id'],
+          ]);
           final facts = [if (mean != null) 'mean ${mean.round()}%', if (bandFor(db, mean) != null) bandFor(db, mean)!, ?rank].join(' · ');
-          final hint = [
-            'Attendance ${pct(att)}',
-            if (lines.length > 1) 'weakest: ${lines.first['name']}',
-            if (lines.length > 1) 'strongest: ${lines.last['name']}',
-          ].join(' · ');
+          final hint = ['Attendance ${pct(att)}', if (lines.length > 1) 'weakest: ${lines.first['name']}', if (lines.length > 1) 'strongest: ${lines.last['name']}'].join(' · ');
           out.add(_Entry(hexOf(r['id']), student, (r['name'] as String?) ?? '', facts, hint, (r['comment'] as String?) ?? ''));
         } else if (sub != null) {
           final l = db.first('SELECT score, comment FROM lines WHERE report = ? AND subject = ?', [r['id'], bytesOf(sub.id)]);
@@ -138,13 +137,25 @@ class _CommentsPageState extends State<CommentsPage> {
       final text = e.ctrl.text.trim();
       final id = bytesOf(e.report);
       if (_class) {
-        s.sync.act('reports', 'comment', ReportsComment(id: id, comment: text), what: 'Wrote the report comment for ${e.name}', local: (l) {
-          patch(l, s.db, 'reports', {'id': id}, {'comment': text, 'updated': now});
-        });
+        s.sync.act(
+          'reports',
+          'comment',
+          ReportsComment(id: id, comment: text),
+          what: 'Wrote the report comment for ${e.name}',
+          local: (l) {
+            patch(l, s.db, 'reports', {'id': id}, {'comment': text, 'updated': now});
+          },
+        );
       } else if (sub != null) {
-        s.sync.act('lines', 'comment', LinesComment(report: id, subject: bytesOf(sub.id), comment: text), what: 'Wrote the ${sub.name} comment for ${e.name}', local: (l) {
-          patch(l, s.db, 'lines', {'report': id, 'subject': bytesOf(sub.id)}, {'comment': text, 'teacher': s.meBytes});
-        });
+        s.sync.act(
+          'lines',
+          'comment',
+          LinesComment(report: id, subject: bytesOf(sub.id), comment: text),
+          what: 'Wrote the ${sub.name} comment for ${e.name}',
+          local: (l) {
+            patch(l, s.db, 'lines', {'report': id, 'subject': bytesOf(sub.id)}, {'comment': text, 'teacher': s.meBytes});
+          },
+        );
       }
     }
     _saved = true;
@@ -160,8 +171,15 @@ class _CommentsPageState extends State<CommentsPage> {
         Text.rich(
           TextSpan(
             children: [
-              TextSpan(text: e.name, style: Ex.text(size: 15, weight: FontWeight.w600)),
-              if (e.facts.isNotEmpty) TextSpan(text: ' · ${e.facts}', style: Ex.text(size: 14, color: kBody)),
+              TextSpan(
+                text: e.name,
+                style: Ex.text(size: 15, weight: FontWeight.w600),
+              ),
+              if (e.facts.isNotEmpty)
+                TextSpan(
+                  text: ' · ${e.facts}',
+                  style: Ex.text(size: 14, color: kBody),
+                ),
             ],
           ),
         ),
@@ -178,8 +196,14 @@ class _CommentsPageState extends State<CommentsPage> {
             filled: true,
             fillColor: Ex.white,
             contentPadding: const EdgeInsets.all(12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD5D2C8))),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD5D2C8))),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFD5D2C8)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFD5D2C8)),
+            ),
           ),
         ),
       ],
@@ -231,11 +255,18 @@ class _CommentsPageState extends State<CommentsPage> {
         children: [
           toggle,
           if (set == null)
-            const Padding(padding: EdgeInsets.only(top: 16), child: Note('There are no reports for this class yet. Comments open once the school makes them.', tint: Tint.muted))
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Note('There are no reports for this class yet. Comments open once the school makes them.', tint: Tint.muted),
+            )
           else ...[
             Group(title: 'Missing · ${missing.length}', children: [for (final e in missing) _entry(e)]),
             Group(title: 'Written · ${written.length}', children: [for (final e in written) _entry(e)]),
-            if (_entries.isEmpty) Padding(padding: const EdgeInsets.only(top: 16), child: Note('No $who to write here.', tint: Tint.muted)),
+            if (_entries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Note('No $who to write here.', tint: Tint.muted),
+              ),
           ],
           if (!wide) ...[const SizedBox(height: 16), ...rail],
         ],
@@ -287,7 +318,10 @@ class _ScoresPageState extends State<ScoresPage> {
   }
 
   int? _value(String id) => int.tryParse(_ctrl[id]!.text.trim());
-  List<String> get _changed => [for (final k in _kids) if (_value(k.id) != null && _value(k.id) != _before[k.id]) k.id];
+  List<String> get _changed => [
+    for (final k in _kids)
+      if (_value(k.id) != null && _value(k.id) != _before[k.id]) k.id,
+  ];
   bool get _dirty => !_saved && _changed.isNotEmpty;
 
   Future<void> _leave() async {
@@ -300,7 +334,10 @@ class _ScoresPageState extends State<ScoresPage> {
 
   void _save() {
     final w = _w!;
-    final bad = [for (final k in _kids) if (_value(k.id) != null && (_value(k.id)! < 0 || _value(k.id)! > w.marks)) k.name];
+    final bad = [
+      for (final k in _kids)
+        if (_value(k.id) != null && (_value(k.id)! < 0 || _value(k.id)! > w.marks)) k.name,
+    ];
     if (bad.isNotEmpty) {
       toast('Scores are out of ${w.marks}. Check ${bad.first}.', bad: true);
       return;
@@ -317,9 +354,15 @@ class _ScoresPageState extends State<ScoresPage> {
       final k = _kids.firstWhere((k) => k.id == id);
       final score = _value(id)!;
       final st = bytesOf(id);
-      s.sync.act('results', 'score', ResultsScore(student: st, item: item, score: Int64(score)), what: 'Entered ${k.name}\'s score for ${w.title}', local: (l) {
-        patch(l, s.db, 'results', {'student': st, 'item': item}, {'kind': w.kind, 'score': score, 'marker': 1, 'status': 1, 'updated': now});
-      });
+      s.sync.act(
+        'results',
+        'score',
+        ResultsScore(student: st, item: item, score: Int64(score)),
+        what: 'Entered ${k.name}\'s score for ${w.title}',
+        local: (l) {
+          patch(l, s.db, 'results', {'student': st, 'item': item}, {'kind': w.kind, 'score': score, 'marker': 1, 'status': 1, 'updated': now});
+        },
+      );
     }
     _saved = true;
     final none = _kids.where((k) => _value(k.id) == null).length;
@@ -331,7 +374,13 @@ class _ScoresPageState extends State<ScoresPage> {
   Widget build(BuildContext context) {
     final w = _w;
     if (w == null) {
-      return const DrillPage(title: 'Enter scores by hand', children: [SizedBox(height: 16), Note('This work is not one you teach.', tint: Tint.muted)]);
+      return const DrillPage(
+        title: 'Enter scores by hand',
+        children: [
+          SizedBox(height: 16),
+          Note('This work is not one you teach.', tint: Tint.muted),
+        ],
+      );
     }
     final wide = isWide(context);
     final n = _changed.length;
@@ -346,6 +395,16 @@ class _ScoresPageState extends State<ScoresPage> {
         subtitle: '${w.title} · ${w.streamName} · out of ${w.marks}',
         action: n == 0 ? 'Save scores' : 'Save ${plural(n, 'score')}',
         onAction: _save,
+        actions: [
+          WorkMenu(
+            id: widget.item,
+            onEdited: () => setState(() => _w = workById(School.of(context).db, School.of(context).access, widget.item)),
+            onDeleted: () {
+              _saved = true;
+              Navigator.of(context).maybePop();
+            },
+          ),
+        ],
         rail: wide ? [note] : const [],
         children: [
           if (!wide) ...[const SizedBox(height: 4), note],
@@ -366,7 +425,10 @@ class _ScoresPageState extends State<ScoresPage> {
                             Wrap(
                               spacing: 8,
                               crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [Text(k.name, style: Ex.text(size: 15, weight: FontWeight.w600)), if (k.mine) const Pill('Your child', tint: Tint.teal)],
+                              children: [
+                                Text(k.name, style: Ex.text(size: 15, weight: FontWeight.w600)),
+                                if (k.mine) const Pill('Your child', tint: Tint.teal),
+                              ],
                             ),
                             Text('Adm ${k.number}', style: Ex.text(size: 12.5, color: kMuted)),
                           ],
@@ -388,7 +450,10 @@ class _ScoresPageState extends State<ScoresPage> {
                             fillColor: Ex.white,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD5D2C8))),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: Color(0xFFD5D2C8)),
+                            ),
                           ),
                         ),
                       ),

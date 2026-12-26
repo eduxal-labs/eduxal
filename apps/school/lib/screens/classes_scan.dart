@@ -47,7 +47,8 @@ enum SheetUp {
 
 /// One scanned file kept on this device until the school has it.
 class Sheet {
-  Sheet(this.file, this.name, this.bytes, this.added, this.problem, {String? scan, this.up = SheetUp.waiting, this.error, this.final_ = false, this.tries = 0}) : scan = scan ?? hexOf(newId());
+  Sheet(this.file, this.name, this.bytes, this.added, this.problem, {String? scan, this.up = SheetUp.waiting, this.error, this.final_ = false, this.tries = 0})
+    : scan = scan ?? hexOf(newId());
   final String file;
   final String name;
   final int bytes;
@@ -279,12 +280,7 @@ class _ScanPageState extends State<ScanPage> {
   Future<void> _pick({Sheet? replace}) async {
     setState(() => _busy = true);
     try {
-      final r = await FilePicker.platform.pickFiles(
-        dialogTitle: 'Choose scanned sheets',
-        allowMultiple: replace == null,
-        type: FileType.custom,
-        allowedExtensions: _types,
-      );
+      final r = await FilePicker.platform.pickFiles(dialogTitle: 'Choose scanned sheets', allowMultiple: replace == null, type: FileType.custom, allowedExtensions: _types);
       if (r == null || r.files.isEmpty) return;
       await _keep([
         for (final f in r.files)
@@ -312,7 +308,10 @@ class _ScanPageState extends State<ScanPage> {
       await _keep(files, replace: replace);
       unawaited(CunningDocumentScanner.cleanCache().then((_) {}, onError: (_) {}));
     } on CunningDocumentScannerException catch (e) {
-      toast(e.code == 'permission_denied' ? 'Eduxal needs the camera to scan. Allow it in your phone settings, or pick photos instead.' : 'The scanner did not open: ${e.message}', bad: true);
+      toast(
+        e.code == 'permission_denied' ? 'Eduxal needs the camera to scan. Allow it in your phone settings, or pick photos instead.' : 'The scanner did not open: ${e.message}',
+        bad: true,
+      );
     } on MissingPluginException {
       await _pick(replace: replace);
     } catch (e) {
@@ -377,11 +376,7 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Future<void> _options(Sheet x) async {
-    final pick = await pickOne<String>(
-      context,
-      title: x.name,
-      options: [('retake', 'Scan it again', 'Replaces this one'), ('remove', 'Remove', null)],
-    );
+    final pick = await pickOne<String>(context, title: x.name, options: [('retake', 'Scan it again', 'Replaces this one'), ('remove', 'Remove', null)]);
     if (!mounted) return;
     if (pick == 'retake') await (_hasScanner ? _scan(replace: x) : _pick(replace: x));
     if (pick == 'remove') await _remove(x);
@@ -408,13 +403,20 @@ class _ScanPageState extends State<ScanPage> {
           if (canPlace) OptionTile(title: 'Say whose it is', meta: 'Its answers are then marked', on: false, onTap: () => Navigator.of(c).pop('place')),
           if (code == SheetProblem.markingFailed) OptionTile(title: 'Mark it again', on: false, onTap: () => Navigator.of(c).pop('again')),
           if (code == SheetProblem.questionMissing) OptionTile(title: 'Enter the score by hand', meta: 'Out of ${w.marks}', on: false, onTap: () => Navigator.of(c).pop('score')),
-          if (code != SheetProblem.markingFailed && code != SheetProblem.notYours) OptionTile(title: 'Scan it again', meta: code == SheetProblem.questionMissing ? 'The new scan replaces this page' : 'Throws this one away', on: false, onTap: () => Navigator.of(c).pop('rescan')),
+          if (code != SheetProblem.markingFailed && code != SheetProblem.notYours)
+            OptionTile(
+              title: 'Scan it again',
+              meta: code == SheetProblem.questionMissing ? 'The new scan replaces this page' : 'Throws this one away',
+              on: false,
+              onTap: () => Navigator.of(c).pop('rescan'),
+            ),
           OptionTile(title: 'Throw it away', on: false, onTap: () => Navigator.of(c).pop('discard')),
         ],
       ),
     );
     if (pick == null || !mounted) return;
-    void act(String key, GeneratedMessage args, String what, Map<String, Object?>? now) => s.sync.act('results', key, args, what: what, local: (l) => now == null ? l.remove('sheets', {'id': bytesOf(id)}) : patch(l, s.db, 'sheets', {'id': bytesOf(id)}, now));
+    void act(String key, GeneratedMessage args, String what, Map<String, Object?>? now) =>
+        s.sync.act('results', key, args, what: what, local: (l) => now == null ? l.remove('sheets', {'id': bytesOf(id)}) : patch(l, s.db, 'sheets', {'id': bytesOf(id)}, now));
     switch (pick) {
       case 'place':
         await _place(sheet, w);
@@ -435,7 +437,9 @@ class _ScanPageState extends State<ScanPage> {
   Future<void> _place(Rec sheet, Work w) async {
     final s = School.of(context);
     final kids = pupils(s.db, s.access, w.stream);
-    final done = {for (final r in s.db.select('SELECT DISTINCT student FROM sheets WHERE item = ? AND student IS NOT NULL', [bytesOf(widget.item)])) hexOf(r['student'])};
+    final done = {
+      for (final r in s.db.select('SELECT DISTINCT student FROM sheets WHERE item = ? AND student IS NOT NULL', [bytesOf(widget.item)])) hexOf(r['student']),
+    };
     final student = await pickOne<String>(
       context,
       title: 'Whose page is this?',
@@ -456,16 +460,26 @@ class _ScanPageState extends State<ScanPage> {
     );
     if (page == null || !mounted) return;
     final name = kids.firstWhere((k) => k.id == student).name;
-    s.sync.act('results', 'place', ResultsPlace(sheet: sheet['id'] as List<int>, student: bytesOf(student), page: Int64(page)), what: 'Said page $page of ${w.title} is $name\'s', local: (l) {
-      patch(l, s.db, 'sheets', {'id': sheet['id']}, {'student': bytesOf(student), 'page': page, 'status': SheetIs.read, 'problem': null});
-    });
+    s.sync.act(
+      'results',
+      'place',
+      ResultsPlace(sheet: sheet['id'] as List<int>, student: bytesOf(student), page: Int64(page)),
+      what: 'Said page $page of ${w.title} is $name\'s',
+      local: (l) {
+        patch(l, s.db, 'sheets', {'id': sheet['id']}, {'student': bytesOf(student), 'page': page, 'status': SheetIs.read, 'problem': null});
+      },
+    );
   }
 
   void _finish(List<Sheet> list) {
     final s = School.of(context);
     final waiting = list.where((x) => x.ready).length;
     if (waiting > 0) {
-      toast(s.sync.online && !demoMode ? '${plural(waiting, 'scan')} uploading. Marking starts when they arrive.' : '${plural(waiting, 'scan')} saved on this device. They upload by themselves when you are online.');
+      toast(
+        s.sync.online && !demoMode
+            ? '${plural(waiting, 'scan')} uploading. Marking starts when they arrive.'
+            : '${plural(waiting, 'scan')} saved on this device. They upload by themselves when you are online.',
+      );
     }
     Navigator.of(context).pop();
   }
@@ -486,14 +500,20 @@ class _ScanPageState extends State<ScanPage> {
             return (
               workById(db, s.access, widget.item),
               db.select('SELECT h.*, st.name FROM sheets h LEFT JOIN students st ON st.id = h.student WHERE h.item = ? ORDER BY st.name, h.page, h.created', [item]),
-              {for (final r in db.select('SELECT student, count(*) AS n FROM answers WHERE item = ? AND unsure IS NOT NULL GROUP BY student', [item])) hexOf(r['student']): r['n'] as int},
+              {
+                for (final r in db.select('SELECT student, count(*) AS n FROM answers WHERE item = ? AND unsure IS NOT NULL GROUP BY student', [item]))
+                  hexOf(r['student']): r['n'] as int,
+              },
             );
           },
           builder: (context, v) {
             final (w, sheets, unsure) = v;
             final wide = isWide(context);
             final size = w == null ? 0 : streamSize(s.db, w.stream);
-            final kids = {for (final h in sheets) if (h['student'] != null) hexOf(h['student'])}.length;
+            final kids = {
+              for (final h in sheets)
+                if (h['student'] != null) hexOf(h['student']),
+            }.length;
             final reading = sheets.where((h) => h['status'] == SheetIs.reading).length;
             final online = s.sync.online && !demoMode;
             final lists = _lists(list, sheets, unsure, w, online, wide);
@@ -502,7 +522,10 @@ class _ScanPageState extends State<ScanPage> {
               child: demoMode
                   ? const Note('This is the demo, so nothing uploads: scans stay on this device.', tint: Tint.muted)
                   : online
-                  ? const Note('Each scan uploads by itself. The codes on the pages say whose they are, then every answer is marked and you check the unsure ones.', tint: Tint.muted)
+                  ? const Note(
+                      'Each scan uploads by itself. The codes on the pages say whose they are, then every answer is marked and you check the unsure ones.',
+                      tint: Tint.muted,
+                    )
                   : const Note('You are offline. Scans stay on this device and upload by themselves when you are back online.', tint: Tint.amber),
             );
             final title = 'Scan ${w?.title ?? 'papers'}';
@@ -519,7 +542,12 @@ class _ScanPageState extends State<ScanPage> {
                   : [
                       _camera(kids, size),
                       const SizedBox(height: 12),
-                      OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _busy ? null : _pick, icon: const Icon(Icons.photo_library_outlined), label: const Text('Pick photos or a PDF')),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                        onPressed: _busy ? null : _pick,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: const Text('Pick photos or a PDF'),
+                      ),
                       lists,
                       note,
                     ],
@@ -546,7 +574,10 @@ class _ScanPageState extends State<ScanPage> {
                   child: Container(
                     width: 220,
                     height: 270,
-                    decoration: BoxDecoration(border: Border.all(color: const Color(0xFF00BFA5), width: 3), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFF00BFA5), width: 3),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -558,7 +589,10 @@ class _ScanPageState extends State<ScanPage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(color: const Color(0xFF00BFA5), borderRadius: BorderRadius.circular(999)),
-                    child: Text(_hasScanner ? 'Tap to scan · it takes the photo by itself' : 'Pick photos of the pages', style: Ex.text(size: 13, weight: FontWeight.w700, color: const Color(0xFF062B26))),
+                    child: Text(
+                      _hasScanner ? 'Tap to scan · it takes the photo by itself' : 'Pick photos of the pages',
+                      style: Ex.text(size: 13, weight: FontWeight.w700, color: const Color(0xFF062B26)),
+                    ),
                   ),
                 ),
               ),
@@ -571,7 +605,13 @@ class _ScanPageState extends State<ScanPage> {
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
                   child: Row(
                     children: [
-                      SizedBox(width: 84, child: Text('$good of $size', style: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white))),
+                      SizedBox(
+                        width: 84,
+                        child: Text(
+                          '$good of $size',
+                          style: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white),
+                        ),
+                      ),
                       const Spacer(),
                       Tooltip(
                         message: _hasScanner ? 'Scan pages' : 'Pick photos',
@@ -581,7 +621,11 @@ class _ScanPageState extends State<ScanPage> {
                           child: Container(
                             width: 60,
                             height: 60,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white24, border: Border.all(color: Colors.white, width: 4)),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white24,
+                              border: Border.all(color: Colors.white, width: 4),
+                            ),
                           ),
                         ),
                       ),
@@ -590,7 +634,11 @@ class _ScanPageState extends State<ScanPage> {
                         width: 84,
                         child: Align(
                           alignment: Alignment.centerRight,
-                          child: TextButton(onPressed: _busy ? null : _pick, style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text('Files')),
+                          child: TextButton(
+                            onPressed: _busy ? null : _pick,
+                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            child: const Text('Files'),
+                          ),
                         ),
                       ),
                     ],
@@ -603,7 +651,9 @@ class _ScanPageState extends State<ScanPage> {
       ),
       const SizedBox(height: 10),
       Text(
-        _hasScanner ? 'Hold the phone over each page, with its codes showing: Eduxal finds the page, takes the photo when it is flat and sharp, and straightens it. Scan as many as you like in one go, in any order.' : 'Take a photo of each page and pick them here, in any order.',
+        _hasScanner
+            ? 'Hold the phone over each page, with its codes showing: Eduxal finds the page, takes the photo when it is flat and sharp, and straightens it. Scan as many as you like in one go, in any order.'
+            : 'Take a photo of each page and pick them here, in any order.',
         style: Ex.text(size: 13.5, color: kMuted, height: 1.45),
       ),
     ],
@@ -611,7 +661,11 @@ class _ScanPageState extends State<ScanPage> {
 
   Widget _drop() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 44),
-    decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFB9BDCF), width: 2)),
+    decoration: BoxDecoration(
+      color: Ex.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFB9BDCF), width: 2),
+    ),
     child: Column(
       children: [
         const Icon(Icons.upload_file_outlined, size: 36, color: kMuted),
@@ -631,12 +685,14 @@ class _ScanPageState extends State<ScanPage> {
           spacing: 10,
           runSpacing: 10,
           alignment: WrapAlignment.center,
-          children: [
-            FilledButton.icon(onPressed: _busy ? null : _pick, icon: const Icon(Icons.folder_open_outlined, size: 18), label: const Text('Choose files')),
-          ],
+          children: [FilledButton.icon(onPressed: _busy ? null : _pick, icon: const Icon(Icons.folder_open_outlined, size: 18), label: const Text('Choose files'))],
         ),
         const SizedBox(height: 16),
-        Text('Using a scanner? Save the scans as photos or PDFs and choose them here. On a phone, Eduxal scans with the camera.', textAlign: TextAlign.center, style: Ex.text(size: 13, color: kMuted)),
+        Text(
+          'Using a scanner? Save the scans as photos or PDFs and choose them here. On a phone, Eduxal scans with the camera.',
+          textAlign: TextAlign.center,
+          style: Ex.text(size: 13, color: kMuted),
+        ),
       ],
     ),
   );
@@ -645,12 +701,37 @@ class _ScanPageState extends State<ScanPage> {
     Item local(Sheet x) {
       final info = _size(x.bytes);
       if (x.problem != null || (x.up == SheetUp.failed && x.final_)) {
-        return Item(icon: Icons.error_outline, tint: Tint.red, title: x.name, meta: x.problem ?? x.error ?? 'The school did not take it', action: 'Retake', onAction: () => _hasScanner ? _scan(replace: x) : _pick(replace: x), onTap: () => _options(x));
+        return Item(
+          icon: Icons.error_outline,
+          tint: Tint.red,
+          title: x.name,
+          meta: x.problem ?? x.error ?? 'The school did not take it',
+          trailing: IconButton(
+            tooltip: 'Retake',
+            onPressed: () => _hasScanner ? _scan(replace: x) : _pick(replace: x),
+            icon: const Icon(Icons.photo_camera_outlined, size: 20),
+          ),
+          onTap: () => _options(x),
+        );
       }
       return switch (x.up) {
         SheetUp.uploading => Item(icon: Icons.cloud_upload_outlined, title: x.name, meta: info, right: 'Uploading', onTap: () => _options(x)),
-        SheetUp.failed => Item(icon: Icons.sync_problem_outlined, tint: Tint.amber, title: x.name, meta: x.error ?? 'Upload failed · tries again', action: 'Retry', onAction: () => _retry(x), onTap: () => _options(x)),
-        SheetUp.waiting => Item(icon: Icons.hourglass_empty, tint: Tint.muted, title: x.name, meta: online ? info : '$info · uploads when online', right: 'Waiting', onTap: () => _options(x)),
+        SheetUp.failed => Item(
+          icon: Icons.sync_problem_outlined,
+          tint: Tint.amber,
+          title: x.name,
+          meta: x.error ?? 'Upload failed · tries again',
+          trailing: IconButton(tooltip: 'Retry', onPressed: () => _retry(x), icon: const Icon(Icons.refresh, size: 20)),
+          onTap: () => _options(x),
+        ),
+        SheetUp.waiting => Item(
+          icon: Icons.hourglass_empty,
+          tint: Tint.muted,
+          title: x.name,
+          meta: online ? info : '$info · uploads when online',
+          right: 'Waiting',
+          onTap: () => _options(x),
+        ),
       };
     }
 
@@ -676,18 +757,21 @@ class _ScanPageState extends State<ScanPage> {
                   tint: Tint.amber,
                   title: h['name'] == null ? 'Scanned page' : '${h['name']} · page ${h['page']}',
                   meta: SheetProblem.words(h['problem'] as int?),
-                  action: 'Open',
-                  primary: true,
                   onTap: () => _sort(h, w),
                 ),
           ],
         ),
-        Group(title: 'On this device', top: wide && problems.isEmpty && !list.any(stuck) ? 0 : 22, children: [for (final x in list.where((x) => !stuck(x)).toList().reversed) local(x)]),
+        Group(
+          title: 'On this device',
+          top: wide && problems.isEmpty && !list.any(stuck) ? 0 : 22,
+          children: [for (final x in list.where((x) => !stuck(x)).toList().reversed) local(x)],
+        ),
         Group(
           title: 'Papers',
           empty: 'No papers scanned yet.',
           children: [
-            if (reading > 0) Item(icon: Icons.document_scanner_outlined, tint: Tint.muted, title: 'Reading ${plural(reading, 'scan')}', meta: 'They move to their students by themselves'),
+            if (reading > 0)
+              Item(icon: Icons.document_scanner_outlined, tint: Tint.muted, title: 'Reading ${plural(reading, 'scan')}', meta: 'They move to their students by themselves'),
             for (final p in papers.entries) _paper(p.key, p.value, unsure[p.key] ?? 0),
           ],
         ),
@@ -736,8 +820,18 @@ void sampleSheets(SchoolCtx s, String item) {
     Sheet('/nowhere/4.jpg', 'IMG_2204.jpg', 1520000, now - 30000, null, up: SheetUp.failed, error: 'No connection to the school · tries again', tries: 2),
   ]);
   void sheet(int? kid, int? page, int status, {int? problem, bool cuts = true}) => _row(s, {
-    'id': newId(), 'scan': newId(), 'item': bytesOf(item), 'student': kid == null || kid >= kids.length ? null : bytesOf(kids[kid].id), 'page': page, 'pages': page == null ? null : 2,
-    'cuts': cuts ? '[[null,null]]' : null, 'status': status, 'problem': problem, 'staff': newId(), 'created': now, 'updated': now,
+    'id': newId(),
+    'scan': newId(),
+    'item': bytesOf(item),
+    'student': kid == null || kid >= kids.length ? null : bytesOf(kids[kid].id),
+    'page': page,
+    'pages': page == null ? null : 2,
+    'cuts': cuts ? '[[null,null]]' : null,
+    'status': status,
+    'problem': problem,
+    'staff': newId(),
+    'created': now,
+    'updated': now,
   });
   sheet(null, null, SheetIs.problem, problem: SheetProblem.noCode);
   sheet(null, null, SheetIs.problem, problem: SheetProblem.unreadable, cuts: false);

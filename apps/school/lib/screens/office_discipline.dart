@@ -70,7 +70,10 @@ class DisciplineArea extends StatelessWidget {
           events(db, 'i.status = 0 AND i.action IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NOT NULL'),
-          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE i.created >= ? AND i.created <= ? ORDER BY i.created DESC', [since, until]),
+          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE i.created >= ? AND i.created <= ? ORDER BY i.created DESC', [
+            since,
+            until,
+          ]),
           since,
         );
       },
@@ -88,7 +91,10 @@ class DisciplineArea extends StatelessWidget {
           rail: [
             Padding(
               padding: EdgeInsets.only(top: isWide(context) ? 0 : 22),
-              child: Note(canNotify ? 'Guardians are not told until a decision is made and you choose to tell them.' : 'The school decides what happens and tells guardians.', tint: Tint.muted),
+              child: Note(
+                canNotify ? 'Guardians are not told until a decision is made and you choose to tell them.' : 'The school decides what happens and tells guardians.',
+                tint: Tint.muted,
+              ),
             ),
           ],
           children: [
@@ -105,6 +111,7 @@ class DisciplineArea extends StatelessWidget {
                     action: canDecide ? 'Decide' : null,
                     primary: i == 0,
                     onTap: canDecide ? () => openDecide(context, hexOf(waiting[i].id)) : null,
+                    trailing: canEditIncident(s, waiting[i]) ? _EditButton(waiting[i]) : null,
                   ),
               ],
             ),
@@ -117,8 +124,11 @@ class DisciplineArea extends StatelessWidget {
                     tint: Tint.amber,
                     title: '${e.description} · ${joinNames(e.names)}',
                     meta: '${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)]} · ${when(e.created)}',
-                    action: canNotify ? 'Tell guardians' : null,
                     onTap: canNotify ? () => notifyGuardians(context, e) : null,
+                    trailing: _rowButtons([
+                      if (canNotify) IconButton(tooltip: 'Tell guardians', onPressed: () => notifyGuardians(context, e), icon: const Icon(Icons.campaign_outlined, size: 20)),
+                      if (canEditIncident(s, e)) _EditButton(e),
+                    ]),
                   ),
               ],
             ),
@@ -131,8 +141,11 @@ class DisciplineArea extends StatelessWidget {
                     tint: Tint.muted,
                     title: '${e.description} · ${joinNames(e.names)}',
                     meta: '${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)]} · guardians told ${when(e.first['notified'] as int?)}',
-                    action: canClose ? 'Close' : null,
                     onTap: canClose ? () => closeEvent(context, e) : null,
+                    trailing: _rowButtons([
+                      if (canClose) IconButton(tooltip: 'Close', onPressed: () => closeEvent(context, e), icon: const Icon(Icons.check_circle_outline, size: 20)),
+                      if (canEditIncident(s, e)) _EditButton(e),
+                    ]),
                   ),
               ],
             ),
@@ -164,6 +177,64 @@ class DisciplineArea extends StatelessWidget {
       },
     );
   }
+}
+
+Widget? _rowButtons(List<Widget> b) => b.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, children: b);
+
+/// The reporter may correct the kind and what happened while the incident is open (incidents.edit
+/// is "edit own"; the engine refuses once it is closed).
+bool canEditIncident(SchoolCtx s, Event e) => s.access.anywhere('incidents', 'edit') && e.rows.any((r) => r['status'] == 0 && sameId(r['staff'], s.meBytes));
+
+class _EditButton extends StatelessWidget {
+  const _EditButton(this.event);
+  final Event event;
+  @override
+  Widget build(BuildContext context) => IconButton(tooltip: 'Edit', onPressed: () => editIncident(context, event), icon: const Icon(Icons.edit_outlined, size: 20));
+}
+
+/// incidents.edit for every open row of the event that this person reported.
+Future<void> editIncident(BuildContext context, Event e) async {
+  final s = School.of(context);
+  final rows = [
+    for (final r in e.rows)
+      if (r['status'] == 0 && sameId(r['staff'], s.meBytes)) r,
+  ];
+  if (rows.isEmpty) {
+    return inform(context, title: 'This incident cannot be edited', body: 'Only the person who reported it can change it, and only while it is open.');
+  }
+  final ok = await openForm(
+    context,
+    title: 'Edit the incident',
+    intro: rows.length == 1 ? null : 'The change applies to all ${rows.length} students reported together.',
+    submit: 'Save',
+    fields: [
+      FieldSpec(
+        'kind',
+        'Kind',
+        type: FieldType.select,
+        required: true,
+        options: [for (var i = 0; i < incidentKinds.length; i++) ('$i', incidentKinds[i])],
+        value: '${((e.first['kind'] as int?) ?? 0).clamp(0, 4)}',
+      ),
+      FieldSpec('description', 'What happened', type: FieldType.textarea, required: true, value: e.description, max: 1000),
+    ],
+    onSubmit: (v) async {
+      final kind = int.tryParse(v.text('kind') ?? '') ?? 0;
+      final what = (v.text('description') ?? '').trim();
+      if (what.isEmpty) throw ApiError(0, 'bad_args', 'Say what happened.');
+      final ms = DateTime.now().millisecondsSinceEpoch;
+      for (final r in rows) {
+        s.sync.act(
+          'incidents',
+          'edit',
+          IncidentsEdit(id: r['id'] as List<int>, kind: Int64(kind), description: what),
+          what: 'Edited the incident for ${r['sname']}',
+          local: (l) => upd(l, s.db, 'incidents', {'id': r['id'], 'kind': kind, 'description': what, 'updated': ms}),
+        );
+      }
+    },
+  );
+  if (ok) done('Incident saved.', offline: !s.sync.online);
 }
 
 /// Decide on an event: one decision for everyone in it, and optionally tell guardians now.
@@ -444,7 +515,9 @@ AreaSummary disciplineSummary(SchoolCtx s) {
     return AreaSummary(mine == 0 ? 'Report an incident' : '${plural(mine, 'incident')} you reported');
   }
   final waiting = s.access.anywhere('incidents', 'decide') ? s.db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NULL') : 0;
-  final untold = s.access.anywhere('incidents', 'notify') ? s.db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NOT NULL AND notified IS NULL') : 0;
+  final untold = s.access.anywhere('incidents', 'notify')
+      ? s.db.count('SELECT count(DISTINCT event) FROM incidents WHERE status = 0 AND action IS NOT NULL AND notified IS NULL')
+      : 0;
   final parts = [waiting == 0 ? 'Nothing waiting for a decision' : '${plural(waiting, 'incident')} to decide', if (untold > 0) '$untold to tell guardians'];
   return AreaSummary(parts.join(' · '), waiting + untold);
 }

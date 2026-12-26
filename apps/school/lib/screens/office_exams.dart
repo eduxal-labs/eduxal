@@ -17,7 +17,6 @@ import 'office.dart';
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
 
-
 /// Reports of one class for one exam (or the term report when exam is null).
 class ReportSet {
   ReportSet({
@@ -125,7 +124,11 @@ class ExamsArea extends StatelessWidget {
         }
         final note = const Note('Publishing tells guardians. Reports stay live after that: a corrected mark updates the mean and position.', tint: Tint.muted);
         return AreaPage(
-          title: switch (part) { ExamsPart.exams => 'Exams', ExamsPart.grades => 'Report cards', _ => 'Exams and reports' },
+          title: switch (part) {
+            ExamsPart.exams => 'Exams',
+            ExamsPart.grades => 'Report cards',
+            _ => 'Exams and reports',
+          },
           subtitle: scoped == null ? term : null,
           action: showGrades && canPublish && ready.isNotEmpty ? 'Publish the ready reports' : null,
           onAction: () => publishSets(context, ready),
@@ -134,42 +137,47 @@ class ExamsArea extends StatelessWidget {
           rail: [if (showGrades) note],
           children: [
             if (showExams)
-            Group(
-              title: 'Exams',
-              empty: 'No exams this term yet.',
-              trailing: s.access.anywhere('exams', 'create') ? PlusButton(tooltip: 'New exam', onPressed: () => newExam(context, term: termId, termName: term)) : null,
-              children: [
-                for (final e in exams)
-                  Item(
-                    icon: Icons.description_outlined,
-                    tint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.ink,
-                    title: (e['name'] as String?) ?? 'Exam',
-                    meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}',
-                    right: examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
-                    rightTint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.muted,
-                    onTap: () => go(context, ExamPage(exam: hexOf(e['id']))),
-                  ),
-              ],
-            ),
-            if (showGrades)
-            for (final ex in byExam.entries)
-              TableGroup(
-                title: ex.key == 'Term report' ? 'Term reports by class' : '${ex.key} reports by class',
-                cols: const [Col('Class', 2), Col('Results in', 2), Col('Comments', 2), Col('State', 3)],
-                rows: [
-                  for (final x in ex.value)
-                    Row4(
-                      [x.cls, '${x.results} of ${x.students}', '${x.comments} of ${x.reports}', x.state],
-                      title: x.cls,
-                      meta: '${x.results}/${x.students} results · ${x.comments}/${x.reports} comments',
-                      right: x.state,
-                      rightTint: x.tint,
-                      icon: Icons.groups_outlined,
-                      tint: x.tint,
-                      onTap: () => go(context, ClassReportsPage(set: x)),
+              Group(
+                title: 'Exams',
+                empty: 'No exams this term yet.',
+                trailing: s.access.anywhere('exams', 'create')
+                    ? PlusButton(
+                        tooltip: 'New exam',
+                        onPressed: () => newExam(context, term: termId, termName: term),
+                      )
+                    : null,
+                children: [
+                  for (final e in exams)
+                    Item(
+                      icon: Icons.description_outlined,
+                      tint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.ink,
+                      title: (e['name'] as String?) ?? 'Exam',
+                      meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}',
+                      right: examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
+                      rightTint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.muted,
+                      onTap: () => go(context, ExamPage(exam: hexOf(e['id']))),
                     ),
                 ],
               ),
+            if (showGrades)
+              for (final ex in byExam.entries)
+                TableGroup(
+                  title: ex.key == 'Term report' ? 'Term reports by class' : '${ex.key} reports by class',
+                  cols: const [Col('Class', 2), Col('Results in', 2), Col('Comments', 2), Col('State', 3)],
+                  rows: [
+                    for (final x in ex.value)
+                      Row4(
+                        [x.cls, '${x.results} of ${x.students}', '${x.comments} of ${x.reports}', x.state],
+                        title: x.cls,
+                        meta: '${x.results}/${x.students} results · ${x.comments}/${x.reports} comments',
+                        right: x.state,
+                        rightTint: x.tint,
+                        icon: Icons.groups_outlined,
+                        tint: x.tint,
+                        onTap: () => go(context, ClassReportsPage(set: x)),
+                      ),
+                  ],
+                ),
             if (showGrades && byExam.isEmpty) const Group(title: 'Reports by class', empty: 'No reports have been made this term yet.', children: []),
           ],
         );
@@ -257,7 +265,7 @@ class ClassReportsPage extends StatelessWidget {
       tables: const {'reports', 'students', 'bands'},
       query: (db, s) {
         final rows = db.select(
-          '''SELECT r.id, r.mean, r.rank, r.cohort, r.comment, r.status, r.published, st.name, st.number, b.label AS band
+          '''SELECT r.id, r.mean, r.rank, r.cohort, r.comment, r.remark, r.status, r.published, st.name, st.number, b.label AS band
              FROM reports r JOIN students st ON st.id = r.student LEFT JOIN bands b ON b.id = r.band
              WHERE r.term = ? AND r.stream = ? AND r.exam IS ? ORDER BY r.rank IS NULL, r.rank, st.name''',
           [set.term, set.stream, set.exam],
@@ -271,6 +279,8 @@ class ClassReportsPage extends StatelessWidget {
         final missing = rows.where((r) => (r['comment'] as String?)?.isNotEmpty != true).toList();
         final canAll = s.access.anywhere('reports', 'publish_all') && x.ready;
         final canOne = s.access.anywhere('reports', 'publish');
+        final canUnpublish = s.access.anywhere('reports', 'unpublish');
+        final canRemark = s.access.anywhere('reports', 'remark');
         String mean(Object? m) => m == null ? 'No marks yet' : 'Mean ${((m as int) / 100).toStringAsFixed(0)}%';
         String pos(Map<String, Object?> r) => r['rank'] == null ? '' : '${r['rank']} of ${r['cohort']}';
         return DetailPage(
@@ -322,8 +332,7 @@ class ClassReportsPage extends StatelessWidget {
                     rightTint: Tint.teal,
                     icon: Icons.person_outline,
                     tint: r['status'] == 1 ? Tint.teal : Tint.muted,
-                    action: r['status'] != 1 && canOne && (r['comment'] as String?)?.isNotEmpty == true ? 'Publish' : null,
-                    onAction: () => _publishOne(context, r),
+                    onTap: canOne || canUnpublish || canRemark ? () => _open(context, r) : null,
                   ),
               ],
             ),
@@ -338,6 +347,73 @@ class ClassReportsPage extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// One report: publish, unpublish or write the head teacher's remark, whichever the person may do.
+  Future<void> _open(BuildContext context, Map<String, Object?> r) async {
+    final a = School.of(context).access;
+    final name = (r['name'] as String?) ?? 'Report';
+    final published = r['status'] == 1;
+    final hasComment = (r['comment'] as String?)?.isNotEmpty == true;
+    final remark = (r['remark'] as String?) ?? '';
+    final options = <(String, String, String?)>[
+      if (!published && a.anywhere('reports', 'publish'))
+        ('publish', 'Publish', hasComment ? 'Guardians are told and can see it' : 'The class teacher\'s comment is still missing'),
+      if (published && a.anywhere('reports', 'unpublish')) ('unpublish', 'Unpublish', 'Guardians no longer see it until it is published again'),
+      if (a.anywhere('reports', 'remark')) ('remark', remark.isEmpty ? 'Write the head teacher\'s remark' : 'Change the head teacher\'s remark', remark.isEmpty ? null : remark),
+    ];
+    if (options.isEmpty) return;
+    final pick = await pickOne<String>(context, title: name, options: options);
+    if (pick == null || !context.mounted) return;
+    if (pick == 'publish') {
+      if (!hasComment) {
+        return inform(context, title: 'Not ready to publish', body: '$name\'s report has no class teacher comment yet. The class teacher writes it first.');
+      }
+      return _publishOne(context, r);
+    }
+    if (pick == 'unpublish') return _unpublish(context, r);
+    return _remark(context, r);
+  }
+
+  Future<void> _unpublish(BuildContext context, Map<String, Object?> r) async {
+    final s = School.of(context);
+    final name = (r['name'] as String?) ?? 'this student';
+    if (!await confirm(context, title: 'Unpublish $name\'s report?', body: 'Guardians stop seeing it until it is published again. Marks and comments stay.', yes: 'Unpublish')) {
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    s.sync.act(
+      'reports',
+      'unpublish',
+      ReportsUnpublish(id: r['id'] as List<int>),
+      what: 'Unpublished $name\'s report',
+      local: (l) => upd(l, s.db, 'reports', {'id': r['id'], 'status': 0, 'published': null, 'updated': now}),
+    );
+    done('Report unpublished.', offline: !s.sync.online);
+  }
+
+  Future<void> _remark(BuildContext context, Map<String, Object?> r) async {
+    final s = School.of(context);
+    final name = (r['name'] as String?) ?? 'this student';
+    final ok = await openForm(
+      context,
+      title: 'Head teacher\'s remark',
+      intro: 'On $name\'s report, below the class teacher\'s comment. Leave it empty to take it off.',
+      submit: 'Save',
+      fields: [FieldSpec('remark', 'Remark', type: FieldType.textarea, value: (r['remark'] as String?) ?? '', max: 500)],
+      onSubmit: (v) async {
+        final text = (v.text('remark') ?? '').trim();
+        final now = DateTime.now().millisecondsSinceEpoch;
+        s.sync.act(
+          'reports',
+          'remark',
+          ReportsRemark(id: r['id'] as List<int>, remark: text),
+          what: 'Wrote the remark on $name\'s report',
+          local: (l) => upd(l, s.db, 'reports', {'id': r['id'], 'remark': text.isEmpty ? null : text, 'updated': now}),
+        );
+      },
+    );
+    if (ok) done('Remark saved.', offline: !s.sync.online);
   }
 
   Future<void> _publishOne(BuildContext context, Map<String, Object?> r) async {
