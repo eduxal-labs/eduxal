@@ -15,11 +15,12 @@ import '../sync/school.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
+import 'fees_edit.dart';
 
 const methods = ['Cash', 'M-Pesa', 'Bank transfer', 'Cheque', 'Sponsor'];
 String methodName(Object? m) => methods[((m as int?) ?? 0).clamp(0, 4)];
 
-const _kinds = ['Discount', 'School sponsorship', 'Bursary', 'Outside sponsor'];
+const waiverKinds = ['Discount', 'School sponsorship', 'Bursary', 'Outside sponsor'];
 
 /// An invoice that still has something to pay.
 class OpenInvoice {
@@ -72,8 +73,11 @@ String paymentMeta(Map<String, Object?> p) => [
 /// Apply a payment's unused credit to one of its student's open invoices.
 Future<void> openApply(BuildContext context, String payment) {
   final s = School.of(context);
-  final p = s.db.first('''SELECT p.*, st.name AS sname, p.amount - coalesce((SELECT sum(amount) FROM settlements WHERE payment = p.id), 0) AS free
-      FROM payments p LEFT JOIN students st ON st.id = p.student WHERE p.id = ?''', [bytesOf(payment)]);
+  final p = s.db.first(
+    '''SELECT p.*, st.name AS sname, p.amount - coalesce((SELECT sum(amount) FROM settlements WHERE payment = p.id), 0) AS free
+      FROM payments p LEFT JOIN students st ON st.id = p.student WHERE p.id = ?''',
+    [bytesOf(payment)],
+  );
   if (p == null) return Future.value();
   return sheet<void>(
     context,
@@ -383,9 +387,9 @@ String waiverLine(SchoolCtx s, Map<String, Object?> w) {
       : '${cash(s, w['amount'] as int?)} off ${(w['line'] as String?)?.toLowerCase() ?? 'the invoice'}';
   return [
     what,
-    _kinds[((w['kind'] as int?) ?? 0).clamp(0, 3)],
+    waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 3)],
     if ((w['sponsor'] as String?)?.isNotEmpty == true) 'sponsor: ${w['sponsor']}',
-    if ((w['reason'] as String?)?.isNotEmpty == true && w['reason'] != _kinds[((w['kind'] as int?) ?? 0).clamp(0, 3)]) '${w['reason']}',
+    if ((w['reason'] as String?)?.isNotEmpty == true && w['reason'] != waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 3)]) '${w['reason']}',
   ].join(' · ');
 }
 
@@ -542,6 +546,10 @@ class StructurePage extends StatelessWidget {
         final invoices = st['invoices'] as int;
         final missing = st['missing'] as int;
         final canRefresh = missing > 0 && s.access.anywhere('structures', 'refresh');
+        final canAdd = status == 0 && s.access.anywhere('fees', 'add');
+        final canEditLine = status == 0 && s.access.anywhere('fees', 'edit');
+        final canRemove = status == 0 && s.access.anywhere('fees', 'remove');
+        final editable = status == 0 && (canAdd || canEditLine || canRemove);
         final required = lines.where((f) => f['optional'] != 1).fold(0, (n, f) => n + ((f['amount'] as int?) ?? 0));
         return DetailPage(
           kind: 'Fee structure',
@@ -552,15 +560,15 @@ class StructurePage extends StatelessWidget {
             chips: [ToneChip(structureState(status), tone: status == 0 ? Tone.info : (status == 1 ? Tone.ok : Tone.off))],
             closeRoom: false,
           ),
-          attention: [
-            if (missing > 0) (text: '${plural(missing, 'student')} joined after publishing and ${missing == 1 ? 'has' : 'have'} no invoice yet', tone: Tone.wait),
-          ],
+          attention: [if (missing > 0) (text: '${plural(missing, 'student')} joined after publishing and ${missing == 1 ? 'has' : 'have'} no invoice yet', tone: Tone.wait)],
           actions: [
             if (status == 0 && s.access.anywhere('structures', 'publish')) Tip(icon: LucideIcons.send, label: 'Publish', primary: true, onPressed: () => _publish(context, st)),
+            if (status == 0 && s.access.anywhere('structures', 'edit')) Tip(icon: LucideIcons.pencil, label: 'Edit', onPressed: () => editStructure(context, st)),
             if (canRefresh) Tip(icon: Icons.receipt_long_outlined, label: 'Invoice ${plural(missing, 'new student')}', primary: true, onPressed: () => _refresh(context, st)),
             if (status == 1 && s.access.anywhere('structures', 'copy'))
               Tip(icon: Icons.copy_outlined, label: next == null ? 'Copy to next term' : 'Copy to ${next['name']}', onPressed: () => _copy(context, st, next)),
-            if (status == 1 && s.access.anywhere('structures', 'close')) Tip(icon: actionIcon('close'), label: 'Close', danger: true, onPressed: () => _close(context, st)),
+            if (status < 2 && s.access.anywhere('structures', 'close'))
+              Tip(icon: status == 0 ? LucideIcons.trash2 : actionIcon('close'), label: status == 0 ? 'Discard draft' : 'Close', danger: true, onPressed: () => _close(context, st)),
           ],
           facts: [
             KeyFact('Per student', cash(s, st['per'] as int)),
@@ -576,24 +584,67 @@ class StructurePage extends StatelessWidget {
             ('Status', structureState(status)),
           ],
           children: [
-            TableGroup(
-              title: 'Lines',
-              top: 20,
-              cols: const [Col('Item', 3), Col('Amount', 2), Col('Required', 2)],
-              rows: [
-                for (final f in lines)
-                  Row4(
-                    [(f['name'] as String?) ?? '', cash(s, f['amount'] as int?), f['optional'] == 1 ? 'Optional' : 'Yes'],
-                    title: (f['name'] as String?) ?? '',
-                    meta: f['optional'] == 1 ? 'Optional · guardians choose' : 'Required',
-                    right: cash(s, f['amount'] as int?),
-                    rightTint: Tint.ink,
-                    icon: Icons.receipt_long_outlined,
-                    tint: f['optional'] == 1 ? Tint.muted : Tint.ink,
-                  ),
-              ],
-              empty: 'No lines yet.',
-            ),
+            if (editable && lines.isEmpty)
+              EmptyPage(
+                icon: Icons.receipt_long_outlined,
+                title: 'No fee lines yet',
+                body: 'Add what each student pays, like tuition or lunch. Optional lines are paid only by those who choose them.',
+                addIcon: canAdd ? LucideIcons.listPlus : null,
+                addLabel: canAdd ? 'Add a fee line' : null,
+                onAdd: canAdd ? () => openLine(context, st) : null,
+              )
+            else if (editable)
+              Group(
+                title: 'Lines',
+                top: 20,
+                trailing: canAdd ? IconButton.outlined(tooltip: 'Add a fee line', onPressed: () => openLine(context, st), icon: const Icon(LucideIcons.listPlus, size: 18)) : null,
+                children: [
+                  for (final f in lines)
+                    Item(
+                      icon: Icons.receipt_long_outlined,
+                      tint: f['optional'] == 1 ? Tint.muted : Tint.ink,
+                      title: (f['name'] as String?) ?? '',
+                      meta: f['optional'] == 1 ? 'Optional · guardians choose' : 'Required',
+                      right: cash(s, f['amount'] as int?),
+                      rightTint: Tint.ink,
+                      onTap: canEditLine ? () => openLine(context, st, line: f) : null,
+                      trailing: canEditLine || canRemove
+                          ? PopupMenuButton<String>(
+                              tooltip: 'More',
+                              icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
+                              onSelected: (v) => v == 'edit' ? openLine(context, st, line: f) : removeLine(context, st, f),
+                              itemBuilder: (_) => [
+                                if (canEditLine) const PopupMenuItem(value: 'edit', child: Text('Edit line')),
+                                if (canRemove)
+                                  PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text('Remove line', style: Ex.text(size: 15, color: Ex.redInk)),
+                                  ),
+                              ],
+                            )
+                          : null,
+                    ),
+                ],
+              )
+            else
+              TableGroup(
+                title: 'Lines',
+                top: 20,
+                cols: const [Col('Item', 3), Col('Amount', 2), Col('Required', 2)],
+                rows: [
+                  for (final f in lines)
+                    Row4(
+                      [(f['name'] as String?) ?? '', cash(s, f['amount'] as int?), f['optional'] == 1 ? 'Optional' : 'Yes'],
+                      title: (f['name'] as String?) ?? '',
+                      meta: f['optional'] == 1 ? 'Optional · guardians choose' : 'Required',
+                      right: cash(s, f['amount'] as int?),
+                      rightTint: Tint.ink,
+                      icon: Icons.receipt_long_outlined,
+                      tint: f['optional'] == 1 ? Tint.muted : Tint.ink,
+                    ),
+                ],
+                empty: 'No lines yet.',
+              ),
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Note(
@@ -611,6 +662,10 @@ class StructurePage extends StatelessWidget {
 
   Future<void> _publish(BuildContext context, Map<String, Object?> st) async {
     final s = School.of(context);
+    if ((st['lines'] as List).isEmpty) {
+      await inform(context, title: 'Add a fee line first', body: 'A structure with no lines would make empty invoices. Add what each student pays, then publish.');
+      return;
+    }
     final ok = await confirm(
       context,
       title: 'Publish ${st['name']}?',
@@ -639,9 +694,11 @@ class StructurePage extends StatelessWidget {
     final s = School.of(context);
     final ok = await confirm(
       context,
-      title: 'Close ${st['name']}?',
-      body: 'No more invoices are made from it, also not for students who join later. Invoices already made stay as they are.',
-      yes: 'Close',
+      title: st['status'] == 0 ? 'Discard ${st['name']}?' : 'Close ${st['name']}?',
+      body: st['status'] == 0
+          ? 'The draft is closed without making any invoice. It stays listed as closed.'
+          : 'No more invoices are made from it, also not for students who join later. Invoices already made stay as they are.',
+      yes: st['status'] == 0 ? 'Discard' : 'Close',
       danger: true,
     );
     if (!ok) return;
@@ -652,7 +709,7 @@ class StructurePage extends StatelessWidget {
       what: 'Closed ${st['name']}',
       local: (l) => upd(l, s.db, 'structures', {'id': st['id'], 'status': 2}),
     );
-    done('Structure closed.', offline: !s.sync.online);
+    done(st['status'] == 0 ? 'Draft discarded.' : 'Structure closed.', offline: !s.sync.online);
   }
 
   Future<void> _copy(BuildContext context, Map<String, Object?> st, Map<String, Object?>? next) async {

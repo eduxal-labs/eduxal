@@ -19,6 +19,7 @@ import 'office_b_fees.dart';
 import 'academics.dart' show scopedTerm;
 import 'mpesa.dart';
 import 'invoices_send.dart';
+import 'fees_edit.dart';
 import '../ui/summary.dart' show streamName;
 
 class FeesData {
@@ -49,8 +50,11 @@ class FeesData {
   late final recent = scope == null
       ? db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
       ORDER BY p.paid DESC LIMIT 8''')
-      : db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
-      WHERE p.paid BETWEEN ? AND ? ORDER BY p.paid DESC LIMIT 200''', [scope!.starts, scope!.ends]);
+      : db.select(
+          '''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
+      WHERE p.paid BETWEEN ? AND ? ORDER BY p.paid DESC LIMIT 200''',
+          [scope!.starts, scope!.ends],
+        );
 }
 
 class FeesArea extends StatefulWidget {
@@ -77,12 +81,15 @@ class _FeesAreaState extends State<FeesArea> {
       builder: (context, d) {
         final canRecord = s.access.anywhere('payments', 'cash') || s.access.anywhere('payments', 'bank');
         final canPush = s.access.anywhere('requests', 'push');
+        final canCreate = s.access.anywhere('structures', 'create');
+        final canCharge = s.access.anywhere('invoices', 'charge');
+        final canWaive = s.access.anywhere('waivers', 'create');
         final ch = d.channel;
         final todo = d.waivers.length + d.toApply.length + d.failed.length;
         final tabs = <(String, String)>[
           ('todo', todo > 0 ? 'To do · $todo' : 'To do'),
           ('payments', 'Payments'),
-          if (d.owed.isNotEmpty) ('owing', 'Owing'),
+          if (d.owed.isNotEmpty || canCharge || canWaive) ('owing', 'Owing'),
           ('structures', 'Structures'),
         ];
         final tab = _tab != null && tabs.any((t) => t.$1 == _tab) ? _tab! : (todo > 0 ? 'todo' : 'payments');
@@ -130,7 +137,9 @@ class _FeesAreaState extends State<FeesArea> {
               Group(
                 title: 'M-Pesa prompts that did not go through',
                 top: 18,
-                trailing: canPush && d.failed.length > 1 ? TextButton(onPressed: () => resendRequests(context, d.failed), child: const Text('Send all again')) : null,
+                trailing: canPush && d.failed.length > 1
+                    ? IconButton.outlined(tooltip: 'Send all again', onPressed: () => resendRequests(context, d.failed), icon: const Icon(LucideIcons.rotateCw, size: 18))
+                    : null,
                 children: [
                   for (final r in d.failed)
                     Item(
@@ -164,29 +173,38 @@ class _FeesAreaState extends State<FeesArea> {
               ),
           ],
         );
-        final structuresBody = TableGroup(
-          title: 'Fee structures',
-          top: 18,
-          cols: const [Col('Structure', 4), Col('Applies to', 2), Col('Per student', 2), Col('State', 2)],
-          empty: 'No fee structures yet.',
-          rows: [
-            for (final st in d.structures)
-              Row4(
-                [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), structureState(st['status'])],
-                title: (st['name'] as String?) ?? '',
-                meta: '${appliesTo(d.db, st)} · ${cash(s, perStudent(d.db, st['id']))} per student',
-                right: structureState(st['status']),
-                rightTint: st['status'] == 0
-                    ? Tint.amber
-                    : st['status'] == 1
-                    ? Tint.teal
-                    : Tint.muted,
+        final structuresBody = d.structures.isEmpty
+            ? EmptyPage(
                 icon: Icons.receipt_long_outlined,
-                tint: st['status'] == 0 ? Tint.amber : Tint.ink,
-                onTap: () => go(context, StructurePage(id: hexOf(st['id']))),
-              ),
-          ],
-        );
+                title: 'No fee structures yet',
+                body: 'A fee structure lists what students pay for a term. Publish it to invoice every student it applies to.',
+                addIcon: canCreate ? LucideIcons.filePlus : null,
+                addLabel: canCreate ? 'New fee structure' : null,
+                onAdd: canCreate ? () => newStructure(context) : null,
+              )
+            : TableGroup(
+                title: 'Fee structures',
+                top: 18,
+                cols: const [Col('Structure', 4), Col('Applies to', 2), Col('Per student', 2), Col('State', 2)],
+                empty: 'No fee structures yet.',
+                rows: [
+                  for (final st in d.structures)
+                    Row4(
+                      [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), structureState(st['status'])],
+                      title: (st['name'] as String?) ?? '',
+                      meta: '${appliesTo(d.db, st)} · ${cash(s, perStudent(d.db, st['id']))} per student',
+                      right: structureState(st['status']),
+                      rightTint: st['status'] == 0
+                          ? Tint.amber
+                          : st['status'] == 1
+                          ? Tint.teal
+                          : Tint.muted,
+                      icon: Icons.receipt_long_outlined,
+                      tint: st['status'] == 0 ? Tint.amber : Tint.ink,
+                      onTap: () => go(context, StructurePage(id: hexOf(st['id']))),
+                    ),
+                ],
+              );
         final creditBody = Group(
           title: 'Credit held',
           top: 18,
@@ -203,34 +221,57 @@ class _FeesAreaState extends State<FeesArea> {
           ],
         );
         final canSend = s.access.anywhere('invoices', 'send');
-        final owingBody = TableGroup(
-          title: 'Owing',
-          top: 18,
-          cols: const [Col('Student', 3), Col('Class', 2), Col('Owes', 2), Col('Invoice', 2)],
-          empty: 'Nobody owes.',
-          rows: [
-            for (final o in d.owed)
-              Row4(
-                [o.name, o.stream == null ? 'No class' : streamName(d.db, o.stream!), cash(s, o.balance), sentWords(o.sent)],
-                title: o.name,
-                meta: '${o.stream == null ? 'No class' : streamName(d.db, o.stream!)} · ${sentWords(o.sent)}${o.inApp == 0 ? ' · no guardian in the app' : ''}',
-                right: cash(s, o.balance),
-                rightTint: Tint.red,
-                icon: o.sent == null ? Icons.receipt_long_outlined : Icons.mark_email_read_outlined,
-                tint: o.sent == null ? Tint.amber : Tint.teal,
-                onTap: canSend ? () => sendOne(context, o) : () => openStudent(context, o.student),
-              ),
-          ],
-        );
+        final owingBody = d.owed.isEmpty
+            ? EmptyPage(
+                icon: Icons.receipt_long_outlined,
+                title: 'Nobody owes',
+                body: 'Students with an unpaid invoice show here. A one-off charge, like a trip, is its own invoice.',
+                addIcon: canCharge ? LucideIcons.filePlus : null,
+                addLabel: canCharge ? 'Add a one-off charge' : null,
+                onAdd: canCharge ? () => chargeStudent(context) : null,
+              )
+            : TableGroup(
+                title: 'Owing',
+                top: 18,
+                cols: const [Col('Student', 3), Col('Class', 2), Col('Owes', 2), Col('Invoice', 2)],
+                empty: 'Nobody owes.',
+                rows: [
+                  for (final o in d.owed)
+                    Row4(
+                      [o.name, o.stream == null ? 'No class' : streamName(d.db, o.stream!), cash(s, o.balance), sentWords(o.sent)],
+                      title: o.name,
+                      meta: '${o.stream == null ? 'No class' : streamName(d.db, o.stream!)} · ${sentWords(o.sent)}${o.inApp == 0 ? ' · no guardian in the app' : ''}',
+                      right: cash(s, o.balance),
+                      rightTint: Tint.red,
+                      icon: o.sent == null ? Icons.receipt_long_outlined : Icons.mark_email_read_outlined,
+                      tint: o.sent == null ? Tint.amber : Tint.teal,
+                      onTap: () => openStudentFees(context, o.student),
+                    ),
+                ],
+              );
         final canChannels = s.access.anywhere('channels', 'manage');
         return AreaPage(
           title: 'Fees',
           subtitle: scope == null ? d.term?.name : null,
-          // the + adds to what the tab lists: payments
-          action: canRecord && tab == 'payments' ? 'Record a payment' : null,
-          onAction: () => openRecord(context),
+          // the + adds to what the tab lists (hidden while the tab is empty: its empty state has the button)
+          action: switch (tab) {
+            'payments' when canRecord => 'Record a payment',
+            'structures' when canCreate && d.structures.isNotEmpty => 'New fee structure',
+            'owing' when canCharge && d.owed.isNotEmpty => 'Add a one-off charge',
+            _ => null,
+          },
+          icon: switch (tab) {
+            'structures' || 'owing' => LucideIcons.filePlus,
+            _ => Icons.add,
+          },
+          onAction: switch (tab) {
+            'structures' => () => newStructure(context),
+            'owing' => () => chargeStudent(context),
+            _ => () => openRecord(context),
+          },
           tools: [
-            if (canSend && tab == 'owing')
+            if (canWaive && tab == 'owing') IconButton.outlined(tooltip: 'Add a waiver', onPressed: () => newWaiver(context), icon: const Icon(LucideIcons.badgePercent, size: 20)),
+            if (canSend && tab == 'owing' && d.owed.isNotEmpty)
               IconButton.outlined(tooltip: 'Send invoices to guardians', onPressed: () => sendMany(context, d.owed), icon: const Icon(LucideIcons.send, size: 20)),
             if (canChannels)
               IconButton.outlined(
@@ -274,7 +315,8 @@ AreaSummary feesSummary(SchoolCtx s) {
   return AreaSummary(parts.join(' · '), count);
 }
 
-/// START screens for this area: fees (record a payment), structure, match (apply credit), waivers, payment,
+/// START screens for this area: fees (record a payment), fees-structures, structure, structure-new,
+/// structure-draft, student-fees, charge, waiver, match (apply credit), waivers, payment,
 /// channels (payment details).
 void devFees(BuildContext c0, SchoolCtx s, String key) {
   final c = devCtx(c0);
@@ -294,6 +336,27 @@ void devFees(BuildContext c0, SchoolCtx s, String key) {
       );
     case 'fees':
       openRecord(c);
+    case 'fees-structures':
+      devGo(
+        c,
+        s,
+        Scaffold(
+          appBar: AppBar(title: const Text('Fees')),
+          body: const FeesArea(tab: 'structures'),
+        ),
+      );
+    case 'structure-new':
+      newStructure(c);
+    case 'structure-draft':
+      final st = s.db.first('SELECT id FROM structures WHERE status = 0 LIMIT 1') ?? s.db.first('SELECT id FROM structures LIMIT 1');
+      if (st != null) go(c, StructurePage(id: hexOf(st['id'])));
+    case 'student-fees':
+      final st = s.db.first('SELECT student FROM invoices GROUP BY student ORDER BY count(*) DESC LIMIT 1');
+      if (st != null) openStudentFees(c, hexOf(st['student']));
+    case 'charge':
+      chargeStudent(c);
+    case 'waiver':
+      newWaiver(c);
     case 'structure':
       final st = s.db.first('SELECT id FROM structures ORDER BY (SELECT count(*) FROM invoices i WHERE i.structure = structures.id) DESC LIMIT 1');
       if (st != null) go(c, StructurePage(id: hexOf(st['id'])));
