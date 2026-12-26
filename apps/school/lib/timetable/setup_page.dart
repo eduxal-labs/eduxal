@@ -420,8 +420,7 @@ class _SetupPageState extends State<SetupPage> {
           child: DrillPage(
             title: 'Make a timetable',
             subtitle: 'Step ${step + 1} of ${_steps.length} · ${_steps[step]}',
-            action: last ? 'Make the timetable' : 'Next',
-            onAction: last ? () => _make(d) : () => setState(() => step++),
+            nav: StepNav(first: step == 0, last: last, onPrevious: () => setState(() => step--), onNext: () => setState(() => step++), onSave: () => _make(d)),
             rail: wide ? narrow([steps]) : const [],
             children: [
               if (!wide) _StepDots(step: step, missing: missing, onTap: (i) => setState(() => step = i)),
@@ -738,6 +737,7 @@ class _SetupPageState extends State<SetupPage> {
               ),
           ],
         ),
+      _clashGroup(context, d, loads),
       Group(
         title: 'Teachers',
         empty: 'No teacher has a class yet.',
@@ -939,32 +939,115 @@ class _SetupPageState extends State<SetupPage> {
   );
 
   /// Rules that leave too few periods: a teacher's lessons against the periods their rules allow, a
-  /// subject's lessons in each class against the periods its rules allow. [only] checks one rule.
-  List<String> _conflicts(_Data d, Map<String, (int, int)> loads, {Limit? only}) {
-    final out = <String>[];
+  /// subject's lessons in each class against the periods its rules allow, and a teacher's rules
+  /// together with a subject's rules (each fits alone, not both). [only] checks one rule.
+  List<String> _conflicts(_Data d, Map<String, (int, int)> loads, {Limit? only}) => [for (final c in _clashes(d, loads, only: only)) c.words];
+
+  List<_Clash> _clashes(_Data d, Map<String, (int, int)> loads, {Limit? only}) {
+    final out = <_Clash>[];
     final rules = limits!.where((l) => l.strong).toList();
+    bool mentions(List<Limit> rs) => only == null || rs.any((r) => r.id == only.id);
     for (final t in d.teachers.keys) {
       final mine = rules.where((l) => l.teacher == t).toList();
-      if (mine.isEmpty || (only != null && only.teacher != t)) continue;
+      if (mine.isEmpty || !mentions(mine)) continue;
       final need = d.allocs.values.where((a) => a.teacher == t).fold<int>(0, (n, a) => n + (loads[a.id]?.$1 ?? 0));
       final room = _teacherRoom(d, t);
-      if (need > room) out.add('${d.teachers[t]}’s rules leave ${plural(room, 'period')} for ${plural(need, 'lesson')} a week.');
+      if (need > room) out.add(_Clash('${d.teachers[t]}’s rules leave ${plural(room, 'period')} for ${plural(need, 'lesson')} a week.', mine, const []));
     }
+    int roomIn(_Class c, List<Limit> rs) {
+      var room = 0;
+      for (final day in d.weekdays) {
+        for (final p in c.periods.where((p) => p.kind == 0)) {
+          if (!_ruleBlocks(rs, day, p.position)) room++;
+        }
+      }
+      return room;
+    }
+
+    final paired = <String>{};
     for (final c in d.classes) {
       for (final a in c.allocs) {
-        final mine = rules.where((l) => l.subject == a.subject && (l.stream == null || l.stream == c.id)).toList();
-        if (mine.isEmpty || (only != null && (only.subject != a.subject || (only.stream != null && only.stream != c.id)))) continue;
-        var room = 0;
-        for (final day in d.weekdays) {
-          for (final p in c.periods.where((p) => p.kind == 0)) {
-            if (!_ruleBlocks(mine, day, p.position)) room++;
+        final need = loads[a.id]?.$1 ?? 0;
+        final subj = rules.where((l) => l.subject == a.subject && (l.stream == null || l.stream == c.id)).toList();
+        final teach = rules.where((l) => l.teacher == a.teacher).toList();
+        if (subj.isNotEmpty && mentions(subj)) {
+          final room = roomIn(c, subj);
+          if (need > room) {
+            out.add(_Clash('${a.subjectName} in ${c.name}: the rules leave ${plural(room, 'period')} for ${plural(need, 'lesson')} a week.', subj, const []));
+            continue;
           }
         }
-        final need = loads[a.id]?.$1 ?? 0;
-        if (need > room) out.add('${a.subjectName} in ${c.name}: the rules leave ${plural(room, 'period')} for ${plural(need, 'lesson')} a week.');
+        if (subj.isEmpty || teach.isEmpty || !mentions([...subj, ...teach])) continue;
+        if (roomIn(c, teach) < need) continue; // the teacher's own clash is listed above
+        final both = roomIn(c, [...subj, ...teach]);
+        final key = '${teach.map((x) => x.id).join()}|${subj.map((x) => x.id).join()}';
+        if (need > both && paired.add(key)) {
+          out.add(
+            _Clash(
+              '${d.teachers[a.teacher]}’s rules and ${a.subjectName}’s rules together leave ${plural(both, 'period')} for ${plural(need, 'lesson')} in ${c.name}.',
+              teach,
+              subj,
+            ),
+          );
+        }
       }
     }
     return out;
+  }
+
+  /// The earlier app's "Which takes priority?": the rule (or rules) that gives way becomes Try.
+  Future<void> _giveWay(BuildContext context, _Clash c) async {
+    List<Limit>? soft;
+    if (c.other.isEmpty) {
+      final ok = await confirm(
+        context,
+        title: c.rules.length == 1 ? 'Make this rule Try?' : 'Make these rules Try?',
+        body:
+            '${c.words} As Try, Eduxal keeps to ${c.rules.length == 1 ? 'it' : 'them'} where it can and breaks ${c.rules.length == 1 ? 'it' : 'them'} only when a lesson finds no other place.',
+        yes: 'Make it Try',
+      );
+      if (ok) soft = c.rules;
+    } else {
+      final pick = await pickOne<int>(
+        context,
+        title: 'Which gives way?',
+        options: [
+          (0, '${limitWho(s.db, c.rules.first)}’s ${c.rules.length == 1 ? 'rule' : 'rules'}', 'Becomes Try: kept where it can be'),
+          (1, '${limitWho(s.db, c.other.first)}’s ${c.other.length == 1 ? 'rule' : 'rules'}', 'Becomes Try: kept where it can be'),
+        ],
+      );
+      if (pick != null) soft = pick == 0 ? c.rules : c.other;
+    }
+    if (soft == null) return;
+    for (final r in soft) {
+      store.edit(r.copyWith(strong: false));
+    }
+    setState(() => limits = store.all());
+    toast(soft.length == 1 ? 'The rule is now Try.' : 'The rules are now Try.');
+  }
+
+  /// Conflicts with a way out, for step 6 and the review.
+  Widget _clashGroup(BuildContext context, _Data d, Map<String, (int, int)> loads) {
+    final cs = _clashes(d, loads);
+    if (cs.isEmpty) return const SizedBox.shrink();
+    return Group(
+      title: 'Conflicts',
+      children: [
+        for (final c in cs)
+          Item(
+            icon: Icons.warning_amber_rounded,
+            tint: Tint.amber,
+            title: c.words,
+            meta: c.other.isEmpty ? 'Tap to make ${c.rules.length == 1 ? 'the rule' : 'the rules'} Try' : 'Tap to choose which gives way',
+            onTap: () => _giveWay(context, c),
+            trailing: IconButton(
+              tooltip: c.other.isEmpty ? 'Make it Try' : 'Which gives way?',
+              icon: const Icon(LucideIcons.scale, size: 20),
+              onPressed: () => _giveWay(context, c),
+            ),
+          ),
+      ],
+    );
   }
 
   // ---------- 7 review ----------
@@ -974,9 +1057,11 @@ class _SetupPageState extends State<SetupPage> {
     final lessons = loads.values.fold<int>(0, (n, l) => n + l.$1);
     final ready = d.classes.where((c) => c.lessonsADay > 0 && c.allocs.isNotEmpty).length;
     final doubles = loads.values.fold<int>(0, (n, l) => n + l.$2);
+    final clashes = _conflicts(d, loads).toSet();
     final problems = [
       for (var i = 0; i < 6; i++)
-        for (final m in missing[i]) (i, m),
+        for (final m in missing[i])
+          if (!clashes.contains(m)) (i, m),
     ];
     final t = term ?? d.terms.firstOrNull?.$1;
     return [
@@ -987,7 +1072,7 @@ class _SetupPageState extends State<SetupPage> {
         KeyFact('Times and rules', '${limits!.length}'),
       ]),
       const SizedBox(height: 14),
-      problems.isEmpty
+      problems.isEmpty && clashes.isEmpty
           ? const Note(
               'Everything is set. Eduxal places every lesson on this device: no teacher in two places, one lesson per class at a time, subjects spread over the week. You see it before anything is saved.',
               tint: Tint.teal,
@@ -998,6 +1083,7 @@ class _SetupPageState extends State<SetupPage> {
               tint: Tint.amber,
               icon: Icons.warning_amber_rounded,
             ),
+      _clashGroup(context, d, loads),
       if (problems.isNotEmpty)
         Group(
           title: 'Missing',
@@ -1092,4 +1178,12 @@ class _StepDots extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// A conflict: [rules] leave too few periods; with [other], the two sets clash and one gives way.
+class _Clash {
+  const _Clash(this.words, this.rules, this.other);
+  final String words;
+  final List<Limit> rules;
+  final List<Limit> other;
 }

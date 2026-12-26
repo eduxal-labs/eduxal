@@ -87,7 +87,7 @@ class TermsArea extends StatelessWidget {
               Item(
                 icon: Icons.auto_awesome_outlined,
                 title: 'Make a timetable',
-                meta: 'Step by step: term and days, bell times, lessons a week, doubles, teachers away',
+                meta: 'Step by step: term and days, bell times, lessons a week, doubles, times and rules',
                 onTap: () => generateTimetable(context),
                 trailing: Tip(icon: Icons.arrow_forward, label: 'Make a timetable', primary: true, onPressed: () => generateTimetable(context)),
               ),
@@ -206,5 +206,13 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
           store.add(Limit(id: hexOf(newId()), subject: hexOf(m['subject']), mode: 1, days: Limit.daysOf([1, 2, 3, 4, 5]), periods: Limit.periodsOf([0, 1, 3, 4]), strong: false));
       }
       devGo(c, s, const SetupPage(start: 5));
+    case 'generate-clash':
+      // a conflict for screenshots: a teacher may teach only on Mondays
+      final store = limitsOf(s);
+      if (store.all().isEmpty) {
+        final t = s.db.first('SELECT teacher FROM allocations LIMIT 1');
+        if (t != null) store.add(Limit(id: hexOf(newId()), teacher: hexOf(t['teacher']), mode: 1, days: Limit.daysOf([1])));
+      }
+      devGo(c, s, const SetupPage(start: 6));
   }
 }

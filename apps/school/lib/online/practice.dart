@@ -59,7 +59,11 @@ class Task {
   final int answered;
 
   bool get todo => status == TaskStatus.open || status == TaskStatus.failed;
-  String get name => kind == 0 ? 'Starting test' : topic.isEmpty ? 'Practice' : topic;
+  String get name => kind == 0
+      ? 'Starting test'
+      : topic.isEmpty
+      ? 'Practice'
+      : topic;
 }
 
 /// A student's tasks, those to do first, then the latest.
@@ -318,11 +322,24 @@ class PracticeGroup extends StatelessWidget {
     builder: (context, all) {
       final s = School.of(context);
       final can = s.access.can('tasks', 'answer', [(scope: Scope.student, object: student)]);
-      final todo = [for (final t in all) if (t.status != TaskStatus.marked) t], done = [for (final t in all) if (t.status == TaskStatus.marked) t];
+      final todo = [
+            for (final t in all)
+              if (t.status != TaskStatus.marked) t,
+          ],
+          done = [
+            for (final t in all)
+              if (t.status == TaskStatus.marked) t,
+          ];
       _fetch(s, todo);
       return Group(
         title: 'Practice',
-        trailing: done.length > 2 ? IconButton(tooltip: 'All practice', onPressed: () => go(context, TasksPage(student: student)), icon: const Icon(LucideIcons.history, size: 19, color: kMuted)) : null,
+        trailing: done.length > 2
+            ? IconButton(
+                tooltip: 'All practice',
+                onPressed: () => go(context, TasksPage(student: student)),
+                icon: const Icon(LucideIcons.history, size: 19, color: kMuted),
+              )
+            : null,
         children: [
           for (final t in [...todo, ...done.take(2)]) TaskRow(t, can: can),
           for (final t in todo)
@@ -365,7 +382,11 @@ class TaskRow extends StatelessWidget {
     final handing = AnswerUploads.of(School.of(context).sync).handing(t.id);
     return Item(
       icon: t.kind == 0 ? LucideIcons.compass : LucideIcons.pencilLine,
-      tint: t.status == TaskStatus.marked ? Tint.teal : late ? Tint.amber : Tint.ink,
+      tint: t.status == TaskStatus.marked
+          ? Tint.teal
+          : late
+          ? Tint.amber
+          : Tint.ink,
       title: t.name,
       tag: t.subject.name,
       meta: handing
@@ -375,7 +396,10 @@ class TaskRow extends StatelessWidget {
               TaskStatus.handed => 'Being marked',
               TaskStatus.marked => whenWords(t.at),
               TaskStatus.failed => 'Could not be marked. Hand it in again.',
-              _ => [t.answered == 0 ? plural(t.questions, 'question') : '${t.answered} of ${t.questions} answered', if (t.due != null) late ? 'was for ${whenWords(t.due!)}' : 'for ${whenWords(t.due!)}'].join(' · '),
+              _ => [
+                t.answered == 0 ? plural(t.questions, 'question') : '${t.answered} of ${t.questions} answered',
+                if (t.due != null) late ? 'was for ${whenWords(t.due!)}' : 'for ${whenWords(t.due!)}',
+              ].join(' · '),
             },
       right: t.score == null ? null : '${t.score} of ${t.marks}',
       rightTint: t.score == null || t.score! * 10 >= t.marks * 6 ? Tint.teal : Tint.amber,
@@ -399,7 +423,13 @@ class TasksPage extends StatelessWidget {
       return DrillPage(
         title: 'Practice',
         subtitle: v.$1,
-        children: [Group(title: '', empty: 'None yet. It comes after each lesson.', children: [for (final t in v.$2) TaskRow(t, can: can)])],
+        children: [
+          Group(
+            title: '',
+            empty: 'None yet. It comes after each lesson.',
+            children: [for (final t in v.$2) TaskRow(t, can: can)],
+          ),
+        ],
       );
     },
   );
@@ -409,14 +439,25 @@ class TasksPage extends StatelessWidget {
 Future<void> askPractice(BuildContext context, String student, Subject subject) async {
   final s = School.of(context);
   if (!s.sync.online && !demoMode) return toast('New questions need the internet. Try again with a connection.', bad: true);
-  final topics = s.db.select('SELECT t.id, t.name, p.mastery FROM topics t LEFT JOIN progress p ON p.item = t.id AND p.student = ? WHERE t.subject = ? ORDER BY t.position', [bytesOf(student), bytesOf(subject.id)]);
+  final topics = s.db.select('SELECT t.id, t.name, p.mastery FROM topics t LEFT JOIN progress p ON p.item = t.id AND p.student = ? WHERE t.subject = ? ORDER BY t.position', [
+    bytesOf(student),
+    bytesOf(subject.id),
+  ]);
   final pick = await pickOne<String>(
     context,
     title: 'Practise ${subject.name}',
-    options: [('', 'What needs it most', null), for (final t in topics) (hexOf(t['id']), (t['name'] as String?) ?? '', t['mastery'] == null ? null : '${t['mastery']}% right so far')],
+    options: [
+      ('', 'What needs it most', null),
+      for (final t in topics) (hexOf(t['id']), (t['name'] as String?) ?? '', t['mastery'] == null ? null : '${t['mastery']}% right so far'),
+    ],
   );
   if (pick == null || !context.mounted) return;
-  s.sync.act('tasks', 'more', TasksMore(student: bytesOf(student), subject: bytesOf(subject.id), topic: pick.isEmpty ? null : bytesOf(pick)), what: 'Ask for ${subject.name} practice');
+  s.sync.act(
+    'tasks',
+    'more',
+    TasksMore(student: bytesOf(student), subject: bytesOf(subject.id), topic: pick.isEmpty ? null : bytesOf(pick)),
+    what: 'Ask for ${subject.name} practice',
+  );
   done('Choosing the questions.');
 }
 
@@ -445,7 +486,12 @@ List<Elsewhere> elsewhere(SchoolCtx s, String student, String subject) {
         'SELECT p.item, p.kind, p.mastery FROM progress p LEFT JOIN lessons l ON l.id = p.item JOIN topics t ON t.id = coalesce(l.topic, p.item) WHERE p.student = ? AND t.subject = ? LIMIT 1000',
         [kid['id'], bytesOf(subject)],
       );
-      if (rows.isNotEmpty) out.add(Elsewhere((other['name'] as String?) ?? 'your other school', [for (final r in rows) (item: r['item'] as Uint8List, kind: (r['kind'] as int?) ?? 0, mastery: (r['mastery'] as int?) ?? 0)]));
+      if (rows.isNotEmpty)
+        out.add(
+          Elsewhere((other['name'] as String?) ?? 'your other school', [
+            for (final r in rows) (item: r['item'] as Uint8List, kind: (r['kind'] as int?) ?? 0, mastery: (r['mastery'] as int?) ?? 0),
+          ]),
+        );
     }
   }
   return out;
@@ -495,7 +541,13 @@ class _TaskPageState extends State<TaskPage> {
       builder: (context, shots, handing) {
         final (t, replies) = v;
         if (t == null || replies.isEmpty) {
-          return const DrillPage(title: 'Practice', children: [SizedBox(height: 14), Note('This practice was replaced by newer questions.', tint: Tint.muted)]);
+          return const DrillPage(
+            title: 'Practice',
+            children: [
+              SizedBox(height: 14),
+              Note('This practice was replaced by newer questions.', tint: Tint.muted),
+            ],
+          );
         }
         final can = School.of(context).access.can('tasks', 'answer', [(scope: Scope.student, object: t.student)]);
         if (t.todo && can && !handing) return _sit(context, t, replies, shots);
@@ -507,7 +559,7 @@ class _TaskPageState extends State<TaskPage> {
   // ---------- answering ----------
 
   Widget _sit(BuildContext context, Task t, List<Reply> replies, Map<String, Shot> shots) {
-    final wide = isWide(context), at = _at.clamp(0, replies.length - 1), r = replies[at], last = at == replies.length - 1;
+    final at = _at.clamp(0, replies.length - 1), r = replies[at], last = at == replies.length - 1;
     bool has(Reply r) => r.picks.any((p) => p != null) || r.photo != null || shots[r.question] != null;
     void hand() => _hand(context, t, replies.where((r) => !has(r)).length, replies.length);
     final numbers = Wrap(
@@ -528,10 +580,31 @@ class _TaskPageState extends State<TaskPage> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i == at ? Ex.ink : has(x) ? Tint.teal.bg : Ex.white,
-                  border: Border.all(color: i == at ? Ex.ink : has(x) ? Tint.teal.bg : kCardBorder),
+                  color: i == at
+                      ? Ex.ink
+                      : has(x)
+                      ? Tint.teal.bg
+                      : Ex.white,
+                  border: Border.all(
+                    color: i == at
+                        ? Ex.ink
+                        : has(x)
+                        ? Tint.teal.bg
+                        : kCardBorder,
+                  ),
                 ),
-                child: Text('${i + 1}', style: Ex.text(size: 13.5, weight: FontWeight.w700, color: i == at ? Ex.white : has(x) ? Tint.teal.fg : kBody)),
+                child: Text(
+                  '${i + 1}',
+                  style: Ex.text(
+                    size: 13.5,
+                    weight: FontWeight.w700,
+                    color: i == at
+                        ? Ex.white
+                        : has(x)
+                        ? Tint.teal.fg
+                        : kBody,
+                  ),
+                ),
               ),
             ),
           ),
@@ -540,8 +613,7 @@ class _TaskPageState extends State<TaskPage> {
     return DrillPage(
       title: t.name,
       subtitle: t.subject.name,
-      action: wide ? 'Hand in' : last ? 'Hand in' : 'Next',
-      onAction: wide || last ? hand : () => setState(() => _at = at + 1),
+      nav: StepNav(first: at == 0, last: last, onPrevious: () => setState(() => _at = at - 1), onNext: () => setState(() => _at = at + 1), onSave: hand, save: 'Hand in'),
       children: [
         const SizedBox(height: 12),
         numbers,
@@ -556,7 +628,13 @@ class _TaskPageState extends State<TaskPage> {
                 future: _question(r),
                 builder: (context, snap) {
                   final q = snap.data;
-                  if (q == null) return snap.hasError ? _retry(r) : const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)));
+                  if (q == null)
+                    return snap.hasError
+                        ? _retry(r)
+                        : const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+                          );
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -569,29 +647,19 @@ class _TaskPageState extends State<TaskPage> {
             ),
           ),
         ),
-        if (wide)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Row(
-              children: [
-                if (at > 0) OutlinedButton(onPressed: () => setState(() => _at = at - 1), child: const Text('Back')),
-                if (at > 0 && !last) const SizedBox(width: 10),
-                if (!last) FilledButton(onPressed: () => setState(() => _at = at + 1), child: const Text('Next')),
-              ],
-            ),
-          ),
       ],
     );
   }
 
   Widget _retry(Reply r) => Column(
     children: [
-      Text('This question is not on this device yet. Connect to the internet to get it.', textAlign: TextAlign.center, style: Ex.text(size: 14, color: kMuted, height: 1.45)),
-      const SizedBox(height: 12),
-      OutlinedButton(
-        onPressed: () => setState(() => _questions.clear()),
-        child: const Text('Try again'),
+      Text(
+        'This question is not on this device yet. Connect to the internet to get it.',
+        textAlign: TextAlign.center,
+        style: Ex.text(size: 14, color: kMuted, height: 1.45),
       ),
+      const SizedBox(height: 12),
+      OutlinedButton(onPressed: () => setState(() => _questions.clear()), child: const Text('Try again')),
     ],
   );
 
@@ -605,9 +673,17 @@ class _TaskPageState extends State<TaskPage> {
     s.sync.act(
       'tasks',
       'answer',
-      TasksAnswer(id: bytesOf(t.id), question: bytesOf(r.question), picks: [for (final (i, p) in picks.indexed) if (p != null) TasksAnswer_PicksItem(part: Int64(i), option: Int64(p))]),
+      TasksAnswer(
+        id: bytesOf(t.id),
+        question: bytesOf(r.question),
+        picks: [
+          for (final (i, p) in picks.indexed)
+            if (p != null) TasksAnswer_PicksItem(part: Int64(i), option: Int64(p)),
+        ],
+      ),
       what: 'Answer a ${t.subject.name} question',
-      local: (l) => l.put('replies', {'task': bytesOf(t.id), 'question': bytesOf(r.question), 'picks': some ? jsonEncode(picks) : null, 'updated': DateTime.now().millisecondsSinceEpoch}),
+      local: (l) =>
+          l.put('replies', {'task': bytesOf(t.id), 'question': bytesOf(r.question), 'picks': some ? jsonEncode(picks) : null, 'updated': DateTime.now().millisecondsSinceEpoch}),
     );
   }
 
@@ -626,10 +702,21 @@ class _TaskPageState extends State<TaskPage> {
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   onPressed: _busy ? null : () => _take(t, r, camera: phone),
                   icon: Icon(phone ? LucideIcons.camera : LucideIcons.imagePlus, size: 20),
-                  label: Text(_busy ? 'One moment' : phone ? 'Photograph the answer' : 'Add a picture'),
+                  label: Text(
+                    _busy
+                        ? 'One moment'
+                        : phone
+                        ? 'Photograph the answer'
+                        : 'Add a picture',
+                  ),
                 ),
               ),
-              if (phone) IconButton(tooltip: 'Choose a picture from the phone', onPressed: _busy ? null : () => _take(t, r, camera: false), icon: const Icon(LucideIcons.imagePlus, size: 21)),
+              if (phone)
+                IconButton(
+                  tooltip: 'Choose a picture from the phone',
+                  onPressed: _busy ? null : () => _take(t, r, camera: false),
+                  icon: const Icon(LucideIcons.imagePlus, size: 21),
+                ),
             ],
           ),
         ],
@@ -639,12 +726,20 @@ class _TaskPageState extends State<TaskPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AnswerPicture(task: t.id, reply: r, shot: shot),
-        if (shot?.error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Note(shot!.error!, tint: Tint.amber)),
+        if (shot?.error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Note(shot!.error!, tint: Tint.amber),
+          ),
         Row(
           children: [
             if (shot != null && !shot.sent && shot.error == null) Text('Sends when you are online', style: Ex.text(size: 12.5, color: kMuted)),
             const Spacer(),
-            IconButton(tooltip: 'Take it again', onPressed: _busy ? null : () => _take(t, r, camera: phone), icon: const Icon(LucideIcons.refreshCw, size: 20)),
+            IconButton(
+              tooltip: 'Take it again',
+              onPressed: _busy ? null : () => _take(t, r, camera: phone),
+              icon: const Icon(LucideIcons.refreshCw, size: 20),
+            ),
             IconButton(tooltip: 'Remove the picture', onPressed: _busy ? null : () => _remove(t, r), icon: const Icon(LucideIcons.trash2, size: 20)),
           ],
         ),
@@ -666,7 +761,12 @@ class _TaskPageState extends State<TaskPage> {
       await up.add(t.id, r.question, await pictureOf(await File(path).readAsBytes()));
       if (camera) unawaited(CunningDocumentScanner.cleanCache().then((_) {}, onError: (_) {}));
     } on CunningDocumentScannerException catch (e) {
-      toast(e.code == 'permission_denied' ? 'Eduxal needs the camera for this. Allow it in your phone settings, or choose a picture instead.' : 'The camera did not open. Choose a picture instead.', bad: true);
+      toast(
+        e.code == 'permission_denied'
+            ? 'Eduxal needs the camera for this. Allow it in your phone settings, or choose a picture instead.'
+            : 'The camera did not open. Choose a picture instead.',
+        bad: true,
+      );
     } catch (_) {
       toast('That picture could not be opened. Try another one.', bad: true);
     } finally {
@@ -690,7 +790,9 @@ class _TaskPageState extends State<TaskPage> {
     final ok = await confirm(
       context,
       title: 'Hand in?',
-      body: empty == 0 ? 'You cannot change the answers after that.' : '${empty == 1 ? 'One question has' : '$empty questions have'} no answer and ${empty == 1 ? 'gets' : 'get'} no marks. You cannot change the answers after that.',
+      body: empty == 0
+          ? 'You cannot change the answers after that.'
+          : '${empty == 1 ? 'One question has' : '$empty questions have'} no answer and ${empty == 1 ? 'gets' : 'get'} no marks. You cannot change the answers after that.',
       yes: 'Hand in',
     );
     if (!ok || !context.mounted) return;
@@ -742,8 +844,21 @@ class _TaskPageState extends State<TaskPage> {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text('Question ${i + 1}', style: Ex.text(size: 13, weight: FontWeight.w700, color: kMuted))),
-                        if (marked && r.score != null) Pill('${r.score} of ${r.of}', tint: r.score! >= r.of ? Tint.teal : r.score == 0 ? Tint.red : Tint.amber),
+                        Expanded(
+                          child: Text(
+                            'Question ${i + 1}',
+                            style: Ex.text(size: 13, weight: FontWeight.w700, color: kMuted),
+                          ),
+                        ),
+                        if (marked && r.score != null)
+                          Pill(
+                            '${r.score} of ${r.of}',
+                            tint: r.score! >= r.of
+                                ? Tint.teal
+                                : r.score == 0
+                                ? Tint.red
+                                : Tint.amber,
+                          ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -751,11 +866,30 @@ class _TaskPageState extends State<TaskPage> {
                       future: _question(r, solved: marked),
                       builder: (context, snap) => snap.data == null
                           ? (snap.hasError ? _retry(r) : const LinearProgressIndicator(minHeight: 2))
-                          : QuestionView(q: snap.data!, lesson: r.lesson, load: _store.media, spaces: false, picks: r.picks, answers: marked && snap.data!.parts.any((p) => p.rubric.isNotEmpty)),
+                          : QuestionView(
+                              q: snap.data!,
+                              lesson: r.lesson,
+                              load: _store.media,
+                              spaces: false,
+                              picks: r.picks,
+                              answers: marked && snap.data!.parts.any((p) => p.rubric.isNotEmpty),
+                            ),
                     ),
-                    if (r.photo != null || shots[r.question] != null) Padding(padding: const EdgeInsets.only(top: 14), child: AnswerPicture(task: t.id, reply: r, shot: shots[r.question])),
-                    if (r.feedback.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Note(r.feedback, icon: LucideIcons.messageSquare)),
-                    if (marked && r.unsure) Padding(padding: const EdgeInsets.only(top: 12), child: Text('A teacher may still change this mark.', style: Ex.text(size: 13, color: kMuted))),
+                    if (r.photo != null || shots[r.question] != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: AnswerPicture(task: t.id, reply: r, shot: shots[r.question]),
+                      ),
+                    if (r.feedback.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Note(r.feedback, icon: LucideIcons.messageSquare),
+                      ),
+                    if (marked && r.unsure)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text('A teacher may still change this mark.', style: Ex.text(size: 13, color: kMuted)),
+                      ),
                   ],
                 ),
               ),
@@ -772,7 +906,11 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-    decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kCardBorder)),
+    decoration: BoxDecoration(
+      color: Ex.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: kCardBorder),
+    ),
     child: child,
   );
 }

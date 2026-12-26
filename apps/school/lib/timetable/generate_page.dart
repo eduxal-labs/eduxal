@@ -295,12 +295,11 @@ class _GeneratePageState extends State<GeneratePage> {
     final load = _loadGroup(d, r, wide);
     final again = wide
         ? OutlinedButton.icon(onPressed: running ? null : _again, icon: const Icon(Icons.replay_outlined, size: 18), label: const Text('Try again'))
-        : TextButton.icon(onPressed: running ? null : _again, icon: const Icon(Icons.replay_outlined, size: 18), label: const Text('Try again'));
+        : IconButton(tooltip: 'Try again', onPressed: running ? null : _again, icon: const Icon(Icons.replay_outlined, size: 22));
     return DrillPage(
       title: 'Generated timetable',
       subtitle: '${widget.name.contains(widget.termName) ? widget.name : '${widget.name} · ${widget.termName}'} · not saved yet',
-      action: saving ? 'Saving…' : 'Save as draft',
-      onAction: saving ? null : _save,
+      nav: StepNav(first: false, last: true, onPrevious: () => Navigator.of(context).maybePop(), onSave: _save, saving: saving),
       actions: [again],
       children: [
         ...summary,

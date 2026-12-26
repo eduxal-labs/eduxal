@@ -41,7 +41,10 @@ class _KindChoiceState extends State<KindChoice> {
       OptionTile(title: 'Assessment', meta: 'One topic or lesson. Each student gets questions on their own gaps.', on: _kind == 0, onTap: () => setState(() => _kind = 0)),
       OptionTile(title: 'Homework', meta: 'Several topics or lessons, with a due date', on: _kind == 1, onTap: () => setState(() => _kind = 1)),
       const SizedBox(height: 8),
-      FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () => widget.onPick(_kind), child: const Text('Continue')),
+      Align(
+        alignment: Alignment.centerRight,
+        child: ArrowSquare(next: true, onPressed: () => widget.onPick(_kind)),
+      ),
     ],
   );
 }
@@ -253,7 +256,17 @@ class _NewWorkPageState extends State<NewWorkPage> {
         AssessmentsCreate(id: id, allocation: bytesOf(c.allocation), item: item, kind: Int64(kind), title: title, marks: Int64(_marks), due: Int64(_due)),
         what: 'Created $title for ${c.streamName}',
         local: (l) {
-          l.put('assessments', {'id': id, 'allocation': bytesOf(c.allocation), 'item': item, 'kind': kind, 'title': title, 'marks': _marks, 'due': _due, 'created': now, 'updated': now});
+          l.put('assessments', {
+            'id': id,
+            'allocation': bytesOf(c.allocation),
+            'item': item,
+            'kind': kind,
+            'title': title,
+            'marks': _marks,
+            'due': _due,
+            'created': now,
+            'updated': now,
+          });
         },
       );
     }
@@ -281,11 +294,19 @@ class _NewWorkPageState extends State<NewWorkPage> {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     const steps = ['What and who', 'Questions', 'Print'];
-    final body = switch (_step) { 1 => _step1(), 2 => _step2(wide), _ => _step3() };
+    final body = switch (_step) {
+      1 => _step1(),
+      2 => _step2(wide),
+      _ => _step3(),
+    };
     final rail = switch (_step) {
       1 => const [Note('Only classes and subjects you are allocated appear here.', tint: Tint.muted)],
       2 => [_preview()],
-      _ => [Narrow(_papers()), const SizedBox(height: 16), const Note('Printing needs a printer on this device or network. You can also save the PDF and print later.', tint: Tint.muted)],
+      _ => [
+        Narrow(_papers()),
+        const SizedBox(height: 16),
+        const Note('Printing needs a printer on this device or network. You can also save the PDF and print later.', tint: Tint.muted),
+      ],
     };
     return PopScope(
       canPop: _step == 1 && !_touched,
@@ -295,10 +316,8 @@ class _NewWorkPageState extends State<NewWorkPage> {
       child: DrillPage(
         title: 'Set new work',
         subtitle: 'Step $_step of 3 · ${steps[_step - 1]}',
-        action: _step == 3 ? 'Create and print' : 'Continue',
-        onAction: _next,
+        nav: StepNav(first: _step == 1, last: _step == 3, onPrevious: _back, onNext: _next, onSave: _next),
         rail: wide ? rail : const [],
-        actions: [if (wide && _step > 1) OutlinedButton(onPressed: _back, child: const Text('Previous step'))],
         children: [
           _Steps(step: _step),
           ...body,
@@ -313,8 +332,14 @@ class _NewWorkPageState extends State<NewWorkPage> {
     filled: true,
     fillColor: Ex.white,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD5D2C8))),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD5D2C8))),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: Color(0xFFD5D2C8)),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: Color(0xFFD5D2C8)),
+    ),
   );
 
   Widget _drop<T>({required String key, required T? value, required List<(T, String)> items, required ValueChanged<T?> onChanged}) => DropdownButtonFormField<T>(
@@ -322,7 +347,13 @@ class _NewWorkPageState extends State<NewWorkPage> {
     initialValue: value,
     isExpanded: true,
     decoration: _box,
-    items: [for (final i in items) DropdownMenuItem<T>(value: i.$1, child: Text(i.$2, overflow: TextOverflow.ellipsis))],
+    items: [
+      for (final i in items)
+        DropdownMenuItem<T>(
+          value: i.$1,
+          child: Text(i.$2, overflow: TextOverflow.ellipsis),
+        ),
+    ],
     onChanged: (v) {
       _touched = true;
       onChanged(v);
@@ -378,9 +409,21 @@ class _NewWorkPageState extends State<NewWorkPage> {
               ),
             ),
           if (_homework && _hwTopics.any((id) => !_topics.any((t) => t.id == id)))
-            Field(label: 'Picked in other grades', child: Text([for (final id in _hwTopics) if (!_topics.any((t) => t.id == id)) ?_names[id]].join(', '), style: Ex.text(size: 14, color: kBody))),
+            Field(
+              label: 'Picked in other grades',
+              child: Text(
+                [
+                  for (final id in _hwTopics)
+                    if (!_topics.any((t) => t.id == id)) ?_names[id],
+                ].join(', '),
+                style: Ex.text(size: 14, color: kBody),
+              ),
+            ),
           if (_topics.isEmpty)
-            Field(label: 'Topic', child: Text('No topics for ${_class?.subjectName ?? 'this subject'} on this device yet.', style: Ex.text(size: 14, color: kMuted)))
+            Field(
+              label: 'Topic',
+              child: Text('No topics for ${_class?.subjectName ?? 'this subject'} on this device yet.', style: Ex.text(size: 14, color: kMuted)),
+            )
           else if (!_homework) ...[
             Field(
               label: 'Topic',
@@ -444,9 +487,20 @@ class _NewWorkPageState extends State<NewWorkPage> {
       children: [
         Field(
           label: 'Questions for each student',
-          child: _drop<int>(key: 'q', value: _questions, items: [for (final n in [5, 10, 15, 20]) (n, '$n')], onChanged: (v) => setState(() => _questions = v ?? 10)),
+          child: _drop<int>(
+            key: 'q',
+            value: _questions,
+            items: [
+              for (final n in [5, 10, 15, 20]) (n, '$n'),
+            ],
+            onChanged: (v) => setState(() => _questions = v ?? 10),
+          ),
         ),
-        Field(label: 'Total marks', hint: '2 marks a question', child: Text('$_marks', style: Ex.text(size: 15, weight: FontWeight.w600))),
+        Field(
+          label: 'Total marks',
+          hint: '2 marks a question',
+          child: Text('$_marks', style: Ex.text(size: 15, weight: FontWeight.w600)),
+        ),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
@@ -466,9 +520,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
     final c = _class;
     final rows = <List<Object?>>[];
     if (c != null) {
-      final ranked = [
-        for (final p in pupils(s.db, s.access, c.stream)) (p, mastery(s.db, c.subject, student: p.id) ?? 50),
-      ]..sort((a, b) => a.$2.compareTo(b.$2));
+      final ranked = [for (final p in pupils(s.db, s.access, c.stream)) (p, mastery(s.db, c.subject, student: p.id) ?? 50)]..sort((a, b) => a.$2.compareTo(b.$2));
       final pick = ranked.isEmpty ? <(Pupil, double)>[] : {ranked.first, ranked[ranked.length ~/ 2], ranked.last}.toList();
       final focus = _homework ? 'questions across the chosen topics' : _focusName;
       for (final (p, m) in pick) {
@@ -488,7 +540,13 @@ class _NewWorkPageState extends State<NewWorkPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TableCard(title: 'Preview: what 3 students will get', top: 0, cols: const [Col('Student', flex: 5), Col('Their paper', flex: 9)], rows: rows, empty: 'No students in this class yet.'),
+        TableCard(
+          title: 'Preview: what 3 students will get',
+          top: 0,
+          cols: const [Col('Student', flex: 5), Col('Their paper', flex: 9)],
+          rows: rows,
+          empty: 'No students in this class yet.',
+        ),
         const SizedBox(height: 12),
         const Note('A guide. Each paper is chosen from the published questions when you print, pitched to the student and avoiding questions they already did.', tint: Tint.muted),
       ],
@@ -513,7 +571,11 @@ class _NewWorkPageState extends State<NewWorkPage> {
         Field(
           label: 'Due',
           child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            style: OutlinedButton.styleFrom(
+              alignment: Alignment.centerLeft,
+              minimumSize: const Size.fromHeight(46),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
             onPressed: () async {
               final d = await showDatePicker(
                 context: context,
@@ -537,7 +599,11 @@ class _NewWorkPageState extends State<NewWorkPage> {
       title: 'Papers',
       top: 0,
       children: [
-        Item(icon: Icons.description_outlined, title: plural(n, 'personal paper'), meta: 'Name and admission number on page 1, a QR code on every page and question, so scans sort themselves'),
+        Item(
+          icon: Icons.description_outlined,
+          title: plural(n, 'personal paper'),
+          meta: 'Name and admission number on page 1, a QR code on every page and question, so scans sort themselves',
+        ),
         const Item(icon: Icons.description_outlined, tint: Tint.muted, title: 'Marking scheme', meta: 'Answers and rubric points, for you'),
       ],
     );
@@ -555,7 +621,12 @@ class _Steps extends StatelessWidget {
       children: [
         for (var i = 1; i <= 3; i++) ...[
           if (i > 1) const SizedBox(width: 6),
-          Expanded(child: Container(height: 4, decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), color: i <= step ? Ex.ink : const Color(0xFFD5D2C8)))),
+          Expanded(
+            child: Container(
+              height: 4,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), color: i <= step ? Ex.ink : const Color(0xFFD5D2C8)),
+            ),
+          ),
         ],
       ],
     ),

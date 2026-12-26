@@ -91,42 +91,54 @@ class Item extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final lead =
-        leading ??
-        SizedBox(
-          width: 28,
-          child: Icon(icon, size: 20, color: tint == Tint.ink ? kBody : tint.fg),
-        );
+    final lead = leading ?? SizedBox(width: 28, child: Icon(icon, size: 20, color: tint == Tint.ink ? kBody : tint.fg));
     final titleLine = Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(title, style: Ex.text(size: wide ? 14.5 : 15, weight: FontWeight.w400, height: 1.3, color: danger ? Ex.redInk : Ex.ink)),
+        Text(
+          title,
+          style: Ex.text(size: wide ? 14.5 : 15, weight: FontWeight.w400, height: 1.3, color: danger ? Ex.redInk : Ex.ink),
+        ),
         if (tag != null) Pill(tag!, tint: tagTint),
         if (waiting) const Pill('Waiting to sync', tint: Tint.amber),
       ],
     );
-    final metaText = meta == null || meta!.isEmpty ? null : Text(meta!, style: Ex.text(size: wide ? 13.5 : 13, color: kMuted, height: 1.4));
+    final metaText = meta == null || meta!.isEmpty
+        ? null
+        : Text(
+            meta!,
+            style: Ex.text(size: wide ? 13.5 : 13, color: kMuted, height: 1.4),
+          );
     final button = action == null
         ? null
         : SizedBox(
             height: wide ? 34 : 40,
             child: primary
                 ? FilledButton(
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
                     onPressed: onAction ?? onTap,
                     child: Text(action!),
                   )
                 : OutlinedButton(
-                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
                     onPressed: onAction ?? onTap,
                     child: Text(action!),
                   ),
           );
     final rightText = right == null
         ? null
-        : Text(right!, style: rightTint == Tint.muted ? Ex.text(size: 14, color: kMuted) : Ex.text(size: 13, weight: FontWeight.w600, color: rightTint.fg));
+        : Text(
+            right!,
+            style: rightTint == Tint.muted ? Ex.text(size: 14, color: kMuted) : Ex.text(size: 13, weight: FontWeight.w600, color: rightTint.fg),
+          );
 
     final Widget body = wide
         ? ConstrainedBox(
@@ -156,13 +168,19 @@ class Item extends StatelessWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [titleLine, if (metaText != null) ...[const SizedBox(height: 2), metaText]],
+                    children: [
+                      titleLine,
+                      if (metaText != null) ...[const SizedBox(height: 2), metaText],
+                    ],
                   ),
                 ),
                 if (rightText != null) ...[const SizedBox(width: 10), rightText],
                 if (button != null) ...[const SizedBox(width: 10), button],
                 if (trailing != null) ...[const SizedBox(width: 4), trailing!],
-                if (chevron && button == null && trailing == null && onTap != null && !danger) ...[const SizedBox(width: 6), const Icon(Icons.chevron_right, size: 20, color: Ex.faint)],
+                if (chevron && button == null && trailing == null && onTap != null && !danger) ...[
+                  const SizedBox(width: 6),
+                  const Icon(Icons.chevron_right, size: 20, color: Ex.faint),
+                ],
               ],
             ),
           );
@@ -182,7 +200,10 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
     decoration: BoxDecoration(color: tint == Tint.ink ? const Color(0xFFEEF0F6) : tint.bg, borderRadius: BorderRadius.circular(999)),
-    child: Text(text, style: Ex.text(size: 12, weight: FontWeight.w600, color: tint == Tint.ink ? kBody : tint.fg)),
+    child: Text(
+      text,
+      style: Ex.text(size: 12, weight: FontWeight.w600, color: tint == Tint.ink ? kBody : tint.fg),
+    ),
   );
 }
 
@@ -217,7 +238,13 @@ class Group extends StatelessWidget {
                     child: Row(
                       children: [
                         Flexible(child: GroupTitle(title)),
-                        if (count != null) ...[const SizedBox(width: 6), Text('$count', style: Ex.text(size: 12, weight: FontWeight.w600, color: Ex.faint))],
+                        if (count != null) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '$count',
+                            style: Ex.text(size: 12, weight: FontWeight.w600, color: Ex.faint),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -245,8 +272,10 @@ class GroupTitle extends StatelessWidget {
   const GroupTitle(this.text, {super.key});
   final String text;
   @override
-  Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: Ex.text(size: 12, weight: FontWeight.w600, color: const Color(0xFF6B7186)).copyWith(letterSpacing: 0.8));
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    style: Ex.text(size: 12, weight: FontWeight.w600, color: const Color(0xFF6B7186)).copyWith(letterSpacing: 0.8),
+  );
 }
 
 /// White card with hairlines between children.
@@ -256,7 +285,11 @@ class CardList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+    decoration: BoxDecoration(
+      color: Ex.white,
+      border: Border.all(color: kCardBorder),
+      borderRadius: BorderRadius.circular(18),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -300,7 +333,10 @@ class Tiles extends StatelessWidget {
                 width: w,
                 child: Material(
                   color: Ex.white,
-                  shape: RoundedRectangleBorder(side: const BorderSide(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+                  shape: RoundedRectangleBorder(
+                    side: const BorderSide(color: kCardBorder),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
                     onTap: t.onTap,
@@ -309,16 +345,30 @@ class Tiles extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(t.label, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(
+                            t.label,
+                            style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           const SizedBox(height: 4),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text(t.value, maxLines: 1, style: Ex.heading(size: 22, weight: FontWeight.w800, color: t.tint == Tint.muted ? Ex.ink : t.tint.fg)),
+                            child: Text(
+                              t.value,
+                              maxLines: 1,
+                              style: Ex.heading(size: 22, weight: FontWeight.w800, color: t.tint == Tint.muted ? Ex.ink : t.tint.fg),
+                            ),
                           ),
                           if (t.note != null) ...[
                             const SizedBox(height: 2),
-                            Text(t.note!, style: Ex.text(size: 12.5, color: kMuted), maxLines: 2, overflow: TextOverflow.ellipsis),
+                            Text(
+                              t.note!,
+                              style: Ex.text(size: 12.5, color: kMuted),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ],
                       ),
@@ -356,33 +406,35 @@ class Heading extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: Row(
           children: [
-            Expanded(child: Text(sub, style: Ex.text(size: 14, color: kMuted))),
+            Expanded(
+              child: Text(sub, style: Ex.text(size: 14, color: kMuted)),
+            ),
             ?trailing,
           ],
         ),
       );
     }
     return Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Ex.heading(size: isWide(context) ? 24 : 22, weight: FontWeight.w700)),
-              if (subtitle != null && subtitle!.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(subtitle!, style: Ex.text(size: 14.5, color: kMuted)),
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Ex.heading(size: isWide(context) ? 24 : 22, weight: FontWeight.w700),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[const SizedBox(height: 4), Text(subtitle!, style: Ex.text(size: 14.5, color: kMuted))],
               ],
-            ],
+            ),
           ),
-        ),
-        ?trailing,
-      ],
-    ),
-  );
+          ?trailing,
+        ],
+      ),
+    );
   }
 }
 
@@ -416,9 +468,15 @@ class SectionPage extends StatelessWidget {
         children: [
           Expanded(child: list),
           Container(
-            decoration: const BoxDecoration(color: kBg, border: Border(top: BorderSide(color: kLine))),
+            decoration: const BoxDecoration(
+              color: kBg,
+              border: Border(top: BorderSide(color: kLine)),
+            ),
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: SafeArea(top: false, child: SizedBox(width: double.infinity, child: bottom)),
+            child: SafeArea(
+              top: false,
+              child: SizedBox(width: double.infinity, child: bottom),
+            ),
           ),
         ],
       );
@@ -433,7 +491,9 @@ class SectionPage extends StatelessWidget {
               : Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                    ),
                     const SizedBox(width: 28),
                     SizedBox(
                       width: 360,
@@ -455,7 +515,18 @@ class SectionPage extends StatelessWidget {
 /// full-width button fixed at the bottom; desktop = same page inside the shell with a back link
 /// and the action at the top right.
 class DrillPage extends StatelessWidget {
-  const DrillPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.actions = const [], this.fab});
+  const DrillPage({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.children,
+    this.rail = const [],
+    this.action,
+    this.onAction,
+    this.actions = const [],
+    this.fab,
+    this.nav,
+  });
   final String title;
   final String? subtitle;
 
@@ -467,6 +538,10 @@ class DrillPage extends StatelessWidget {
   final VoidCallback? onAction;
   final List<Widget> actions;
 
+  /// Step-by-step pages: the [StepNav] at the thumb on phones and under the content on desktop.
+  /// Takes the place of [action].
+  final Widget? nav;
+
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
@@ -474,7 +549,12 @@ class DrillPage extends StatelessWidget {
       return Scaffold(
         appBar: AppBar(
           leadingWidth: 68,
-          leading: Navigator.of(context).canPop() ? const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())) : null,
+          leading: Navigator.of(context).canPop()
+              ? const Padding(
+                  padding: EdgeInsets.only(left: 14),
+                  child: Center(child: BackSquare()),
+                )
+              : null,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -485,7 +565,15 @@ class DrillPage extends StatelessWidget {
           actions: actions,
         ),
         body: SectionPage(
-          bottom: action == null ? null : FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: onAction, child: Text(action!)),
+          bottom:
+              nav ??
+              (action == null
+                  ? null
+                  : FilledButton(
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                      onPressed: onAction,
+                      child: Text(action!),
+                    )),
           fab: fab,
           children: children,
           rail: rail,
@@ -496,10 +584,7 @@ class DrillPage extends StatelessWidget {
       body: SectionPage(
         rail: rail,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: const BackSquare(),
-          ),
+          Align(alignment: Alignment.centerLeft, child: const BackSquare()),
           const SizedBox(height: 6),
           Heading(
             title,
@@ -513,6 +598,7 @@ class DrillPage extends StatelessWidget {
             ),
           ),
           ...children,
+          if (nav != null) ...[const SizedBox(height: 20), nav!],
         ],
       ),
     );
@@ -521,12 +607,21 @@ class DrillPage extends StatelessWidget {
 
 /// Opens a choice or detail: bottom sheet on phones (main button at the thumb), side panel on desktop.
 /// `builder` gets a `close` callback. Returns what the sheet popped.
-Future<T?> openSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, String? action, Future<T?> Function(BuildContext)? onAction, bool danger = false}) {
+Future<T?> openSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+  String? action,
+  Future<T?> Function(BuildContext)? onAction,
+  bool danger = false,
+}) {
   Widget body(BuildContext c) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Flexible(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: builder(c))),
+      Flexible(
+        child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: builder(c)),
+      ),
       if (action != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
@@ -544,7 +639,12 @@ Future<T?> openSheet<T>(BuildContext context, {required String title, required W
   // Sheets open on the root navigator, above the school: hand the school down to them.
   final school = School.maybeOf(context);
   final inner = body;
-  Widget body2(BuildContext c) => school == null ? inner(c) : School(ctx: school, child: Builder(builder: inner));
+  Widget body2(BuildContext c) => school == null
+      ? inner(c)
+      : School(
+          ctx: school,
+          child: Builder(builder: inner),
+        );
   // The desktop panel has no title bar of its own (only a close button at the top right), so the
   // sheet's title is drawn here, clear of that button.
   if (isWide(context)) {
@@ -554,7 +654,10 @@ Future<T?> openSheet<T>(BuildContext context, {required String title, required W
       builder: (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(padding: const EdgeInsets.fromLTRB(20, 28, 72, 8), child: Text(title, style: Ex.heading(size: 19))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 28, 72, 8),
+            child: Text(title, style: Ex.heading(size: 19)),
+          ),
           Expanded(child: body2(c)),
         ],
       ),
@@ -574,7 +677,10 @@ Future<T?> openSheet<T>(BuildContext context, {required String title, required W
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(title, style: Ex.heading(size: 19))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(title, style: Ex.heading(size: 19)),
+            ),
             Flexible(child: body2(c)),
           ],
         ),
@@ -594,7 +700,11 @@ class Line extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (k.isNotEmpty) Text(k, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted)),
+        if (k.isNotEmpty)
+          Text(
+            k,
+            style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted),
+          ),
         Text(v, style: Ex.text(size: 15, height: 1.45)),
       ],
     ),
@@ -616,7 +726,9 @@ class Note extends StatelessWidget {
       children: [
         Icon(icon, size: 19, color: tint.fg),
         const SizedBox(width: 10),
-        Expanded(child: Text(text, style: Ex.text(size: 13.5, color: tint.fg, height: 1.45))),
+        Expanded(
+          child: Text(text, style: Ex.text(size: 13.5, color: tint.fg, height: 1.45)),
+        ),
       ],
     ),
   );
@@ -632,7 +744,11 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
       content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
-        FilledButton(style: danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null, onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+        FilledButton(
+          style: danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
+          onPressed: () => Navigator.pop(c, true),
+          child: Text(yes),
+        ),
       ],
     ),
   );
@@ -655,7 +771,13 @@ class Face extends StatelessWidget {
 /// Keeps a form a readable width on wide screens (no effect on phones).
 List<Widget> formWidth(List<Widget> children, {double max = 640}) => [
   for (final c in children)
-    Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: c)),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: max),
+        child: c,
+      ),
+    ),
 ];
 
 /// A labelled value row (label small above the value), tapped to edit it.
@@ -709,14 +831,90 @@ class BackSquare extends StatelessWidget {
     height: size,
     child: Material(
       color: Ex.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(size * 0.3), side: const BorderSide(color: kCardBorder)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(size * 0.3),
+        side: const BorderSide(color: kCardBorder),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(size * 0.3),
         onTap: onPressed ?? () => Navigator.of(context).maybePop(),
-        child: Tooltip(message: tooltip, child: Icon(Icons.chevron_left, size: size * 0.55, color: Ex.ink)),
+        child: Tooltip(
+          message: tooltip,
+          child: Icon(Icons.chevron_left, size: size * 0.55, color: Ex.ink),
+        ),
       ),
     ),
   );
+}
+
+/// A square arrow button in [BackSquare]'s style, for moving between steps.
+class ArrowSquare extends StatelessWidget {
+  const ArrowSquare({super.key, required this.next, required this.onPressed, this.size = 48});
+  final bool next;
+  final VoidCallback? onPressed;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final on = onPressed != null;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Material(
+        color: Ex.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(size * 0.3),
+          side: const BorderSide(color: kCardBorder),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(size * 0.3),
+          onTap: onPressed,
+          child: Tooltip(
+            message: next ? 'Next' : 'Previous',
+            child: Icon(next ? LucideIcons.chevronRight : LucideIcons.chevronLeft, size: size * 0.5, color: on ? Ex.ink : kMuted.withValues(alpha: 0.5)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Moves through a step-by-step flow (Geek, Dec 26: small arrow buttons like the back button, one
+/// on each side; the last step one full-width button that says only "Save"). Previous is hidden on
+/// the first step; on the last it sits at the left of Save.
+class StepNav extends StatelessWidget {
+  const StepNav({super.key, required this.first, required this.last, this.onPrevious, this.onNext, this.onSave, this.saving = false, this.save = 'Save'});
+  final bool first;
+  final bool last;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+  final VoidCallback? onSave;
+  final bool saving;
+  final String save;
+  @override
+  Widget build(BuildContext context) {
+    final back = first ? null : ArrowSquare(next: false, onPressed: onPrevious);
+    if (last) {
+      return Row(
+        children: [
+          if (back != null) ...[back, const SizedBox(width: 10)],
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: saving ? null : onSave,
+              child: saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Ex.white)) : Text(save),
+            ),
+          ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        ?back,
+        const Spacer(),
+        ArrowSquare(next: true, onPressed: onNext),
+      ],
+    );
+  }
 }
 
 /// The customer app's theme: the shared Eduxal theme on the cool light background, cards and
@@ -734,7 +932,13 @@ ThemeData schoolTheme() {
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
-    cardTheme: t.cardTheme.copyWith(color: Ex.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: kCardBorder))),
+    cardTheme: t.cardTheme.copyWith(
+      color: Ex.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: kCardBorder),
+      ),
+    ),
   );
 }
 
@@ -782,7 +986,13 @@ class Segments<T> extends StatelessWidget {
         // last resort (same steps as core FilterTabs in the Console)
         var label = Ex.text(size: 14, weight: FontWeight.w600);
         List<double> measure(TextStyle st, double pad) => [
-          for (final it in items) (TextPainter(text: TextSpan(text: it.$2, style: st), textDirection: TextDirection.ltr, maxLines: 1)..layout()).width + pad,
+          for (final it in items)
+            (TextPainter(
+                  text: TextSpan(text: it.$2, style: st),
+                  textDirection: TextDirection.ltr,
+                  maxLines: 1,
+                )..layout()).width +
+                pad,
         ];
         var natural = measure(label, 28);
         for (final (size, pad) in const [(14.0, 22.0), (14.0, 16.0), (13.0, 16.0), (12.5, 16.0)]) {
@@ -883,12 +1093,14 @@ class TabBody extends StatelessWidget {
     layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
     transitionBuilder: (child, a) => FadeTransition(
       opacity: a,
-      child: SlideTransition(position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(a), child: child),
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(a),
+        child: child,
+      ),
     ),
     child: KeyedSubtree(key: ValueKey(id), child: child),
   );
 }
-
 
 /// A warning strip when the device ran out of room for the school's data (see db.dart).
 class StorageBar extends StatelessWidget {
@@ -907,9 +1119,17 @@ class StorageBar extends StatelessWidget {
                 Icon(LucideIcons.hardDrive, size: 18, color: Tint.red.fg),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('This device is full. Free some space so new work can be saved and your schools can keep syncing.', style: Ex.text(size: 13, color: Tint.red.fg, height: 1.35)),
+                  child: Text(
+                    'This device is full. Free some space so new work can be saved and your schools can keep syncing.',
+                    style: Ex.text(size: 13, color: Tint.red.fg, height: 1.35),
+                  ),
                 ),
-                IconButton(tooltip: 'Hide', visualDensity: VisualDensity.compact, onPressed: () => storageFull.value = false, icon: Icon(Icons.close, size: 18, color: Tint.red.fg)),
+                IconButton(
+                  tooltip: 'Hide',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => storageFull.value = false,
+                  icon: Icon(Icons.close, size: 18, color: Tint.red.fg),
+                ),
               ],
             ),
           ),
@@ -959,19 +1179,17 @@ class DetailPage extends StatelessWidget {
         : detailRows.isEmpty
         ? Group(title: 'Details', top: 20, children: [for (final (k, v) in details) InfoRow(k, v)])
         : Group(title: 'Details', top: 20, children: [for (final (k, v) in details) InfoRow(k, v), ...detailRows]);
-    final body = <Widget>[
-      hero,
-      NeedsAttention(attention),
-      DetailActions(actions),
-      KeyFacts(facts),
-      ...children,
-      if (!wide) ?detail,
-    ];
+    final body = <Widget>[hero, NeedsAttention(attention), DetailActions(actions), KeyFacts(facts), ...children, if (!wide) ?detail];
     if (!wide) {
       return Scaffold(
         appBar: AppBar(
           leadingWidth: 68,
-          leading: Navigator.of(context).canPop() ? const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())) : null,
+          leading: Navigator.of(context).canPop()
+              ? const Padding(
+                  padding: EdgeInsets.only(left: 14),
+                  child: Center(child: BackSquare()),
+                )
+              : null,
           title: Text(kind, style: Ex.heading(size: 17)),
         ),
         body: SectionPage(fab: fab, children: body),
@@ -1001,9 +1219,19 @@ class InfoRow extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(flex: 2, child: Text(label, style: Ex.text(size: 14, color: Ex.muted))),
+        Expanded(
+          flex: 2,
+          child: Text(label, style: Ex.text(size: 14, color: Ex.muted)),
+        ),
         const SizedBox(width: 12),
-        Expanded(flex: 3, child: SelectableText(value, textAlign: TextAlign.end, style: Ex.text(size: 14, weight: FontWeight.w500))),
+        Expanded(
+          flex: 3,
+          child: SelectableText(
+            value,
+            textAlign: TextAlign.end,
+            style: Ex.text(size: 14, weight: FontWeight.w500),
+          ),
+        ),
       ],
     ),
   );
