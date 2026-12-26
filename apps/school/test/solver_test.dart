@@ -165,6 +165,20 @@ void main() {
     }
   });
 
+  test('a teacher away on Monday and on Wednesday mornings gets no lesson then', () {
+    final base = school(3, steps: 4000);
+    const away = [TtAway(teacher: 'Maths-0', day: 1), TtAway(teacher: 'Maths-0', day: 3, from: 0, to: 12 * 60)];
+    final input = TtInput(streams: base.streams, allocations: base.allocations, keep: base.keep, away: away, seed: 3, budgetMs: 60000, steps: 4000);
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    final p = {for (final s in input.streams) for (final x in s.periods) x.id: x};
+    for (final pl in r.placements.where((pl) => pl.allocation.endsWith('-Maths'))) {
+      expect(pl.day, isNot(1));
+      if (pl.day == 3) expect(p[pl.period]!.starts, greaterThanOrEqualTo(12 * 60));
+    }
+    expect(r.placements.where((pl) => pl.allocation.endsWith('-Maths')).fold<int>(0, (n, pl) => n + pl.span), 18);
+  });
+
   test('the same seed gives the same timetable', () {
     String key(TtResult r) => [for (final p in r.placements) '${p.allocation}@${p.day}/${p.period}/${p.span}'].join(',');
     final a = solve(school(8, seed: 42, steps: 20000));

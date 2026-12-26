@@ -1,5 +1,5 @@
-// Make a timetable draft automatically, on this device: pick the term and a name (optionally keep
-// the lessons of the published timetable), the solver (solver.dart) runs off the UI isolate, then a
+// Make a timetable draft automatically, on this device: after the steps (setup_page.dart: term,
+// bell times, lessons a week, doubles, teachers away), the solver (solver.dart) runs off the UI isolate, then a
 // review page shows how many lessons found a place, the ones that did not and why, each teacher's
 // week, and the week grid by class or by teacher. "Try again" runs it with a new seed; "Save as
 // draft" sends it to the school in one timetables.generate action (saveGenerated) and opens it like any other draft.
@@ -24,43 +24,6 @@ import '../ui/summary.dart';
 import 'solver.dart';
 
 const _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-/// Asks for the term and name, then opens the page that makes and reviews the draft.
-Future<void> startGenerate(BuildContext context) async {
-  final s = School.of(context);
-  final terms = [
-    for (final t in s.db.select('SELECT id, name FROM terms WHERE ends > ? ORDER BY starts', [DateTime.now().millisecondsSinceEpoch])) (hexOf(t['id']), t['name'] as String),
-  ];
-  if (terms.isEmpty) return toast('Create the term first.', bad: true);
-  if (s.db.count('SELECT count(*) FROM allocations a JOIN streams st ON st.id = a.stream WHERE st.closed IS NULL') == 0) {
-    return toast('Say who teaches what first: no class has a teacher for a subject yet.', bad: true);
-  }
-  final hasPublished = s.db.count('SELECT count(*) FROM timetables WHERE status = 1') > 0;
-  ({String term, String termName, String name, bool keep})? picked;
-  final ok = await openForm(
-    context,
-    title: 'Make a draft automatically',
-    intro: 'Eduxal places every lesson from who teaches what and the bell times, on this device. You see the result before anything is saved.',
-    submit: 'Make the draft',
-    fields: [
-      FieldSpec('term', 'Term', type: FieldType.select, required: true, options: terms, value: terms.first.$1),
-      FieldSpec('name', 'Name', required: true, value: '${terms.first.$2} (generated)', max: 60),
-      if (hasPublished) const FieldSpec('keep', 'Keep the lessons of the published timetable where they are', type: FieldType.checkbox, value: false),
-    ],
-    onSubmit: (v) async {
-      final term = v.text('term')!;
-      picked = (term: term, termName: terms.firstWhere((t) => t.$1 == term).$2, name: v.text('name')!, keep: v.flag('keep'));
-    },
-  );
-  final p = picked;
-  if (!ok || p == null || !context.mounted) return;
-  String? keepFrom;
-  if (p.keep) {
-    final r = s.db.first('SELECT id FROM timetables WHERE status = 1 ORDER BY (term = ?) DESC, updated DESC LIMIT 1', [bytesOf(p.term)]);
-    if (r != null) keepFrom = hexOf(r['id']);
-  }
-  go(context, GeneratePage(term: p.term, termName: p.termName, name: p.name, keepFrom: keepFrom));
-}
 
 // ---------- what the solver needs, read from the device ----------
 
@@ -88,7 +51,9 @@ class GenData {
 
 final _heavy = RegExp(r'math|science|physics|chemistry|biology', caseSensitive: false);
 
-GenData loadGenData(Db db, {String? keepFrom}) {
+/// `loads` (allocation -> lessons a week and doubles) replaces what the device has, `away` adds the
+/// times teachers are away.
+GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = const {}, List<TtAway> away = const []}) {
   final streams = <String, String>{};
   final ttStreams = <TtStream>[];
   final bySchedule = <String, List<TtPeriod>>{};
@@ -116,7 +81,8 @@ GenData loadGenData(Db db, {String? keepFrom}) {
     final tName = (r['teacher_name'] as String?) ?? 'A teacher';
     allocs[id] = GenAlloc(stream, subject, teacher, tName);
     teachers[teacher] = tName;
-    ttAllocs.add(TtAllocation(id: id, stream: stream, subject: subject, teacher: teacher, weekly: (r['weekly'] as int?) ?? 0, doubles: (r['doubles'] as int?) ?? 0, heavy: _heavy.hasMatch(subject)));
+    final l = loads[id] ?? ((r['weekly'] as int?) ?? 0, (r['doubles'] as int?) ?? 0);
+    ttAllocs.add(TtAllocation(id: id, stream: stream, subject: subject, teacher: teacher, weekly: l.$1, doubles: l.$2, heavy: _heavy.hasMatch(subject)));
   }
   final keep = keepFrom == null
       ? const <TtPlacement>[]
@@ -124,10 +90,10 @@ GenData loadGenData(Db db, {String? keepFrom}) {
           for (final r in db.select('SELECT sl.allocation, sl.day, sl.period, sl.span, a.stream FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = ? AND sl.week = 0', [bytesOf(keepFrom)]))
             TtPlacement(stream: hexOf(r['stream']), day: (r['day'] as int?) ?? 1, period: hexOf(r['period']), span: (r['span'] as int?) ?? 1, allocation: hexOf(r['allocation'])),
         ];
-  return GenData(TtInput(streams: ttStreams, allocations: ttAllocs, days: teachingWeekdays(readDays(db)), keep: keep), streams, allocs, teachers);
+  return GenData(TtInput(streams: ttStreams, allocations: ttAllocs, days: teachingWeekdays(readDays(db)), keep: keep, away: away), streams, allocs, teachers);
 }
 
-TtInput _withSeed(TtInput i, int seed) => TtInput(streams: i.streams, allocations: i.allocations, days: i.days, keep: i.keep, seed: seed, budgetMs: i.budgetMs);
+TtInput _withSeed(TtInput i, int seed) => TtInput(streams: i.streams, allocations: i.allocations, days: i.days, keep: i.keep, away: i.away, seed: seed, budgetMs: i.budgetMs);
 
 // ---------- saving ----------
 
@@ -171,11 +137,13 @@ String saveGenerated(SchoolCtx s, {required String term, required String name, r
 // ---------- the page ----------
 
 class GeneratePage extends StatefulWidget {
-  const GeneratePage({super.key, required this.term, required this.termName, required this.name, this.keepFrom});
+  const GeneratePage({super.key, required this.term, required this.termName, required this.name, this.keepFrom, this.loads = const {}, this.away = const []});
   final String term;
   final String termName;
   final String name;
   final String? keepFrom;
+  final Map<String, (int, int)> loads;
+  final List<TtAway> away;
   @override
   State<GeneratePage> createState() => _GeneratePageState();
 }
@@ -195,7 +163,7 @@ class _GeneratePageState extends State<GeneratePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (data != null) return;
-    data = loadGenData(School.of(context).db, keepFrom: widget.keepFrom);
+    data = loadGenData(School.of(context).db, keepFrom: widget.keepFrom, loads: widget.loads, away: widget.away);
     _run();
   }
 

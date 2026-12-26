@@ -506,7 +506,7 @@ class PersonPage extends StatelessWidget {
           count: d.teaches.length,
           children: [
             for (final t in d.teaches)
-              Item(icon: Icons.menu_book_outlined, title: '${t['subject']} · ${placeName(s.db, Scope.stream, t['stream'])}', meta: '${t['weekly'] ?? 0} lessons a week'),
+              Item(icon: Icons.menu_book_outlined, title: '${t['subject']} · ${placeName(s.db, Scope.stream, t['stream'])}', meta: ((t['weekly'] as int?) ?? 0) > 0 ? '${t['weekly']} lessons a week' : 'Lessons a week set in the timetable'),
           ],
         );
         final canAssign = s.access.anywhere('assignments', 'add') && d.allDepts > d.depts.length && p['created'] != null;

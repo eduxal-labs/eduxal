@@ -401,7 +401,7 @@ String registerLine(SchoolCtx s, String stream) {
 }
 
 /// Adds a subject to a class: one of the grade's curriculum subjects this class doesn't have yet,
-/// with its teacher and weekly lessons.
+/// with its teacher. Lessons a week are set when the timetable is made.
 Future<void> addSubject(BuildContext context, {required String stream, required String grade}) async {
   final s = School.of(context);
   final st = bytesOf(stream);
@@ -431,19 +431,18 @@ Future<void> addSubject(BuildContext context, {required String stream, required 
     fields: [
       FieldSpec('subject', 'Subject', type: FieldType.select, required: true, options: subjects),
       FieldSpec('teacher', 'Teacher', type: FieldType.select, required: true, options: teachers),
-      const FieldSpec('weekly', 'Lessons a week', type: FieldType.number, required: true, value: '5'),
     ],
     onSubmit: (v) async {
       final sub = subjects.firstWhere((x) => x.$1 == v.text('subject'));
       final teacher = v.text('teacher')!;
-      final weekly = int.tryParse('${v.text('weekly')}'.trim());
-      if (weekly == null || weekly < 0 || weekly > 40) throw ApiError(400, 'weekly', 'Lessons a week is a whole number from 0 to 40.');
+      // lessons a week are set when the timetable is made (Timetable > Make a timetable)
+      const weekly = 0;
       final who = teachers.firstWhere((x) => x.$1 == teacher).$2;
       final id = newId();
       s.sync.act(
         'allocations',
         'allocate',
-        AllocationsAllocate(id: id, stream: st, subject: bytesOf(sub.$1), teacher: bytesOf(teacher), weekly: Int64(weekly), doubles: Int64(0)),
+        AllocationsAllocate(id: id, stream: st, subject: bytesOf(sub.$1), teacher: bytesOf(teacher), weekly: Int64.ZERO, doubles: Int64(0)),
         what: '$who teaches ${sub.$2} in $klass',
         local: (l) => l.put('allocations', {'id': id, 'stream': st, 'subject': bytesOf(sub.$1), 'teacher': bytesOf(teacher), 'weekly': weekly, 'doubles': 0, 'created': DateTime.now().millisecondsSinceEpoch}),
       );

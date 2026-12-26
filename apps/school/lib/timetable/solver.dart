@@ -5,7 +5,8 @@
 //     their times overlap),
 //   * a class has one lesson per period,
 //   * an allocation never gets more than its weekly lessons,
-//   * double lessons take two lesson periods in a row, with no break or lunch between them.
+//   * double lessons take two lesson periods in a row, with no break or lunch between them,
+//   * a teacher gets no lesson at a time they are away (TtAway: a day, or part of one, by clock time).
 // Softer goals, traded against each other in one cost: a subject at most once a day (a double counts
 // once), no teacher overloaded on one day or waiting long between lessons, heavy subjects not last.
 //
@@ -65,6 +66,16 @@ class TtPlacement {
   final bool kept;
 }
 
+/// A teacher is away on `day` (1 = Monday) from `from` to `to` (minutes after midnight; the whole
+/// day by default): no lesson of theirs overlaps that time.
+class TtAway {
+  const TtAway({required this.teacher, required this.day, this.from = 0, this.to = 1440});
+  final String teacher;
+  final int day;
+  final int from;
+  final int to;
+}
+
 enum TtReason { noBellTimes, noDoubleRoom, classFull, teacherFull, noCommonFree }
 
 /// A lesson that found no place, and why in plain words.
@@ -83,6 +94,7 @@ class TtInput {
     required this.allocations,
     this.days = const [1, 2, 3, 4, 5],
     this.keep = const [],
+    this.away = const [],
     this.seed = 1,
     this.budgetMs = 2000,
     this.restarts = 6,
@@ -96,6 +108,9 @@ class TtInput {
 
   /// Lessons to keep where they are (e.g. from the published timetable).
   final List<TtPlacement> keep;
+
+  /// Times teachers are away.
+  final List<TtAway> away;
   final int seed;
 
   /// Wall-clock limit for all the work. Within it, results depend only on the seed.
@@ -132,6 +147,12 @@ TtResult solve(TtInput input) => _Solver(input).run();
 // ---------------------------------------------------------------------------------------------
 
 const _unplacedCost = 1000;
+
+/// In a teacher's cells: away at that time.
+const _away = -2;
+
+/// What [_Solver._blockers] returns when the teacher is away: too many to move, so never tried.
+const _cannot = [-1, -1, -1];
 
 class _Unit {
   _Unit(this.alloc, this.stream, this.teacher, this.span, this.heavy);
@@ -228,6 +249,14 @@ class _Solver {
       }
     }
     teacherCap = [for (final l in teacherLoad) (l / max(1, nDays)).ceil() + 1];
+    // away: the teacher's cells hold _away, which no lesson can take or move
+    for (final w in input.away) {
+      final ti = teacherIndex[w.teacher], d = input.days.indexOf(w.day);
+      if (ti == null || d < 0) continue;
+      for (var g = 0; g < nG; g++) {
+        if (gStarts[g] < w.to && w.from < max(gEnds[g], gStarts[g] + 1) && teacherAt[ti][d * nG + g] == -1) teacherAt[ti][d * nG + g] = _away;
+      }
+    }
     teacherDay = [for (var i = 0; i < teacherAt.length * nDays; i++) <int>[]];
     // lessons to keep: each takes one unit of its allocation with the same span
     final allocIndex = {for (var i = 0; i < input.allocations.length; i++) input.allocations[i].id: i};
@@ -257,7 +286,7 @@ class _Solver {
       if (o >= 0 && o != u) return false;
       for (final q in conflicts[g[li + k]]) {
         final o2 = t[d * nG + q];
-        if (o2 >= 0 && o2 != u) return false;
+        if (o2 == _away || (o2 >= 0 && o2 != u)) return false;
       }
     }
     return true;
@@ -273,6 +302,7 @@ class _Solver {
       if (o >= 0 && o != u && !out.contains(o)) out.add(o);
       for (final q in conflicts[g[li + k]]) {
         final o2 = t[d * nG + q];
+        if (o2 == _away) return _cannot;
         if (o2 >= 0 && o2 != u && !out.contains(o2)) out.add(o2);
       }
     }
@@ -665,7 +695,11 @@ class _Solver {
     if (streamNeed[x.stream] > room) return (TtReason.classFull, 'The class has ${streamNeed[x.stream]} lessons a week but only $room lesson periods.');
     final cap = nDays * _teacherPeriods(x.teacher);
     if (teacherNeed[x.teacher] > cap) return (TtReason.teacherFull, 'The teacher has ${teacherNeed[x.teacher]} lessons a week but there are only $cap lesson periods.');
-    return (TtReason.noCommonFree, x.span == 2 ? 'No two periods in a row left where both the class and the teacher are free.' : 'No period left where both the class and the teacher are free.');
+    final away = input.away.any((w) => teacherIndex[w.teacher] == x.teacher) ? ' (the teacher is away at some times)' : '';
+    return (
+      TtReason.noCommonFree,
+      x.span == 2 ? 'No two periods in a row left where both the class and the teacher are free$away.' : 'No period left where both the class and the teacher are free$away.',
+    );
   }
 
   /// Most lessons a teacher can give in a day: lesson periods of their classes that do not overlap.
