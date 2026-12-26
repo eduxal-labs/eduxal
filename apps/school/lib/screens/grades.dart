@@ -341,6 +341,7 @@ class _StreamTab extends StatelessWidget {
         final office = a.officeAreas.any((x) => x.key == 'students');
         final wide = isWide(context);
         final klass = streamName(s.db, stream);
+        final classChain = _streamChain(stream, grade);
         final students = v.students.isEmpty
             ? EmptyPage(
                 icon: Icons.groups_outlined,
@@ -363,6 +364,10 @@ class _StreamTab extends StatelessWidget {
                       leading: Face((p['name'] as String?) ?? ''),
                       title: (p['name'] as String?) ?? '',
                       meta: 'Admission ${p['number']}',
+                      trailing: rowMenu([
+                        if (a.can('placements', 'move', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('move', 'Move to another class', false),
+                        if (a.can('placements', 'end', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('out', 'Take out of $klass', true),
+                      ], (v) => v == 'move' ? moveToClass(context, stream, hexOf(p['id'])) : takeOutOfClass(context, stream, hexOf(p['id']))),
                       onTap: () => office ? openStudent(context, hexOf(p['id'])) : classes.openStudent(context, hexOf(p['id']), stream: stream),
                     ),
                 ],
@@ -389,6 +394,13 @@ class _StreamTab extends StatelessWidget {
                       tint: sub['teacher'] == null ? Tint.amber : Tint.ink,
                       title: (sub['name'] as String?) ?? '',
                       meta: [sub['teacher'] ?? 'No teacher yet', if (((sub['weekly'] as int?) ?? 0) > 0) '${plural(sub['weekly'] as int, 'lesson')} a week'].join(' · '),
+                      trailing: rowMenu(
+                        [
+                          if (a.can('allocations', 'teacher', classChain)) ('teacher', 'Change teacher', false),
+                          if (a.can('allocations', 'remove', classChain)) ('remove', 'Remove from $klass', true),
+                        ],
+                        (v) => v == 'teacher' ? assignTeacher(context, stream: stream, grade: grade, subject: hexOf(sub['id'])) : removeSubject(context, hexOf(sub['allocation'])),
+                      ),
                       onTap: () => go(context, SubjectPage(allocation: hexOf(sub['allocation']))),
                     ),
                 ],

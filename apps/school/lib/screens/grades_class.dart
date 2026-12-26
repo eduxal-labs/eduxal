@@ -51,16 +51,32 @@ Future<bool> deleteTerm(BuildContext context, Term t) async {
   final s = School.of(context);
   final id = bytesOf(t.id);
   final uses = <String>[
-    for (final (table, one, many) in [('exams', 'exam', 'exams'), ('structures', 'fee structure', 'fee structures'), ('timetables', 'timetable', 'timetables'), ('reports', 'report card', 'report cards')])
+    for (final (table, one, many) in [
+      ('exams', 'exam', 'exams'),
+      ('structures', 'fee structure', 'fee structures'),
+      ('timetables', 'timetable', 'timetables'),
+      ('reports', 'report card', 'report cards'),
+    ])
       if (s.db.count('SELECT count(*) FROM $table WHERE term = ?', [id]) case final n when n > 0) plural(n, one, many),
   ];
   if (uses.isNotEmpty) {
-    await inform(context, title: "${t.name} can't be deleted", body: 'It has ${_list(uses)}. Records like these stay with their term, so the term stays too. You can still change its name and dates.', ok: 'Close');
+    await inform(
+      context,
+      title: "${t.name} can't be deleted",
+      body: 'It has ${_list(uses)}. Records like these stay with their term, so the term stays too. You can still change its name and dates.',
+      ok: 'Close',
+    );
     return false;
   }
   final ok = await confirm(context, title: 'Delete ${t.name} for good?', body: 'Nothing is kept by this term yet. This cannot be undone.', yes: 'Delete term', danger: true);
   if (!ok || !context.mounted) return false;
-  s.sync.act('terms', 'delete', TermsDelete(id: id), what: 'Delete ${t.name}', local: (l) => l.remove('terms', {'id': id}));
+  s.sync.act(
+    'terms',
+    'delete',
+    TermsDelete(id: id),
+    what: 'Delete ${t.name}',
+    local: (l) => l.remove('terms', {'id': id}),
+  );
   done('Term deleted.', offline: !s.sync.online);
   return true;
 }
@@ -77,9 +93,7 @@ Future<bool> deleteStream(BuildContext context, String stream) async {
     context,
     name: name,
     title: 'Delete $name?',
-    body: inside.isEmpty
-        ? 'Nothing is in this class yet.'
-        : 'It has ${_list(inside)}. The students leave the class and need a new one; their marks, attendance and fees are kept.',
+    body: inside.isEmpty ? 'Nothing is in this class yet.' : 'It has ${_list(inside)}. The students leave the class and need a new one; their marks, attendance and fees are kept.',
     yes: 'Delete class',
     typed: students > 0,
   );
@@ -111,7 +125,9 @@ Future<bool> deleteGrade(BuildContext context, String grade, int year) async {
   final s = School.of(context);
   final g = bytesOf(grade);
   final name = (s.db.value('SELECT name FROM grades WHERE id = ?', [g]) as String?) ?? 'Grade';
-  final streams = [for (final r in s.db.select('SELECT id FROM streams WHERE grade = ? AND year = ? AND closed IS NULL', [g, year])) hexOf(r['id'])];
+  final streams = [
+    for (final r in s.db.select('SELECT id FROM streams WHERE grade = ? AND year = ? AND closed IS NULL', [g, year])) hexOf(r['id']),
+  ];
   final students = streams.isEmpty
       ? 0
       : s.db.count('SELECT count(*) FROM placements WHERE "left" IS NULL AND stream IN (${streams.map((_) => '?').join(',')})', [for (final x in streams) bytesOf(x)]);
@@ -120,7 +136,9 @@ Future<bool> deleteGrade(BuildContext context, String grade, int year) async {
     context,
     name: name,
     title: 'Delete $name for $year?',
-    body: inside.isEmpty ? 'Nothing is in it yet.' : 'Everything inside goes with it: ${_list(inside)}. The students leave their classes; their marks, attendance and fees are kept.',
+    body: inside.isEmpty
+        ? 'Nothing is in it yet.'
+        : 'Everything inside goes with it: ${_list(inside)}. The students leave their classes; their marks, attendance and fees are kept.',
     yes: 'Delete grade',
     typed: students > 0 || streams.length > 1,
   );
@@ -159,7 +177,10 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
         (hexOf(r['id']), (r['name'] as String?) ?? '', r['number'] as int?),
     ];
     final q = _q.toLowerCase();
-    final shown = [for (final f in free) if (q.isEmpty || f.$2.toLowerCase().contains(q) || '${f.$3}'.contains(q)) f];
+    final shown = [
+      for (final f in free)
+        if (q.isEmpty || f.$2.toLowerCase().contains(q) || '${f.$3}'.contains(q)) f,
+    ];
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 4,
@@ -234,7 +255,13 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
     final to = bytesOf(widget.stream);
     for (final id in _picked) {
       final who = (s.db.value('SELECT name FROM students WHERE id = ?', [bytesOf(id)]) as String?) ?? 'A student';
-      s.sync.act('placements', 'place', PlacementsPlace(stream: to, student: bytesOf(id)), what: 'Place $who in $name', local: (l) => l.put('placements', {'stream': to, 'student': bytesOf(id), 'joined': now}));
+      s.sync.act(
+        'placements',
+        'place',
+        PlacementsPlace(stream: to, student: bytesOf(id)),
+        what: 'Place $who in $name',
+        local: (l) => l.put('placements', {'stream': to, 'student': bytesOf(id), 'joined': now}),
+      );
     }
     done('${plural(_picked.length, 'student')} added to $name.', offline: !s.sync.online);
     Navigator.of(context).maybePop();
@@ -274,11 +301,16 @@ class _AttendanceTabState extends State<AttendanceTab> {
     return SchoolWatch(
       tables: const {'registers', 'attendance', 'placements', 'students', 'users'},
       query: (db, s) => (
-        taken: {for (final r in db.select('SELECT day FROM registers WHERE stream = ? AND day >= ? AND day < ?', [st, week.first, week.last + _oneDay])) r['day'] as int},
+        taken: {
+          for (final r in db.select('SELECT day FROM registers WHERE stream = ? AND day >= ? AND day < ?', [st, week.first, week.last + _oneDay])) r['day'] as int,
+        },
         reg: db.first('SELECT r.created, u.name FROM registers r LEFT JOIN users u ON u.id = r.staff WHERE r.stream = ? AND r.day = ?', [st, _on]),
         kids: db.select('SELECT st.id, st.name FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [st]),
         marks: {
-          for (final r in db.select('SELECT a.student, a.status, a.reason FROM attendance a JOIN placements p ON p.student = a.student AND p.stream = ? AND p."left" IS NULL WHERE a.day = ?', [st, _on]))
+          for (final r in db.select(
+            'SELECT a.student, a.status, a.reason FROM attendance a JOIN placements p ON p.student = a.student AND p.stream = ? AND p."left" IS NULL WHERE a.day = ?',
+            [st, _on],
+          ))
             hexOf(r['student']): (r['status'] as int? ?? 0, r['reason'] as String?),
         },
       ),
@@ -303,13 +335,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       for (final day in week.where((x) => isSchoolDay(DateTime.fromMillisecondsSinceEpoch(x))))
-                        _DayDot(
-                          day: day,
-                          chosen: day == _on,
-                          taken: d.taken.contains(day),
-                          future: day > today,
-                          onTap: day > today ? null : () => setState(() => _on = day),
-                        ),
+                        _DayDot(day: day, chosen: day == _on, taken: d.taken.contains(day), future: day > today, onTap: day > today ? null : () => setState(() => _on = day)),
                     ],
                   ),
                 ),
@@ -384,9 +410,16 @@ class _DayDot extends StatelessWidget {
           children: [
             Text(names[d.weekday - 1], style: Ex.text(size: 11, color: chosen ? Colors.white70 : kMuted)),
             const SizedBox(height: 2),
-            Text('${d.day}', style: Ex.text(size: 15, weight: FontWeight.w700, color: chosen ? Colors.white : (future ? kMuted : Ex.ink))),
+            Text(
+              '${d.day}',
+              style: Ex.text(size: 15, weight: FontWeight.w700, color: chosen ? Colors.white : (future ? kMuted : Ex.ink)),
+            ),
             const SizedBox(height: 3),
-            Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: future ? Colors.transparent : (taken ? Ex.teal : const Color(0xFFE0A100)))),
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: future ? Colors.transparent : (taken ? Ex.teal : const Color(0xFFE0A100))),
+            ),
           ],
         ),
       ),
@@ -444,7 +477,15 @@ Future<void> addSubject(BuildContext context, {required String stream, required 
         'allocate',
         AllocationsAllocate(id: id, stream: st, subject: bytesOf(sub.$1), teacher: bytesOf(teacher), weekly: Int64.ZERO, doubles: Int64(0)),
         what: '$who teaches ${sub.$2} in $klass',
-        local: (l) => l.put('allocations', {'id': id, 'stream': st, 'subject': bytesOf(sub.$1), 'teacher': bytesOf(teacher), 'weekly': weekly, 'doubles': 0, 'created': DateTime.now().millisecondsSinceEpoch}),
+        local: (l) => l.put('allocations', {
+          'id': id,
+          'stream': st,
+          'subject': bytesOf(sub.$1),
+          'teacher': bytesOf(teacher),
+          'weekly': weekly,
+          'doubles': 0,
+          'created': DateTime.now().millisecondsSinceEpoch,
+        }),
       );
     },
   );
@@ -461,15 +502,108 @@ Future<bool> removeSubject(BuildContext context, String allocation) async {
   final klass = streamName(s.db, hexOf(r['stream']));
   final work = s.db.count('SELECT count(*) FROM assessments WHERE allocation = ?', [id]) + s.db.count('SELECT count(*) FROM homeworks WHERE allocation = ?', [id]);
   if (work > 0) {
-    await inform(context, title: "$name can't be removed from $klass", body: 'It already has ${plural(work, 'assessment or assignment', 'assessments and assignments')}. Change its teacher instead.', ok: 'Close');
+    await inform(
+      context,
+      title: "$name can't be removed from $klass",
+      body: 'It already has ${plural(work, 'assessment or assignment', 'assessments and assignments')}. Change its teacher instead.',
+      ok: 'Close',
+    );
     return false;
   }
-  final ok = await confirm(context, title: 'Remove $name from $klass?', body: 'Its teacher and any timetable lessons for it in this class go too.', yes: 'Remove subject', danger: true);
+  final ok = await confirm(
+    context,
+    title: 'Remove $name from $klass?',
+    body: 'Its teacher and any timetable lessons for it in this class go too.',
+    yes: 'Remove subject',
+    danger: true,
+  );
   if (!ok || !context.mounted) return false;
-  s.sync.act('allocations', 'remove', AllocationsRemove(id: id), what: 'Remove $name from $klass', local: (l) => l.remove('allocations', {'id': id}));
+  s.sync.act(
+    'allocations',
+    'remove',
+    AllocationsRemove(id: id),
+    what: 'Remove $name from $klass',
+    local: (l) => l.remove('allocations', {'id': id}),
+  );
   done('Subject removed.', offline: !s.sync.online);
   return true;
 }
 
 /// Delete actions for the access in [a] on a grade page (the class tab, or the grade itself).
 bool canCloseStream(Access a, String stream, String grade) => a.can('streams', 'close', [(scope: Scope.grade, object: grade), (scope: Scope.stream, object: stream)]);
+
+/// Takes a student out of a class without placing them in another (marks and attendance stay).
+Future<void> takeOutOfClass(BuildContext context, String stream, String student) async {
+  final s = School.of(context);
+  final name = (s.db.value('SELECT name FROM students WHERE id = ?', [bytesOf(student)]) as String?) ?? 'This student';
+  final where = streamName(s.db, stream);
+  final ok = await confirm(
+    context,
+    title: 'Take $name out of $where?',
+    body: 'They leave the class list. Their marks and attendance stay with them.',
+    yes: 'Take out',
+    danger: true,
+  );
+  if (!ok || !context.mounted) return;
+  s.sync.act(
+    'placements',
+    'end',
+    PlacementsEnd(stream: bytesOf(stream), student: bytesOf(student)),
+    what: 'Take $name out of $where',
+    local: (l) => l.put('placements', {'stream': bytesOf(stream), 'student': bytesOf(student), 'left': DateTime.now().millisecondsSinceEpoch}),
+  );
+  done('$name is no longer in $where.', offline: !s.sync.online);
+}
+
+/// Moves a student from this class to another open class of the same year.
+Future<void> moveToClass(BuildContext context, String stream, String student) async {
+  final s = School.of(context);
+  final name = (s.db.value('SELECT name FROM students WHERE id = ?', [bytesOf(student)]) as String?) ?? 'This student';
+  final year = s.db.value('SELECT year FROM streams WHERE id = ?', [bytesOf(stream)]);
+  final choices = [
+    for (final r in s.db.select(
+      'SELECT s.id FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE s.closed IS NULL AND s.subject IS NULL AND s.year = ? AND s.id != ? ORDER BY g.position, s.name',
+      [year, bytesOf(stream)],
+    ))
+      hexOf(r['id']),
+  ];
+  if (choices.isEmpty) return toast('There is no other class this year to move to.', bad: true);
+  final to = await openSheet<String>(
+    context,
+    title: 'Move $name to',
+    builder: (c) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [for (final ch in choices) Item(icon: Icons.groups_outlined, title: streamName(s.db, ch), onTap: () => Navigator.of(c).pop(ch))],
+    ),
+  );
+  if (to == null || !context.mounted) return;
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final where = streamName(s.db, to);
+  s.sync.act(
+    'placements',
+    'move',
+    PlacementsMove(student: bytesOf(student), from: bytesOf(stream), to: bytesOf(to)),
+    what: 'Move $name from ${streamName(s.db, stream)} to $where',
+    local: (l) {
+      l.put('placements', {'stream': bytesOf(stream), 'student': bytesOf(student), 'left': now});
+      l.put('placements', {'stream': bytesOf(to), 'student': bytesOf(student), 'joined': now, 'left': null});
+    },
+  );
+  done('$name is now in $where.', offline: !s.sync.online);
+}
+
+/// A row's ⋯ menu: [items] are (value, label, danger); nothing shows when there are none.
+Widget? rowMenu(List<(String, String, bool)> items, ValueChanged<String> onSelected) => items.isEmpty
+    ? null
+    : PopupMenuButton<String>(
+        tooltip: 'More',
+        icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
+        onSelected: onSelected,
+        itemBuilder: (_) => [
+          for (final i in items)
+            PopupMenuItem(
+              value: i.$1,
+              child: Text(i.$2, style: Ex.text(size: 15, color: i.$3 ? Ex.redInk : Ex.ink)),
+            ),
+        ],
+      );
