@@ -403,7 +403,7 @@ class TaskRow extends StatelessWidget {
             },
       right: t.score == null ? null : '${t.score} of ${t.marks}',
       rightTint: t.score == null || t.score! * 10 >= t.marks * 6 ? Tint.teal : Tint.amber,
-      action: can && t.todo && !handing ? (t.answered == 0 ? 'Start' : 'Go on') : null,
+      action: can && t.todo && !handing ? (t.answered == 0 ? 'Start' : 'Continue') : null,
       primary: true,
       onTap: t.status == TaskStatus.making ? null : () => go(context, TaskPage(student: t.student, task: t.id)),
     );
@@ -613,7 +613,7 @@ class _TaskPageState extends State<TaskPage> {
     return DrillPage(
       title: t.name,
       subtitle: t.subject.name,
-      nav: StepNav(first: at == 0, last: last, onPrevious: () => setState(() => _at = at - 1), onNext: () => setState(() => _at = at + 1), onSave: hand, save: 'Hand in'),
+      nav: StepNav(first: at == 0, last: last, onPrevious: () => setState(() => _at = at - 1), onNext: () => setState(() => _at = at + 1), onSave: hand, save: 'Submit'),
       children: [
         const SizedBox(height: 12),
         numbers,
@@ -659,7 +659,7 @@ class _TaskPageState extends State<TaskPage> {
         style: Ex.text(size: 14, color: kMuted, height: 1.45),
       ),
       const SizedBox(height: 12),
-      OutlinedButton(onPressed: () => setState(() => _questions.clear()), child: const Text('Try again')),
+      OutlinedButton(onPressed: () => setState(() => _questions.clear()), child: const Text('Retry')),
     ],
   );
 
@@ -704,10 +704,10 @@ class _TaskPageState extends State<TaskPage> {
                   icon: Icon(phone ? LucideIcons.camera : LucideIcons.imagePlus, size: 20),
                   label: Text(
                     _busy
-                        ? 'One moment'
+                        ? 'Wait…'
                         : phone
-                        ? 'Photograph the answer'
-                        : 'Add a picture',
+                        ? 'Photograph'
+                        : 'Picture',
                   ),
                 ),
               ),
@@ -793,7 +793,7 @@ class _TaskPageState extends State<TaskPage> {
       body: empty == 0
           ? 'You cannot change the answers after that.'
           : '${empty == 1 ? 'One question has' : '$empty questions have'} no answer and ${empty == 1 ? 'gets' : 'get'} no marks. You cannot change the answers after that.',
-      yes: 'Hand in',
+      yes: 'Submit',
     );
     if (!ok || !context.mounted) return;
     final s = School.of(context);

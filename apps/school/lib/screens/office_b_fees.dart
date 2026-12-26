@@ -141,10 +141,7 @@ class _ApplySheetState extends State<_ApplySheet> {
             selected: pick == i,
             onTap: () => setState(() => pick = i),
           ),
-        SheetButtons(
-          primary: chosen == null ? 'Keep as credit' : 'Apply to invoice ${chosen.number}',
-          onPrimary: chosen == null ? () => Navigator.of(context).pop() : () => _save(chosen),
-        ),
+        SheetButtons(primary: chosen == null ? 'Keep' : 'Apply', onPrimary: chosen == null ? () => Navigator.of(context).pop() : () => _save(chosen)),
       ],
     );
   }
@@ -292,7 +289,7 @@ class _RecordSheetState extends State<_RecordSheet> {
             label: method == 3 ? 'Cheque number' : 'Bank reference',
             child: TextField(controller: reference, decoration: box(), onChanged: (_) => setState(() {})),
           ),
-        SheetButtons(primary: 'Record payment', onPrimary: ok ? _save : null),
+        SheetButtons(primary: 'Record', onPrimary: ok ? _save : null),
       ],
     );
   }
@@ -323,7 +320,7 @@ Future<void> openPayment(BuildContext context, String payment) {
         }),
         if (canApply)
           SheetButtons(
-            primary: 'Apply credit to an invoice',
+            primary: 'Apply',
             onPrimary: () {
               Navigator.of(c).pop();
               openApply(context, payment);
@@ -335,7 +332,7 @@ Future<void> openPayment(BuildContext context, String payment) {
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: Ex.redInk),
               icon: const Icon(Icons.undo, size: 18),
-              label: const Text('Reverse payment'),
+              label: const Text('Reverse'),
               onPressed: () async {
                 final nav = Navigator.of(c);
                 if (await reversePayment(c, p)) nav.pop();
@@ -430,9 +427,9 @@ class _WaiversSheetState extends State<_WaiversSheet> {
         if (list.isNotEmpty) const Note('Approved waivers come off the invoices they cover. Guardians see the new balance.', tint: Tint.muted),
         if (list.isNotEmpty)
           SheetButtons(
-            primary: picked.length == list.length && list.length > 1 ? 'Approve all ${list.length}' : 'Approve ${plural(picked.length, 'waiver')}',
+            primary: 'Approve',
             onPrimary: picked.isEmpty ? null : () => _approve(picked),
-            secondary: 'Reject ${picked.length == list.length && list.length > 1 ? 'all' : plural(picked.length, 'waiver')}',
+            secondary: 'Reject',
             onSecondary: picked.isEmpty ? null : () => _reject(picked),
           ),
       ],
@@ -564,11 +561,10 @@ class StructurePage extends StatelessWidget {
           actions: [
             if (status == 0 && s.access.anywhere('structures', 'publish')) Tip(icon: LucideIcons.send, label: 'Publish', primary: true, onPressed: () => _publish(context, st)),
             if (status == 0 && s.access.anywhere('structures', 'edit')) Tip(icon: LucideIcons.pencil, label: 'Edit', onPressed: () => editStructure(context, st)),
-            if (canRefresh) Tip(icon: Icons.receipt_long_outlined, label: 'Invoice ${plural(missing, 'new student')}', primary: true, onPressed: () => _refresh(context, st)),
-            if (status == 1 && s.access.anywhere('structures', 'copy'))
-              Tip(icon: Icons.copy_outlined, label: next == null ? 'Copy to next term' : 'Copy to ${next['name']}', onPressed: () => _copy(context, st, next)),
+            if (canRefresh) Tip(icon: Icons.receipt_long_outlined, label: 'Invoice', primary: true, onPressed: () => _refresh(context, st)),
+            if (status == 1 && s.access.anywhere('structures', 'copy')) Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _copy(context, st, next)),
             if (status < 2 && s.access.anywhere('structures', 'close'))
-              Tip(icon: status == 0 ? LucideIcons.trash2 : actionIcon('close'), label: status == 0 ? 'Discard draft' : 'Close', danger: true, onPressed: () => _close(context, st)),
+              Tip(icon: status == 0 ? LucideIcons.trash2 : actionIcon('close'), label: status == 0 ? 'Discard' : 'Close', danger: true, onPressed: () => _close(context, st)),
           ],
           facts: [
             KeyFact('Per student', cash(s, st['per'] as int)),
@@ -614,11 +610,11 @@ class StructurePage extends StatelessWidget {
                               icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                               onSelected: (v) => v == 'edit' ? openLine(context, st, line: f) : removeLine(context, st, f),
                               itemBuilder: (_) => [
-                                if (canEditLine) const PopupMenuItem(value: 'edit', child: Text('Edit line')),
+                                if (canEditLine) const PopupMenuItem(value: 'edit', child: Text('Edit')),
                                 if (canRemove)
                                   PopupMenuItem(
                                     value: 'remove',
-                                    child: Text('Remove line', style: Ex.text(size: 15, color: Ex.redInk)),
+                                    child: Text('Remove', style: Ex.text(size: 15, color: Ex.redInk)),
                                   ),
                               ],
                             )

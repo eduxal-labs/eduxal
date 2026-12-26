@@ -66,7 +66,7 @@ class HealthArea extends StatelessWidget {
         );
         return AreaPage(
           title: 'Health',
-          action: canLog ? 'Log a visit' : null,
+          action: canLog ? 'Log' : null,
           onAction: () => go(context, const VisitPage()),
           rail: [criticalGroup],
           children: [
@@ -250,19 +250,31 @@ class _ConditionSheetState extends State<_ConditionSheet> {
       children: [
         Field(
           label: 'Condition',
-          child: TextField(controller: name, decoration: box(hint: 'For example: peanut allergy, asthma')),
+          child: TextField(
+            controller: name,
+            decoration: box(hint: 'For example: peanut allergy, asthma'),
+          ),
         ),
         Field(
           label: 'What the school should know',
-          child: TextField(controller: notes, minLines: 2, maxLines: 4, decoration: box(hint: 'Medicine, what to do in an emergency')),
+          child: TextField(
+            controller: notes,
+            minLines: 2,
+            maxLines: 4,
+            decoration: box(hint: 'Medicine, what to do in an emergency'),
+          ),
         ),
         const SubTitle('Kind', top: 0),
-        Wrap(spacing: 8, runSpacing: 8, children: [for (var i = 0; i < _conditionKinds.length; i++) Toggle(_conditionKinds[i], on: kind == i, onTap: () => setState(() => kind = i))]),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (var i = 0; i < _conditionKinds.length; i++) Toggle(_conditionKinds[i], on: kind == i, onTap: () => setState(() => kind = i))],
+        ),
         const SubTitle('Severity'),
         Choice(title: 'Mild', meta: 'Only the nurse and the head see it', selected: severity == 0, onTap: () => setState(() => severity = 0)),
         Choice(title: 'Moderate', meta: 'Only the nurse and the head see it', selected: severity == 1, onTap: () => setState(() => severity = 1)),
         Choice(title: 'Critical', meta: 'Teachers see it too, for emergencies', selected: severity == 2, onTap: () => setState(() => severity = 2)),
-        SheetButtons(primary: widget.row == null ? 'Add condition' : 'Save', onPrimary: _save, secondary: canRemove ? 'Remove' : null, onSecondary: canRemove ? _remove : null),
+        SheetButtons(primary: widget.row == null ? 'Add' : 'Save', onPrimary: _save, secondary: canRemove ? 'Remove' : null, onSecondary: canRemove ? _remove : null),
       ],
     );
   }
@@ -307,7 +319,7 @@ class _OutcomeSheetState extends State<_OutcomeSheet> {
     final changed = treatment != ((v['treatment'] as String?) ?? '');
     final now = DateTime.now().millisecondsSinceEpoch;
     if (pick == Outcome.home) {
-      final ok = await confirm(context, title: 'Send $name home?', body: 'Guardians are told now and the register shows sick for today.', yes: 'Send home');
+      final ok = await confirm(context, title: 'Send $name home?', body: 'Guardians are told now and the register shows sick for today.', yes: 'Send');
       if (!ok) return;
       if (changed) {
         s.sync.act(
@@ -360,7 +372,7 @@ class _OutcomeSheetState extends State<_OutcomeSheet> {
         Choice(title: 'Back to class', meta: 'Closes the visit', selected: pick == Outcome.back, onTap: () => setState(() => pick = Outcome.back)),
         Choice(title: 'Keep resting', meta: 'Stays on your list', selected: pick == Outcome.resting, onTap: () => setState(() => pick = Outcome.resting)),
         Choice(title: 'Send home', meta: 'Guardians are told now and the register shows sick', selected: pick == Outcome.home, onTap: () => setState(() => pick = Outcome.home)),
-        SheetButtons(primary: 'Save outcome', onPrimary: _save),
+        SheetButtons(primary: 'Save', onPrimary: _save),
       ],
     );
   }
@@ -437,7 +449,7 @@ class _VisitPageState extends State<VisitPage> {
       child: DrillPage(
         title: 'Log a sick-bay visit',
         subtitle: 'Guardians see visits for their own child',
-        action: 'Save visit',
+        action: 'Save',
         onAction: ok ? _save : null,
         rail: [
           if (student != null)
@@ -519,7 +531,10 @@ class _VisitPageState extends State<VisitPage> {
 AreaSummary healthSummary(SchoolCtx s) {
   final inBay = s.db.count('SELECT count(*) FROM visits WHERE outcome = ?', [Outcome.resting]);
   final week = s.db.count('SELECT count(*) FROM visits WHERE time > ?', [DateTime.now().millisecondsSinceEpoch - 7 * 86400000]);
-  return AreaSummary([inBay == 0 ? 'Nobody in the sick bay' : '${plural(inBay, 'student')} in the sick bay', '${plural(week, 'visit')} this week'].join(' · '), s.access.anywhere('visits', 'edit') ? inBay : 0);
+  return AreaSummary(
+    [inBay == 0 ? 'Nobody in the sick bay' : '${plural(inBay, 'student')} in the sick bay', '${plural(week, 'visit')} this week'].join(' · '),
+    s.access.anywhere('visits', 'edit') ? inBay : 0,
+  );
 }
 
 /// START screens for this area: health (outcome sheet), visit (log a visit).

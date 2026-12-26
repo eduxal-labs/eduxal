@@ -733,7 +733,7 @@ class _SetupPageState extends State<SetupPage> {
                 title: limitWho(s.db, l),
                 meta: '${l.never ? 'Never' : 'Only'} ${limitWhen(s.db, l)} · ${l.strong ? 'Must' : 'Try'}',
                 onTap: () => _editRule(context, d, l),
-                trailing: rowMenu([('edit', 'Edit rule', false), ('remove', 'Remove rule', true)], (v) => v == 'edit' ? _editRule(context, d, l) : _removeRule(l)),
+                trailing: rowMenu([('edit', 'Edit', false), ('remove', 'Remove', true)], (v) => v == 'edit' ? _editRule(context, d, l) : _removeRule(l)),
               ),
           ],
         ),
@@ -1004,7 +1004,7 @@ class _SetupPageState extends State<SetupPage> {
         title: c.rules.length == 1 ? 'Make this rule Try?' : 'Make these rules Try?',
         body:
             '${c.words} As Try, Eduxal keeps to ${c.rules.length == 1 ? 'it' : 'them'} where it can and breaks ${c.rules.length == 1 ? 'it' : 'them'} only when a lesson finds no other place.',
-        yes: 'Make it Try',
+        yes: 'Soften',
       );
       if (ok) soft = c.rules;
     } else {

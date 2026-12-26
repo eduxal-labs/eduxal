@@ -33,7 +33,9 @@ void openClassroom(BuildContext context, Lesson l, {String? student}) {
       return session.tokens.value?.access ?? '';
     },
   );
-  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (page) => ClassroomPage(
+  Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      builder: (page) => ClassroomPage(
         room: room,
         title: l.subject.name,
         topic: l.topic,
@@ -44,7 +46,9 @@ void openClassroom(BuildContext context, Lesson l, {String? student}) {
                 Navigator.of(page).pop();
                 if (context.mounted) openPay(context, invoice: billOf(s.db, student, l.subject.id)?.id);
               },
-      ),));
+      ),
+    ),
+  );
 }
 
 class ClassroomPage extends StatefulWidget {
@@ -80,6 +84,7 @@ class _ClassroomPageState extends State<ClassroomPage> {
     _hide = Timer(const Duration(seconds: 4), () => mounted ? setState(() => _shown = false) : null);
     if (!_shown) setState(() => _shown = true);
   }
+
   Classroom get r => widget.room;
 
   @override
@@ -135,7 +140,11 @@ class _ClassroomPageState extends State<ClassroomPage> {
 
   Future<void> _leave() async {
     if (r.state != RoomState.out && r.teaching && r.live) {
-      final what = await pickOne<bool>(context, title: 'Leave the lesson?', options: const [(true, 'End it for everyone', null), (false, 'Leave for now', 'Students stay, and you can come back')]);
+      final what = await pickOne<bool>(
+        context,
+        title: 'Leave the lesson?',
+        options: const [(true, 'End it for everyone', null), (false, 'Leave for now', 'Students stay, and you can come back')],
+      );
       if (what == null) return;
       if (what) {
         await _do(() async => r.ask({'do': 'end'}));
@@ -173,7 +182,11 @@ class _ClassroomPageState extends State<ClassroomPage> {
                   bottom: 8,
                   child: IgnorePointer(
                     ignoring: !_shown,
-                    child: AnimatedOpacity(opacity: _shown ? 1 : 0, duration: const Duration(milliseconds: 200), child: SafeArea(child: _controls())),
+                    child: AnimatedOpacity(
+                      opacity: _shown ? 1 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: SafeArea(child: _controls()),
+                    ),
                   ),
                 ),
               ],
@@ -192,7 +205,13 @@ class _ClassroomPageState extends State<ClassroomPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.title, style: Ex.heading(size: 17)),
-                if (widget.topic.isNotEmpty) Text(widget.topic, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 12.5, color: kMuted)),
+                if (widget.topic.isNotEmpty)
+                  Text(
+                    widget.topic,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Ex.text(size: 12.5, color: kMuted),
+                  ),
               ],
             ),
             actions: [
@@ -218,7 +237,9 @@ class _ClassroomPageState extends State<ClassroomPage> {
                         Expanded(
                           child: Column(
                             children: [
-                              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(20), child: stage)),
+                              Expanded(
+                                child: ClipRRect(borderRadius: BorderRadius.circular(20), child: stage),
+                              ),
                               const SizedBox(height: 12),
                               _controls(),
                             ],
@@ -251,12 +272,17 @@ class _ClassroomPageState extends State<ClassroomPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Segments<_Side>(
-          items: [(_Side.chat, fresh > 0 ? 'Chat ($fresh)' : 'Chat'), (_Side.people, hands > 0 && r.teaching ? 'People · ${plural(hands, 'hand')} up' : 'People (${r.people.length})')],
+          items: [
+            (_Side.chat, fresh > 0 ? 'Chat ($fresh)' : 'Chat'),
+            (_Side.people, hands > 0 && r.teaching ? 'People · ${plural(hands, 'hand')} up' : 'People (${r.people.length})'),
+          ],
           value: _side,
           onChanged: (v) => setState(() => _side = v),
         ),
         const SizedBox(height: 10),
-        Expanded(child: _side == _Side.chat ? _Chat(room: r, run: _do) : _People(room: r, run: _do)),
+        Expanded(
+          child: _side == _Side.chat ? _Chat(room: r, run: _do) : _People(room: r, run: _do),
+        ),
       ],
     );
   }
@@ -288,7 +314,8 @@ class _ClassroomPageState extends State<ClassroomPage> {
           if (camera && _phone) button(LucideIcons.switchCamera, 'Turn the camera around', false, () => _do(r.flipCamera)),
           if (!_phone) button(LucideIcons.screenShare, screen ? 'Stop sharing the screen' : 'Share the screen', screen, () => _toggle('screen')),
         ],
-        if (r.role == 'student' && !r.maySpeak) button(LucideIcons.hand, hand ? 'Put your hand down' : 'Raise your hand', hand, () => _do(() async => r.ask({'do': 'hand', 'up': !hand})), warn: true),
+        if (r.role == 'student' && !r.maySpeak)
+          button(LucideIcons.hand, hand ? 'Put your hand down' : 'Raise your hand', hand, () => _do(() async => r.ask({'do': 'hand', 'up': !hand})), warn: true),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 7),
           child: IconButton(
@@ -331,14 +358,22 @@ class _Stage extends StatelessWidget {
   Widget build(BuildContext context) {
     final screen = room.picture('screen'), camera = room.picture('camera'), main = screen ?? camera;
     final teacher = room.teacher;
-    final speaking = [for (final p in room.people.values) if (p.student && p.sends.contains('mic')) firstWord(p.name)];
+    final speaking = [
+      for (final p in room.people.values)
+        if (p.student && p.sends.contains('mic')) firstWord(p.name),
+    ];
     return ColoredBox(
       color: const Color(0xFF10131F),
       child: Stack(
         children: [
           if (main != null)
             Positioned.fill(
-              child: RTCVideoView(main.renderer, key: ObjectKey(main.renderer), mirror: main.name == 'camera' && main.person == room.you, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain),
+              child: RTCVideoView(
+                main.renderer,
+                key: ObjectKey(main.renderer),
+                mirror: main.name == 'camera' && main.person == room.you,
+                objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
+              ),
             )
           else
             Center(
@@ -346,7 +381,11 @@ class _Stage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (teacher != null) ...[Face(teacher.name, size: 64), const SizedBox(height: 12)],
-                  Text(_words(teacher), textAlign: TextAlign.center, style: Ex.text(size: 15, color: Colors.white)),
+                  Text(
+                    _words(teacher),
+                    textAlign: TextAlign.center,
+                    style: Ex.text(size: 15, color: Colors.white),
+                  ),
                 ],
               ),
             ),
@@ -358,7 +397,12 @@ class _Stage extends StatelessWidget {
               height: 68,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: RTCVideoView(camera.renderer, key: ObjectKey(camera.renderer), mirror: camera.person == room.you, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
+                child: RTCVideoView(
+                  camera.renderer,
+                  key: ObjectKey(camera.renderer),
+                  mirror: camera.person == room.you,
+                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                ),
               ),
             ),
           if (main != null)
@@ -452,7 +496,9 @@ class _ChatState extends State<_Chat> {
       children: [
         Expanded(
           child: r.lines.isEmpty
-              ? Center(child: Text(open ? 'No messages yet' : 'The teacher turned the chat off', style: Ex.text(size: 14, color: kMuted)))
+              ? Center(
+                  child: Text(open ? 'No messages yet' : 'The teacher turned the chat off', style: Ex.text(size: 14, color: kMuted)),
+                )
               : ListView.builder(
                   reverse: true,
                   itemCount: r.lines.length,
@@ -464,11 +510,19 @@ class _ChatState extends State<_Chat> {
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                         constraints: const BoxConstraints(maxWidth: 270),
-                        decoration: BoxDecoration(color: mine ? Tint.teal.bg : Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: mine ? Tint.teal.bg : kCardBorder)),
+                        decoration: BoxDecoration(
+                          color: mine ? Tint.teal.bg : Ex.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: mine ? Tint.teal.bg : kCardBorder),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (!mine) Text(l.name, style: Ex.text(size: 12, weight: FontWeight.w600, color: kMuted)),
+                            if (!mine)
+                              Text(
+                                l.name,
+                                style: Ex.text(size: 12, weight: FontWeight.w600, color: kMuted),
+                              ),
                             Text(l.text, style: Ex.text(size: 14.5)),
                           ],
                         ),
@@ -518,7 +572,15 @@ class _People extends StatelessWidget {
   final _Run run;
   @override
   Widget build(BuildContext context) {
-    int rank(Person p) => p.teacher ? 0 : p.hand ? 1 : p.speak ? 2 : p.student ? 3 : 4;
+    int rank(Person p) => p.teacher
+        ? 0
+        : p.hand
+        ? 1
+        : p.speak
+        ? 2
+        : p.student
+        ? 3
+        : 4;
     final all = [...room.people.values]..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : a.name.compareTo(b.name));
     return ListView(
       padding: const EdgeInsets.only(bottom: 12),
@@ -550,7 +612,8 @@ class _People extends StatelessWidget {
                         IconButton(
                           tooltip: 'Take ${firstWord(p.name)} out',
                           onPressed: () async {
-                            if (await confirm(context, title: 'Take ${p.name} out?', body: 'They leave this lesson.', yes: 'Take out', danger: true)) await run(() async => room.ask({'do': 'remove', 'person': p.id}));
+                            if (await confirm(context, title: 'Take ${p.name} out?', body: 'They leave this lesson.', yes: 'Remove', danger: true))
+                              await run(() async => room.ask({'do': 'remove', 'person': p.id}));
                           },
                           icon: const Icon(LucideIcons.userX, size: 19, color: Ex.redInk),
                         ),
@@ -595,7 +658,14 @@ class _Out extends StatelessWidget {
                 Icon(icon, size: 40, color: Tint.teal.fg),
                 const SizedBox(height: 16),
                 Text(title, textAlign: TextAlign.center, style: Ex.heading(size: 21)),
-                if (body.isNotEmpty) ...[const SizedBox(height: 6), Text(body, textAlign: TextAlign.center, style: Ex.text(size: 14.5, color: kMuted))],
+                if (body.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    body,
+                    textAlign: TextAlign.center,
+                    style: Ex.text(size: 14.5, color: kMuted),
+                  ),
+                ],
                 const SizedBox(height: 22),
                 if (why == 'unpaid' && onPay != null) ...[
                   FilledButton(onPressed: onPay, child: const Text('Pay')),

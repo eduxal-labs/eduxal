@@ -232,7 +232,7 @@ class _AuditPageState extends State<AuditPage> {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Center(
-              child: TextButton(onPressed: _load, child: const Text('Show older')),
+              child: TextButton(onPressed: _load, child: const Text('Older')),
             ),
           ),
       ],

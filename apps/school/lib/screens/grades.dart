@@ -81,7 +81,7 @@ class GradesArea extends StatelessWidget {
             Heading(
               'Grades',
               trailing: canAdd && grades.isNotEmpty && isWide(context)
-                  ? FilledButton.icon(onPressed: () => addGrade(context, year), icon: const Icon(Icons.add, size: 18), label: const Text('Add a grade'))
+                  ? FilledButton.icon(onPressed: () => addGrade(context, year), icon: const Icon(Icons.add, size: 18), label: const Text('Add'))
                   : null,
             ),
             if (grades.isEmpty)
@@ -150,7 +150,7 @@ Future<void> addStream(BuildContext context, String grade, int year, {bool first
     context,
     title: first ? 'Add $gname' : 'Add a class to $gname',
     intro: first ? 'Name its first class. Add more classes from the grade page.' : null,
-    submit: first ? 'Add grade' : 'Add class',
+    submit: 'Add',
     fields: [
       const FieldSpec('name', 'Class name', required: true, placeholder: 'Blue, Red, A …', max: 30),
       if (bells.isNotEmpty) FieldSpec('schedule', 'Bell times', type: FieldType.select, options: bells, value: bells.first.$1),
@@ -274,15 +274,24 @@ class _GradePageState extends State<GradePage> {
                     }
                   },
                   itemBuilder: (_) => [
+                    // One word per item: a "Delete" heading, then what goes.
+                    PopupMenuItem(
+                      enabled: false,
+                      height: 32,
+                      child: Text(
+                        'Delete',
+                        style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted),
+                      ),
+                    ),
                     if (canClose)
                       PopupMenuItem(
                         value: 'stream',
-                        child: Text('Delete class $streamName0', style: Ex.text(size: 15, color: Ex.redInk)),
+                        child: Text('Class', style: Ex.text(size: 15, color: Ex.redInk)),
                       ),
                     if (canCloseGrade)
                       PopupMenuItem(
                         value: 'grade',
-                        child: Text('Delete ${d.name}', style: Ex.text(size: 15, color: Ex.redInk)),
+                        child: Text('Grade', style: Ex.text(size: 15, color: Ex.redInk)),
                       ),
                   ],
                 ),
@@ -365,8 +374,8 @@ class _StreamTab extends StatelessWidget {
                       title: (p['name'] as String?) ?? '',
                       meta: 'Admission ${p['number']}',
                       trailing: rowMenu([
-                        if (a.can('placements', 'move', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('move', 'Move to another class', false),
-                        if (a.can('placements', 'end', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('out', 'Take out of $klass', true),
+                        if (a.can('placements', 'move', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('move', 'Move', false),
+                        if (a.can('placements', 'end', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('out', 'Remove', true),
                       ], (v) => v == 'move' ? moveToClass(context, stream, hexOf(p['id'])) : takeOutOfClass(context, stream, hexOf(p['id']))),
                       onTap: () => office ? openStudent(context, hexOf(p['id'])) : classes.openStudent(context, hexOf(p['id']), stream: stream),
                     ),
@@ -396,8 +405,8 @@ class _StreamTab extends StatelessWidget {
                       meta: [sub['teacher'] ?? 'No teacher yet', if (((sub['weekly'] as int?) ?? 0) > 0) '${plural(sub['weekly'] as int, 'lesson')} a week'].join(' · '),
                       trailing: rowMenu(
                         [
-                          if (a.can('allocations', 'teacher', classChain)) ('teacher', 'Change teacher', false),
-                          if (a.can('allocations', 'remove', classChain)) ('remove', 'Remove from $klass', true),
+                          if (a.can('allocations', 'teacher', classChain)) ('teacher', 'Reassign', false),
+                          if (a.can('allocations', 'remove', classChain)) ('remove', 'Remove', true),
                         ],
                         (v) => v == 'teacher' ? assignTeacher(context, stream: stream, grade: grade, subject: hexOf(sub['id'])) : removeSubject(context, hexOf(sub['allocation'])),
                       ),
@@ -606,11 +615,11 @@ class _SubjectPageState extends State<SubjectPage> {
                     }
                   },
                   itemBuilder: (_) => [
-                    if (s.access.can('allocations', 'teacher', chain)) const PopupMenuItem(value: 'teacher', child: Text('Change teacher')),
+                    if (s.access.can('allocations', 'teacher', chain)) const PopupMenuItem(value: 'teacher', child: Text('Reassign')),
                     if (s.access.can('allocations', 'remove', chain))
                       PopupMenuItem(
                         value: 'remove',
-                        child: Text('Remove from $klass', style: Ex.text(size: 15, color: Ex.redInk)),
+                        child: Text('Remove', style: Ex.text(size: 15, color: Ex.redInk)),
                       ),
                   ],
                 ),

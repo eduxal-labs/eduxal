@@ -80,7 +80,7 @@ Future<void> newExam(BuildContext context, {required Object? term, required Stri
     context,
     title: 'New exam',
     intro: 'For $termName. Add its papers next; guardians see nothing until reports are published.',
-    submit: 'Create exam',
+    submit: 'Create',
     fields: [
       const FieldSpec('name', 'Name', required: true, placeholder: 'For example: End of term', max: 60),
       FieldSpec('starts', 'First day', type: FieldType.date, required: true, value: start),
@@ -173,11 +173,11 @@ class ExamPage extends StatelessWidget {
             if (canAdd)
               Tip(
                 icon: Icons.add,
-                label: 'Add a paper',
+                label: 'Add',
                 onPressed: () => addPaper(context, exam: e),
               ),
             if (a.anywhere('exams', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => editExam(context, e)),
-            if (status == 0 && a.anywhere('exams', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete exam', danger: true, onPressed: () => _delete(context, e)),
+            if (status == 0 && a.anywhere('exams', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, e)),
           ],
           facts: [
             KeyFact('Papers', '${papers.length}'),
@@ -395,7 +395,7 @@ Future<void> addPaper(BuildContext context, {required Map<String, Object?> exam}
     context,
     title: 'Add a paper',
     intro: 'One paper per grade and subject.',
-    submit: 'Add paper',
+    submit: 'Add',
     fields: [
       FieldSpec('subject', 'Grade and subject', type: FieldType.select, required: true, options: [for (final x in subjects) (hexOf(x['id']), '${x['grade']} · ${x['name']}')]),
       const FieldSpec('marks', 'Out of', type: FieldType.number, required: true, value: '100'),
@@ -527,7 +527,7 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
     return DrillPage(
       title: '${p['exam']} · ${p['subject'] ?? 'Paper'}',
       subtitle: '${streamName(s.db, widget.stream)} · out of ${p['marks']}',
-      action: n == 0 ? 'Save marks' : 'Save ${plural(n, 'mark')}',
+      action: 'Save',
       onAction: _save,
       children: [
         const SizedBox(height: 4),

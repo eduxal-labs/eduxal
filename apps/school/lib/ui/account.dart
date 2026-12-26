@@ -26,7 +26,12 @@ import 'summary.dart' show streamName;
 import 'scope.dart';
 
 Future<void> openAccount(BuildContext context, {SchoolCtx? school}) {
-  Widget body(BuildContext c) => school == null ? const AccountBody() : School(ctx: school, child: AccountBody(school: school));
+  Widget body(BuildContext c) => school == null
+      ? const AccountBody()
+      : School(
+          ctx: school,
+          child: AccountBody(school: school),
+        );
   // a full page on every screen size (Geek: no sheet), centred and readable on wide screens
   return Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute(
@@ -34,9 +39,14 @@ Future<void> openAccount(BuildContext context, {SchoolCtx? school}) {
         appBar: AppBar(
           shape: const Border(),
           leadingWidth: 72,
-          leading: const Padding(padding: EdgeInsets.only(left: 16), child: Center(child: BackSquare())),
+          leading: const Padding(
+            padding: EdgeInsets.only(left: 16),
+            child: Center(child: BackSquare()),
+          ),
         ),
-        body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: body(c))),
+        body: Center(
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: body(c)),
+        ),
       ),
     ),
   );
@@ -76,11 +86,21 @@ class _AccountBodyState extends State<AccountBody> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
           children: [
-            Center(child: _PhotoHeader(busy: _photoBusy, onTap: _photoMenu)),
+            Center(
+              child: _PhotoHeader(busy: _photoBusy, onTap: _photoMenu),
+            ),
             const SizedBox(height: 14),
-            Text(a.str('name'), textAlign: TextAlign.center, style: Ex.heading(size: 22, weight: FontWeight.w700)),
+            Text(
+              a.str('name'),
+              textAlign: TextAlign.center,
+              style: Ex.heading(size: 22, weight: FontWeight.w700),
+            ),
             const SizedBox(height: 4),
-            Text(a.str('phone'), textAlign: TextAlign.center, style: Ex.text(size: 15, color: kMuted)),
+            Text(
+              a.str('phone'),
+              textAlign: TextAlign.center,
+              style: Ex.text(size: 15, color: kMuted),
+            ),
             Group(
               title: 'Profile',
               top: 24,
@@ -92,9 +112,7 @@ class _AccountBodyState extends State<AccountBody> {
             ),
             Group(
               title: 'Sync',
-              children: [
-                for (final s in schools) _SyncRow(sync: session.school(s['id'] as String), name: s['name'] as String),
-              ],
+              children: [for (final s in schools) _SyncRow(sync: session.school(s['id'] as String), name: s['name'] as String)],
             ),
             Group(
               title: 'Preferences',
@@ -126,7 +144,16 @@ class _AccountBodyState extends State<AccountBody> {
               Group(
                 title: sch.name,
                 children: [
-                  Item(icon: LucideIcons.shieldCheck, title: 'What you can do here', chevron: true, onTap: () => openSheet<void>(context, title: 'What you can do at ${sch.name}', builder: (_) => _CanDo(ctx: sch))),
+                  Item(
+                    icon: LucideIcons.shieldCheck,
+                    title: 'What you can do here',
+                    chevron: true,
+                    onTap: () => openSheet<void>(
+                      context,
+                      title: 'What you can do at ${sch.name}',
+                      builder: (_) => _CanDo(ctx: sch),
+                    ),
+                  ),
                   Item(icon: LucideIcons.doorOpen, title: 'Leave ${sch.name}', tint: Tint.red, danger: true, onTap: () => _leave(sch)),
                 ],
               ),
@@ -134,7 +161,13 @@ class _AccountBodyState extends State<AccountBody> {
               title: '',
               children: [
                 Item(icon: LucideIcons.laptop, title: 'Sessions', right: _sessions == null ? null : '${_sessions!.length}', chevron: true, onTap: _openSessions),
-                Item(icon: LucideIcons.fileText, title: 'Terms and privacy', meta: a['terms'] == null ? null : 'Accepted ${date(a['terms'] as int?)}', chevron: true, onTap: () => launchUrl(Uri.parse('https://eduxal.com/terms'))),
+                Item(
+                  icon: LucideIcons.fileText,
+                  title: 'Terms and privacy',
+                  meta: a['terms'] == null ? null : 'Accepted ${date(a['terms'] as int?)}',
+                  chevron: true,
+                  onTap: () => launchUrl(Uri.parse('https://eduxal.com/terms')),
+                ),
                 Item(icon: LucideIcons.download, title: 'Get a copy of your data', onTap: _export),
                 Item(icon: LucideIcons.logOut, title: 'Sign out', onTap: _signOut),
                 Item(icon: LucideIcons.trash2, title: 'Delete account', tint: Tint.red, danger: true, onTap: _delete),
@@ -230,7 +263,13 @@ class _AccountBodyState extends State<AccountBody> {
   }
 
   Future<void> _revoke(Json d) async {
-    final ok = await confirm(context, title: 'Sign out ${deviceName(d)}?', body: 'That device will need a new code to sign in again. Work it has not sent yet stays on it.', yes: 'Sign out', danger: true);
+    final ok = await confirm(
+      context,
+      title: 'Sign out ${deviceName(d)}?',
+      body: 'That device will need a new code to sign in again. Work it has not sent yet stays on it.',
+      yes: 'Logout',
+      danger: true,
+    );
     if (!ok) return;
     try {
       await api.revokeSession(d.str('id'));
@@ -247,7 +286,13 @@ class _AccountBodyState extends State<AccountBody> {
   }
 
   Future<void> _leave(SchoolCtx s) async {
-    final ok = await confirm(context, title: 'Leave ${s.name}?', body: 'You lose access and its data is removed from this device. The school can invite you again.', yes: 'Leave', danger: true);
+    final ok = await confirm(
+      context,
+      title: 'Leave ${s.name}?',
+      body: 'You lose access and its data is removed from this device. The school can invite you again.',
+      yes: 'Leave',
+      danger: true,
+    );
     if (!ok) return;
     try {
       await api.leave(s.id);
@@ -280,7 +325,7 @@ class _AccountBodyState extends State<AccountBody> {
       context,
       title: 'Delete your account?',
       body: 'You are signed out everywhere. Signing in again before the account is purged keeps it. Schools keep their own records.',
-      yes: 'Send code',
+      yes: 'Send',
       danger: true,
     );
     if (!ok || !mounted) return;
@@ -294,7 +339,7 @@ class _AccountBodyState extends State<AccountBody> {
       context,
       title: 'Confirm with the code',
       fields: [FieldSpec('code', 'Code sent on WhatsApp', type: FieldType.number, required: true)],
-      submit: 'Delete my account',
+      submit: 'Delete',
       onSubmit: (v) async => api.confirmDelete(v.str('code')),
     );
     if (done0) await session.signOut();
@@ -318,7 +363,7 @@ class _AccountBodyState extends State<AccountBody> {
       body: waiting > 0
           ? '$waiting changes have not reached the school yet. We try to send them first; anything still waiting is lost. School data is removed from this device.'
           : 'School data is removed from this device. Sign in again with a code.',
-      yes: 'Sign out',
+      yes: 'Logout',
       danger: true,
     );
     if (!ok) return;
@@ -363,7 +408,11 @@ class _CanDo extends StatelessWidget {
     final a = ctx.access;
     final cat = Catalogue.current!;
     if (a.owner) {
-      return Group(title: '', top: 0, children: [Item(icon: Icons.verified_user_outlined, tint: Tint.teal, title: 'Everything at ${ctx.name}', meta: 'You are an owner')]);
+      return Group(
+        title: '',
+        top: 0,
+        children: [Item(icon: Icons.verified_user_outlined, tint: Tint.teal, title: 'Everything at ${ctx.name}', meta: 'You are an owner')],
+      );
     }
     final byRes = <int, Map<int, Set<String>>>{}; // resource -> action -> places
     for (final g in a.grants) {
@@ -451,10 +500,17 @@ class _PhotoHeader extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(color: Ex.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))]),
+              decoration: BoxDecoration(
+                color: Ex.white,
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))],
+              ),
               child: const MyPhoto(size: 104),
             ),
-            if (busy) const Positioned.fill(child: Center(child: SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3)))),
+            if (busy)
+              const Positioned.fill(
+                child: Center(child: SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3))),
+              ),
             Positioned(
               right: 0,
               bottom: 2,
@@ -463,7 +519,11 @@ class _PhotoHeader extends StatelessWidget {
                 child: Container(
                   width: 34,
                   height: 34,
-                  decoration: BoxDecoration(color: Ex.tealInk, shape: BoxShape.circle, border: Border.all(color: Ex.white, width: 3)),
+                  decoration: BoxDecoration(
+                    color: Ex.tealInk,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Ex.white, width: 3),
+                  ),
                   child: const Icon(LucideIcons.camera, size: 15, color: Ex.white),
                 ),
               ),
@@ -557,7 +617,12 @@ class _ChangePhoneState extends State<ChangePhone> {
 
   @override
   Widget build(BuildContext context) {
-    final err = _error == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk)));
+    final err = _error == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk)),
+          );
     if (_sent == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -577,7 +642,11 @@ class _ChangePhoneState extends State<ChangePhone> {
                   );
                   if (picked != null) setState(() => _country = picked);
                 },
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54), padding: const EdgeInsets.symmetric(horizontal: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 54),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -602,7 +671,11 @@ class _ChangePhoneState extends State<ChangePhone> {
           ),
           err,
           const SizedBox(height: 18),
-          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : _send, child: Text(_busy ? 'Sending…' : 'Send code')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            onPressed: _busy ? null : _send,
+            child: Text(_busy ? 'Sending…' : 'Send'),
+          ),
         ],
       );
     }
@@ -614,7 +687,10 @@ class _ChangePhoneState extends State<ChangePhone> {
             style: Ex.text(size: 14.5, color: kMuted),
             children: [
               const TextSpan(text: 'Enter the 6 digits sent on WhatsApp to '),
-              TextSpan(text: _sent, style: Ex.text(size: 14.5, weight: FontWeight.w700)),
+              TextSpan(
+                text: _sent,
+                style: Ex.text(size: 14.5, weight: FontWeight.w700),
+              ),
               const TextSpan(text: '.'),
             ],
           ),
@@ -632,7 +708,7 @@ class _ChangePhoneState extends State<ChangePhone> {
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(onPressed: _busy ? null : () => setState(() => _sent = null), child: const Text('Use another number')),
+          child: TextButton(onPressed: _busy ? null : () => setState(() => _sent = null), child: const Text('Change')),
         ),
       ],
     );
@@ -658,7 +734,14 @@ String _platform(Json d) {
     0 => 'Android',
     1 => 'iPhone or iPad',
     3 => 'Windows',
-    _ => n.contains('mac') ? 'Mac' : n.contains('linux') ? 'Linux' : n.contains('web') ? 'Web browser' : 'Computer',
+    _ =>
+      n.contains('mac')
+          ? 'Mac'
+          : n.contains('linux')
+          ? 'Linux'
+          : n.contains('web')
+          ? 'Web browser'
+          : 'Computer',
   };
 }
 
@@ -684,8 +767,13 @@ class _SessionRowState extends State<SessionRow> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 84, child: Text(k, style: Ex.text(size: 13.5, color: kMuted))),
-          Expanded(child: Text(v, style: Ex.text(size: 13.5, color: Ex.ink))),
+          SizedBox(
+            width: 84,
+            child: Text(k, style: Ex.text(size: 13.5, color: kMuted)),
+          ),
+          Expanded(
+            child: Text(v, style: Ex.text(size: 13.5, color: Ex.ink)),
+          ),
         ],
       ),
     );
@@ -702,7 +790,14 @@ class _SessionRowState extends State<SessionRow> {
                 children: [
                   SizedBox(width: 28, child: Icon(_deviceIcon(d), size: 20, color: current ? Ex.tealInk : kBody)),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(deviceName(d), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 15, color: Ex.ink))),
+                  Expanded(
+                    child: Text(
+                      deviceName(d),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Ex.text(size: 15, color: Ex.ink),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   SizedBox(
                     width: 96,
@@ -710,12 +805,20 @@ class _SessionRowState extends State<SessionRow> {
                         ? Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              Container(width: 7, height: 7, decoration: const BoxDecoration(color: Ex.teal, shape: BoxShape.circle)),
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: const BoxDecoration(color: Ex.teal, shape: BoxShape.circle),
+                              ),
                               const SizedBox(width: 6),
                               Text('This device', style: Ex.text(size: 13, color: Ex.tealInk)),
                             ],
                           )
-                        : Text(_short(d['created'] as int?), textAlign: TextAlign.right, style: Ex.text(size: 13, color: kMuted)),
+                        : Text(
+                            _short(d['created'] as int?),
+                            textAlign: TextAlign.right,
+                            style: Ex.text(size: 13, color: kMuted),
+                          ),
                   ),
                   const SizedBox(width: 6),
                   AnimatedRotation(
@@ -745,7 +848,7 @@ class _SessionRowState extends State<SessionRow> {
                                   style: TextButton.styleFrom(foregroundColor: Ex.redInk, padding: const EdgeInsets.symmetric(horizontal: 0)),
                                   onPressed: widget.onSignOut,
                                   icon: const Icon(LucideIcons.logOut, size: 17),
-                                  label: const Text('Sign out this device'),
+                                  label: const Text('Logout'),
                                 ),
                               ),
                           ],
@@ -771,4 +874,3 @@ class _SessionRowState extends State<SessionRow> {
     return t.year == now.year ? '${t.day} ${m[t.month - 1]}' : '${t.day} ${m[t.month - 1]} ${t.year}';
   }
 }
-

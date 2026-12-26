@@ -380,7 +380,7 @@ Future<void> departmentMember(
     context,
     title: 'Take $name out of $deptName?',
     body: 'They stay on the staff. Roles given to $deptName stop reaching them.',
-    yes: 'Take out',
+    yes: 'Remove',
     danger: true,
   );
   if (!ok || !context.mounted) return;

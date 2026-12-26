@@ -614,6 +614,29 @@ Future<T?> openSheet<T>(
   String? action,
   Future<T?> Function(BuildContext)? onAction,
   bool danger = false,
+}) => openOnce('sheet:$title', () => _openSheet<T>(context, title: title, builder: builder, action: action, onAction: onAction, danger: danger));
+
+/// Keys of the dialogs and sheets that are opening or open now.
+final _opening = <Object>{};
+
+/// Opens a dialog or sheet unless the same one ([key]) is already opening or open: a second tap
+/// while it opens, or while slow checks before it run, does nothing instead of stacking a copy.
+Future<T?> openOnce<T>(Object key, Future<T?> Function() open) async {
+  if (!_opening.add(key)) return null;
+  try {
+    return await open();
+  } finally {
+    _opening.remove(key);
+  }
+}
+
+Future<T?> _openSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+  String? action,
+  Future<T?> Function(BuildContext)? onAction,
+  bool danger = false,
 }) {
   Widget body(BuildContext c) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -737,19 +760,22 @@ class Note extends StatelessWidget {
 /// Small centred confirmation (anything that tells guardians, cannot be undone by the same
 /// person, or removes data from the device). Destructive buttons are red.
 Future<bool> confirm(BuildContext context, {required String title, required String body, required String yes, bool danger = false, String no = 'Cancel'}) async {
-  final r = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(title),
-      content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
-        FilledButton(
-          style: danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
-          onPressed: () => Navigator.pop(c, true),
-          child: Text(yes),
-        ),
-      ],
+  final r = await openOnce(
+    'confirm:$title',
+    () => showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
+          FilledButton(
+            style: danger ? FilledButton.styleFrom(backgroundColor: Ex.redInk) : null,
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(yes),
+          ),
+        ],
+      ),
     ),
   );
   return r ?? false;

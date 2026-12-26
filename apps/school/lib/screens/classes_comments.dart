@@ -29,7 +29,7 @@ class _Entry {
 }
 
 Future<bool> _askLeave(BuildContext context, String what) =>
-    confirm(context, title: 'Leave without saving?', body: 'The $what you changed will be lost.', yes: 'Leave', no: 'Keep editing', danger: true);
+    confirm(context, title: 'Leave without saving?', body: 'The $what you changed will be lost.', yes: 'Leave', no: 'Keep', danger: true);
 
 class CommentsPage extends StatefulWidget {
   const CommentsPage({super.key, required this.stream});
@@ -249,7 +249,7 @@ class _CommentsPageState extends State<CommentsPage> {
       child: DrillPage(
         title: 'Report comments',
         subtitle: sub,
-        action: changed == 0 ? 'Save comments' : 'Save ${plural(changed, 'comment')}',
+        action: 'Save',
         onAction: _save,
         rail: wide ? rail : const [],
         children: [
@@ -393,7 +393,7 @@ class _ScoresPageState extends State<ScoresPage> {
       child: DrillPage(
         title: 'Enter scores by hand',
         subtitle: '${w.title} · ${w.streamName} · out of ${w.marks}',
-        action: n == 0 ? 'Save scores' : 'Save ${plural(n, 'score')}',
+        action: 'Save',
         onAction: _save,
         actions: [
           WorkMenu(

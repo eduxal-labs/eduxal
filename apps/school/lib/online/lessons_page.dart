@@ -63,8 +63,17 @@ class _LessonsPageState extends State<LessonsPage> {
             )
           : null;
       if (teaching) return _Teacher(top: tabs);
-      if (!learns) return const SectionPage(children: [Heading('Lessons'), Group(title: '', empty: 'No lessons for you here yet.', children: [])]);
-      return ListenableBuilder(listenable: pickedChildOf(s), builder: (context, _) => _Learner(top: tabs));
+      if (!learns)
+        return const SectionPage(
+          children: [
+            Heading('Lessons'),
+            Group(title: '', empty: 'No lessons for you here yet.', children: []),
+          ],
+        );
+      return ListenableBuilder(
+        listenable: pickedChildOf(s),
+        builder: (context, _) => _Learner(top: tabs),
+      );
     },
   );
 }
@@ -112,7 +121,10 @@ class _Learner extends StatelessWidget {
           fab: can ? AddFab(tooltip: 'Take a subject', onPressed: add) : null,
           rail: [if (v.subjects.isNotEmpty && v.free.isNotEmpty) times],
           children: [
-            Heading('Lessons', trailing: can && isWide(context) ? FilledButton.icon(onPressed: add, icon: const Icon(Icons.add, size: 18), label: const Text('Take a subject')) : null),
+            Heading(
+              'Lessons',
+              trailing: can && isWide(context) ? FilledButton.icon(onPressed: add, icon: const Icon(Icons.add, size: 18), label: const Text('Enrol')) : null,
+            ),
             ?top,
             if (!s.access.studentOnly)
               Row(
@@ -140,7 +152,13 @@ class _Learner extends StatelessWidget {
                 for (final t in v.subjects)
                   Item(
                     icon: Icons.menu_book_outlined,
-                    tint: t.bill?.late() ?? false ? Tint.red : t.status == Enrolled.active ? Tint.teal : t.status == Enrolled.paused ? Tint.muted : Tint.amber,
+                    tint: t.bill?.late() ?? false
+                        ? Tint.red
+                        : t.status == Enrolled.active
+                        ? Tint.teal
+                        : t.status == Enrolled.paused
+                        ? Tint.muted
+                        : Tint.amber,
                     title: t.subject.name,
                     tag: t.kind == 1 ? 'Revision' : t.subject.gradeName,
                     meta: takingWords(t, me: me),
@@ -149,7 +167,11 @@ class _Learner extends StatelessWidget {
                     onAction: () => openPay(context, invoice: t.bill?.id),
                     onTap: () => go(context, RecordedPage(subject: t.subject, student: student)),
                     trailing: can
-                        ? IconButton(tooltip: 'Change ${t.subject.name}', onPressed: () => _change(context, student, v.name, t), icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted))
+                        ? IconButton(
+                            tooltip: 'Change ${t.subject.name}',
+                            onPressed: () => _change(context, student, v.name, t),
+                            icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted),
+                          )
                         : null,
                   ),
               ],
@@ -197,15 +219,31 @@ class _Learner extends StatelessWidget {
         'resume' => EnrolmentsResume(student: a, subject: b),
         _ => EnrolmentsStop(student: a, subject: b),
       },
-      what: '${what == 'pause' ? 'Pause' : what == 'resume' ? 'Start' : 'Stop'} ${t.subject.name} for $name',
+      what:
+          '${what == 'pause'
+              ? 'Pause'
+              : what == 'resume'
+              ? 'Start'
+              : 'Stop'} ${t.subject.name} for $name',
       local: (l) => l.put('enrolments', {
         'student': a,
         'subject': b,
-        'status': what == 'pause' ? Enrolled.paused : what == 'resume' ? Enrolled.waiting : Enrolled.stopped,
+        'status': what == 'pause'
+            ? Enrolled.paused
+            : what == 'resume'
+            ? Enrolled.waiting
+            : Enrolled.stopped,
         'updated': DateTime.now().millisecondsSinceEpoch,
       }),
     );
-    done(what == 'pause' ? '${t.subject.name} paused.' : what == 'resume' ? 'Looking for a class.' : '${t.subject.name} stopped.', offline: !s.sync.online);
+    done(
+      what == 'pause'
+          ? '${t.subject.name} paused.'
+          : what == 'resume'
+          ? 'Looking for a class.'
+          : '${t.subject.name} stopped.',
+      offline: !s.sync.online,
+    );
   }
 }
 
@@ -228,7 +266,10 @@ String takingWords(Taking t, {bool me = false}) {
 Future<void> takeSubject(BuildContext context, {required String student, required String name, bool needTimes = false}) async {
   final s = School.of(context), db = s.db;
   final taken = {for (final t in takingOf(db, student)) t.subject.id};
-  final all = [for (final x in subjectsOf(db)) if (!taken.contains(x.id)) x];
+  final all = [
+    for (final x in subjectsOf(db))
+      if (!taken.contains(x.id)) x,
+  ];
   if (all.isEmpty) return toast('No more subjects to take.');
   final prices = {for (final p in db.select('SELECT subject, kind, amount FROM prices')) '${hexOf(p['subject'])}|${p['kind']}': p['amount'] as int};
   final grades = <String, String>{for (final x in all) x.grade: x.gradeName};
@@ -239,7 +280,7 @@ Future<void> takeSubject(BuildContext context, {required String student, require
   await openSheet<void>(
     context,
     title: 'Take a subject',
-    action: 'Take it',
+    action: 'Join',
     builder: (c) => StatefulBuilder(
       builder: (c, set) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -279,7 +320,8 @@ Future<void> takeSubject(BuildContext context, {required String student, require
         'join',
         EnrolmentsJoin(student: bytesOf(student), subject: bytesOf(x.id), kind: Int64(kind)),
         what: 'Take ${x.name} for $name',
-        local: (l) => l.put('enrolments', {'student': bytesOf(student), 'subject': bytesOf(x.id), 'kind': kind, 'status': Enrolled.waiting, 'since': now, 'created': now, 'updated': now}),
+        local: (l) =>
+            l.put('enrolments', {'student': bytesOf(student), 'subject': bytesOf(x.id), 'kind': kind, 'status': Enrolled.waiting, 'since': now, 'created': now, 'updated': now}),
       );
       done(needTimes ? '${x.name} added. Now add the free times.' : '${x.name} added. Looking for a class.', offline: !s.sync.online);
       if (needTimes && context.mounted) go(context, FreeTimesPage(student: student, name: name));
@@ -298,7 +340,9 @@ class _Teacher extends StatelessWidget {
     query: (db, s) => (
       offers: offersFor(db, s.meBytes),
       lessons: lessonsOf(db, where: 'm.teacher = ? AND m.status <> 4', args: [s.meBytes], limit: 8),
-      skills: [for (final k in db.select('SELECT subject FROM skills WHERE teacher = ? ORDER BY created', [s.meBytes])) subjectOf(db, k['subject'])],
+      skills: [
+        for (final k in db.select('SELECT subject FROM skills WHERE teacher = ? ORDER BY created', [s.meBytes])) subjectOf(db, k['subject']),
+      ],
       free: spansOf(db, s.meBytes),
     ),
     builder: (context, v) {
@@ -329,7 +373,11 @@ class _Teacher extends StatelessWidget {
                 title: x.name,
                 tag: x.gradeName,
                 onTap: () => go(context, RecordedPage(subject: x)),
-                trailing: IconButton(tooltip: 'Remove ${x.name}', onPressed: () => removeSkill(context, s.me, x), icon: const Icon(Icons.close, size: 18, color: kMuted)),
+                trailing: IconButton(
+                  tooltip: 'Remove ${x.name}',
+                  onPressed: () => removeSkill(context, s.me, x),
+                  icon: const Icon(Icons.close, size: 18, color: kMuted),
+                ),
               ),
           ],
         ),
@@ -361,29 +409,46 @@ class OfferRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return Item(
-        icon: o.meeting == null ? Icons.groups_outlined : Icons.swap_horiz,
-        tint: Tint.amber,
-        title: o.subject.full,
-        tag: o.meeting == null ? null : 'One lesson',
-        meta: [
-          o.meeting == null ? lessonWords(o.times) : whenWords(o.starts ?? o.expires),
-          plural(o.students, 'student'),
-          if (o.amount != null) '${s.cash(o.amount)} a lesson',
-          'answer by ${whenWords(o.expires)}',
-        ].where((x) => x.isNotEmpty).join(' · '),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(tooltip: 'Decline', onPressed: () => _answer(context, false), icon: const Icon(Icons.close, color: Ex.redInk)),
-            IconButton.filled(tooltip: 'Accept', style: IconButton.styleFrom(backgroundColor: Tint.teal.fg, foregroundColor: Colors.white), onPressed: () => _answer(context, true), icon: const Icon(Icons.check)),
-          ],
-        ),
+      icon: o.meeting == null ? Icons.groups_outlined : Icons.swap_horiz,
+      tint: Tint.amber,
+      title: o.subject.full,
+      tag: o.meeting == null ? null : 'One lesson',
+      meta: [
+        o.meeting == null ? lessonWords(o.times) : whenWords(o.starts ?? o.expires),
+        plural(o.students, 'student'),
+        if (o.amount != null) '${s.cash(o.amount)} a lesson',
+        'answer by ${whenWords(o.expires)}',
+      ].where((x) => x.isNotEmpty).join(' · '),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Decline',
+            onPressed: () => _answer(context, false),
+            icon: const Icon(Icons.close, color: Ex.redInk),
+          ),
+          IconButton.filled(
+            tooltip: 'Accept',
+            style: IconButton.styleFrom(backgroundColor: Tint.teal.fg, foregroundColor: Colors.white),
+            onPressed: () => _answer(context, true),
+            icon: const Icon(Icons.check),
+          ),
+        ],
+      ),
     );
   }
 
   Future<void> _answer(BuildContext context, bool yes) async {
     final s = School.of(context), id = bytesOf(o.id);
-    if (!yes && !await confirm(context, title: 'Decline this ${o.meeting == null ? 'class' : 'lesson'}?', body: 'It is offered to another teacher. You will not be offered these times again for two weeks.', yes: 'Decline', danger: true)) return;
+    if (!yes &&
+        !await confirm(
+          context,
+          title: 'Decline this ${o.meeting == null ? 'class' : 'lesson'}?',
+          body: 'It is offered to another teacher. You will not be offered these times again for two weeks.',
+          yes: 'Decline',
+          danger: true,
+        ))
+      return;
     s.sync.act(
       'offers',
       yes ? 'accept' : 'decline',
@@ -407,24 +472,41 @@ class LessonRow extends StatelessWidget {
     // a month that is not paid: straight to the bill, not to a closed door
     final bill = forStudent == null ? null : billOf(School.of(context).db, forStudent!, l.subject.id), closed = bill?.late() ?? false;
     return Item(
-    icon: LucideIcons.video,
-    tint: l.live ? Tint.teal : l.status == Meeting.uncovered ? Tint.amber : Tint.ink,
-    title: l.subject.name,
-    tag: l.live ? 'Live now' : null,
-    tagTint: Tint.teal,
-    meta: [
-      whenWords(l.starts),
-      if (l.topic.isNotEmpty) l.topic,
-      if (l.status == Meeting.uncovered) 'finding another teacher' else if (teaching) l.streamName else if (l.teacherName.isNotEmpty) l.teacherName,
-    ].join(' · '),
-    action: l.open() ? (teaching ? 'Open' : closed ? 'Pay to join' : forStudent != null ? 'Join' : 'Look in') : null,
-    primary: forStudent != null || teaching,
-    onTap: teaching ? () => go(context, ClassPage(stream: l.stream)) : null,
-    onAction: () => closed ? openPay(context, invoice: bill!.id) : openClassroom(context, l, student: forStudent),
-    trailing: trailing ??
-        (teaching && l.status == Meeting.planned && !l.open()
-            ? IconButton(tooltip: 'I cannot teach this one', onPressed: () => cannotTeach(context, l), icon: const Icon(Icons.event_busy_outlined, size: 20, color: kMuted))
-            : null),
+      icon: LucideIcons.video,
+      tint: l.live
+          ? Tint.teal
+          : l.status == Meeting.uncovered
+          ? Tint.amber
+          : Tint.ink,
+      title: l.subject.name,
+      tag: l.live ? 'Live now' : null,
+      tagTint: Tint.teal,
+      meta: [
+        whenWords(l.starts),
+        if (l.topic.isNotEmpty) l.topic,
+        if (l.status == Meeting.uncovered) 'finding another teacher' else if (teaching) l.streamName else if (l.teacherName.isNotEmpty) l.teacherName,
+      ].join(' · '),
+      action: l.open()
+          ? (teaching
+                ? 'Open'
+                : closed
+                ? 'Pay'
+                : forStudent != null
+                ? 'Join'
+                : 'Look')
+          : null,
+      primary: forStudent != null || teaching,
+      onTap: teaching ? () => go(context, ClassPage(stream: l.stream)) : null,
+      onAction: () => closed ? openPay(context, invoice: bill!.id) : openClassroom(context, l, student: forStudent),
+      trailing:
+          trailing ??
+          (teaching && l.status == Meeting.planned && !l.open()
+              ? IconButton(
+                  tooltip: 'I cannot teach this one',
+                  onPressed: () => cannotTeach(context, l),
+                  icon: const Icon(Icons.event_busy_outlined, size: 20, color: kMuted),
+                )
+              : null),
     );
   }
 }
@@ -435,7 +517,7 @@ Future<void> cannotTeach(BuildContext context, Lesson l) async {
     context,
     title: 'Not teaching ${whenWords(l.starts)}?',
     body: 'Another ${l.subject.name} teacher is asked to take it. If nobody can, it moves to another time you and the students share.',
-    yes: 'I cannot make it',
+    yes: 'Decline',
     danger: true,
   );
   if (!ok) return;
@@ -445,17 +527,32 @@ Future<void> cannotTeach(BuildContext context, Lesson l) async {
 
 Future<void> addSkill(BuildContext context, String teacher, List<String> has) async {
   final s = School.of(context);
-  final all = [for (final x in subjectsOf(s.db)) if (!has.contains(x.id)) x];
+  final all = [
+    for (final x in subjectsOf(s.db))
+      if (!has.contains(x.id)) x,
+  ];
   if (all.isEmpty) return toast('No more subjects to add.');
   final x = await pickOne<Subject>(context, title: 'Add a subject', options: [for (final x in all) (x, x.name, x.gradeName)]);
   if (x == null) return;
   final row = {'teacher': bytesOf(teacher), 'subject': bytesOf(x.id)};
-  s.sync.act('skills', 'add', SkillsAdd(teacher: row['teacher'], subject: row['subject']), what: 'Teach ${x.full}', local: (l) => l.put('skills', {...row, 'created': DateTime.now().millisecondsSinceEpoch}));
+  s.sync.act(
+    'skills',
+    'add',
+    SkillsAdd(teacher: row['teacher'], subject: row['subject']),
+    what: 'Teach ${x.full}',
+    local: (l) => l.put('skills', {...row, 'created': DateTime.now().millisecondsSinceEpoch}),
+  );
   done('${x.name} added.', offline: !s.sync.online);
 }
 
 void removeSkill(BuildContext context, String teacher, Subject x) {
   final s = School.of(context), row = {'teacher': bytesOf(teacher), 'subject': bytesOf(x.id)};
-  s.sync.act('skills', 'remove', SkillsRemove(teacher: row['teacher'], subject: row['subject']), what: 'Stop teaching ${x.full}', local: (l) => l.remove('skills', row));
+  s.sync.act(
+    'skills',
+    'remove',
+    SkillsRemove(teacher: row['teacher'], subject: row['subject']),
+    what: 'Stop teaching ${x.full}',
+    local: (l) => l.remove('skills', row),
+  );
   done('${x.name} removed.', offline: !s.sync.online);
 }

@@ -139,7 +139,7 @@ Future<void> takeRole(
             : kind == Holder.department
             ? 'Everyone in $holderName loses'
             : '$holderName loses'} what it allows at once, on every device. Work already recorded stays.',
-    yes: 'Remove role',
+    yes: 'Remove',
     danger: true,
   );
   if (!ok) return;

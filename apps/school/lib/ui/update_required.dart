@@ -47,7 +47,9 @@ class UpdateRequiredPage extends StatelessWidget {
                   Text('Your schools now need a newer version of the app.', style: Ex.text(size: 15.5, color: kMuted, height: 1.45)),
                   const SizedBox(height: 18),
                   Note(
-                    waiting > 0 ? '${plural(waiting, 'change')} made on this device ${waiting == 1 ? 'is' : 'are'} safe here and will send after the update.' : 'Everything you did is already with your schools.',
+                    waiting > 0
+                        ? '${plural(waiting, 'change')} made on this device ${waiting == 1 ? 'is' : 'are'} safe here and will send after the update.'
+                        : 'Everything you did is already with your schools.',
                     tint: Tint.teal,
                     icon: Icons.cloud_done_outlined,
                   ),
@@ -56,11 +58,11 @@ class UpdateRequiredPage extends StatelessWidget {
                     height: 52,
                     child: FilledButton(
                       onPressed: () => launchUrl(Uri.parse('https://eduxal.com/download'), mode: LaunchMode.externalApplication),
-                      child: const Text('Get the update'),
+                      child: const Text('Update'),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  TextButton(onPressed: session.refresh, child: const Text('Check again')),
+                  TextButton(onPressed: session.refresh, child: const Text('Refresh')),
                 ],
               ),
             ),

@@ -77,6 +77,7 @@ class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
   void whenBackOnline() {
     if (_failed) setState(() => (_failed = false, _content = _store.topic(widget.topic)));
   }
+
   late String _tab = widget.tab;
 
   @override
@@ -102,7 +103,7 @@ class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
                           style: Ex.text(size: 14, color: kMuted),
                         ),
                         const SizedBox(height: 12),
-                        OutlinedButton(onPressed: () => setState(() => _content = _store.topic(widget.topic)), child: const Text('Try again')),
+                        OutlinedButton(onPressed: () => setState(() => _content = _store.topic(widget.topic)), child: const Text('Retry')),
                       ],
                     )
                   : const CircularProgressIndicator(strokeWidth: 2.5),
@@ -240,32 +241,32 @@ class _LessonPageState extends State<LessonPage> with RetryWhenOnline {
       final l = snap.data;
       _failed = snap.hasError;
       final children = <Widget>[
-          if (l == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 40),
-              child: Center(
-                child: snap.hasError
-                    ? Text(
-                        'This lesson is not on this device yet. Connect to the internet to get it.',
-                        textAlign: TextAlign.center,
-                        style: Ex.text(size: 14, color: kMuted),
-                      )
-                    : const CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-            )
-          else
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: LessonView(
-                  lesson: l,
-                  id: widget.id,
-                  load: _store.media,
-                  video: (context, lesson, v, poster) => ContentVideo(store: _store, lesson: lesson, media: v, poster: poster),
-                ),
+        if (l == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: Center(
+              child: snap.hasError
+                  ? Text(
+                      'This lesson is not on this device yet. Connect to the internet to get it.',
+                      textAlign: TextAlign.center,
+                      style: Ex.text(size: 14, color: kMuted),
+                    )
+                  : const CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+          )
+        else
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: LessonView(
+                lesson: l,
+                id: widget.id,
+                load: _store.media,
+                video: (context, lesson, v, poster) => ContentVideo(store: _store, lesson: lesson, media: v, poster: poster),
               ),
             ),
+          ),
       ];
       if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
       return DrillPage(title: l?.title ?? widget.name, children: children);

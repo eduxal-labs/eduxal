@@ -15,7 +15,19 @@ import '../ui/scope.dart';
 /// An Office area's own page: heading, the main action (phone: fixed at the bottom; desktop:
 /// top right), lists, and on desktop a right rail.
 class AreaPage extends StatelessWidget {
-  const AreaPage({super.key, required this.title, this.subtitle, required this.children, this.rail = const [], this.action, this.onAction, this.icon = Icons.add, this.asFab = true, this.tools = const [], this.tabs});
+  const AreaPage({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.children,
+    this.rail = const [],
+    this.action,
+    this.onAction,
+    this.icon = Icons.add,
+    this.asFab = true,
+    this.tools = const [],
+    this.tabs,
+  });
 
   /// The page's tabs (Segments). Phones put them on one line with [tools], so no line holds only
   /// an icon button: the tabs take the room that is left and shrink, then scroll, to fit.
@@ -57,20 +69,26 @@ class AreaPage extends StatelessWidget {
             ],
           )
         else ...[
-        Heading(
-          title,
-          subtitle: subtitle,
-          trailing: tools.isEmpty && !(wide && action != null)
-              ? null
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final t in tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
-                    if (wide && action != null) ...[const SizedBox(width: 8), FilledButton.icon(onPressed: onAction, icon: Icon(icon, size: 18), label: Text(action!))],
-                  ],
-                ),
-        ),
-          if (tabs != null) ...[const SizedBox(height: 10), Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!))],
+          Heading(
+            title,
+            subtitle: subtitle,
+            trailing: tools.isEmpty && !(wide && action != null)
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final t in tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                      if (wide && action != null) ...[const SizedBox(width: 8), FilledButton.icon(onPressed: onAction, icon: Icon(icon, size: 18), label: Text(action!))],
+                    ],
+                  ),
+          ),
+          if (tabs != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!),
+            ),
+          ],
         ],
         const SizedBox(height: 6),
         ...children,
@@ -544,7 +562,7 @@ class _LeaveGuardState extends State<LeaveGuard> {
     onPopInvokedWithResult: (didPop, _) async {
       if (didPop) return;
       final nav = Navigator.of(context);
-      if (await confirm(context, title: 'Close without saving?', body: widget.what, yes: 'Discard', no: 'Keep editing', danger: true)) {
+      if (await confirm(context, title: 'Close without saving?', body: widget.what, yes: 'Discard', no: 'Keep', danger: true)) {
         setState(() => _leaving = true);
         WidgetsBinding.instance.addPostFrameCallback((_) => nav.pop());
       }
@@ -575,12 +593,15 @@ BuildContext devCtx(BuildContext c) {
 }
 
 /// A small centred message with one button (things that cannot be done yet, and why).
-Future<void> inform(BuildContext context, {required String title, required String body, String ok = 'OK'}) => showDialog<void>(
-  context: context,
-  builder: (c) => AlertDialog(
-    title: Text(title),
-    content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
-    actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(ok))],
+Future<void> inform(BuildContext context, {required String title, required String body, String ok = 'OK'}) => openOnce(
+  'inform:$title',
+  () => showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
+      actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(ok))],
+    ),
   ),
 );
 

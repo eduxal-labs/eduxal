@@ -350,7 +350,7 @@ class _ReleaseSheetState extends State<_ReleaseSheet> {
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: () => Navigator.of(context).pop((_health, _incidents)),
-          child: Text('Release $first'),
+          child: Text('Release'),
         ),
       ],
     );
@@ -387,7 +387,7 @@ Future<void> liftHold(BuildContext context, Transfer t) async {
     title: 'Lift the fee hold?',
     body:
         '${t.first}${owed > 0 ? ' still owes ${s.cash(owed)}' : '\'s fees are settled'}. Lifting the hold lets a guardian approve the transfer. What is owed stays on ${t.first}\'s account here.',
-    yes: 'Lift hold',
+    yes: 'Lift',
   );
   if (!ok) return;
   overrideTransfer(s, t);
@@ -402,8 +402,8 @@ Future<void> _cancel(BuildContext context, Transfer t) async {
     body: t.status == 3
         ? 'The code stops working, and ${t.first} stays at ${s.name}. Start again if they still move.'
         : '${t.first} stays at ${s.name}. Start again if they still move.',
-    yes: 'Cancel transfer',
-    no: 'Keep it',
+    yes: 'Withdraw',
+    no: 'Keep',
     danger: true,
   );
   if (!ok) return;
@@ -468,10 +468,10 @@ class TransferOfficePage extends StatelessWidget {
           if (t.status == 6) (text: 'The code expired before the new school used it. Start a new transfer if the student still moves', tone: Tone.wait),
         ],
         actions: [
-          if (canOverride) Tip(icon: LucideIcons.lockOpen, label: 'Lift the fee hold', primary: true, onPressed: () => liftHold(context, t)),
-          if (canApprove) Tip(icon: Icons.check, label: 'Approve for the family', primary: true, onPressed: () => _approveForFamily(context, t)),
-          if (canSave) Tip(icon: Icons.download_outlined, label: 'Save the records', onPressed: () => savePackage(context, t)),
-          if (canCancel) Tip(icon: Icons.cancel_outlined, label: 'Cancel transfer', danger: true, onPressed: () => _cancel(context, t)),
+          if (canOverride) Tip(icon: LucideIcons.lockOpen, label: 'Lift', primary: true, onPressed: () => liftHold(context, t)),
+          if (canApprove) Tip(icon: Icons.check, label: 'Approve', primary: true, onPressed: () => _approveForFamily(context, t)),
+          if (canSave) Tip(icon: Icons.download_outlined, label: 'Download', onPressed: () => savePackage(context, t)),
+          if (canCancel) Tip(icon: Icons.cancel_outlined, label: 'Withdraw', danger: true, onPressed: () => _cancel(context, t)),
         ],
         facts: [
           if (t.leaving) KeyFact('Owed to the school', s.cash(owed), tone: owed > 0 ? Tone.bad : Tone.ok),

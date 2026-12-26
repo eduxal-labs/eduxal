@@ -30,16 +30,19 @@ const _oneDay = 86400000;
 Future<bool> confirmDelete(BuildContext context, {required String name, required String title, required String body, required String yes, required bool typed}) async {
   if (!typed) return confirm(context, title: title, body: body, yes: yes, danger: true);
   var ok = false;
-  await openForm(
-    context,
-    title: title,
-    intro: '$body To confirm, type its name: $name',
-    submit: yes,
-    fields: [FieldSpec('name', 'Its name', required: true, placeholder: name)],
-    onSubmit: (v) async {
-      if ((v.text('name') ?? '').trim() != name) throw ApiError(0, 'name', 'Type the name exactly as shown to delete it.');
-      ok = true;
-    },
+  await openOnce(
+    'delete:$title',
+    () => openForm(
+      context,
+      title: title,
+      intro: '$body To confirm, type its name: $name',
+      submit: yes,
+      fields: [FieldSpec('name', 'Its name', required: true, placeholder: name)],
+      onSubmit: (v) async {
+        if ((v.text('name') ?? '').trim() != name) throw ApiError(0, 'name', 'Type the name exactly as shown to delete it.');
+        ok = true;
+      },
+    ),
   );
   return ok;
 }
@@ -68,7 +71,7 @@ Future<bool> deleteTerm(BuildContext context, Term t) async {
     );
     return false;
   }
-  final ok = await confirm(context, title: 'Delete ${t.name} for good?', body: 'Nothing is kept by this term yet. This cannot be undone.', yes: 'Delete term', danger: true);
+  final ok = await confirm(context, title: 'Delete ${t.name} for good?', body: 'Nothing is kept by this term yet. This cannot be undone.', yes: 'Delete', danger: true);
   if (!ok || !context.mounted) return false;
   s.sync.act(
     'terms',
@@ -94,7 +97,7 @@ Future<bool> deleteStream(BuildContext context, String stream) async {
     name: name,
     title: 'Delete $name?',
     body: inside.isEmpty ? 'Nothing is in this class yet.' : 'It has ${_list(inside)}. The students leave the class and need a new one; their marks, attendance and fees are kept.',
-    yes: 'Delete class',
+    yes: 'Delete',
     typed: students > 0,
   );
   if (!ok || !context.mounted) return false;
@@ -139,7 +142,7 @@ Future<bool> deleteGrade(BuildContext context, String grade, int year) async {
     body: inside.isEmpty
         ? 'Nothing is in it yet.'
         : 'Everything inside goes with it: ${_list(inside)}. The students leave their classes; their marks, attendance and fees are kept.',
-    yes: 'Delete grade',
+    yes: 'Delete',
     typed: students > 0 || streams.length > 1,
   );
   if (!ok || !context.mounted) return false;
@@ -196,7 +199,7 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   onPressed: () => _add(s, name),
-                  child: Text('Add ${plural(_picked.length, 'student')} to $name'),
+                  child: const Text('Add'),
                 ),
               ),
             ),
@@ -360,7 +363,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   onPressed: () => go(context, RegisterPage(stream: widget.stream)),
                   icon: const Icon(LucideIcons.calendarCheck, size: 18),
-                  label: const Text("Take today's register"),
+                  label: const Text('Register'),
                 ),
               ),
             Group(
@@ -460,7 +463,7 @@ Future<void> addSubject(BuildContext context, {required String stream, required 
   final ok = await openForm(
     context,
     title: 'Add a subject · $klass',
-    submit: 'Add subject',
+    submit: 'Add',
     fields: [
       FieldSpec('subject', 'Subject', type: FieldType.select, required: true, options: subjects),
       FieldSpec('teacher', 'Teacher', type: FieldType.select, required: true, options: teachers),
@@ -510,13 +513,7 @@ Future<bool> removeSubject(BuildContext context, String allocation) async {
     );
     return false;
   }
-  final ok = await confirm(
-    context,
-    title: 'Remove $name from $klass?',
-    body: 'Its teacher and any timetable lessons for it in this class go too.',
-    yes: 'Remove subject',
-    danger: true,
-  );
+  final ok = await confirm(context, title: 'Remove $name from $klass?', body: 'Its teacher and any timetable lessons for it in this class go too.', yes: 'Remove', danger: true);
   if (!ok || !context.mounted) return false;
   s.sync.act(
     'allocations',
@@ -537,13 +534,7 @@ Future<void> takeOutOfClass(BuildContext context, String stream, String student)
   final s = School.of(context);
   final name = (s.db.value('SELECT name FROM students WHERE id = ?', [bytesOf(student)]) as String?) ?? 'This student';
   final where = streamName(s.db, stream);
-  final ok = await confirm(
-    context,
-    title: 'Take $name out of $where?',
-    body: 'They leave the class list. Their marks and attendance stay with them.',
-    yes: 'Take out',
-    danger: true,
-  );
+  final ok = await confirm(context, title: 'Take $name out of $where?', body: 'They leave the class list. Their marks and attendance stay with them.', yes: 'Remove', danger: true);
   if (!ok || !context.mounted) return;
   s.sync.act(
     'placements',

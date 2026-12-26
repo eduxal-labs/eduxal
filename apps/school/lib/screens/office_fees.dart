@@ -147,7 +147,7 @@ class _FeesAreaState extends State<FeesArea> {
                       tint: Tint.red,
                       title: '${cash(s, r['amount'] as int?)} · ${r['sname'] ?? 'a student'}',
                       meta: '${r['status'] == 4 ? 'No answer' : requestResult(r['result'] as String?)} · ${r['phone']} · ${ago(r['updated'] as int?)}',
-                      action: canPush ? 'Send again' : null,
+                      action: canPush ? 'Resend' : null,
                       onAction: canPush ? () => resendRequests(context, [r]) : null,
                     ),
                 ],

@@ -154,12 +154,7 @@ class _AdmitPageState extends State<AdmitPage> {
         actions: [
           Padding(
             padding: EdgeInsets.only(right: isWide(context) ? 0 : 12),
-            child: Tip(
-              icon: LucideIcons.userPlus,
-              label: canLink && _g != null ? 'Admit and add the guardian' : 'Admit',
-              primary: true,
-              onPressed: () => _submit(s, canLink && _g != null),
-            ),
+            child: Tip(icon: LucideIcons.userPlus, label: 'Admit', primary: true, onPressed: () => _submit(s, canLink && _g != null)),
           ),
         ],
         rail: wide ? narrow([guardian]) : const [],
@@ -393,13 +388,13 @@ class StudentPage extends StatelessWidget {
             if (canSend)
               Tip(
                 icon: LucideIcons.send,
-                label: 'Send invoice',
+                label: 'Invoice',
                 onPressed: () {
                   final o = owing(s.db, student: student);
                   if (o.isNotEmpty) sendOne(context, o.first);
                 },
               ),
-            if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit details', onPressed: () => _edit(context, st)),
+            if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(context, st)),
             if (canPhoto)
               Tip(
                 icon: Icons.photo_camera_outlined,
@@ -409,17 +404,17 @@ class StudentPage extends StatelessWidget {
             if (canPhoto && st['photo'] != null)
               Tip(
                 icon: LucideIcons.imageOff,
-                label: 'Remove photo',
+                label: 'Remove',
                 onPressed: () => removeStudentPhoto(context, student: student, name: name),
               ),
             if (canRelease)
               Tip(
                 icon: LucideIcons.arrowRightLeft,
-                label: 'Transfer to another school',
+                label: 'Transfer',
                 onPressed: () => openRelease(context, student: student, name: name),
               ),
-            if (canStatus) Tip(icon: Icons.flag_outlined, label: 'Change status', danger: true, onPressed: () => _status(context, name, status)),
-            if (canDelete) Tip(icon: LucideIcons.trash2, label: 'Delete $name', danger: true, onPressed: () => _delete(context, name, d.places, d.guardians, d.ids)),
+            if (canStatus) Tip(icon: Icons.flag_outlined, label: 'Status', danger: true, onPressed: () => _status(context, name, status)),
+            if (canDelete) Tip(icon: LucideIcons.trash2, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.places, d.guardians, d.ids)),
           ],
           facts: [
             KeyFact('Balance', s.cash(balance), tone: balance > 0 ? Tone.bad : Tone.ok),
@@ -504,7 +499,7 @@ class StudentPage extends StatelessWidget {
         context,
         title: 'Mark $name as ${studentStatus[to]!.toLowerCase()}?',
         body: 'Their records stay. They leave class lists and new invoices. To move them to another school, use a transfer instead.',
-        yes: 'Mark ${studentStatus[to]!.toLowerCase()}',
+        yes: 'Confirm',
       );
       if (!ok) return;
     }
@@ -673,7 +668,7 @@ class StudentPage extends StatelessWidget {
       context,
       title: 'Take $name out of $where?',
       body: 'They leave the class list. Their marks and attendance stay with them.',
-      yes: 'Take out',
+      yes: 'Remove',
       danger: true,
     );
     if (!ok || !context.mounted) return;

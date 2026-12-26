@@ -259,7 +259,7 @@ Future<void> cancelInvoice(BuildContext context, Map<String, Object?> inv, Strin
     context,
     title: 'Cancel invoice ${inv['number']}?',
     body: '$who no longer owes it, and guardians stop seeing it. This cannot be undone.',
-    yes: 'Cancel invoice',
+    yes: 'Void',
     no: 'Keep',
     danger: true,
   );
@@ -291,7 +291,7 @@ Future<void> newWaiver(BuildContext context, {StudentHit? student}) async {
     context,
     title: 'Waiver for ${who.name}',
     intro: 'Give a percent or an amount off. It comes off their invoices once someone who can approve waivers approves it.',
-    submit: 'Add waiver',
+    submit: 'Add',
     fields: [
       FieldSpec('kind', 'Kind', type: FieldType.select, required: true, value: '0', options: [for (var i = 0; i < waiverKinds.length; i++) ('$i', waiverKinds[i])]),
       const FieldSpec('percent', 'Percent off', type: FieldType.number, placeholder: '1 to 100', hint: 'Or leave empty and give an amount'),
@@ -387,13 +387,7 @@ Future<void> endWaiver(BuildContext context, Map<String, Object?> w, String who)
     done('Waiver deleted.', offline: !s.sync.online);
     return;
   }
-  final ok = await confirm(
-    context,
-    title: 'End this waiver?',
-    body: '$who\'s open invoices go back to the full amount. Paid invoices stay as they are.',
-    yes: 'End waiver',
-    danger: true,
-  );
+  final ok = await confirm(context, title: 'End this waiver?', body: '$who\'s open invoices go back to the full amount. Paid invoices stay as they are.', yes: 'End', danger: true);
   if (!ok) return;
   s.sync.act(
     'waivers',
@@ -464,7 +458,7 @@ class StudentFeesPage extends StatelessWidget {
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'cancel',
-                child: Text('Cancel invoice', style: Ex.text(size: 15, color: Ex.redInk)),
+                child: Text('Void', style: Ex.text(size: 15, color: Ex.redInk)),
               ),
             ],
           );

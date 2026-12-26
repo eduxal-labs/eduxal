@@ -151,7 +151,7 @@ class _RegisterPageState extends State<RegisterPage> {
           ? 'The changes you made will be lost. The register stays as it was taken.'
           : 'The late and absent marks you made will be lost. The register will still be waiting on Today.',
       yes: 'Discard',
-      no: 'Keep editing',
+      no: 'Keep',
       danger: true,
     );
     if (ok && mounted) {
@@ -297,7 +297,7 @@ class _RegisterPageState extends State<RegisterPage> {
       body: _hasRow.isEmpty
           ? 'The register goes back to waiting on Today.'
           : 'The ${plural(_hasRow.length, 'mark')} made today are cleared and the register goes back to waiting on Today.',
-      yes: 'Take again',
+      yes: 'Retake',
     );
     if (!ok || !mounted) return;
     final day = dayStart();
@@ -340,18 +340,17 @@ class _RegisterPageState extends State<RegisterPage> {
         tooltip: 'More',
         icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
         onSelected: (_) => _startAgain(),
-        itemBuilder: (_) => const [PopupMenuItem(value: 'again', child: Text('Take it again'))],
+        itemBuilder: (_) => const [PopupMenuItem(value: 'again', child: Text('Retake'))],
       ),
   ];
 
   String _saveLabel(BuildContext context) {
     if (_correcting) {
       final n = _corrections.length;
-      return n == 0 ? 'No changes' : 'Save ${plural(n, 'change')}';
+      return n == 0 ? 'Unchanged' : 'Save';
     }
-    final online = School.of(context).sync.online;
-    if (online) return 'Save register';
-    return isWide(context) ? 'Save on this computer' : 'Save on this phone';
+    // One word; whether it waits for the internet shows in the toast after saving.
+    return 'Save';
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {

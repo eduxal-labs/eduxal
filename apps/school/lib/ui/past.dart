@@ -53,7 +53,14 @@ class _PastPageState extends State<PastPage> {
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
           return Scaffold(
-            appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text('Past school', style: Ex.heading(size: 17))),
+            appBar: AppBar(
+              leadingWidth: 68,
+              leading: const Padding(
+                padding: EdgeInsets.only(left: 14),
+                child: Center(child: BackSquare()),
+              ),
+              title: Text('Past school', style: Ex.heading(size: 17)),
+            ),
             body: const Center(child: CircularProgressIndicator()),
           );
         }
@@ -81,12 +88,13 @@ class _PastPageState extends State<PastPage> {
                 tone: Tone.wait,
               ),
             ],
-            actions: [Tip(icon: Icons.refresh, label: 'Try again', primary: true, onPressed: () => setState(() => _pkg = pastPackage(session.dir, session.user, k.transfer)))],
+            actions: [Tip(icon: Icons.refresh, label: 'Retry', primary: true, onPressed: () => setState(() => _pkg = pastPackage(session.dir, session.user, k.transfer)))],
           );
         }
         final classes = [for (final c in (j['classes'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
         final reports = [for (final r in (j['reports'] as List? ?? const [])) (r as Map).cast<String, dynamic>()];
-        final attempts = [for (final a in (j['attempts'] as List? ?? const [])) (a as Map).cast<String, dynamic>()]..sort((a, b) => ((b['date'] as int?) ?? 0).compareTo((a['date'] as int?) ?? 0));
+        final attempts = [for (final a in (j['attempts'] as List? ?? const [])) (a as Map).cast<String, dynamic>()]
+          ..sort((a, b) => ((b['date'] as int?) ?? 0).compareTo((a['date'] as int?) ?? 0));
         final number = '${st['number'] ?? ''}'.replaceAll(RegExp(r'^0$'), '');
         return DetailPage(
           kind: 'Past school',
@@ -122,7 +130,11 @@ class _PastPageState extends State<PastPage> {
               count: classes.length,
               children: [
                 for (final c in classes)
-                  Item(icon: Icons.groups_outlined, title: [c['grade'], c['stream']].whereType<String>().join(' '), meta: [if (c['year'] != null) '${c['year']}', '${_day(c['joined'])} to ${_day(c['left'])}'].join(' · ')),
+                  Item(
+                    icon: Icons.groups_outlined,
+                    title: [c['grade'], c['stream']].whereType<String>().join(' '),
+                    meta: [if (c['year'] != null) '${c['year']}', '${_day(c['joined'])} to ${_day(c['left'])}'].join(' · '),
+                  ),
               ],
             ),
             Group(
@@ -130,7 +142,12 @@ class _PastPageState extends State<PastPage> {
               count: attempts.length,
               children: [
                 for (final a in attempts.take(50))
-                  Item(icon: Icons.assignment_outlined, title: (a['title'] as String?) ?? 'Work', meta: _day(a['date']), right: a['score'] == null ? null : '${_num(a['score'])}/${_num(a['marks'])}'),
+                  Item(
+                    icon: Icons.assignment_outlined,
+                    title: (a['title'] as String?) ?? 'Work',
+                    meta: _day(a['date']),
+                    right: a['score'] == null ? null : '${_num(a['score'])}/${_num(a['marks'])}',
+                  ),
               ],
             ),
           ],
@@ -156,14 +173,34 @@ class _PastPageState extends State<PastPage> {
               if (r['stream'] != null) Text('${r['stream']}', style: Ex.text(size: 14, color: kMuted)),
               const SizedBox(height: 14),
               KeyFacts([
-                r['band'] != null ? KeyFact('Grade', '${r['band']}${r['mean'] != null ? ' · mean ${_num(r['mean'])}' : ''}') : KeyFact('Mean', r['mean'] == null ? '–' : _num(r['mean'])),
+                r['band'] != null
+                    ? KeyFact('Grade', '${r['band']}${r['mean'] != null ? ' · mean ${_num(r['mean'])}' : ''}')
+                    : KeyFact('Mean', r['mean'] == null ? '–' : _num(r['mean'])),
                 r['rank'] != null && r['cohort'] != null ? KeyFact('Position', '${r['rank']} of ${r['cohort']}') : KeyFact('Subjects', '${lines.length}'),
               ]),
-              Group(title: 'Subjects', count: lines.length, children: [
-                for (final l in lines) Item(icon: Icons.menu_book_outlined, title: (l['subject'] as String?) ?? 'Subject', meta: (l['comment'] as String?) ?? '', right: [_num(l['score']), if (l['band'] != null) '${l['band']}'].join(' · ')),
-              ]),
-              if ((r['comment'] as String?)?.isNotEmpty ?? false) Group(title: 'Class teacher', children: [Padding(padding: const EdgeInsets.all(16), child: Text(r['comment'] as String))]),
-              if ((r['remark'] as String?)?.isNotEmpty ?? false) Group(title: 'Principal', children: [Padding(padding: const EdgeInsets.all(16), child: Text(r['remark'] as String))]),
+              Group(
+                title: 'Subjects',
+                count: lines.length,
+                children: [
+                  for (final l in lines)
+                    Item(
+                      icon: Icons.menu_book_outlined,
+                      title: (l['subject'] as String?) ?? 'Subject',
+                      meta: (l['comment'] as String?) ?? '',
+                      right: [_num(l['score']), if (l['band'] != null) '${l['band']}'].join(' · '),
+                    ),
+                ],
+              ),
+              if ((r['comment'] as String?)?.isNotEmpty ?? false)
+                Group(
+                  title: 'Class teacher',
+                  children: [Padding(padding: const EdgeInsets.all(16), child: Text(r['comment'] as String))],
+                ),
+              if ((r['remark'] as String?)?.isNotEmpty ?? false)
+                Group(
+                  title: 'Principal',
+                  children: [Padding(padding: const EdgeInsets.all(16), child: Text(r['remark'] as String))],
+                ),
             ],
           ),
         ),

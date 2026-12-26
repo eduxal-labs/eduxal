@@ -124,7 +124,15 @@ void _demoAnswer(SchoolCtx s, Uint8List id) {
     final pay = newId();
     final amount = r['amount'] as int;
     db.tx(() {
-      db.execute('INSERT INTO payments (id, student, amount, method, reference, payer, paid, status, created) VALUES (?, ?, ?, 1, ?, ?, ?, 0, ?)', [pay, r['student'], amount, 'SLK${now % 10000000}', r['phone'], now, now]);
+      db.execute('INSERT INTO payments (id, student, amount, method, reference, payer, paid, status, created) VALUES (?, ?, ?, 1, ?, ?, ?, 0, ?)', [
+        pay,
+        r['student'],
+        amount,
+        'SLK${now % 10000000}',
+        r['phone'],
+        now,
+        now,
+      ]);
       final inv = r['invoice'];
       if (inv != null) {
         db.execute('INSERT INTO settlements (payment, invoice, amount, created) VALUES (?, ?, ?, ?)', [pay, inv, amount, now]);
@@ -167,7 +175,7 @@ Future<void> resendRequests(BuildContext context, List<Map<String, Object?>> row
     body: one
         ? '${r0['phone']} gets an M-Pesa prompt for ${s.cash(wholeUp((r0['amount'] as int?) ?? 0))} for ${r0['sname'] ?? 'the student'}\'s fees.'
         : 'Each phone gets an M-Pesa prompt for the same amount as before. People only pay if they enter their PIN.',
-    yes: one ? 'Send prompt' : 'Send ${rows.length} prompts',
+    yes: 'Send',
   );
   if (!ok) return;
   for (final r in rows) {
@@ -207,7 +215,11 @@ void openChannels(BuildContext context) => go(context, const ChannelsPage());
 /// Development: the add form by itself (START=sunrise/fees/channel).
 void openChannelForm(BuildContext context) {
   final s = School.of(context);
-  openSheet<List<Json>>(context, title: 'Add a paybill or till', builder: (c) => _ChannelForm(school: s));
+  openSheet<List<Json>>(
+    context,
+    title: 'Add a paybill or till',
+    builder: (c) => _ChannelForm(school: s),
+  );
 }
 
 /// Payment details: the school's M-Pesa paybills and tills. Online only (credentials go to System).
@@ -272,7 +284,11 @@ class _ChannelsPageState extends State<ChannelsPage> {
   Future<void> _edit([Json? ch]) async {
     // the demo opens the form (to see it) and stops at Save
     if (!demoMode && _offline()) return;
-    final items = await openSheet<List<Json>>(context, title: ch == null ? 'Add a paybill or till' : 'Edit ${_kinds[ch['kind']] ?? 'channel'} ${ch['number']}', builder: (c) => _ChannelForm(school: s, channel: ch));
+    final items = await openSheet<List<Json>>(
+      context,
+      title: ch == null ? 'Add a paybill or till' : 'Edit ${_kinds[ch['kind']] ?? 'channel'} ${ch['number']}',
+      builder: (c) => _ChannelForm(school: s, channel: ch),
+    );
     if (items != null && mounted) setState(() => _items = channelItems(items));
   }
 
@@ -308,7 +324,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
     return DrillPage(
       title: 'Payment details',
       subtitle: 'M-Pesa paybills and tills',
-      action: 'Add a paybill or till',
+      action: 'Add',
       onAction: () => _edit(),
       actions: [if (_live) IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh))],
       rail: [
@@ -320,7 +336,11 @@ class _ChannelsPageState extends State<ChannelsPage> {
       ],
       children: [
         if (note != null) ...[const SizedBox(height: 14), note],
-        if (_loading && _items == null) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
+        if (_loading && _items == null)
+          const Padding(
+            padding: EdgeInsets.all(30),
+            child: Center(child: CircularProgressIndicator()),
+          ),
         Group(
           title: 'Where guardians pay',
           empty: 'No paybill or till yet. Add one so guardians get M-Pesa prompts in the app.',
@@ -447,42 +467,65 @@ class _ChannelFormState extends State<_ChannelForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (ch == null) ...[
-          Segments<int>(
-            items: const [(0, 'Paybill'), (1, 'Till (Buy Goods)')],
-            value: _kind,
-            onChanged: (v) => setState(() => _kind = v),
-          ),
+          Segments<int>(items: const [(0, 'Paybill'), (1, 'Till (Buy Goods)')], value: _kind, onChanged: (v) => setState(() => _kind = v)),
           const SizedBox(height: 12),
           TextField(controller: _number, keyboardType: TextInputType.number, decoration: dec(_kind == 0 ? 'Paybill (business) number' : 'Till number')),
           if (_kind == 1) ...[
             const SizedBox(height: 12),
-            TextField(controller: _store, keyboardType: TextInputType.number, decoration: dec('Store number', 'Issued with the till (head office number); prompts are sent in its name')),
+            TextField(
+              controller: _store,
+              keyboardType: TextInputType.number,
+              decoration: dec('Store number', 'Issued with the till (head office number); prompts are sent in its name'),
+            ),
           ],
           const SizedBox(height: 12),
         ],
         TextField(controller: _name, decoration: dec('Name on M-Pesa', 'What guardians see when they pay')),
-        if (_kind == 0) ...[
-          const SizedBox(height: 12),
-          TextField(controller: _account, decoration: dec('Account hint (optional)', 'For example: invoice or admission number')),
-        ],
+        if (_kind == 0) ...[const SizedBox(height: 12), TextField(controller: _account, decoration: dec('Account hint (optional)', 'For example: invoice or admission number'))],
         const SizedBox(height: 6),
-        CheckboxListTile(contentPadding: EdgeInsets.zero, value: _primary, onChanged: (v) => setState(() => _primary = v ?? false), title: const Text('Main way to pay'), subtitle: const Text('Prompts and the pay sheet use it')),
-        if (ch != null) CheckboxListTile(contentPadding: EdgeInsets.zero, value: _active, onChanged: (v) => setState(() => _active = v ?? true), title: const Text('Turned on'), subtitle: const Text('Turn off to stop payments into it for now')),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _primary,
+          onChanged: (v) => setState(() => _primary = v ?? false),
+          title: const Text('Main way to pay'),
+          subtitle: const Text('Prompts and the pay sheet use it'),
+        ),
         if (ch != null)
-          CheckboxListTile(contentPadding: EdgeInsets.zero, value: _newKeys, onChanged: (v) => setState(() => _newKeys = v ?? false), title: const Text('Replace the keys'), subtitle: const Text('The saved keys are never shown')),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _active,
+            onChanged: (v) => setState(() => _active = v ?? true),
+            title: const Text('Turned on'),
+            subtitle: const Text('Turn off to stop payments into it for now'),
+          ),
+        if (ch != null)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _newKeys,
+            onChanged: (v) => setState(() => _newKeys = v ?? false),
+            title: const Text('Replace the keys'),
+            subtitle: const Text('The saved keys are never shown'),
+          ),
         if (_newKeys) ...[
           Text('From the school\'s app on the Safaricom Daraja portal', style: Ex.mutedSmall),
           secret(_key, 'Consumer key'),
           secret(_secret, 'Consumer secret'),
           secret(_passkey, 'Lipa na M-Pesa Online passkey'),
-          if (ch == null) CheckboxListTile(contentPadding: EdgeInsets.zero, value: _sandbox, onChanged: (v) => setState(() => _sandbox = v ?? false), title: const Text('Test keys (sandbox)'), subtitle: const Text('Only for trying it out; no real money moves')),
+          if (ch == null)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _sandbox,
+              onChanged: (v) => setState(() => _sandbox = v ?? false),
+              title: const Text('Test keys (sandbox)'),
+              subtitle: const Text('Only for trying it out; no real money moves'),
+            ),
         ],
         if (_error != null) ...[const SizedBox(height: 12), Note(_error!, tint: Tint.red, icon: Icons.error_outline)],
         const SizedBox(height: 16),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: _busy ? null : _save,
-          child: Text(_busy ? 'Checking with Safaricom…' : 'Save'),
+          child: Text(_busy ? 'Checking…' : 'Save'),
         ),
       ],
     );

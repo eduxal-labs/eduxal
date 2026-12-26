@@ -204,7 +204,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       nav.pop();
       return;
     }
-    final ok = await confirm(context, title: 'Leave without setting the work?', body: 'What you chose here will be lost.', yes: 'Leave', no: 'Keep editing', danger: true);
+    final ok = await confirm(context, title: 'Leave without setting the work?', body: 'What you chose here will be lost.', yes: 'Leave', no: 'Keep', danger: true);
     if (ok && mounted) {
       setState(() => _touched = false);
       nav.pop();

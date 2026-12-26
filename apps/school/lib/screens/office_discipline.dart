@@ -86,7 +86,7 @@ class DisciplineArea extends StatelessWidget {
         String sub(Event e) => '${plural(e.rows.length, 'student')} · reported by ${e.first['reporter'] ?? 'a teacher'} · ${when(e.created)}';
         return AreaPage(
           title: 'Discipline',
-          action: s.access.anywhere('incidents', 'report') ? 'Report an incident' : null,
+          action: s.access.anywhere('incidents', 'report') ? 'Report' : null,
           onAction: () => go(context, const IncidentPage()),
           rail: [
             Padding(
@@ -270,7 +270,7 @@ class _DecideSheetState extends State<_DecideSheet> {
         context,
         title: 'Tell guardians of ${plural(e.rows.length, 'student')}?',
         body: 'They get the decision (${decisions[pick].toLowerCase()}) and what happened. This cannot be unsent.',
-        yes: 'Decide and tell',
+        yes: 'Decide',
       );
       if (!ok) return;
     }
@@ -351,7 +351,7 @@ class _DecideSheetState extends State<_DecideSheet> {
             subtitle: Text('Or tell them later from the Discipline page', style: Ex.text(size: 13, color: kMuted)),
           ),
         ),
-        SheetButtons(primary: tell ? 'Decide and tell guardians' : 'Save decision', onPrimary: _save),
+        SheetButtons(primary: tell ? 'Decide' : 'Save', onPrimary: _save),
       ],
     );
   }
@@ -363,7 +363,7 @@ Future<void> notifyGuardians(BuildContext context, Event e) async {
     context,
     title: 'Tell guardians of ${joinNames(e.names)}?',
     body: 'They get the decision (${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)].toLowerCase()}) and what happened. This cannot be unsent.',
-    yes: 'Tell guardians',
+    yes: 'Notify',
   );
   if (!ok) return;
   final ms = DateTime.now().millisecondsSinceEpoch;
@@ -453,7 +453,7 @@ class _IncidentPageState extends State<IncidentPage> {
       child: DrillPage(
         title: 'Report an incident',
         subtitle: 'Any teacher can report. A discipline master or the head decides.',
-        action: students.length > 1 ? 'Send report for ${students.length}' : 'Send report',
+        action: 'Send',
         onAction: ok ? _save : null,
         rail: [
           Padding(
@@ -478,7 +478,7 @@ class _IncidentPageState extends State<IncidentPage> {
                     if (h != null) setState(() => students.add(h));
                   },
                   icon: const Icon(Icons.person_add_alt, size: 18),
-                  label: Text(students.isEmpty ? 'Add a student' : 'Add another'),
+                  label: Text('Add'),
                 ),
               ],
             ),

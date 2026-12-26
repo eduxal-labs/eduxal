@@ -414,7 +414,7 @@ Future<void> resendInvite(BuildContext context, InviteRow i) async {
 
 Future<void> cancelInvite(BuildContext context, InviteRow i) async {
   final s = School.of(context);
-  final ok = await confirm(context, title: 'Cancel this invite?', body: '${i.name} will no longer be able to join with it.', yes: 'Cancel invite', no: 'Keep it', danger: true);
+  final ok = await confirm(context, title: 'Cancel this invite?', body: '${i.name} will no longer be able to join with it.', yes: 'Withdraw', no: 'Keep', danger: true);
   if (!ok) return;
   s.sync.act(
     'memberships',

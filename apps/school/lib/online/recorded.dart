@@ -54,7 +54,9 @@ class _RecordedPageState extends State<RecordedPage> {
   Future<List<Recorded>> _load() async {
     final s = School.of(context);
     if (demoMode) return _demo;
-    return [for (final j in listOf((await api.c.get('/schools/${s.id}/recordings', {'subject': widget.subject.id, 'student': ?widget.student}))['items'])) Recorded.of(j)];
+    return [
+      for (final j in listOf((await api.c.get('/schools/${s.id}/recordings', {'subject': widget.subject.id, 'student': ?widget.student}))['items'])) Recorded.of(j),
+    ];
   }
 
   @override
@@ -68,9 +70,12 @@ class _RecordedPageState extends State<RecordedPage> {
           const SizedBox(height: 14),
           Note(_plain(v.error!), tint: Tint.amber),
           const SizedBox(height: 12),
-          FilledButton(onPressed: () => setState(() => _list = _load()), child: const Text('Try again')),
+          FilledButton(onPressed: () => setState(() => _list = _load()), child: const Text('Retry')),
         ] else if (!v.hasData)
-          const Padding(padding: EdgeInsets.only(top: 60), child: Center(child: CircularProgressIndicator()))
+          const Padding(
+            padding: EdgeInsets.only(top: 60),
+            child: Center(child: CircularProgressIndicator()),
+          )
         else
           Group(
             title: '',
@@ -139,7 +144,8 @@ void watchLesson(BuildContext context, Recorded r, Subject subject, {String? stu
 /// A recording: how long it is, and which picture shows when.
 class Tape {
   Tape(this.base, this.length, this.pictures);
-  factory Tape.of(Uri base, Json j) => Tape(base, j['length'] as int, [for (final p in j['pictures'] as List) (at: (p as List)[0] as int, pack: p[1] as int, start: p[2] as int, size: p[3] as int)]);
+  factory Tape.of(Uri base, Json j) =>
+      Tape(base, j['length'] as int, [for (final p in j['pictures'] as List) (at: (p as List)[0] as int, pack: p[1] as int, start: p[2] as int, size: p[3] as int)]);
   final Uri base;
   final int length;
   final List<({int at, int pack, int start, int size})> pictures;
@@ -224,11 +230,13 @@ class _WatchPageState extends State<WatchPage> {
     super.initState();
     _subs
       ..add(_player.onPositionChanged.listen((d) => _moved(d.inMilliseconds)))
-      ..add(_player.onPlayerStateChanged.listen((s) {
-        if (!mounted) return;
-        setState(() => _playing = s == PlayerState.playing);
-        unawaited(WakelockPlus.toggle(enable: _playing).catchError((_) {}));
-      }))
+      ..add(
+        _player.onPlayerStateChanged.listen((s) {
+          if (!mounted) return;
+          setState(() => _playing = s == PlayerState.playing);
+          unawaited(WakelockPlus.toggle(enable: _playing).catchError((_) {}));
+        }),
+      )
       ..add(_player.onPlayerComplete.listen((_) => setState(() => _ended = true)));
     _open();
   }
@@ -319,23 +327,44 @@ class _WatchPageState extends State<WatchPage> {
                 ? const Center(child: CircularProgressIndicator(color: Colors.white))
                 : _picture == null
                 ? Center(child: Icon(LucideIcons.audioLines, size: 44, color: Colors.white.withValues(alpha: .7)))
-                : InteractiveViewer(maxScale: 5, child: Center(child: Image.memory(_picture!, gaplessPlayback: true, fit: BoxFit.contain, width: double.infinity, height: double.infinity))),
+                : InteractiveViewer(
+                    maxScale: 5,
+                    child: Center(
+                      child: Image.memory(_picture!, gaplessPlayback: true, fit: BoxFit.contain, width: double.infinity, height: double.infinity),
+                    ),
+                  ),
           );
     if (filled) {
       return Scaffold(
         backgroundColor: Colors.black,
-        body: SafeArea(child: Column(children: [Expanded(child: stage), if (_tape != null && _error == null) _controls(dark: true)])),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(child: stage),
+              if (_tape != null && _error == null) _controls(dark: true),
+            ],
+          ),
+        ),
       );
     }
     return Scaffold(
       appBar: AppBar(
         leadingWidth: 68,
-        leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())),
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 14),
+          child: Center(child: BackSquare()),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.heading(size: 17)),
-            if (widget.subtitle.isNotEmpty) Text(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 12.5, color: kMuted)),
+            if (widget.subtitle.isNotEmpty)
+              Text(
+                widget.subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Ex.text(size: 12.5, color: kMuted),
+              ),
           ],
         ),
       ),
@@ -344,7 +373,12 @@ class _WatchPageState extends State<WatchPage> {
           padding: EdgeInsets.all(wide ? 20 : 12),
           child: Column(
             children: [
-              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox.expand(child: stage))),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: SizedBox.expand(child: stage),
+                ),
+              ),
               if (_tape != null && _error == null) _controls(),
             ],
           ),
@@ -361,7 +395,7 @@ class _WatchPageState extends State<WatchPage> {
         children: [
           Note(_plain(_error!), tint: Tint.amber),
           const SizedBox(height: 14),
-          FilledButton(onPressed: _open, child: const Text('Try again')),
+          FilledButton(onPressed: _open, child: const Text('Retry')),
         ],
       ),
     ),
@@ -390,7 +424,9 @@ class _WatchPageState extends State<WatchPage> {
           ),
           Row(
             children: [
-              Expanded(child: Text('${clock((_drag ?? _at).round())} / ${clock(length)}', style: Ex.text(size: 13, color: muted))),
+              Expanded(
+                child: Text('${clock((_drag ?? _at).round())} / ${clock(length)}', style: Ex.text(size: 13, color: muted)),
+              ),
               button(LucideIcons.rotateCcw, 'Back 10 seconds', () => _seek(_at - 10000)),
               IconButton.filled(
                 tooltip: _playing ? 'Pause' : 'Play',
@@ -409,7 +445,10 @@ class _WatchPageState extends State<WatchPage> {
                         setState(() => _speed = all[(all.indexOf(_speed) + 1) % all.length]);
                         _player.setPlaybackRate(_speed);
                       },
-                      child: Text('${_speed == _speed.roundToDouble() ? _speed.round() : _speed}×', style: Ex.text(size: 14, weight: FontWeight.w600, color: ink)),
+                      child: Text(
+                        '${_speed == _speed.roundToDouble() ? _speed.round() : _speed}×',
+                        style: Ex.text(size: 14, weight: FontWeight.w600, color: ink),
+                      ),
                     ),
                     button(_full ? LucideIcons.minimize : LucideIcons.maximize, _full ? 'Make the picture smaller' : 'Fill the screen', _fill),
                   ],
@@ -425,5 +464,11 @@ class _WatchPageState extends State<WatchPage> {
 
 final _demo = [
   for (final (i, t) in ['Ratio and proportion', 'Fractions', 'Fractions', 'Decimals'].indexed)
-    Recorded('64c00000000000000000000$i', t, i == 3 ? 'Ruth Chebet' : 'Peter Otieno', DateTime.now().subtract(Duration(days: 2 + 2 * i)).millisecondsSinceEpoch, (54 + 2 * i) * 60000),
+    Recorded(
+      '64c00000000000000000000$i',
+      t,
+      i == 3 ? 'Ruth Chebet' : 'Peter Otieno',
+      DateTime.now().subtract(Duration(days: 2 + 2 * i)).millisecondsSinceEpoch,
+      (54 + 2 * i) * 60000,
+    ),
 ];

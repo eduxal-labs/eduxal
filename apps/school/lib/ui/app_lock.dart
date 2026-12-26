@@ -79,11 +79,7 @@ abstract final class AppLock {
     return true;
   }
 
-  static Future<String?> _newPin(BuildContext context) => openSheet<String>(
-    context,
-    title: 'Choose an app PIN',
-    builder: (c) => const _NewPin(),
-  );
+  static Future<String?> _newPin(BuildContext context) => openSheet<String>(context, title: 'Choose an app PIN', builder: (c) => const _NewPin());
 }
 
 class _NewPin extends StatefulWidget {
@@ -114,10 +110,21 @@ class _NewPinState extends State<_NewPin> {
         const SizedBox(height: 14),
         TextField(controller: _a, autofocus: true, obscureText: true, keyboardType: TextInputType.number, maxLength: 8, inputFormatters: digits, decoration: dec('PIN')),
         const SizedBox(height: 10),
-        TextField(controller: _b, obscureText: true, keyboardType: TextInputType.number, maxLength: 8, inputFormatters: digits, decoration: dec('PIN again'), onSubmitted: (_) => _save()),
+        TextField(
+          controller: _b,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          maxLength: 8,
+          inputFormatters: digits,
+          decoration: dec('PIN again'),
+          onSubmitted: (_) => _save(),
+        ),
         if (_error != null) ...[const SizedBox(height: 8), Text(_error!, style: Ex.text(size: 13, color: Ex.redInk))],
         const SizedBox(height: 16),
-        SizedBox(height: 50, child: FilledButton(onPressed: _save, child: const Text('Turn on App lock'))),
+        SizedBox(
+          height: 50,
+          child: FilledButton(onPressed: _save, child: const Text('Enable')),
+        ),
       ],
     );
   }
@@ -201,7 +208,7 @@ class _LockScreenState extends State<_LockScreen> {
       context,
       title: 'Sign out of Eduxal?',
       body: 'This removes your schools from this device. Sign in again with your phone number to get them back.',
-      yes: 'Sign out',
+      yes: 'Logout',
       danger: true,
     );
     if (ok) {
@@ -224,7 +231,11 @@ class _LockScreenState extends State<_LockScreen> {
               children: [
                 Center(child: Image.asset('assets/logo.png', package: 'eduxal_core', width: 64, height: 64)),
                 const SizedBox(height: 20),
-                Text('Eduxal is locked', textAlign: TextAlign.center, style: Ex.heading(size: 24, weight: FontWeight.w800)),
+                Text(
+                  'Eduxal is locked',
+                  textAlign: TextAlign.center,
+                  style: Ex.heading(size: 24, weight: FontWeight.w800),
+                ),
                 const SizedBox(height: 18),
                 if (widget.pin) ...[
                   TextField(
@@ -239,16 +250,26 @@ class _LockScreenState extends State<_LockScreen> {
                     decoration: const InputDecoration(hintText: 'App PIN', counterText: ''),
                     onSubmitted: (_) => _check(),
                   ),
-                  if (_error != null) ...[const SizedBox(height: 8), Text(_error!, textAlign: TextAlign.center, style: Ex.text(size: 13, color: Ex.redInk, height: 1.4))],
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: Ex.text(size: 13, color: Ex.redInk, height: 1.4),
+                    ),
+                  ],
                   const SizedBox(height: 14),
-                  SizedBox(height: 50, child: FilledButton(onPressed: _check, child: const Text('Unlock'))),
+                  SizedBox(
+                    height: 50,
+                    child: FilledButton(onPressed: _check, child: const Text('Unlock')),
+                  ),
                 ] else
                   SizedBox(
                     height: 50,
                     child: FilledButton.icon(onPressed: widget.onDevice, icon: const Icon(LucideIcons.fingerprint), label: const Text('Unlock')),
                   ),
                 const SizedBox(height: 8),
-                TextButton(onPressed: _signOut, child: const Text('Sign out')),
+                TextButton(onPressed: _signOut, child: const Text('Logout')),
               ],
             ),
           ),

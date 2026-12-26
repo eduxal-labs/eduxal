@@ -506,7 +506,11 @@ class PersonPage extends StatelessWidget {
           count: d.teaches.length,
           children: [
             for (final t in d.teaches)
-              Item(icon: Icons.menu_book_outlined, title: '${t['subject']} · ${placeName(s.db, Scope.stream, t['stream'])}', meta: ((t['weekly'] as int?) ?? 0) > 0 ? '${t['weekly']} lessons a week' : 'Lessons a week set in the timetable'),
+              Item(
+                icon: Icons.menu_book_outlined,
+                title: '${t['subject']} · ${placeName(s.db, Scope.stream, t['stream'])}',
+                meta: ((t['weekly'] as int?) ?? 0) > 0 ? '${t['weekly']} lessons a week' : 'Lessons a week set in the timetable',
+              ),
           ],
         );
         final canAssign = s.access.anywhere('assignments', 'add') && d.allDepts > d.depts.length && p['created'] != null;
@@ -567,18 +571,18 @@ class PersonPage extends StatelessWidget {
             if (canGive)
               Tip(
                 icon: Icons.key_outlined,
-                label: 'Give a role',
+                label: 'Role',
                 primary: true,
                 onPressed: () => go(context, GrantPage(holder: user)),
               ),
-            if (s.access.anywhere('staff', 'title')) Tip(icon: Icons.edit_outlined, label: 'Edit job title', onPressed: () => _title(context, name, p['title'] as String?)),
-            if (s.access.anywhere('staff', 'status')) Tip(icon: Icons.event_busy_outlined, label: 'Change status', onPressed: () => _status(context, name, status)),
+            if (s.access.anywhere('staff', 'title')) Tip(icon: Icons.edit_outlined, label: 'Title', onPressed: () => _title(context, name, p['title'] as String?)),
+            if (s.access.anywhere('staff', 'status')) Tip(icon: Icons.event_busy_outlined, label: 'Status', onPressed: () => _status(context, name, status)),
             if (teacherRow && s.access.anywhere('teachers', 'license'))
-              Tip(icon: LucideIcons.idCard, label: 'Edit teaching licence', onPressed: () => _license(context, name, p['license'] as String?, p['issuer'] as String?)),
-            if (iOwn && !isOwner && p['member'] == 1) Tip(icon: LucideIcons.shieldCheck, label: 'Make an owner', onPressed: () => _own(context, name)),
-            if (iOwn && isOwner) Tip(icon: LucideIcons.shieldOff, label: 'Remove as an owner', onPressed: () => _disown(context, name, d.owners)),
+              Tip(icon: LucideIcons.idCard, label: 'Licence', onPressed: () => _license(context, name, p['license'] as String?, p['issuer'] as String?)),
+            if (iOwn && !isOwner && p['member'] == 1) Tip(icon: LucideIcons.shieldCheck, label: 'Owner', onPressed: () => _own(context, name)),
+            if (iOwn && isOwner) Tip(icon: LucideIcons.shieldOff, label: 'Disown', onPressed: () => _disown(context, name, d.owners)),
             if (teacherRow && s.access.anywhere('teachers', 'remove'))
-              Tip(icon: LucideIcons.bookX, label: 'No longer a teacher', danger: true, onPressed: () => _unteach(context, name, d.teaches.length)),
+              Tip(icon: LucideIcons.bookX, label: 'Unassign', danger: true, onPressed: () => _unteach(context, name, d.teaches.length)),
             if (s.access.anywhere('memberships', 'revoke') && p['owner'] != 1 && user != s.me)
               Tip(icon: Icons.person_remove_outlined, label: 'Remove', danger: true, onPressed: () => _remove(context, name)),
           ],
@@ -636,7 +640,7 @@ class PersonPage extends StatelessWidget {
       context,
       title: '$name is no longer a teacher?',
       body: 'They stay on the staff with their job title and roles. Their teaching licence is taken off.',
-      yes: 'Remove as teacher',
+      yes: 'Remove',
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -652,7 +656,7 @@ class PersonPage extends StatelessWidget {
 
   Future<void> _own(BuildContext context, String name) async {
     final s = School.of(context);
-    final ok = await confirm(context, title: 'Make $name an owner?', body: 'Owners can do everything at ${s.name}, including adding and removing other owners.', yes: 'Make owner');
+    final ok = await confirm(context, title: 'Make $name an owner?', body: 'Owners can do everything at ${s.name}, including adding and removing other owners.', yes: 'Confirm');
     if (!ok || !context.mounted) return;
     s.sync.act(
       'memberships',
@@ -675,7 +679,7 @@ class PersonPage extends StatelessWidget {
       context,
       title: me ? 'Stop being an owner?' : 'Remove $name as an owner?',
       body: me ? 'You keep the roles you were given, but no longer do everything here.' : 'They stay at the school with the roles they were given.',
-      yes: 'Remove as owner',
+      yes: 'Remove',
       danger: true,
     );
     if (!ok || !context.mounted) return;

@@ -24,7 +24,7 @@ void main() {
 
     expect(find.textContaining('works without internet'), findsNothing);
     final field = t.getRect(find.byType(TextField));
-    final button = t.getRect(find.widgetWithText(FilledButton, 'Send code'));
+    final button = t.getRect(find.widgetWithText(FilledButton, 'Send'));
     expect(button.top - field.bottom, lessThan(110), reason: 'button is right under the number');
     expect(button.bottom, lessThan(680), reason: 'no empty space pushing it to the bottom');
   });

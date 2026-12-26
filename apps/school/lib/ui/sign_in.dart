@@ -178,7 +178,9 @@ class _SignInPageState extends State<SignInPage> {
             children: [
               const Icon(Icons.error_outline, size: 18, color: Ex.redInk),
               const SizedBox(width: 8),
-              Expanded(child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk))),
+              Expanded(
+                child: Text(_error!, style: Ex.text(size: 14, color: Ex.redInk)),
+              ),
             ],
           ),
         );
@@ -187,14 +189,20 @@ class _SignInPageState extends State<SignInPage> {
     const SizedBox(height: 32),
     Align(
       alignment: Alignment.centerLeft,
-      child: ClipRRect(borderRadius: BorderRadius.circular(18), child: const Image(image: Ex.logo, width: 72, height: 72)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: const Image(image: Ex.logo, width: 72, height: 72),
+      ),
     ),
     const SizedBox(height: 28),
     Text('Welcome to Eduxal', style: Ex.heading(size: 30, weight: FontWeight.w800)),
     const SizedBox(height: 8),
     Text('Enter the phone number your school has for you. Your schools appear by themselves.', style: Ex.text(size: 16, color: Ex.muted, height: 1.5)),
     const SizedBox(height: 28),
-    Text('Phone number', style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted)),
+    Text(
+      'Phone number',
+      style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
+    ),
     const SizedBox(height: 6),
     Row(
       children: [
@@ -238,7 +246,7 @@ class _SignInPageState extends State<SignInPage> {
     FilledButton(
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
       onPressed: _busy ? null : _sendCode,
-      child: Text(_busy ? 'Sending…' : 'Send code'),
+      child: Text(_busy ? 'Sending…' : 'Send'),
     ),
     const SizedBox(height: 12),
     const _TermsLine(),
@@ -262,7 +270,10 @@ class _SignInPageState extends State<SignInPage> {
         style: Ex.text(size: 16, color: Ex.muted, height: 1.5),
         children: [
           const TextSpan(text: 'We sent 6 digits on WhatsApp to '),
-          TextSpan(text: _phone, style: Ex.text(size: 16, weight: FontWeight.w700)),
+          TextSpan(
+            text: _phone,
+            style: Ex.text(size: 16, weight: FontWeight.w700),
+          ),
           const TextSpan(text: '.'),
         ],
       ),
@@ -275,28 +286,28 @@ class _SignInPageState extends State<SignInPage> {
         child: Text('Development server: your code is $_devCode', style: Ex.text(size: 14, color: Ex.amberInk)),
       ),
     const SizedBox(height: 24),
-    Text('Code', style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted)),
+    Text(
+      'Code',
+      style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.muted),
+    ),
     const SizedBox(height: 6),
     CodeBoxes(key: _code, enabled: !_busy, onComplete: _verify),
     const SizedBox(height: 10),
-    Text(
-      _wait > 0 ? 'Did not get it? You can ask for a new code in 0:${_wait.toString().padLeft(2, '0')}.' : 'Did not get it? Ask for a new code.',
-      style: Ex.mutedSmall,
-    ),
+    Text(_wait > 0 ? 'Did not get it? You can ask for a new code in 0:${_wait.toString().padLeft(2, '0')}.' : 'Did not get it? Ask for a new code.', style: Ex.mutedSmall),
     _errorLine(),
     const SizedBox(height: 16),
     Wrap(
       spacing: 4,
       children: [
-        TextButton(onPressed: _busy || _wait > 0 ? null : _sendCode, child: const Text('Send a new code')),
+        TextButton(onPressed: _busy || _wait > 0 ? null : _sendCode, child: const Text('Resend')),
         TextButton(
           onPressed: () => setState(() {
             _step = _Step.phone;
             _error = null;
           }),
-          child: const Text('Wrong number'),
+          child: const Text('Change'),
         ),
-        TextButton(onPressed: () => _lostNumber(context), child: const Text('I no longer have this number')),
+        TextButton(onPressed: () => _lostNumber(context), child: const Text('Lost')),
       ],
     ),
     const SizedBox(height: 24),
@@ -312,9 +323,7 @@ class _SignInPageState extends State<SignInPage> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Lost your number?'),
-        content: const Text(
-          'Ask your school office to update the phone number they have for you. Once they have, sign in with the new number and your schools come back.',
-        ),
+        content: const Text('Ask your school office to update the phone number they have for you. Once they have, sign in with the new number and your schools come back.'),
         actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
       ),
     );
@@ -351,7 +360,7 @@ class _SignInPageState extends State<SignInPage> {
     FilledButton(
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
       onPressed: _busy ? null : _setup,
-      child: Text(_busy ? 'Creating…' : 'Create account'),
+      child: Text(_busy ? 'Creating…' : 'Create'),
     ),
   ];
 }
@@ -362,7 +371,10 @@ class _TermsLine extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget link(String label, String url) => InkWell(
       onTap: () => launchUrl(Uri.parse(url)),
-      child: Text(label, style: Ex.text(size: 12.5, color: Ex.ink, weight: FontWeight.w600).copyWith(decoration: TextDecoration.underline)),
+      child: Text(
+        label,
+        style: Ex.text(size: 12.5, color: Ex.ink, weight: FontWeight.w600).copyWith(decoration: TextDecoration.underline),
+      ),
     );
     return Wrap(
       alignment: WrapAlignment.center,
@@ -417,7 +429,10 @@ class CodeBoxesState extends State<CodeBoxes> {
     final digits = v.replaceAll(RegExp(r'\D'), '');
     final code = digits.length > 6 ? digits.substring(0, 6) : digits;
     if (code != v) {
-      _c.value = TextEditingValue(text: code, selection: TextSelection.collapsed(offset: code.length));
+      _c.value = TextEditingValue(
+        text: code,
+        selection: TextSelection.collapsed(offset: code.length),
+      );
     }
     setState(() {});
     if (code.length == 6) widget.onComplete(code);
@@ -501,33 +516,33 @@ class CountrySheetState extends State<CountrySheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: keyboard),
       child: SizedBox(
-      height: (MediaQuery.sizeOf(context).height * 0.7).clamp(160.0, room < 160 ? 160.0 : room),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: TextField(
-              autofocus: true,
-              decoration: const InputDecoration(hintText: 'Search countries', prefixIcon: Icon(Icons.search)),
-              onChanged: (v) => setState(() => _q = v),
+        height: (MediaQuery.sizeOf(context).height * 0.7).clamp(160.0, room < 160 ? 160.0 : room),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: TextField(
+                autofocus: true,
+                decoration: const InputDecoration(hintText: 'Search countries', prefixIcon: Icon(Icons.search)),
+                onChanged: (v) => setState(() => _q = v),
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final c in list)
-                  ListTile(
-                    leading: CountryFlag.fromCountryCode(c.str('code'), theme: const ImageTheme(width: 30, height: 21, shape: RoundedRectangle(3))),
-                    title: Text(c.str('name')),
-                    trailing: Text(c.str('prefix'), style: Ex.mutedSmall),
-                    selected: c['code'] == widget.value,
-                    onTap: () => Navigator.of(context).pop(c.str('code')),
-                  ),
-              ],
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final c in list)
+                    ListTile(
+                      leading: CountryFlag.fromCountryCode(c.str('code'), theme: const ImageTheme(width: 30, height: 21, shape: RoundedRectangle(3))),
+                      title: Text(c.str('name')),
+                      trailing: Text(c.str('prefix'), style: Ex.mutedSmall),
+                      selected: c['code'] == widget.value,
+                      onTap: () => Navigator.of(context).pop(c.str('code')),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

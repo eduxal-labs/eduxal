@@ -25,7 +25,10 @@ class Bill {
 }
 
 Bill? billOf(Db db, String student, String subject) {
-  final r = db.first('SELECT i.id, i.due FROM enrolments e JOIN invoices i ON i.id = e.invoice WHERE e.student = ? AND e.subject = ? AND e.status < ${Enrolled.paused} AND i.status IN (0, 1)', [bytesOf(student), bytesOf(subject)]);
+  final r = db.first(
+    'SELECT i.id, i.due FROM enrolments e JOIN invoices i ON i.id = e.invoice WHERE e.student = ? AND e.subject = ? AND e.status < ${Enrolled.paused} AND i.status IN (0, 1)',
+    [bytesOf(student), bytesOf(subject)],
+  );
   return r == null ? null : Bill(hexOf(r['id']), (r['due'] as int?) ?? 0);
 }
 
@@ -132,10 +135,7 @@ class TeacherPay extends StatelessWidget {
                 ),
             ],
           ),
-          Group(
-            title: 'Paid',
-            children: [for (final p in v.paid) _PaidRow(p)],
-          ),
+          Group(title: 'Paid', children: [for (final p in v.paid) _PaidRow(p)]),
         ],
       );
     },
@@ -147,7 +147,7 @@ class TeacherPay extends StatelessWidget {
       context,
       title: 'Pay ${o.name} ${s.cash(o.amount)}',
       intro: 'For ${plural(o.lessons, 'lesson')}. Send the money first, then save it here.',
-      submit: 'Save as paid',
+      submit: 'Save',
       fields: [
         FieldSpec('method', 'Sent by', type: FieldType.select, required: true, value: '1', options: [for (final (i, m) in payMethods.indexed) ('$i', m)]),
         const FieldSpec('reference', 'Reference', max: 80),
@@ -161,7 +161,18 @@ class TeacherPay extends StatelessWidget {
           PayoutsPay(id: id, teacher: bytesOf(o.teacher), until: Int64(o.until), amount: Int64(o.amount), method: Int64(method), reference: reference),
           what: 'Paid ${o.name} ${s.cash(o.amount)}',
           local: (l) {
-            l.put('payouts', {'id': id, 'teacher': bytesOf(o.teacher), 'lessons': o.lessons, 'amount': o.amount, 'until': o.until, 'method': method, 'reference': reference, 'paid': now, 'staff': s.meBytes, 'created': now});
+            l.put('payouts', {
+              'id': id,
+              'teacher': bytesOf(o.teacher),
+              'lessons': o.lessons,
+              'amount': o.amount,
+              'until': o.until,
+              'method': method,
+              'reference': reference,
+              'paid': now,
+              'staff': s.meBytes,
+              'created': now,
+            });
             for (final m in lessons) {
               l.put('meetings', {'id': m['id'], 'payout': id});
             }
@@ -191,7 +202,13 @@ class _PaidRow extends StatelessWidget {
       meta: '${mine ? '' : '$date · '}${plural(p.lessons, 'lesson')} · ${p.how}',
       right: s.cash(p.amount),
       onTap: () => _lessons(context, '$title, ${s.cash(p.amount)}', _taught(s, p.teacher, payout: p.id)),
-      trailing: undo ? IconButton(tooltip: 'Undo this payment', onPressed: () => _undo(context), icon: const Icon(Icons.undo, size: 18, color: kMuted)) : null,
+      trailing: undo
+          ? IconButton(
+              tooltip: 'Undo this payment',
+              onPressed: () => _undo(context),
+              icon: const Icon(Icons.undo, size: 18, color: kMuted),
+            )
+          : null,
     );
   }
 

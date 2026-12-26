@@ -116,12 +116,8 @@ class _AttendancePageState extends State<AttendancePage> {
             subtitle: [k.cls, ?term?.name].where((x) => x.isNotEmpty).join(' · '),
             closeRoom: false,
           ),
-          attention: [
-            if (firstLate != null && canExplain) (text: 'Late on ${dayMonth(firstLate.day, utc: true)} with no reason given', tone: Tone.wait),
-          ],
-          actions: [
-            if (firstLate != null && canExplain) Tip(icon: Icons.schedule, label: 'Explain late day', primary: true, onPressed: () => _explain(context, k, firstLate)),
-          ],
+          attention: [if (firstLate != null && canExplain) (text: 'Late on ${dayMonth(firstLate.day, utc: true)} with no reason given', tone: Tone.wait)],
+          actions: [if (firstLate != null && canExplain) Tip(icon: Icons.schedule, label: 'Explain', primary: true, onPressed: () => _explain(context, k, firstLate))],
           facts: [
             KeyFact('Present', '${a.pct}%', tone: Tone.ok),
             KeyFact('Absent', absent.isEmpty ? 'None' : '${absent.length} ${absent.length == 1 ? 'day' : 'days'}', tone: absent.isEmpty ? null : Tone.wait),
@@ -131,12 +127,7 @@ class _AttendancePageState extends State<AttendancePage> {
           children: [
             Group(title: 'Absences and late days', count: rows.isEmpty ? null : rows.length, empty: 'None this term.', children: rows),
             const SizedBox(height: 20),
-            MonthCalendar(
-              month: _month,
-              marks: a.marks,
-              from: term?.starts ?? 0,
-              onMonth: (d) => setState(() => _month = DateTime(_month.year, _month.month + d)),
-            ),
+            MonthCalendar(month: _month, marks: a.marks, from: term?.starts ?? 0, onMonth: (d) => setState(() => _month = DateTime(_month.year, _month.month + d))),
             const SizedBox(height: 14),
             const Note('Days with no mark mean present. The school only records who was late or absent.', tint: Tint.muted),
           ],
@@ -156,7 +147,7 @@ void _explain(BuildContext context, Kid k, Mark m) {
   openSheet<void>(
     context,
     title: 'Explain the late arrival',
-    action: 'Send to the class teacher',
+    action: 'Send',
     builder: (c) => StatefulBuilder(
       builder: (c, set) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,16 +211,11 @@ class ReportPage extends StatelessWidget {
       final ranked = r.rank != null;
       return DetailPage(
         kind: 'Report card',
-        hero: DetailHero(
-          leading: const HeroIcon(Icons.description_outlined),
-          title: r.title,
-          subtitle: [k.name, k.cls].join(' · '),
-          closeRoom: false,
-        ),
+        hero: DetailHero(leading: const HeroIcon(Icons.description_outlined), title: r.title, subtitle: [k.name, k.cls].join(' · '), closeRoom: false),
         actions: [
           Tip(
             icon: Icons.download_outlined,
-            label: 'Save as PDF',
+            label: 'PDF',
             primary: true,
             onPressed: () => saveReportPdf(school: School.of(context).name, kid: k, r: r, lines: lines, att: att, classTeacher: classTeacher?.name),
           ),
@@ -240,11 +226,7 @@ class ReportPage extends StatelessWidget {
           KeyFact(ranked ? 'Position in ${k.cls}' : 'Position', ranked ? '${r.rank} of ${r.cohort ?? '—'}' : 'Not ranked'),
           KeyFact('Attendance', '${att.pct}%', tone: att.absent == 0 ? Tone.ok : null),
         ],
-        details: [
-          if (r.term.isNotEmpty) ('Term', r.term),
-          if (r.published != null) ('Out on', dMon(r.published!)),
-          ('Days absent', '${att.absent}'),
-        ],
+        details: [if (r.term.isNotEmpty) ('Term', r.term), if (r.published != null) ('Out on', dMon(r.published!)), ('Days absent', '${att.absent}')],
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 20),
@@ -316,8 +298,7 @@ class ResultsPage extends StatelessWidget {
                   icon: Icons.insights_outlined,
                   tint: Tint.teal,
                   title: 'Average $avg%',
-                  meta:
-                      '${work.length} ${work.length == 1 ? 'piece' : 'pieces'} of marked work${bandFor(bands, avg).isEmpty ? '' : ' · ${bandFor(bands, avg)}'}',
+                  meta: '${work.length} ${work.length == 1 ? 'piece' : 'pieces'} of marked work${bandFor(bands, avg).isEmpty ? '' : ' · ${bandFor(bands, avg)}'}',
                 ),
               ],
             ),
@@ -378,10 +359,7 @@ class ResultPage extends StatelessWidget {
         facts: [
           KeyFact('Score', score(w.score, w.marks), tone: w.pct >= 50 ? Tone.ok : Tone.wait),
           KeyFact('Grade', band.isEmpty ? '${w.pct}%' : band),
-          if (answers.isNotEmpty) ...[
-            KeyFact('Questions', '${answers.length}'),
-            KeyFact('No marks', '$wrong', tone: wrong > 0 ? Tone.bad : Tone.ok),
-          ],
+          if (answers.isNotEmpty) ...[KeyFact('Questions', '${answers.length}'), KeyFact('No marks', '$wrong', tone: wrong > 0 ? Tone.bad : Tone.ok)],
         ],
         details: [('Marked', dayMonth(w.when)), ('Percent', '${w.pct}%')],
         children: [
@@ -525,14 +503,7 @@ class FeesPage extends StatelessWidget {
       if (k == null) return null;
       final invs = invoicesOf(db, k);
       final inv = invs.where((i) => i.id == invoice).firstOrNull ?? invs.where((i) => i.balance > 0).firstOrNull ?? invs.firstOrNull;
-      return (
-        k,
-        invs,
-        inv == null ? <Line2>[] : itemsOf(db, inv.id),
-        paymentsOf(db, k),
-        inv == null ? <Optional>[] : optionalsOf(db, k, inv),
-        pendingWhats(db),
-      );
+      return (k, invs, inv == null ? <Line2>[] : itemsOf(db, inv.id), paymentsOf(db, k), inv == null ? <Optional>[] : optionalsOf(db, k, inv), pendingWhats(db));
     },
     builder: (context, v) {
       if (v == null) return _gone();
@@ -570,12 +541,16 @@ class FeesPage extends StatelessWidget {
             subtitle: '${k.name} · invoice ${inv.number}',
             closeRoom: false,
           ),
-          attention: [
-            if (overdue) (text: '${s.amount(inv.balance)} overdue since ${dayMonth(inv.due)}', tone: Tone.bad),
-          ],
+          attention: [if (overdue) (text: '${s.amount(inv.balance)} overdue since ${dayMonth(inv.due)}', tone: Tone.bad)],
           actions: [
-            if (inv.balance > 0) Tip(icon: Icons.payments_outlined, label: 'Pay with M-Pesa', primary: true, onPressed: () => openPay(context, invoice: inv.id)),
-            if (mine.isNotEmpty) Tip(icon: Icons.receipt_outlined, label: 'Last receipt', onPressed: () => _receipt(context, k, mine.first)),
+            if (inv.balance > 0)
+              Tip(
+                icon: Icons.payments_outlined,
+                label: 'Pay',
+                primary: true,
+                onPressed: () => openPay(context, invoice: inv.id),
+              ),
+            if (mine.isNotEmpty) Tip(icon: Icons.receipt_outlined, label: 'Receipt', onPressed: () => _receipt(context, k, mine.first)),
           ],
           facts: [
             KeyFact('Balance', s.amount(inv.balance), tone: inv.balance == 0 ? Tone.ok : (overdue ? Tone.bad : Tone.wait)),
@@ -583,11 +558,7 @@ class FeesPage extends StatelessWidget {
             KeyFact('Billed', s.amount(inv.billed)),
             KeyFact('Paid', s.amount(inv.paid), tone: Tone.ok),
           ],
-          details: [
-            ('Invoice number', '${inv.number}'),
-            if (inv.waived > 0) ('Waiver', s.amount(inv.waived)),
-            ('Payments', '${mine.length}'),
-          ],
+          details: [('Invoice number', '${inv.number}'), if (inv.waived > 0) ('Waiver', s.amount(inv.waived)), ('Payments', '${mine.length}')],
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 20),
@@ -622,7 +593,7 @@ class FeesPage extends StatelessWidget {
                     title: o.name,
                     meta: '${s.amount(o.amount)} a term · ${o.chosen ? 'you opted in' : 'not taken'}',
                     waiting: pending.contains(_optWhat(k, o, !o.chosen)) || pending.contains(_optWhat(k, o, o.chosen)),
-                    action: o.chosen ? (canOut ? 'Opt out' : null) : (canIn ? 'Opt in' : null),
+                    action: o.chosen ? (canOut ? 'Leave' : null) : (canIn ? 'Join' : null),
                     onAction: () => _opt(context, k, o),
                   ),
               ],
@@ -682,7 +653,7 @@ Future<void> _opt(BuildContext context, Kid k, Optional o) async {
     body: join
         ? '${s.amount(o.amount)} a term. The school adds it to ${k.first}\'s invoice.'
         : '${k.first} stays on $name until the end of this term. The next invoice will not charge for it.',
-    yes: join ? 'Opt in' : 'Opt out',
+    yes: join ? 'Join' : 'Leave',
   );
   if (!ok) return;
   final fee = bytesOf(o.fee);
@@ -738,12 +709,8 @@ class HealthPage extends StatelessWidget {
             subtitle: k.cls,
             closeRoom: false,
           ),
-          attention: [
-            for (final x in open) (text: 'In the sick bay now · ${x.complaint}', tone: Tone.bad),
-          ],
-          actions: [
-            if (canTell) Tip(icon: Icons.add, label: 'Tell about a condition', primary: true, onPressed: () => _tell(context, k)),
-          ],
+          attention: [for (final x in open) (text: 'In the sick bay now · ${x.complaint}', tone: Tone.bad)],
+          actions: [if (canTell) Tip(icon: Icons.add, label: 'Report', primary: true, onPressed: () => _tell(context, k))],
           facts: [
             KeyFact('Conditions', '${conds.length}', tone: critical > 0 ? Tone.bad : null),
             KeyFact('Sick-bay visits', '${visits.length}'),
@@ -800,14 +767,11 @@ void _tell(BuildContext context, Kid k) {
   openSheet<void>(
     context,
     title: 'Tell the school about a condition',
-    action: 'Send to the school nurse',
+    action: 'Send',
     builder: (c) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'For ${k.name}. The nurse sees it at once; teachers only see it if the nurse marks it critical.',
-          style: Ex.text(size: 14, color: kMuted, height: 1.45),
-        ),
+        Text('For ${k.name}. The nurse sees it at once; teachers only see it if the nurse marks it critical.', style: Ex.text(size: 14, color: kMuted, height: 1.45)),
         const SizedBox(height: 14),
         TextField(
           controller: name,
@@ -835,17 +799,8 @@ void _tell(BuildContext context, Kid k) {
         'add',
         ConditionsAdd(id: id, student: k.bytes, kind: Int64(0), name: n, severity: Int64(0), notes: notes.text.trim()),
         what: 'Told the school about ${k.first}\'s $n',
-        local: (l) => l.put('conditions', {
-          'id': id,
-          'student': k.bytes,
-          'kind': 0,
-          'name': n,
-          'severity': 0,
-          'notes': notes.text.trim(),
-          'staff': s.meBytes,
-          'created': at,
-          'updated': at,
-        }),
+        local: (l) =>
+            l.put('conditions', {'id': id, 'student': k.bytes, 'kind': 0, 'name': n, 'severity': 0, 'notes': notes.text.trim(), 'staff': s.meBytes, 'created': at, 'updated': at}),
       );
       done('Sent to the school nurse.', offline: !s.sync.online);
       return;

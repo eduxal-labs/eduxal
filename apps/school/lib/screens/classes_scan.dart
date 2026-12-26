@@ -546,7 +546,7 @@ class _ScanPageState extends State<ScanPage> {
                         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                         onPressed: _busy ? null : _pick,
                         icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('Pick photos or a PDF'),
+                        label: const Text('Choose'),
                       ),
                       lists,
                       note,
@@ -685,7 +685,7 @@ class _ScanPageState extends State<ScanPage> {
           spacing: 10,
           runSpacing: 10,
           alignment: WrapAlignment.center,
-          children: [FilledButton.icon(onPressed: _busy ? null : _pick, icon: const Icon(Icons.folder_open_outlined, size: 18), label: const Text('Choose files'))],
+          children: [FilledButton.icon(onPressed: _busy ? null : _pick, icon: const Icon(Icons.folder_open_outlined, size: 18), label: const Text('Choose'))],
         ),
         const SizedBox(height: 16),
         Text(

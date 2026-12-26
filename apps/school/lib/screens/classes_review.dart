@@ -193,8 +193,10 @@ class _ReviewPageState extends State<ReviewPage> {
     return KeyEventResult.handled;
   }
 
-  String get _acceptLabel => _settled(_i) ? '${_cur.byTeacher ? 'Confirmed' : 'Marked'} · ${_cur.score} of ${_cur.max}' : 'Confirm ${_score(_i)} of ${_cur.max}';
-  String _where(int i) => 'Question ${1 + [for (final x in _list.take(i)) if (x.student == _list[i].student) x].length}';
+  String get _acceptLabel => _settled(_i) ? (_cur.byTeacher ? 'Confirmed' : 'Marked') : 'Confirm';
+  String _where(int i) =>
+      'Question ${1 + [for (final x in _list.take(i))
+            if (x.student == _list[i].student) x].length}';
 
   @override
   Widget build(BuildContext context) => isWide(context) ? _desktop(context) : _phone(context);
@@ -230,7 +232,9 @@ class _ReviewPageState extends State<ReviewPage> {
             children: [
               const Icon(LucideIcons.redo2, size: 17, color: kMuted),
               const SizedBox(width: 8),
-              Expanded(child: Text('$looks. The question comes back later.', style: Ex.text(size: 13.5, color: kBody, height: 1.4))),
+              Expanded(
+                child: Text('$looks. The question comes back later.', style: Ex.text(size: 13.5, color: kBody, height: 1.4)),
+              ),
             ],
           ),
         ),
@@ -256,7 +260,12 @@ class _ReviewPageState extends State<ReviewPage> {
     for (final p in q.parts) {
       final answer = p.answer is int && p.options.isNotEmpty ? '${letter(p.answer as int)}: ${p.options[p.answer as int]}' : '${p.answer ?? ''}';
       if (answer.isNotEmpty) {
-        rows.add(Padding(padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 12, bottom: 2), child: RichView('${p.label == null ? '' : '(${p.label}) '}**Answer:** $answer', style: Ex.text(size: 14, color: kBody, height: 1.45))));
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 12, bottom: 2),
+            child: RichView('${p.label == null ? '' : '(${p.label}) '}**Answer:** $answer', style: Ex.text(size: 14, color: kBody, height: 1.45)),
+          ),
+        );
       }
       for (final point in p.rubric) {
         final sure = n < _cur.points.length ? _cur.points[n] : null;
@@ -273,11 +282,22 @@ class _ReviewPageState extends State<ReviewPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Tooltip(message: tip, child: Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 19, color: tint.fg))),
+                Tooltip(
+                  message: tip,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(icon, size: 19, color: tint.fg),
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: RichView('${point.point}${point.accept.isEmpty ? '' : ' · also ${point.accept.join(', ')}'}', style: Ex.text(size: 14, color: kBody, height: 1.4))),
+                Expanded(
+                  child: RichView('${point.point}${point.accept.isEmpty ? '' : ' · also ${point.accept.join(', ')}'}', style: Ex.text(size: 14, color: kBody, height: 1.4)),
+                ),
                 const SizedBox(width: 10),
-                Text('${point.marks}', style: Ex.text(size: 14, weight: FontWeight.w700, color: kMuted)),
+                Text(
+                  '${point.marks}',
+                  style: Ex.text(size: 14, weight: FontWeight.w700, color: kMuted),
+                ),
               ],
             ),
           ),
@@ -295,7 +315,11 @@ class _ReviewPageState extends State<ReviewPage> {
         width: 48,
         height: 48,
         child: OutlinedButton(
-          style: OutlinedButton.styleFrom(shape: const CircleBorder(), padding: EdgeInsets.zero, side: const BorderSide(color: Color(0xFFD5D2C8))),
+          style: OutlinedButton.styleFrom(
+            shape: const CircleBorder(),
+            padding: EdgeInsets.zero,
+            side: const BorderSide(color: Color(0xFFD5D2C8)),
+          ),
           onPressed: f,
           child: Text(label, style: Ex.text(size: 24, weight: FontWeight.w500)),
         ),
@@ -313,12 +337,26 @@ class _ReviewPageState extends State<ReviewPage> {
               Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: '${_score(_i)} ', style: Ex.heading(size: 30, weight: FontWeight.w800)),
-                    TextSpan(text: '/ ${_cur.max}', style: Ex.heading(size: 18, weight: FontWeight.w600, color: kMuted)),
+                    TextSpan(
+                      text: '${_score(_i)} ',
+                      style: Ex.heading(size: 30, weight: FontWeight.w800),
+                    ),
+                    TextSpan(
+                      text: '/ ${_cur.max}',
+                      style: Ex.heading(size: 18, weight: FontWeight.w600, color: kMuted),
+                    ),
                   ],
                 ),
               ),
-              SizedBox(height: 16, child: changed ? Text('Changed by you', style: Ex.text(size: 12, weight: FontWeight.w600, color: Tint.amber.fg)) : null),
+              SizedBox(
+                height: 16,
+                child: changed
+                    ? Text(
+                        'Changed by you',
+                        style: Ex.text(size: 12, weight: FontWeight.w600, color: Tint.amber.fg),
+                      )
+                    : null,
+              ),
             ],
           ),
         ),
@@ -330,7 +368,11 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Widget _empty() => Padding(
     padding: const EdgeInsets.all(16),
-    child: Note(widget.student == null ? 'Nothing to review in $_title. Every mark the AI was unsure about has been confirmed.' : 'Nothing on this paper is marked yet.', tint: widget.student == null ? Tint.teal : Tint.muted, icon: Icons.check_circle_outline),
+    child: Note(
+      widget.student == null ? 'Nothing to review in $_title. Every mark the AI was unsure about has been confirmed.' : 'Nothing on this paper is marked yet.',
+      tint: widget.student == null ? Tint.teal : Tint.muted,
+      icon: Icons.check_circle_outline,
+    ),
   );
 
   // ---------- phone ----------
@@ -371,7 +413,11 @@ class _ReviewPageState extends State<ReviewPage> {
                                     height: 4,
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(2),
-                                      color: i == _i ? Ex.ink : _done.contains(i) ? const Color(0xFF00897B) : const Color(0xFFD5D2C8),
+                                      color: i == _i
+                                          ? Ex.ink
+                                          : _done.contains(i)
+                                          ? const Color(0xFF00897B)
+                                          : const Color(0xFFD5D2C8),
                                     ),
                                   ),
                                 ),
@@ -385,8 +431,13 @@ class _ReviewPageState extends State<ReviewPage> {
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Expanded(child: Text(widget.student == null ? _cur.name : _where(_i), style: Ex.text(size: 17, weight: FontWeight.w700))),
-                          Text('${_i + 1} of ${_list.length}', style: Ex.text(size: 13, weight: FontWeight.w600, color: kMuted)),
+                          Expanded(
+                            child: Text(widget.student == null ? _cur.name : _where(_i), style: Ex.text(size: 17, weight: FontWeight.w700)),
+                          ),
+                          Text(
+                            '${_i + 1} of ${_list.length}',
+                            style: Ex.text(size: 13, weight: FontWeight.w600, color: kMuted),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -399,14 +450,23 @@ class _ReviewPageState extends State<ReviewPage> {
                   ),
                 ),
                 Container(
-                  decoration: const BoxDecoration(color: Ex.white, border: Border(top: BorderSide(color: kCardBorder))),
+                  decoration: const BoxDecoration(
+                    color: Ex.white,
+                    border: Border(top: BorderSide(color: kCardBorder)),
+                  ),
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
                   child: SafeArea(
                     top: false,
                     child: FilledButton(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
                       onPressed: _settled(_i) ? null : _accept,
-                      child: Text(_acceptLabel, style: Ex.text(size: 17, weight: FontWeight.w700, color: Ex.white)),
+                      child: Text(
+                        _acceptLabel,
+                        style: Ex.text(size: 17, weight: FontWeight.w700, color: Ex.white),
+                      ),
                     ),
                   ),
                 ),
@@ -438,15 +498,21 @@ class _ReviewPageState extends State<ReviewPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(['Classes', if (_stream.isNotEmpty) _stream, _title].join(' / '), style: Ex.text(size: 13, weight: FontWeight.w500, color: kMuted)),
+                            Text(
+                              ['Classes', if (_stream.isNotEmpty) _stream, _title].join(' / '),
+                              style: Ex.text(size: 13, weight: FontWeight.w500, color: kMuted),
+                            ),
                             const SizedBox(height: 2),
                             Text(_heading, style: Ex.heading(size: 24, weight: FontWeight.w800)),
                           ],
                         ),
                       ),
-                      Text(_left > 0 ? '$_left to review' : '', style: Ex.text(size: 14, weight: FontWeight.w600, color: kBody)),
+                      Text(
+                        _left > 0 ? '$_left to review' : '',
+                        style: Ex.text(size: 14, weight: FontWeight.w600, color: kBody),
+                      ),
                       const SizedBox(width: 16),
-                      OutlinedButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(_left > 0 ? 'Finish later' : 'Close')),
+                      OutlinedButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(_left > 0 ? 'Later' : 'Close')),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -459,11 +525,19 @@ class _ReviewPageState extends State<ReviewPage> {
                         Container(
                           width: 280,
                           clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+                          decoration: BoxDecoration(
+                            color: Ex.white,
+                            border: Border.all(color: kCardBorder),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Container(color: const Color(0xFFF6F5EF), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), child: Text(widget.student == null ? 'UNSURE ANSWERS' : 'ANSWERS', style: head)),
+                              Container(
+                                color: const Color(0xFFF6F5EF),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                child: Text(widget.student == null ? 'UNSURE ANSWERS' : 'ANSWERS', style: head),
+                              ),
                               for (var i = 0; i < _list.length; i++) _listRow(i),
                             ],
                           ),
@@ -476,8 +550,14 @@ class _ReviewPageState extends State<ReviewPage> {
                               Text.rich(
                                 TextSpan(
                                   children: [
-                                    TextSpan(text: widget.student == null ? _cur.name : _where(_i), style: Ex.text(size: 17, weight: FontWeight.w700)),
-                                    TextSpan(text: ' · ${_i + 1} of ${_list.length}', style: Ex.text(size: 14, weight: FontWeight.w500, color: kMuted)),
+                                    TextSpan(
+                                      text: widget.student == null ? _cur.name : _where(_i),
+                                      style: Ex.text(size: 17, weight: FontWeight.w700),
+                                    ),
+                                    TextSpan(
+                                      text: ' · ${_i + 1} of ${_list.length}',
+                                      style: Ex.text(size: 14, weight: FontWeight.w500, color: kMuted),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -490,7 +570,11 @@ class _ReviewPageState extends State<ReviewPage> {
                         Container(
                           width: 320,
                           padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+                          decoration: BoxDecoration(
+                            color: Ex.white,
+                            border: Border.all(color: kCardBorder),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -499,12 +583,19 @@ class _ReviewPageState extends State<ReviewPage> {
                               _stepper(),
                               const SizedBox(height: 16),
                               FilledButton(
-                                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
                                 onPressed: _settled(_i) ? null : _accept,
                                 child: Text(_acceptLabel),
                               ),
                               const SizedBox(height: 10),
-                              Text('Enter confirms · − and + change the mark', textAlign: TextAlign.center, style: Ex.text(size: 12.5, color: kMuted)),
+                              Text(
+                                'Enter confirms · − and + change the mark',
+                                textAlign: TextAlign.center,
+                                style: Ex.text(size: 12.5, color: kMuted),
+                              ),
                             ],
                           ),
                         ),
@@ -531,13 +622,25 @@ class _ReviewPageState extends State<ReviewPage> {
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(border: Border(top: const BorderSide(color: kLine), left: BorderSide(color: on ? Ex.ink : Colors.transparent, width: 3))),
+          decoration: BoxDecoration(
+            border: Border(
+              top: const BorderSide(color: kLine),
+              left: BorderSide(color: on ? Ex.ink : Colors.transparent, width: 3),
+            ),
+          ),
           child: Row(
             children: [
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: _done.contains(i) ? const Color(0xFF00897B) : on ? Ex.ink : const Color(0xFFD5D2C8)),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _done.contains(i)
+                      ? const Color(0xFF00897B)
+                      : on
+                      ? Ex.ink
+                      : const Color(0xFFD5D2C8),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -545,7 +648,14 @@ class _ReviewPageState extends State<ReviewPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(widget.student == null ? u.name : _where(i), style: Ex.text(size: 14, weight: FontWeight.w600)),
-                    Text(!_done.contains(i) ? 'To check' : u.byTeacher ? 'Confirmed' : 'Marked by AI', style: Ex.text(size: 12.5, color: kMuted)),
+                    Text(
+                      !_done.contains(i)
+                          ? 'To check'
+                          : u.byTeacher
+                          ? 'Confirmed'
+                          : 'Marked by AI',
+                      style: Ex.text(size: 12.5, color: kMuted),
+                    ),
                   ],
                 ),
               ),

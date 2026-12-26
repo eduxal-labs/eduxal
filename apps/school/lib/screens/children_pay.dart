@@ -89,10 +89,10 @@ class _PaySheetState extends State<_PaySheet> {
   void initState() {
     super.initState();
     // a prompt still open for this invoice (the sheet was closed while waiting): follow it again
-    final open = s.db.first(
-      'SELECT id FROM requests WHERE invoice = ? AND status = 0 AND created > ? ORDER BY created DESC LIMIT 1',
-      [bytesOf(widget.invoice.id), DateTime.now().millisecondsSinceEpoch - 5 * 60000],
-    );
+    final open = s.db.first('SELECT id FROM requests WHERE invoice = ? AND status = 0 AND created > ? ORDER BY created DESC LIMIT 1', [
+      bytesOf(widget.invoice.id),
+      DateTime.now().millisecondsSinceEpoch - 5 * 60000,
+    ]);
     if (open != null) _request = open['id'] as Uint8List;
   }
 
@@ -161,7 +161,11 @@ class _PaySheetState extends State<_PaySheet> {
       0 when !confirmed && !s.sync.online && !demoMode => ('Waiting for a connection to send the prompt…', Tint.muted, Icons.schedule),
       0 when !confirmed => ('Sending the prompt to $phone…', Tint.muted, Icons.schedule),
       0 => ('Prompt sent to $phone. Enter your M-Pesa PIN there to pay $amount. This updates by itself.', Tint.teal, Icons.smartphone_outlined),
-      1 => ('Paid $amount. Thank you!${p?['reference'] == null ? '' : ' M-Pesa receipt ${p!['reference']}.'} It is on ${k.first}\'s fees now.', Tint.teal, Icons.check_circle_outline),
+      1 => (
+        'Paid $amount. Thank you!${p?['reference'] == null ? '' : ' M-Pesa receipt ${p!['reference']}.'} It is on ${k.first}\'s fees now.',
+        Tint.teal,
+        Icons.check_circle_outline,
+      ),
       2 => ('The prompt was cancelled. Nothing was paid.', Tint.muted, Icons.info_outline),
       3 => ('${requestResult(r?['result'] as String?)} Nothing was paid.', Tint.amber, Icons.info_outline),
       _ => ('Nobody answered the prompt within three minutes. Nothing was paid.', Tint.amber, Icons.info_outline),
@@ -187,14 +191,14 @@ class _PaySheetState extends State<_PaySheet> {
                     done('Prompt cancelled.', offline: !s.sync.online);
                   }
                 : null,
-            child: const Text('Cancel the prompt'),
+            child: const Text('Cancel'),
           ),
           const SizedBox(height: 8),
         ],
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: open || status == 1 || status == -1 && !refused ? () => Navigator.of(context).maybePop() : _again,
-          child: Text(open ? 'Close · keeps going' : (status == 1 || status == -1 && !refused ? 'Done' : 'Try again')),
+          child: Text(open ? 'Close' : (status == 1 || status == -1 && !refused ? 'Done' : 'Retry')),
         ),
       ],
     );
@@ -223,9 +227,19 @@ class _PaySheetState extends State<_PaySheet> {
           const SizedBox(height: 10),
           const GroupTitle('Amount'),
           const SizedBox(height: 8),
-          Choice(title: s.amount(_full), meta: rounded ? 'Full balance, rounded up to a whole amount' : 'Full balance', on: _choice == _Amount.full, onTap: () => setState(() => _choice = _Amount.full)),
+          Choice(
+            title: s.amount(_full),
+            meta: rounded ? 'Full balance, rounded up to a whole amount' : 'Full balance',
+            on: _choice == _Amount.full,
+            onTap: () => setState(() => _choice = _Amount.full),
+          ),
           if (inv.balance >= 200)
-            Choice(title: s.amount(_half), meta: 'Half now, the rest stays due ${dayMonth(inv.due)}', on: _choice == _Amount.half, onTap: () => setState(() => _choice = _Amount.half)),
+            Choice(
+              title: s.amount(_half),
+              meta: 'Half now, the rest stays due ${dayMonth(inv.due)}',
+              on: _choice == _Amount.half,
+              onTap: () => setState(() => _choice = _Amount.half),
+            ),
           Choice(title: 'Another amount', meta: 'Whole amounts only', on: _choice == _Amount.other, onTap: () => setState(() => _choice = _Amount.other)),
           if (_choice == _Amount.other)
             Padding(
@@ -255,7 +269,7 @@ class _PaySheetState extends State<_PaySheet> {
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: send ? _send : () => Navigator.of(context).maybePop(),
-          child: Text(send ? (_amount == null ? 'Send M-Pesa prompt' : 'Send ${s.amount(_amount!)} prompt') : 'Done'),
+          child: Text(send ? 'Send' : 'Done'),
         ),
       ],
     );
@@ -318,7 +332,12 @@ class _TransferPageState extends State<TransferPage> {
         children: [
           Item(icon: Icons.school_outlined, tint: (t?.status ?? -1) >= 0 ? Tint.teal : Tint.ink, title: '${s.name} releases ${k.first}', meta: 'Fees are checked first'),
           Item(icon: Icons.check_circle_outline, tint: (t?.status ?? -1) >= 2 && t?.status != 5 ? Tint.teal : Tint.ink, title: 'You approve', meta: 'And choose which records go'),
-          Item(icon: Icons.qr_code, tint: (t?.status ?? -1) >= 3 && t?.status != 5 ? Tint.teal : Tint.ink, title: 'You get a code', meta: 'The new school types it to receive ${k.first}'),
+          Item(
+            icon: Icons.qr_code,
+            tint: (t?.status ?? -1) >= 3 && t?.status != 5 ? Tint.teal : Tint.ink,
+            title: 'You get a code',
+            meta: 'The new school types it to receive ${k.first}',
+          ),
         ],
       );
       // one plain line for the states the chip alone doesn't explain (attention covers the rest)
@@ -342,16 +361,25 @@ class _TransferPageState extends State<TransferPage> {
         ),
         attention: [
           if (t?.status == 0 && canApprove) (text: '${s.name} has released ${k.first}: check what goes with them and approve', tone: Tone.wait),
-          if (t?.status == 1) (text: owed > 0 ? '${s.amount(owed)} owed: the transfer waits until the fees are paid or the school lifts the hold' : 'The transfer waits on fees', tone: Tone.bad),
+          if (t?.status == 1)
+            (text: owed > 0 ? '${s.amount(owed)} owed: the transfer waits until the fees are paid or the school lifts the hold' : 'The transfer waits on fees', tone: Tone.bad),
         ],
         actions: [
-          if (canApprove) Tip(icon: Icons.check, label: 'Approve transfer', primary: true, onPressed: () => _approve(s, k, t)),
-          if (t?.status == 1 && owed > 0) Tip(icon: Icons.payments_outlined, label: 'Pay fees', primary: true, onPressed: () => openPay(context)),
-          if (canSave) Tip(icon: Icons.download_outlined, label: 'Save records', onPressed: () => savePackage(context, t)),
+          if (canApprove) Tip(icon: Icons.check, label: 'Approve', primary: true, onPressed: () => _approve(s, k, t)),
+          if (t?.status == 1 && owed > 0) Tip(icon: Icons.payments_outlined, label: 'Pay', primary: true, onPressed: () => openPay(context)),
+          if (canSave) Tip(icon: Icons.download_outlined, label: 'Download', onPressed: () => savePackage(context, t)),
         ],
         children: [
-          if (line != null) Padding(padding: const EdgeInsets.only(top: 4), child: Note(line, tint: Tint.muted)),
-          if (t != null && t.status == 3 && t.code != null) Padding(padding: const EdgeInsets.only(top: 18), child: TransferCode(code: t.code!, expires: t.expires, first: k.first)),
+          if (line != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Note(line, tint: Tint.muted),
+            ),
+          if (t != null && t.status == 3 && t.code != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: TransferCode(code: t.code!, expires: t.expires, first: k.first),
+            ),
           if (t != null && t.status <= 1)
             RecordsChoice(
               first: k.first,
@@ -363,10 +391,15 @@ class _TransferPageState extends State<TransferPage> {
           else if (t != null && t.status != 5)
             Group(
               title: 'Going with ${k.first}',
-              children: [Item(icon: Icons.folder_outlined, title: goingWith(t.health, t.incidents).replaceFirst('s', 'S'), meta: 'As you chose when approving', waiting: t.waiting)],
+              children: [
+                Item(icon: Icons.folder_outlined, title: goingWith(t.health, t.incidents).replaceFirst('s', 'S'), meta: 'As you chose when approving', waiting: t.waiting),
+              ],
             ),
           if (t == null || t.open) steps,
-          const Padding(padding: EdgeInsets.only(top: 18), child: Note('Nothing is lost. You keep a full copy for good, whatever you choose here.', tint: Tint.teal)),
+          const Padding(
+            padding: EdgeInsets.only(top: 18),
+            child: Note('Nothing is lost. You keep a full copy for good, whatever you choose here.', tint: Tint.teal),
+          ),
         ],
       );
     },

@@ -109,20 +109,7 @@ class ChildrenScreen extends StatelessWidget {
 
 /// Everything the child's page shows, read once per change.
 class KidView {
-  KidView(
-    this.kid,
-    this.term,
-    this.att,
-    this.invoices,
-    this.reports,
-    this.work,
-    this.bands,
-    this.teachers,
-    this.visits,
-    this.conditions,
-    this.week,
-    this.payments,
-  );
+  KidView(this.kid, this.term, this.att, this.invoices, this.reports, this.work, this.bands, this.teachers, this.visits, this.conditions, this.week, this.payments);
   final Kid kid;
   final Term? term;
   final Attendance att;
@@ -176,30 +163,17 @@ class KidView {
     return '${week.slots.length} lessons a week';
   }
 
-  ({
-    List<TileData> tiles,
-    DetailHero hero,
-    List<Attention> attention,
-    List<Tip> actions,
-    List<KeyFact> facts,
-    List<Widget> main,
-    List<Widget> rail,
-    Widget details,
-  })
-  parts(BuildContext context, SchoolCtx s) {
+  ({List<TileData> tiles, DetailHero hero, List<Attention> attention, List<Tip> actions, List<KeyFact> facts, List<Widget> main, List<Widget> rail, Widget details}) parts(
+    BuildContext context,
+    SchoolCtx s,
+  ) {
     final k = kid;
     final rep = reports.firstOrNull;
     final last = work.firstOrNull;
     final due = dueNext;
     final now = DateTime.now().millisecondsSinceEpoch;
     final tiles = [
-      TileData(
-        'Attendance',
-        '${att.pct}%',
-        note: attendanceLine,
-        tint: att.absent == 0 && att.late == 0 ? Tint.teal : Tint.muted,
-        onTap: () => openAttendance(context, k.id),
-      ),
+      TileData('Attendance', '${att.pct}%', note: attendanceLine, tint: att.absent == 0 && att.late == 0 ? Tint.teal : Tint.muted, onTap: () => openAttendance(context, k.id)),
       TileData(
         'Fees balance',
         s.amount(balance),
@@ -236,13 +210,20 @@ class KidView {
     );
     final attention = <Attention>[
       if (sick.isNotEmpty) (text: 'In the sick bay now · ${sick.first.complaint}', tone: Tone.bad),
-      if (todayMark != null && isAbsent(todayMark.status)) (text: todayMark.reason == null || todayMark.reason!.isEmpty ? 'Absent today' : 'Absent today · ${todayMark.reason}', tone: Tone.bad),
+      if (todayMark != null && isAbsent(todayMark.status))
+        (text: todayMark.reason == null || todayMark.reason!.isEmpty ? 'Absent today' : 'Absent today · ${todayMark.reason}', tone: Tone.bad),
       if (todayMark != null && todayMark.status == 1) (text: 'Late today', tone: Tone.wait),
       if (overdue.isNotEmpty) (text: 'Fees overdue · ${s.amount(overdue.fold(0, (a, i) => a + i.balance))} since ${dayMonth(overdue.first.due)}', tone: Tone.bad),
       if (approve) (text: 'A transfer to another school needs your approval', tone: Tone.wait),
     ];
     final actions = <Tip>[
-      if (balance > 0) Tip(icon: Icons.payments_outlined, label: 'Pay fees', primary: true, onPressed: () => openPay(context, invoice: due?.id)),
+      if (balance > 0)
+        Tip(
+          icon: Icons.payments_outlined,
+          label: 'Pay fees',
+          primary: true,
+          onPressed: () => openPay(context, invoice: due?.id),
+        ),
       if (approve) Tip(icon: Icons.swap_horiz, label: 'Approve transfer', primary: balance <= 0, onPressed: () => openTransfer(context, k.id)),
       Tip(icon: Icons.description_outlined, label: 'Report card', onPressed: () => openReport(context, k.id)),
       Tip(icon: Icons.edit_note, label: 'All results', onPressed: () => openResults(context, k.id)),
@@ -308,10 +289,7 @@ class KidView {
         Item(
           icon: Icons.receipt_long_outlined,
           title: 'Fees and receipts',
-          meta: [
-            balance > 0 ? '${s.amount(balance)} left' : 'Paid in full',
-            if (paidCount > 0) '$paidCount ${paidCount == 1 ? 'payment' : 'payments'}',
-          ].join(' · '),
+          meta: [balance > 0 ? '${s.amount(balance)} left' : 'Paid in full', if (paidCount > 0) '$paidCount ${paidCount == 1 ? 'payment' : 'payments'}'].join(' · '),
           onTap: () => openFees(context, k.id),
         ),
         Item(
@@ -341,7 +319,7 @@ class KidView {
                 title: tr.status == 3 ? 'Transfer code ready' : (tr.status == 0 ? 'Approve the transfer' : 'Transfer'),
                 meta: transferState(tr),
                 waiting: tr.waiting,
-                action: tr.status == 0 ? 'Approve' : (tr.status == 3 ? 'See code' : null),
+                action: tr.status == 0 ? 'Approve' : (tr.status == 3 ? 'Code' : null),
                 primary: tr.status == 0,
                 onTap: () => openTransfer(context, k.id),
               ),
@@ -356,16 +334,7 @@ class KidView {
         if (k.official != null) InfoRow(k.official!.$1, k.official!.$2),
       ],
     );
-    return (
-      tiles: tiles,
-      hero: hero,
-      attention: attention,
-      actions: actions,
-      facts: facts,
-      main: [?moving, fees, health, results, more],
-      rail: [teachersGroup],
-      details: details,
-    );
+    return (tiles: tiles, hero: hero, attention: attention, actions: actions, facts: facts, main: [?moving, fees, health, results, more], rail: [teachersGroup], details: details);
   }
 }
 
@@ -447,9 +416,7 @@ class ChildChips extends StatelessWidget {
       builder: (context, kids) {
         if (kids.isEmpty) return const SizedBox.shrink();
         final s = School.of(context);
-        return isWide(context)
-            ? KidTabs(kids: kids, selected: id, onPick: (x) => pickChild(s, x))
-            : KidAvatars(kids: kids, selected: id, onPick: (x) => pickChild(s, x));
+        return isWide(context) ? KidTabs(kids: kids, selected: id, onPick: (x) => pickChild(s, x)) : KidAvatars(kids: kids, selected: id, onPick: (x) => pickChild(s, x));
       },
     ),
   );

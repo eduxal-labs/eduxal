@@ -85,19 +85,72 @@ String resourceLabel(String table) => _words[table] ?? cap(table);
 /// School actions the shared icon map has no entry for, drawn with the icon of a close match
 /// (the tooltip still says the real name).
 const _actionLike = {
-  'admit': 'register', 'allocate': 'assign', 'archive': 'retire', 'bank': 'record payment', 'cash': 'record payment',
-  'charge': 'add', 'clear': 'void', 'comment': 'request changes', 'contact': 'change own phone', 'content': 'submit for review',
-  'copy': 'clone', 'critical': 'view all', 'decide': 'review', 'disown': 'fire', 'drafts': 'draft', 'email': 'reply',
-  'end': 'expire', 'excuse': 'approve', 'feedback': 'dispute', 'flags': 'change status', 'generate': 'generate with AI',
-  'head': 'set head', 'history': 'list own', 'home': 'leave school', 'import': 'adopt curriculum', 'in': 'accept',
-  'out': 'decline', 'license': 'verify', 'link': 'add member', 'load': 'reschedule', 'log': 'make', 'mark': 'grade',
-  'move': 'reorder', 'notify': 'open', 'override': 'support edit', 'own': 'hire', 'photo': 'edit own profile',
-  'pin': 'set primary', 'place': 'set residency', 'print': 'export', 'receipt': 'issue', 'promote': 'change grades',
-  'publish_all': 'publish', 'push': 'subscribe', 'questions': 'assign', 'ranking': 'hide or feature', 'reason': 'edit own',
-  'refresh': 'set replica', 'remark': 'write', 'remove': 'delete own', 'rename': 'edit title', 'report': 'dispute',
-  'resend': 'retry', 'reverse': 'refund', 'revoke': 'revoke role', 'scan': 'submit', 'send': 'release',
-  'statement': 'export own data', 'take': 'list approved', 'teacher': 'assign role', 'transcript': 'download package',
-  'unlink': 'remove member', 'unpublish': 'withdraw', 'set': 'make', 'title': 'edit title', 'status': 'change status',
+  'admit': 'register',
+  'allocate': 'assign',
+  'archive': 'retire',
+  'bank': 'record payment',
+  'cash': 'record payment',
+  'charge': 'add',
+  'clear': 'void',
+  'comment': 'request changes',
+  'contact': 'change own phone',
+  'content': 'submit for review',
+  'copy': 'clone',
+  'critical': 'view all',
+  'decide': 'review',
+  'disown': 'fire',
+  'drafts': 'draft',
+  'email': 'reply',
+  'end': 'expire',
+  'excuse': 'approve',
+  'feedback': 'dispute',
+  'flags': 'change status',
+  'generate': 'generate with AI',
+  'head': 'set head',
+  'history': 'list own',
+  'home': 'leave school',
+  'import': 'adopt curriculum',
+  'in': 'accept',
+  'out': 'decline',
+  'license': 'verify',
+  'link': 'add member',
+  'load': 'reschedule',
+  'log': 'make',
+  'mark': 'grade',
+  'move': 'reorder',
+  'notify': 'open',
+  'override': 'support edit',
+  'own': 'hire',
+  'photo': 'edit own profile',
+  'pin': 'set primary',
+  'place': 'set residency',
+  'print': 'export',
+  'receipt': 'issue',
+  'promote': 'change grades',
+  'publish_all': 'publish',
+  'push': 'subscribe',
+  'questions': 'assign',
+  'ranking': 'hide or feature',
+  'reason': 'edit own',
+  'refresh': 'set replica',
+  'remark': 'write',
+  'remove': 'delete own',
+  'rename': 'edit title',
+  'report': 'dispute',
+  'resend': 'retry',
+  'reverse': 'refund',
+  'revoke': 'revoke role',
+  'scan': 'submit',
+  'send': 'release',
+  'statement': 'export own data',
+  'take': 'list approved',
+  'teacher': 'assign role',
+  'transcript': 'download package',
+  'unlink': 'remove member',
+  'unpublish': 'withdraw',
+  'set': 'make',
+  'title': 'edit title',
+  'status': 'change status',
 };
 
 /// The name ActionBadge draws an action's icon from: its label when the shared icon map knows
@@ -111,25 +164,64 @@ String actionKey(ActionDef a) {
 
 /// Icons for the school's tables (the shared map covers the platform's own tables).
 const _resourceIcons = <String, IconData>{
-  'users': Icons.contact_phone_outlined, 'memberships': Icons.how_to_reg_outlined, 'staff': Icons.badge_outlined,
-  'teachers': Icons.school_outlined, 'departments': Icons.apartment_outlined, 'assignments': Icons.group_work_outlined,
-  'roles': Icons.key_outlined, 'permissions': Icons.rule_outlined, 'relations': Icons.vpn_key_outlined,
-  'students': Icons.face_outlined, 'identifiers': Icons.fingerprint, 'guardians': Icons.family_restroom_outlined,
-  'placements': Icons.event_seat_outlined, 'records': Icons.folder_shared_outlined, 'transfers': Icons.swap_horiz,
-  'curriculums': Icons.account_tree_outlined, 'grades': Icons.stairs_outlined, 'subjects': Icons.menu_book_outlined,
-  'topics': Icons.topic_outlined, 'lessons': Icons.co_present_outlined, 'formats': Icons.view_quilt_outlined,
-  'bands': Icons.leaderboard_outlined, 'terms': Icons.date_range_outlined, 'streams': Icons.groups_outlined,
-  'allocations': Icons.assignment_ind_outlined, 'schedules': Icons.notifications_active_outlined, 'periods': Icons.schedule,
-  'timetables': Icons.calendar_view_week_outlined, 'slots': Icons.view_module_outlined, 'progress': Icons.trending_up,
-  'registers': Icons.fact_check_outlined, 'attendance': Icons.how_to_reg, 'assessments': Icons.quiz_outlined,
-  'homeworks': Icons.home_work_outlined, 'coverage': Icons.donut_large_outlined, 'exams': Icons.edit_document,
-  'papers': Icons.article_outlined, 'results': Icons.grading_outlined, 'answers': Icons.document_scanner_outlined,
-  'attempts': Icons.replay_outlined, 'reports': Icons.description_outlined, 'lines': Icons.format_list_bulleted,
-  'structures': Icons.account_balance_wallet_outlined, 'fees': Icons.price_change_outlined, 'choices': Icons.checklist,
-  'invoices': Icons.receipt_long_outlined, 'items': Icons.list_alt, 'waivers': Icons.volunteer_activism_outlined,
-  'payments': Icons.payments_outlined, 'settlements': Icons.call_merge, 'requests': Icons.phone_android,
-  'incidents': Icons.flag_outlined, 'conditions': Icons.health_and_safety_outlined, 'visits': Icons.medical_services_outlined,
-  'notices': Icons.campaign_outlined, 'targets': Icons.ads_click, 'reads': Icons.mark_email_read_outlined, 'audit': Icons.history,
+  'users': Icons.contact_phone_outlined,
+  'memberships': Icons.how_to_reg_outlined,
+  'staff': Icons.badge_outlined,
+  'teachers': Icons.school_outlined,
+  'departments': Icons.apartment_outlined,
+  'assignments': Icons.group_work_outlined,
+  'roles': Icons.key_outlined,
+  'permissions': Icons.rule_outlined,
+  'relations': Icons.vpn_key_outlined,
+  'students': Icons.face_outlined,
+  'identifiers': Icons.fingerprint,
+  'guardians': Icons.family_restroom_outlined,
+  'placements': Icons.event_seat_outlined,
+  'records': Icons.folder_shared_outlined,
+  'transfers': Icons.swap_horiz,
+  'curriculums': Icons.account_tree_outlined,
+  'grades': Icons.stairs_outlined,
+  'subjects': Icons.menu_book_outlined,
+  'topics': Icons.topic_outlined,
+  'lessons': Icons.co_present_outlined,
+  'formats': Icons.view_quilt_outlined,
+  'bands': Icons.leaderboard_outlined,
+  'terms': Icons.date_range_outlined,
+  'streams': Icons.groups_outlined,
+  'allocations': Icons.assignment_ind_outlined,
+  'schedules': Icons.notifications_active_outlined,
+  'periods': Icons.schedule,
+  'timetables': Icons.calendar_view_week_outlined,
+  'slots': Icons.view_module_outlined,
+  'progress': Icons.trending_up,
+  'registers': Icons.fact_check_outlined,
+  'attendance': Icons.how_to_reg,
+  'assessments': Icons.quiz_outlined,
+  'homeworks': Icons.home_work_outlined,
+  'coverage': Icons.donut_large_outlined,
+  'exams': Icons.edit_document,
+  'papers': Icons.article_outlined,
+  'results': Icons.grading_outlined,
+  'answers': Icons.document_scanner_outlined,
+  'attempts': Icons.replay_outlined,
+  'reports': Icons.description_outlined,
+  'lines': Icons.format_list_bulleted,
+  'structures': Icons.account_balance_wallet_outlined,
+  'fees': Icons.price_change_outlined,
+  'choices': Icons.checklist,
+  'invoices': Icons.receipt_long_outlined,
+  'items': Icons.list_alt,
+  'waivers': Icons.volunteer_activism_outlined,
+  'payments': Icons.payments_outlined,
+  'settlements': Icons.call_merge,
+  'requests': Icons.phone_android,
+  'incidents': Icons.flag_outlined,
+  'conditions': Icons.health_and_safety_outlined,
+  'visits': Icons.medical_services_outlined,
+  'notices': Icons.campaign_outlined,
+  'targets': Icons.ads_click,
+  'reads': Icons.mark_email_read_outlined,
+  'audit': Icons.history,
 };
 
 IconData tableIcon(String table) => _resourceIcons[table] ?? resourceIcon(table);
@@ -165,10 +257,12 @@ List<(String, String)> placesFor(Db db, int scope, String schoolId) => switch (s
   Scope.school => [(schoolId, 'Whole school')],
   Scope.grade => [for (final r in db.select('SELECT id, name FROM grades ORDER BY position')) (hexOf(r['id']), r['name'] as String)],
   Scope.stream => [
-    for (final r in db.select('SELECT s.id FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE s.closed IS NULL ORDER BY g.position, s.name')) (hexOf(r['id']), streamName(db, hexOf(r['id']))),
+    for (final r in db.select('SELECT s.id FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE s.closed IS NULL ORDER BY g.position, s.name'))
+      (hexOf(r['id']), streamName(db, hexOf(r['id']))),
   ],
   Scope.subject => [
-    for (final r in db.select("SELECT s.id, s.name || ' · ' || coalesce(g.name, '') AS n FROM subjects s LEFT JOIN grades g ON g.id = s.grade ORDER BY g.position, s.position")) (hexOf(r['id']), r['n'] as String),
+    for (final r in db.select("SELECT s.id, s.name || ' · ' || coalesce(g.name, '') AS n FROM subjects s LEFT JOIN grades g ON g.id = s.grade ORDER BY g.position, s.position"))
+      (hexOf(r['id']), r['n'] as String),
   ],
   Scope.student => [for (final r in db.select('SELECT id, name FROM students WHERE status = 0 ORDER BY name')) (hexOf(r['id']), r['name'] as String)],
   Scope.department => [for (final r in db.select('SELECT id, name FROM departments ORDER BY name')) (hexOf(r['id']), r['name'] as String)],
@@ -210,17 +304,20 @@ class ATable extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget line(List<Widget> cells, {bool head = false}) => Row(
       children: [
-        for (var i = 0; i < cells.length && i < columns.length; i++) ...[
-          if (i > 0) const SizedBox(width: 14),
-          Expanded(flex: columns[i].$2, child: cells[i]),
-        ],
+        for (var i = 0; i < cells.length && i < columns.length; i++) ...[if (i > 0) const SizedBox(width: 14), Expanded(flex: columns[i].$2, child: cells[i])],
       ],
     );
     return CardList([
       Container(
         color: const Color(0xFFFAF9F5),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: line([for (final c in columns) Text(c.$1.toUpperCase(), style: Ex.text(size: 11.5, weight: FontWeight.w700, color: kMuted).copyWith(letterSpacing: 0.8))], head: true),
+        child: line([
+          for (final c in columns)
+            Text(
+              c.$1.toUpperCase(),
+              style: Ex.text(size: 11.5, weight: FontWeight.w700, color: kMuted).copyWith(letterSpacing: 0.8),
+            ),
+        ], head: true),
       ),
       if (rows.isEmpty)
         Padding(
@@ -293,13 +390,15 @@ class AreaHead extends StatelessWidget {
     return Heading(
       title,
       subtitle: subtitle,
-      trailing: !hasTrailing ? null : Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ...more,
-          if (wide && action != null) ...[const SizedBox(width: 8), FilledButton(onPressed: onAction, child: Text(action!))],
-        ],
-      ),
+      trailing: !hasTrailing
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...more,
+                if (wide && action != null) ...[const SizedBox(width: 8), FilledButton(onPressed: onAction, child: Text(action!))],
+              ],
+            ),
     );
   }
 }
@@ -322,12 +421,14 @@ class FormCard extends StatelessWidget {
         if (title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: GroupTitle(title)),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-          decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(
+            color: Ex.white,
+            border: Border.all(color: kCardBorder),
+            borderRadius: BorderRadius.circular(18),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final c in children) Padding(padding: const EdgeInsets.only(top: 12), child: c),
-            ],
+            children: [for (final c in children) Padding(padding: const EdgeInsets.only(top: 12), child: c)],
           ),
         ),
       ],
@@ -346,7 +447,7 @@ class FormGuard extends StatelessWidget {
     canPop: !dirty,
     onPopInvokedWithResult: (did, _) async {
       if (did) return;
-      final leave = await confirm(context, title: 'Leave without saving?', body: 'What you typed here will be lost.', yes: 'Leave', no: 'Keep editing', danger: true);
+      final leave = await confirm(context, title: 'Leave without saving?', body: 'What you typed here will be lost.', yes: 'Leave', no: 'Keep', danger: true);
       if (leave && context.mounted) Navigator.of(context).pop();
     },
     child: Form(key: form, child: child),
@@ -368,13 +469,23 @@ class PlacePicker extends StatelessWidget {
     final scopes = allowed == null ? scopeWords.keys.toList() : {for (final p in allowed!) p.scope}.toList();
     var places = placesFor(s.db, scope, s.id);
     if (allowed != null && !allowed!.any((p) => p.scope == Scope.school)) {
-      places = [for (final p in places) if (allowed!.any((a) => a.scope == scope && a.object == p.$1)) p];
+      places = [
+        for (final p in places)
+          if (allowed!.any((a) => a.scope == scope && a.object == p.$1)) p,
+      ];
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FieldInput(
-          spec: FieldSpec('where', 'Where', type: FieldType.select, required: true, options: [for (final k in scopes) ('$k', scopeWords[k]!)], hint: 'Whole school, or one grade, class, subject, department or student'),
+          spec: FieldSpec(
+            'where',
+            'Where',
+            type: FieldType.select,
+            required: true,
+            options: [for (final k in scopes) ('$k', scopeWords[k]!)],
+            hint: 'Whole school, or one grade, class, subject, department or student',
+          ),
           value: '$scope',
           onChanged: (v) {
             final sc = int.tryParse('$v') ?? Scope.school;
@@ -406,7 +517,11 @@ class PlusButton extends StatelessWidget {
     tooltip: tooltip,
     onPressed: onPressed,
     icon: Icon(icon, size: 18),
-    style: IconButton.styleFrom(minimumSize: const Size(36, 36), padding: EdgeInsets.zero, side: const BorderSide(color: kCardBorder)),
+    style: IconButton.styleFrom(
+      minimumSize: const Size(36, 36),
+      padding: EdgeInsets.zero,
+      side: const BorderSide(color: kCardBorder),
+    ),
   );
 }
 
@@ -420,7 +535,10 @@ List<Widget> narrow(List<Widget> rail) => [
     Builder(
       builder: (c) {
         final mq = MediaQuery.of(c);
-        return MediaQuery(data: mq.copyWith(size: Size(400, mq.size.height)), child: w);
+        return MediaQuery(
+          data: mq.copyWith(size: Size(400, mq.size.height)),
+          child: w,
+        );
       },
     ),
 ];

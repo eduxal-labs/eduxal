@@ -44,7 +44,7 @@ Future<void> createTerm(BuildContext context, [SchoolCtx? ctx]) async {
     context,
     title: 'Create Term ${n.number}',
     intro: 'Dates can be edited until the term is used by fees or a timetable.',
-    submit: 'Create term',
+    submit: 'Create',
     fields: [
       FieldSpec('name', 'Name', required: true, value: 'Term ${n.number} ${n.year}', max: 40),
       FieldSpec('starts', 'Starts', type: FieldType.date, required: true, value: n.starts),
@@ -60,7 +60,8 @@ Future<void> createTerm(BuildContext context, [SchoolCtx? ctx]) async {
         'create',
         TermsCreate(id: id, year: Int64(n.year), number: Int64(n.number), name: name, starts: Int64(starts), ends: Int64(ends)),
         what: 'Create $name',
-        local: (l) => l.put('terms', {'id': id, 'year': n.year, 'number': n.number, 'name': name, 'starts': starts, 'ends': ends, 'created': DateTime.now().millisecondsSinceEpoch}),
+        local: (l) =>
+            l.put('terms', {'id': id, 'year': n.year, 'number': n.number, 'name': name, 'starts': starts, 'ends': ends, 'created': DateTime.now().millisecondsSinceEpoch}),
       );
     },
   );
@@ -100,14 +101,16 @@ Future<void> editTerm(BuildContext context, Map<String, Object?> t) async {
 /// An empty draft for a term, to fill by hand.
 Future<void> newDraft(BuildContext context) async {
   final s = School.of(context);
-  final terms = [for (final t in s.db.select('SELECT id, name FROM terms WHERE ends > ? ORDER BY starts', [DateTime.now().millisecondsSinceEpoch])) (hexOf(t['id']), t['name'] as String)];
+  final terms = [
+    for (final t in s.db.select('SELECT id, name FROM terms WHERE ends > ? ORDER BY starts', [DateTime.now().millisecondsSinceEpoch])) (hexOf(t['id']), t['name'] as String),
+  ];
   if (terms.isEmpty) return toast('Create the term first.', bad: true);
   var name = '';
   final ok = await openForm(
     context,
     title: 'New timetable draft',
     intro: 'Teachers and guardians see it only after you publish it. The published timetable stays until then.',
-    submit: 'Create draft',
+    submit: 'Create',
     fields: [
       FieldSpec('term', 'Term', type: FieldType.select, required: true, options: terms, value: terms.first.$1),
       FieldSpec('name', 'Name', required: true, value: '${terms.first.$2} (draft)', max: 60),
@@ -261,7 +264,7 @@ Future<void> addClass(BuildContext context) async {
   final ok = await openForm(
     context,
     title: 'Add a class',
-    submit: 'Add class',
+    submit: 'Add',
     fields: [
       FieldSpec('grade', 'Grade', type: FieldType.select, required: true, options: grades),
       const FieldSpec('name', 'Name', required: true, placeholder: 'Blue, Red, A …', max: 30),
@@ -278,7 +281,15 @@ Future<void> addClass(BuildContext context) async {
         'create',
         StreamsCreate(id: id, grade: bytesOf(v.text('grade')!), name: name, year: Int64(year), schedule: sch == null ? null : bytesOf(sch)),
         what: 'Add the class $name',
-        local: (l) => l.put('streams', {'id': id, 'grade': bytesOf(v.text('grade')!), 'name': name, 'year': year, 'schedule': sch == null ? null : bytesOf(sch), 'created': now, 'updated': now}),
+        local: (l) => l.put('streams', {
+          'id': id,
+          'grade': bytesOf(v.text('grade')!),
+          'name': name,
+          'year': year,
+          'schedule': sch == null ? null : bytesOf(sch),
+          'created': now,
+          'updated': now,
+        }),
       );
     },
   );
@@ -303,20 +314,38 @@ Future<void> editClass(BuildContext context, String id, String? schedule) async 
       context,
       title: 'Rename $label',
       submit: 'Save',
-      fields: [FieldSpec('name', 'Name', required: true, value: (s.db.value('SELECT name FROM streams WHERE id = ?', [bytesOf(id)]) as String?) ?? '', max: 30)],
+      fields: [
+        FieldSpec('name', 'Name', required: true, value: (s.db.value('SELECT name FROM streams WHERE id = ?', [bytesOf(id)]) as String?) ?? '', max: 30),
+      ],
       onSubmit: (v) async {
-        s.sync.act('streams', 'rename', StreamsRename(id: bytesOf(id), name: v.text('name')), what: 'Rename $label', local: (l) => l.put('streams', {'id': bytesOf(id), 'name': v.text('name')}));
+        s.sync.act(
+          'streams',
+          'rename',
+          StreamsRename(id: bytesOf(id), name: v.text('name')),
+          what: 'Rename $label',
+          local: (l) => l.put('streams', {'id': bytesOf(id), 'name': v.text('name')}),
+        );
         done('Class renamed.', offline: !s.sync.online);
       },
     );
     return;
   }
-  final pick = await pickOne<String>(context, title: 'Bell times for $label', options: [
-    for (final b in s.db.select('SELECT id, name FROM schedules ORDER BY name'))
-      if (hexOf(b['id']) != schedule) (hexOf(b['id']), b['name'] as String, null),
-  ]);
+  final pick = await pickOne<String>(
+    context,
+    title: 'Bell times for $label',
+    options: [
+      for (final b in s.db.select('SELECT id, name FROM schedules ORDER BY name'))
+        if (hexOf(b['id']) != schedule) (hexOf(b['id']), b['name'] as String, null),
+    ],
+  );
   if (pick == null) return;
-  s.sync.act('streams', 'schedule', StreamsSchedule(id: bytesOf(id), schedule: bytesOf(pick)), what: 'Change the bell times of $label', local: (l) => l.put('streams', {'id': bytesOf(id), 'schedule': bytesOf(pick)}));
+  s.sync.act(
+    'streams',
+    'schedule',
+    StreamsSchedule(id: bytesOf(id), schedule: bytesOf(pick)),
+    what: 'Change the bell times of $label',
+    local: (l) => l.put('streams', {'id': bytesOf(id), 'schedule': bytesOf(pick)}),
+  );
   done('$label follows new bell times.', offline: !s.sync.online);
 }
 
@@ -333,7 +362,13 @@ Future<void> addSchedule(BuildContext context) async {
     fields: const [FieldSpec('name', 'Name', required: true, placeholder: 'Upper primary', max: 40)],
     onSubmit: (v) async {
       final id = newId();
-      s.sync.act('schedules', 'create', SchedulesCreate(id: id, name: v.text('name')), what: 'Create the bell schedule ${v.text('name')}', local: (l) => l.put('schedules', {'id': id, 'name': v.text('name'), 'created': DateTime.now().millisecondsSinceEpoch}));
+      s.sync.act(
+        'schedules',
+        'create',
+        SchedulesCreate(id: id, name: v.text('name')),
+        what: 'Create the bell schedule ${v.text('name')}',
+        local: (l) => l.put('schedules', {'id': id, 'name': v.text('name'), 'created': DateTime.now().millisecondsSinceEpoch}),
+      );
       made = hexOf(id);
     },
   );
@@ -367,12 +402,18 @@ class SchedulePage extends StatelessWidget {
       query: (db, s) => (
         sc: db.first('SELECT * FROM schedules WHERE id = ?', [sid]),
         periods: db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY starts, position', [sid]),
-        classes: [for (final r in db.select('SELECT id FROM streams WHERE schedule = ? AND closed IS NULL', [sid])) streamName(db, hexOf(r['id']))],
+        classes: [
+          for (final r in db.select('SELECT id FROM streams WHERE schedule = ? AND closed IS NULL', [sid])) streamName(db, hexOf(r['id'])),
+        ],
         waiting: waitingIds(db, 'periods'),
       ),
       builder: (context, d) {
         final sc = d.sc;
-        if (sc == null) return const DrillPage(title: 'Bell schedule', children: [Note('This bell schedule was deleted.', tint: Tint.muted)]);
+        if (sc == null)
+          return const DrillPage(
+            title: 'Bell schedule',
+            children: [Note('This bell schedule was deleted.', tint: Tint.muted)],
+          );
         final a = s.access;
         final wide = isWide(context);
         final canAdd = a.anywhere('periods', 'create');
@@ -385,7 +426,7 @@ class SchedulePage extends StatelessWidget {
         return DrillPage(
           title: sc['name'] as String,
           subtitle: '${plural(d.periods.where((p) => p['kind'] == 0).length, 'lesson')} a day',
-          action: canAdd ? 'Add a period' : null,
+          action: canAdd ? 'Add' : null,
           onAction: () => _period(context, null, d.periods.isEmpty ? null : d.periods.last),
           actions: [
             if (a.anywhere('schedules', 'edit')) IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, sc['name'] as String)),
@@ -436,7 +477,13 @@ class SchedulePage extends StatelessWidget {
       submit: 'Save',
       fields: [FieldSpec('name', 'Name', required: true, value: name, max: 40)],
       onSubmit: (v) async {
-        s.sync.act('schedules', 'edit', SchedulesEdit(id: bytesOf(id), name: v.text('name')), what: 'Rename the bell schedule $name', local: (l) => l.put('schedules', {'id': bytesOf(id), 'name': v.text('name')}));
+        s.sync.act(
+          'schedules',
+          'edit',
+          SchedulesEdit(id: bytesOf(id), name: v.text('name')),
+          what: 'Rename the bell schedule $name',
+          local: (l) => l.put('schedules', {'id': bytesOf(id), 'name': v.text('name')}),
+        );
         done('Bell schedule renamed.', offline: !s.sync.online);
       },
     );
@@ -447,15 +494,28 @@ class SchedulePage extends StatelessWidget {
     final s = School.of(context);
     final a = s.access;
     if (p != null && a.anywhere('periods', 'delete')) {
-      final what = await pickOne<String>(context, title: p['name'] as String, options: [
-        if (a.anywhere('periods', 'edit')) ('edit', 'Change name or times', null),
-        ('delete', 'Delete this period', 'Lessons in it leave the timetable drafts'),
-      ]);
+      final what = await pickOne<String>(
+        context,
+        title: p['name'] as String,
+        options: [if (a.anywhere('periods', 'edit')) ('edit', 'Change name or times', null), ('delete', 'Delete this period', 'Lessons in it leave the timetable drafts')],
+      );
       if (what == null || !context.mounted) return;
       if (what == 'delete') {
-        final ok = await confirm(context, title: 'Delete ${p['name']}?', body: 'Draft timetables lose the lessons placed in it. Published timetables keep theirs until the next one.', yes: 'Delete', danger: true);
+        final ok = await confirm(
+          context,
+          title: 'Delete ${p['name']}?',
+          body: 'Draft timetables lose the lessons placed in it. Published timetables keep theirs until the next one.',
+          yes: 'Delete',
+          danger: true,
+        );
         if (!ok) return;
-        s.sync.act('periods', 'delete', PeriodsDelete(id: p['id'] as List<int>), what: 'Delete the period ${p['name']}', local: (l) => l.remove('periods', {'id': p['id']}));
+        s.sync.act(
+          'periods',
+          'delete',
+          PeriodsDelete(id: p['id'] as List<int>),
+          what: 'Delete the period ${p['name']}',
+          local: (l) => l.remove('periods', {'id': p['id']}),
+        );
         done('${p['name']} deleted.', offline: !s.sync.online);
         return;
       }
@@ -551,7 +611,11 @@ class _TimetablePageState extends State<TimetablePage> {
       },
       builder: (context, d) {
         final tt = d.tt;
-        if (tt == null) return const DrillPage(title: 'Timetable', children: [Note('This timetable was deleted.', tint: Tint.muted)]);
+        if (tt == null)
+          return const DrillPage(
+            title: 'Timetable',
+            children: [Note('This timetable was deleted.', tint: Tint.muted)],
+          );
         final wide = isWide(context);
         final draft = tt['status'] == 0;
         final canPublish = draft && s.access.anywhere('timetables', 'publish');
@@ -565,6 +629,7 @@ class _TimetablePageState extends State<TimetablePage> {
           final t = (sl['teacher'] as String?) ?? '';
           return [if (t.isNotEmpty) first ? t.split(' ').first : t, if (sl['room'] != null) sl['room']].join(' · ');
         }
+
         final chips = d.streams.isEmpty
             ? const SizedBox.shrink()
             : Segments<String?>(items: [for (final st in d.streams) (st.$1, st.$2)], value: d.stream, onChanged: (v) => setState(() => _stream = v), expand: false);
@@ -573,8 +638,18 @@ class _TimetablePageState extends State<TimetablePage> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(sl['subject'] as String? ?? 'Lesson', style: Ex.text(size: 13, weight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(who(sl, first: true), style: Ex.text(size: 12, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    sl['subject'] as String? ?? 'Lesson',
+                    style: Ex.text(size: 13, weight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    who(sl, first: true),
+                    style: Ex.text(size: 12, color: kMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               );
         final Widget body;
@@ -585,12 +660,22 @@ class _TimetablePageState extends State<TimetablePage> {
             Table(
               columnWidths: const {0: FixedColumnWidth(130)},
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              border: const TableBorder(horizontalInside: BorderSide(color: kLine), verticalInside: BorderSide(color: kLine)),
+              border: const TableBorder(
+                horizontalInside: BorderSide(color: kLine),
+                verticalInside: BorderSide(color: kLine),
+              ),
               children: [
                 TableRow(
                   decoration: const BoxDecoration(color: Color(0xFFFAF9F5)),
                   children: [
-                    for (final h in ['', for (final w in teachingWeekdays()) _short(w)]) Padding(padding: const EdgeInsets.all(10), child: Text(h.toUpperCase(), style: Ex.text(size: 11.5, weight: FontWeight.w700, color: kMuted))),
+                    for (final h in ['', for (final w in teachingWeekdays()) _short(w)])
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Text(
+                          h.toUpperCase(),
+                          style: Ex.text(size: 11.5, weight: FontWeight.w700, color: kMuted),
+                        ),
+                      ),
                   ],
                 ),
                 for (final p in d.periods)
@@ -621,11 +706,7 @@ class _TimetablePageState extends State<TimetablePage> {
           body = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Segments<int>(
-                items: [for (final w in teachingWeekdays()) (w, _short(w))],
-                value: _day,
-                onChanged: (v) => setState(() => _day = v),
-              ),
+              Segments<int>(items: [for (final w in teachingWeekdays()) (w, _short(w))], value: _day, onChanged: (v) => setState(() => _day = v)),
               Group(
                 title: dayNames[_day - 1],
                 top: 12,
@@ -636,8 +717,7 @@ class _TimetablePageState extends State<TimetablePage> {
                             icon: Icons.menu_book_outlined,
                             title: (at['$_day:${hexOf(p['id'])}']?['subject'] as String?) ?? 'Free',
                             tint: at['$_day:${hexOf(p['id'])}'] == null ? Tint.muted : Tint.ink,
-                            meta:
-                                '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}${at['$_day:${hexOf(p['id'])}'] == null ? '' : ' · ${who(at['$_day:${hexOf(p['id'])}']!)}'}',
+                            meta: '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}${at['$_day:${hexOf(p['id'])}'] == null ? '' : ' · ${who(at['$_day:${hexOf(p['id'])}']!)}'}',
                           )
                         : Item(icon: Icons.free_breakfast_outlined, tint: Tint.muted, title: p['name'] as String, meta: '${hm(p['starts'] as int?)}–${hm(p['ends'] as int?)}'),
                 ],
@@ -665,7 +745,10 @@ class _TimetablePageState extends State<TimetablePage> {
               IconButton(tooltip: 'Archive', icon: const Icon(Icons.archive_outlined), onPressed: () => archiveTimetable(context, widget.id, tt['name'] as String)),
           ],
           children: [
-            if (draft) ...[const SizedBox(height: 8), const Note('Draft: only people who can publish timetables see it. Teachers and guardians keep the published one until you publish this.', tint: Tint.amber)],
+            if (draft) ...[
+              const SizedBox(height: 8),
+              const Note('Draft: only people who can publish timetables see it. Teachers and guardians keep the published one until you publish this.', tint: Tint.amber),
+            ],
             const SizedBox(height: 16),
             chips,
             const SizedBox(height: 16),

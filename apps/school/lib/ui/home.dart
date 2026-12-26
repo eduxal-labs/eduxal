@@ -80,12 +80,24 @@ class _HomePageState extends State<HomePage> {
         if (!_autoOpened && startAt.isNotEmpty) {
           _autoOpened = true;
           final parts = startAt.split('/');
-          final id = parts[0] == 'hillside' ? demoHillside : parts[0] == 'blank' ? demoBlank : parts[0] == 'fresh' ? demoFresh : parts[0] == 'sunrise' ? demoSunrise : parts[0] == 'online' || parts[0] == 'family' ? demoOnline : parts[0];
+          final id = parts[0] == 'hillside'
+              ? demoHillside
+              : parts[0] == 'blank'
+              ? demoBlank
+              : parts[0] == 'fresh'
+              ? demoFresh
+              : parts[0] == 'sunrise'
+              ? demoSunrise
+              : parts[0] == 'online' || parts[0] == 'family'
+              ? demoOnline
+              : parts[0];
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => SchoolShell(schoolId: id, initialSection: parts.length > 1 ? parts[1] : null, initialScreen: parts.length > 2 ? parts.sublist(2).join('/') : null),
-            ));
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SchoolShell(schoolId: id, initialSection: parts.length > 1 ? parts[1] : null, initialScreen: parts.length > 2 ? parts.sublist(2).join('/') : null),
+              ),
+            );
           });
         }
         if (!_autoOpened && active.length == 1 && invites.isEmpty) {
@@ -101,7 +113,12 @@ class _HomePageState extends State<HomePage> {
             leadingWidth: 62,
             leading: Padding(
               padding: const EdgeInsets.only(left: 16),
-              child: Center(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: const Image(image: Ex.logo, width: 30, height: 30))),
+              child: Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: const Image(image: Ex.logo, width: 30, height: 30),
+                ),
+              ),
             ),
             centerTitle: true,
             title: Text('Eduxal', style: Ex.heading(size: 20, weight: FontWeight.w700)),
@@ -111,12 +128,7 @@ class _HomePageState extends State<HomePage> {
                 builder: (context, _) => IconButton(
                   tooltip: session.offline ? 'Your account · offline' : 'Your account',
                   onPressed: () => openAccount(context),
-                  icon: Badge(
-                    isLabelVisible: session.offline,
-                    backgroundColor: Ex.amberInk,
-                    smallSize: 9,
-                    child: const MyPhoto(size: 32),
-                  ),
+                  icon: Badge(isLabelVisible: session.offline, backgroundColor: Ex.amberInk, smallSize: 9, child: const MyPhoto(size: 32)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -178,10 +190,15 @@ class _NoSchools extends StatelessWidget {
             height: 26,
             alignment: Alignment.center,
             decoration: const BoxDecoration(color: Ex.tealSoft, shape: BoxShape.circle),
-            child: Text('$n', style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.tealInk)),
+            child: Text(
+              '$n',
+              style: Ex.text(size: 13, weight: FontWeight.w600, color: Ex.tealInk),
+            ),
           ),
           const SizedBox(width: 14),
-          Expanded(child: Text(text, style: Ex.text(size: 15, color: Ex.ink, height: 1.35))),
+          Expanded(
+            child: Text(text, style: Ex.text(size: 15, color: Ex.ink, height: 1.35)),
+          ),
         ],
       ),
     );
@@ -191,7 +208,11 @@ class _NoSchools extends StatelessWidget {
         const SizedBox(height: 18),
         const Center(child: _EmptyArt()),
         const SizedBox(height: 22),
-        Text('No schools yet', textAlign: TextAlign.center, style: Ex.heading(size: 21, weight: FontWeight.w700)),
+        Text(
+          'No schools yet',
+          textAlign: TextAlign.center,
+          style: Ex.heading(size: 21, weight: FontWeight.w700),
+        ),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -234,11 +255,7 @@ class _NoSchools extends StatelessWidget {
           const SizedBox(height: 22),
         ],
         const Padding(padding: EdgeInsets.only(left: 6, bottom: 10), child: GroupTitle('How to join')),
-        CardList([
-          step(1, 'Give the school office your number'),
-          step(2, 'Accept the invitation when it appears here'),
-          step(3, 'The school opens, and keeps working offline'),
-        ]),
+        CardList([step(1, 'Give the school office your number'), step(2, 'Accept the invitation when it appears here'), step(3, 'The school opens, and keeps working offline')]),
         const SizedBox(height: 22),
         Center(
           child: TextButton.icon(
@@ -247,7 +264,7 @@ class _NoSchools extends StatelessWidget {
               if (session.offline) toast('You are offline. Pull down to check again when you are back online.', bad: true);
             },
             icon: const Icon(LucideIcons.refreshCw, size: 17),
-            label: const Text('Check again'),
+            label: const Text('Refresh'),
           ),
         ),
       ],
@@ -265,8 +282,16 @@ class _EmptyArt extends StatelessWidget {
     child: Stack(
       alignment: Alignment.center,
       children: [
-        Container(width: 132, height: 132, decoration: BoxDecoration(shape: BoxShape.circle, color: Ex.tealSoft.withValues(alpha: 0.55))),
-        Container(width: 96, height: 96, decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.tealSoft)),
+        Container(
+          width: 132,
+          height: 132,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: Ex.tealSoft.withValues(alpha: 0.55)),
+        ),
+        Container(
+          width: 96,
+          height: 96,
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: Ex.tealSoft),
+        ),
         Container(
           width: 60,
           height: 60,
@@ -306,12 +331,8 @@ class _Live extends StatelessWidget {
     final sync = session.school(id);
     return ListenableBuilder(
       listenable: sync,
-      builder: (context, _) => Watch<SchoolSummary>(
-        db: sync.db,
-        tables: const {},
-        query: (db) => SchoolSummary.of(sync, session.myId),
-        builder: (context, sum) => builder(context, sync, sum),
-      ),
+      builder: (context, _) =>
+          Watch<SchoolSummary>(db: sync.db, tables: const {}, query: (db) => SchoolSummary.of(sync, session.myId), builder: (context, sum) => builder(context, sync, sum)),
     );
   }
 }
@@ -337,7 +358,12 @@ class _SchoolRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: Ex.text(size: 15, weight: FontWeight.w500, height: 1.3), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      name,
+                      style: Ex.text(size: 15, weight: FontWeight.w500, height: 1.3),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     const SizedBox(height: 1),
                     Text(
                       sync.downloading
@@ -349,10 +375,7 @@ class _SchoolRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (sync.downloading) ...[
-                      const SizedBox(height: 6),
-                      ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(minHeight: 3)),
-                    ],
+                    if (sync.downloading) ...[const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(minHeight: 3))],
                   ],
                 ),
               ),
@@ -364,7 +387,11 @@ class _SchoolRow extends StatelessWidget {
                     constraints: const BoxConstraints(minWidth: 22),
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(999)),
-                    child: Text('${sum.needs}', textAlign: TextAlign.center, style: Ex.text(size: 12, weight: FontWeight.w600, color: Colors.white)),
+                    child: Text(
+                      '${sum.needs}',
+                      textAlign: TextAlign.center,
+                      style: Ex.text(size: 12, weight: FontWeight.w600, color: Colors.white),
+                    ),
                   ),
                 ),
               ],
@@ -440,11 +467,18 @@ class _InviteState extends State<_Invite> {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Ex.white, border: Border.all(color: Ex.teal, width: 1.5), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Ex.white,
+        border: Border.all(color: Ex.teal, width: 1.5),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('NEW INVITATION', style: Ex.text(size: 12, weight: FontWeight.w700, color: Tint.teal.fg).copyWith(letterSpacing: 0.9)),
+          Text(
+            'NEW INVITATION',
+            style: Ex.text(size: 12, weight: FontWeight.w700, color: Tint.teal.fg).copyWith(letterSpacing: 0.9),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -455,10 +489,7 @@ class _InviteState extends State<_Invite> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('$name invited you', style: Ex.text(size: 15.5, weight: FontWeight.w700)),
-                    Text(
-                      queued ? 'Joining as soon as you are online' : 'Nothing from the school reaches this device until you accept.',
-                      style: Ex.text(size: 13, color: kMuted),
-                    ),
+                    Text(queued ? 'Joining as soon as you are online' : 'Nothing from the school reaches this device until you accept.', style: Ex.text(size: 13, color: kMuted)),
                   ],
                 ),
               ),

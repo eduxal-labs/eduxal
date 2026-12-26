@@ -91,13 +91,11 @@ class _Classes extends StatelessWidget {
     tables: onlineTables,
     query: (db, s) => (
       all: [
-        for (final r in db.select(
-          '''SELECT s.id, s.name, s.subject, s.kind, s.adult, a.teacher,
+        for (final r in db.select('''SELECT s.id, s.name, s.subject, s.kind, s.adult, a.teacher,
                (SELECT count(*) FROM placements p WHERE p.stream = s.id AND p."left" IS NULL) AS size,
                (SELECT o.teacher FROM offers o WHERE o.stream = s.id AND o.meeting IS NULL AND o.status = 0 LIMIT 1) AS asked
              FROM streams s LEFT JOIN allocations a ON a.stream = s.id AND a.subject = s.subject
-             WHERE s.subject IS NOT NULL AND s.closed IS NULL ORDER BY a.teacher IS NOT NULL, s.name''',
-        ))
+             WHERE s.subject IS NOT NULL AND s.closed IS NULL ORDER BY a.teacher IS NOT NULL, s.name'''))
           _Class(
             hexOf(r['id']),
             (r['name'] as String?) ?? '',
@@ -111,7 +109,8 @@ class _Classes extends StatelessWidget {
           ),
       ],
       waiting: [
-        for (final r in db.select('SELECT subject, kind, count(*) AS n FROM enrolments WHERE status = 0 GROUP BY subject, kind ORDER BY n DESC')) (subjectOf(db, r['subject']), (r['kind'] as int?) ?? 0, r['n'] as int),
+        for (final r in db.select('SELECT subject, kind, count(*) AS n FROM enrolments WHERE status = 0 GROUP BY subject, kind ORDER BY n DESC'))
+          (subjectOf(db, r['subject']), (r['kind'] as int?) ?? 0, r['n'] as int),
       ],
     ),
     builder: (context, v) => _column([
@@ -127,7 +126,11 @@ class _Classes extends StatelessWidget {
               tag: c.adult ? 'Adults' : c.subject.gradeName,
               meta: [
                 lessonWords(c.times),
-                c.teacher.isNotEmpty ? c.teacher : c.asked.isNotEmpty ? 'offered to ${c.asked}' : 'needs a teacher',
+                c.teacher.isNotEmpty
+                    ? c.teacher
+                    : c.asked.isNotEmpty
+                    ? 'offered to ${c.asked}'
+                    : 'needs a teacher',
                 if (c.kind == 1) 'revision',
               ].join(' · '),
               right: plural(c.size, 'student'),
@@ -148,18 +151,17 @@ class _Classes extends StatelessWidget {
   void _open(BuildContext context, _Class c) {
     final s = School.of(context);
     final students = [
-      for (final r in s.db.select('SELECT t.name FROM placements p JOIN students t ON t.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY t.name', [bytesOf(c.id)])) (r['name'] as String?) ?? '',
+      for (final r in s.db.select('SELECT t.name FROM placements p JOIN students t ON t.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY t.name', [bytesOf(c.id)]))
+        (r['name'] as String?) ?? '',
     ];
     final canOffer = c.teacher.isEmpty && s.access.anywhere('offers', 'make');
     openSheet<void>(
       context,
       title: c.name,
-      action: canOffer ? 'Offer to a teacher' : null,
+      action: canOffer ? 'Offer' : null,
       // same order as every detail page: what needs attention, then the people, then the reference facts
       builder: (_) => _column([
-        NeedsAttention([
-          if (c.teacher.isEmpty) (text: c.asked.isNotEmpty ? 'Waiting for ${c.asked} to accept' : 'No teacher yet', tone: Tone.wait),
-        ]),
+        NeedsAttention([if (c.teacher.isEmpty) (text: c.asked.isNotEmpty ? 'Waiting for ${c.asked} to accept' : 'No teacher yet', tone: Tone.wait)]),
         Group(
           title: 'Students',
           count: students.length,
@@ -172,14 +174,26 @@ class _Classes extends StatelessWidget {
           top: 20,
           children: [
             InfoRow('Lessons', lessonWords(c.times)),
-            InfoRow('Teacher', c.teacher.isNotEmpty ? c.teacher : c.asked.isNotEmpty ? 'Offered to ${c.asked}' : 'None yet'),
+            InfoRow(
+              'Teacher',
+              c.teacher.isNotEmpty
+                  ? c.teacher
+                  : c.asked.isNotEmpty
+                  ? 'Offered to ${c.asked}'
+                  : 'None yet',
+            ),
           ],
         ),
       ]),
       onAction: (_) async {
         final t = await _pickTeacher(context, c.subject.id, 'Offer ${c.name}');
         if (t == null) return;
-        s.sync.act('offers', 'make', OffersMake(id: newId(), stream: bytesOf(c.id), teacher: bytesOf(t)), what: 'Offer ${c.name}');
+        s.sync.act(
+          'offers',
+          'make',
+          OffersMake(id: newId(), stream: bytesOf(c.id), teacher: bytesOf(t)),
+          what: 'Offer ${c.name}',
+        );
         done('Offered.', offline: !s.sync.online);
       },
     );
@@ -219,7 +233,13 @@ class _Lessons extends StatelessWidget {
           for (final l in v.coming)
             LessonRow(
               l,
-              trailing: l.open() ? null : IconButton(tooltip: 'Change this lesson', onPressed: () => _change(context, l), icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted)),
+              trailing: l.open()
+                  ? null
+                  : IconButton(
+                      tooltip: 'Change this lesson',
+                      onPressed: () => _change(context, l),
+                      icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted),
+                    ),
             ),
         ],
       ),
@@ -230,7 +250,13 @@ class _Lessons extends StatelessWidget {
             RecordedRow(
               r,
               subject: subject,
-              trailing: School.of(context).access.anywhere('meetings', 'cancel') ? IconButton(tooltip: 'Delete this recording', onPressed: () => _erase(context, r), icon: const Icon(Icons.delete_outline, size: 19, color: kMuted)) : null,
+              trailing: School.of(context).access.anywhere('meetings', 'cancel')
+                  ? IconButton(
+                      tooltip: 'Delete this recording',
+                      onPressed: () => _erase(context, r),
+                      icon: const Icon(Icons.delete_outline, size: 19, color: kMuted),
+                    )
+                  : null,
             ),
         ],
       ),
@@ -239,7 +265,14 @@ class _Lessons extends StatelessWidget {
 
   Future<void> _erase(BuildContext context, Recorded r) async {
     final s = School.of(context);
-    if (!await confirm(context, title: 'Delete this recording?', body: '${r.topic.isEmpty ? 'The lesson' : r.topic}, ${whenWords(r.starts)}. Nobody can watch it again.', yes: 'Delete', danger: true)) return;
+    if (!await confirm(
+      context,
+      title: 'Delete this recording?',
+      body: '${r.topic.isEmpty ? 'The lesson' : r.topic}, ${whenWords(r.starts)}. Nobody can watch it again.',
+      yes: 'Delete',
+      danger: true,
+    ))
+      return;
     try {
       await api.c.delete('/schools/${s.id}/recordings/${r.id}');
       done('Deleted.');
@@ -253,7 +286,12 @@ class _Lessons extends StatelessWidget {
     final what = await pickOne<String>(
       context,
       title: '${l.subject.name}, $when',
-      options: const [('topic', 'Choose the topic', null), ('ask', 'Ask another teacher', 'They still have to accept'), ('move', 'Move it', null), ('cancel', 'Call it off', 'Students and their parents are told')],
+      options: const [
+        ('topic', 'Choose the topic', null),
+        ('ask', 'Ask another teacher', 'They still have to accept'),
+        ('move', 'Move it', null),
+        ('cancel', 'Call it off', 'Students and their parents are told'),
+      ],
     );
     if (what == null || !context.mounted) return;
     switch (what) {
@@ -262,7 +300,12 @@ class _Lessons extends StatelessWidget {
       case 'ask':
         final t = await _pickTeacher(context, l.subject.id, 'Who could teach it?', except: l.teacher);
         if (t == null) return;
-        s.sync.act('meetings', 'ask', MeetingsAsk(id: id, offer: newId(), teacher: bytesOf(t)), what: 'Ask another teacher for ${l.subject.name}, $when');
+        s.sync.act(
+          'meetings',
+          'ask',
+          MeetingsAsk(id: id, offer: newId(), teacher: bytesOf(t)),
+          what: 'Ask another teacher for ${l.subject.name}, $when',
+        );
         done('Asked.', offline: !s.sync.online);
       case 'move':
         await openForm(
@@ -274,13 +317,26 @@ class _Lessons extends StatelessWidget {
           onSubmit: (v) async {
             final at = v.ms('starts');
             if (at == null || at <= DateTime.now().millisecondsSinceEpoch) throw ApiError(400, 'starts', 'Pick a time that is still to come.');
-            s.sync.act('meetings', 'move', MeetingsMove(id: id, starts: Int64(at)), what: 'Move ${l.subject.name} from $when', local: (x) => x.put('meetings', {'id': id, 'starts': at, 'ends': at + l.ends - l.starts}));
+            s.sync.act(
+              'meetings',
+              'move',
+              MeetingsMove(id: id, starts: Int64(at)),
+              what: 'Move ${l.subject.name} from $when',
+              local: (x) => x.put('meetings', {'id': id, 'starts': at, 'ends': at + l.ends - l.starts}),
+            );
             done('Moved to ${whenWords(at)}.', offline: !s.sync.online);
           },
         );
       case 'cancel':
-        if (!await confirm(context, title: 'Call off this lesson?', body: '${l.streamName}, $when. Students and their parents are told.', yes: 'Call it off', no: 'Keep it', danger: true)) return;
-        s.sync.act('meetings', 'cancel', MeetingsCancel(id: id), what: 'Call off ${l.subject.name}, $when', local: (x) => x.put('meetings', {'id': id, 'status': Meeting.cancelled}));
+        if (!await confirm(context, title: 'Call off this lesson?', body: '${l.streamName}, $when. Students and their parents are told.', yes: 'Cancel', no: 'Keep', danger: true))
+          return;
+        s.sync.act(
+          'meetings',
+          'cancel',
+          MeetingsCancel(id: id),
+          what: 'Call off ${l.subject.name}, $when',
+          local: (x) => x.put('meetings', {'id': id, 'status': Meeting.cancelled}),
+        );
         done('Called off.', offline: !s.sync.online);
     }
   }
@@ -321,7 +377,13 @@ class _Prices extends StatelessWidget {
                         tooltip: 'Remove this rate',
                         icon: const Icon(Icons.close, size: 18, color: kMuted),
                         onPressed: () {
-                          s.sync.act('rates', 'remove', RatesRemove(id: r['id'] as List<int>), what: 'Remove the rate for ${_whose(s.db, r)}', local: (l) => l.remove('rates', {'id': r['id']}));
+                          s.sync.act(
+                            'rates',
+                            'remove',
+                            RatesRemove(id: r['id'] as List<int>),
+                            what: 'Remove the rate for ${_whose(s.db, r)}',
+                            local: (l) => l.remove('rates', {'id': r['id']}),
+                          );
                           done('Removed.', offline: !s.sync.online);
                         },
                       ),
@@ -333,7 +395,12 @@ class _Prices extends StatelessWidget {
             title: g.isEmpty ? 'Monthly prices' : '$g, a month',
             children: [
               for (final x in v.subjects.where((x) => x.gradeName == g))
-                Item(icon: Icons.menu_book_outlined, title: x.name, meta: 'Revision ${price(x, 1)} · full course ${price(x, 0)}', onTap: () => _price(context, x, v.prices['${x.id}|1'], v.prices['${x.id}|0'])),
+                Item(
+                  icon: Icons.menu_book_outlined,
+                  title: x.name,
+                  meta: 'Revision ${price(x, 1)} · full course ${price(x, 0)}',
+                  onTap: () => _price(context, x, v.prices['${x.id}|1'], v.prices['${x.id}|0']),
+                ),
             ],
           ),
       ]);
@@ -371,9 +438,21 @@ class _Prices extends StatelessWidget {
           if (amount == before) continue;
           final row = {'subject': id, 'kind': kind};
           if (amount == null) {
-            s.sync.act('prices', 'remove', PricesRemove(subject: id, kind: Int64(kind)), what: 'Remove a price of ${x.full}', local: (l) => l.remove('prices', row));
+            s.sync.act(
+              'prices',
+              'remove',
+              PricesRemove(subject: id, kind: Int64(kind)),
+              what: 'Remove a price of ${x.full}',
+              local: (l) => l.remove('prices', row),
+            );
           } else {
-            s.sync.act('prices', 'set', PricesSet(subject: id, kind: Int64(kind), amount: Int64(amount)), what: 'Set a price of ${x.full}', local: (l) => l.put('prices', {...row, 'amount': amount, 'updated': now}));
+            s.sync.act(
+              'prices',
+              'set',
+              PricesSet(subject: id, kind: Int64(kind), amount: Int64(amount)),
+              what: 'Set a price of ${x.full}',
+              local: (l) => l.put('prices', {...row, 'amount': amount, 'updated': now}),
+            );
           }
         }
         done('Prices saved.', offline: !s.sync.online);
@@ -391,7 +470,13 @@ class _Prices extends StatelessWidget {
       submit: 'Save',
       fields: [
         if (old == null) ...[
-          FieldSpec('teacher', 'Teacher', type: FieldType.select, value: '', options: [('', 'Every teacher'), for (final t in teachers) (hexOf(t['user']), (t['name'] as String?) ?? '')]),
+          FieldSpec(
+            'teacher',
+            'Teacher',
+            type: FieldType.select,
+            value: '',
+            options: [('', 'Every teacher'), for (final t in teachers) (hexOf(t['user']), (t['name'] as String?) ?? '')],
+          ),
           FieldSpec('subject', 'Subject', type: FieldType.select, value: '', options: [('', 'Every subject'), for (final x in subjectsOf(s.db)) (x.id, x.full)]),
         ],
         FieldSpec('amount', 'For each lesson (${s.currency})', type: FieldType.number, required: true, value: _units(old?['amount'] as int?)),
@@ -424,7 +509,12 @@ class _Rules extends StatelessWidget {
     tables: const {'settings'},
     query: (db, s) => db.first('SELECT low, high, minutes, daily, weekly, record FROM settings LIMIT 1') ?? const {},
     builder: (context, r) {
-      final low = (r['low'] as int?) ?? 5, high = (r['high'] as int?) ?? 20, minutes = (r['minutes'] as int?) ?? 60, daily = r['daily'] == 1, weekly = (r['weekly'] as int?) ?? 2, record = r['record'] != 0;
+      final low = (r['low'] as int?) ?? 5,
+          high = (r['high'] as int?) ?? 20,
+          minutes = (r['minutes'] as int?) ?? 60,
+          daily = r['daily'] == 1,
+          weekly = (r['weekly'] as int?) ?? 2,
+          record = r['record'] != 0;
       void edit() => _edit(context, low, high, minutes, daily, weekly, record);
       return _column([
         Group(
@@ -451,9 +541,32 @@ class _Rules extends StatelessWidget {
       fields: [
         FieldSpec('low', 'Start a class at (students)', type: FieldType.number, required: true, value: '$low'),
         FieldSpec('high', 'At most (students)', type: FieldType.number, required: true, value: '$high'),
-        FieldSpec('often', 'Lessons in each subject', type: FieldType.select, required: true, value: daily ? 'daily' : '$weekly', options: [('daily', 'Every day they share'), for (var i = 1; i <= 7; i++) ('$i', i == 1 ? 'Once a week' : '$i a week')]),
-        FieldSpec('minutes', 'Length of a lesson', type: FieldType.select, required: true, value: '$minutes', options: [for (final m in {30, 45, 60, 75, 90, 120, minutes}) ('$m', '$m minutes')]),
-        FieldSpec('record', 'Record lessons', type: FieldType.select, required: true, value: record ? 'yes' : 'no', options: const [('yes', 'Yes, only the teacher'), ('no', 'No')]),
+        FieldSpec(
+          'often',
+          'Lessons in each subject',
+          type: FieldType.select,
+          required: true,
+          value: daily ? 'daily' : '$weekly',
+          options: [('daily', 'Every day they share'), for (var i = 1; i <= 7; i++) ('$i', i == 1 ? 'Once a week' : '$i a week')],
+        ),
+        FieldSpec(
+          'minutes',
+          'Length of a lesson',
+          type: FieldType.select,
+          required: true,
+          value: '$minutes',
+          options: [
+            for (final m in {30, 45, 60, 75, 90, 120, minutes}) ('$m', '$m minutes'),
+          ],
+        ),
+        FieldSpec(
+          'record',
+          'Record lessons',
+          type: FieldType.select,
+          required: true,
+          value: record ? 'yes' : 'no',
+          options: const [('yes', 'Yes, only the teacher'), ('no', 'No')],
+        ),
       ],
       onSubmit: (v) async {
         final a = int.tryParse(v.text('low') ?? ''), b = int.tryParse(v.text('high') ?? '');
@@ -465,7 +578,16 @@ class _Rules extends StatelessWidget {
           'online',
           SettingsOnline(low: Int64(a), high: Int64(b), minutes: Int64(length), daily: every, weekly: Int64(times), record: v.text('record') == 'yes'),
           what: 'Change how online classes are made',
-          local: (l) => l.put('settings', {'id': bytesOf(s.id), 'low': a, 'high': b, 'minutes': length, 'daily': every ? 1 : 0, 'weekly': times, 'record': v.text('record') == 'yes' ? 1 : 0, 'updated': DateTime.now().millisecondsSinceEpoch}),
+          local: (l) => l.put('settings', {
+            'id': bytesOf(s.id),
+            'low': a,
+            'high': b,
+            'minutes': length,
+            'daily': every ? 1 : 0,
+            'weekly': times,
+            'record': v.text('record') == 'yes' ? 1 : 0,
+            'updated': DateTime.now().millisecondsSinceEpoch,
+          }),
         );
         done('Saved.', offline: !s.sync.online);
       },

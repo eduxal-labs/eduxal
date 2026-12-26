@@ -26,7 +26,7 @@ Future<void> openRejected(BuildContext context, String change) async {
         OutlinedButton(onPressed: () => Navigator.pop(c, 'discard'), child: const Text('Discard')),
       ],
     ),
-    action: 'Try again',
+    action: 'Retry',
     onAction: (c) async => 'retry',
   );
   if (choice == 'retry') {

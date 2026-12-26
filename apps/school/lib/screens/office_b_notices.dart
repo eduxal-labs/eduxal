@@ -280,7 +280,13 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
   }
 
   Future<void> _attach() async {
-    final r = await FilePicker.platform.pickFiles(dialogTitle: 'Attach to the notice', allowMultiple: true, type: FileType.custom, allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic'], withData: true);
+    final r = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Attach to the notice',
+      allowMultiple: true,
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic'],
+      withData: true,
+    );
     if (r == null || !mounted) return;
     var skipped = 0;
     setState(() {
@@ -373,11 +379,11 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
       child: DrillPage(
         title: widget.draft == null ? 'Write a notice' : 'Edit draft',
         subtitle: 'Plain text. People are told as soon as you publish.',
-        action: busy ? 'Sending files…' : 'Publish notice',
+        action: busy ? 'Sending…' : 'Publish',
         onAction: ok && !busy ? _publish : null,
         actions: [
           if (widget.draft != null) IconButton(tooltip: 'Delete draft', onPressed: _delete, icon: Icon(actionIcon('delete'))),
-          TextButton(onPressed: ok && !busy && (dirty || widget.draft == null) ? _draft : null, child: const Text('Save draft')),
+          TextButton(onPressed: ok && !busy && (dirty || widget.draft == null) ? _draft : null, child: const Text('Draft')),
         ],
         rail: [
           Padding(
@@ -468,7 +474,7 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
                   ),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(onPressed: busy ? null : _attach, icon: const Icon(Icons.attach_file, size: 18), label: const Text('Attach a file')),
+                  child: OutlinedButton.icon(onPressed: busy ? null : _attach, icon: const Icon(Icons.attach_file, size: 18), label: const Text('Attach')),
                 ),
               ],
             ),
@@ -614,8 +620,15 @@ class ReadsPage extends StatelessWidget {
           ],
           actions: [
             if (canRemind) Tip(icon: Icons.notifications_active_outlined, label: 'Remind', primary: true, onPressed: () => _remind(context, n, waiting)),
-            if (!ended && s.access.anywhere('notices', 'pin')) Tip(icon: pinned ? Icons.push_pin : Icons.push_pin_outlined, label: pinned ? 'Unpin' : 'Pin to top', onPressed: () => pin(context, n, !pinned)),
-            if (!ended && s.access.anywhere('notices', 'withdraw')) Tip(icon: actionIcon('withdraw', resource: 'notices'), label: 'Withdraw', danger: true, onPressed: () => _withdraw(context, n)),
+            if (!ended && s.access.anywhere('notices', 'pin'))
+              Tip(icon: pinned ? Icons.push_pin : Icons.push_pin_outlined, label: pinned ? 'Unpin' : 'Pin', onPressed: () => pin(context, n, !pinned)),
+            if (!ended && s.access.anywhere('notices', 'withdraw'))
+              Tip(
+                icon: actionIcon('withdraw', resource: 'notices'),
+                label: 'Withdraw',
+                danger: true,
+                onPressed: () => _withdraw(context, n),
+              ),
           ],
           facts: [
             KeyFact('Read', total == 0 ? '0' : '${readers.length} · ${(readers.length * 100 / total).round()}%', tone: Tone.ok),
@@ -670,7 +683,11 @@ class ReadsPage extends StatelessWidget {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (last != null && now - last < 6 * 3600000) {
       final at = DateTime.fromMillisecondsSinceEpoch(last + 6 * 3600000);
-      await inform(context, title: 'Reminded ${ago(last)}', body: 'You can remind again from ${TimeOfDay.fromDateTime(at).format(context)}, so people are not sent the same notice too often.');
+      await inform(
+        context,
+        title: 'Reminded ${ago(last)}',
+        body: 'You can remind again from ${TimeOfDay.fromDateTime(at).format(context)}, so people are not sent the same notice too often.',
+      );
       return;
     }
     final ok = await confirm(

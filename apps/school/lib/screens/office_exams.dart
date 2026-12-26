@@ -130,7 +130,7 @@ class ExamsArea extends StatelessWidget {
             _ => 'Exams and reports',
           },
           subtitle: scoped == null ? term : null,
-          action: showGrades && canPublish && ready.isNotEmpty ? 'Publish the ready reports' : null,
+          action: showGrades && canPublish && ready.isNotEmpty ? 'Publish' : null,
           onAction: () => publishSets(context, ready),
           icon: Icons.campaign_outlined,
           asFab: false,
@@ -197,7 +197,7 @@ Future<void> publishSets(BuildContext context, List<ReportSet> sets) async {
     context,
     title: 'Publish ${kind.toLowerCase()} reports?',
     body: 'Who: $names · ${plural(count, 'student')}.\n\nGuardians are told and can see marks, rank and comments. You can unpublish later.',
-    yes: 'Publish ${plural(count, 'report')}',
+    yes: 'Publish',
   );
   if (!ok) return;
   final now = DateTime.now().millisecondsSinceEpoch;
@@ -297,7 +297,7 @@ class ClassReportsPage extends StatelessWidget {
             if (x.marking) (text: '${x.students - x.results} results still to come in', tone: Tone.wait),
           ],
           actions: [
-            if (canAll) Tip(icon: LucideIcons.send, label: 'Publish ${plural(x.toPublish, 'report')}', primary: true, onPressed: () => publishSets(context, [x])),
+            if (canAll) Tip(icon: LucideIcons.send, label: 'Publish', primary: true, onPressed: () => publishSets(context, [x])),
           ],
           facts: [
             KeyFact('Results in', '${x.results} of ${x.students}', tone: x.marking ? Tone.wait : Tone.ok),

@@ -40,7 +40,7 @@ Future<void> createRole(BuildContext context) async {
     context,
     title: 'New role',
     intro: 'It starts with nothing allowed. Add what it may do with the + buttons. To start from another role, open it and copy it.',
-    submit: 'Create role',
+    submit: 'Create',
     fields: const [
       FieldSpec('name', 'Name', required: true, max: 80),
       FieldSpec('description', 'What it is for', type: FieldType.textarea, max: 500),
@@ -259,7 +259,7 @@ class RolePage extends StatelessWidget {
             if (canGive)
               Tip(
                 icon: Icons.person_add_alt,
-                label: 'Give this role',
+                label: 'Give',
                 primary: true,
                 onPressed: () => go(context, GrantPage(role: id)),
               ),
@@ -354,7 +354,7 @@ class RolePage extends StatelessWidget {
       context,
       title: 'Copy $name',
       intro: 'The copy allows the same things and nobody holds it yet. Change it as you like.',
-      submit: 'Copy role',
+      submit: 'Copy',
       fields: [FieldSpec('name', 'Name of the copy', required: true, max: 80, value: '$name (copy)')],
       onSubmit: (v) async {
         final now = DateTime.now().millisecondsSinceEpoch;
@@ -403,7 +403,7 @@ class RolePage extends StatelessWidget {
       context,
       title: on ? 'Turn $name off?' : 'Turn $name on?',
       body: on ? 'Everyone holding it loses what it allows at once, until you turn it on again. Who holds it is kept.' : 'Everyone holding it gets what it allows at once.',
-      yes: on ? 'Turn off' : 'Turn on',
+      yes: on ? 'Disable' : 'Enable',
       danger: on,
     );
     if (!ok) return;
@@ -429,7 +429,7 @@ class RolePage extends StatelessWidget {
               : holders == 0
               ? 'Nobody holds it.'
               : '${people(holders)} lose it at once.'} This cannot be undone. To stop it for a while, turn it off instead.',
-      yes: 'Delete role',
+      yes: 'Delete',
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -538,7 +538,7 @@ Future<List<ActionDef>?> pickActions(
                 chosen.clear();
                 if (!all) chosen.addAll(actions.map((a) => a.id));
               }),
-              child: Text(chosen.length == actions.length ? 'Clear all' : 'Select all'),
+              child: Text(chosen.length == actions.length ? 'Clear' : 'All'),
             ),
           ),
           for (final a in actions)
