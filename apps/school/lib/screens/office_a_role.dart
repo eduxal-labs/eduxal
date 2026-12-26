@@ -41,7 +41,10 @@ Future<void> createRole(BuildContext context) async {
     title: 'New role',
     intro: 'It starts with nothing allowed. Add what it may do with the + buttons. To start from another role, open it and copy it.',
     submit: 'Create role',
-    fields: const [FieldSpec('name', 'Name', required: true, max: 80), FieldSpec('description', 'What it is for', type: FieldType.textarea, max: 500)],
+    fields: const [
+      FieldSpec('name', 'Name', required: true, max: 80),
+      FieldSpec('description', 'What it is for', type: FieldType.textarea, max: 500),
+    ],
     onSubmit: (v) async {
       name = v.text('name')!;
       s.sync.act(
@@ -49,7 +52,15 @@ Future<void> createRole(BuildContext context) async {
         'create',
         RolesCreate(id: id, name: name, description: v.text('description')),
         what: 'Create the role $name',
-        local: (l) => l.put('roles', {'id': id, 'name': name, 'description': v.text('description'), 'locked': 0, 'enabled': 1, 'source': 0, 'created': DateTime.now().millisecondsSinceEpoch}),
+        local: (l) => l.put('roles', {
+          'id': id,
+          'name': name,
+          'description': v.text('description'),
+          'locked': 0,
+          'enabled': 1,
+          'source': 0,
+          'created': DateTime.now().millisecondsSinceEpoch,
+        }),
       );
     },
   );
@@ -109,7 +120,12 @@ class RolePage extends StatelessWidget {
       },
       builder: (context, d) {
         final r = d.role;
-        if (r == null) return const DrillPage(title: 'Role', children: [Note('This role was deleted.', tint: Tint.muted)]);
+        if (r == null) {
+          return const DrillPage(
+            title: 'Role',
+            children: [Note('This role was deleted.', tint: Tint.muted)],
+          );
+        }
         final name = r['name'] as String;
         final on = r['enabled'] == 1;
         final wide = isWide(context);
@@ -133,9 +149,16 @@ class RolePage extends StatelessWidget {
                   children: [
                     const GroupTitle('What this role can do'),
                     const SizedBox(width: 6),
-                    Text('${resources.length}', style: Ex.text(size: 12, weight: FontWeight.w600, color: Ex.faint)),
+                    Text(
+                      '${resources.length}',
+                      style: Ex.text(size: 12, weight: FontWeight.w600, color: Ex.faint),
+                    ),
                     const Spacer(),
-                    if (d.waitingPerms) const Padding(padding: EdgeInsets.only(right: 8), child: Pill('Waiting to sync', tint: Tint.amber)),
+                    if (d.waitingPerms)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 8),
+                        child: Pill('Waiting to sync', tint: Tint.amber),
+                      ),
                     if (canAdd) PlusButton(tooltip: 'Add a resource', onPressed: () => _addResource(context, d.perms.keys.toSet())),
                   ],
                 ),
@@ -166,7 +189,12 @@ class RolePage extends StatelessWidget {
           title: 'Who holds it',
           count: d.holders.length,
           empty: 'Nobody holds it yet.',
-          trailing: canGive ? PlusButton(tooltip: 'Give this role', onPressed: () => go(context, GrantPage(role: id))) : null,
+          trailing: canGive
+              ? PlusButton(
+                  tooltip: 'Give this role',
+                  onPressed: () => go(context, GrantPage(role: id)),
+                )
+              : null,
           children: [
             for (final h in d.holders)
               Item(
@@ -184,17 +212,24 @@ class RolePage extends StatelessWidget {
                       Holder.everyone => 'Reaches people through its conditions · ',
                       _ => '',
                     }}${placeName(s.db, h['resource'] as int, h['object'])} · ${h['expires'] == null ? 'no end date' : 'until ${date(h['expires'] as int)}'}',
-                action: a.anywhere('relations', 'revoke') ? 'Remove' : null,
-                onAction: () => takeRole(
-                  context,
-                  role: id,
-                  roleName: name,
-                  scope: h['resource'] as int,
-                  object: hexOf(h['object']),
-                  kind: h['kind'] as int,
-                  holder: hexOf(h['holder']),
-                  holderName: h['kind'] == Holder.everyone ? 'everyone in the school' : (h['who'] as String?) ?? 'this holder',
-                ),
+                trailing: !a.anywhere('relations', 'revoke')
+                    ? null
+                    : Tip(
+                        icon: LucideIcons.x,
+                        label: 'Take this role away',
+                        size: 16,
+                        danger: true,
+                        onPressed: () => takeRole(
+                          context,
+                          role: id,
+                          roleName: name,
+                          scope: h['resource'] as int,
+                          object: hexOf(h['object']),
+                          kind: h['kind'] as int,
+                          holder: hexOf(h['holder']),
+                          holderName: h['kind'] == Holder.everyone ? 'everyone in the school' : (h['who'] as String?) ?? 'this holder',
+                        ),
+                      ),
               ),
           ],
         );
@@ -221,16 +256,21 @@ class RolePage extends StatelessWidget {
             if (d.waitingPerms) (text: 'Changes to what it allows are waiting to sync', tone: Tone.wait),
           ],
           actions: [
-            if (canGive) Tip(icon: Icons.person_add_alt, label: 'Give this role', primary: true, onPressed: () => go(context, GrantPage(role: id))),
+            if (canGive)
+              Tip(
+                icon: Icons.person_add_alt,
+                label: 'Give this role',
+                primary: true,
+                onPressed: () => go(context, GrantPage(role: id)),
+              ),
             if (a.anywhere('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(context, r)),
             if (a.anywhere('roles', 'clone')) Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _clone(context, name, d.perms)),
-            if (a.anywhere('roles', 'enable')) Tip(icon: on ? Icons.toggle_off_outlined : Icons.toggle_on_outlined, label: on ? 'Turn off' : 'Turn on', onPressed: () => _toggle(context, name, on)),
-            if (a.anywhere('roles', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders.length)),
+            if (a.anywhere('roles', 'enable'))
+              Tip(icon: on ? Icons.toggle_off_outlined : Icons.toggle_on_outlined, label: on ? 'Turn off' : 'Turn on', onPressed: () => _toggle(context, name, on)),
+            if (a.anywhere('roles', 'delete'))
+              Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders.length)),
           ],
-          facts: [
-            KeyFact('Held by', d.everyone ? 'Everyone' : plural(people, 'person'), onTap: null),
-            KeyFact('Resources', '${resources.length}'),
-          ],
+          facts: [KeyFact('Held by', d.everyone ? 'Everyone' : plural(people, 'person'), onTap: null), KeyFact('Resources', '${resources.length}')],
           details: [
             ('Kind', d.kind),
             if (r['parent_name'] != null) ('Copied from', r['parent_name'] as String),
@@ -259,13 +299,7 @@ class RolePage extends StatelessWidget {
       builder: (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final r in left)
-            Item(
-              icon: tableIcon(r.table),
-              title: resourceLabel(r.table),
-              meta: plural(givable(s, r).length, 'action'),
-              onTap: () => Navigator.of(c).pop(r),
-            ),
+          for (final r in left) Item(icon: tableIcon(r.table), title: resourceLabel(r.table), meta: plural(givable(s, r).length, 'action'), onTap: () => Navigator.of(c).pop(r)),
         ],
       ),
     );
@@ -333,7 +367,16 @@ class RolePage extends StatelessWidget {
             l.put('roles', {'id': copy, 'name': v.text('name'), 'locked': 0, 'enabled': 1, 'source': 0, 'parent': bytesOf(id), 'created': now});
             perms.forEach((res, list) {
               for (final p in list) {
-                l.put('permissions', {'role': copy, 'resource': res, 'action': p.action.id, 'guard': p.guard, 'anchor': _anchor(p.relation), 'relation': p.relation, 'path': p.path, 'created': now});
+                l.put('permissions', {
+                  'role': copy,
+                  'resource': res,
+                  'action': p.action.id,
+                  'guard': p.guard,
+                  'anchor': _anchor(p.relation),
+                  'relation': p.relation,
+                  'path': p.path,
+                  'created': now,
+                });
               }
             });
           },
@@ -343,7 +386,14 @@ class RolePage extends StatelessWidget {
     );
     if (!ok || !context.mounted) return;
     done('Copy made.', offline: !s.sync.online);
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => School(ctx: s, child: RolePage(id: hexOf(copy)))));
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => School(
+          ctx: s,
+          child: RolePage(id: hexOf(copy)),
+        ),
+      ),
+    );
   }
 
   Future<void> _toggle(BuildContext context, String name, bool on) async {
@@ -357,7 +407,13 @@ class RolePage extends StatelessWidget {
       danger: on,
     );
     if (!ok) return;
-    s.sync.act('roles', 'enable', RolesEnable(id: bytesOf(id), enabled: !on), what: '${on ? 'Turn off' : 'Turn on'} the role $name', local: (l) => l.put('roles', {'id': bytesOf(id), 'enabled': on ? 0 : 1}));
+    s.sync.act(
+      'roles',
+      'enable',
+      RolesEnable(id: bytesOf(id), enabled: !on),
+      what: '${on ? 'Turn off' : 'Turn on'} the role $name',
+      local: (l) => l.put('roles', {'id': bytesOf(id), 'enabled': on ? 0 : 1}),
+    );
     done('$name is ${on ? 'off' : 'on'}.', offline: !s.sync.online);
   }
 
@@ -367,7 +423,12 @@ class RolePage extends StatelessWidget {
     final ok = await confirm(
       context,
       title: 'Delete $name?',
-      body: '${holders < 0 ? 'Everyone in the school loses what it allows at once.' : holders == 0 ? 'Nobody holds it.' : '${people(holders)} lose it at once.'} This cannot be undone. To stop it for a while, turn it off instead.',
+      body:
+          '${holders < 0
+              ? 'Everyone in the school loses what it allows at once.'
+              : holders == 0
+              ? 'Nobody holds it.'
+              : '${people(holders)} lose it at once.'} This cannot be undone. To stop it for a while, turn it off instead.',
       yes: 'Delete role',
       danger: true,
     );
@@ -412,9 +473,25 @@ void addPerms(SchoolCtx s, String role, ResourceDef res, Iterable<ActionDef> act
     s.sync.act(
       'permissions',
       'add',
-      PermissionsAdd(role: bytesOf(role), resource: Int64(res.id), action: Int64(a.id), guard: guard == null ? null : Int64(guard), relation: relation == null ? null : Int64(relation), path: path),
+      PermissionsAdd(
+        role: bytesOf(role),
+        resource: Int64(res.id),
+        action: Int64(a.id),
+        guard: guard == null ? null : Int64(guard),
+        relation: relation == null ? null : Int64(relation),
+        path: path,
+      ),
       what: '$what (${a.label.toLowerCase()})',
-      local: (l) => l.put('permissions', {'role': bytesOf(role), 'resource': res.id, 'action': a.id, 'guard': guard, 'anchor': _anchor(relation), 'relation': relation, 'path': path, 'created': now}),
+      local: (l) => l.put('permissions', {
+        'role': bytesOf(role),
+        'resource': res.id,
+        'action': a.id,
+        'guard': guard,
+        'anchor': _anchor(relation),
+        'relation': relation,
+        'path': path,
+        'created': now,
+      }),
     );
   }
 }
@@ -432,13 +509,23 @@ void removePerms(SchoolCtx s, String role, ResourceDef res, Iterable<ActionDef> 
 }
 
 /// A sheet of actions (icon and name) to tick; answers the ticked ones.
-Future<List<ActionDef>?> pickActions(BuildContext context, {required String title, required ResourceDef res, required List<ActionDef> actions, String button = 'Next', Set<int> start = const {}}) {
+Future<List<ActionDef>?> pickActions(
+  BuildContext context, {
+  required String title,
+  required ResourceDef res,
+  required List<ActionDef> actions,
+  String button = 'Next',
+  Set<int> start = const {},
+}) {
   final chosen = <int>{...start};
   return openSheet<List<ActionDef>>(
     context,
     title: title,
     action: button,
-    onAction: (c) async => [for (final a in actions) if (chosen.contains(a.id)) a],
+    onAction: (c) async => [
+      for (final a in actions)
+        if (chosen.contains(a.id)) a,
+    ],
     builder: (c) => StatefulBuilder(
       builder: (c, set) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -513,7 +600,11 @@ class _ResourceBlock extends StatelessWidget {
               ),
               if (canAdd) PlusButton(tooltip: 'Add actions to $label', onPressed: () => _plus(context)),
               if (canRemove)
-                IconButton(tooltip: 'Remove $label from this role', icon: const Icon(Icons.delete_outline, size: 19, color: kMuted), onPressed: () => _removeAll(context)),
+                IconButton(
+                  tooltip: 'Remove $label from this role',
+                  icon: const Icon(Icons.delete_outline, size: 19, color: kMuted),
+                  onPressed: () => _removeAll(context),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -549,8 +640,14 @@ class _ResourceBlock extends StatelessWidget {
                         child: Text.rich(
                           TextSpan(
                             children: [
-                              TextSpan(text: cap(cat.limitWords(l.key.$1, l.key.$3, path: l.key.$2) ?? ''), style: Ex.text(size: 13, weight: FontWeight.w600)),
-                              TextSpan(text: '\nFor ${l.value.map((p) => p.action.label.toLowerCase()).join(', ')}', style: Ex.text(size: 12.5, color: kMuted)),
+                              TextSpan(
+                                text: cap(cat.limitWords(l.key.$1, l.key.$3, path: l.key.$2) ?? ''),
+                                style: Ex.text(size: 13, weight: FontWeight.w600),
+                              ),
+                              TextSpan(
+                                text: '\nFor ${l.value.map((p) => p.action.label.toLowerCase()).join(', ')}',
+                                style: Ex.text(size: 12.5, color: kMuted),
+                              ),
                             ],
                           ),
                         ),
@@ -577,7 +674,10 @@ class _ResourceBlock extends StatelessWidget {
   Future<void> _plus(BuildContext context) async {
     final s = School.of(context);
     final have = {for (final p in perms) p.action.id};
-    final missing = [for (final a in givable(s, res)) if (!have.contains(a.id)) a];
+    final missing = [
+      for (final a in givable(s, res))
+        if (!have.contains(a.id)) a,
+    ];
     final label = resourceLabel(res.table).toLowerCase();
     if (missing.isEmpty) return toast('Every action on $label you can give is already in this role. Tap an action to change where it applies.');
     final chosen = await pickActions(context, title: 'Add to $label', res: res, actions: missing);
@@ -614,7 +714,14 @@ class _ResourceBlock extends StatelessWidget {
 
   Future<void> _editLimits(BuildContext context, int? relation, String? path, int? guard, List<_Perm> list) async {
     final s = School.of(context);
-    final lim = await pickLimits(context, res: res, title: 'Where ${list.map((p) => p.action.label.toLowerCase()).join(', ')} applies', relation: relation, path: path, guard: guard);
+    final lim = await pickLimits(
+      context,
+      res: res,
+      title: 'Where ${list.map((p) => p.action.label.toLowerCase()).join(', ')} applies',
+      relation: relation,
+      path: path,
+      guard: guard,
+    );
     if (lim == null || (lim.relation == relation && lim.path == path && lim.guard == guard) || !context.mounted) return;
     if (_locks(s, list, lim)) return;
     addPerms(s, role, res, [for (final p in list) p.action], guard: lim.guard, relation: lim.relation, path: lim.path, what: 'Change where $roleName applies');
@@ -625,7 +732,13 @@ class _ResourceBlock extends StatelessWidget {
     final s = School.of(context);
     final label = resourceLabel(res.table);
     if (_locks(s, perms)) return;
-    final ok = await confirm(context, title: 'Remove $label from $roleName?', body: 'Everyone holding the role loses these ${plural(perms.length, 'action')} at once.', yes: 'Remove', danger: true);
+    final ok = await confirm(
+      context,
+      title: 'Remove $label from $roleName?',
+      body: 'Everyone holding the role loses these ${plural(perms.length, 'action')} at once.',
+      yes: 'Remove',
+      danger: true,
+    );
     if (!ok) return;
     removePerms(s, role, res, [for (final p in perms) p.action], what: 'Remove ${label.toLowerCase()} from $roleName');
     done('$label removed.', offline: !s.sync.online);

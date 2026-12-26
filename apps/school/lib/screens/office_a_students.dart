@@ -28,11 +28,12 @@ import '../data/identifiers.dart';
 import 'children_screens.dart' show After;
 import 'office_students.dart';
 import 'transfers.dart';
+import 'grades_class.dart' show confirmDelete;
+import 'office_b_common.dart' show inform;
 
 const genders = {1: 'Girl', 0: 'Boy'};
 const studentStatus = {0: 'Active', 1: 'Transferred', 2: 'Graduated', 3: 'Left'};
 const guardianKinds = {0: 'Mother', 1: 'Father', 2: 'Guardian', 3: 'Other relative'};
-
 
 /// Classes with how many students each: (id, "7 Blue · 24 students").
 List<(String, String)> classChoices(Db db) => [
@@ -58,7 +59,17 @@ List<GuardiansLink> pendingLinks(Db db, String student) {
 }
 
 /// guardians.link: invites a guardian by phone for a student.
-void linkGuardian(SchoolCtx s, {required String student, required String studentName, required String phone, required String name, required int kind, required bool primary, required bool fees, required bool pickup}) {
+void linkGuardian(
+  SchoolCtx s, {
+  required String student,
+  required String studentName,
+  required String phone,
+  required String name,
+  required int kind,
+  required bool primary,
+  required bool fees,
+  required bool pickup,
+}) {
   s.sync.act(
     'guardians',
     'link',
@@ -109,7 +120,12 @@ class _AdmitPageState extends State<AdmitPage> {
         if (numberForStream(s.db, _v['stream'] as String?) case final cn?)
           f(FieldSpec('learner', cn.label, type: cn.numeric ? FieldType.number : FieldType.text, hint: 'You can add it later from the student\'s page')),
         FindPerson(label: 'Student\'s own phone number', autofocus: false, onChanged: (g) => setState(() => _own = g)),
-        Text(_own == null ? 'Optional: with a phone of their own, the student signs in to see their work, results and timetable.' : 'They get an invitation and sign in like anyone else.', style: Ex.mutedSmall),
+        Text(
+          _own == null
+              ? 'Optional: with a phone of their own, the student signs in to see their work, results and timetable.'
+              : 'They get an invitation and sign in like anyone else.',
+          style: Ex.mutedSmall,
+        ),
       ],
     );
     final guardian = FormCard(
@@ -135,8 +151,17 @@ class _AdmitPageState extends State<AdmitPage> {
       dirty: _dirty,
       child: DrillPage(
         title: 'Admit a student',
-        action: canLink && _g != null ? 'Admit and add guardian' : 'Admit',
-        onAction: () => _submit(s, canLink && _g != null),
+        actions: [
+          Padding(
+            padding: EdgeInsets.only(right: isWide(context) ? 0 : 12),
+            child: Tip(
+              icon: LucideIcons.userPlus,
+              label: canLink && _g != null ? 'Admit and add the guardian' : 'Admit',
+              primary: true,
+              onPressed: () => _submit(s, canLink && _g != null),
+            ),
+          ),
+        ],
         rail: wide ? narrow([guardian]) : const [],
         children: [student, if (!wide) guardian],
       ),
@@ -163,7 +188,16 @@ class _AdmitPageState extends State<AdmitPage> {
     s.sync.act(
       'students',
       'admit',
-      StudentsAdmit(id: id, name: name, number: Int64(number), gender: Int64(gender), born: born == null ? null : Int64(born), stream: bytesOf(stream), phone: _own?.phone, identifier: learner.isEmpty ? null : learner),
+      StudentsAdmit(
+        id: id,
+        name: name,
+        number: Int64(number),
+        gender: Int64(gender),
+        born: born == null ? null : Int64(born),
+        stream: bytesOf(stream),
+        phone: _own?.phone,
+        identifier: learner.isEmpty ? null : learner,
+      ),
       what: 'Admit $name',
       local: (l) {
         l.put('students', {'id': id, 'name': name, 'number': number, 'gender': gender, 'born': born, 'status': 0, 'created': now, 'updated': now});
@@ -220,7 +254,12 @@ class StudentPage extends StatelessWidget {
       ),
       builder: (context, d) {
         final st = d.st;
-        if (st == null) return const DrillPage(title: 'Student', children: [Note('This student is no longer on this device.', tint: Tint.muted)]);
+        if (st == null) {
+          return const DrillPage(
+            title: 'Student',
+            children: [Note('This student is no longer on this device.', tint: Tint.muted)],
+          );
+        }
         final name = st['name'] as String;
         final wide = isWide(context);
         final current = d.places.where((p) => p['left'] == null).firstOrNull;
@@ -230,6 +269,11 @@ class StudentPage extends StatelessWidget {
         final chain = <Place>[(scope: Scope.student, object: student), if (current != null) (scope: Scope.stream, object: hexOf(current['stream']))];
         final canMove = a.can('placements', current == null ? 'place' : 'move', chain);
         final canLink = a.can('guardians', 'link', chain);
+        final canFlags = a.can('guardians', 'flags', chain);
+        final canUnlink = a.can('guardians', 'unlink', chain);
+        final canEnd = current != null && a.can('placements', 'end', chain) && s.db.value('SELECT subject FROM streams WHERE id = ?', [current['stream']]) == null;
+        final canRemoveId = a.can('identifiers', 'remove', chain);
+        final canDelete = a.can('students', 'delete', chain);
         final inApp = d.guardians.where((g) => g['member'] == 1).length;
         final canPhoto = a.can('students', 'photo', chain);
         final canEdit = a.can('students', 'edit', chain);
@@ -251,6 +295,7 @@ class StudentPage extends StatelessWidget {
                 tag: g['member'] == 1 ? null : 'Not in the app yet',
                 tagTint: Tint.amber,
                 meta: '${guardianKinds[g['kind']] ?? 'Guardian'} · ${phoneShort(g['phone'] as String?)}${flags(g).isEmpty ? '' : ' · ${flags(g)}'}',
+                onTap: canFlags || canUnlink ? () => _guardian(context, name, g, canFlags: canFlags, canUnlink: canUnlink) : null,
               ),
             for (final p in d.pending)
               Item(
@@ -274,32 +319,50 @@ class StudentPage extends StatelessWidget {
                 title: streamName(s.db, hexOf(p['stream'])),
                 waiting: p['left'] == null && d.waitPlaces.contains(hexOf(p['stream'])),
                 meta: p['left'] == null ? 'Since ${date(p['joined'] as int?)} · now' : '${date(p['joined'] as int?)} to ${date(p['left'] as int?)}',
+                trailing: canEnd && p['left'] == null
+                    ? Tip(icon: LucideIcons.logOut, label: 'Take $name out of this class', size: 16, onPressed: () => _endPlace(context, name, hexOf(p['stream'])))
+                    : null,
               ),
           ],
         );
         final detailRows = <Widget>[
-            ?signInItem(context, student: student, name: name.split(' ').first, user: st['user'], chain: chain),
-            for (final i in d.ids)
-              if (curriculumNumbers(s.db).where((c) => c.scheme == i['scheme']).firstOrNull case final cn? when cn.check(i['value'] as String) != null)
-                // saved before the curriculum turned to whole numbers: kept, but flagged
-                Item(
-                  icon: Icons.badge_outlined,
-                  tint: Tint.amber,
-                  title: i['value'] as String,
-                  meta: '${cn.label} · not a whole number, needs a fix',
-                  onTap: a.can('identifiers', 'edit', chain) ? () => _addNumber(context, name, cn, edit: true, value: i['value'] as String) : null,
-                )
-              else
-                Item(
-                  icon: Icons.badge_outlined,
-                  title: i['value'] as String,
-                  meta: schemeLabel(s.db, i['scheme'] as String),
-                  onTap: a.can('identifiers', 'edit', chain) && curriculumNumbers(s.db).any((c) => c.scheme == i['scheme'])
-                      ? () => _addNumber(context, name, curriculumNumbers(s.db).firstWhere((c) => c.scheme == i['scheme']), edit: true, value: i['value'] as String)
-                      : null,
-                ),
-            if (numberForStream(s.db, current == null ? null : hexOf(current['stream'])) case final cn? when a.can('identifiers', 'add', chain) && !d.ids.any((i) => i['scheme'] == cn.scheme))
-              Item(icon: Icons.badge_outlined, tint: Tint.muted, title: 'No ${cn.label.toLowerCase()} yet', meta: 'Asked for by the curriculum · optional', action: 'Add', onAction: () => _addNumber(context, name, cn)),
+          ?signInItem(context, student: student, name: name.split(' ').first, user: st['user'], chain: chain),
+          for (final i in d.ids)
+            if (curriculumNumbers(s.db).where((c) => c.scheme == i['scheme']).firstOrNull case final cn? when cn.check(i['value'] as String) != null)
+              // saved before the curriculum turned to whole numbers: kept, but flagged
+              Item(
+                icon: Icons.badge_outlined,
+                tint: Tint.amber,
+                title: i['value'] as String,
+                meta: '${cn.label} · not a whole number, needs a fix',
+                onTap: a.can('identifiers', 'edit', chain) || canRemoveId
+                    ? () => _number(context, name, i, a.can('identifiers', 'edit', chain) ? cn : null, canRemove: canRemoveId)
+                    : null,
+              )
+            else
+              Item(
+                icon: Icons.badge_outlined,
+                title: i['value'] as String,
+                meta: schemeLabel(s.db, i['scheme'] as String),
+                onTap: (a.can('identifiers', 'edit', chain) && curriculumNumbers(s.db).any((c) => c.scheme == i['scheme'])) || canRemoveId
+                    ? () => _number(
+                        context,
+                        name,
+                        i,
+                        a.can('identifiers', 'edit', chain) ? curriculumNumbers(s.db).where((c) => c.scheme == i['scheme']).firstOrNull : null,
+                        canRemove: canRemoveId,
+                      )
+                    : null,
+              ),
+          if (numberForStream(s.db, current == null ? null : hexOf(current['stream'])) case final cn?
+              when a.can('identifiers', 'add', chain) && !d.ids.any((i) => i['scheme'] == cn.scheme))
+            Item(
+              icon: Icons.badge_outlined,
+              tint: Tint.muted,
+              title: 'No ${cn.label.toLowerCase()} yet',
+              meta: 'Asked for by the curriculum · optional',
+              trailing: PlusButton(tooltip: 'Add ${cn.label.toLowerCase()}', onPressed: () => _addNumber(context, name, cn)),
+            ),
         ];
         final flagged = d.ids.where((i) => curriculumNumbers(s.db).any((c) => c.scheme == i['scheme'] && c.check(i['value'] as String) != null)).length;
         final notInApp = d.guardians.length - inApp;
@@ -320,7 +383,13 @@ class StudentPage extends StatelessWidget {
             if (flagged > 0) (text: 'A curriculum number is not a whole number', tone: Tone.wait),
           ],
           actions: [
-            if (canMove) Tip(icon: Icons.swap_horiz, label: current == null ? 'Place in class' : 'Move class', primary: true, onPressed: () => _move(context, name, current == null ? null : hexOf(current['stream']))),
+            if (canMove)
+              Tip(
+                icon: Icons.swap_horiz,
+                label: current == null ? 'Place in class' : 'Move class',
+                primary: true,
+                onPressed: () => _move(context, name, current == null ? null : hexOf(current['stream'])),
+              ),
             if (canSend)
               Tip(
                 icon: LucideIcons.send,
@@ -331,10 +400,26 @@ class StudentPage extends StatelessWidget {
                 },
               ),
             if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit details', onPressed: () => _edit(context, st)),
-            if (canPhoto) Tip(icon: Icons.photo_camera_outlined, label: st['photo'] == null ? 'Add a photo' : 'Change photo', onPressed: () => changeStudentPhoto(context, student: student, name: name)),
-            if (canPhoto && st['photo'] != null) Tip(icon: LucideIcons.imageOff, label: 'Remove photo', onPressed: () => removeStudentPhoto(context, student: student, name: name)),
-            if (canRelease) Tip(icon: LucideIcons.arrowRightLeft, label: 'Transfer to another school', onPressed: () => openRelease(context, student: student, name: name)),
+            if (canPhoto)
+              Tip(
+                icon: Icons.photo_camera_outlined,
+                label: st['photo'] == null ? 'Add a photo' : 'Change photo',
+                onPressed: () => changeStudentPhoto(context, student: student, name: name),
+              ),
+            if (canPhoto && st['photo'] != null)
+              Tip(
+                icon: LucideIcons.imageOff,
+                label: 'Remove photo',
+                onPressed: () => removeStudentPhoto(context, student: student, name: name),
+              ),
+            if (canRelease)
+              Tip(
+                icon: LucideIcons.arrowRightLeft,
+                label: 'Transfer to another school',
+                onPressed: () => openRelease(context, student: student, name: name),
+              ),
             if (canStatus) Tip(icon: Icons.flag_outlined, label: 'Change status', danger: true, onPressed: () => _status(context, name, status)),
+            if (canDelete) Tip(icon: LucideIcons.trash2, label: 'Delete $name', danger: true, onPressed: () => _delete(context, name, d.places, d.guardians, d.ids)),
           ],
           facts: [
             KeyFact('Balance', s.cash(balance), tone: balance > 0 ? Tone.bad : Tone.ok),
@@ -347,13 +432,15 @@ class StudentPage extends StatelessWidget {
             ('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
           ],
           detailRows: detailRows,
-          children: [
-            ?transferGroup(context, d.transfer, chain),
-            guardians,
-            history,
-          ],
+          children: [?transferGroup(context, d.transfer, chain), guardians, history],
         );
-        return release ? After(when: canRelease, run: (c) => openRelease(c, student: student, name: name), child: page) : page;
+        return release
+            ? After(
+                when: canRelease,
+                run: (c) => openRelease(c, student: student, name: name),
+                child: page,
+              )
+            : page;
       },
     );
   }
@@ -392,7 +479,8 @@ class StudentPage extends StatelessWidget {
             clear_6: [if (born == null && st['born'] != null) Int64(5)],
           ),
           what: 'Edit $name0\'s details',
-          local: (l) => l.put('students', {'id': bytesOf(student), 'name': name, 'number': number, 'gender': gender, 'born': born, 'updated': DateTime.now().millisecondsSinceEpoch}),
+          local: (l) =>
+              l.put('students', {'id': bytesOf(student), 'name': name, 'number': number, 'gender': gender, 'born': born, 'updated': DateTime.now().millisecondsSinceEpoch}),
         );
         done('Details saved.', offline: !s.sync.online);
       },
@@ -412,7 +500,12 @@ class StudentPage extends StatelessWidget {
     );
     if (to == null || !context.mounted) return;
     if (to != 0) {
-      final ok = await confirm(context, title: 'Mark $name as ${studentStatus[to]!.toLowerCase()}?', body: 'Their records stay. They leave class lists and new invoices. To move them to another school, use a transfer instead.', yes: 'Mark ${studentStatus[to]!.toLowerCase()}');
+      final ok = await confirm(
+        context,
+        title: 'Mark $name as ${studentStatus[to]!.toLowerCase()}?',
+        body: 'Their records stay. They leave class lists and new invoices. To move them to another school, use a transfer instead.',
+        yes: 'Mark ${studentStatus[to]!.toLowerCase()}',
+      );
       if (!ok) return;
     }
     s.sync.act(
@@ -427,14 +520,21 @@ class StudentPage extends StatelessWidget {
 
   Future<void> _move(BuildContext context, String name, String? from) async {
     final s = School.of(context);
-    final choices = [for (final c in classChoices(s.db)) if (c.$1 != from) c];
+    final choices = [
+      for (final c in classChoices(s.db))
+        if (c.$1 != from) c,
+    ];
     final to = await openSheet<String>(
       context,
       title: from == null ? 'Place $name in' : 'Move $name to',
       builder: (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (from != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Now in ${streamName(s.db, from)}. Their marks and attendance stay with them.', style: Ex.text(size: 14, color: kMuted))),
+          if (from != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('Now in ${streamName(s.db, from)}. Their marks and attendance stay with them.', style: Ex.text(size: 14, color: kMuted)),
+            ),
           for (final ch in choices) Item(icon: Icons.groups_outlined, title: ch.$2.split(' · ').first, meta: ch.$2.split(' · ').last, onTap: () => Navigator.of(c).pop(ch.$1)),
         ],
       ),
@@ -443,7 +543,13 @@ class StudentPage extends StatelessWidget {
     final now = DateTime.now().millisecondsSinceEpoch;
     final where = streamName(s.db, to);
     if (from == null) {
-      s.sync.act('placements', 'place', PlacementsPlace(stream: bytesOf(to), student: bytesOf(student)), what: 'Place $name in $where', local: (l) => l.put('placements', {'stream': bytesOf(to), 'student': bytesOf(student), 'joined': now}));
+      s.sync.act(
+        'placements',
+        'place',
+        PlacementsPlace(stream: bytesOf(to), student: bytesOf(student)),
+        what: 'Place $name in $where',
+        local: (l) => l.put('placements', {'stream': bytesOf(to), 'student': bytesOf(student), 'joined': now}),
+      );
     } else {
       s.sync.act(
         'placements',
@@ -457,6 +563,172 @@ class StudentPage extends StatelessWidget {
       );
     }
     done('$name is now in $where.', offline: !s.sync.online);
+  }
+
+  /// A guardian row: edit the relationship and what they may do, or unlink them from this student.
+  Future<void> _guardian(BuildContext context, String name, Map<String, Object?> g, {required bool canFlags, required bool canUnlink}) async {
+    final who = g['name'] as String;
+    final pick = canFlags && canUnlink
+        ? await pickOne<int>(
+            context,
+            title: who,
+            options: [(0, 'Edit relationship and permissions', 'Main contact, pays fees, may collect'), (1, 'Remove as guardian', 'They no longer see $name in their app')],
+          )
+        : (canFlags ? 0 : 1);
+    if (pick == null || !context.mounted) return;
+    final s = School.of(context);
+    final key = {'student': bytesOf(student), 'user': g['user']};
+    if (pick == 1) {
+      final ok = await confirm(
+        context,
+        title: 'Remove $who as a guardian of $name?',
+        body: 'They stop seeing $name in their app. Payments they made stay on record.',
+        yes: 'Remove',
+        danger: true,
+      );
+      if (!ok || !context.mounted) return;
+      s.sync.act(
+        'guardians',
+        'unlink',
+        GuardiansUnlink(student: bytesOf(student), user: g['user'] as List<int>),
+        what: 'Remove $who as a guardian of $name',
+        local: (l) => l.remove('guardians', key),
+      );
+      done('$who is no longer a guardian of $name.', offline: !s.sync.online);
+      return;
+    }
+    await openForm(
+      context,
+      title: '$who for $name',
+      submit: 'Save',
+      fields: [
+        FieldSpec(
+          'kind',
+          'Relationship',
+          type: FieldType.select,
+          required: true,
+          value: '${g['kind'] ?? 0}',
+          options: [for (final e in guardianKinds.entries) ('${e.key}', e.value)],
+        ),
+        FieldSpec('primary', 'Main contact', type: FieldType.checkbox, value: g['primary'] == 1),
+        FieldSpec('fees', 'Pays fees', type: FieldType.checkbox, value: g['fees'] == 1),
+        FieldSpec('pickup', 'May collect the student', type: FieldType.checkbox, value: g['pickup'] == 1),
+      ],
+      onSubmit: (v) async {
+        final kind = int.tryParse(v.text('kind') ?? '') ?? 0;
+        final primary = v.flag('primary'), fees = v.flag('fees'), pickup = v.flag('pickup');
+        final now = DateTime.now().millisecondsSinceEpoch;
+        s.sync.act(
+          'guardians',
+          'flags',
+          GuardiansFlags(student: bytesOf(student), user: g['user'] as List<int>, kind: Int64(kind), primary: primary, fees: fees, pickup: pickup),
+          what: 'Edit $who as a guardian of $name',
+          local: (l) {
+            // one main contact: the engine clears the others too
+            if (primary) {
+              for (final o in s.db.select('SELECT user FROM guardians WHERE student = ? AND "primary" = 1 AND user <> ?', [bytesOf(student), g['user']])) {
+                l.put('guardians', {'student': bytesOf(student), 'user': o['user'], 'primary': 0, 'updated': now});
+              }
+            }
+            l.put('guardians', {...key, 'kind': kind, 'primary': primary ? 1 : 0, 'fees': fees ? 1 : 0, 'pickup': pickup ? 1 : 0, 'updated': now});
+          },
+        );
+        done('Saved.', offline: !s.sync.online);
+      },
+    );
+  }
+
+  /// An official number: change it (curriculum numbers only) or remove it.
+  Future<void> _number(BuildContext context, String name, Map<String, Object?> i, CurriculumNumber? cn, {required bool canRemove}) async {
+    final s = School.of(context);
+    final label = cn?.label ?? schemeLabel(s.db, i['scheme'] as String);
+    final pick = cn != null && canRemove
+        ? await pickOne<int>(context, title: label, options: [(0, 'Change the number', null), (1, 'Remove the number', null)])
+        : (cn != null ? 0 : 1);
+    if (pick == null || !context.mounted) return;
+    if (pick == 0) return _addNumber(context, name, cn!, edit: true, value: i['value'] as String);
+    final ok = await confirm(
+      context,
+      title: 'Remove $name\'s ${label.toLowerCase()}?',
+      body: '${i['value']} is taken off their record. You can add it again later.',
+      yes: 'Remove',
+      danger: true,
+    );
+    if (!ok || !context.mounted) return;
+    s.sync.act(
+      'identifiers',
+      'remove',
+      IdentifiersRemove(student: bytesOf(student), scheme: i['scheme'] as String),
+      what: 'Remove $name\'s ${label.toLowerCase()}',
+      local: (l) => l.remove('identifiers', {'student': bytesOf(student), 'scheme': i['scheme']}),
+    );
+    done('${label[0].toUpperCase()}${label.substring(1)} removed.', offline: !s.sync.online);
+  }
+
+  /// Takes the student out of a class without placing them in another.
+  Future<void> _endPlace(BuildContext context, String name, String stream) async {
+    final s = School.of(context);
+    final where = streamName(s.db, stream);
+    final ok = await confirm(
+      context,
+      title: 'Take $name out of $where?',
+      body: 'They leave the class list. Their marks and attendance stay with them.',
+      yes: 'Take out',
+      danger: true,
+    );
+    if (!ok || !context.mounted) return;
+    s.sync.act(
+      'placements',
+      'end',
+      PlacementsEnd(stream: bytesOf(stream), student: bytesOf(student)),
+      what: 'Take $name out of $where',
+      local: (l) => l.put('placements', {'stream': bytesOf(stream), 'student': bytesOf(student), 'left': DateTime.now().millisecondsSinceEpoch}),
+    );
+    done('$name is no longer in $where.', offline: !s.sync.online);
+  }
+
+  /// Deletes a wrong admission. The engine refuses once the student has results, invoices, payments,
+  /// reports or incidents, so the same check runs here first and explains instead.
+  Future<void> _delete(BuildContext context, String name, List<Map<String, Object?>> places, List<Map<String, Object?>> guardians, List<Map<String, Object?>> ids) async {
+    final s = School.of(context);
+    final records = studentRecords(s.db, student);
+    if (records.isNotEmpty) {
+      await inform(
+        context,
+        title: '$name can\'t be deleted',
+        body: 'Only a wrong admission with no records can be deleted, and $name has ${records.join(', ')}. To take them off the lists, change their status to Left instead.',
+      );
+      return;
+    }
+    final ok = await confirmDelete(
+      context,
+      name: name,
+      title: 'Delete $name?',
+      body: 'This removes the admission with their classes, guardians, numbers and attendance. It can\'t be undone.',
+      yes: 'Delete',
+      typed: guardians.isNotEmpty || places.isNotEmpty,
+    );
+    if (!ok || !context.mounted) return;
+    s.sync.act(
+      'students',
+      'delete',
+      StudentsDelete(id: bytesOf(student)),
+      what: 'Delete $name',
+      local: (l) {
+        for (final p in places) {
+          l.remove('placements', {'stream': p['stream'], 'student': bytesOf(student)});
+        }
+        for (final g in guardians) {
+          l.remove('guardians', {'student': bytesOf(student), 'user': g['user']});
+        }
+        for (final i in ids) {
+          l.remove('identifiers', {'student': bytesOf(student), 'scheme': i['scheme']});
+        }
+        l.remove('students', {'id': bytesOf(student)});
+      },
+    );
+    done('$name deleted.', offline: !s.sync.online);
+    if (context.mounted) Navigator.of(context).maybePop();
   }
 
   Future<void> _addGuardian(BuildContext context, String name) => go(context, GuardianInvitePage(student: student, studentName: name));
@@ -477,7 +749,9 @@ class StudentPage extends StatelessWidget {
         s.sync.act(
           'identifiers',
           edit ? 'edit' : 'add',
-          edit ? IdentifiersEdit(student: bytesOf(student), scheme: scheme, value: v.text('value')) : IdentifiersAdd(student: bytesOf(student), scheme: scheme, value: v.text('value')),
+          edit
+              ? IdentifiersEdit(student: bytesOf(student), scheme: scheme, value: v.text('value'))
+              : IdentifiersAdd(student: bytesOf(student), scheme: scheme, value: v.text('value')),
           what: '${edit ? 'Change' : 'Add'} $name\'s ${cn.label.toLowerCase()}',
           local: (l) => l.put('identifiers', {'student': bytesOf(student), 'scheme': scheme, 'value': v.text('value'), 'created': DateTime.now().millisecondsSinceEpoch}),
         );
@@ -523,8 +797,17 @@ class _GuardianInvitePageState extends State<GuardianInvitePage> {
       child: DrillPage(
         title: 'Add a guardian',
         subtitle: 'Of ${widget.studentName}',
-        action: g?.exists == true ? 'Add guardian' : 'Send invite',
-        onAction: ready ? () => _submit(s) : null,
+        actions: [
+          Padding(
+            padding: EdgeInsets.only(right: isWide(context) ? 0 : 12),
+            child: Tip(
+              icon: g?.exists == true ? LucideIcons.userCheck : LucideIcons.send,
+              label: g?.exists == true ? 'Add as a guardian' : 'Send the invite',
+              primary: true,
+              onPressed: ready ? () => _submit(s) : null,
+            ),
+          ),
+        ],
         children: formWidth([
           FormCard(
             top: isWide(context) ? 18 : 0,
@@ -573,3 +856,21 @@ class _GuardianInvitePageState extends State<GuardianInvitePage> {
 
 /// The name this device has for a phone number, if any.
 String? nameFor(BuildContext context, String phone) => School.of(context).db.value('SELECT name FROM users WHERE phone = ?', [phone]) as String?;
+
+/// What keeps a student from being deleted (the engine's student_has_records), as plain words.
+List<String> studentRecords(Db db, String student) {
+  final id = bytesOf(student);
+  const kinds = {'results': 'marks', 'invoices': 'invoices', 'payments': 'payments', 'reports': 'report cards', 'incidents': 'incidents'};
+  return [
+    for (final e in kinds.entries)
+      if (_countSafe(db, 'SELECT count(*) FROM ${e.key} WHERE student = ?', [id]) > 0) e.value,
+  ];
+}
+
+int _countSafe(Db db, String sql, List<Object?> args) {
+  try {
+    return db.count(sql, args);
+  } catch (_) {
+    return 0; // a table this device does not keep
+  }
+}

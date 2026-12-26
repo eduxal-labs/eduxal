@@ -372,8 +372,7 @@ Widget? transferGroup(BuildContext context, Transfer? t, List<Place> chain) {
         title: transferState(t),
         waiting: t.waiting,
         meta: t.status == 3 && t.code != null ? 'Code ${t.code} · works until ${date(t.expires)}' : 'Started ${date(t.created)} · ${goingWith(t.health, t.incidents)}',
-        action: canOverride ? 'Lift hold' : null,
-        onAction: canOverride ? () => liftHold(context, t) : null,
+        trailing: canOverride ? Tip(icon: LucideIcons.lockOpen, label: 'Lift the hold', size: 16, onPressed: () => liftHold(context, t)) : null,
         onTap: () => go(context, TransferOfficePage(transfer: t.id)),
       ),
     ],
@@ -437,11 +436,12 @@ class TransferOfficePage extends StatelessWidget {
       return r == null ? null : _of(r, waitingIds(db, 'transfers'));
     },
     builder: (context, t) {
-      if (t == null)
+      if (t == null) {
         return const DrillPage(
           title: 'Transfer',
           children: [Note('This transfer is no longer on this device.', tint: Tint.muted)],
         );
+      }
       final s = School.of(context);
       final a = s.access;
       final chain = <Place>[(scope: Scope.student, object: t.student)];
@@ -457,7 +457,10 @@ class TransferOfficePage extends StatelessWidget {
           leading: Face(t.name, size: isWide(context) ? 56 : 72),
           title: t.name,
           subtitle: t.leaving ? 'Moving to ${t.school ?? 'a school not known yet'}' : 'Arrived from ${t.school ?? 'another school'}',
-          chips: [if (t.status != 1 && t.status != 6) Pill(transferState(t), tint: transferTint(t.status)), if (t.waiting) const Pill('Waiting to sync', tint: Tint.amber)],
+          chips: [
+            if (t.status != 1 && t.status != 6) Pill(transferState(t), tint: transferTint(t.status)),
+            if (t.waiting) const Pill('Waiting to sync', tint: Tint.amber),
+          ],
           closeRoom: false,
         ),
         attention: [
@@ -483,7 +486,11 @@ class TransferOfficePage extends StatelessWidget {
           if (t.status == 3 && t.expires > 0) ('Code works until', '${date(t.expires)} (codes last 30 days)'),
         ],
         children: [
-          if (t.status == 3 && t.leaving && t.code != null) Padding(padding: const EdgeInsets.only(top: 18), child: TransferCode(code: t.code!, expires: t.expires, first: t.first)),
+          if (t.status == 3 && t.leaving && t.code != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: TransferCode(code: t.code!, expires: t.expires, first: t.first),
+            ),
         ],
       );
     },
@@ -627,8 +634,12 @@ class _ReceivePageState extends State<ReceivePage> {
         return DrillPage(
           title: 'Receive a student',
           subtitle: 'With the code from their old school',
-          action: 'Receive',
-          onAction: _submit,
+          actions: [
+            Padding(
+              padding: EdgeInsets.only(right: isWide(context) ? 0 : 12),
+              child: Tip(icon: LucideIcons.download, label: 'Receive the student', primary: true, onPressed: _submit),
+            ),
+          ],
           children: formWidth([
             const SizedBox(height: 14),
             Container(
@@ -700,8 +711,7 @@ class _ReceivePageState extends State<ReceivePage> {
                       tint: Tint.red,
                       title: RegExp(r'code ([^"]+)"').firstMatch((r['values'] as String?) ?? '')?.group(1) ?? 'A code',
                       meta: transferReasons[r['code']] ?? (r['error'] as String?) ?? 'The school refused it.',
-                      action: 'Clear',
-                      onAction: () => s.sync.discard(hexOf(r['id'])),
+                      trailing: Tip(icon: LucideIcons.x, label: 'Clear', size: 16, onPressed: () => s.sync.discard(hexOf(r['id']))),
                     ),
                 ],
               ),

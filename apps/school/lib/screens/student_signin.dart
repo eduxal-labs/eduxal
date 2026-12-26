@@ -36,8 +36,7 @@ Item? signInItem(BuildContext context, {required String student, required String
       tint: Tint.muted,
       title: 'No sign-in',
       meta: 'With a phone of their own, $name can see their work and results',
-      action: 'Add',
-      onAction: () => setStudentPhone(context, student, name),
+      trailing: Tip(icon: LucideIcons.plus, label: 'Add a sign-in phone', size: 16, onPressed: () => setStudentPhone(context, student, name)),
     );
   }
   return Item(
