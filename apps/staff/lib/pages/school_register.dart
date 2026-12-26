@@ -351,7 +351,7 @@ class _RegisterState extends State<_Register> {
           _OwnerPicker(o: _o, label: "Owner's phone"),
           ?_errorLine(_error),
           const SizedBox(height: 4),
-          _actions(context, busy: _busy, ready: _ready, label: 'Register school', busyLabel: 'Registering…', onSubmit: _save),
+          _actions(context, busy: _busy, ready: _ready, label: 'Register', busyLabel: 'Registering…', onSubmit: _save),
         ],
       ),
     );
@@ -411,7 +411,7 @@ class _AddOwnerState extends State<_AddOwner> {
         _OwnerPicker(o: _o, label: 'Phone'),
         ?_errorLine(_error),
         const SizedBox(height: 4),
-        _actions(context, busy: _busy, ready: _o.ready, label: 'Add owner', busyLabel: 'Adding…', onSubmit: _save),
+        _actions(context, busy: _busy, ready: _o.ready, label: 'Owner', busyLabel: 'Adding…', onSubmit: _save),
       ],
     ),
   );

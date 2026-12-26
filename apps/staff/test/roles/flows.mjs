@@ -125,9 +125,9 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
     const { p, ctx, bad } = await as(head, vp); globalThis.lastPage = p;
     await go(p, `/curriculum/${cur.id}`);
     // One + per tab: on the Grades tab it is "Add a grade" itself.
-    await tap(p, /^Add a grade/);
+    await tap(p, /^Add( Add)?$/);
     await p.getByRole('textbox').first().fill('Grade 9 ' + w);
-    await tap(p, /^Add grade$/);
+    await p.getByRole("button", { name: /^Add( Add)?$/ }).last().click({ timeout: 8000 }); await p.waitForTimeout(900);
     const grades = (await call('GET', `/system/curriculums/${cur.id}/grades`, { token: A })).body.items.map((g) => g.name);
     check(grades.includes('Grade 9 ' + w), `grade added @${w}`, grades);
     check(new RegExp('Grade 9 ' + w).test(await snap(p)), `new grade listed @${w}`);
@@ -143,7 +143,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
     const member = await staff('Flow Member ' + w, { dept: dept.id });
     const { p, ctx, bad } = await as(boss, vp); globalThis.lastPage = p;
     await go(p, `/staff/${member.id}`);
-    await tap(p, /^Job title/);
+    await tap(p, /^Title( Title)?$/);
     await p.getByRole('textbox').first().fill('Senior agent');
     await tap(p, /^Update$/);
     const s = (await call('GET', `/system/staff/${member.id}`, { token: A })).body;

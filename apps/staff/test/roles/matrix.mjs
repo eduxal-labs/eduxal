@@ -64,14 +64,14 @@ const holds = (can, r, a) => (can[r]?.[a] ?? []).length > 0;
 
 // Add buttons and the permission each needs (resource, action).
 const adds = {
-  'Register a school': ['schools', 'register'],
-  'Add a curriculum': ['curriculums', 'create'],
-  'Add a country': ['countries', 'add'],
-  'Add a teacher or staff': ['employments', 'hire'],
-  'Invite someone': ['users', 'invite'],
-  'New role': ['roles', 'create'],
-  'Add a department': ['departments', 'create'],
-  'New opening': ['openings', 'create'],
+  '/schools': ['Register', 'schools', 'register'],
+  '/curriculum': ['Add', 'curriculums', 'create'],
+  '/countries': ['Add', 'countries', 'add'],
+  '/staff': ['Add', 'employments', 'hire'],
+  '/users': ['Invite', 'users', 'invite'],
+  '/roles': ['New', 'roles', 'create'],
+  '/departments': ['Add', 'departments', 'create'],
+  '/hiring': ['New', 'openings', 'create'],
 };
 
 // --- Seed.
@@ -179,9 +179,8 @@ for (const [name, make] of Object.entries(personas)) {
       grab(name, where, t);
       check(!/You do not have access to this|Could not load this|Nothing here/.test(t), name, `error state on ${where}`, t.match(/(You do not have access to this|Could not load this|Nothing here)[^\n]*/)?.[0]);
       check(bad.length === 0, name, `API refused on ${where}`, [...new Set(bad)]);
-      for (const [label, [r, a]] of Object.entries(adds)) {
-        if (t.includes(label)) check(holds(can, r, a), name, `"${label}" shown without ${r}.${a} on ${where}`);
-      }
+      const add = adds[s.path];
+      if (add && new RegExp(`button "${add[0]}( ${add[0]})?"`).test(t)) check(holds(can, add[1], add[2]), name, `"${add[0]}" shown without ${add[1]}.${add[2]} on ${where}`);
     }
   }
   // Detail pages: the first item each list gives this persona, opened as a link would.

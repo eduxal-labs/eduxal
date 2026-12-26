@@ -231,7 +231,7 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
         context,
         title: 'Stop asking for ${row!.s('identifier')}?',
         body: 'Numbers already saved on students are kept.',
-        action: 'Stop asking',
+        action: 'Dismiss',
         run: () async {},
       );
       if (!ok || !mounted) return;
@@ -275,7 +275,7 @@ class _CurriculumFormState extends State<CurriculumForm> with SheetForm {
       key: _form,
       child: FormFrame(
         title: edit ? 'Edit curriculum' : 'Add a curriculum',
-        submit: edit ? 'Update' : 'Add curriculum',
+        submit: edit ? 'Update' : 'Add',
         busy: busy,
         error: error,
         onSubmit: _submit,
@@ -657,10 +657,7 @@ class PeopleHereState extends State<PeopleHere> {
                       )
                     else
                       ToneChip(relName(m.s('relationship')), tone: m.i('relation') == 1 ? Tone.info : Tone.off),
-                    if (canRemove) ...[
-                      const SizedBox(width: 6),
-                      Tip(icon: LucideIcons.x, label: 'Remove ${m.str('name')}', size: 16, onPressed: () => _remove(m)),
-                    ],
+                    if (canRemove) ...[const SizedBox(width: 6), Tip(icon: LucideIcons.x, label: 'Remove', size: 16, onPressed: () => _remove(m))],
                   ],
                 ),
               ),
@@ -745,7 +742,7 @@ class _AddMemberState extends State<_AddMember> with SheetForm {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      'Someone not on staff yet? Add them by phone',
+                      'Invite',
                       style: Ex.text(
                         size: 15,
                         weight: FontWeight.w600,

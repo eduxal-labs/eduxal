@@ -40,7 +40,7 @@ class TrialCard extends StatelessWidget {
       context,
       title: 'Grade trial $n',
       intro: 'They found ${plural(found, 'thing')}; ${plural(planted, 'error was', 'errors were')} planted. Give a score out of 100.',
-      submit: 'Save score',
+      submit: 'Save',
       fields: [
         FieldSpec(
           'score',
@@ -57,6 +57,18 @@ class TrialCard extends StatelessWidget {
       },
     );
     if (ok && r != null) onChanged(r!, 'Trial graded');
+  }
+
+  Future<void> _remove(BuildContext context) async {
+    Json? r;
+    final ok = await confirmAction(
+      context,
+      title: 'Remove trial $n?',
+      body: 'The candidate no longer sees it. A trial they already handed in stays.',
+      action: 'Remove',
+      run: () async => r = await api.removeTrial(t.str('id')),
+    );
+    if (ok && r != null) onChanged(r!, 'Trial removed');
   }
 
   @override
@@ -114,8 +126,12 @@ class TrialCard extends StatelessWidget {
                 if (canGrade) ...[
                   const SizedBox(width: 10),
                   score == null
-                      ? FilledButton(onPressed: () => _grade(context), child: const Text('Grade'))
-                      : Tip(icon: LucideIcons.pencil, label: 'Change the score', size: 16, onPressed: () => _grade(context)),
+                      ? Tip(icon: LucideIcons.clipboardCheck, label: 'Grade', size: 16, primary: true, onPressed: () => _grade(context))
+                      : Tip(icon: LucideIcons.pencil, label: 'Rescore', size: 16, onPressed: () => _grade(context)),
+                ],
+                if (!submitted && session.can('trials', 'remove', chain)) ...[
+                  const SizedBox(width: 6),
+                  Tip(icon: LucideIcons.trash2, label: 'Remove', size: 16, danger: true, onPressed: () => _remove(context)),
                 ],
               ],
             ),
@@ -272,7 +288,7 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
         'They mark it in the app and say what is wrong; you compare and grade.',
     error: error,
     busy: busy,
-    submit: 'Set trial',
+    submit: 'Set',
     onSubmit: _question == null ? null : _submit,
     children: [
       Column(
@@ -322,7 +338,7 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
                     const Expanded(child: GroupLabel('What the candidate sees')),
                     Tip(
                       icon: LucideIcons.pencil,
-                      label: 'Edit what the candidate sees',
+                      label: 'Edit',
                       onPressed: () async {
                         final d = await openQuestionDraft(context, lesson: _lesson!, initial: shown, title: 'What the candidate sees');
                         if (d != null && mounted) {
@@ -358,11 +374,11 @@ class _TrialFormState extends State<TrialForm> with SheetForm {
           if (_planted.length < 20)
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
+              child: Tip(
+                icon: LucideIcons.listPlus,
+                label: 'Add',
+                size: 16,
                 onPressed: () => setState(() => _planted.add((TextEditingController(), TextEditingController()))),
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add an error'),
               ),
             ),
         ],

@@ -856,7 +856,7 @@ class _JobDetailViewState extends State<JobDetailView> {
     final Widget? headAction = active && _may('cancel')
         ? _SmallButton(icon: Icons.close, label: 'Cancel', onPressed: _busy ? null : _cancel)
         : !active && _may('retry')
-        ? _SmallButton(icon: Icons.refresh, label: j.i('status') == 2 ? 'Run again' : 'Retry', onPressed: _busy ? null : _retry)
+        ? _SmallButton(icon: Icons.refresh, label: j.i('status') == 2 ? 'Rerun' : 'Retry', onPressed: _busy ? null : _retry)
         : null;
 
     return ListView(
@@ -967,7 +967,7 @@ class _JobDetailViewState extends State<JobDetailView> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: _Link(
-                'Every run on this lesson',
+                'All',
                 onTap: () {
                   widget.onLeave?.call();
                   context.go('/ai?lesson=${j.str('lesson')}');
@@ -1228,13 +1228,13 @@ class _LessonAiState extends State<LessonAi> {
                       style: _sm,
                       onPressed: _starting != null ? null : () => _start(0),
                       icon: _starting == 0 ? const _Spin(size: 16, color: Colors.white) : const Icon(Icons.auto_awesome_outlined, size: 16),
-                      label: Text(_starting == 0 ? 'Starting…' : 'Check the lesson'),
+                      label: Text(_starting == 0 ? 'Starting…' : 'Lesson'),
                     ),
                     OutlinedButton.icon(
                       style: _sm,
                       onPressed: _starting != null ? null : () => _start(1),
                       icon: _starting == 1 ? const _Spin(size: 16) : const Icon(Icons.layers_outlined, size: 16),
-                      label: Text(_starting == 1 ? 'Starting…' : 'Check the questions'),
+                      label: Text(_starting == 1 ? 'Starting…' : 'Questions'),
                     ),
                   ],
                 ),
@@ -1247,7 +1247,7 @@ class _LessonAiState extends State<LessonAi> {
               ? InkWell(
                   onTap: () => context.go('/ai?lesson=${widget.lesson}'),
                   child: Text(
-                    'All runs on this lesson',
+                    'All',
                     style: Ex.text(
                       size: 13,
                       color: Ex.tealInk,
@@ -1277,7 +1277,7 @@ class _LessonAiState extends State<LessonAi> {
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Center(
-                child: OutlinedButton(onPressed: () => context.go('/ai?lesson=${widget.lesson}'), child: const Text('See every run')),
+                child: OutlinedButton(onPressed: () => context.go('/ai?lesson=${widget.lesson}'), child: const Text('Runs')),
               ),
             ),
         ],
@@ -1364,7 +1364,7 @@ class _TryMarkingState extends State<TryMarking> {
             'Marked against this question\'s marking scheme (${plural(marks, 'mark')}), the way school scans will be. '
             '${n(r.i('input'))} input tokens, ${usd(r.i('cost'))}.',
         actions: [
-          OutlinedButton(onPressed: () => setState(() => _result = null), child: const Text('Try another answer')),
+          OutlinedButton(onPressed: () => setState(() => _result = null), child: const Text('Retry')),
           FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
         ],
         children: [if (r.obj('result') != null) MarkingResult(result: r.obj('result')!, showAnswer: _mode == 'text')],
@@ -1382,13 +1382,13 @@ class _TryMarkingState extends State<TryMarking> {
         FilledButton.icon(
           onPressed: _busy || !_ready ? null : _submit,
           icon: _busy ? const _Spin(size: 16, color: Colors.white) : const Icon(Icons.auto_awesome_outlined, size: 18),
-          label: Text(_busy ? 'Marking…' : 'Mark it'),
+          label: Text(_busy ? 'Marking…' : 'Mark'),
         ),
       ],
       children: [
         SegmentedButton<String>(
           segments: const [
-            ButtonSegment(value: 'text', icon: Icon(Icons.edit_outlined, size: 16), label: Text('Type it')),
+            ButtonSegment(value: 'text', icon: Icon(Icons.edit_outlined, size: 16), label: Text('Type')),
             ButtonSegment(value: 'photo', icon: Icon(Icons.photo_camera_outlined, size: 16), label: Text('Photo')),
           ],
           selected: {_mode},
@@ -1415,7 +1415,7 @@ class _TryMarkingState extends State<TryMarking> {
             child: OutlinedButton.icon(
               onPressed: _busy ? null : _pick,
               icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-              label: Text(f == null ? 'Choose a photo' : 'Choose another photo'),
+              label: Text(f == null ? 'Photo' : 'Change'),
             ),
           ),
           const Hint('JPEG, PNG or a phone photo. The photo is not kept.'),

@@ -125,7 +125,7 @@ class _ProfileState extends State<_Profile> {
   void _removePhoto() => confirmAction(
     context,
     title: 'Remove your photo?',
-    action: 'Remove photo',
+    action: 'Remove',
     run: () async {
       await api.deletePhoto();
       forgetPhoto(session.account!.str('id'));
@@ -395,7 +395,7 @@ class _SessionsState extends State<_Sessions> {
     context,
     title: 'Sign out ${s.str('name')}?',
     body: 'That device will need a new WhatsApp code to sign in.',
-    action: 'Sign out device',
+    action: 'Logout',
     run: () async {
       await api.revokeSession(s.str('id'));
       toast('${s.str('name')} signed out');
@@ -561,7 +561,7 @@ class _SessionRowState extends State<_SessionRow> {
                         TextButton.icon(
                           onPressed: widget.onRevoke,
                           icon: const Icon(LucideIcons.logOut, size: 16),
-                          label: const Text('Sign out this device'),
+                          label: const Text('Logout'),
                           style: TextButton.styleFrom(foregroundColor: Ex.redInk, backgroundColor: Ex.redSoft, shape: const StadiumBorder()),
                         ),
                       ],

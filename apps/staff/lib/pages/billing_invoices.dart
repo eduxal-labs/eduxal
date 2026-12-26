@@ -126,7 +126,15 @@ class _InvoicesSectionState extends State<InvoicesSection> {
         EmptyState(
           icon: Icons.receipt_long_outlined,
           title: q.isNotEmpty || st.isNotEmpty ? 'No invoices match' : 'No invoices yet',
-          body: can('invoices', 'issue') && q.isEmpty ? 'Draft one from a school’s subscriptions with the Draft an invoice button.' : null,
+          body: can('invoices', 'issue') && q.isEmpty ? 'Draft one from a school’s subscription.' : null,
+          action: can('invoices', 'issue') && q.isEmpty && st.isEmpty
+              ? Tip(
+                  icon: LucideIcons.filePlus,
+                  label: 'Draft',
+                  primary: true,
+                  onPressed: () => context.go(Uri(path: GoRouterState.of(context).uri.path, queryParameters: {...widget.args.query, 'new': '1'}).toString()),
+                )
+              : null,
         )
       else ...[
         Group(
@@ -228,7 +236,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
     context,
     title: 'Issue this invoice to ${i.str('school_name')}?',
     body: '${money(i.i('amount'), i.str('currency'))}, due ${date(i.n('due'))}. Once issued its lines are fixed and payments can be recorded against it.',
-    action: 'Issue invoice',
+    action: 'Issue',
     danger: false,
     run: () async => _changed(await billed(api.setInvoiceStatus(i.str('id'), 1)), 'Invoice issued'),
   );
@@ -239,8 +247,30 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
     context,
     title: 'Void this invoice?',
     body: '${i.str('school_name')} will owe nothing on it. It stays on record as void and cannot change again.',
-    action: 'Void invoice',
+    action: 'Void',
     run: () async => _changed(await billed(api.setInvoiceStatus(i.str('id'), 4)), 'Invoice voided'),
+  );
+
+  Future<void> _delete(Json i) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Delete this draft?',
+      body: 'It was never issued, so ${i.str('school_name')} never saw it. This cannot be undone.',
+      action: 'Delete',
+      run: () => api.deleteInvoice(i.str('id')),
+    );
+    if (!ok || !mounted) return;
+    toast('Draft deleted');
+    widget.onChanged();
+    context.go('/billing/invoices');
+  }
+
+  void _removeLine(Json i, Json x) => confirmAction(
+    context,
+    title: 'Remove this ${x.i('amount') < 0 ? 'credit' : 'charge'}?',
+    body: '${money(x.i('amount').abs(), i.str('currency'))} comes off the draft.',
+    action: 'Remove',
+    run: () async => _changed(await billed(api.removeInvoiceLine(i.str('id'), x.str('id'))), 'Line removed'),
   );
 
   void _adjust(Json i) {
@@ -251,7 +281,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
       context,
       title: 'Add an adjustment',
       intro: 'A line on this draft: a charge that adds to it, or a credit that takes off. In $cur.',
-      submit: 'Add line',
+      submit: 'Add',
       fields: [
         const FieldSpec(
           'kind',
@@ -288,7 +318,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
       context,
       title: 'Record a payment',
       intro: 'Balance ${money(bal, cur)}, the most that can be recorded. Once payments cover the total, the invoice is marked paid.',
-      submit: 'Record payment',
+      submit: 'Record',
       fields: [
         FieldSpec('amount', 'Amount ($cur)', type: FieldType.money, required: true, value: (bal / 100).toStringAsFixed(2), max: 16),
         FieldSpec(
@@ -323,7 +353,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
       context,
       title: 'Refund ${money(p.i('amount'), p.str('currency'))}?',
       body: 'The payment${receipt.isNotEmpty ? ' $receipt' : ''} stops counting toward this invoice$back. Send the money back yourself; this records it.',
-      action: 'Refund payment',
+      action: 'Refund',
       run: () async {
         final r = await api.refundPayment(p.str('id'));
         _changed(
@@ -399,12 +429,14 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
         DetailActions([
           if (status == 0 && mayIssue) Tip(icon: Icons.send_outlined, label: 'Issue', primary: true, onPressed: _busy || why != null ? null : () => _issue(i)),
           if ((status == 1 || status == 3) && can('payments', 'record payment'))
-            Tip(icon: Icons.payments_outlined, label: 'Record payment', primary: true, onPressed: _busy ? null : () => _pay(i)),
+            Tip(icon: Icons.payments_outlined, label: 'Payment', primary: true, onPressed: _busy ? null : () => _pay(i)),
           if (status == 0 && mayIssue) Tip(icon: Icons.add, label: 'Adjustment', onPressed: _busy ? null : () => _adjust(i)),
-          if (status == 1 && mayIssue) Tip(icon: Icons.schedule, label: 'Mark overdue', onPressed: _busy ? null : () => _move(i, 3, 'Marked overdue')),
-          if (status == 3 && mayIssue) Tip(icon: Icons.refresh, label: 'Mark issued', onPressed: _busy ? null : () => _move(i, 1, 'Marked issued')),
-          if (status != 2 && status != 4 && can('invoices', 'void'))
+          if (status == 1 && mayIssue) Tip(icon: Icons.schedule, label: 'Overdue', onPressed: _busy ? null : () => _move(i, 3, 'Marked overdue')),
+          if (status == 3 && mayIssue) Tip(icon: Icons.refresh, label: 'Issued', onPressed: _busy ? null : () => _move(i, 1, 'Marked issued')),
+          if (status != 0 && status != 2 && status != 4 && can('invoices', 'void'))
             Tip(icon: Icons.block, danger: true, label: 'Void', onPressed: _busy || i.i('paid') > 0 ? null : () => _void(i)),
+          // A draft was never sent, so it can simply go.
+          if (status == 0 && can('invoices', 'void')) Tip(icon: LucideIcons.trash2, danger: true, label: 'Delete', onPressed: _busy ? null : () => _delete(i)),
         ]),
         const SizedBox(height: 18),
         FactGrid([
@@ -452,6 +484,10 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                 ),
               ),
               Text(money(x.i('amount'), cur), style: Ex.strong),
+              if (status == 0 && x.i('kind') == 2 && mayIssue) ...[
+                const SizedBox(width: 6),
+                Tip(icon: LucideIcons.trash2, label: 'Remove', size: 16, danger: true, onPressed: _busy ? null : () => _removeLine(i, x)),
+              ],
             ],
           ),
         LineRow(
@@ -509,7 +545,7 @@ class _PaymentRow extends StatelessWidget {
           ),
         ),
         StatusChip(label(paymentStatus, p.n('status'))),
-        if (canRefund) ...[const SizedBox(width: 8), Tip(icon: Icons.undo, label: 'Refund payment', size: 18, onPressed: refund)],
+        if (canRefund) ...[const SizedBox(width: 8), Tip(icon: Icons.undo, label: 'Refund', size: 18, onPressed: refund)],
       ],
     );
   }
@@ -625,10 +661,10 @@ class _DraftInvoiceState extends State<DraftInvoice> {
       title: 'Draft an invoice',
       intro: 'One line per active subscription of the school, at its seats, price and discount. Nothing is sent until you issue it.',
       busy: _busy,
-      submit: 'Make draft',
+      submit: 'Draft',
       onSubmit: _submit,
       error: _error,
-      errorAction: _draft == null ? null : TextButton(onPressed: () => Navigator.of(context).pop(_draft), child: const Text('Open the draft')),
+      errorAction: _draft == null ? null : TextButton(onPressed: () => Navigator.of(context).pop(_draft), child: const Text('Open')),
       children: [
         _schoolField(),
         const SizedBox(height: 14),

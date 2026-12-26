@@ -82,6 +82,19 @@ class _CountriesPageState extends State<CountriesPage> {
   Future<void> _add() =>
       showSheet<void>(context, (_) => _AddCountry(served: [for (final c in _list ?? const <Json>[]) c.str('code')], onAdded: _reload), maxWidth: 520);
 
+  Future<void> _remove(Json c) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Remove ${c.str('name')}?',
+      body: 'Eduxal stops serving it. Only a country no school or curriculum uses can be removed.',
+      action: 'Remove',
+      run: () => api.removeCountry(c.str('code')),
+    );
+    if (!ok) return;
+    toast('${c.str('name')} removed');
+    _reload();
+  }
+
   Future<void> _edit(Json c) => openForm(
     context,
     title: 'Edit ${c.str('name')}',
@@ -111,7 +124,7 @@ class _CountriesPageState extends State<CountriesPage> {
           PageHead(
             title: 'Countries',
             sub: list == null ? 'Loading…' : '${n(list.length)} countries served',
-            actions: [if (session.canAny('countries', 'add')) Tip(icon: LucideIcons.globePlus, label: 'Add a country', primary: true, onPressed: _add)],
+            actions: [if (session.canAny('countries', 'add')) Tip(icon: LucideIcons.globePlus, label: 'Add', primary: true, onPressed: _add)],
           ),
           if (_error != null)
             ErrorState(error: _error, retry: _load)
@@ -125,7 +138,10 @@ class _CountriesPageState extends State<CountriesPage> {
                 border: Border(top: BorderSide(color: Ex.line)),
               ),
               child: Column(
-                children: [for (final c in list) _CountryRow(c: c, counted: _counted, onEdit: canEdit ? _edit : null)],
+                children: [
+                  for (final c in list)
+                    _CountryRow(c: c, counted: _counted, onEdit: canEdit ? _edit : null, onRemove: session.canAny('countries', 'remove') ? _remove : null),
+                ],
               ),
             ),
         ],
@@ -136,10 +152,10 @@ class _CountriesPageState extends State<CountriesPage> {
 
 /// One country, as the web's row: flag, name and code, "+254 · KES · Africa/Nairobi", counts, edit.
 class _CountryRow extends StatelessWidget {
-  const _CountryRow({required this.c, required this.counted, required this.onEdit});
+  const _CountryRow({required this.c, required this.counted, required this.onEdit, this.onRemove});
   final Json c;
   final bool counted;
-  final void Function(Json c)? onEdit;
+  final void Function(Json c)? onEdit, onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -192,9 +208,16 @@ class _CountryRow extends StatelessWidget {
               style: Ex.text(size: 13, color: Ex.muted),
             ),
           ],
-          if (onEdit != null) ...[
+          if (onEdit != null || onRemove != null) ...[
             const SizedBox(width: 14),
-            Tip(icon: Icons.edit_outlined, size: 16, label: 'Edit ${c.str('name')}', onPressed: () => onEdit!(c)),
+            TipGroup(
+              keep: 1,
+              spacing: 6,
+              tips: [
+                if (onEdit != null) Tip(icon: Icons.edit_outlined, size: 16, label: 'Edit', onPressed: () => onEdit!(c)),
+                if (onRemove != null) Tip(icon: LucideIcons.trash2, size: 16, danger: true, label: 'Remove', onPressed: () => onRemove!(c)),
+              ],
+            ),
           ],
         ],
       ),
@@ -267,7 +290,7 @@ class _AddCountryState extends State<_AddCountry> {
           children: [
             Row(
               children: [
-                Expanded(child: Text('Add a country', style: Ex.heading(size: 19))),
+                Expanded(child: Text('Add', style: Ex.heading(size: 19))),
                 IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
               ],
             ),
@@ -324,7 +347,7 @@ class _PickRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Add ${c.str('name')}',
+    label: 'Add',
     excludeSemantics: true,
     child: Material(
       color: Colors.transparent,

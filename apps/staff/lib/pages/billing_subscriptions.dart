@@ -116,7 +116,15 @@ class _SubscriptionsSectionState extends State<SubscriptionsSection> {
         EmptyState(
           icon: Icons.school_outlined,
           title: q.isNotEmpty || st.isNotEmpty ? 'No subscriptions match' : 'No subscriptions yet',
-          body: can('subscriptions', 'subscribe') && q.isEmpty ? 'Put a school on a plan with the Subscribe a school button.' : null,
+          body: can('subscriptions', 'subscribe') && q.isEmpty ? 'Put a school on a plan.' : null,
+          action: can('subscriptions', 'subscribe') && q.isEmpty && st.isEmpty
+              ? Tip(
+                  icon: LucideIcons.creditCardPlus,
+                  label: 'Subscribe',
+                  primary: true,
+                  onPressed: () => context.go(Uri(path: GoRouterState.of(context).uri.path, queryParameters: {...widget.args.query, 'new': '1'}).toString()),
+                )
+              : null,
         )
       else ...[
         Group(
@@ -308,7 +316,7 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
     body:
         'It stops being invoiced. Invoices already made stay as they are. If this is the school’s last subscription that is not cancelled, '
         'an active school goes back to trial; subscribing it again makes it active.',
-    action: 'Cancel subscription',
+    action: 'Cancel',
     run: () async => _statusChanged(s, await api.updateSubscription(s.str('id'), {'status': 3}), 'Subscription cancelled'),
   );
 
@@ -359,7 +367,7 @@ class _SubscriptionDetailState extends State<SubscriptionDetail> {
           if (status == 0 && mayActivate)
             Tip(icon: Icons.check, label: 'Activate', primary: true, onPressed: _busy ? null : () => _setStatus(s, 1, 'Subscription active')),
           if (status == 2 && mayActivate)
-            Tip(icon: Icons.check, label: 'Mark active', primary: true, onPressed: _busy ? null : () => _setStatus(s, 1, 'Back to active')),
+            Tip(icon: Icons.check, label: 'Activate', primary: true, onPressed: _busy ? null : () => _setStatus(s, 1, 'Back to active')),
           if (status == 3 && mayActivate) Tip(icon: Icons.refresh, label: 'Restore', onPressed: _busy ? null : () => _setStatus(s, 1, 'Subscription restored')),
           if (_canEdit && status != 3) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: _busy ? null : () => _edit(s)),
           if (can('subscriptions', 'change grades') && can('plans', 'view') && status != 3 && (pg?.isNotEmpty ?? false))
@@ -495,7 +503,7 @@ class _UsageState extends State<_Usage> {
             extra: perLearner ? const SizedBox() : null,
             action: Tip(
               icon: Icons.add,
-              label: 'Add month',
+              label: 'Add',
               size: 18,
               onPressed: _busy || _learners.text.trim().isEmpty ? null : () => _save(_month, _learners.text),
             ),
@@ -653,7 +661,7 @@ class _GradesFormState extends State<_GradesForm> {
     title: 'Grades',
     intro: 'The grades of ${widget.sub.str('plan_name')} that ${widget.sub.str('school_name')} uses. Learner usage counts only these.',
     busy: _busy,
-    submit: 'Save grades',
+    submit: 'Save',
     onSubmit: _submit,
     error: _error,
     children: [GradePicks(grades: widget.grades, picked: _picked, onChanged: (s) => setState(() => _picked = s))],

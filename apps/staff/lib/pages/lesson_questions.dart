@@ -97,7 +97,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                 FilterChip(selected: _retired, onSelected: (v) => setState(() => _retired = v), label: Text('Retired (${n(retiredCount)})')),
               if (_canAdd)
                 PageFab(
-                  fab: FabButton(icon: LucideIcons.messageSquarePlus, label: 'Add a question', onPressed: _add),
+                  fab: FabButton(icon: LucideIcons.messageSquarePlus, label: 'Add', hint: 'Add a question', onPressed: _add),
                 ),
             ],
           ),
@@ -117,7 +117,8 @@ class _QuestionsTabState extends State<QuestionsTab> {
       return EmptyState(
         icon: Icons.layers_outlined,
         title: 'No questions yet',
-        body: _canAdd ? 'Add questions with the add button. Each one is reviewed like the lesson.' : 'Nobody has written questions for this lesson.',
+        body: _canAdd ? 'Each question is reviewed like the lesson.' : 'Nobody has written questions for this lesson.',
+        action: _canAdd ? Tip(icon: LucideIcons.messageSquarePlus, label: 'Add', hint: 'Add a question', primary: true, onPressed: _add) : null,
       );
     }
     return Column(
@@ -251,7 +252,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
     context,
     title: 'Publish this question now?',
     body: 'It goes live without waiting for three approvals.',
-    action: 'Publish now',
+    action: 'Publish',
     danger: false,
     run: () async {
       await api.publish('questions', widget.id, _it!.latest!.str('version'));
@@ -264,7 +265,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
     context,
     title: 'Retire this question?',
     body: 'It leaves the question bank and any review in progress stops. Its versions and reviews are kept.',
-    action: 'Retire question',
+    action: 'Retire',
     run: () async {
       await api.retireQuestion(widget.id);
       toast('Question retired');
@@ -331,12 +332,9 @@ class _QuestionPanelState extends State<QuestionPanel> {
         ),
         if (live && _may('edit') && !widget.lessonRetired) ...[
           SizedBox(width: wide ? 14 : 8),
-          Tip(icon: Icons.edit_outlined, label: 'Edit (saves a new version)', onPressed: it == null ? null : _edit),
+          Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: it == null ? null : _edit),
         ],
-        if (live && _may('retire')) ...[
-          SizedBox(width: wide ? 14 : 8),
-          Tip(icon: Icons.delete_outline, label: 'Retire question', danger: true, onPressed: _retire),
-        ],
+        if (live && _may('retire')) ...[SizedBox(width: wide ? 14 : 8), Tip(icon: Icons.delete_outline, label: 'Retire', danger: true, onPressed: _retire)],
         if (live && it?.latest != null && session.can('jobs', 'start AI run', widget.chain)) ...[
           SizedBox(width: wide ? 14 : 8),
           // Phones: a 40px round button, as the web's .ai-try-btn; wider screens show the label.
@@ -350,14 +348,11 @@ class _QuestionPanelState extends State<QuestionPanel> {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   visualDensity: VisualDensity.compact,
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [Icon(Icons.auto_awesome_outlined, size: 16), SizedBox(width: 8), Text('Try marking')],
-                ),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.auto_awesome_outlined, size: 16), SizedBox(width: 8), Text('Test')]),
               ),
             )
           else
-            Tip(icon: Icons.auto_awesome_outlined, label: 'Try marking a sample answer', onPressed: () => openTryMarking(context, q)),
+            Tip(icon: Icons.auto_awesome_outlined, label: 'Test', onPressed: () => openTryMarking(context, q)),
         ],
         // Room for the panel's floating close button.
         const SizedBox(width: 50),
@@ -373,9 +368,8 @@ class _QuestionPanelState extends State<QuestionPanel> {
       StateBar(
         status: StatusLine(status: _status, item: it),
         actions: [
-          if (showPublish) OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
-          if (showSubmit)
-            FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit for review')),
+          if (showPublish) OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish')),
+          if (showSubmit) FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit')),
         ],
       ),
       if (it.sentBack && _status == 0) SentBackNote(canEdit: _may('edit')),
@@ -421,7 +415,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
           spacing: 8,
           children: [
             Text('Viewing an older version · ${v.s('author_name') ?? sourceName(v['source'])} · ${dateTime(v.n('created'))}', style: Ex.mutedSmall),
-            TextButton(onPressed: () => setState(() => _viewing = null), child: const Text('Back to latest')),
+            TextButton(onPressed: () => setState(() => _viewing = null), child: const Text('Latest')),
           ],
         ),
         FutureBuilder<Json>(

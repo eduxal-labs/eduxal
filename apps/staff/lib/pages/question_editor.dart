@@ -221,7 +221,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
               _Figures(ids: _doc.figures, media: _doc.media, busy: _uploading, onAdd: () => _addFigure(_doc.figures), onChanged: () => setState(() {})),
               Caps(
                 'Parts',
-                trailing: Tip(icon: LucideIcons.plus, label: 'Add a part', onPressed: _doc.parts.length >= 26 ? null : _addPart),
+                trailing: Tip(icon: LucideIcons.plus, label: 'Add', hint: 'Add a part', onPressed: _doc.parts.length >= 26 ? null : _addPart),
               ),
               for (final (i, p) in _doc.parts.indexed)
                 _PartEditor(
@@ -260,8 +260,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
               runSpacing: 10,
               children: [
                 OutlinedButton(onPressed: _busy ? null : _close, child: const Text('Cancel')),
-                if (widget.canSubmit && !_draft)
-                  OutlinedButton(onPressed: _busy || _uploading ? null : () => _save(true), child: const Text('Save and submit')),
+                if (widget.canSubmit && !_draft) OutlinedButton(onPressed: _busy || _uploading ? null : () => _save(true), child: const Text('Submit')),
                 FilledButton(
                   onPressed: _busy || _uploading ? null : () => _save(false),
                   child: Text(
@@ -271,7 +270,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
                         ? 'Done'
                         : editing
                         ? 'Save'
-                        : 'Add question',
+                        : 'Add',
                   ),
                 ),
               ],
@@ -307,7 +306,7 @@ class _Figures extends StatelessWidget {
               ),
             ),
             if (busy) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-            Tip(icon: LucideIcons.imagePlus, label: 'Add an image', onPressed: busy || ids.length >= 10 ? null : onAdd),
+            Tip(icon: LucideIcons.imagePlus, label: 'Add', hint: 'Add an image', onPressed: busy || ids.length >= 10 ? null : onAdd),
           ],
         ),
         if (ids.isNotEmpty)
@@ -332,7 +331,7 @@ class _Figures extends StatelessWidget {
                           shape: const CircleBorder(),
                           child: Tip(
                             icon: LucideIcons.x,
-                            label: 'Remove the image',
+                            label: 'Remove',
                             size: 16,
                             onPressed: () {
                               ids.remove(id);
@@ -415,9 +414,9 @@ class _PartEditor extends StatelessWidget {
               if (many)
                 MoreTips(
                   tips: [
-                    if (!first) Tip(icon: LucideIcons.arrowUp, label: 'Move up', onPressed: () => onMove!(-1)),
-                    if (!last) Tip(icon: LucideIcons.arrowDown, label: 'Move down', onPressed: () => onMove!(1)),
-                    Tip(icon: LucideIcons.trash2, label: 'Remove the part', danger: true, onPressed: onRemove),
+                    if (!first) Tip(icon: LucideIcons.arrowUp, label: 'Up', onPressed: () => onMove!(-1)),
+                    if (!last) Tip(icon: LucideIcons.arrowDown, label: 'Down', onPressed: () => onMove!(1)),
+                    Tip(icon: LucideIcons.trash2, label: 'Remove', danger: true, onPressed: onRemove),
                   ],
                 ),
             ],
@@ -466,7 +465,8 @@ class _PartEditor extends StatelessWidget {
             'Marking points',
             trailing: Tip(
               icon: LucideIcons.plus,
-              label: 'Add a marking point',
+              label: 'Add',
+              hint: 'Add a marking point',
               onPressed: p.rubric.length >= 50 ? null : () => set(() => p.rubric.add(Rubric())),
             ),
           ),
@@ -475,7 +475,8 @@ class _PartEditor extends StatelessWidget {
             'Answer space',
             trailing: Tip(
               icon: LucideIcons.plus,
-              label: 'Add an answer space',
+              label: 'Add',
+              hint: 'Add an answer space',
               onPressed: p.space.length >= 6 ? null : () => set(() => p.space.add(newSpace(p.space.isEmpty && p.options == null ? 'lines' : 'answer'))),
             ),
           ),
@@ -528,7 +529,7 @@ class _PartEditor extends StatelessWidget {
                 ),
                 Tip(
                   icon: LucideIcons.x,
-                  label: 'Remove option',
+                  label: 'Remove',
                   size: 16,
                   onPressed: p.options!.length <= 2
                       ? null
@@ -542,7 +543,7 @@ class _PartEditor extends StatelessWidget {
             ),
           ),
         if (p.options!.length < 8)
-          TextButton.icon(onPressed: () => set(() => p.options!.add('')), icon: const Icon(LucideIcons.plus, size: 16), label: const Text('Add an option')),
+          Tip(icon: LucideIcons.listPlus, label: 'Add', hint: 'Add an option', size: 16, onPressed: () => set(() => p.options!.add(''))),
       ],
     ),
   );
@@ -575,12 +576,7 @@ class _PartEditor extends StatelessWidget {
                 decoration: const InputDecoration(labelText: 'What earns the marks', isDense: true),
               ),
             ),
-            Tip(
-              icon: LucideIcons.x,
-              label: 'Remove the marking point',
-              size: 16,
-              onPressed: p.rubric.length <= 1 ? null : () => set(() => p.rubric.removeAt(j)),
-            ),
+            Tip(icon: LucideIcons.x, label: 'Remove', size: 16, onPressed: p.rubric.length <= 1 ? null : () => set(() => p.rubric.removeAt(j))),
           ],
         ),
         Padding(
@@ -671,7 +667,7 @@ class _SpaceEditor extends StatelessWidget {
       return TextButton.icon(
         onPressed: () => _put(key, <String, dynamic>{'min': 0, 'max': 10, 'step': 1}),
         icon: const Icon(LucideIcons.plus, size: 16),
-        label: Text('Add the $name axis'),
+        label: Text('Add'),
       );
     }
     return Wrap(
@@ -701,7 +697,7 @@ class _SpaceEditor extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'Label', isDense: true),
           ),
         ),
-        Tip(icon: LucideIcons.x, label: 'Remove the $name axis', size: 16, onPressed: () => _put(key, null)),
+        Tip(icon: LucideIcons.x, label: 'Remove', size: 16, onPressed: () => _put(key, null)),
       ],
     );
   }
@@ -790,7 +786,7 @@ class _SpaceEditor extends StatelessWidget {
                   onChanged: (k) => k == null || k == kind ? null : onKind(k),
                 ),
               ),
-              Tip(icon: LucideIcons.x, label: 'Remove the answer space', size: 16, onPressed: onRemove),
+              Tip(icon: LucideIcons.x, label: 'Remove', size: 16, onPressed: onRemove),
             ],
           ),
           if (settings.isNotEmpty) ...[

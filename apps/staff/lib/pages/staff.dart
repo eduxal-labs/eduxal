@@ -118,9 +118,7 @@ class _StaffPageState extends State<StaffPage> {
               PageHead(
                 title: 'Staff',
                 sub: all == null ? 'Loading…' : '${n(current!)} people work at Eduxal',
-                actions: [
-                  if (session.canAny('employments', 'hire')) Tip(icon: LucideIcons.userPlus, label: 'Add a teacher or staff', primary: true, onPressed: _hire),
-                ],
+                actions: [if (session.canAny('employments', 'hire')) Tip(icon: LucideIcons.userPlus, label: 'Add', primary: true, onPressed: _hire)],
               ),
               if (deps.isEmpty) tabs,
               if (deps.isNotEmpty)
@@ -247,7 +245,7 @@ class _StaffDetailState extends State<StaffDetail> {
       context,
       title: '${s.str('name')} is leaving',
       intro: 'This removes every role and department they hold. It cannot be undone; hiring them again starts fresh.',
-      submit: 'Record leaving',
+      submit: 'Record',
       danger: true,
       fields: [
         FieldSpec('kind', 'Why', type: FieldType.select, required: true, value: kinds.firstOrNull?.$1, options: kinds),
@@ -270,7 +268,7 @@ class _StaffDetailState extends State<StaffDetail> {
       context,
       title: 'Take ${r.str('name')} from ${s.str('name')}?',
       body: 'They lose what this role allows there at once.',
-      action: 'Revoke role',
+      action: 'Revoke',
       run: () => api.revoke(role: r.str('role'), scope: r.i('scope'), object: r.str('object'), kind: 0, holder: s.str('id')),
     );
     if (!ok) return;
@@ -318,9 +316,9 @@ class _StaffDetailState extends State<StaffDetail> {
         if (status < 3)
           Toolbar(
             children: [
-              if (session.canAny('staff', 'edit title')) Tip(icon: LucideIcons.pencil, label: 'Job title', onPressed: () => _editTitle(s)),
+              if (session.canAny('staff', 'edit title')) Tip(icon: LucideIcons.pencil, label: 'Title', onPressed: () => _editTitle(s)),
               if (session.canAny('relations', 'assign role'))
-                Tip(icon: LucideIcons.key, label: 'Grant role', onPressed: () => _goTo('/roles?grant=1&holder=${s.str('id')}')),
+                Tip(icon: LucideIcons.key, label: 'Grant', onPressed: () => _goTo('/roles?grant=1&holder=${s.str('id')}')),
               if (!self && session.can('staff', 'change status'))
                 Tip(icon: status == 2 ? LucideIcons.play : LucideIcons.pause, label: status == 2 ? 'Resume' : 'Pause', onPressed: () => _pause(s)),
               if (!self && (session.can('employments', 'fire') || session.can('employments', 'record quit')))
@@ -381,7 +379,7 @@ class _StaffDetailState extends State<StaffDetail> {
                 last: i == s.list('roles').length - 1,
                 leading: const RowIcon(LucideIcons.key, size: 36),
                 trailing: session.canAny('relations', 'revoke role')
-                    ? Tip(icon: LucideIcons.x, label: 'Revoke role', size: 16, onPressed: () => _revoke(s, r))
+                    ? Tip(icon: LucideIcons.x, label: 'Revoke', size: 16, onPressed: () => _revoke(s, r))
                     : null,
                 children: [
                   Text(r.str('name'), style: Ex.text(size: 15, weight: FontWeight.w600)),

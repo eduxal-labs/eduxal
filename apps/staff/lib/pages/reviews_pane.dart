@@ -126,15 +126,10 @@ class _ReviewPaneState extends State<ReviewPane> {
           ),
         ),
         if (hasLive) ...[
-          Tip(
-            icon: LucideIcons.columns2,
-            label: _compare ? 'Show the new version only' : 'Side by side with live',
-            size: 18,
-            onPressed: () => setState(() => _compare = !_compare),
-          ),
+          Tip(icon: LucideIcons.columns2, label: _compare ? 'Single' : 'Compare', size: 18, onPressed: () => setState(() => _compare = !_compare)),
           const SizedBox(width: 6),
         ],
-        if (d != null) Tip(icon: Icons.arrow_forward, label: 'Open in Curriculum', size: 18, onPressed: () => context.go(d.where.href)),
+        if (d != null) Tip(icon: Icons.arrow_forward, label: 'Open', size: 18, onPressed: () => context.go(d.where.href)),
       ],
     );
   }

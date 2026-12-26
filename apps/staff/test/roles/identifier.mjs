@@ -113,16 +113,16 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   const name = `Ident ${w} ${stamp}`;
   const { p, ctx, bad } = await as(admin, vp);
   await go(p, '/curriculum');
-  await tap(p, 'Add a curriculum');
+  await tap(p, 'Add');
   await type(p, 'CBC', name);
   const sw = p.getByRole('switch', { name: /Students need a curriculum number/ }).or(p.getByRole('checkbox', { name: /Students need a curriculum number/ })).first();
   check(!(await p.getByRole('textbox', { name: 'Assessment number' }).count()), `no number fields while off ${w}`);
   await sw.click(); await p.waitForTimeout(700);
-  await tap(p, 'Add curriculum');
+  await tap(p, 'Add');
   check((await snap(p)).includes("Enter what it's called"), `label required ${w}`);
   await type(p, 'Assessment number', 'Learner number');
   await p.getByRole('button', { name: /^Text/ }).or(p.getByRole('checkbox', { name: /^Text/ })).first().click(); await p.waitForTimeout(400);
-  await tap(p, 'Add curriculum'); await p.waitForTimeout(1500);
+  await tap(p, 'Add'); await p.waitForTimeout(1500);
   const list = (await call('GET', '/system/curriculums', { token: A })).body.items;
   const c = list.find((x) => x.name === name);
   check(c && c.identifier === 'Learner number' && c.numeric === 0, `saved label + text kind ${w}`, c);
@@ -130,18 +130,18 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
 
   // Edit: change to whole number, then turn it off (asks first) and it is cleared.
   await go(p, `/curriculum/${c.id}`);
-  await tap(p, 'Edit curriculum');
+  await tap(p, 'Edit');
   check((await p.getByRole('textbox').filter({ hasText: '' }).count()) > 0, 'form open');
   await p.getByRole('button', { name: /^Whole number/ }).or(p.getByRole('checkbox', { name: /^Whole number/ })).first().click(); await p.waitForTimeout(400);
   await tap(p, 'Update'); await p.waitForTimeout(1500);
   let g = (await call('GET', `/system/curriculums/${c.id}`, { token: A })).body;
   check(g.identifier === 'Learner number' && g.numeric === 1, `edited to whole number ${w}`, g);
-  await tap(p, 'Edit curriculum');
+  await tap(p, 'Edit');
   await p.getByRole('switch', { name: /Students need a curriculum number/ }).or(p.getByRole('checkbox', { name: /Students need a curriculum number/ })).first().click(); await p.waitForTimeout(500);
   await tap(p, 'Update'); await p.waitForTimeout(900);
   check((await snap(p)).includes('Stop asking for Learner number?'), `asks before turning off ${w}`);
   if (process.env.SHOTID) await p.screenshot({ path: `/tmp/look/id-${w}.png` });
-  await tap(p, 'Stop asking'); await p.waitForTimeout(1500);
+  await tap(p, 'Dismiss'); await p.waitForTimeout(1500);
   g = (await call('GET', `/system/curriculums/${c.id}`, { token: A })).body;
   check(g.identifier === null, `turned off ${w}`, g);
   check(bad.length === 0, `no API errors ${w}`, bad);

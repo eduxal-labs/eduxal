@@ -49,8 +49,8 @@ final sections = <Section>[
   ),
   Section('staff', 'Staff', 'Staff', LucideIcons.user, '/staff', 'Company', _any([('staff', 'list')])),
   Section('departments', 'Departments', 'Teams', LucideIcons.building2, '/departments', 'Company', _any([('departments', 'view')])),
-  Section('roles', 'Roles', 'Roles', LucideIcons.key, '/roles', 'Company', _any([('roles', 'list'), ('relations', 'list holders')])),
-  Section('hiring', 'Hiring', 'Hiring', LucideIcons.userPlus, '/hiring', 'Company', _any([('openings', 'list'), ('applications', 'list')])),
+  Section('roles', 'Roles', 'Roles', LucideIcons.key, '/roles', 'Company', _any([('roles', 'list')])),
+  Section('hiring', 'Hiring', 'Hiring', LucideIcons.userPlus, '/hiring', 'Company', _any([('openings', 'list')])),
 ];
 
 const groups = ['Overview', 'Operations', 'Content', 'Company'];

@@ -240,7 +240,7 @@ class _SchoolPickerState extends State<SchoolPicker> {
             Expanded(
               child: Text(v.name.isEmpty ? 'Selected school' : v.name, style: Ex.strong, overflow: TextOverflow.ellipsis),
             ),
-            Tip(icon: Icons.close, label: 'Pick another school', size: 18, onPressed: () => widget.onChanged(null)),
+            Tip(icon: Icons.close, label: 'Change', size: 18, onPressed: () => widget.onChanged(null)),
           ],
         ),
       );

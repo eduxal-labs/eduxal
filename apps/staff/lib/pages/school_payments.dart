@@ -112,7 +112,7 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     context,
     title: 'New keys for ${c.str('name')}',
     intro: 'The old keys stop being used as soon as these are saved.',
-    submit: 'Save keys',
+    submit: 'Save',
     fields: _keyFields,
     onSubmit: (v) async {
       _take(await api.updateChannel(widget.school, c.str('id'), {'key': v.text('key'), 'secret': v.text('secret'), 'passkey': v.text('passkey')}));
@@ -158,7 +158,7 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     return DetailBlock(
       title: 'Payments',
       count: items?.length,
-      trailing: may('add') ? Tip(icon: LucideIcons.creditCardPlus, label: 'Add a paybill or till', size: 18, onPressed: _add) : null,
+      trailing: may('add') ? Tip(icon: LucideIcons.creditCardPlus, label: 'Add', size: 18, onPressed: _add) : null,
       children: [
         if (_error != null && items == null)
           ErrorState(error: _error, retry: _load)
@@ -177,10 +177,10 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     final tips = <Tip>[
       if (may('edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(c)),
       if (may('set primary') && c.i('primary') != 1 && status != 3)
-        Tip(icon: LucideIcons.star, label: 'Make it the main one', onPressed: () => _patch(c, {'primary': true}, '${c.str('name')} is the main one')),
+        Tip(icon: LucideIcons.star, label: 'Main', onPressed: () => _patch(c, {'primary': true}, '${c.str('name')} is the main one')),
       if (may('activate') && status != 2) Tip(icon: LucideIcons.circleCheck, label: 'Activate', onPressed: () => _patch(c, {'status': 2}, 'Active')),
       if (may('disable') && status != 3) Tip(icon: LucideIcons.circleOff, label: 'Disable', onPressed: () => _disable(c)),
-      if (may('rotate credentials')) Tip(icon: LucideIcons.keyRound, label: 'Replace keys', onPressed: () => _rotate(c)),
+      if (may('rotate credentials')) Tip(icon: LucideIcons.keyRound, label: 'Keys', onPressed: () => _rotate(c)),
       if (may('remove')) Tip(icon: LucideIcons.trash2, label: 'Remove', danger: true, onPressed: () => _remove(c)),
     ];
     return ItemLine(
