@@ -333,6 +333,13 @@
    "label": "I am author of a payout"
   },
   {
+   "key": "limits.teacher.id",
+   "name": "teacher",
+   "of": 72,
+   "of_name": "limits",
+   "label": "I am teacher of a limit"
+  },
+  {
    "key": "skills.teacher.subject",
    "name": "teacher",
    "of": 17,
@@ -2503,6 +2510,18 @@
       "name": "created",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "base",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "days",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -2533,6 +2552,13 @@
      "label": "Delete",
      "kind": "write",
      "message": "SchedulesDelete"
+    },
+    {
+     "n": 4,
+     "key": "days",
+     "label": "Change days",
+     "kind": "write",
+     "message": "SchedulesDays"
     }
    ]
   },
@@ -5894,6 +5920,18 @@
       "name": "record",
       "type": "bool",
       "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "load",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "lessons",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -5917,6 +5955,13 @@
      "label": "Set online lessons",
      "kind": "write",
      "message": "SettingsOnline"
+    },
+    {
+     "n": 3,
+     "key": "caps",
+     "label": "Set daily lesson limits",
+     "kind": "write",
+     "message": "SettingsCaps"
     }
    ]
   },
@@ -7041,6 +7086,122 @@
     ]
    },
    "actions": []
+  },
+  {
+   "n": 72,
+   "name": "limits",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "teacher"
+     ],
+     [
+      "subject"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "teacher",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 2,
+      "name": "subject",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "grade",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "stream",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "mode",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "days",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "periods",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "strong",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "LimitsAdd"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "LimitsEdit"
+    },
+    {
+     "n": 3,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "LimitsRemove"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -7075,7 +7236,7 @@
   "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, \"subject\" BLOB, \"kind\" INTEGER, \"adult\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"allocations\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"weekly\" INTEGER NOT NULL, \"doubles\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"stream\", \"subject\", \"teacher\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"allocations_teacher\" ON \"allocations\" (\"teacher\")",
-  "CREATE TABLE IF NOT EXISTS \"schedules\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"schedules\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, \"base\" BLOB, \"days\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"periods\" (\"id\" BLOB NOT NULL, \"schedule\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"schedule\", \"position\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"timetables\" (\"id\" BLOB NOT NULL, \"term\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"timetables_term\" ON \"timetables\" (\"term\")",
@@ -7142,7 +7303,7 @@
   "CREATE INDEX IF NOT EXISTS \"audit_resource_row\" ON \"audit\" (\"resource\", \"row\")",
   "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"channels\" (\"id\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"number\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"account\" TEXT, \"primary\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"low\" INTEGER, \"high\" INTEGER, \"minutes\" INTEGER, \"daily\" INTEGER, \"weekly\" INTEGER, \"record\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"low\" INTEGER, \"high\" INTEGER, \"minutes\" INTEGER, \"daily\" INTEGER, \"weekly\" INTEGER, \"record\" INTEGER, \"load\" INTEGER, \"lessons\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"sheets\" (\"id\" BLOB NOT NULL, \"scan\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"student\" BLOB, \"page\" INTEGER, \"pages\" INTEGER, \"questions\" INTEGER, \"marks\" INTEGER, \"cuts\" TEXT, \"status\" INTEGER NOT NULL, \"problem\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"sheets_scan\" ON \"sheets\" (\"scan\")",
   "CREATE INDEX IF NOT EXISTS \"sheets_student_item\" ON \"sheets\" (\"student\", \"item\")",
@@ -7167,6 +7328,9 @@
   "CREATE TABLE IF NOT EXISTS \"tasks\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"topic\" BLOB, \"lesson\" BLOB, \"meeting\" BLOB, \"marks\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"due\" INTEGER, \"done\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"tasks_student_subject\" ON \"tasks\" (\"student\", \"subject\")",
   "CREATE INDEX IF NOT EXISTS \"tasks_status\" ON \"tasks\" (\"status\")",
-  "CREATE TABLE IF NOT EXISTS \"replies\" (\"task\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"marks\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"picks\" TEXT, \"photo\" INTEGER, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"task\", \"question\")) WITHOUT ROWID"
+  "CREATE TABLE IF NOT EXISTS \"replies\" (\"task\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"marks\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"picks\" TEXT, \"photo\" INTEGER, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"task\", \"question\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"limits\" (\"id\" BLOB NOT NULL, \"teacher\" BLOB, \"subject\" BLOB, \"grade\" BLOB, \"stream\" BLOB, \"mode\" INTEGER NOT NULL, \"days\" INTEGER NOT NULL, \"periods\" INTEGER, \"strong\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"limits_teacher\" ON \"limits\" (\"teacher\")",
+  "CREATE INDEX IF NOT EXISTS \"limits_subject\" ON \"limits\" (\"subject\")"
  ]
 }

@@ -1,29 +1,24 @@
 // Timetable rules: when a teacher's or a subject's lessons may go (the earlier app's teacher and
-// subject constraints, plus teachers away). One rule = one row in the shape agreed for the school's
-// synced `limits` table:
+// subject constraints, plus teachers away). One rule = one row of the school's synced `limits`
+// table (resource 72):
 //   id, teacher? | subject? (exactly one), grade?, stream? (narrow a subject rule),
 //   mode 0 never at these times / 1 only at these times, days (Mon=1 .. Sun=64, like settings.days),
-//   periods? (bit 1 << position of the bell period; null = the whole day), strong (must / try),
-//   created, updated.
-//
-// Until the school engine has that table, rules are kept on this device (DeviceLimits). Everything
-// else reads and writes through [limitsOf], so the switch is in one place:
-//
-// TODO(limits): when the engine has table `limits` and actions limits.add / limits.edit /
-// limits.remove (refresh the contract with tool/contract.sh), replace DeviceLimits in [limitsOf]
-// with SyncedLimits below: read rows with `SELECT * FROM limits`, write with
-//   s.sync.act('limits', 'add', LimitsAdd(id:, teacher:, subject:, grade:, stream:, mode:, days:, periods:, strong:), what:, local: (l) => l.put('limits', row))
-//   s.sync.act('limits', 'edit', LimitsEdit(id:, ...), ...)  /  s.sync.act('limits', 'remove', LimitsRemove(id:), local: (l) => l.remove('limits', {'id': id}))
-// then add 'limits' to the SchoolWatch tables of setup_page.dart, and send the device's rules once
-// (DeviceLimits.all()) with limits.add before clearing its kv keys.
+//   periods? (bit position - 1 of the bell period, positions 1..30; null = the whole day),
+//   strong (must / try), created, updated.
+// Written with limits.add / limits.edit / limits.remove; everyone who generates sees the same rules.
+// Rules made on a device before the school kept them (`ttlimits:<school>`, `ttaway:<school>`) are
+// sent once with limits.add, then cleared.
 
 import 'dart:convert';
+
+import 'package:fixnum/fixnum.dart';
 
 import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../screens/classes_data.dart' show streamName;
 import '../screens/office_a_common.dart' show hm;
+import '../proto/actions.pb.dart';
 import '../session.dart';
 import '../ui/scope.dart';
 import 'solver.dart';
@@ -45,7 +40,7 @@ class Limit {
   /// Weekday bitmask: Monday = 1 .. Sunday = 64.
   final int days;
 
-  /// Bell period positions as a bitmask (1 << position); null = the whole day.
+  /// Bell period positions (1..30) as a bitmask, bit position - 1; null = the whole day.
   final int? periods;
   final bool strong;
   final int created;
@@ -62,12 +57,14 @@ class Limit {
   Set<int>? get positions => periods == null
       ? null
       : {
-          for (var p = 0; p < 62; p++)
-            if (periods! & (1 << p) != 0) p,
+          for (var b = 0; b < 30; b++)
+            if (periods! & (1 << b) != 0) b + 1,
         };
 
+  /// The bit of a bell period position (1..30); 0 for a position the school's rules cannot name.
+  static int bit(int position) => position >= 1 && position <= 30 ? 1 << (position - 1) : 0;
   static int daysOf(Iterable<int> weekdays) => weekdays.fold(0, (m, d) => m | (1 << (d - 1)));
-  static int? periodsOf(Iterable<int>? positions) => positions?.fold<int>(0, (m, p) => m | (1 << p));
+  static int? periodsOf(Iterable<int>? positions) => positions?.fold<int>(0, (m, p) => m | bit(p));
 
   Limit copyWith({String? teacher, String? subject, String? grade, String? stream, int? mode, int? days, int? periods, bool wholeDay = false, bool? strong}) => Limit(
     id: id,
@@ -133,16 +130,109 @@ class Limit {
 
 abstract class LimitStore {
   List<Limit> all();
-  void add(Limit l);
+  void add(Limit l, {String? what});
   void edit(Limit l);
   void remove(String id);
 }
 
-/// The one place that decides where rules live (see the TODO at the top).
-LimitStore limitsOf(SchoolCtx s) => DeviceLimits(s);
+/// The school's rules, synced. Sends this device's older rules first (once).
+LimitStore limitsOf(SchoolCtx s) {
+  final synced = SyncedLimits(s);
+  // after the current frame (this is often called while building), once per school and run
+  if (_uploaded.add(s.id)) Future.microtask(() => synced.upload(DeviceLimits(s)));
+  return synced;
+}
 
-/// Rules kept in this device's own store, per school. Reads the older "teachers away" entries
-/// (`ttaway:<school>`, by clock time) once and turns them into rules.
+final _uploaded = <String>{};
+
+/// The school's own `limits` table: reads the synced rows, writes through the engine.
+class SyncedLimits implements LimitStore {
+  SyncedLimits(this.s);
+  final SchoolCtx s;
+
+  @override
+  List<Limit> all() => [for (final r in s.db.select('SELECT * FROM limits ORDER BY created')) Limit.fromRow(r)];
+
+  static List<int>? _b(String? hex) => hex == null ? null : bytesOf(hex);
+
+  Map<String, Object?> _row(Limit l) => {
+    'id': bytesOf(l.id),
+    'teacher': _b(l.teacher),
+    'subject': _b(l.subject),
+    'grade': _b(l.grade),
+    'stream': _b(l.stream),
+    'mode': l.mode,
+    'days': l.days,
+    'periods': l.periods == 0 ? null : l.periods,
+    'strong': l.strong ? 1 : 0,
+    'created': l.created,
+    'updated': DateTime.now().millisecondsSinceEpoch,
+  };
+
+  @override
+  void add(Limit l, {String? what}) => s.sync.act(
+    'limits',
+    'add',
+    LimitsAdd(
+      id: bytesOf(l.id),
+      teacher: _b(l.teacher),
+      subject: _b(l.subject),
+      grade: _b(l.grade),
+      stream: _b(l.stream),
+      mode: Int64(l.mode),
+      days: Int64(l.days),
+      periods: l.periods == null || l.periods == 0 ? null : Int64(l.periods!),
+      strong: l.strong,
+    ),
+    what: what ?? 'Add the timetable rule "${limitWords(s.db, l)}"',
+    local: (x) => x.put('limits', _row(l)),
+  );
+
+  @override
+  void edit(Limit l) => s.sync.act(
+    'limits',
+    'edit',
+    LimitsEdit(
+      id: bytesOf(l.id),
+      teacher: _b(l.teacher),
+      subject: _b(l.subject),
+      grade: _b(l.grade),
+      stream: _b(l.stream),
+      mode: Int64(l.mode),
+      days: Int64(l.days),
+      periods: l.periods == null || l.periods == 0 ? null : Int64(l.periods!),
+      strong: l.strong,
+    ),
+    what: 'Change the timetable rule "${limitWords(s.db, l)}"',
+    local: (x) => x.put('limits', _row(l)),
+  );
+
+  @override
+  void remove(String id) {
+    final r = s.db.first('SELECT * FROM limits WHERE id = ?', [bytesOf(id)]);
+    s.sync.act(
+      'limits',
+      'remove',
+      LimitsRemove(id: bytesOf(id)),
+      what: r == null ? 'Remove a timetable rule' : 'Remove the timetable rule "${limitWords(s.db, Limit.fromRow(r))}"',
+      local: (x) => x.remove('limits', {'id': bytesOf(id)}),
+    );
+  }
+
+  /// Sends rules kept only on this device (from before the school kept them), then clears them.
+  void upload(DeviceLimits device) {
+    final mine = device.all();
+    if (mine.isEmpty) return;
+    for (final l in mine) {
+      if (s.db.first('SELECT id FROM limits WHERE id = ?', [bytesOf(l.id)]) != null) continue;
+      add(l, what: 'Share the timetable rule "${limitWords(s.db, l)}" with the school');
+    }
+    device.clear();
+  }
+}
+
+/// Rules kept in this device's own store, per school, from before the school kept them. Reads the
+/// older "teachers away" entries (`ttaway:<school>`, by clock time) and turns them into rules.
 class DeviceLimits implements LimitStore {
   DeviceLimits(this.s);
   final SchoolCtx s;
@@ -165,7 +255,13 @@ class DeviceLimits implements LimitStore {
   void _save(List<Limit> ls) => session.user.put(_key, ls.isEmpty ? null : jsonEncode([for (final l in ls) l.toJson()]));
 
   @override
-  void add(Limit l) => _save([...all(), l]);
+  void add(Limit l, {String? what}) => _save([...all(), l]);
+
+  /// Forgets this device's rules (after they went to the school).
+  void clear() {
+    session.user.put(_key, null);
+    session.user.put(_oldKey, null);
+  }
 
   @override
   void edit(Limit l) => _save([for (final x in all()) x.id == l.id ? l : x]);
@@ -231,7 +327,7 @@ String limitWhen(Db db, Limit l) {
     for (final p in ps)
       () {
         final s = db.value('SELECT starts FROM periods WHERE position = ? AND kind = 0 GROUP BY starts ORDER BY count(*) DESC LIMIT 1', [p]) as int?;
-        return s == null ? 'period ${p + 1}' : hm(s);
+        return s == null ? 'period $p' : hm(s);
       }(),
   ];
   return '${every ? 'every day at' : '${days.map((d) => _dayShort[d - 1]).join(', ')} at'} ${times.join(', ')}';

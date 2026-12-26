@@ -47,17 +47,26 @@ Future<Map> signIn(String phone, String name) async {
     (s, b) = await call('POST', '/auth/login', json: {'phone': phone});
   }
   expect(s, 200, reason: 'login $b');
-  final (_, v) = await call('POST', '/auth/verify', json: {
-    'phone': phone,
-    'code': b['code'],
-    'device': {'name': 'Test', 'platform': 2},
-  });
+  final (_, v) = await call(
+    'POST',
+    '/auth/verify',
+    json: {
+      'phone': phone,
+      'code': b['code'],
+      'device': {'name': 'Test', 'platform': 2},
+    },
+  );
   if (v['next'] == 'signed_in') return v as Map;
-  final (s2, set) = await call('POST', '/auth/setup', token: v['setup'] as String, json: {
-    'name': name,
-    'terms': true,
-    'device': {'name': 'Test', 'platform': 2},
-  });
+  final (s2, set) = await call(
+    'POST',
+    '/auth/setup',
+    token: v['setup'] as String,
+    json: {
+      'name': name,
+      'terms': true,
+      'device': {'name': 'Test', 'platform': 2},
+    },
+  );
   expect(s2, 201, reason: 'setup $set');
   return set as Map;
 }
@@ -117,12 +126,17 @@ void main() {
     grade = g['id'] as String;
     await call('POST', '/system/grades/$grade/subjects', token: a, json: {'name': 'Mathematics'});
     final ownerPhone = randomPhone();
-    final (s, sch) = await call('POST', '/system/schools', token: a, json: {
-      'name': 'Dart Test School',
-      'slug': 'dart-$stamp',
-      'country': 'KE',
-      'owner': {'phone': ownerPhone, 'name': 'Olive Owner'},
-    });
+    final (s, sch) = await call(
+      'POST',
+      '/system/schools',
+      token: a,
+      json: {
+        'name': 'Dart Test School',
+        'slug': 'dart-$stamp',
+        'country': 'KE',
+        'owner': {'phone': ownerPhone, 'name': 'Olive Owner'},
+      },
+    );
     expect(s, 201, reason: '$sch');
     school = sch['id'] as String;
     await call('PUT', '/system/schools/$school/curriculums/${cur['id']}', token: a);
@@ -149,9 +163,15 @@ void main() {
     d.sync.connect();
     await d.live();
     final stream = newId();
-    d.sync.act('streams', 'create', StreamsCreate(id: stream, grade: bytesOf(grade), name: 'Blue', year: Int64(2026)), what: 'Opened 7 Blue', local: (l) {
-      l.put('streams', {'id': stream, 'grade': bytesOf(grade), 'name': 'Blue', 'year': 2026});
-    });
+    d.sync.act(
+      'streams',
+      'create',
+      StreamsCreate(id: stream, grade: bytesOf(grade), name: 'Blue', year: Int64(2026)),
+      what: 'Opened 7 Blue',
+      local: (l) {
+        l.put('streams', {'id': stream, 'grade': bytesOf(grade), 'name': 'Blue', 'year': 2026});
+      },
+    );
     expect(d.count('streams', 'id = ?', [stream]), 1, reason: 'optimistic row is there at once');
     await d.settled();
     expect(d.count('changes', 'status = 2'), 1);
@@ -162,7 +182,12 @@ void main() {
     final other = await Device.make(school, owner);
     other.sync.connect();
     await other.live();
-    other.sync.act('streams', 'rename', StreamsRename(id: stream, name: 'Blue A'), what: 'Renamed');
+    other.sync.act(
+      'streams',
+      'rename',
+      StreamsRename(id: stream, name: 'Blue A'),
+      what: 'Renamed',
+    );
     await other.settled();
     await other.sync.close();
 
@@ -179,6 +204,103 @@ void main() {
     await again.sync.close();
   });
 
+  test('timetable rules, daily limits and short-day bell times sync to every device', () async {
+    final a = await Device.make(school, owner);
+    final b = await Device.make(school, owner);
+    a.sync.connect();
+    b.sync.connect();
+    await a.live();
+    await b.live();
+    await until(() => a.count('subjects') > 0, what: 'subjects');
+    final subject = a.sync.db.value('SELECT id FROM subjects LIMIT 1') as List<int>;
+    // a rule: never on Friday in the first lesson (position 1 = bit 0), must hold
+    final id = newId();
+    a.sync.act(
+      'limits',
+      'add',
+      LimitsAdd(id: id, subject: subject, mode: Int64(0), days: Int64(16), periods: Int64(1), strong: true),
+      what: 'Add a rule',
+      local: (l) => l.put('limits', {'id': id, 'subject': subject, 'mode': 0, 'days': 16, 'periods': 1, 'strong': 1, 'created': 0, 'updated': 0}),
+    );
+    await a.settled();
+    await until(() => b.count('limits', 'id = ?', [id]) == 1, what: 'rule on the other device');
+    expect(b.sync.db.value('SELECT periods FROM limits WHERE id = ?', [id]), 1);
+    // edit replaces the rule: try, whole day
+    a.sync.act(
+      'limits',
+      'edit',
+      LimitsEdit(id: id, subject: subject, mode: Int64(1), days: Int64(3), strong: false),
+      what: 'Change a rule',
+    );
+    await a.settled();
+    await until(() => b.sync.db.value('SELECT mode FROM limits WHERE id = ?', [id]) == 1, what: 'edited rule');
+    expect(b.sync.db.value('SELECT periods FROM limits WHERE id = ?', [id]), isNull);
+    // a rule for someone who is not a teacher is refused and rolled back
+    final bad = newId();
+    a.sync.act(
+      'limits',
+      'add',
+      LimitsAdd(id: bad, teacher: newId(), mode: Int64(0), days: Int64(1), strong: true),
+      what: 'Add a rule for a non-teacher',
+      local: (l) => l.put('limits', {'id': bad, 'teacher': newId(), 'mode': 0, 'days': 1, 'strong': 1, 'created': 0, 'updated': 0}),
+    );
+    await until(() => a.count('changes', 'status = 3') > 0, what: 'refusal');
+    expect(a.count('limits', 'id = ?', [bad]), 0, reason: 'rolled back');
+    a.sync.db.execute('DELETE FROM changes WHERE status = 3');
+    a.sync.act(
+      'limits',
+      'remove',
+      LimitsRemove(id: id),
+      what: 'Remove a rule',
+      local: (l) => l.remove('limits', {'id': id}),
+    );
+    await a.settled();
+    await until(() => b.count('limits', 'id = ?', [id]) == 0, what: 'removed rule');
+    // daily limits
+    a.sync.act(
+      'settings',
+      'caps',
+      SettingsCaps(load: Int64(6), lessons: Int64(8)),
+      what: 'Daily limits',
+    );
+    await a.settled();
+    await until(() => b.sync.db.value('SELECT load FROM settings') == 6 && b.sync.db.value('SELECT lessons FROM settings') == 8, what: 'caps');
+    // short Friday
+    final full = newId(), short = newId();
+    a.sync.act(
+      'schedules',
+      'create',
+      SchedulesCreate(id: full, name: 'Main'),
+      what: 'Bells',
+    );
+    a.sync.act(
+      'schedules',
+      'create',
+      SchedulesCreate(id: short, name: 'Main · Friday', base: full, days: Int64(16)),
+      what: 'Short Friday',
+    );
+    a.sync.act(
+      'periods',
+      'create',
+      PeriodsCreate(id: newId(), schedule: short, name: 'Period 1', starts: Int64(480), ends: Int64(520), kind: Int64(0), position: Int64(1)),
+      what: 'Period',
+    );
+    await a.settled();
+    await until(() => b.count('schedules', 'id = ?', [short]) == 1, what: 'short schedule');
+    expect(b.sync.db.value('SELECT days FROM schedules WHERE id = ?', [short]), 16);
+    expect(hexOf(b.sync.db.value('SELECT base FROM schedules WHERE id = ?', [short])), hexOf(full));
+    a.sync.act(
+      'schedules',
+      'days',
+      SchedulesDays(id: short, days: Int64(48)),
+      what: 'Short Friday and Saturday',
+    );
+    await a.settled();
+    await until(() => b.sync.db.value('SELECT days FROM schedules WHERE id = ?', [short]) == 48, what: 'days changed');
+    await a.sync.close();
+    await b.sync.close();
+  });
+
   test('live: a change from one device reaches another that is connected', () async {
     final a = await Device.make(school, owner), b = await Device.make(school, owner);
     a.sync.connect();
@@ -186,7 +308,12 @@ void main() {
     await a.live();
     await b.live();
     final term = newId();
-    a.sync.act('terms', 'create', TermsCreate(id: term, year: Int64(2031), number: Int64(1), name: 'Term 1 2031', starts: Int64(1924992000000), ends: Int64(1932000000000)), what: 'Added a term');
+    a.sync.act(
+      'terms',
+      'create',
+      TermsCreate(id: term, year: Int64(2031), number: Int64(1), name: 'Term 1 2031', starts: Int64(1924992000000), ends: Int64(1932000000000)),
+      what: 'Added a term',
+    );
     await until(() => b.count('terms', 'id = ?', [term]) == 1, what: 'term on the other device');
     await a.sync.close();
     await b.sync.close();
@@ -202,13 +329,25 @@ void main() {
     final off = d.restarted();
     // not connected: everything waits
     final s1 = newId();
-    off.sync.act('students', 'admit', StudentsAdmit(id: s1, name: 'Amina Ali', number: Int64(0), gender: Int64(1), stream: stream as List<int>), what: 'Admitted Amina Ali', local: (l) {
-      l.put('students', {'id': s1, 'name': 'Amina Ali', 'number': 0, 'gender': 1, 'status': 0});
-    });
+    off.sync.act(
+      'students',
+      'admit',
+      StudentsAdmit(id: s1, name: 'Amina Ali', number: Int64(0), gender: Int64(1), stream: stream as List<int>),
+      what: 'Admitted Amina Ali',
+      local: (l) {
+        l.put('students', {'id': s1, 'name': 'Amina Ali', 'number': 0, 'gender': 1, 'status': 0});
+      },
+    );
     // a duplicate id: the school refuses it
-    off.sync.act('students', 'admit', StudentsAdmit(id: s1, name: 'Amina Again', number: Int64(0), gender: Int64(1)), what: 'Admitted Amina Again', local: (l) {
-      l.put('students', {'id': s1, 'name': 'Amina Again'});
-    });
+    off.sync.act(
+      'students',
+      'admit',
+      StudentsAdmit(id: s1, name: 'Amina Again', number: Int64(0), gender: Int64(1)),
+      what: 'Admitted Amina Again',
+      local: (l) {
+        l.put('students', {'id': s1, 'name': 'Amina Again'});
+      },
+    );
     expect(off.sync.waiting, 2);
     expect(off.sync.online, isFalse);
     expect(off.sync.db.value('SELECT name FROM students WHERE id = ?', [s1]), 'Amina Again');
@@ -237,7 +376,12 @@ void main() {
     final o = await Device.make(school, owner);
     o.sync.connect();
     await o.live();
-    o.sync.act('staff', 'add', StaffAdd(phone: teacherPhone, name: '', title: 'Teacher', teacher: true), what: 'Added Tom');
+    o.sync.act(
+      'staff',
+      'add',
+      StaffAdd(phone: teacherPhone, name: '', title: 'Teacher', teacher: true),
+      what: 'Added Tom',
+    );
     await o.settled();
     expect(o.count('changes', 'status = 3'), 0, reason: 'staff.add applied');
 
@@ -282,13 +426,33 @@ void main() {
     // a subject of the school's grade, from the curriculum copy
     final sub = d.sync.db.first('SELECT id, grade FROM subjects LIMIT 1');
     final exam = newId(), paper = newId(), kid = newId();
-    d.sync.act('students', 'admit', StudentsAdmit(id: kid, name: 'Exam Kid', number: Int64(0), gender: Int64(0), stream: stream), what: 'Admit');
-    d.sync.act('exams', 'create', ExamsCreate(id: exam, name: 'Opener', term: term, starts: Int64(now), ends: Int64(now + 86400000)), what: 'Exam');
+    d.sync.act(
+      'students',
+      'admit',
+      StudentsAdmit(id: kid, name: 'Exam Kid', number: Int64(0), gender: Int64(0), stream: stream),
+      what: 'Admit',
+    );
+    d.sync.act(
+      'exams',
+      'create',
+      ExamsCreate(id: exam, name: 'Opener', term: term, starts: Int64(now), ends: Int64(now + 86400000)),
+      what: 'Exam',
+    );
     if (sub != null) {
-      d.sync.act('papers', 'add', PapersAdd(id: paper, exam: exam, grade: sub['grade'] as List<int>, subject: sub['id'] as List<int>, marks: Int64(50)), what: 'Paper');
+      d.sync.act(
+        'papers',
+        'add',
+        PapersAdd(id: paper, exam: exam, grade: sub['grade'] as List<int>, subject: sub['id'] as List<int>, marks: Int64(50)),
+        what: 'Paper',
+      );
       d.sync.act('exams', 'schedule', ExamsSchedule(id: exam), what: 'Schedule');
       d.sync.act('exams', 'mark', ExamsMark(id: exam), what: 'Mark');
-      d.sync.act('results', 'score', ResultsScore(student: kid, item: paper, score: Int64(40)), what: 'Score');
+      d.sync.act(
+        'results',
+        'score',
+        ResultsScore(student: kid, item: paper, score: Int64(40)),
+        what: 'Score',
+      );
     }
     await d.settled();
     expect(d.count('changes', 'status = 3'), 0, reason: '${d.sync.db.select('SELECT code, error FROM changes WHERE status = 3')}');
@@ -314,7 +478,18 @@ void main() {
     d.sync.connect();
     await d.live();
     final notice = newId();
-    d.sync.act('notices', 'draft', NoticesDraft(id: notice, title: 'Trip', body: 'Forms attached', audience: Int64(3), targets: [NoticesDraft_TargetsItem(scope: Int64(0))]), what: 'Draft');
+    d.sync.act(
+      'notices',
+      'draft',
+      NoticesDraft(
+        id: notice,
+        title: 'Trip',
+        body: 'Forms attached',
+        audience: Int64(3),
+        targets: [NoticesDraft_TargetsItem(scope: Int64(0))],
+      ),
+      what: 'Draft',
+    );
     await d.settled();
     final client = SchoolApi(ApiClient(base: base, tokens: d.tokens));
     final pdf = Uint8List.fromList('%PDF-1.4 test'.codeUnits);

@@ -50,6 +50,24 @@ class GenData {
   late final Map<String, List<TtPeriod>> periods = {
     for (final s in input.streams) s.id: [...s.periods]..sort((a, b) => a.position.compareTo(b.position)),
   };
+
+  /// Every period by id, short-day ones too.
+  late final Map<String, TtPeriod> anyPeriod = {
+    for (final s in input.streams) ...{
+      for (final p in s.periods) p.id: p,
+      for (final ps in s.byDay.values)
+        for (final p in ps) p.id: p,
+    },
+  };
+
+  /// The row of the full bell times a lesson shows in: its own period, or on a short day the one
+  /// in the same place (position).
+  String? rowOf(String stream, String period) {
+    final ps = periods[stream] ?? const <TtPeriod>[];
+    if (ps.any((p) => p.id == period)) return period;
+    final p = anyPeriod[period];
+    return p == null ? null : ps.where((x) => x.position == p.position).firstOrNull?.id;
+  }
 }
 
 final _heavy = RegExp(r'math|science|physics|chemistry|biology', caseSensitive: false);
@@ -60,26 +78,25 @@ GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = co
   final streams = <String, String>{};
   final ttStreams = <TtStream>[];
   final bySchedule = <String, List<TtPeriod>>{};
+  List<TtPeriod> periodsOf(Object sch) => [
+    for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [sch]))
+      TtPeriod(hexOf(p['id']), kind: (p['kind'] as int?) ?? 0, position: (p['position'] as int?) ?? 0, starts: (p['starts'] as int?) ?? 0, ends: (p['ends'] as int?) ?? 0),
+  ];
+  // short-day bell times: full schedule -> weekday -> the stand-in's periods
+  final shortDays = <String, Map<int, List<TtPeriod>>>{};
+  for (final v in db.select('SELECT id, base, days FROM schedules WHERE base IS NOT NULL')) {
+    final ps = periodsOf(v['id']!);
+    final m = shortDays.putIfAbsent(hexOf(v['base']), () => {});
+    for (var day = 1; day <= 7; day++) {
+      if (((v['days'] as int?) ?? 0) & (1 << (day - 1)) != 0) m[day] = ps;
+    }
+  }
   for (final r in db.select('SELECT s.id, s.schedule FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE s.closed IS NULL ORDER BY g.position, s.name')) {
     final id = hexOf(r['id']);
     streams[id] = streamName(db, id);
     final sch = r['schedule'];
-    final ps = sch == null
-        ? const <TtPeriod>[]
-        : bySchedule.putIfAbsent(
-            hexOf(sch),
-            () => [
-              for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [sch]))
-                TtPeriod(
-                  hexOf(p['id']),
-                  kind: (p['kind'] as int?) ?? 0,
-                  position: (p['position'] as int?) ?? 0,
-                  starts: (p['starts'] as int?) ?? 0,
-                  ends: (p['ends'] as int?) ?? 0,
-                ),
-            ],
-          );
-    ttStreams.add(TtStream(id, ps));
+    final ps = sch == null ? const <TtPeriod>[] : bySchedule.putIfAbsent(hexOf(sch), () => periodsOf(sch));
+    ttStreams.add(TtStream(id, ps, byDay: sch == null ? const {} : (shortDays[hexOf(sch)] ?? const {})));
   }
   final allocs = <String, GenAlloc>{};
   final teachers = <String, String>{};
@@ -115,6 +132,8 @@ GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = co
       keep: keep,
       away: away,
       limits: [for (final l in limits) l.toTt(ruleAllocs, limitWords(db, l))],
+      load: (db.value('SELECT load FROM settings LIMIT 1') as int?) ?? 0,
+      lessons: (db.value('SELECT lessons FROM settings LIMIT 1') as int?) ?? 0,
     ),
     streams,
     allocs,
@@ -122,8 +141,18 @@ GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = co
   );
 }
 
-TtInput _withSeed(TtInput i, int seed) =>
-    TtInput(streams: i.streams, allocations: i.allocations, days: i.days, keep: i.keep, away: i.away, limits: i.limits, seed: seed, budgetMs: i.budgetMs);
+TtInput _withSeed(TtInput i, int seed) => TtInput(
+  streams: i.streams,
+  allocations: i.allocations,
+  days: i.days,
+  keep: i.keep,
+  away: i.away,
+  limits: i.limits,
+  load: i.load,
+  lessons: i.lessons,
+  seed: seed,
+  budgetMs: i.budgetMs,
+);
 
 // ---------- saving ----------
 
@@ -450,7 +479,9 @@ class _GeneratePageState extends State<GeneratePage> {
       if (p.stream != st) continue;
       final a = d.allocs[p.allocation];
       final who = a?.teacherName ?? '';
-      cells['${p.day}:${p.period}'] = _Cell(a?.subject ?? 'Lesson', wide ? who : who.split(' ').first, p.span, a?.subject ?? '', p.kept);
+      final row = d.rowOf(st, p.period);
+      if (row == null) continue;
+      cells['${p.day}:$row'] = _Cell(a?.subject ?? 'Lesson', wide ? who : who.split(' ').first, p.span, a?.subject ?? '', p.kept);
     }
     return _WeekGrid(periods: periods, days: d.input.days, cells: cells, wide: wide, colorOf: _colorFor);
   }
@@ -472,8 +503,7 @@ class _GeneratePageState extends State<GeneratePage> {
     final cells = <String, _Cell>{};
     for (final p in mine) {
       final a = d.allocs[p.allocation]!;
-      final ps = d.periods[p.stream] ?? const <TtPeriod>[];
-      final first = ps.where((x) => x.id == p.period).firstOrNull;
+      final first = d.anyPeriod[p.period];
       if (first == null) continue;
       // same period, or the row its time overlaps (another bell schedule)
       final row = rows.where((x) => x.id == p.period).firstOrNull ?? rows.where((x) => x.kind == 0 && x.starts < first.ends && first.starts < x.ends).firstOrNull;

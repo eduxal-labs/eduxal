@@ -72,7 +72,7 @@ class _Alloc {
 }
 
 class _Class {
-  _Class(this.id, this.name, this.grade, this.gradeName, this.schedule, this.scheduleName, this.periods);
+  _Class(this.id, this.name, this.grade, this.gradeName, this.schedule, this.scheduleName, this.periods, [this.byDay = const {}]);
   final String id;
   final String name;
   final String? grade;
@@ -82,6 +82,11 @@ class _Class {
 
   /// Bell periods in order (lessons, breaks, lunch).
   final List<TtPeriod> periods;
+
+  /// Short-day bell times: weekday (1 = Monday) -> that day's periods.
+  final Map<int, List<TtPeriod>> byDay;
+  List<TtPeriod> periodsOn(int weekday) => byDay[weekday] ?? periods;
+  int lessonsOn(int weekday) => periodsOn(weekday).where((p) => p.kind == 0).length;
   late final int lessonsADay = periods.where((p) => p.kind == 0).length;
   late final bool doubleRoom = [
     for (var i = 0; i + 1 < periods.length; i++)
@@ -94,7 +99,7 @@ class _Class {
 }
 
 class _Data {
-  _Data(this.terms, this.days, this.hasPublished, this.classes, this.schedules);
+  _Data(this.terms, this.days, this.hasPublished, this.classes, this.schedules, this.load, this.lessons);
   final List<(String, String)> terms;
   final int days;
   final bool hasPublished;
@@ -102,19 +107,35 @@ class _Data {
 
   /// Bell schedules: id -> (name, lesson periods a day).
   final Map<String, (String, int)> schedules;
+
+  /// Daily limits (settings.load / settings.lessons): 0 = none.
+  final int load;
+  final int lessons;
   late final List<int> weekdays = teachingWeekdays(days);
   late final Map<String, _Alloc> allocs = {
     for (final c in classes)
       for (final a in c.allocs) a.id: a,
   };
   late final Map<String, String> teachers = {for (final a in allocs.values) a.teacher: a.teacherName};
-  int capacity(_Class c) => c.lessonsADay * weekdays.length;
+  int capacity(_Class c) => weekdays.fold(0, (n, day) => n + (lessons > 0 ? min(c.lessonsOn(day), lessons) : c.lessonsOn(day)));
 }
 
 _Data _read(Db db) {
   final schedules = <String, (String, int)>{};
   final periods = <String, List<TtPeriod>>{};
-  for (final r in db.select('SELECT sc.id, sc.name FROM schedules sc ORDER BY sc.name')) {
+  // short-day versions: base schedule -> weekday -> periods
+  final variants = <String, Map<int, List<TtPeriod>>>{};
+  for (final r in db.select('SELECT id, base, days FROM schedules WHERE base IS NOT NULL')) {
+    final ps = [
+      for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [r['id']]))
+        TtPeriod(hexOf(p['id']), kind: (p['kind'] as int?) ?? 0, position: (p['position'] as int?) ?? 0, starts: (p['starts'] as int?) ?? 0, ends: (p['ends'] as int?) ?? 0),
+    ];
+    final m = variants.putIfAbsent(hexOf(r['base']), () => {});
+    for (var day = 1; day <= 7; day++) {
+      if (((r['days'] as int?) ?? 0) & (1 << (day - 1)) != 0) m[day] = ps;
+    }
+  }
+  for (final r in db.select('SELECT sc.id, sc.name FROM schedules sc WHERE sc.base IS NULL ORDER BY sc.name')) {
     final id = hexOf(r['id']);
     final ps = [
       for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [r['id']]))
@@ -137,6 +158,7 @@ _Data _read(Db db) {
       sch,
       sch == null ? null : schedules[sch]?.$1,
       sch == null ? const [] : (periods[sch] ?? const []),
+      sch == null ? const {} : (variants[sch] ?? const {}),
     );
   }
   for (final r in db.select(
@@ -174,6 +196,8 @@ _Data _read(Db db) {
     db.count('SELECT count(*) FROM timetables WHERE status = 1') > 0,
     classes.values.toList(),
     schedules,
+    (db.value('SELECT load FROM settings LIMIT 1') as int?) ?? 0,
+    (db.value('SELECT lessons FROM settings LIMIT 1') as int?) ?? 0,
   );
 }
 
@@ -323,15 +347,30 @@ class _SetupPageState extends State<SetupPage> {
 
   /// Lesson periods a teacher can still teach in a week, after their rules that must hold.
   int _teacherRoom(_Data d, String t) {
-    final ps = _teacherPeriods(d, t);
+    final c = _teacherClass(d, t);
+    if (c == null) return 0;
     final mine = limits!.where((l) => l.strong && l.teacher == t).toList();
     var n = 0;
     for (final day in d.weekdays) {
-      for (final p in ps) {
-        if (!_ruleBlocks(mine, day, p.position)) n++;
+      var k = 0;
+      for (final p in c.periodsOn(day).where((p) => p.kind == 0)) {
+        if (!_ruleBlocks(mine, day, p.position)) k++;
       }
+      n += d.load > 0 ? min(k, d.load) : k;
     }
     return n;
+  }
+
+  /// A class following the bell times most of a teacher's classes follow.
+  _Class? _teacherClass(_Data d, String t) {
+    final counts = <String, int>{};
+    for (final a in d.allocs.values.where((a) => a.teacher == t)) {
+      final c = d.classes.firstWhere((c) => c.id == a.stream);
+      if (c.schedule != null && c.lessonsADay > 0) counts[c.schedule!] = (counts[c.schedule!] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+    final sch = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+    return d.classes.firstWhere((c) => c.schedule == sch);
   }
 
   /// The lesson periods of the bell times most of a teacher's classes follow.
@@ -383,9 +422,11 @@ class _SetupPageState extends State<SetupPage> {
   @override
   Widget build(BuildContext context) {
     return SchoolWatch(
-      tables: const {'settings', 'terms', 'streams', 'grades', 'schedules', 'periods', 'timetables', 'allocations', 'subjects', 'users', 'teachers'},
+      tables: const {'settings', 'terms', 'streams', 'grades', 'schedules', 'periods', 'timetables', 'allocations', 'subjects', 'users', 'teachers', 'limits'},
       query: (db, s) => _read(db),
       builder: (context, d) {
+        // rules can change on another device too
+        limits = store.all();
         final wide = isWide(context);
         final missing = [for (var i = 0; i < _steps.length; i++) _missing(d, i)];
         final last = step == _steps.length - 1;
@@ -519,7 +560,7 @@ class _SetupPageState extends State<SetupPage> {
                   ? 'No bell times'
                   : c.lessonsADay == 0
                   ? '${c.scheduleName} · no lesson periods yet'
-                  : '${c.scheduleName} · ${plural(c.lessonsADay, 'lesson')} a day · ${d.capacity(c)} a week',
+                  : '${c.scheduleName} · ${plural(c.lessonsADay, 'lesson')} a day${_shortWords(d, c)} · ${d.capacity(c)} a week',
               onTap: a.anywhere('streams', 'schedule') ? () => editClass(context, c.id, c.schedule) : null,
             ),
         ],
@@ -534,12 +575,26 @@ class _SetupPageState extends State<SetupPage> {
               icon: Icons.notifications_active_outlined,
               tint: e.value.$2 == 0 ? Tint.amber : Tint.ink,
               title: e.value.$1,
-              meta: '${plural(e.value.$2, 'lesson')} a day · ${plural(d.classes.where((c) => c.schedule == e.key).length, 'class', 'classes')}',
+              meta: '${plural(e.value.$2, 'lesson')} a day · ${plural(d.classes.where((c) => c.schedule == e.key).length, 'class', 'classes')}${_scheduleShort(e.key)}',
               onTap: () => openSchedule(context, e.key),
             ),
         ],
       ),
     ];
+  }
+
+  /// " · 5 on Friday" when a class has short days.
+  String _shortWords(_Data d, _Class c) {
+    final byCount = <int, List<int>>{};
+    for (final day in d.weekdays) {
+      if (c.byDay.containsKey(day)) (byCount[c.lessonsOn(day)] ??= []).add(day);
+    }
+    return [for (final e in byCount.entries) ' · ${e.key} on ${daysWords(Limit.daysOf(e.value))}'].join();
+  }
+
+  String _scheduleShort(String id) {
+    final days = s.db.select('SELECT days FROM schedules WHERE base = ?', [bytesOf(id)]).fold<int>(0, (m, r) => m | ((r['days'] as int?) ?? 0));
+    return days == 0 ? '' : ' · short on ${daysWords(days)}';
   }
 
   // ---------- 3 who teaches what ----------
@@ -711,7 +766,37 @@ class _SetupPageState extends State<SetupPage> {
     final loads = _allLoads(d);
     final rules = limits!;
     final ids = d.teachers.keys.toList()..sort((a, b) => d.teachers[a]!.compareTo(d.teachers[b]!));
+    final canCaps = s.access.anywhere('settings', 'caps');
     return [
+      Group(
+        title: 'Daily limits',
+        children: [
+          Item(
+            icon: Icons.person_outline,
+            title: 'Most a teacher a day',
+            meta: d.load == 0 ? 'No limit' : plural(d.load, 'lesson'),
+            trailing: canCaps
+                ? _Count(
+                    value: d.load,
+                    max: 20,
+                    onChanged: (v) => _setCaps(d, load: v),
+                  )
+                : null,
+          ),
+          Item(
+            icon: Icons.groups_outlined,
+            title: 'Most a class a day',
+            meta: d.lessons == 0 ? 'No limit' : plural(d.lessons, 'lesson'),
+            trailing: canCaps
+                ? _Count(
+                    value: d.lessons,
+                    max: 20,
+                    onChanged: (v) => _setCaps(d, lessons: v),
+                  )
+                : null,
+          ),
+        ],
+      ),
       if (rules.isEmpty)
         EmptyPage(
           icon: Icons.event_note_outlined,
@@ -762,6 +847,19 @@ class _SetupPageState extends State<SetupPage> {
         ],
       ),
     ];
+  }
+
+  /// Daily limits (settings.caps): both are sent every time; 0 = no limit.
+  void _setCaps(_Data d, {int? load, int? lessons}) {
+    final l = load ?? d.load, n = lessons ?? d.lessons;
+    s.sync.act(
+      'settings',
+      'caps',
+      SettingsCaps(load: Int64(l), lessons: Int64(n)),
+      what: 'Daily limits: ${l == 0 ? 'no limit' : l} a teacher, ${n == 0 ? 'no limit' : n} a class',
+      local: (x) =>
+          x.put('settings', {'id': bytesOf(s.id), 'days': d.days, 'load': l == 0 ? null : l, 'lessons': n == 0 ? null : n, 'updated': DateTime.now().millisecondsSinceEpoch}),
+    );
   }
 
   void _removeRule(Limit l) {
@@ -894,7 +992,7 @@ class _SetupPageState extends State<SetupPage> {
                       Toggle(
                         hm(p.starts),
                         on: (l.positions ?? const {}).contains(p.position),
-                        onTap: () => set(() => l = l.copyWith(periods: l.periods! ^ (1 << p.position))),
+                        onTap: () => set(() => l = l.copyWith(periods: l.periods! ^ Limit.bit(p.position))),
                       ),
                 ],
               ),
@@ -957,9 +1055,11 @@ class _SetupPageState extends State<SetupPage> {
     int roomIn(_Class c, List<Limit> rs) {
       var room = 0;
       for (final day in d.weekdays) {
-        for (final p in c.periods.where((p) => p.kind == 0)) {
-          if (!_ruleBlocks(rs, day, p.position)) room++;
+        var k = 0;
+        for (final p in c.periodsOn(day).where((p) => p.kind == 0)) {
+          if (!_ruleBlocks(rs, day, p.position)) k++;
         }
+        room += d.lessons > 0 ? min(k, d.lessons) : k;
       }
       return room;
     }

@@ -16,6 +16,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'office_a_common.dart';
+import 'office_b_common.dart' show Toggle;
 import 'office_terms.dart';
 
 const _day = 86400000;
@@ -233,6 +234,11 @@ Future<bool> deleteSchedule(BuildContext context, String id, String name) async 
     toast('${plural(used, 'class', 'classes')} follow $name. Give them other bell times first.', bad: true);
     return false;
   }
+  final shorts = s.db.count('SELECT count(*) FROM schedules WHERE base = ?', [bytesOf(id)]);
+  if (shorts > 0) {
+    toast('$name has ${plural(shorts, 'short-day version')}. Delete ${shorts == 1 ? 'it' : 'them'} first.', bad: true);
+    return false;
+  }
   final ok = await confirm(context, title: 'Delete $name?', body: 'The bell schedule and its periods are deleted.', yes: 'Delete', danger: true);
   if (!ok) return false;
   s.sync.act(
@@ -259,7 +265,7 @@ Future<void> generateTimetable(BuildContext context) => startGenerate(context);
 Future<void> addClass(BuildContext context) async {
   final s = School.of(context);
   final grades = [for (final g in s.db.select('SELECT id, name FROM grades ORDER BY position')) (hexOf(g['id']), g['name'] as String)];
-  final bells = [for (final b in s.db.select('SELECT id, name FROM schedules ORDER BY name')) (hexOf(b['id']), b['name'] as String)];
+  final bells = [for (final b in s.db.select('SELECT id, name FROM schedules WHERE base IS NULL ORDER BY name')) (hexOf(b['id']), b['name'] as String)];
   var name = '';
   final ok = await openForm(
     context,
@@ -334,7 +340,7 @@ Future<void> editClass(BuildContext context, String id, String? schedule) async 
     context,
     title: 'Bell times for $label',
     options: [
-      for (final b in s.db.select('SELECT id, name FROM schedules ORDER BY name'))
+      for (final b in s.db.select('SELECT id, name FROM schedules WHERE base IS NULL ORDER BY name'))
         if (hexOf(b['id']) != schedule) (hexOf(b['id']), b['name'] as String, null),
     ],
   );
@@ -380,6 +386,113 @@ Future<void> addSchedule(BuildContext context) async {
 
 void openSchedule(BuildContext context, String id) => go(context, SchedulePage(id: id));
 
+/// The row of the full bell times `schedule` a lesson shows in: its own period, or on a short day
+/// the full schedule's period in the same place (position). Hex id.
+String rowPeriod(Db db, Object? period, Object? schedule) {
+  final p = db.first('SELECT schedule, position FROM periods WHERE id = ?', [period]);
+  if (p == null || schedule == null || sameId(p['schedule'], schedule)) return hexOf(period);
+  final row = db.value('SELECT id FROM periods WHERE schedule = ? AND position = ?', [schedule, p['position']]);
+  return row == null ? hexOf(period) : hexOf(row);
+}
+
+/// Picks weekdays (a bitmask, Monday = 1); null when cancelled or none picked.
+Future<int?> pickDays(BuildContext context, {required String title, String? intro, int initial = 0, int? only}) async {
+  var pick = initial;
+  int? out;
+  final allowed = only ?? schoolDays;
+  await openSheet<void>(
+    context,
+    title: title,
+    action: 'Save',
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (intro != null) ...[Text(intro, style: Ex.text(size: 14, color: kMuted)), const SizedBox(height: 14)],
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var d = 1; d <= 7; d++)
+                if (teachesOn(d, allowed)) Toggle(dayNames[d - 1].substring(0, 3), on: teachesOn(d, pick), onTap: () => set(() => pick ^= 1 << (d - 1))),
+            ],
+          ),
+        ],
+      ),
+    ),
+    onAction: (c) async {
+      if (pick == 0) {
+        toast('Pick at least one day.', bad: true);
+        return null;
+      }
+      out = pick;
+      return null;
+    },
+  );
+  return out;
+}
+
+/// A short-day version of bell schedule `base` (like a short Friday): it stands in on the days
+/// picked, starting as a copy of the full periods so only the changes need making.
+Future<void> addShortDay(BuildContext context, String base) async {
+  final s = School.of(context);
+  final b = s.db.first('SELECT name FROM schedules WHERE id = ?', [bytesOf(base)]);
+  if (b == null) return;
+  final taken = s.db.select('SELECT days FROM schedules WHERE base = ?', [bytesOf(base)]).fold<int>(0, (m, r) => m | ((r['days'] as int?) ?? 0));
+  final free = schoolDays & ~taken;
+  if (free == 0) return toast('Every teaching day already has its own version of ${b['name']}.', bad: true);
+  final days = await pickDays(context, title: 'Short days', intro: 'On these days classes on ${b['name']} follow the short bell times.', only: free);
+  if (days == null || !context.mounted) return;
+  final id = newId();
+  final name = '${b['name']} · ${daysWords(days)}';
+  final now = DateTime.now().millisecondsSinceEpoch;
+  s.sync.act(
+    'schedules',
+    'create',
+    SchedulesCreate(id: id, name: name, base: bytesOf(base), days: Int64(days)),
+    what: 'Add short bell times $name',
+    local: (l) => l.put('schedules', {'id': id, 'name': name, 'base': bytesOf(base), 'days': days, 'created': now}),
+  );
+  for (final p in s.db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY position', [bytesOf(base)])) {
+    final pid = newId();
+    s.sync.act(
+      'periods',
+      'create',
+      PeriodsCreate(
+        id: pid,
+        schedule: id,
+        name: p['name'] as String,
+        starts: Int64(p['starts'] as int),
+        ends: Int64(p['ends'] as int),
+        kind: Int64((p['kind'] as int?) ?? 0),
+        position: Int64((p['position'] as int?) ?? 0),
+      ),
+      what: 'Copy the period ${p['name']} to $name',
+      local: (l) => l.put('periods', {...p, 'id': pid, 'schedule': id}),
+    );
+  }
+  done('Short bell times added. Remove or change the periods that differ.', offline: !s.sync.online);
+  if (context.mounted) openSchedule(context, hexOf(id));
+}
+
+/// Changes the days a short-day version stands in on.
+Future<void> editShortDays(BuildContext context, String id) async {
+  final s = School.of(context);
+  final v = s.db.first('SELECT name, base, days FROM schedules WHERE id = ?', [bytesOf(id)]);
+  if (v == null || v['base'] == null) return;
+  final others = s.db.select('SELECT days FROM schedules WHERE base = ? AND id != ?', [v['base'], bytesOf(id)]).fold<int>(0, (m, r) => m | ((r['days'] as int?) ?? 0));
+  final days = await pickDays(context, title: 'Short days', initial: (v['days'] as int?) ?? 0, only: schoolDays & ~others);
+  if (days == null || days == v['days']) return;
+  s.sync.act(
+    'schedules',
+    'days',
+    SchedulesDays(id: bytesOf(id), days: Int64(days)),
+    what: 'Short bell times ${v['name']} on ${daysWords(days)}',
+    local: (l) => l.put('schedules', {'id': bytesOf(id), 'days': days}),
+  );
+  done('Now on ${daysWords(days)}.', offline: !s.sync.online);
+}
+
 const periodKinds = {0: 'Lesson', 1: 'Break', 2: 'Lunch', 3: 'Other'};
 
 int? _minutes(String? t) {
@@ -400,7 +513,8 @@ class SchedulePage extends StatelessWidget {
     return SchoolWatch(
       tables: termTables,
       query: (db, s) => (
-        sc: db.first('SELECT * FROM schedules WHERE id = ?', [sid]),
+        sc: db.first('SELECT sc.*, b.name AS base_name FROM schedules sc LEFT JOIN schedules b ON b.id = sc.base WHERE sc.id = ?', [sid]),
+        shorts: db.select('SELECT id, name, days FROM schedules WHERE base = ? ORDER BY name', [sid]),
         periods: db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY starts, position', [sid]),
         classes: [
           for (final r in db.select('SELECT id FROM streams WHERE schedule = ? AND closed IS NULL', [sid])) streamName(db, hexOf(r['id'])),
@@ -417,19 +531,51 @@ class SchedulePage extends StatelessWidget {
         final a = s.access;
         final wide = isWide(context);
         final canAdd = a.anywhere('periods', 'create');
-        final used = Group(
-          title: 'Classes on these bell times',
-          top: wide ? 0 : 22,
-          empty: 'No class follows it yet. Pick it from a class under Timetable.',
-          children: [for (final c in d.classes) Item(icon: Icons.groups_outlined, title: c)],
-        );
+        final variant = sc['base'] != null;
+        final used = variant
+            ? Group(
+                title: 'Stands in for',
+                top: wide ? 0 : 22,
+                children: [
+                  Item(
+                    icon: Icons.notifications_active_outlined,
+                    title: (sc['base_name'] as String?) ?? 'Full bell times',
+                    meta: 'On ${daysWords((sc['days'] as int?) ?? 0)}',
+                    onTap: () => openSchedule(context, hexOf(sc['base'])),
+                  ),
+                ],
+              )
+            : Group(
+                title: 'Classes on these bell times',
+                top: wide ? 0 : 22,
+                empty: 'No class follows it yet. Pick it from a class under Timetable.',
+                children: [for (final c in d.classes) Item(icon: Icons.groups_outlined, title: c)],
+              );
+        final shorts = variant
+            ? null
+            : Group(
+                title: 'Short days',
+                top: 22,
+                empty: 'Same bell times every day.',
+                trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add short bell times for some days', onPressed: () => addShortDay(context, id)) : null,
+                children: [
+                  for (final v in d.shorts)
+                    Item(
+                      icon: LucideIcons.clock3,
+                      title: v['name'] as String,
+                      meta: 'On ${daysWords((v['days'] as int?) ?? 0)}',
+                      onTap: () => openSchedule(context, hexOf(v['id'])),
+                    ),
+                ],
+              );
         return DrillPage(
           title: sc['name'] as String,
-          subtitle: '${plural(d.periods.where((p) => p['kind'] == 0).length, 'lesson')} a day',
+          subtitle: '${plural(d.periods.where((p) => p['kind'] == 0).length, 'lesson')} a day${variant ? ' · on ${daysWords((sc['days'] as int?) ?? 0)}' : ''}',
           action: canAdd ? 'Add' : null,
           onAction: () => _period(context, null, d.periods.isEmpty ? null : d.periods.last),
           actions: [
             if (a.anywhere('schedules', 'edit')) IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, sc['name'] as String)),
+            if (variant && a.anywhere('schedules', 'days')) IconButton(tooltip: 'Days', icon: const Icon(LucideIcons.calendarDays), onPressed: () => editShortDays(context, id)),
             if (a.anywhere('schedules', 'delete'))
               IconButton(
                 tooltip: 'Delete',
@@ -439,7 +585,7 @@ class SchedulePage extends StatelessWidget {
                 },
               ),
           ],
-          rail: wide ? narrow([used]) : const [],
+          rail: wide ? narrow([used, ?shorts]) : const [],
           children: [
             Group(
               title: 'Periods',
@@ -463,6 +609,7 @@ class SchedulePage extends StatelessWidget {
               ],
             ),
             if (!wide) used,
+            if (!wide && shorts != null) shorts,
           ],
         );
       },
@@ -541,7 +688,8 @@ class SchedulePage extends StatelessWidget {
         final kind = int.parse(v.text('kind') ?? '0');
         if (p == null) {
           final pid = newId();
-          final pos = s.db.count('SELECT count(*) FROM periods WHERE schedule = ?', [bytesOf(id)]);
+          // positions start at 1 (the school's timetable rules name lessons by position 1..30)
+          final pos = ((s.db.value('SELECT max(position) FROM periods WHERE schedule = ?', [bytesOf(id)]) as int?) ?? 0) + 1;
           s.sync.act(
             'periods',
             'create',
@@ -619,10 +767,12 @@ class _TimetablePageState extends State<TimetablePage> {
         final wide = isWide(context);
         final draft = tt['status'] == 0;
         final canPublish = draft && s.access.anywhere('timetables', 'publish');
-        final at = <String, Map<String, Object?>>{for (final sl in d.slots) '${sl['day']}:${hexOf(sl['period'])}': sl};
+        final full = d.periods.isEmpty ? null : d.periods.first['schedule'];
+        final at = <String, Map<String, Object?>>{for (final sl in d.slots) '${sl['day']}:${rowPeriod(s.db, sl['period'], full)}': sl};
         // a double lesson also fills the next period
         for (final sl in d.slots) {
-          final i = d.periods.indexWhere((p) => sameId(p['id'], sl['period']));
+          final row = rowPeriod(s.db, sl['period'], full);
+          final i = d.periods.indexWhere((p) => hexOf(p['id']) == row);
           if (((sl['span'] as int?) ?? 1) > 1 && i >= 0 && i + 1 < d.periods.length) at['${sl['day']}:${hexOf(d.periods[i + 1]['id'])}'] ??= sl;
         }
         String who(Map<String, Object?> sl, {bool first = false}) {

@@ -79,6 +79,7 @@ enum Resource {
   RESOURCE_PAYOUTS = 69;
   RESOURCE_TASKS = 70;
   RESOURCE_REPLIES = 71;
+  RESOURCE_LIMITS = 72;
 }
 
 // ---- users (0) ----
@@ -630,10 +631,13 @@ enum SchedulesAction {
   SCHEDULES_CREATE = 1; // Create
   SCHEDULES_EDIT = 2; // Edit
   SCHEDULES_DELETE = 3; // Delete
+  SCHEDULES_DAYS = 4; // Change days
 }
 message SchedulesCreate {
   bytes id = 1; // 12-byte id
   string name = 2;
+  optional bytes base = 3; // 12-byte id
+  optional sint64 days = 4;
 }
 message SchedulesEdit {
   bytes id = 1; // 12-byte id
@@ -641,6 +645,10 @@ message SchedulesEdit {
 }
 message SchedulesDelete {
   bytes id = 1; // 12-byte id
+}
+message SchedulesDays {
+  bytes id = 1; // 12-byte id
+  sint64 days = 2;
 }
 
 // ---- periods (26) ----
@@ -1414,6 +1422,7 @@ enum SettingsAction {
   SETTINGS_VIEW = 0; // View (read)
   SETTINGS_DAYS = 1; // Set teaching days
   SETTINGS_ONLINE = 2; // Set online lessons
+  SETTINGS_CAPS = 3; // Set daily lesson limits
 }
 message SettingsDays {
   sint64 days = 1;
@@ -1425,6 +1434,10 @@ message SettingsOnline {
   bool daily = 4;
   sint64 weekly = 5;
   optional bool record = 6;
+}
+message SettingsCaps {
+  optional sint64 load = 1;
+  optional sint64 lessons = 2;
 }
 
 // ---- hours (61) ----
@@ -1629,4 +1642,37 @@ message TasksMore {
   bytes student = 1; // 12-byte id
   bytes subject = 2; // 12-byte id
   optional bytes topic = 3; // 12-byte id
+}
+
+// ---- limits (72) ----
+enum LimitsAction {
+  LIMITS_VIEW = 0; // View (read)
+  LIMITS_ADD = 1; // Add
+  LIMITS_EDIT = 2; // Edit
+  LIMITS_REMOVE = 3; // Remove
+}
+message LimitsAdd {
+  bytes id = 1; // 12-byte id
+  optional bytes teacher = 2; // 12-byte id
+  optional bytes subject = 3; // 12-byte id
+  optional bytes grade = 4; // 12-byte id
+  optional bytes stream = 5; // 12-byte id
+  sint64 mode = 6;
+  sint64 days = 7;
+  optional sint64 periods = 8;
+  bool strong = 9;
+}
+message LimitsEdit {
+  bytes id = 1; // 12-byte id
+  optional bytes teacher = 2; // 12-byte id
+  optional bytes subject = 3; // 12-byte id
+  optional bytes grade = 4; // 12-byte id
+  optional bytes stream = 5; // 12-byte id
+  sint64 mode = 6;
+  sint64 days = 7;
+  optional sint64 periods = 8;
+  bool strong = 9;
+}
+message LimitsRemove {
+  bytes id = 1; // 12-byte id
 }

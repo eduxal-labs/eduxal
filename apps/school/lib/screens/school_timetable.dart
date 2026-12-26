@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'office_a_terms.dart' show rowPeriod;
 import 'office_b_common.dart';
 import 'today.dart' show hm;
 
@@ -56,7 +57,7 @@ _Grid _load(Db db, String timetable, String? stream) {
        WHERE sl.timetable = ? AND a.stream = ? AND sl.week = 0''',
     [bytesOf(timetable), bytesOf(st)],
   )) {
-    (cells[(r['day'] as int?) ?? 0] ??= {})[hexOf(r['period'])] = _Cell(
+    (cells[(r['day'] as int?) ?? 0] ??= {})[rowPeriod(db, r['period'], schedule)] = _Cell(
       (r['subject'] as String?) ?? 'Lesson',
       (r['teacher'] as String?) ?? '',
       r['room'] as String?,

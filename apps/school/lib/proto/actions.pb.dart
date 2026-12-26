@@ -5677,10 +5677,14 @@ class SchedulesCreate extends $pb.GeneratedMessage {
   factory SchedulesCreate({
     $core.List<$core.int>? id,
     $core.String? name,
+    $core.List<$core.int>? base,
+    $fixnum.Int64? days,
   }) {
     final result = SchedulesCreate._();
     if (id != null) result.id = id;
     if (name != null) result.name = name;
+    if (base != null) result.base = base;
+    if (days != null) result.days = days;
     return result;
   }
 
@@ -5701,6 +5705,10 @@ class SchedulesCreate extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
     ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'base', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'days', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5742,6 +5750,24 @@ class SchedulesCreate extends $pb.GeneratedMessage {
   $core.bool hasName() => $_has(1);
   @$pb.TagNumber(2)
   void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get base => $_getN(2);
+  @$pb.TagNumber(3)
+  set base($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBase() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBase() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get days => $_getI64(3);
+  @$pb.TagNumber(4)
+  set days($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDays() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDays() => $_clearField(4);
 }
 
 class SchedulesEdit extends $pb.GeneratedMessage {
@@ -5872,6 +5898,78 @@ class SchedulesDelete extends $pb.GeneratedMessage {
   $core.bool hasId() => $_has(0);
   @$pb.TagNumber(1)
   void clearId() => $_clearField(1);
+}
+
+class SchedulesDays extends $pb.GeneratedMessage {
+  factory SchedulesDays({
+    $core.List<$core.int>? id,
+    $fixnum.Int64? days,
+  }) {
+    final result = SchedulesDays._();
+    if (id != null) result.id = id;
+    if (days != null) result.days = days;
+    return result;
+  }
+
+  SchedulesDays._();
+
+  factory SchedulesDays.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SchedulesDays()..mergeFromBuffer(data, registry);
+  factory SchedulesDays.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SchedulesDays()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SchedulesDays',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SchedulesDays.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'days', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SchedulesDays clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SchedulesDays copyWith(void Function(SchedulesDays) updates) =>
+      super.copyWith((message) => updates(message as SchedulesDays))
+          as SchedulesDays;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SchedulesDays() / SchedulesDays.new instead')
+  static SchedulesDays create() => SchedulesDays._();
+  static $pb.GeneratedMessage $_createMessage() => SchedulesDays._();
+  @$core.override
+  SchedulesDays createEmptyInstance() => SchedulesDays._();
+  @$core.pragma('dart2js:noInline')
+  static SchedulesDays getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SchedulesDays>(
+          SchedulesDays.$_createMessage);
+  static SchedulesDays? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get days => $_getI64(1);
+  @$pb.TagNumber(2)
+  set days($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDays() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDays() => $_clearField(2);
 }
 
 class PeriodsCreate extends $pb.GeneratedMessage {
@@ -14441,6 +14539,78 @@ class SettingsOnline extends $pb.GeneratedMessage {
   void clearRecord() => $_clearField(6);
 }
 
+class SettingsCaps extends $pb.GeneratedMessage {
+  factory SettingsCaps({
+    $fixnum.Int64? load,
+    $fixnum.Int64? lessons,
+  }) {
+    final result = SettingsCaps._();
+    if (load != null) result.load = load;
+    if (lessons != null) result.lessons = lessons;
+    return result;
+  }
+
+  SettingsCaps._();
+
+  factory SettingsCaps.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsCaps()..mergeFromBuffer(data, registry);
+  factory SettingsCaps.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsCaps()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsCaps',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsCaps.$_createMessage)
+    ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'load', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'lessons', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsCaps clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsCaps copyWith(void Function(SettingsCaps) updates) =>
+      super.copyWith((message) => updates(message as SettingsCaps))
+          as SettingsCaps;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsCaps() / SettingsCaps.new instead')
+  static SettingsCaps create() => SettingsCaps._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsCaps._();
+  @$core.override
+  SettingsCaps createEmptyInstance() => SettingsCaps._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsCaps getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsCaps>(
+          SettingsCaps.$_createMessage);
+  static SettingsCaps? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get load => $_getI64(0);
+  @$pb.TagNumber(1)
+  set load($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLoad() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLoad() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get lessons => $_getI64(1);
+  @$pb.TagNumber(2)
+  set lessons($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLessons() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLessons() => $_clearField(2);
+}
+
 class HoursSet_RowsItem extends $pb.GeneratedMessage {
   factory HoursSet_RowsItem({
     $fixnum.Int64? day,
@@ -16652,6 +16822,385 @@ class TasksMore extends $pb.GeneratedMessage {
   $core.bool hasTopic() => $_has(2);
   @$pb.TagNumber(3)
   void clearTopic() => $_clearField(3);
+}
+
+class LimitsAdd extends $pb.GeneratedMessage {
+  factory LimitsAdd({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? teacher,
+    $core.List<$core.int>? subject,
+    $core.List<$core.int>? grade,
+    $core.List<$core.int>? stream,
+    $fixnum.Int64? mode,
+    $fixnum.Int64? days,
+    $fixnum.Int64? periods,
+    $core.bool? strong,
+  }) {
+    final result = LimitsAdd._();
+    if (id != null) result.id = id;
+    if (teacher != null) result.teacher = teacher;
+    if (subject != null) result.subject = subject;
+    if (grade != null) result.grade = grade;
+    if (stream != null) result.stream = stream;
+    if (mode != null) result.mode = mode;
+    if (days != null) result.days = days;
+    if (periods != null) result.periods = periods;
+    if (strong != null) result.strong = strong;
+    return result;
+  }
+
+  LimitsAdd._();
+
+  factory LimitsAdd.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LimitsAdd()..mergeFromBuffer(data, registry);
+  factory LimitsAdd.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LimitsAdd()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LimitsAdd',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: LimitsAdd.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'teacher', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'grade', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'stream', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'mode', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'days', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'periods', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(9, _omitFieldNames ? '' : 'strong')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LimitsAdd clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LimitsAdd copyWith(void Function(LimitsAdd) updates) =>
+      super.copyWith((message) => updates(message as LimitsAdd)) as LimitsAdd;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LimitsAdd() / LimitsAdd.new instead')
+  static LimitsAdd create() => LimitsAdd._();
+  static $pb.GeneratedMessage $_createMessage() => LimitsAdd._();
+  @$core.override
+  LimitsAdd createEmptyInstance() => LimitsAdd._();
+  @$core.pragma('dart2js:noInline')
+  static LimitsAdd getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LimitsAdd>(LimitsAdd.$_createMessage);
+  static LimitsAdd? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get teacher => $_getN(1);
+  @$pb.TagNumber(2)
+  set teacher($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTeacher() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTeacher() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get subject => $_getN(2);
+  @$pb.TagNumber(3)
+  set subject($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSubject() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSubject() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get grade => $_getN(3);
+  @$pb.TagNumber(4)
+  set grade($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasGrade() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearGrade() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get stream => $_getN(4);
+  @$pb.TagNumber(5)
+  set stream($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasStream() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearStream() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get mode => $_getI64(5);
+  @$pb.TagNumber(6)
+  set mode($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMode() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMode() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get days => $_getI64(6);
+  @$pb.TagNumber(7)
+  set days($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDays() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDays() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get periods => $_getI64(7);
+  @$pb.TagNumber(8)
+  set periods($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPeriods() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPeriods() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get strong => $_getBF(8);
+  @$pb.TagNumber(9)
+  set strong($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasStrong() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearStrong() => $_clearField(9);
+}
+
+class LimitsEdit extends $pb.GeneratedMessage {
+  factory LimitsEdit({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? teacher,
+    $core.List<$core.int>? subject,
+    $core.List<$core.int>? grade,
+    $core.List<$core.int>? stream,
+    $fixnum.Int64? mode,
+    $fixnum.Int64? days,
+    $fixnum.Int64? periods,
+    $core.bool? strong,
+  }) {
+    final result = LimitsEdit._();
+    if (id != null) result.id = id;
+    if (teacher != null) result.teacher = teacher;
+    if (subject != null) result.subject = subject;
+    if (grade != null) result.grade = grade;
+    if (stream != null) result.stream = stream;
+    if (mode != null) result.mode = mode;
+    if (days != null) result.days = days;
+    if (periods != null) result.periods = periods;
+    if (strong != null) result.strong = strong;
+    return result;
+  }
+
+  LimitsEdit._();
+
+  factory LimitsEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LimitsEdit()..mergeFromBuffer(data, registry);
+  factory LimitsEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LimitsEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LimitsEdit',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: LimitsEdit.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'teacher', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'grade', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'stream', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'mode', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'days', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'periods', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(9, _omitFieldNames ? '' : 'strong')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LimitsEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LimitsEdit copyWith(void Function(LimitsEdit) updates) =>
+      super.copyWith((message) => updates(message as LimitsEdit)) as LimitsEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LimitsEdit() / LimitsEdit.new instead')
+  static LimitsEdit create() => LimitsEdit._();
+  static $pb.GeneratedMessage $_createMessage() => LimitsEdit._();
+  @$core.override
+  LimitsEdit createEmptyInstance() => LimitsEdit._();
+  @$core.pragma('dart2js:noInline')
+  static LimitsEdit getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LimitsEdit>(LimitsEdit.$_createMessage);
+  static LimitsEdit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get teacher => $_getN(1);
+  @$pb.TagNumber(2)
+  set teacher($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTeacher() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTeacher() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get subject => $_getN(2);
+  @$pb.TagNumber(3)
+  set subject($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSubject() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSubject() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get grade => $_getN(3);
+  @$pb.TagNumber(4)
+  set grade($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasGrade() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearGrade() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get stream => $_getN(4);
+  @$pb.TagNumber(5)
+  set stream($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasStream() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearStream() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get mode => $_getI64(5);
+  @$pb.TagNumber(6)
+  set mode($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMode() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMode() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get days => $_getI64(6);
+  @$pb.TagNumber(7)
+  set days($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDays() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDays() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get periods => $_getI64(7);
+  @$pb.TagNumber(8)
+  set periods($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPeriods() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPeriods() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get strong => $_getBF(8);
+  @$pb.TagNumber(9)
+  set strong($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasStrong() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearStrong() => $_clearField(9);
+}
+
+class LimitsRemove extends $pb.GeneratedMessage {
+  factory LimitsRemove({
+    $core.List<$core.int>? id,
+  }) {
+    final result = LimitsRemove._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  LimitsRemove._();
+
+  factory LimitsRemove.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LimitsRemove()..mergeFromBuffer(data, registry);
+  factory LimitsRemove.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LimitsRemove()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LimitsRemove',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: LimitsRemove.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LimitsRemove clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LimitsRemove copyWith(void Function(LimitsRemove) updates) =>
+      super.copyWith((message) => updates(message as LimitsRemove))
+          as LimitsRemove;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LimitsRemove() / LimitsRemove.new instead')
+  static LimitsRemove create() => LimitsRemove._();
+  static $pb.GeneratedMessage $_createMessage() => LimitsRemove._();
+  @$core.override
+  LimitsRemove createEmptyInstance() => LimitsRemove._();
+  @$core.pragma('dart2js:noInline')
+  static LimitsRemove getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LimitsRemove>(
+          LimitsRemove.$_createMessage);
+  static LimitsRemove? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
 }
 
 const $core.bool _omitFieldNames =

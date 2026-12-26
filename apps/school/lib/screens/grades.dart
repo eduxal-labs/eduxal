@@ -144,7 +144,7 @@ Future<void> addGrade(BuildContext context, int year) async {
 Future<void> addStream(BuildContext context, String grade, int year, {bool first = false}) async {
   final s = School.of(context);
   final gname = (s.db.value('SELECT name FROM grades WHERE id = ?', [bytesOf(grade)]) as String?) ?? 'the grade';
-  final bells = [for (final b in s.db.select('SELECT id, name FROM schedules ORDER BY name')) (hexOf(b['id']), b['name'] as String)];
+  final bells = [for (final b in s.db.select('SELECT id, name FROM schedules WHERE base IS NULL ORDER BY name')) (hexOf(b['id']), b['name'] as String)];
   var name = '';
   final ok = await openForm(
     context,

@@ -159,6 +159,8 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(70, _omitEnumNames ? '' : 'RESOURCE_TASKS');
   static const Resource RESOURCE_REPLIES =
       Resource._(71, _omitEnumNames ? '' : 'RESOURCE_REPLIES');
+  static const Resource RESOURCE_LIMITS =
+      Resource._(72, _omitEnumNames ? '' : 'RESOURCE_LIMITS');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -233,10 +235,11 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_PAYOUTS,
     RESOURCE_TASKS,
     RESOURCE_REPLIES,
+    RESOURCE_LIMITS,
   ];
 
   static final $core.List<Resource?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 71);
+      $pb.ProtobufEnum.$_initByValueList(values, 72);
   static Resource? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -915,16 +918,19 @@ class SchedulesAction extends $pb.ProtobufEnum {
       SchedulesAction._(2, _omitEnumNames ? '' : 'SCHEDULES_EDIT');
   static const SchedulesAction SCHEDULES_DELETE =
       SchedulesAction._(3, _omitEnumNames ? '' : 'SCHEDULES_DELETE');
+  static const SchedulesAction SCHEDULES_DAYS =
+      SchedulesAction._(4, _omitEnumNames ? '' : 'SCHEDULES_DAYS');
 
   static const $core.List<SchedulesAction> values = <SchedulesAction>[
     SCHEDULES_VIEW,
     SCHEDULES_CREATE,
     SCHEDULES_EDIT,
     SCHEDULES_DELETE,
+    SCHEDULES_DAYS,
   ];
 
   static final $core.List<SchedulesAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static SchedulesAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -1774,15 +1780,18 @@ class SettingsAction extends $pb.ProtobufEnum {
       SettingsAction._(1, _omitEnumNames ? '' : 'SETTINGS_DAYS');
   static const SettingsAction SETTINGS_ONLINE =
       SettingsAction._(2, _omitEnumNames ? '' : 'SETTINGS_ONLINE');
+  static const SettingsAction SETTINGS_CAPS =
+      SettingsAction._(3, _omitEnumNames ? '' : 'SETTINGS_CAPS');
 
   static const $core.List<SettingsAction> values = <SettingsAction>[
     SETTINGS_VIEW,
     SETTINGS_DAYS,
     SETTINGS_ONLINE,
+    SETTINGS_CAPS,
   ];
 
   static final $core.List<SettingsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
   static SettingsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -2035,6 +2044,32 @@ class TasksAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const TasksAction._(super.value, super.name);
+}
+
+/// ---- limits (72) ----
+class LimitsAction extends $pb.ProtobufEnum {
+  static const LimitsAction LIMITS_VIEW =
+      LimitsAction._(0, _omitEnumNames ? '' : 'LIMITS_VIEW');
+  static const LimitsAction LIMITS_ADD =
+      LimitsAction._(1, _omitEnumNames ? '' : 'LIMITS_ADD');
+  static const LimitsAction LIMITS_EDIT =
+      LimitsAction._(2, _omitEnumNames ? '' : 'LIMITS_EDIT');
+  static const LimitsAction LIMITS_REMOVE =
+      LimitsAction._(3, _omitEnumNames ? '' : 'LIMITS_REMOVE');
+
+  static const $core.List<LimitsAction> values = <LimitsAction>[
+    LIMITS_VIEW,
+    LIMITS_ADD,
+    LIMITS_EDIT,
+    LIMITS_REMOVE,
+  ];
+
+  static final $core.List<LimitsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static LimitsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const LimitsAction._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

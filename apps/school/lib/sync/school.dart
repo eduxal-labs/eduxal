@@ -74,8 +74,7 @@ class Local {
     final now = DateTime.now().millisecondsSinceEpoch;
     return {
       for (final c in t.columns.values)
-        if (t.required.contains(c.$1) && row[c.$1] == null && c.$2 != 'BLOB')
-          c.$1: c.$2 == 'TEXT' ? '' : (c.$1 == 'created' || c.$1 == 'updated' ? now : 0),
+        if (t.required.contains(c.$1) && row[c.$1] == null && c.$2 != 'BLOB') c.$1: c.$2 == 'TEXT' ? '' : (c.$1 == 'created' || c.$1 == 'updated' ? now : 0),
     };
   }
 
@@ -87,10 +86,13 @@ class Local {
   }
 }
 
-Object? _enc(Map<String, Object?>? m) => m == null ? null : {for (final e in m.entries) e.key: e.value is Uint8List ? {'b': base64.encode(e.value as Uint8List)} : e.value};
-Map<String, Object?>? _dec(Object? m) => m == null
+Object? _enc(Map<String, Object?>? m) => m == null
     ? null
-    : {for (final e in (m as Map).entries) e.key as String: e.value is Map ? base64.decode((e.value as Map)['b'] as String) : e.value};
+    : {
+        for (final e in m.entries) e.key: e.value is Uint8List ? {'b': base64.encode(e.value as Uint8List)} : e.value,
+      };
+Map<String, Object?>? _dec(Object? m) =>
+    m == null ? null : {for (final e in (m as Map).entries) e.key as String: e.value is Map ? base64.decode((e.value as Map)['b'] as String) : e.value};
 
 class SchoolSync extends ChangeNotifier {
   SchoolSync._(this.id, this.db, this.tokens, this.schema, this.store);
@@ -182,9 +184,13 @@ class SchoolSync extends ChangeNotifier {
         ch.sink.add(upFrame(Up.resume, (c?['seq'] as int?) ?? 0, 0, 0, pb.Resume(token: (c?['token'] as String?) ?? '').writeToBuffer()));
         _sendPending();
       }, onError: (Object e) => _lost());
-      _sub = ch.stream.listen((m) {
-        if (m is List<int>) _onFrame(m is Uint8List ? m : Uint8List.fromList(m));
-      }, onDone: _lost, onError: (_) => _lost());
+      _sub = ch.stream.listen(
+        (m) {
+          if (m is List<int>) _onFrame(m is Uint8List ? m : Uint8List.fromList(m));
+        },
+        onDone: _lost,
+        onError: (_) => _lost(),
+      );
     } catch (_) {
       _lost();
     }
@@ -285,10 +291,9 @@ class SchoolSync extends ChangeNotifier {
         } else {
           // upserts carry every visible column; absent means null
           final cols = def.columns.values.map((c) => c.$1).toList();
-          db.execute(
-            'INSERT OR REPLACE INTO "$table" (${cols.map((c) => '"$c"').join(', ')}) VALUES (${List.filled(cols.length, '?').join(', ')})',
-            [for (final c in cols) row[c]],
-          );
+          db.execute('INSERT OR REPLACE INTO "$table" (${cols.map((c) => '"$c"').join(', ')}) VALUES (${List.filled(cols.length, '?').join(', ')})', [
+            for (final c in cols) row[c],
+          ]);
         }
         touched.add(table!);
       }
@@ -308,7 +313,15 @@ class SchoolSync extends ChangeNotifier {
       'time': r.time.toInt(),
       'can': [
         for (final g in r.can)
-          Grant(g.resource.toInt(), g.action.toInt(), g.scope.toInt(), g.hasObject() ? hexOf(g.object) : null, g.hasGuard() ? g.guard.toInt() : null, g.hasRule() ? g.rule.toInt() : null, path: g.hasPath() ? g.path : null).toJson(),
+          Grant(
+            g.resource.toInt(),
+            g.action.toInt(),
+            g.scope.toInt(),
+            g.hasObject() ? hexOf(g.object) : null,
+            g.hasGuard() ? g.guard.toInt() : null,
+            g.hasRule() ? g.rule.toInt() : null,
+            path: g.hasPath() ? g.path : null,
+          ).toJson(),
       ],
     });
     link = Link.live;
@@ -341,18 +354,13 @@ class SchoolSync extends ChangeNotifier {
         db.execute('UPDATE changes SET status = 2, "values" = NULL WHERE id = ?', [c['id']]);
       } else {
         _rollback(c);
-        db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [
-          r.error,
-          plainReason(r.error, r.message),
-          c['id'],
-        ]);
+        db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [r.error, plainReason(r.error, r.message), c['id']]);
       }
       db.touch({'changes'});
     }
     // applied rows are history; keep the last day for "waiting to sync" tags to settle
     db.execute('DELETE FROM changes WHERE status = 2 AND created < ?', [DateTime.now().millisecondsSinceEpoch - 86400000]);
   }
-
 
   void _rollback(Map<String, Object?> change) {
     final v = jsonDecode((change['values'] as String?) ?? '{}') as Map;
@@ -500,7 +508,7 @@ String plainReason(String code, String message) {
     'stream_closed': 'This class is closed.',
     'term_in_use': 'The term is in use and cannot be removed.',
     'period_in_use': 'The period is in use on a timetable.',
-    'schedule_in_use': 'Classes still follow these bell times.',
+    'schedule_in_use': 'Classes or a short version still use these bell times.',
     'already_member': 'They are already a member of the school.',
     'invite_expired': 'The invitation has expired.',
     'not_invited': 'There is no invitation to answer.',
@@ -515,7 +523,19 @@ String plainReason(String code, String message) {
     'phone_is_student': 'That number is a student\'s own sign-in. Use the guardian\'s number.',
     'no_account': 'This student has no sign-in.',
     'send_too_soon': 'This invoice went out less than 6 hours ago.',
-    'days_invalid': 'Pick at least one teaching day.',
+    'days_invalid': 'Pick at least one day.',
+    'limit_target': 'A rule is for one teacher or one subject.',
+    'subject_not_in_grade': 'That subject is not taught in that grade.',
+    'mode_invalid': 'A rule is either never or only at those times.',
+    'periods_invalid': 'Pick lessons from the bell times, or the whole day.',
+    'limit_broken': 'A lesson falls at a time a rule does not allow.',
+    'over_daily_load': 'A teacher would have more lessons in a day than the school allows.',
+    'over_daily_lessons': 'A class would have more lessons in a day than the school allows.',
+    'days_without_base': 'Short-day bell times need the full bell times they stand in for.',
+    'day_taken': 'Another short version of these bell times already covers that day.',
+    'base_is_variant': 'A class follows the full bell times, not a short version.',
+    'not_a_variant': 'These are full bell times, not a short version.',
+    'wrong_schedule': 'On a short day, lessons must use the short bell times.',
     'day_in_use': 'A timetable still has lessons on that day. Move them first.',
     'not_a_teaching_day': 'The school does not teach on that day.',
     'score_invalid': 'The score is more than the marks for this work.',

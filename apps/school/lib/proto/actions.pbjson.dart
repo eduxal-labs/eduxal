@@ -91,6 +91,7 @@ const Resource$json = {
     {'1': 'RESOURCE_PAYOUTS', '2': 69},
     {'1': 'RESOURCE_TASKS', '2': 70},
     {'1': 'RESOURCE_REPLIES', '2': 71},
+    {'1': 'RESOURCE_LIMITS', '2': 72},
   ],
 };
 
@@ -125,7 +126,7 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'EhMKD1JFU09VUkNFX09GRkVSUxA/EhUKEVJFU09VUkNFX01FRVRJTkdTEEASFQoRUkVTT1VSQ0'
     'VfUFJFU0VOQ0UQQRITCg9SRVNPVVJDRV9QUklDRVMQQhISCg5SRVNPVVJDRV9SQVRFUxBDEhMK'
     'D1JFU09VUkNFX1NLSUxMUxBEEhQKEFJFU09VUkNFX1BBWU9VVFMQRRISCg5SRVNPVVJDRV9UQV'
-    'NLUxBGEhQKEFJFU09VUkNFX1JFUExJRVMQRw==');
+    'NLUxBGEhQKEFJFU09VUkNFX1JFUExJRVMQRxITCg9SRVNPVVJDRV9MSU1JVFMQSA==');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -548,13 +549,15 @@ const SchedulesAction$json = {
     {'1': 'SCHEDULES_CREATE', '2': 1},
     {'1': 'SCHEDULES_EDIT', '2': 2},
     {'1': 'SCHEDULES_DELETE', '2': 3},
+    {'1': 'SCHEDULES_DAYS', '2': 4},
   ],
 };
 
 /// Descriptor for `SchedulesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List schedulesActionDescriptor = $convert.base64Decode(
     'Cg9TY2hlZHVsZXNBY3Rpb24SEgoOU0NIRURVTEVTX1ZJRVcQABIUChBTQ0hFRFVMRVNfQ1JFQV'
-    'RFEAESEgoOU0NIRURVTEVTX0VESVQQAhIUChBTQ0hFRFVMRVNfREVMRVRFEAM=');
+    'RFEAESEgoOU0NIRURVTEVTX0VESVQQAhIUChBTQ0hFRFVMRVNfREVMRVRFEAMSEgoOU0NIRURV'
+    'TEVTX0RBWVMQBA==');
 
 @$core.Deprecated('Use periodsActionDescriptor instead')
 const PeriodsAction$json = {
@@ -1068,13 +1071,14 @@ const SettingsAction$json = {
     {'1': 'SETTINGS_VIEW', '2': 0},
     {'1': 'SETTINGS_DAYS', '2': 1},
     {'1': 'SETTINGS_ONLINE', '2': 2},
+    {'1': 'SETTINGS_CAPS', '2': 3},
   ],
 };
 
 /// Descriptor for `SettingsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List settingsActionDescriptor = $convert.base64Decode(
     'Cg5TZXR0aW5nc0FjdGlvbhIRCg1TRVRUSU5HU19WSUVXEAASEQoNU0VUVElOR1NfREFZUxABEh'
-    'MKD1NFVFRJTkdTX09OTElORRAC');
+    'MKD1NFVFRJTkdTX09OTElORRACEhEKDVNFVFRJTkdTX0NBUFMQAw==');
 
 @$core.Deprecated('Use hoursActionDescriptor instead')
 const HoursAction$json = {
@@ -1232,6 +1236,22 @@ const TasksAction$json = {
 final $typed_data.Uint8List tasksActionDescriptor = $convert.base64Decode(
     'CgtUYXNrc0FjdGlvbhIOCgpUQVNLU19WSUVXEAASEAoMVEFTS1NfQU5TV0VSEAESDgoKVEFTS1'
     'NfSEFORBACEg4KClRBU0tTX01PUkUQAw==');
+
+@$core.Deprecated('Use limitsActionDescriptor instead')
+const LimitsAction$json = {
+  '1': 'LimitsAction',
+  '2': [
+    {'1': 'LIMITS_VIEW', '2': 0},
+    {'1': 'LIMITS_ADD', '2': 1},
+    {'1': 'LIMITS_EDIT', '2': 2},
+    {'1': 'LIMITS_REMOVE', '2': 3},
+  ],
+};
+
+/// Descriptor for `LimitsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List limitsActionDescriptor = $convert.base64Decode(
+    'CgxMaW1pdHNBY3Rpb24SDwoLTElNSVRTX1ZJRVcQABIOCgpMSU1JVFNfQUREEAESDwoLTElNSV'
+    'RTX0VESVQQAhIRCg1MSU1JVFNfUkVNT1ZFEAM=');
 
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {
@@ -2638,12 +2658,20 @@ const SchedulesCreate$json = {
   '2': [
     {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
     {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'base', '3': 3, '4': 1, '5': 12, '9': 0, '10': 'base', '17': true},
+    {'1': 'days', '3': 4, '4': 1, '5': 18, '9': 1, '10': 'days', '17': true},
+  ],
+  '8': [
+    {'1': '_base'},
+    {'1': '_days'},
   ],
 };
 
 /// Descriptor for `SchedulesCreate`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List schedulesCreateDescriptor = $convert.base64Decode(
-    'Cg9TY2hlZHVsZXNDcmVhdGUSDgoCaWQYASABKAxSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWU=');
+    'Cg9TY2hlZHVsZXNDcmVhdGUSDgoCaWQYASABKAxSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWUSFw'
+    'oEYmFzZRgDIAEoDEgAUgRiYXNliAEBEhcKBGRheXMYBCABKBJIAVIEZGF5c4gBAUIHCgVfYmFz'
+    'ZUIHCgVfZGF5cw==');
 
 @$core.Deprecated('Use schedulesEditDescriptor instead')
 const SchedulesEdit$json = {
@@ -2669,6 +2697,19 @@ const SchedulesDelete$json = {
 /// Descriptor for `SchedulesDelete`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List schedulesDeleteDescriptor =
     $convert.base64Decode('Cg9TY2hlZHVsZXNEZWxldGUSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use schedulesDaysDescriptor instead')
+const SchedulesDays$json = {
+  '1': 'SchedulesDays',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'days', '3': 2, '4': 1, '5': 18, '10': 'days'},
+  ],
+};
+
+/// Descriptor for `SchedulesDays`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List schedulesDaysDescriptor = $convert.base64Decode(
+    'Cg1TY2hlZHVsZXNEYXlzEg4KAmlkGAEgASgMUgJpZBISCgRkYXlzGAIgASgSUgRkYXlz');
 
 @$core.Deprecated('Use periodsCreateDescriptor instead')
 const PeriodsCreate$json = {
@@ -4597,6 +4638,32 @@ final $typed_data.Uint8List settingsOnlineDescriptor = $convert.base64Decode(
     'eRgFIAEoElIGd2Vla2x5EhsKBnJlY29yZBgGIAEoCEgAUgZyZWNvcmSIAQFCCQoHX3JlY29yZA'
     '==');
 
+@$core.Deprecated('Use settingsCapsDescriptor instead')
+const SettingsCaps$json = {
+  '1': 'SettingsCaps',
+  '2': [
+    {'1': 'load', '3': 1, '4': 1, '5': 18, '9': 0, '10': 'load', '17': true},
+    {
+      '1': 'lessons',
+      '3': 2,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'lessons',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_load'},
+    {'1': '_lessons'},
+  ],
+};
+
+/// Descriptor for `SettingsCaps`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List settingsCapsDescriptor = $convert.base64Decode(
+    'CgxTZXR0aW5nc0NhcHMSFwoEbG9hZBgBIAEoEkgAUgRsb2FkiAEBEh0KB2xlc3NvbnMYAiABKB'
+    'JIAVIHbGVzc29uc4gBAUIHCgVfbG9hZEIKCghfbGVzc29ucw==');
+
 @$core.Deprecated('Use hoursSetDescriptor instead')
 const HoursSet$json = {
   '1': 'HoursSet',
@@ -5058,3 +5125,143 @@ const TasksMore$json = {
 final $typed_data.Uint8List tasksMoreDescriptor = $convert.base64Decode(
     'CglUYXNrc01vcmUSGAoHc3R1ZGVudBgBIAEoDFIHc3R1ZGVudBIYCgdzdWJqZWN0GAIgASgMUg'
     'dzdWJqZWN0EhkKBXRvcGljGAMgASgMSABSBXRvcGljiAEBQggKBl90b3BpYw==');
+
+@$core.Deprecated('Use limitsAddDescriptor instead')
+const LimitsAdd$json = {
+  '1': 'LimitsAdd',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {
+      '1': 'teacher',
+      '3': 2,
+      '4': 1,
+      '5': 12,
+      '9': 0,
+      '10': 'teacher',
+      '17': true
+    },
+    {
+      '1': 'subject',
+      '3': 3,
+      '4': 1,
+      '5': 12,
+      '9': 1,
+      '10': 'subject',
+      '17': true
+    },
+    {'1': 'grade', '3': 4, '4': 1, '5': 12, '9': 2, '10': 'grade', '17': true},
+    {
+      '1': 'stream',
+      '3': 5,
+      '4': 1,
+      '5': 12,
+      '9': 3,
+      '10': 'stream',
+      '17': true
+    },
+    {'1': 'mode', '3': 6, '4': 1, '5': 18, '10': 'mode'},
+    {'1': 'days', '3': 7, '4': 1, '5': 18, '10': 'days'},
+    {
+      '1': 'periods',
+      '3': 8,
+      '4': 1,
+      '5': 18,
+      '9': 4,
+      '10': 'periods',
+      '17': true
+    },
+    {'1': 'strong', '3': 9, '4': 1, '5': 8, '10': 'strong'},
+  ],
+  '8': [
+    {'1': '_teacher'},
+    {'1': '_subject'},
+    {'1': '_grade'},
+    {'1': '_stream'},
+    {'1': '_periods'},
+  ],
+};
+
+/// Descriptor for `LimitsAdd`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List limitsAddDescriptor = $convert.base64Decode(
+    'CglMaW1pdHNBZGQSDgoCaWQYASABKAxSAmlkEh0KB3RlYWNoZXIYAiABKAxIAFIHdGVhY2hlco'
+    'gBARIdCgdzdWJqZWN0GAMgASgMSAFSB3N1YmplY3SIAQESGQoFZ3JhZGUYBCABKAxIAlIFZ3Jh'
+    'ZGWIAQESGwoGc3RyZWFtGAUgASgMSANSBnN0cmVhbYgBARISCgRtb2RlGAYgASgSUgRtb2RlEh'
+    'IKBGRheXMYByABKBJSBGRheXMSHQoHcGVyaW9kcxgIIAEoEkgEUgdwZXJpb2RziAEBEhYKBnN0'
+    'cm9uZxgJIAEoCFIGc3Ryb25nQgoKCF90ZWFjaGVyQgoKCF9zdWJqZWN0QggKBl9ncmFkZUIJCg'
+    'dfc3RyZWFtQgoKCF9wZXJpb2Rz');
+
+@$core.Deprecated('Use limitsEditDescriptor instead')
+const LimitsEdit$json = {
+  '1': 'LimitsEdit',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {
+      '1': 'teacher',
+      '3': 2,
+      '4': 1,
+      '5': 12,
+      '9': 0,
+      '10': 'teacher',
+      '17': true
+    },
+    {
+      '1': 'subject',
+      '3': 3,
+      '4': 1,
+      '5': 12,
+      '9': 1,
+      '10': 'subject',
+      '17': true
+    },
+    {'1': 'grade', '3': 4, '4': 1, '5': 12, '9': 2, '10': 'grade', '17': true},
+    {
+      '1': 'stream',
+      '3': 5,
+      '4': 1,
+      '5': 12,
+      '9': 3,
+      '10': 'stream',
+      '17': true
+    },
+    {'1': 'mode', '3': 6, '4': 1, '5': 18, '10': 'mode'},
+    {'1': 'days', '3': 7, '4': 1, '5': 18, '10': 'days'},
+    {
+      '1': 'periods',
+      '3': 8,
+      '4': 1,
+      '5': 18,
+      '9': 4,
+      '10': 'periods',
+      '17': true
+    },
+    {'1': 'strong', '3': 9, '4': 1, '5': 8, '10': 'strong'},
+  ],
+  '8': [
+    {'1': '_teacher'},
+    {'1': '_subject'},
+    {'1': '_grade'},
+    {'1': '_stream'},
+    {'1': '_periods'},
+  ],
+};
+
+/// Descriptor for `LimitsEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List limitsEditDescriptor = $convert.base64Decode(
+    'CgpMaW1pdHNFZGl0Eg4KAmlkGAEgASgMUgJpZBIdCgd0ZWFjaGVyGAIgASgMSABSB3RlYWNoZX'
+    'KIAQESHQoHc3ViamVjdBgDIAEoDEgBUgdzdWJqZWN0iAEBEhkKBWdyYWRlGAQgASgMSAJSBWdy'
+    'YWRliAEBEhsKBnN0cmVhbRgFIAEoDEgDUgZzdHJlYW2IAQESEgoEbW9kZRgGIAEoElIEbW9kZR'
+    'ISCgRkYXlzGAcgASgSUgRkYXlzEh0KB3BlcmlvZHMYCCABKBJIBFIHcGVyaW9kc4gBARIWCgZz'
+    'dHJvbmcYCSABKAhSBnN0cm9uZ0IKCghfdGVhY2hlckIKCghfc3ViamVjdEIICgZfZ3JhZGVCCQ'
+    'oHX3N0cmVhbUIKCghfcGVyaW9kcw==');
+
+@$core.Deprecated('Use limitsRemoveDescriptor instead')
+const LimitsRemove$json = {
+  '1': 'LimitsRemove',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `LimitsRemove`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List limitsRemoveDescriptor =
+    $convert.base64Decode('CgxMaW1pdHNSZW1vdmUSDgoCaWQYASABKAxSAmlk');

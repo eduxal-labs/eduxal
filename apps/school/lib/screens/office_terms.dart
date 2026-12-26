@@ -55,7 +55,7 @@ class TermsArea extends StatelessWidget {
         ),
         schedules: db.select(
           'SELECT sc.id, sc.name, (SELECT count(*) FROM periods p WHERE p.schedule = sc.id AND p.kind = 0) AS lessons, (SELECT min(starts) FROM periods p WHERE p.schedule = sc.id) AS first, '
-          '(SELECT max(ends) FROM periods p WHERE p.schedule = sc.id) AS last, (SELECT count(*) FROM streams s WHERE s.schedule = sc.id AND s.closed IS NULL) AS classes FROM schedules sc ORDER BY sc.name',
+          '(SELECT max(ends) FROM periods p WHERE p.schedule = sc.id) AS last, (SELECT count(*) FROM streams s WHERE s.schedule = sc.id AND s.closed IS NULL) AS classes, (SELECT sum(v.days) FROM schedules v WHERE v.base = sc.id) AS shorts FROM schedules sc WHERE sc.base IS NULL ORDER BY sc.name',
         ),
         waitTerms: waitingIds(db, 'terms'),
         waitTts: waitingIds(db, 'timetables'),
@@ -121,7 +121,8 @@ class TermsArea extends StatelessWidget {
                 icon: Icons.notifications_active_outlined,
                 title: b['name'] as String,
                 waiting: d.waitSchedules.contains(hexOf(b['id'])),
-                meta: '${plural(b['lessons'] as int, 'lesson')} · ${hm(b['first'] as int?)} to ${hm(b['last'] as int?)} · ${plural(b['classes'] as int, 'class', 'classes')}',
+                meta:
+                    '${plural(b['lessons'] as int, 'lesson')} · ${hm(b['first'] as int?)} to ${hm(b['last'] as int?)} · ${plural(b['classes'] as int, 'class', 'classes')}${b['shorts'] == null ? '' : ' · short on ${daysWords(b['shorts'] as int)}'}',
                 onTap: () => openSchedule(context, hexOf(b['id'])),
               ),
           ],
@@ -174,13 +175,14 @@ AreaSummary termsSummary(SchoolCtx s) {
   return AreaSummary('${published ? 'Timetable published' : 'No timetable yet'} · ${plural(streams, 'class', 'classes')}', drafts);
 }
 
-/// START screens for this area: term, bells, tt (a timetable), generate (the steps to make one; generate-lessons, -away, -review open a step).
+/// START screens for this area: term, bells, tt (a timetable), generate (the steps to make one; generate-lessons, -away, -review open a step),
+/// short-day (a short Friday's bell times) and generate-short (the rules step with it and daily limits).
 void devTerms(BuildContext c, SchoolCtx s, String key) {
   switch (key) {
     case 'term':
       createTerm(c, s);
     case 'bells':
-      final r = s.db.first('SELECT id FROM schedules ORDER BY name LIMIT 1');
+      final r = s.db.first('SELECT id FROM schedules WHERE base IS NULL ORDER BY name LIMIT 1');
       if (r != null) devGo(c, s, SchedulePage(id: hexOf(r['id'])));
     case 'tt':
       final r = s.db.first('SELECT id FROM timetables ORDER BY status DESC LIMIT 1');
@@ -193,6 +195,30 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
       devGo(c, s, const SetupPage(start: 5));
     case 'generate-review':
       devGo(c, s, const SetupPage(start: 6));
+    case 'short-day' || 'generate-short':
+      // a short Friday for screenshots: the main bell times without the afternoon after lunch
+      final b = s.db.first('SELECT id, name FROM schedules WHERE base IS NULL ORDER BY name LIMIT 1');
+      if (b == null) return;
+      var v = s.db.first('SELECT id FROM schedules WHERE base = ?', [b['id']]);
+      if (v == null) {
+        final id = newId();
+        s.db.execute('INSERT INTO schedules (id, name, base, days, created) VALUES (?, ?, ?, 16, 0)', [id, '${b['name']} · Friday', b['id']]);
+        for (final p in s.db.select('SELECT * FROM periods WHERE schedule = ? AND kind != 2 AND starts < 760 ORDER BY position', [b['id']])) {
+          s.db.execute('INSERT INTO periods (id, schedule, name, starts, ends, kind, position) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+            newId(),
+            id,
+            p['name'],
+            p['starts'],
+            p['ends'],
+            p['kind'],
+            p['position'],
+          ]);
+        }
+        s.db.execute('INSERT INTO settings (id, days, load, lessons, updated) VALUES (?, 31, 6, 8, 0) ON CONFLICT(id) DO UPDATE SET load = 6, lessons = 8', [bytesOf(s.id)]);
+        s.db.touch({'schedules', 'periods', 'settings'});
+        v = {'id': id};
+      }
+      devGo(c, s, key == 'short-day' ? SchedulePage(id: hexOf(b['id'])) : const SetupPage(start: 5));
     case 'generate-rules':
       // sample rules for screenshots: a teacher away on Friday, PE never first, Maths better in the morning
       final store = limitsOf(s);
@@ -201,9 +227,9 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
         final pe = s.db.first("SELECT a.subject FROM allocations a JOIN subjects su ON su.id = a.subject ORDER BY su.position DESC LIMIT 1");
         final m = s.db.first("SELECT a.subject FROM allocations a JOIN subjects su ON su.id = a.subject ORDER BY su.position LIMIT 1");
         if (t != null) store.add(Limit(id: hexOf(newId()), teacher: hexOf(t['teacher']), days: Limit.daysOf([5])));
-        if (pe != null) store.add(Limit(id: hexOf(newId()), subject: hexOf(pe['subject']), days: Limit.daysOf([1, 2, 3, 4, 5]), periods: Limit.periodsOf([0])));
+        if (pe != null) store.add(Limit(id: hexOf(newId()), subject: hexOf(pe['subject']), days: Limit.daysOf([1, 2, 3, 4, 5]), periods: Limit.periodsOf([1])));
         if (m != null)
-          store.add(Limit(id: hexOf(newId()), subject: hexOf(m['subject']), mode: 1, days: Limit.daysOf([1, 2, 3, 4, 5]), periods: Limit.periodsOf([0, 1, 3, 4]), strong: false));
+          store.add(Limit(id: hexOf(newId()), subject: hexOf(m['subject']), mode: 1, days: Limit.daysOf([1, 2, 3, 4, 5]), periods: Limit.periodsOf([1, 2, 4, 5]), strong: false));
       }
       devGo(c, s, const SetupPage(start: 5));
     case 'generate-clash':

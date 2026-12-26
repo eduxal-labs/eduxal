@@ -63,9 +63,8 @@ TtInput school(int streams, {int seed = 1, int budgetMs = 60000, List<TtPlacemen
 List<String> problems(TtInput input, TtResult r) {
   final out = <String>[];
   final alloc = {for (final a in input.allocations) a.id: a};
-  final periodsOf = {
-    for (final s in input.streams) s.id: ([...s.periods]..sort((a, b) => a.position.compareTo(b.position))),
-  };
+  final streamOf = {for (final s in input.streams) s.id: s};
+  List<TtPeriod> periodsOn(String stream, int day) => [...streamOf[stream]!.on(day)]..sort((a, b) => a.position.compareTo(b.position));
   final streamAt = <String, String>{};
   final teacherAt = <String, List<(int, int)>>{};
   final count = <String, int>{};
@@ -73,7 +72,7 @@ List<String> problems(TtInput input, TtResult r) {
   for (final pl in r.placements) {
     final a = alloc[pl.allocation]!;
     if (a.stream != pl.stream) out.add('wrong class');
-    final ps = periodsOf[pl.stream]!;
+    final ps = periodsOn(pl.stream, pl.day);
     final i = ps.indexWhere((p) => p.id == pl.period);
     for (var k = 0; k < pl.span; k++) {
       if (i + k >= ps.length || ps[i + k].kind != 0) {
@@ -97,6 +96,23 @@ List<String> problems(TtInput input, TtResult r) {
     if ((count[a.id] ?? 0) > a.weekly) out.add('${a.id} has ${count[a.id]} of ${a.weekly}');
     if ((doubles[a.id] ?? 0) > a.doubles) out.add('${a.id} has too many doubles');
   }
+  // daily limits (a double counts 2)
+  final tDay = <String, int>{}, sDay = <String, int>{};
+  for (final pl in r.placements) {
+    final t = '${alloc[pl.allocation]!.teacher}:${pl.day}', st = '${pl.stream}:${pl.day}';
+    tDay[t] = (tDay[t] ?? 0) + pl.span;
+    sDay[st] = (sDay[st] ?? 0) + pl.span;
+  }
+  if (input.load > 0)
+    out.addAll([
+      for (final e in tDay.entries)
+        if (e.value > input.load) 'teacher ${e.key} has ${e.value} lessons',
+    ]);
+  if (input.lessons > 0)
+    out.addAll([
+      for (final e in sDay.entries)
+        if (e.value > input.lessons) 'class ${e.key} has ${e.value} lessons',
+    ]);
   return out;
 }
 
@@ -305,6 +321,46 @@ void main() {
     expect(key(a), key(b));
     expect(a.score, b.score);
     expect(key(a), isNot(key(c)));
+  });
+
+  test('daily limits: no teacher or class goes over them, doubles count 2', () {
+    final base = school(4);
+    final input = TtInput(streams: base.streams, allocations: base.allocations, load: 5, lessons: 8, budgetMs: 20000);
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    // 43 lessons a week in 5 days of at most 8 cannot all fit: 3 left out, each with a reason naming the limit
+    expect(r.placed, lessThanOrEqualTo(4 * 40));
+    expect(r.unplaced, isNotEmpty);
+    expect(r.unplaced.any((u) => u.words.contains('a day')), isTrue);
+  });
+
+  test('a short Friday: lessons on Friday use only the stand-in periods', () {
+    final full = bells('p');
+    final short = [
+      const TtPeriod('f0', position: 1, starts: 480, ends: 520),
+      const TtPeriod('f1', position: 2, starts: 520, ends: 560),
+      const TtPeriod('fb', kind: 1, position: 3, starts: 560, ends: 580),
+      const TtPeriod('f2', position: 4, starts: 580, ends: 620),
+      const TtPeriod('f3', position: 5, starts: 620, ends: 660),
+    ];
+    final input = TtInput(
+      streams: [
+        for (var s = 0; s < 2; s++) TtStream('s$s', full, byDay: {5: short}),
+      ],
+      allocations: [
+        for (var s = 0; s < 2; s++)
+          for (final sub in subjects.take(6)) TtAllocation(id: 's$s-${sub.$1}', stream: 's$s', subject: sub.$1, teacher: '${sub.$1}-$s', weekly: sub.$2, doubles: sub.$3),
+      ],
+      budgetMs: 20000,
+    );
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    expect(r.placed, r.lessons);
+    final friday = r.placements.where((p) => p.day == 5).toList();
+    expect(friday, isNotEmpty);
+    expect(friday.every((p) => p.period.startsWith('f')), isTrue);
+    expect(r.placements.where((p) => p.day != 5).every((p) => p.period.startsWith('p')), isTrue);
+    expect(friday.fold<int>(0, (n, p) => n + p.span), lessThanOrEqualTo(2 * 4));
   });
 
   test('40 classes of 43 lessons fit in about two seconds', () {

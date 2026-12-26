@@ -214,17 +214,8 @@ void seedChildren(Seed s, Uint8List me) {
     'created': s.ms,
   });
   s.ins('settlements', {'payment': p8, 'invoice': inv8, 'amount': 2000000, 'created': s.ms});
-  s.ins('visits', {
-    'id': s.id(),
-    'student': brian,
-    'complaint': 'Headache, fever 38.4',
-    'outcome': 3,
-    'staff': nurse,
-    'time': s.ms - 40 * 60000,
-    'updated': s.ms,
-  });
+  s.ins('visits', {'id': s.id(), 'student': brian, 'complaint': 'Headache, fever 38.4', 'outcome': 3, 'staff': nurse, 'time': s.ms - 40 * 60000, 'updated': s.ms});
 }
-
 
 /// Classes: register cover for the user on 8 Red, Maths topics and lessons for Grade 7, mastery,
 /// past registers with a few absences, marked CATs in 7 Blue, the answers behind the AI marks to
@@ -294,7 +285,14 @@ void seedClasses(Seed s, Uint8List me) {
       for (var i = 0; i < r.nextInt(3); i++) {
         final k = ks[1 + r.nextInt(ks.length - 1)];
         final pick = r.nextInt(4);
-        s.ins('attendance', {'student': k, 'day': d, 'status': const [0, 1, 3, 2][pick], 'reason': const [null, null, 'Sick', 'Excused'][pick], 'staff': staff ?? me, 'updated': d + 9 * 3600000});
+        s.ins('attendance', {
+          'student': k,
+          'day': d,
+          'status': const [0, 1, 3, 2][pick],
+          'reason': const [null, null, 'Sick', 'Excused'][pick],
+          'staff': staff ?? me,
+          'updated': d + 9 * 3600000,
+        });
       }
     }
   }
@@ -311,10 +309,29 @@ void seedClasses(Seed s, Uint8List me) {
   if (allocBlue != null) {
     for (final c in [('Maths CAT 1', 13, true), ('Maths CAT 2', 6, false)]) {
       final id = s.id();
-      s.ins('assessments', {'id': id, 'allocation': allocBlue, 'item': topicIds[c.$2 > 10 ? 0 : 1], 'kind': 0, 'title': c.$1, 'marks': 20, 'due': s.ms - c.$2 * day, 'created': s.ms - (c.$2 + 5) * day, 'updated': s.ms - c.$2 * day});
+      s.ins('assessments', {
+        'id': id,
+        'allocation': allocBlue,
+        'item': topicIds[c.$2 > 10 ? 0 : 1],
+        'kind': 0,
+        'title': c.$1,
+        'marks': 20,
+        'due': s.ms - c.$2 * day,
+        'created': s.ms - (c.$2 + 5) * day,
+        'updated': s.ms - c.$2 * day,
+      });
       for (final k in blueKids) {
         final score = ((strength[hexOf(k)] ?? 60) / 100 * 20 + r.nextInt(5) - 2).round().clamp(2, 20);
-        s.ins('results', {'student': k, 'item': id, 'kind': 0, 'score': score, 'marker': 0, 'status': 2, 'updated': s.ms - (c.$2 - 1) * day, 'released': c.$3 ? s.ms - (c.$2 - 2) * day : null});
+        s.ins('results', {
+          'student': k,
+          'item': id,
+          'kind': 0,
+          'score': score,
+          'marker': 0,
+          'status': 2,
+          'updated': s.ms - (c.$2 - 1) * day,
+          'released': c.$3 ? s.ms - (c.$2 - 2) * day : null,
+        });
       }
     }
   }
@@ -326,10 +343,35 @@ void seedClasses(Seed s, Uint8List me) {
     final open = db.select('SELECT student FROM results WHERE item = ? AND marker = 0 AND status = 1 ORDER BY student', [cat2]);
     for (var i = 0; i < open.length && i < unsure.length; i++) {
       final sheet = s.id();
-      s.ins('sheets', {'id': sheet, 'scan': sheet, 'item': cat2, 'student': open[i]['student'], 'page': 1, 'pages': 1, 'questions': 1, 'marks': unsure[i].$2, 'cuts': '[["x","y"]]', 'status': 2, 'staff': s.id(), 'created': s.ms, 'updated': s.ms});
+      s.ins('sheets', {
+        'id': sheet,
+        'scan': sheet,
+        'item': cat2,
+        'student': open[i]['student'],
+        'page': 1,
+        'pages': 1,
+        'questions': 1,
+        'marks': unsure[i].$2,
+        'cuts': '[["x","y"]]',
+        'status': 2,
+        'staff': s.id(),
+        'created': s.ms,
+        'updated': s.ms,
+      });
       s.ins('answers', {
-        'student': open[i]['student'], 'item': cat2, 'question': bytesOf('6763a1f0a1b2c3d4e5f6010${i % 4}'), 'version': bytesOf('6763a1f0a1b2c3d4e5f6aa01'), 'lesson': bytesOf('6763a1f0a1b2c3d4e5f60001'),
-        'score': unsure[i].$1, 'marks': unsure[i].$2, 'unsure': unsure[i].$3, 'manner': const [2, 1, 3, 4, 1, 1][i], 'points': '[92, 55, 12, 88]', 'cuts': '["${hexOf(sheet)}/0"]', 'marker': 0, 'updated': s.ms,
+        'student': open[i]['student'],
+        'item': cat2,
+        'question': bytesOf('6763a1f0a1b2c3d4e5f6010${i % 4}'),
+        'version': bytesOf('6763a1f0a1b2c3d4e5f6aa01'),
+        'lesson': bytesOf('6763a1f0a1b2c3d4e5f60001'),
+        'score': unsure[i].$1,
+        'marks': unsure[i].$2,
+        'unsure': unsure[i].$3,
+        'manner': const [2, 1, 3, 4, 1, 1][i],
+        'points': '[92, 55, 12, 88]',
+        'cuts': '["${hexOf(sheet)}/0"]',
+        'marker': 0,
+        'updated': s.ms,
       });
     }
   }
@@ -344,7 +386,8 @@ void seedClasses(Seed s, Uint8List me) {
     'is careful and neat. Speak up more in class.',
   ];
   final subjects = [
-    for (final x in db.select("SELECT sb.id, sb.name FROM subjects sb JOIN grades g ON g.id = sb.grade WHERE g.name = 'Grade 7' ORDER BY sb.position")) (x['id'] as Uint8List, x['name'] as String),
+    for (final x in db.select("SELECT sb.id, sb.name FROM subjects sb JOIN grades g ON g.id = sb.grade WHERE g.name = 'Grade 7' ORDER BY sb.position"))
+      (x['id'] as Uint8List, x['name'] as String),
   ];
   var n = 0;
   for (final rep in db.select('SELECT r.id, r.mean, t.name FROM reports r JOIN students t ON t.id = r.student WHERE r.stream = ? ORDER BY t.number', [blue])) {
@@ -360,7 +403,11 @@ void seedClasses(Seed s, Uint8List me) {
         'report': rep['id'],
         'subject': sb.$1,
         'score': (mean + r.nextInt(2400) - 1200).clamp(2000, 9900),
-        'comment': mine && n % 9 == 4 ? null : mine ? (n.isEven ? 'Good progress. Practise graphs.' : 'Works carefully. Check signs in algebra.') : 'Keep it up.',
+        'comment': mine && n % 9 == 4
+            ? null
+            : mine
+            ? (n.isEven ? 'Good progress. Practise graphs.' : 'Works carefully. Check signs in algebra.')
+            : 'Keep it up.',
         'teacher': mine ? me : null,
       });
     }
@@ -374,7 +421,17 @@ void seedClasses(Seed s, Uint8List me) {
   final agnes = s.id();
   s.ins('users', {'id': agnes, 'name': 'Agnes Mutua', 'phone': '+254733000212'});
   s.ins('guardians', {'student': blueKids[1], 'user': agnes, 'kind': 0, 'primary': 1, 'fees': 1, 'pickup': 1, 'created': s.ms, 'updated': s.ms});
-  s.ins('conditions', {'id': s.id(), 'student': blueKids[1], 'kind': 0, 'name': 'Peanut allergy', 'severity': 2, 'notes': 'EpiPen in the office', 'staff': user['Halima Yusuf'], 'created': s.ms, 'updated': s.ms});
+  s.ins('conditions', {
+    'id': s.id(),
+    'student': blueKids[1],
+    'kind': 0,
+    'name': 'Peanut allergy',
+    'severity': 2,
+    'notes': 'EpiPen in the office',
+    'staff': user['Halima Yusuf'],
+    'created': s.ms,
+    'updated': s.ms,
+  });
 }
 
 /// People, roles and access, students, terms: what each role allows (with relation guards), a
@@ -392,15 +449,34 @@ void seedOfficeA(Seed s, Uint8List me) {
     if (rid == null || res == null) return;
     for (final a in actions) {
       final act = res.action(a);
-      if (act != null) s.ins('permissions', {'role': rid, 'resource': res.id, 'action': act.id, 'anchor': only == null ? null : cat.conditions[only]?.anchor, 'relation': only, 'created': s.ms});
+      if (act != null)
+        s.ins('permissions', {'role': rid, 'resource': res.id, 'action': act.id, 'anchor': only == null ? null : cat.conditions[only]?.anchor, 'relation': only, 'created': s.ms});
     }
   }
 
   // what each role allows. Class teacher and Register cover are given on a class, so their lines
   // need no condition; Subject teacher and Guardian are held by everyone, so theirs carry one.
-  for (final t in ['staff', 'memberships', 'students', 'guardians', 'placements', 'terms', 'streams', 'timetables', 'notices', 'roles', 'relations', 'structures', 'invoices', 'payments']) {
+  for (final t in [
+    'staff',
+    'memberships',
+    'students',
+    'guardians',
+    'placements',
+    'terms',
+    'streams',
+    'timetables',
+    'notices',
+    'roles',
+    'relations',
+    'structures',
+    'invoices',
+    'payments',
+  ]) {
     final res = cat.table(t)!;
-    allow('Manager', t, [for (final a in res.actions) if (a.kind != 'local') a.name]);
+    allow('Manager', t, [
+      for (final a in res.actions)
+        if (a.kind != 'local') a.name,
+    ]);
   }
   allow('Class teacher', 'students', ['list', 'view']);
   allow('Class teacher', 'registers', ['view', 'take', 'reopen']);
@@ -449,7 +525,8 @@ void seedOfficeA(Seed s, Uint8List me) {
     s.ins('relations', {'role': role('Manager'), 'resource': 0, 'object': school, 'kind': 0, 'holder': esther, 'grantor': me, 'created': s.ms});
     s.ins('relations', {'role': exams, 'resource': 0, 'object': school, 'kind': 0, 'holder': esther, 'grantor': me, 'expires': s.ms + 40 * 86400000, 'created': s.ms});
   }
-  if (ruth != null) s.ins('relations', {'role': role('Bursar'), 'resource': 0, 'object': school, 'kind': 0, 'holder': ruth, 'grantor': me, 'expires': s.ms + 25 * 86400000, 'created': s.ms});
+  if (ruth != null)
+    s.ins('relations', {'role': role('Bursar'), 'resource': 0, 'object': school, 'kind': 0, 'holder': ruth, 'grantor': me, 'expires': s.ms + 25 * 86400000, 'created': s.ms});
   s.ins('relations', {'role': exams, 'resource': 5, 'object': sci, 'kind': 1, 'holder': sci, 'grantor': me, 'created': s.ms});
 
   // people: a staff member on leave, another invite (older), a cook with no role
@@ -500,14 +577,22 @@ void seedOfficeA(Seed s, Uint8List me) {
   s.ins('terms', {'id': s.id(), 'year': y, 'number': 2, 'name': 'Term 2 $y', 'starts': s.ms + 75 * 86400000, 'ends': s.ms + 160 * 86400000, 'created': s.ms});
   final lower = s.id();
   s.ins('schedules', {'id': lower, 'name': 'Lower primary', 'created': s.ms});
-  final times = [(480, 515, 0, 'Period 1'), (515, 550, 0, 'Period 2'), (550, 580, 1, 'Break'), (580, 615, 0, 'Period 3'), (615, 650, 0, 'Period 4'), (650, 720, 2, 'Lunch'), (720, 755, 0, 'Period 5')];
+  final times = [
+    (480, 515, 0, 'Period 1'),
+    (515, 550, 0, 'Period 2'),
+    (550, 580, 1, 'Break'),
+    (580, 615, 0, 'Period 3'),
+    (615, 650, 0, 'Period 4'),
+    (650, 720, 2, 'Lunch'),
+    (720, 755, 0, 'Period 5'),
+  ];
   for (var i = 0; i < times.length; i++) {
-    s.ins('periods', {'id': s.id(), 'schedule': lower, 'name': times[i].$4, 'starts': times[i].$1, 'ends': times[i].$2, 'kind': times[i].$3, 'position': i});
+    s.ins('periods', {'id': s.id(), 'schedule': lower, 'name': times[i].$4, 'starts': times[i].$1, 'ends': times[i].$2, 'kind': times[i].$3, 'position': i + 1});
   }
   final term = db.value('SELECT id FROM terms WHERE starts <= ? AND ends >= ? LIMIT 1', [s.ms, s.ms]);
-  if (term != null) s.ins('timetables', {'id': s.id(), 'term': term, 'name': 'Term 1 $y (draft 2)', 'status': 0, 'staff': me, 'created': s.ms - 86400000, 'updated': s.ms - 3600000});
+  if (term != null)
+    s.ins('timetables', {'id': s.id(), 'term': term, 'name': 'Term 1 $y (draft 2)', 'status': 0, 'staff': me, 'created': s.ms - 86400000, 'updated': s.ms - 3600000});
 }
-
 
 /// Office > Exams, Fees, Notices, Health, Discipline: exams with papers, report comments, more
 /// structures and payments held as credit, a draft notice with targets and reads, sick-bay visits and
@@ -849,7 +934,9 @@ void seedTransfers(Seed s, Uint8List me) {
     'AND i.total - i.waived - coalesce((SELECT sum(amount) FROM settlements WHERE invoice = i.id), 0) > 0 ORDER BY st.name LIMIT 1',
   );
   final others = [
-    for (final r in db.select("SELECT st.id FROM students st JOIN placements p ON p.student = st.id AND p.\"left\" IS NULL WHERE st.name NOT LIKE '% Achieng' ORDER BY st.number DESC LIMIT 6"))
+    for (final r in db.select(
+      "SELECT st.id FROM students st JOIN placements p ON p.student = st.id AND p.\"left\" IS NULL WHERE st.name NOT LIKE '% Achieng' ORDER BY st.number DESC LIMIT 6",
+    ))
       r['id'] as Uint8List,
   ]..removeWhere((x) => owing != null && hexOf(x) == hexOf(owing));
   void t(Uint8List? student, {int way = 0, required int status, String? code, String? school, bool health = true, bool incidents = false, required int ago}) {
