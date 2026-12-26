@@ -29,7 +29,7 @@ void main() {
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();
     expect(find.text('Discard your changes?'), findsOneWidget);
-    await t.tap(find.text('Keep editing'));
+    await t.tap(find.text('Keep'));
     await t.pumpAndSettle();
     expect(find.text('Edit name'), findsOneWidget);
     await t.tap(find.byTooltip('Close'));
