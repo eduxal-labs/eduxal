@@ -17,7 +17,7 @@ import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_terms.dart';
 import 'office_days.dart';
-import '../timetable/generate_page.dart' show GeneratePage;
+import '../timetable/setup_page.dart' show SetupPage;
 
 const termTables = {'settings', 'terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'placements', 'grades', 'changes'};
 
@@ -79,18 +79,16 @@ class TermsArea extends StatelessWidget {
                 tagTint: t['status'] == 1 ? Tint.teal : Tint.amber,
                 waiting: d.waitTts.contains(hexOf(t['id'])),
                 meta: '${t['term_name'] ?? 'No term'} · ${plural(t['n'] as int, 'lesson')} a week · ${t['status'] == 1 ? 'published' : 'changed'} ${ago(t['updated'] as int?)}',
-                action: t['status'] == 0 && a.anywhere('timetables', 'publish') ? 'Publish' : 'View',
-                primary: t['status'] == 0,
-                onAction: t['status'] == 0 && a.anywhere('timetables', 'publish') ? () => publishTimetable(context, hexOf(t['id']), t['name'] as String) : () => openTimetable(context, hexOf(t['id'])),
                 onTap: () => openTimetable(context, hexOf(t['id'])),
+                trailing: _ttTools(context, t),
               ),
             if (a.anywhere('timetables', 'generate'))
               Item(
                 icon: Icons.auto_awesome_outlined,
-                title: 'Make a draft automatically',
-                meta: 'From who teaches what and the bell times',
-                action: 'Generate',
-                onAction: () => generateTimetable(context),
+                title: 'Make a timetable',
+                meta: 'Step by step: term and days, bell times, lessons a week, doubles, teachers away',
+                onTap: () => generateTimetable(context),
+                trailing: Tip(icon: Icons.arrow_forward, label: 'Make a timetable', primary: true, onPressed: () => generateTimetable(context)),
               ),
           ],
         );
@@ -140,6 +138,26 @@ class TermsArea extends StatelessWidget {
   }
 }
 
+/// Icon buttons on a timetable row: publish and delete a draft, archive the published one.
+Widget? _ttTools(BuildContext context, Map<String, Object?> t) {
+  final a = School.of(context).access;
+  final id = hexOf(t['id']), name = t['name'] as String;
+  final tools = [
+    if (t['status'] == 0 && a.anywhere('timetables', 'publish'))
+      Tip(icon: Icons.send_outlined, label: 'Publish', primary: true, onPressed: () => publishTimetable(context, id, name)),
+    if (t['status'] == 0 && a.anywhere('timetables', 'delete'))
+      Tip(icon: Icons.delete_outline, label: 'Delete draft', danger: true, onPressed: () => deleteTimetable(context, id, name)),
+    if (t['status'] == 1 && a.anywhere('timetables', 'archive')) Tip(icon: Icons.archive_outlined, label: 'Archive', onPressed: () => archiveTimetable(context, id, name)),
+  ];
+  if (tools.isEmpty) return null;
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < tools.length; i++) ...[if (i > 0) const SizedBox(width: 6), tools[i]],
+    ],
+  );
+}
+
 /// "Term 2 2027": the term after the latest one.
 String nextTermName(Db db) {
   final n = nextTermNumbers(db);
@@ -153,7 +171,7 @@ AreaSummary termsSummary(SchoolCtx s) {
   return AreaSummary('${published ? 'Timetable published' : 'No timetable yet'} · ${plural(streams, 'class', 'classes')}', drafts);
 }
 
-/// START screens for this area: term, bells, tt (a timetable), generate (make a draft automatically).
+/// START screens for this area: term, bells, tt (a timetable), generate (the steps to make one; generate-lessons, -away, -review open a step).
 void devTerms(BuildContext c, SchoolCtx s, String key) {
   switch (key) {
     case 'term':
@@ -165,7 +183,12 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
       final r = s.db.first('SELECT id FROM timetables ORDER BY status DESC LIMIT 1');
       if (r != null) devGo(c, s, TimetablePage(id: hexOf(r['id'])));
     case 'generate':
-      final t = s.db.first('SELECT id, name FROM terms WHERE ends > ? ORDER BY starts LIMIT 1', [DateTime.now().millisecondsSinceEpoch]);
-      if (t != null) devGo(c, s, GeneratePage(term: hexOf(t['id']), termName: t['name'] as String, name: '${t['name']} (generated)'));
+      devGo(c, s, const SetupPage());
+    case 'generate-lessons':
+      devGo(c, s, const SetupPage(start: 3));
+    case 'generate-away':
+      devGo(c, s, const SetupPage(start: 5));
+    case 'generate-review':
+      devGo(c, s, const SetupPage(start: 6));
   }
 }

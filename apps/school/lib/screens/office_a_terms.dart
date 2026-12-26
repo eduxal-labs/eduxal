@@ -11,7 +11,7 @@ import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
-import '../timetable/generate_page.dart';
+import '../timetable/setup_page.dart' show startGenerate;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
@@ -152,6 +152,100 @@ Future<void> publishTimetable(BuildContext context, String id, String name) asyn
     },
   );
   done('$name published.', offline: !s.sync.online);
+}
+
+Future<void> renameTimetable(BuildContext context, String id, String name) async {
+  final s = School.of(context);
+  await openForm(
+    context,
+    title: 'Rename $name',
+    submit: 'Save',
+    fields: [FieldSpec('name', 'Name', required: true, value: name, max: 60)],
+    onSubmit: (v) async {
+      s.sync.act(
+        'timetables',
+        'edit',
+        TimetablesEdit(id: bytesOf(id), name: v.text('name')),
+        what: 'Rename the timetable draft $name',
+        local: (l) => l.put('timetables', {'id': bytesOf(id), 'name': v.text('name'), 'updated': DateTime.now().millisecondsSinceEpoch}),
+      );
+      done('Draft renamed.', offline: !s.sync.online);
+    },
+  );
+}
+
+/// Deletes a draft with its lessons. Returns true when deleted.
+Future<bool> deleteTimetable(BuildContext context, String id, String name) async {
+  final s = School.of(context);
+  final ok = await confirm(
+    context,
+    title: 'Delete $name?',
+    body: 'The draft and every lesson placed in it are deleted. The published timetable stays.',
+    yes: 'Delete',
+    danger: true,
+  );
+  if (!ok) return false;
+  s.sync.act(
+    'timetables',
+    'delete',
+    TimetablesDelete(id: bytesOf(id)),
+    what: 'Delete the timetable draft $name',
+    local: (l) {
+      for (final r in s.db.select('SELECT id FROM slots WHERE timetable = ?', [bytesOf(id)])) {
+        l.remove('slots', {'id': r['id']});
+      }
+      l.remove('timetables', {'id': bytesOf(id)});
+    },
+  );
+  done('$name deleted.', offline: !s.sync.online);
+  return true;
+}
+
+/// Takes the published timetable down: teachers and guardians no longer see it.
+Future<void> archiveTimetable(BuildContext context, String id, String name) async {
+  final s = School.of(context);
+  final ok = await confirm(
+    context,
+    title: 'Archive $name?',
+    body: 'Teachers and guardians no longer see it. Publish a draft to give them a timetable again.',
+    yes: 'Archive',
+    danger: true,
+  );
+  if (!ok) return;
+  s.sync.act(
+    'timetables',
+    'archive',
+    TimetablesArchive(id: bytesOf(id)),
+    what: 'Archive the timetable $name',
+    local: (l) => l.put('timetables', {'id': bytesOf(id), 'status': 2, 'updated': DateTime.now().millisecondsSinceEpoch}),
+  );
+  done('$name archived.', offline: !s.sync.online);
+}
+
+/// Deletes a bell schedule no class follows, with its periods. Returns true when deleted.
+Future<bool> deleteSchedule(BuildContext context, String id, String name) async {
+  final s = School.of(context);
+  final used = s.db.count('SELECT count(*) FROM streams WHERE schedule = ?', [bytesOf(id)]);
+  if (used > 0) {
+    toast('${plural(used, 'class', 'classes')} follow $name. Give them other bell times first.', bad: true);
+    return false;
+  }
+  final ok = await confirm(context, title: 'Delete $name?', body: 'The bell schedule and its periods are deleted.', yes: 'Delete', danger: true);
+  if (!ok) return false;
+  s.sync.act(
+    'schedules',
+    'delete',
+    SchedulesDelete(id: bytesOf(id)),
+    what: 'Delete the bell schedule $name',
+    local: (l) {
+      for (final r in s.db.select('SELECT id FROM periods WHERE schedule = ?', [bytesOf(id)])) {
+        l.remove('periods', {'id': r['id']});
+      }
+      l.remove('schedules', {'id': bytesOf(id)});
+    },
+  );
+  done('$name deleted.', offline: !s.sync.online);
+  return true;
 }
 
 /// Makes a draft automatically on this device (solver in lib/timetable), then reviews and saves it.
@@ -295,6 +389,14 @@ class SchedulePage extends StatelessWidget {
           onAction: () => _period(context, null, d.periods.isEmpty ? null : d.periods.last),
           actions: [
             if (a.anywhere('schedules', 'edit')) IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, sc['name'] as String)),
+            if (a.anywhere('schedules', 'delete'))
+              IconButton(
+                tooltip: 'Delete',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  if (await deleteSchedule(context, id, sc['name'] as String) && context.mounted) Navigator.of(context).maybePop();
+                },
+              ),
           ],
           rail: wide ? narrow([used]) : const [],
           children: [
@@ -548,6 +650,20 @@ class _TimetablePageState extends State<TimetablePage> {
           subtitle: '${timetableStatus[tt['status']]} · ${tt['term_name'] ?? 'no term'}',
           action: canPublish ? 'Publish' : null,
           onAction: () => publishTimetable(context, widget.id, tt['name'] as String),
+          actions: [
+            if (draft && s.access.anywhere('timetables', 'edit'))
+              IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: () => renameTimetable(context, widget.id, tt['name'] as String)),
+            if (draft && s.access.anywhere('timetables', 'delete'))
+              IconButton(
+                tooltip: 'Delete draft',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  if (await deleteTimetable(context, widget.id, tt['name'] as String) && context.mounted) Navigator.of(context).maybePop();
+                },
+              ),
+            if (tt['status'] == 1 && s.access.anywhere('timetables', 'archive'))
+              IconButton(tooltip: 'Archive', icon: const Icon(Icons.archive_outlined), onPressed: () => archiveTimetable(context, widget.id, tt['name'] as String)),
+          ],
           children: [
             if (draft) ...[const SizedBox(height: 8), const Note('Draft: only people who can publish timetables see it. Teachers and guardians keep the published one until you publish this.', tint: Tint.amber)],
             const SizedBox(height: 16),
