@@ -42,6 +42,14 @@ String errorText(Object? e) {
       'has_payments': 'This invoice has payments recorded, so it cannot be deleted.',
       'not_adjustment': 'Only adjustment lines can be removed.',
       'media_in_use': 'A version of the lesson or a question still uses this file.',
+      'in_use': 'Schools already use this. Retire it instead.',
+      // Exam papers and grading scales (System, Dec 26).
+      'code_taken': 'Another paper of this subject already has that code.',
+      'weights_over': 'Papers that apply in the same term can add up to 100% at most.',
+      'overlap': 'Two grades overlap. Each score can fall in one grade only.',
+      'label_taken': 'Another grade in this scale already has that label.',
+      'own_scale': 'This subject uses its own scale. Change it there.',
+      'invalid_range': 'The lowest score must not be above the highest, and both from 0 to 100.',
     };
     if (inUse[e.code] != null) return inUse[e.code]!;
     if (e.code == 'submitted') return 'The applicant has already handed this trial in, so it stays.';

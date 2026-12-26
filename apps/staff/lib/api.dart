@@ -247,6 +247,23 @@ class StaffApi {
       c.post(parent == null ? '/system/$level' : '/system/${parent.level}/${parent.id}/$level', b);
   Future<Json> updateNode(String level, String id, Json b) => c.patch('/system/$level/$id', b);
 
+  // ---------- exam papers and grading scales (design/exams-api.md, Dec 26) ----------
+  /// { items: [{id, subject, code, name, marks, weight, term, position, status}], weight }
+  Future<Json> formats(String subject) => c.get('/system/subjects/$subject/formats');
+  Future<Json> addFormat(String subject, Json b) => c.post('/system/subjects/$subject/formats', b);
+  Future<Json> updateFormat(String id, Json b) => c.patch('/system/formats/$id', b);
+  Future<Json> deleteFormat(String id) => c.delete('/system/formats/$id');
+
+  /// Curriculum: { items }. Subject: { own, items (the scale in use), curriculum, curriculum_name }.
+  /// Band: { id, label, min, max, points, position } with scores in hundredths of a percent.
+  Future<Json> bands(String level, String id) => c.get('/system/$level/$id/bands');
+  Future<Json> putBands(String level, String id, List<Json> items) => c.put('/system/$level/$id/bands', {'items': items});
+  Future<Json> addBand(String level, String id, Json b) => c.post('/system/$level/$id/bands', b);
+  Future<Json> ownScale(String subject) => c.post('/system/subjects/$subject/bands', {'copy': true});
+  Future<Json> curriculumScale(String subject) => c.delete('/system/subjects/$subject/bands');
+  Future<Json> updateBand(String id, Json b) => c.patch('/system/bands/$id', b);
+  Future<Json> deleteBand(String id) => c.delete('/system/bands/$id');
+
   /// Deletes a node and, with [all], everything under it (409 not_empty / in_use carry `contents`).
   /// A lesson is deleted for good only with forever=1 (a bare DELETE retires it, for older builds).
   Future<Json> deleteNode(String level, String id, {bool all = false}) =>

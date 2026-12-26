@@ -12,6 +12,7 @@ import '../route_args.dart';
 import '../session.dart';
 import 'content_doc.dart';
 import 'content_widgets.dart';
+import 'curriculum_exams.dart';
 import 'curriculum_files.dart';
 import 'curriculum_parts.dart';
 import 'lesson.dart';
@@ -96,6 +97,10 @@ class _CurriculumPageState extends State<CurriculumPage> {
   final _filesKey = GlobalKey<NodeFilesState>();
   String? _peopleOf;
   final _peopleKey = GlobalKey<PeopleHereState>();
+  int? _papers;
+  int? _grades;
+  final _papersKey = GlobalKey<SubjectPapersState>();
+  final _gradingKey = GlobalKey<GradingScaleState>();
 
   List<String> get _segs => [
     for (final k in ['p1', 'p2', 'p3', 'p4', 'p5']) widget.args.p(k),
@@ -239,6 +244,11 @@ class _CurriculumPageState extends State<CurriculumPage> {
     final l = _childLevel!;
     final segs = _segs, d = segs.length;
     if (l == 'curriculums') return _curriculumForm();
+    if (l == 'subjects') {
+      final ok = await openSubjectForm(context, grade: segs[d - 1], inside: _title, chain: _chain);
+      if (ok == true) _loadRows();
+      return;
+    }
     await openForm(
       context,
       title: 'Add a ${levelSingular[l]}',
@@ -256,6 +266,8 @@ class _CurriculumPageState extends State<CurriculumPage> {
 
   Future<void> _edit(String l, Json r, VoidCallback after) => l == 'curriculums'
       ? _curriculumForm(r, after)
+      : l == 'subjects'
+      ? _editSubject(r, after)
       : openForm(
           context,
           title: 'Edit ${levelSingular[l]}',
@@ -269,6 +281,18 @@ class _CurriculumPageState extends State<CurriculumPage> {
             after();
           },
         );
+
+  Future<void> _editSubject(Json r, VoidCallback after) async {
+    // The subject's own chain, so its papers and scale permissions apply (from a list row or its own page).
+    final at = _segs.indexOf(r.str('id'));
+    final chain = [..._chain.take(at >= 0 ? at : _depth), (scope: levelScopes[2], object: r.str('id'))];
+    final ok = await openSubjectForm(context, grade: r.str('grade'), inside: '', subject: r, chain: chain);
+    if (ok != true) return;
+    _known[r.str('id')] = r.str('name');
+    after();
+    _papersKey.currentState?.reload();
+    _gradingKey.currentState?.reload();
+  }
 
   Future<void> _retire(Json r, VoidCallback after) => confirmAction(
     context,
@@ -401,6 +425,8 @@ class _CurriculumPageState extends State<CurriculumPage> {
       _peopleOf = id;
       _people = null;
       _files = null;
+      _papers = null;
+      _grades = null;
     }
     final chain = _segs.take(d).toList();
     final places = [for (final (i, x) in chain.indexed) (scope: levelScopes[i], object: x)];
@@ -408,23 +434,37 @@ class _CurriculumPageState extends State<CurriculumPage> {
     final seeFiles = session.can('files', 'view', places);
     final canPerson = seePeople && session.can('members', 'add', places);
     final canUpload = seeFiles && session.can('files', 'upload', places);
+    // Exams (Geek, Dec 26): a subject's papers; the grading scale of a curriculum or a subject.
+    final seePapers = d == 3 && session.can('formats', 'view', places);
+    final seeGrading = (d == 1 || d == 3) && session.can('bands', 'view', places);
+    final canPaper = seePapers && session.can('formats', 'add', places);
+    final canGrade = seeGrading && (_gradingKey.currentState?.canAdd ?? false);
     final child = curriculumLevels[d];
     final childLabel = child[0].toUpperCase() + child.substring(1);
     final tab = switch (_tab) {
       1 when seeFiles => 1,
       2 when seePeople => 2,
+      3 when seePapers => 3,
+      4 when seeGrading => 4,
       _ => 0,
     };
+    final tabbed = seePeople || seeFiles || seePapers || seeGrading;
     return [
-      if (seePeople || seeFiles)
+      if (tabbed)
         FilterTabs<int>(
           value: tab,
-          options: [(0, childLabel, _rows?.length), if (seeFiles) (1, 'Files', _files), if (seePeople) (2, 'Staff', _people)],
+          options: [
+            (0, childLabel, _rows?.length),
+            if (seePapers) (3, 'Papers', _papers),
+            if (seeGrading) (4, 'Grading', _grades),
+            if (seeFiles) (1, 'Files', _files),
+            if (seePeople) (2, 'Staff', _people),
+          ],
           onChanged: (v) => setState(() => _tab = v),
         ),
       PageFab(
         // One + per tab: it adds what that tab lists (Geek, Dec 21).
-        fab: (tab == 2 && !canPerson) || (tab == 1 && !canUpload) || (tab == 0 && !_canCreate)
+        fab: (tab == 2 && !canPerson) || (tab == 1 && !canUpload) || (tab == 0 && !_canCreate) || (tab == 3 && !canPaper) || (tab == 4 && !canGrade)
             ? null
             : SpeedDial(
                 fab: true,
@@ -447,6 +487,8 @@ class _CurriculumPageState extends State<CurriculumPage> {
                         WidgetsBinding.instance.addPostFrameCallback((_) => _filesKey.currentState?.upload());
                       },
                     ),
+                  if (canPaper && tab == 3) (LucideIcons.filePlus, 'Add', () => _papersKey.currentState?.add()),
+                  if (canGrade && tab == 4) (LucideIcons.plus, 'Add', () => _gradingKey.currentState?.add()),
                   if (_canCreate && tab == 0)
                     (
                       addIcon(_childLevel),
@@ -459,7 +501,34 @@ class _CurriculumPageState extends State<CurriculumPage> {
                 ],
               ),
       ),
-      if (seePeople || seeFiles) const SizedBox(height: 12),
+      if (tabbed) const SizedBox(height: 12),
+      if (seePapers)
+        Offstage(
+          offstage: tab != 3,
+          child: SubjectPapers(
+            key: _papersKey,
+            subject: id,
+            chain: places,
+            shown: tab == 3,
+            onCount: (n) {
+              if (mounted && n != _papers) setState(() => _papers = n);
+            },
+          ),
+        ),
+      if (seeGrading)
+        Offstage(
+          offstage: tab != 4,
+          child: GradingScale(
+            key: _gradingKey,
+            level: curriculumLevels[d - 1],
+            id: id,
+            chain: places,
+            shown: tab == 4,
+            onCount: (n) {
+              if (mounted) setState(() => _grades = n);
+            },
+          ),
+        ),
       if (seeFiles)
         Offstage(
           offstage: tab != 1,
