@@ -2076,6 +2076,12 @@
       "name": "weight",
       "type": "int",
       "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "term",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -7230,7 +7236,7 @@
   "CREATE TABLE IF NOT EXISTS \"subjects\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"topics\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"lessons\" (\"id\" BLOB NOT NULL, \"topic\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"minutes\" INTEGER, \"position\" INTEGER NOT NULL, \"content\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"formats\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"weight\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"formats\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"weight\" INTEGER NOT NULL, \"term\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"bands\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"terms\" (\"id\" BLOB NOT NULL, \"year\" INTEGER NOT NULL, \"number\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"year\", \"number\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, \"subject\" BLOB, \"kind\" INTEGER, \"adult\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",

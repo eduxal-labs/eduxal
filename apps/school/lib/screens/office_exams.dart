@@ -223,7 +223,7 @@ void openPapers(BuildContext context, String exam) {
   final e = s.db.first('SELECT name, starts, ends, status FROM exams WHERE id = ?', [bytesOf(exam)]);
   if (e == null) return;
   final papers = s.db.select(
-    '''SELECT p.marks, p.date, g.name AS grade, sub.name AS subject FROM papers p
+    '''SELECT p.marks, p.date, g.name AS grade, sub.name || coalesce(' · ' || (SELECT f.name FROM formats f WHERE f.id = p.format), '') AS subject FROM papers p
        LEFT JOIN grades g ON g.id = p.grade LEFT JOIN subjects sub ON sub.id = p.subject
        WHERE p.exam = ? ORDER BY g.position, sub.position''',
     [bytesOf(exam)],

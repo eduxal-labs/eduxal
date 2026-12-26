@@ -54,9 +54,11 @@ class PaperToMark {
 /// Papers of exams open for marking that this user can mark, class by class.
 List<PaperToMark> papersToMark(SchoolCtx s) {
   final out = <PaperToMark>[];
-  for (final p in s.db.select('''SELECT p.id, p.grade, p.subject, e.name AS exam, sub.name AS subject_name FROM papers p
+  for (final p in s.db.select(
+    '''SELECT p.id, p.grade, p.subject, e.name AS exam, sub.name || coalesce(' · ' || (SELECT f.name FROM formats f WHERE f.id = p.format), '') AS subject_name FROM papers p
        JOIN exams e ON e.id = p.exam LEFT JOIN subjects sub ON sub.id = p.subject
-       WHERE e.status IN (2, 3) ORDER BY e.starts, sub.position''')) {
+       WHERE e.status IN (2, 3) ORDER BY e.starts, sub.position''',
+  )) {
     for (final st in markableStreams(s, p)) {
       final kids = s.db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(st)]);
       final got = s.db.count('SELECT count(*) FROM results r JOIN placements pl ON pl.student = r.student AND pl.stream = ? AND pl."left" IS NULL WHERE r.item = ?', [
@@ -117,7 +119,7 @@ class ExamPage extends StatelessWidget {
       query: (db, s) => (
         db.first('SELECT * FROM exams WHERE id = ?', [bytesOf(exam)]),
         db.select(
-          '''SELECT p.*, g.name AS grade_name, sub.name AS subject_name,
+          '''SELECT p.*, g.name AS grade_name, sub.name || coalesce(' · ' || (SELECT f.name FROM formats f WHERE f.id = p.format), '') AS subject_name,
                     (SELECT count(*) FROM results r WHERE r.item = p.id) AS got,
                     (SELECT count(*) FROM placements pl JOIN streams st ON st.id = pl.stream
                        WHERE st.grade = p.grade AND st.closed IS NULL AND pl."left" IS NULL) AS kids
@@ -385,40 +387,63 @@ Future<void> editPaper(BuildContext context, Map<String, Object?> p) async {
   if (ok) done('Paper saved.', offline: !s.sync.online);
 }
 
-/// papers.add: grade, subject, marks and (optionally) the day it is written.
+/// papers.add: which paper (grade, subject and, where the curriculum splits it, the paper format), marks and the day.
+/// Formats apply from a term of the year (formats.term; null = all year): only those due by the exam's term are offered.
+/// A subject with no format due yet is one undivided paper.
 Future<void> addPaper(BuildContext context, {required Map<String, Object?> exam}) async {
   final s = School.of(context);
   final grades = s.db.select('SELECT id, name FROM grades ORDER BY position, name');
   if (grades.isEmpty) return toast('The school has no grades yet.', bad: true);
-  final subjects = s.db.select('SELECT s.id, s.name, g.name AS grade FROM subjects s JOIN grades g ON g.id = s.grade ORDER BY g.position, s.position');
+  final termNo = (s.db.value('SELECT t.number FROM exams e JOIN terms t ON t.id = e.term WHERE e.id = ?', [exam['id']]) as int?) ?? 0;
+  final subjects = s.db.select('SELECT s.id, s.name, s.grade, g.name AS grade_name FROM subjects s JOIN grades g ON g.id = s.grade ORDER BY g.position, s.position');
+  final have = {
+    for (final p in s.db.select('SELECT subject, format FROM papers WHERE exam = ?', [exam['id']])) '${hexOf(p['subject'])}:${p['format'] == null ? '' : hexOf(p['format'])}',
+  };
+  // (key, label, subject row, format row or null)
+  final choices = <(String, String, Map<String, Object?>, Map<String, Object?>?)>[];
+  for (final x in subjects) {
+    final due = s.db.select('SELECT id, name, code, marks, term FROM formats WHERE subject = ? AND (term IS NULL OR term <= ?) ORDER BY code, name', [x['id'], termNo]);
+    final base = '${x['grade_name']} · ${x['name']}';
+    if (due.isEmpty) {
+      final k = '${hexOf(x['id'])}:';
+      if (!have.contains(k)) choices.add((k, base, x, null));
+    } else {
+      for (final f in due) {
+        final k = '${hexOf(x['id'])}:${hexOf(f['id'])}';
+        if (!have.contains(k)) choices.add((k, '$base · ${f['name']}', x, f));
+      }
+    }
+  }
+  if (choices.isEmpty) return toast('Every paper for this exam is already added.', bad: true);
   final ok = await openForm(
     context,
     title: 'Add a paper',
-    intro: 'One paper per grade and subject.',
+    intro: termNo > 0 ? 'Papers that apply by term $termNo.' : null,
     submit: 'Add',
     fields: [
-      FieldSpec('subject', 'Grade and subject', type: FieldType.select, required: true, options: [for (final x in subjects) (hexOf(x['id']), '${x['grade']} · ${x['name']}')]),
-      const FieldSpec('marks', 'Out of', type: FieldType.number, required: true, value: '100'),
+      FieldSpec('paper', 'Paper', type: FieldType.select, required: true, options: [for (final c in choices) (c.$1, c.$2)]),
+      const FieldSpec('marks', 'Out of (empty uses the paper\'s marks)', type: FieldType.number),
       FieldSpec('date', 'Written on (optional)', type: FieldType.date, value: exam['starts'] as int?),
     ],
     onSubmit: (v) async {
-      final sub = v.text('subject');
-      final marks = int.tryParse(v.text('marks') ?? '') ?? 0;
-      if (sub == null) throw ApiError(0, 'bad_args', 'Choose the grade and subject.');
+      final key = v.text('paper');
+      final c = choices.where((c) => c.$1 == key).firstOrNull;
+      if (c == null) throw ApiError(0, 'bad_args', 'Choose the paper.');
+      final f = c.$4;
+      final typed = int.tryParse(v.text('marks') ?? '');
+      final marks = typed ?? (f?['marks'] as int?) ?? 100;
       if (marks < 1 || marks > 1000) throw ApiError(0, 'bad_args', 'Marks must be between 1 and 1000.');
-      final row = s.db.first('SELECT grade FROM subjects WHERE id = ?', [bytesOf(sub)]);
-      final grade = row?['grade'];
-      if (s.db.count('SELECT count(*) FROM papers WHERE exam = ? AND subject = ?', [exam['id'], bytesOf(sub)]) > 0) {
-        throw ApiError(0, 'papers_exists', 'This exam already has that paper.');
-      }
+      final sub = c.$3['id'] as List<int>;
+      final grade = c.$3['grade'] as List<int>;
+      final fid = f?['id'] as List<int>?;
       final id = newId();
       final date = v.ms('date');
       s.sync.act(
         'papers',
         'add',
-        PapersAdd(id: id, exam: exam['id'] as List<int>, grade: grade as List<int>, subject: bytesOf(sub), marks: Int64(marks), date: date == null ? null : Int64(date)),
-        what: 'Add a paper to ${exam['name']}',
-        local: (l) => l.put('papers', {'id': id, 'exam': exam['id'], 'grade': grade, 'subject': bytesOf(sub), 'marks': marks, 'date': date}),
+        PapersAdd(id: id, exam: exam['id'] as List<int>, grade: grade, subject: sub, format: fid, marks: Int64(marks), date: date == null ? null : Int64(date)),
+        what: 'Add ${c.$2} to ${exam['name']}',
+        local: (l) => l.put('papers', {'id': id, 'exam': exam['id'], 'grade': grade, 'subject': sub, 'format': fid, 'marks': marks, 'date': date}),
       );
     },
   );
@@ -448,7 +473,7 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
     _loaded = true;
     final db = School.of(context).db;
     _p = db.first(
-      '''SELECT p.id, p.marks, e.name AS exam, sub.name AS subject FROM papers p JOIN exams e ON e.id = p.exam
+      '''SELECT p.id, p.marks, e.name AS exam, sub.name || coalesce(' · ' || (SELECT f.name FROM formats f WHERE f.id = p.format), '') AS subject FROM papers p JOIN exams e ON e.id = p.exam
          LEFT JOIN subjects sub ON sub.id = p.subject WHERE p.id = ?''',
       [bytesOf(widget.paper)],
     );
