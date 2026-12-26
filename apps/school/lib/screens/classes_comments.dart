@@ -216,7 +216,6 @@ class _CommentsPageState extends State<CommentsPage> {
     final set = _set;
     final missing = _entries.where((e) => e.text.trim().isEmpty).toList();
     final written = _entries.where((e) => e.text.trim().isNotEmpty).toList();
-    final changed = _entries.where((e) => e.changed).length;
     final who = _class ? 'class teacher comments' : '${set?.subject?.name ?? 'subject'} comments';
     final sub = set == null ? _name : '$_name · ${set.title} · ${written.length} of ${_entries.length} written';
     final toggle = _classTeacher && set?.subject != null
@@ -383,7 +382,6 @@ class _ScoresPageState extends State<ScoresPage> {
       );
     }
     final wide = isWide(context);
-    final n = _changed.length;
     final note = const Note('Use this when papers were marked by hand. Leave a box empty if the student did not sit the paper.', tint: Tint.muted);
     return PopScope(
       canPop: !_dirty,

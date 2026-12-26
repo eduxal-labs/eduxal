@@ -254,7 +254,6 @@ class _GradePageState extends State<GradePage> {
             : _inner == 'subjects' && canAllocate && d.subjects > 0
             ? AddFab(tooltip: 'Add a subject', onPressed: addSub)
             : null;
-        final streamName0 = d.streams.where((x) => x.$1 == tab).firstOrNull?.$2;
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 4,

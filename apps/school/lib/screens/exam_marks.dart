@@ -523,7 +523,6 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
       );
     }
     final s = School.of(context);
-    final n = _changed.length;
     return DrillPage(
       title: '${p['exam']} · ${p['subject'] ?? 'Paper'}',
       subtitle: '${streamName(s.db, widget.stream)} · out of ${p['marks']}',
