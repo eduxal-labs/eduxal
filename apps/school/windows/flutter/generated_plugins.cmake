@@ -7,6 +7,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
   flutter_timezone
   flutter_webrtc
+  fvp
   local_auth_windows
   url_launcher_windows
 )

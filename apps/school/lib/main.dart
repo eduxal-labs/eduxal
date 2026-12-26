@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart';
+import 'package:fvp/fvp.dart' as fvp;
 
 import 'api.dart';
 import 'app.dart';
@@ -18,6 +19,15 @@ import 'ui/device_notify.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Lesson videos on Windows and Linux play through fvp (its player library ships inside the app);
+  // Android, iOS and macOS keep the official video_player. Must never stop the app from starting.
+  try {
+    fvp.registerWith(
+      options: {
+        'platforms': ['windows', 'linux'],
+      },
+    );
+  } catch (_) {}
   await loadContract();
   final tokens = await TokenStore.open('eduxal.app.tokens');
   api = SchoolApi(ApiClient(base: apiBase.replaceAll(RegExp(r'/+$'), ''), tokens: tokens));

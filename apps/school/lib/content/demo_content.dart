@@ -2,6 +2,7 @@
 // questions that use every answer space, in the agreed format.
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:eduxal_core/content.dart';
@@ -10,6 +11,9 @@ import 'store.dart';
 
 const demoLessonId = '6763a1f0a1b2c3d4e5f60001';
 const demoFigure = '6763a1f0a1b2c3d4e5f6f001';
+
+/// A demo video; its bytes come from the file named by EDUXAL_DEMO_VIDEO (demo builds only), else it stays a poster.
+const demoVideo = '6763a1f0a1b2c3d4e5f6f002';
 const _v = '6763a1f0a1b2c3d4e5f6aa01';
 
 /// The demo's i-th question, for rows that point at one.
@@ -28,7 +32,14 @@ Json demoVersion(String kind, String id) {
   return demoQuestions[i.clamp(0, demoQuestions.length - 1)];
 }
 
-Uint8List? demoMedia(String id) => id == demoFigure ? Uint8List.fromList(utf8.encode(_svg)) : null;
+Uint8List? demoMedia(String id) {
+  if (id == demoFigure) return Uint8List.fromList(utf8.encode(_svg));
+  if (id == demoVideo) {
+    final path = Platform.environment['EDUXAL_DEMO_VIDEO'];
+    if (path != null && File(path).existsSync()) return File(path).readAsBytesSync();
+  }
+  return null;
+}
 
 const _svg = '''<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120" viewBox="0 0 320 120">
 <rect x="10" y="20" width="140" height="80" fill="#E7F6F3" stroke="#141A4A" stroke-width="2"/>
@@ -45,11 +56,13 @@ final Json demoLesson = {
   'objectives': ['Add fractions with different denominators', r'Write answers like $1\frac{5}{12}$ as mixed numbers'],
   'media': {
     demoFigure: {'kind': 'image', 'type': 'image/svg+xml', 'width': 320, 'height': 120, 'alt': 'One half and one third of a bar'},
+    demoVideo: {'kind': 'video', 'type': 'video/mp4', 'width': 1280, 'height': 720, 'seconds': 8, 'poster': demoFigure},
   },
   'blocks': [
     {'type': 'heading', 'text': 'Introduction', 'level': 1},
     {'type': 'text', 'text': r'To add $\frac{1}{2}$ and $\frac{1}{3}$ we first make the pieces the **same size**. The bottom number is the *denominator*.'},
     {'type': 'image', 'media': demoFigure, 'caption': 'One half and one third'},
+    {'type': 'video', 'media': demoVideo, 'caption': 'Watch: cutting a bar into sixths'},
     {'type': 'heading', 'text': 'Common denominators', 'level': 2},
     {'type': 'text', 'text': 'Steps:\n\n1. Find a number both denominators divide into.\n2. Rewrite each fraction.\n3. Add the tops.'},
     {'type': 'example', 'title': 'Worked example', 'text': r'$$\frac{1}{2}+\frac{1}{3}=\frac{3}{6}+\frac{2}{6}=\frac{5}{6}$$'},

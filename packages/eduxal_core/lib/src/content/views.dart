@@ -205,11 +205,14 @@ class RichView extends StatelessWidget {
 
 /// A lesson's image (PNG, JPEG, WebP, GIF or SVG), cached for offline use.
 class ContentImage extends StatelessWidget {
-  const ContentImage({super.key, required this.load, required this.lesson, required this.media, this.maxHeight = 360});
+  const ContentImage({super.key, required this.load, required this.lesson, required this.media, this.maxHeight = 360, this.zoom = true});
   final MediaLoader load;
   final String lesson;
   final Media media;
   final double maxHeight;
+
+  /// Tap opens it full screen to zoom (off for video posters).
+  final bool zoom;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
@@ -229,15 +232,50 @@ class ContentImage extends StatelessWidget {
       } else {
         child = media.isSvg ? SvgPicture.memory(b, fit: BoxFit.contain) : Image.memory(b, fit: BoxFit.contain);
       }
-      return Semantics(
-        image: true,
-        label: media.alt,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: AspectRatio(aspectRatio: ratio, child: child),
-        ),
+      Widget shown = ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: AspectRatio(aspectRatio: ratio, child: child),
       );
+      if (zoom && b != null) {
+        shown = MouseRegion(
+          cursor: SystemMouseCursors.zoomIn,
+          child: GestureDetector(onTap: () => _openZoom(context, b), child: shown),
+        );
+      }
+      return Semantics(image: true, label: media.alt, button: zoom && b != null, child: shown);
     },
+  );
+  void _openZoom(BuildContext context, Uint8List b) => Navigator.of(context, rootNavigator: true).push(
+    PageRouteBuilder<void>(
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 160),
+      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+      pageBuilder: (context, _, _) => Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: InteractiveViewer(
+                  maxScale: 5,
+                  child: Center(child: media.isSvg ? SvgPicture.memory(b, fit: BoxFit.contain) : Image.memory(b, fit: BoxFit.contain)),
+                ),
+              ),
+              Positioned(
+                left: 8,
+                top: 8,
+                child: IconButton(
+                  tooltip: 'Close',
+                  style: IconButton.styleFrom(backgroundColor: Colors.black45, foregroundColor: Colors.white),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(LucideIcons.x),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }
 
