@@ -120,7 +120,7 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   // Department
   const dep = await mk('/system/departments', { name: 'Temp ' + stamp + w, description: 'x' });
   await go(p, `/departments/${dep.id}`);
-  try { await tap(p, 'Delete'); await confirm(p, 'Delete department'); } catch (e) { console.error(e.message); }
+  try { await tap(p, 'Delete'); await confirm(p, 'Delete'); } catch (e) { console.error(e.message); }
   check((await del(`/system/departments/${dep.id}`)).status === 404, `department deleted ${w}`);
   // Plan with no subscriptions
   const g = (await call('GET', '/system/curriculums', { token: A })).body;
@@ -130,15 +130,15 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   try {
     for (let k = 0; k < 30; k++) { await p.mouse.move(vp.width / 2, vp.height / 2); await p.mouse.wheel(0, 600); await p.waitForTimeout(150); }
     await p.waitForTimeout(600);
-    await p.getByRole('button', { name: L('Delete plan') }).last().click({ timeout: 6000 });
+    await p.getByRole('button', { name: L('Delete') }).last().click({ timeout: 6000 });
   } catch (e) { console.error('plan tap', pi, e.message.split('\n')[0]); await p.screenshot({ path: '/tmp/look/plan.png' }); }
-  try { await confirm(p, 'Delete plan'); } catch (e) { console.error('plan', e.message); }
+  try { await confirm(p, 'Delete'); } catch (e) { console.error('plan', e.message); }
   const plans = (await call('GET', '/system/plans', { token: A })).body;
   check(!(plans.items ?? plans).some((x) => x.id === plan.id), `plan deleted ${w}`, plan);
   // Opening nobody applied to
   const op = await mk('/system/openings', { title: 'Temp opening ' + w, description: 'y', department: SUPPORT, seats: 1 });
   await go(p, `/hiring/${op.id}`);
-  try { await tap(p, 'Delete'); await confirm(p, 'Delete opening'); } catch (e) { console.error('opening', e.message.split('\n')[0], (await snap(p)).split('\n').filter((l) => /button/.test(l)).slice(0, 14).join('\n')); await p.screenshot({ path: '/tmp/look/opening.png' }); }
+  try { await tap(p, 'Delete'); await confirm(p, 'Delete'); } catch (e) { console.error('opening', e.message.split('\n')[0], (await snap(p)).split('\n').filter((l) => /button/.test(l)).slice(0, 14).join('\n')); await p.screenshot({ path: '/tmp/look/opening.png' }); }
   check((await del(`/system/openings/${op.id}`)).status === 404, `opening deleted ${w}`, op);
   // Country nobody uses, then one in use shows a plain reason
   await call('POST', '/system/countries', { token: A, json: { code: 'XT', name: 'Testland', currency: 'USD', timezone: 'UTC', prefix: '+999' } });
@@ -146,8 +146,8 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   const cl = (await call('GET', '/system/countries', { token: A })).body.items; const ci = cl.findIndex((k) => k.code === 'XT');
   try {
     for (let k = 0; k < 8; k++) { await p.mouse.move(vp.width / 2, vp.height / 2); await p.mouse.wheel(0, 400); await p.waitForTimeout(250); }
-    await tap(p, 'Remove Testland');
-    await confirm(p, 'Remove country');
+    await p.getByRole('button', { name: L('Remove') }).nth(ci).click({ timeout: 8000 }); await p.waitForTimeout(900);
+    await confirm(p, 'Remove');
   } catch (e) { console.error('country', ci, e.message.split('\n')[0], (await snap(p)).split('\n').filter((l) => /Testland|button/.test(l)).slice(0, 12).join('\n')); await p.screenshot({ path: '/tmp/look/country-' + w + '.png' }); }
   check(!(await call('GET', '/system/countries', { token: A })).body.items.some((k) => k.code === 'XT'), `country removed ${w}`);
   bad.length && console.log('responses', bad.join(' | '));

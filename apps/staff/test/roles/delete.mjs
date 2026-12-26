@@ -123,53 +123,54 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   const l4 = await mk(`/system/topics/${t2.id}/lessons`, { name: 'Old lesson', minutes: 10 });
 
   const { p, ctx, bad } = await as(admin, vp);
+  const open0 = async (p, label) => { const m = p.getByRole('button', { name: L('More') }); if (!(await p.getByRole('button', { name: L(label) }).count()) && (await m.count())) { await m.first().click(); await p.waitForTimeout(800); } await tap(p, label); };
   // 1) A topic with lessons inside: the prompt lists them and wants the name typed.
-  await go(p, `/curriculum/${cur.id}/${g.id}/${s.id}`);
-  await tap(p, 'Delete'); await p.waitForTimeout(600);
+  await go(p, `/curriculum/${cur.id}/${g.id}/${s.id}/${t.id}`);
+  await open0(p, 'Delete'); await p.waitForTimeout(600);
   if (process.env.SHOTDEL) await p.screenshot({ path: `/tmp/look/del-${w}.png` });
   await confirmTyped(p, t.name, ['2 lessons', '1 question', 'cannot be undone', `To confirm, type its name: ${t.name}`]);
-  await tap(p, 'Delete topic');
+  await tap(p, 'Delete');
   check((await snap(p)).includes('Enter its name'), `empty name refused ${w}`);
   await type(p, t.name, 'Junk');
-  await tap(p, 'Delete topic');
+  await tap(p, 'Delete');
   check((await snap(p)).includes('Type the name exactly'), `wrong name refused ${w}`);
   check((await get(`/system/topics/${t.id}`)) === 200, `topic still there before typing ${w}`);
   { const b = p.getByRole('textbox').last(); await b.click(); await p.waitForTimeout(400); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.insertText(t.name); await p.waitForTimeout(300); }
-  await tap(p, 'Delete topic'); await p.waitForTimeout(1500);
+  await tap(p, 'Delete'); await p.waitForTimeout(1500);
   check((await get(`/system/topics/${t.id}`)) === 404, `topic deleted ${w}`);
   check((await get(`/system/lessons/${l1.id}`)) === 404, `its lessons deleted ${w}`);
   check((await get(`/system/topics/${t2.id}`)) === 200, `other topic kept ${w}`);
 
   // 2) Lesson page: Retire keeps it (status 3); Delete removes it for good.
   await go(p, `/curriculum/${cur.id}/${g.id}/${s.id}/${t2.id}/${l4.id}`);
-  const more = p.getByRole('button', { name: 'More actions' });
+  const more = p.getByRole('button', { name: L('More') });
   const open = async (label) => { if (!(await p.getByRole('button', { name: L(label) }).count()) && (await more.count())) { await more.first().click(); await p.waitForTimeout(800); } await tap(p, label); };
-  await open('Retire lesson');
-  await tap(p, 'Retire lesson'); await p.waitForTimeout(1200);
+  await open('Retire');
+  await tap(p, 'Retire'); await p.waitForTimeout(1200);
   const r4 = await call('GET', `/system/lessons/${l4.id}`, { token: A });
   check(r4.status === 200 && r4.body.status === 3, `lesson retired, not deleted ${w}`, r4);
   await go(p, `/curriculum/${cur.id}/${g.id}/${s.id}/${t2.id}/${l3.id}`);
-  await open('Delete lesson');
+  await open('Delete');
   await confirmTyped(p, 'Demo lesson', ['Delete Demo lesson for good?', 'retire it instead']);
   await type(p, 'Demo lesson', 'Demo lesson');
-  await tap(p, 'Delete lesson'); await p.waitForTimeout(2000);
+  await tap(p, 'Delete'); await p.waitForTimeout(2000);
   check((await get(`/system/lessons/${l3.id}`)) === 404, `lesson deleted ${w}`);
   check(p.url().endsWith(`/${t2.id}`), `back on the topic ${w}`, p.url());
 
   // 3) An empty node: a plain confirm, no typing.
   const e = await mk(`/system/subjects/${s.id}/topics`, { name: `Empty ${w}` });
   await go(p, `/curriculum/${cur.id}/${g.id}/${s.id}/${e.id}`);
-  await open('Delete topic');
+  await open('Delete');
   const se = await snap(p);
   check(se.includes('Nothing is inside it') && !se.includes('To confirm'), `empty topic: plain confirm ${w}`);
-  await tap(p, 'Delete topic'); await p.waitForTimeout(1500);
+  await tap(p, 'Delete'); await p.waitForTimeout(1500);
   check((await get(`/system/topics/${e.id}`)) === 404, `empty topic deleted ${w}`);
 
   // 4) A plan bundles the grade: no longer a block, but the prompt says the plan loses it.
   const plan = await call('POST', '/system/plans', { token: A, json: { name: `Plan ${w} ${stamp}`, price: 100, currency: 'KES', unit: 0, months: 12, grades: [g.id] } });
   check(plan.status < 300, 'plan made', plan.body);
-  await go(p, `/curriculum/${cur.id}`);
-  await tap(p, 'Delete'); await p.waitForTimeout(600);
+  await go(p, `/curriculum/${cur.id}/${g.id}`);
+  await open0(p, 'Delete'); await p.waitForTimeout(600);
   const sb = await snap(p);
   check(sb.includes('Delete Grade 1 for good?') && sb.includes('1 plan lose the deleted grades'), `plan warned, not blocked ${w}`, sb.split('\n').filter((l) => /text|heading/.test(l)).slice(-12).join('\n'));
   await tap(p, 'Cancel');

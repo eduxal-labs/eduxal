@@ -232,7 +232,7 @@ class _ContentTabState extends State<ContentTab> {
     context,
     title: 'Publish this version now?',
     body: 'It goes live for schools at once, without waiting for three approvals. Use this for urgent fixes.',
-    action: 'Publish now',
+    action: 'Publish',
     danger: false,
     run: () async {
       await api.publish('lessons', _id, _it!.latest!.str('version'));
@@ -267,15 +267,9 @@ class _ContentTabState extends State<ContentTab> {
         StateBar(
           status: StatusLine(status: _status, item: it),
           actions: [
-            if (_may('edit') && _status != 3)
-              Tip(
-                icon: Icons.edit_outlined,
-                label: it.latest != null ? 'Edit (saves a new version)' : 'Write the lesson',
-                onPressed: () => setState(() => _editing = true),
-              ),
-            if (showPublish) OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish now')),
-            if (showSubmit)
-              FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit for review')),
+            if (_may('edit') && _status != 3) Tip(icon: Icons.edit_outlined, label: 'Write', onPressed: () => setState(() => _editing = true)),
+            if (showPublish) OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish')),
+            if (showSubmit) FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit')),
           ],
         ),
         if (it.sentBack && _status == 0) SentBackNote(canEdit: _may('edit')),
@@ -430,7 +424,7 @@ class _VersionPanelState extends State<VersionPanel> {
             if (_other != null)
               Tip(
                 icon: _compare ? Icons.view_agenda_outlined : Icons.view_column_outlined,
-                label: _compare ? 'Show this version only' : 'Side by side with live',
+                label: _compare ? 'Single' : 'Compare',
                 onPressed: () => setState(() => _compare = !_compare),
               ),
           ],

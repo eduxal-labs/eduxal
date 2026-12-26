@@ -65,7 +65,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
   let t = await snap(p);
   check(/Syllabus\.txt/.test(t) && /from Src/.test(t), `inherited syllabus shown with its level @${w}`, t.slice(0, 600));
   // Upload through the + speed dial and the file picker.
-  const fab = p.getByRole('button', { name: 'Upload a file' }).first();
+  const fab = p.getByRole('button', { name: 'Upload' }).first();
   if (!(await fab.isVisible().catch(() => false))) { await p.screenshot({ path: `/tmp/look/files-fab-${w}.png` }); }
   const chooser = p.waitForEvent('filechooser', { timeout: 10000 });
   await fab.click({ timeout: 8000 });
@@ -97,11 +97,11 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
   const { p, ctx } = await as(admin, { width: 390, height: 844 });
   await go(p, subject);
   await tap(p, /^Files( [0-9]+)?$/);
-  const row = p.getByRole('button', { name: /More actions/ });
+  const row = p.getByRole('button', { name: /^More( More)?$/ });
   const n = await row.count();
   check(n >= 3, 'each file has a ⋯ menu', n);
   await row.first().click(); await p.waitForTimeout(800);
-  await p.getByText('Rename or change category').last().click(); await p.waitForTimeout(1200);
+  await p.getByText('Rename', { exact: true }).last().click(); await p.waitForTimeout(1200);
   check(/Edit file/.test(await snap(p)), 'edit sheet opens');
   const box = p.getByRole('textbox').first();
   await box.fill('Renamed paper.pdf'); await p.waitForTimeout(300);
@@ -109,7 +109,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) {
   await p.waitForTimeout(1500);
   check(/Renamed paper\.pdf/.test(await snap(p)), 'renamed file shows the new name');
   const before = (await call('GET', `/system/subjects/${maths.id}/files`, { token: A })).body.items.map((f) => f.name);
-  await p.getByRole('button', { name: /More actions/ }).first().click(); await p.waitForTimeout(800);
+  await p.getByRole('button', { name: /^More( More)?$/ }).first().click(); await p.waitForTimeout(800);
   await p.getByRole('menuitem', { name: /^Delete$/ }).or(p.getByRole('button', { name: /^Delete$/ })).first().click(); await p.waitForTimeout(1200);
   const asked = (await snap(p)).match(/Delete (.+)\?/)?.[1];
   await tap(p, /^Delete$/);
@@ -146,11 +146,11 @@ for (const [who, [tok, mayUpload]] of Object.entries(people)) {
     const t = await snap(p);
     const api = (await call('GET', `/system/subjects/${maths.id}/files`, { token: tok.access })).body.items ?? [];
     check(api.every((f) => t.includes(f.name)), `${who}: lists every file the API gives it`, api.map((f) => f.name));
-    const fabShown = await p.getByRole('button', { name: 'Upload a file' }).count();
+    const fabShown = await p.getByRole('button', { name: 'Upload' }).count();
     // Start again from the page, with no dial open.
     await go(p, '/curriculum'); await go(p, subject); await tap(p, /^Files( [0-9]+)?$/);
     check((fabShown > 0) === mayUpload, `${who}: upload button ${mayUpload ? 'shown' : 'hidden'}`, { fabShown });
-    const del = p.getByRole('button', { name: /More actions/ }).first();
+    const del = p.getByRole('button', { name: /^More( More)?$/ }).first();
     const canEditAny = (can.files?.delete ?? []).length + (can.files?.rename ?? []).length > 0;
     check((await del.count()) > 0 === canEditAny, `${who}: ⋯ only with rename or delete`, { canEditAny });
     if (await del.count()) {

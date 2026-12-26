@@ -118,9 +118,7 @@ class _OpeningsState extends State<_Openings> {
               PageHead(
                 title: 'Hiring',
                 sub: 'Openings on the careers page and the people applying to them. Screen, interview, set a marking trial, then make an offer.',
-                actions: [
-                  if (creatable.isNotEmpty) Tip(icon: LucideIcons.briefcasePlus, label: 'New opening', primary: true, onPressed: () => _create(creatable)),
-                ],
+                actions: [if (creatable.isNotEmpty) Tip(icon: LucideIcons.briefcasePlus, label: 'New', primary: true, onPressed: () => _create(creatable))],
               ),
               ..._list(items, departments, creatable),
             ],
@@ -179,7 +177,7 @@ class _OpeningsState extends State<_Openings> {
               title: filtered ? 'No openings match' : 'No openings yet',
               body: filtered ? 'Try other filters.' : (creatable.isNotEmpty ? 'Draft one, then publish it to the careers page.' : null),
               action: !filtered && creatable.isNotEmpty
-                  ? Tip(icon: LucideIcons.briefcasePlus, label: 'New opening', primary: true, onPressed: () => _create(creatable))
+                  ? Tip(icon: LucideIcons.briefcasePlus, label: 'New', primary: true, onPressed: () => _create(creatable))
                   : null,
             );
           }
@@ -334,7 +332,7 @@ class _OpeningFormState extends State<OpeningForm> with SheetForm {
       intro: o == null ? 'Starts as a draft. Nobody sees it until you publish it to the careers page.' : null,
       error: error,
       busy: busy,
-      submit: o != null ? 'Save' : 'Save draft',
+      submit: 'Save',
       onSubmit: _submit,
       children: [
         Column(
@@ -453,9 +451,9 @@ class _PickedSubject extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        Tip(icon: Icons.edit_outlined, label: 'Pick another subject', size: 18, onPressed: onChange),
+        Tip(icon: Icons.edit_outlined, label: 'Change', size: 18, onPressed: onChange),
         const SizedBox(width: 6),
-        Tip(icon: Icons.close, label: 'No subject', size: 18, onPressed: onClear),
+        Tip(icon: Icons.close, label: 'Clear', size: 18, onPressed: onClear),
       ],
     ),
   );
@@ -534,7 +532,7 @@ class _OpeningPageState extends State<OpeningPage> {
       context,
       title: 'Delete ${o.str('title')}?',
       body: 'It leaves the careers page and the list. Only an opening nobody applied to can be deleted.',
-      action: 'Delete opening',
+      action: 'Delete',
       run: () => api.deleteOpening(o.str('id')),
     );
     if (!ok || !mounted) return;
@@ -548,7 +546,7 @@ class _OpeningPageState extends State<OpeningPage> {
       context,
       title: 'Close “${o.str('title')}”?',
       body: 'It leaves the careers page and takes no more applications. People already applying stay in the pipeline. A closed opening cannot be opened again.',
-      action: 'Close opening',
+      action: 'Close',
       run: () async => r = await api.moveOpening(o.str('id'), 'close'),
     );
     if (!ok) return;

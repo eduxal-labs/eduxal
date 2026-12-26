@@ -78,7 +78,7 @@ class NodeFilesState extends State<NodeFiles> {
   @override
   void didUpdateWidget(covariant NodeFiles oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.object != widget.object) {
+    if (oldWidget.object != widget.object || oldWidget.scope != widget.scope) {
       setState(() => (_rows = null, _error = null));
       _load();
     }
@@ -238,7 +238,7 @@ class NodeFilesState extends State<NodeFiles> {
   Widget _row(Json f) {
     final chain = _chainOf(f);
     final tips = [
-      if (session.can('files', 'rename', chain)) Tip(icon: LucideIcons.textCursorInput, label: 'Rename or change category', onPressed: () => _rename(f)),
+      if (session.can('files', 'rename', chain)) Tip(icon: LucideIcons.textCursorInput, label: 'Rename', onPressed: () => _rename(f)),
       if (session.can('files', 'delete', chain)) Tip(icon: LucideIcons.trash2, label: 'Delete', danger: true, onPressed: () => _delete(f)),
     ];
     return LineTile(

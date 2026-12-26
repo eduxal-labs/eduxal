@@ -85,7 +85,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
       context,
       title: 'Offer ${a.str('user_name')} the role',
       intro: 'Sent at once. They accept or decline in the Eduxal app; accepting makes them staff in this department with the title below.',
-      submit: 'Send offer',
+      submit: 'Send',
       fields: [
         FieldSpec('title', 'Job title', required: true, max: 120, value: o.str('title')),
         const FieldSpec('pay', 'Pay', type: FieldType.money, required: true, placeholder: '45000.00', max: 16),
@@ -122,7 +122,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
   Future<void> _withdrawOffer(Json a) => _confirm(
     title: 'Withdraw the offer?',
     body: '${a.str('user_name')} can no longer accept it and goes back to the interview stage. You can make a new offer later.',
-    action: 'Withdraw offer',
+    action: 'Withdraw',
     work: () => api.withdrawOffer(a.obj('offer')!.str('id')),
     text: 'Offer withdrawn',
   );
@@ -159,9 +159,9 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
     final (String, IconData, VoidCallback)? main = stage == 0 && session.can('applications', 'shortlist', chain)
         ? ('Shortlist', LucideIcons.check, () => _act(() => api.shortlist(a.str('id')), '${a.str('user_name')} shortlisted'))
         : stage == 1 && canSchedule
-        ? ('Schedule interview', LucideIcons.calendar, () => _interview(a))
+        ? ('Interview', LucideIcons.calendar, () => _interview(a))
         : stage == 2 && canOffer
-        ? ('Make offer', LucideIcons.send, () => _offer(a, o))
+        ? ('Offer', LucideIcons.send, () => _offer(a, o))
         : null;
     final interviews = a.list('interviews');
     final trials = a.list('trials');
@@ -196,10 +196,9 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
             label: 'CV',
             onPressed: () => showSheet<void>(context, (c) => CvView(app: a), maxWidth: 760),
           ),
-          if (canSchedule && main?.$1 != 'Schedule interview')
-            Tip(icon: LucideIcons.calendar, label: 'Interview', onPressed: _busy ? null : () => _interview(a)),
-          if (canTrial) Tip(icon: LucideIcons.target, label: 'Marking trial', onPressed: _busy ? null : () => _trial(a, o)),
-          if (canOffer && main?.$1 != 'Make offer') Tip(icon: LucideIcons.send, label: 'Offer', onPressed: _busy ? null : () => _offer(a, o)),
+          if (canSchedule && main?.$1 != 'Interview') Tip(icon: LucideIcons.calendar, label: 'Interview', onPressed: _busy ? null : () => _interview(a)),
+          if (canTrial) Tip(icon: LucideIcons.target, label: 'Trial', onPressed: _busy ? null : () => _trial(a, o)),
+          if (canOffer && main?.$1 != 'Offer') Tip(icon: LucideIcons.send, label: 'Offer', onPressed: _busy ? null : () => _offer(a, o)),
           if (canReject) Tip(icon: LucideIcons.ban, label: 'Reject', danger: true, onPressed: _busy ? null : () => _reject(a, o)),
         ]),
         if (stage == 3) Hint('Waiting for ${a.str('user_name')} to accept or decline the offer in the app.', icon: LucideIcons.clock),
@@ -252,7 +251,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
                     StatusChip(label(offerStatus, offer.n('status'))),
                     if (offer.i('status') == 1 && session.can('offers', 'withdraw', chain)) ...[
                       const SizedBox(width: 10),
-                      Tip(icon: LucideIcons.undo2, label: 'Withdraw offer', size: 16, onPressed: _busy ? null : () => _withdrawOffer(a)),
+                      Tip(icon: LucideIcons.undo2, label: 'Withdraw', size: 16, onPressed: _busy ? null : () => _withdrawOffer(a)),
                     ],
                   ],
                 ),
@@ -286,7 +285,7 @@ class _ApplicationPanelState extends State<ApplicationPanel> {
                 onCancel: () => _confirm(
                   title: 'Cancel this interview?',
                   body: '${interviewKind[i.i('kind')]} on ${dateTime(i.n('starts'))}. Submitted scorecards are kept.',
-                  action: 'Cancel interview',
+                  action: 'Cancel',
                   work: () => api.updateInterview(i.str('id'), {'status': 3}),
                   text: 'Interview cancelled',
                 ),
@@ -402,7 +401,7 @@ class _CvViewState extends State<CvView> {
                   OutlinedButton.icon(
                     onPressed: () => _save(bytes, kind.ext),
                     icon: const Icon(Icons.download_outlined, size: 18),
-                    label: const Text('Save a copy'),
+                    label: const Text('Download'),
                   ),
                   FilledButton.icon(onPressed: () => _open(bytes, kind.ext), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Open')),
                 ],
@@ -465,19 +464,19 @@ class _InterviewCardState extends State<InterviewCard> {
       if (open)
         Tip(
           icon: LucideIcons.link,
-          label: 'Join the meeting',
+          label: 'Join',
           size: 16,
           onPressed: () => launchUrl(Uri.parse(i.str('link')), mode: LaunchMode.externalApplication),
         ),
       if (open && session.can('interviews', 'reschedule', chain)) ...[
-        Tip(icon: LucideIcons.pencil, label: 'Reschedule or change panel', size: 16, onPressed: busy ? null : onEdit),
+        Tip(icon: LucideIcons.pencil, label: 'Reschedule', size: 16, onPressed: busy ? null : onEdit),
         if (!soon || i.i('starts') < now) ...[
-          Tip(icon: LucideIcons.check, label: 'Mark held', size: 16, onPressed: busy ? null : () => onStatus(1, 'Marked held')),
-          Tip(icon: LucideIcons.eyeOff, label: 'Mark no-show', size: 16, onPressed: busy ? null : () => onStatus(2, 'Marked no-show')),
+          Tip(icon: LucideIcons.check, label: 'Held', size: 16, onPressed: busy ? null : () => onStatus(1, 'Marked held')),
+          Tip(icon: LucideIcons.eyeOff, label: 'No-show', size: 16, onPressed: busy ? null : () => onStatus(2, 'Marked no-show')),
         ],
       ],
       if (open && session.can('interviews', 'cancel', chain))
-        Tip(icon: LucideIcons.x, label: 'Cancel interview', danger: true, size: 16, onPressed: busy ? null : onCancel),
+        Tip(icon: LucideIcons.x, label: 'Cancel', danger: true, size: 16, onPressed: busy ? null : onCancel),
     ];
     return Opacity(
       opacity: status == 3 ? 0.7 : 1,
@@ -564,13 +563,13 @@ class _InterviewCardState extends State<InterviewCard> {
                                   onPressed: () => setState(() => _scoring = true),
                                   style: _smallButton,
                                   icon: const Icon(LucideIcons.star, size: 15),
-                                  label: const Text('Edit my scorecard'),
+                                  label: const Text('Scorecard'),
                                 )
                               : FilledButton.icon(
                                   onPressed: () => setState(() => _scoring = true),
                                   style: _smallButton,
                                   icon: const Icon(LucideIcons.star, size: 15),
-                                  label: const Text('Fill my scorecard'),
+                                  label: const Text('Scorecard'),
                                 ),
                         ),
                       ),
@@ -757,7 +756,7 @@ class _ScorecardFormState extends State<ScorecardForm> with SheetForm {
           runSpacing: 8,
           children: [
             OutlinedButton(onPressed: busy ? null : widget.onCancel, style: _smallButton, child: const Text('Cancel')),
-            FilledButton(onPressed: busy ? null : _submit, style: _smallButton, child: Text(busy ? 'Saving…' : 'Submit scorecard')),
+            FilledButton(onPressed: busy ? null : _submit, style: _smallButton, child: Text(busy ? 'Saving…' : 'Submit')),
           ],
         ),
       ],

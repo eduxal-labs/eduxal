@@ -211,7 +211,7 @@ Future<bool> confirmDiscard(BuildContext context, String title) async =>
         title: Text('Discard your changes?', style: Ex.heading(size: 18)),
         content: Text('What you typed in "$title" is not saved.', style: Ex.text(size: 14, color: Ex.muted, height: 1.45)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Keep editing')),
+          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Keep')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Ex.redInk),
             onPressed: () => Navigator.of(c).pop(true),
@@ -734,5 +734,30 @@ class KeyboardSheet extends StatelessWidget {
       padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
       child: SizedBox(height: (mq.size.height * fraction).clamp(160.0, room < 160 ? 160.0 : room), child: child),
     );
+  }
+}
+
+/// Runs [load] behind a small blocking spinner, then returns its result, so a prompt that needs data first
+/// opens on the first tap and a second tap can't start another (Geek, Dec 26: two prompts at once).
+bool _loadingFirst = false;
+Future<T?> loadFirst<T>(BuildContext context, Future<T> Function() load) async {
+  if (_loadingFirst) return null;
+  _loadingFirst = true;
+  final nav = Navigator.of(context, rootNavigator: true);
+  var open = true;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierColor: const Color(0x14000000),
+    builder: (_) => const Center(child: SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 3))),
+  ).then((_) => open = false);
+  try {
+    return await load();
+  } catch (e) {
+    toastError(e);
+    return null;
+  } finally {
+    if (open) nav.pop();
+    _loadingFirst = false;
   }
 }

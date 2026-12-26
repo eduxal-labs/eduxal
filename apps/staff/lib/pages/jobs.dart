@@ -198,7 +198,7 @@ class _JobsPageState extends State<JobsPage> {
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Center(
-              child: OutlinedButton(onPressed: _more ? null : _loadMore, child: Text(_more ? 'Loading…' : 'Show more')),
+              child: OutlinedButton(onPressed: _more ? null : _loadMore, child: Text(_more ? 'Loading…' : 'More')),
             ),
           ),
         if (tab == 'failed' && _items.any((j) => j.s('error') == 'cancelled'))

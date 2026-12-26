@@ -326,7 +326,7 @@ class _ErrorStateState extends State<ErrorState> with WidgetsBindingObserver {
       body: _auto ? 'This page loads by itself as soon as Eduxal can be reached.' : errorText(e),
       action: widget.retry == null || denied
           ? null
-          : OutlinedButton.icon(onPressed: widget.retry, icon: const Icon(Icons.refresh, size: 18), label: const Text('Try again')),
+          : OutlinedButton.icon(onPressed: widget.retry, icon: const Icon(Icons.refresh, size: 18), label: const Text('Retry')),
     );
   }
 }
@@ -342,16 +342,17 @@ final pageBar = ValueNotifier<Widget?>(null);
 
 /// A 56 px ink floating button for [pageFab].
 class FabButton extends StatelessWidget {
-  const FabButton({super.key, required this.icon, required this.label, this.onPressed});
+  const FabButton({super.key, required this.icon, required this.label, this.onPressed, this.hint});
   final IconData icon;
   final String label;
+  final String? hint;
   final VoidCallback? onPressed;
   @override
   Widget build(BuildContext context) => Tooltip(
     message: label,
     child: Semantics(
       button: true,
-      label: label,
+      label: hint ?? label,
       child: Material(
         color: Ex.ink,
         shape: const CircleBorder(),
@@ -384,7 +385,7 @@ class PageHead extends StatelessWidget {
       for (final a in actions)
         if (a != primary) a,
     ];
-    final fab = primary == null ? null : FabButton(icon: primary.icon, label: primary.label, onPressed: primary.onPressed);
+    final fab = primary == null ? null : FabButton(icon: primary.icon, label: primary.label, hint: primary.hint, onPressed: primary.onPressed);
     if (!wide) {
       // Phones (Geek, Dec 20): the app bar already names the page, so no title or description here, except on
       // drill-downs, where the title names the item. The primary action becomes the floating button.
@@ -591,9 +592,14 @@ class Fact extends StatelessWidget {
 /// An icon button with a tooltip that is also its accessible label: the web's round `.ib`
 /// (40 px, or 32 px when [size] is under 20). [primary] is the filled ink one (e.g. a page's +).
 class Tip extends StatelessWidget {
-  const Tip({super.key, required this.icon, required this.label, this.onPressed, this.danger = false, this.size = 20, this.primary = false});
+  const Tip({super.key, required this.icon, required this.label, this.onPressed, this.danger = false, this.size = 20, this.primary = false, this.hint});
   final IconData icon;
+
+  /// One word (Geek, Dec 26), shown as the tooltip, caption or pill text.
   final String label;
+
+  /// What screen readers say when one word is not enough to tell two buttons apart ("Add a part").
+  final String? hint;
   final VoidCallback? onPressed;
   final bool danger;
   final double size;
@@ -609,7 +615,7 @@ class Tip extends StatelessWidget {
       message: label,
       child: Semantics(
         button: true,
-        label: label,
+        label: hint ?? label,
         child: SizedBox(
           width: d,
           height: d,
@@ -657,7 +663,7 @@ class TipGroup extends StatelessWidget {
 
 /// A ⋯ button whose menu lists the given tips by icon and label.
 class MoreTips extends StatelessWidget {
-  const MoreTips({super.key, required this.tips, this.small = false, this.icon = LucideIcons.ellipsis, this.label = 'More actions'});
+  const MoreTips({super.key, required this.tips, this.small = false, this.icon = LucideIcons.ellipsis, this.label = 'More'});
   final List<Tip> tips;
   final bool small;
 
@@ -681,7 +687,9 @@ class MoreTips extends StatelessWidget {
       for (final t in tips)
         MenuItemButton(
           leadingIcon: Icon(t.icon, size: 18, color: t.danger ? Ex.redInk : Ex.ink),
-          onPressed: t.onPressed,
+          // Run the action once the menu has closed: straight from the item, the first tap could be lost
+          // while the menu closed and a second one then opened two prompts (Geek, Dec 26).
+          onPressed: t.onPressed == null ? null : () => WidgetsBinding.instance.addPostFrameCallback((_) => t.onPressed!()),
           child: Text(t.label, style: Ex.text(size: 14.5, color: t.danger ? Ex.redInk : Ex.ink)),
         ),
     ],

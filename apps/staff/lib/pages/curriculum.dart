@@ -80,6 +80,9 @@ class _CurriculumPageState extends State<CurriculumPage> {
   List<Json>? _rows;
   Object? _rowsError;
   Json? _current;
+
+  /// The loaded node, only while it is the one the link names (never the previous page's node: the web's "Not found" bug).
+  Json? get _here => _current != null && _depth > 0 && _current!.str('id') == _segs.last ? _current : null;
   Object? _currentError;
 
   /// Countries each curriculum is used in, from the list (GET of one curriculum has none). Read fresh, never cached on the node.
@@ -220,11 +223,11 @@ class _CurriculumPageState extends State<CurriculumPage> {
 
   /// Names of the nodes in the path (from the node's own path, named even above where the caller may view).
   List<String>? get _names {
-    if (_current == null && !_segs.every(_known.containsKey)) return null;
+    if (_here == null && !_segs.every(_known.containsKey)) return null;
     return [for (final id in _segs) _known[id] ?? '…'];
   }
 
-  String get _title => _depth == 0 ? 'Curriculum' : _current?.s('name') ?? _names?[_depth - 1] ?? '…';
+  String get _title => _depth == 0 ? 'Curriculum' : _here?.s('name') ?? _names?[_depth - 1] ?? '…';
 
   bool get _canCreate {
     final l = _childLevel;
@@ -240,7 +243,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
       context,
       title: 'Add a ${levelSingular[l]}',
       intro: d > 0 ? 'Inside $_title.' : null,
-      submit: 'Add ${levelSingular[l]}',
+      submit: 'Add',
       fields: _fieldsFor(l),
       onSubmit: (v) async {
         final parent = d > 0 ? (level: curriculumLevels[d - 1], id: segs[d - 1]) : null;
@@ -271,7 +274,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
     context,
     title: 'Retire ${r.str('name')}?',
     body: 'Schools stop getting it. Its versions, questions and history are kept, and it can be found again here.',
-    action: 'Retire lesson',
+    action: 'Retire',
     run: () async {
       await api.retireLesson(r.str('id'));
       toast('Lesson retired');
@@ -283,14 +286,8 @@ class _CurriculumPageState extends State<CurriculumPage> {
   /// asks for the name to be typed when anything inside (or a lesson) would be lost.
   Future<void> _delete(String l, Json r, VoidCallback after) async {
     final name = r.str('name'), one = levelSingular[l]!, lesson = l == 'lessons';
-    final Json inside;
-    try {
-      inside = await api.nodeContents(l, r.str('id'));
-    } catch (e) {
-      toastError(e);
-      return;
-    }
-    if (!mounted) return;
+    final inside = await loadFirst(context, () => api.nodeContents(l, r.str('id')));
+    if (inside == null || !mounted) return;
     if (inside['blocked'] == true) {
       final canRetire = lesson && session.can('lessons', 'retire', _chain) && r.i('status') != 3;
       final unchecked = deleteUnchecked(inside);
@@ -298,7 +295,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
         context,
         title: unchecked ? '$name can\'t be deleted right now' : '$name can\'t be deleted',
         body: deleteRefusal(l, inside),
-        action: canRetire && !unchecked ? 'Retire lesson instead' : 'Close',
+        action: canRetire && !unchecked ? 'Retire' : 'Close',
         danger: canRetire && !unchecked,
         run: () async {
           if (canRetire && !unchecked) {
@@ -317,7 +314,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
       title: 'Delete $name for good?',
       intro: '${deleteWarning(l, lost, inside)}${full ? ' To confirm, type its name: $name' : ''}',
       fields: full ? [FieldSpec('name', 'Its name', required: true, placeholder: name)] : const [],
-      submit: 'Delete $one',
+      submit: 'Delete',
       danger: true,
       onSubmit: (v) async {
         if (full && (v.text('name') ?? '').trim() != name.trim()) throw 'Type the name exactly as shown to delete it.';
@@ -346,7 +343,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
     final d = _depth;
     if (d == 0) return _rows != null ? '${n(_rows!.length)} curriculums you can see' : 'Loading…';
     if (d == 5) return _names == null ? '' : _names!.sublist(1, 4).join(' · ');
-    return _current?.s('description') ?? '${n(_rows?.length ?? 0)} ${curriculumLevels[d]}';
+    return _here?.s('description') ?? '${n(_rows?.length ?? 0)} ${curriculumLevels[d]}';
   }
 
   @override
@@ -354,21 +351,16 @@ class _CurriculumPageState extends State<CurriculumPage> {
     return SessionBuilder(
       builder: (context) {
         final d = _depth;
-        final cur = _current;
+        final cur = _here;
         final curLevel = d > 0 ? curriculumLevels[d - 1] : null;
         final actions = <Widget>[
           if (cur != null && curLevel != null && session.can(curLevel, 'edit', _chain))
-            Tip(icon: Icons.edit_outlined, label: 'Edit ${levelSingular[curLevel]}', onPressed: () => _edit(curLevel, cur, _loadCurrent)),
+            Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(curLevel, cur, _loadCurrent)),
           if (cur != null && d == 5 && session.can('lessons', 'retire', _chain) && cur.i('status') != 3)
-            Tip(icon: Icons.archive_outlined, label: 'Retire lesson', onPressed: () => _retire(cur, _loadCurrent)),
+            Tip(icon: Icons.archive_outlined, label: 'Retire', onPressed: () => _retire(cur, _loadCurrent)),
           if (cur != null && curLevel != null && session.can(curLevel, 'delete', _chain))
-            Tip(
-              icon: Icons.delete_outline,
-              label: 'Delete ${levelSingular[curLevel]}',
-              danger: true,
-              onPressed: () => _delete(curLevel, cur, () => context.go(_href(d - 1))),
-            ),
-          if (_canCreate && !(d >= 1 && d <= 4)) Tip(icon: addIcon(_childLevel), label: 'Add a ${levelSingular[_childLevel]}', primary: true, onPressed: _add),
+            Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(curLevel, cur, () => context.go(_href(d - 1)))),
+          if (_canCreate && !(d >= 1 && d <= 4)) Tip(icon: addIcon(_childLevel), label: 'Add', primary: true, onPressed: _add),
         ];
         return RefreshIndicator(
           onRefresh: () async => _load(),
@@ -440,7 +432,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                   if (canPerson && tab == 2)
                     (
                       LucideIcons.userPlus,
-                      'Add a person',
+                      'Add',
                       () {
                         setState(() => _tab = 2);
                         _peopleKey.currentState?.add();
@@ -449,7 +441,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                   if (canUpload && tab == 1)
                     (
                       LucideIcons.filePlus,
-                      'Upload a file',
+                      'Upload',
                       () {
                         setState(() => _tab = 1);
                         WidgetsBinding.instance.addPostFrameCallback((_) => _filesKey.currentState?.upload());
@@ -458,7 +450,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                   if (_canCreate && tab == 0)
                     (
                       addIcon(_childLevel),
-                      'Add a ${levelSingular[_childLevel]}',
+                      'Add',
                       () {
                         setState(() => _tab = 0);
                         _add();
@@ -502,7 +494,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
 
   Widget _lessonDetail() {
     if (_currentError != null) return ErrorState(error: _currentError, retry: _loadCurrent);
-    final l = _current;
+    final l = _here;
     if (l == null) return const Skeleton(rows: 3);
     return LessonDetail(lesson: l, chain: _chain, args: widget.args, onChanged: _loadCurrent);
   }
@@ -521,7 +513,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
             : _depth == 0
             ? 'You hold no curriculum roles that let you see one.'
             : null,
-        action: _canCreate ? Tip(icon: addIcon(l), label: 'Add a ${levelSingular[l]}', primary: true, onPressed: _add) : null,
+        action: _canCreate ? Tip(icon: addIcon(l), label: 'Add', primary: true, onPressed: _add) : null,
       );
       // As the web: the list's line under the tabs stays when it is empty.
       return _depth == 0 ? empty : Column(children: [const Divider(), empty]);
@@ -558,8 +550,8 @@ class _CurriculumPageState extends State<CurriculumPage> {
         if (l == 'lessons') StatusChip(label(contentStatus, r.i('status'))),
         // As the web, phones too: the row's actions as small round buttons.
         if (reorder) ...[
-          _SmallTip(icon: Icons.keyboard_arrow_up, label: 'Move up', onPressed: i == 0 ? null : up),
-          _SmallTip(icon: Icons.keyboard_arrow_down, label: 'Move down', onPressed: i == rows.length - 1 ? null : down),
+          _SmallTip(icon: Icons.keyboard_arrow_up, label: 'Up', onPressed: i == 0 ? null : up),
+          _SmallTip(icon: Icons.keyboard_arrow_down, label: 'Down', onPressed: i == rows.length - 1 ? null : down),
         ],
         if (canEdit) _SmallTip(icon: Icons.edit_outlined, label: 'Edit', onPressed: edit),
         if (canDelete) _SmallTip(icon: Icons.delete_outline, label: 'Delete', onPressed: remove),

@@ -263,7 +263,7 @@ class _GrantFormState extends State<_GrantForm> with SheetForm {
       intro: 'You can only grant a role whose permissions you hold yourself on that place.',
       error: error,
       busy: busy,
-      submit: given ? 'Give role' : 'Grant role',
+      submit: given ? 'Give' : 'Grant',
       busyText: 'Granting…',
       onSubmit: _role.isEmpty || (_kind != 2 && (_holder.isEmpty || _target == null)) ? null : _submit,
       children: [
@@ -335,16 +335,15 @@ String ruleScopeName(int scope) => memberScopes.where((m) => m.$1 == scope).map(
 /// The relationships people can have to a place: a fixed list (head 1, deputy 2, author 3, reviewer 4,
 /// member 0). The catalogue's relationships are now the "only where" conditions, not this list.
 List<Json> relationshipsOf([Json? _]) => const [
-      {'id': 1, 'name': 'head'},
-      {'id': 2, 'name': 'deputy'},
-      {'id': 3, 'name': 'author'},
-      {'id': 4, 'name': 'reviewer'},
-      {'id': 0, 'name': 'member'},
-    ];
+  {'id': 1, 'name': 'head'},
+  {'id': 2, 'name': 'deputy'},
+  {'id': 3, 'name': 'author'},
+  {'id': 4, 'name': 'reviewer'},
+  {'id': 0, 'name': 'member'},
+];
 
 /// "head" -> "Head"; null reads as Member.
 String relName(Object? r) {
   final n = r is Map ? r['name'] as String? : r as String?;
   return n == null || n.isEmpty ? 'Member' : n[0].toUpperCase() + n.substring(1);
 }
-

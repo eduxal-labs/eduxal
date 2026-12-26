@@ -1144,7 +1144,7 @@ class _Recent extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: const Text('All people'),
+              child: const Text('People'),
             ),
           ],
         ),

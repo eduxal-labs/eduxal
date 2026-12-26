@@ -112,34 +112,34 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   const { p, ctx, bad } = await as(admin, vp);
   await go(p, path);
   // ---- lesson ----
-  await tap(p, /Write the lesson|Edit \(saves a new version\)/);
+  await tap(p, /^Write( Write)?$/);
   let t = await snap(p);
   if (process.env.DUMP) console.log(t);
   check(/Edit lesson/.test(t) && /Content/i.test(t), `editor opens @${w}`, t.slice(0, 600));
   await type(p, /^Text/, 'To add $\\frac{1}{2}$ and $\\frac{1}{3}$, use a **common denominator**.\n\n- find the LCM\n- add the tops');
-  await menu(p, /^Add a block/, 'Heading');
+  await menu(p, /^Add( Add)?$/, 'Heading');
   await type(p, /^Heading/, 'Introduction');
   // An image block uploads as soon as it is picked.
   const chooser = p.waitForEvent('filechooser', { timeout: 10000 });
-  await menu(p, /^Add a block/, 'Image');
+  await menu(p, /^Add( Add)?$/, 'Image');
   await (await chooser).setFiles({ name: 'pie.png', mimeType: 'image/png', buffer: PNG });
   await p.waitForTimeout(2500);
   await type(p, /^Alt text/, 'A pie cut in sixths');
   await type(p, /^Caption/, 'Sixths of a pie');
-  await menu(p, /^Add a block/, 'Note');
+  await menu(p, /^Add( Add)?$/, 'Note');
   await type(p, /^Note/, 'Never add the **bottoms**.');
-  await menu(p, /^Add a block/, 'Worked example');
+  await menu(p, /^Add( Add)?$/, 'Worked example');
   await type(p, /^Working/, '$\\frac{1}{2}+\\frac{1}{3}=\\frac{5}{6}$');
   // Move the heading (block 2) to the top through its ⋯ menu.
-  { const m = p.getByRole('button', { name: 'More actions' }).nth(1); await m.scrollIntoViewIfNeeded(); await m.click(); await p.waitForTimeout(800); }
+  { const m = p.getByRole('button', { name: 'More' }).nth(1); await m.scrollIntoViewIfNeeded(); await m.click(); await p.waitForTimeout(800); }
   if (process.env.DUMP2) { console.log(await snap(p)); await p.screenshot({ path: '/tmp/look/more.png' }); }
-  await p.getByRole('button', { name: 'Move up', exact: true }).first().click(); await p.waitForTimeout(600);
+  await p.getByRole('button', { name: 'Up', exact: true }).first().click(); await p.waitForTimeout(600);
   await tap(p, 'Preview');
   t = await snap(p);
   check(/Introduction/.test(t) && /common denominator/.test(t) && /Never add/.test(t), `preview renders the blocks @${w}`, t.slice(0, 900));
   await p.screenshot({ path: `/tmp/look/content-lesson-preview-${w}.png`, fullPage: true });
   await tap(p, 'Edit');
-  await tap(p, 'Save version');
+  await tap(p, 'Save');
   await p.waitForTimeout(2500);
   const lv = await latest('lessons', lesson.id);
   const c = lv?.content;
@@ -154,7 +154,7 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
 
   // ---- a multiple-choice question ----
   await go(p, path + '?tab=questions');
-  await tap(p, /^Add a question/);
+  await tap(p, /Add a question/);
   t = await snap(p);
   if (process.env.DUMP) console.log(t);
   check(/Add a question/.test(t) && (t.match(/textbox "Marks"/g) ?? []).length === 1 && /Total: 1 mark/.test(t), `question editor has no marks field, total from points @${w}`, t.slice(0, 900));
@@ -165,7 +165,7 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   t = await snap(p);
   check(/switch "Choices[^"]*" \[checked\]|switch "Choices Learners pick one option"/.test(t), `choices still on after marking the right option @${w}`, t.match(/switch[^\n]*/g));
   await type(p, /^What earns the marks/, 'Option A');
-  await tap(p, 'Add question');
+  await tap(p, 'Add');
   await p.waitForTimeout(2500);
   if (process.env.DUMP3) { console.log(await snap(p)); await p.screenshot({ path: '/tmp/look/afterq.png', fullPage: true }); }
   let qs = (await call('GET', `/system/lessons/${lesson.id}/questions`, { token: A })).body.items;
@@ -177,14 +177,14 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   // ---- a structured question with two parts ----
   await p.getByRole('button', { name: /^Close/ }).last().click().catch(() => {}); await p.waitForTimeout(1200);
   await go(p, path + '?tab=questions');
-  await tap(p, /^Add a question/);
+  await tap(p, /Add a question/);
   await p.getByRole('button', { name: /^Kind/ }).or(p.getByRole('combobox', { name: /Kind/ })).first().click(); await p.waitForTimeout(600);
   await p.getByRole('menuitem', { name: 'Structured' }).or(p.getByRole('option', { name: 'Structured' })).first().click(); await p.waitForTimeout(600);
   await type(p, /^Question/, 'A tank holds $2\\frac{1}{2}$ litres.');
   // One part with choices on (multiple choice default): turn choices off for structured.
   const sw = p.getByRole('switch', { name: /Choices/ }).first();
   if (await sw.isChecked().catch(() => false)) { await sw.click(); await p.waitForTimeout(400); }
-  await tap(p, /^Add a part/);
+  await tap(p, /Add a part/);
   t = await snap(p);
   check((t.match(/Label/g) ?? []).length >= 2, `two labelled parts after Add a part @${w}`, t.slice(0, 900));
   await type(p, /^Part text/, 'How much is half of it?', 0);
@@ -198,7 +198,7 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   if (process.env.DUMP5) console.log('points', await p.getByRole('textbox', { name: /^What earns the marks/ }).count(), (await snap(p)).split('\n').filter((l) => /textbox "(What|Part|Marks|Also)/.test(l)).join('\n'));
   await type(p, /^What earns the marks/, 'Straight line through the origin', 1);
   if (process.env.DUMP5) { const l = p.getByRole('textbox', { name: /^What earns the marks/ }); console.log('vals', await l.nth(0).inputValue(), '|', await l.nth(1).inputValue(), '|', await l.nth(1).evaluate((e) => e.outerHTML.slice(0, 300))); }
-  await p.getByRole('button', { name: 'Add an answer space' }).nth(1).click(); await p.waitForTimeout(800);
+  await p.getByRole('button', { name: /Add an answer space/ }).nth(1).click(); await p.waitForTimeout(800);
   await p.screenshot({ path: `/tmp/look/content-q-editor-${w}.png`, fullPage: true });
   t = await snap(p);
   check(/Total: 3 marks/.test(t), `total follows the marking points @${w}`, t.match(/Total[^\n]*/)?.[0]);
@@ -207,7 +207,7 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
   t = await snap(p);
   check(/1\.25/.test(t) && /5\/4/.test(t) && /Straight line/.test(t), `question preview with parts and accepts @${w}`, t.split('\n').filter((l) => /group "|text:/.test(l) && !/Submit/.test(l)).join('\n').slice(-1500));
   await tap(p, 'Edit');
-  await tap(p, 'Add question');
+  await tap(p, 'Add');
   await p.waitForTimeout(2500);
   if (process.env.DUMP4) { console.log((await snap(p)).split('\n').filter((l) => !/Submit"|^- textbox/.test(l)).join('\n').split('Total:')[1]); await p.screenshot({ path: '/tmp/look/afterq2.png', fullPage: true }); }
   qs = (await call('GET', `/system/lessons/${lesson.id}/questions`, { token: A })).body.items;
@@ -230,7 +230,7 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
     await go(p, path + `?tab=questions&q=${q2.id}`);
     await p.waitForTimeout(1500);
     t = await snap(p);
-    check(/Reviewers sent this version back/.test(t) && !/button "Submit for review"/.test(t), `sent-back note, no Submit @${w}`, t.split('\n').filter((l) => !/Submit"$|textbox/.test(l)).join('\n').slice(0, 1500));
+    check(/Reviewers sent this version back/.test(t) && !/group "Draft[^\n]*\n(\s+- button "Publish"\n)?\s+- button "Submit/.test(t), `sent-back note, no Submit @${w}`, t.split('\n').filter((l) => !/Submit"$|textbox/.test(l)).join('\n').slice(0, 1500));
     await p.screenshot({ path: `/tmp/look/content-sentback-${w}.png` });
   }
   await ctx.close();

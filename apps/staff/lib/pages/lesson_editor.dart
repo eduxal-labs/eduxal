@@ -223,8 +223,8 @@ class _LessonEditorState extends State<LessonEditor> {
           runSpacing: 10,
           children: [
             OutlinedButton(onPressed: _busy ? null : _cancel, child: const Text('Cancel')),
-            if (widget.canSubmit) OutlinedButton(onPressed: disabled ? null : () => _go(true), child: const Text('Save and submit')),
-            FilledButton(onPressed: disabled ? null : () => _go(false), child: Text(_busy ? 'Saving…' : 'Save version')),
+            if (widget.canSubmit) OutlinedButton(onPressed: disabled ? null : () => _go(true), child: const Text('Submit')),
+            FilledButton(onPressed: disabled ? null : () => _go(false), child: Text(_busy ? 'Saving…' : 'Save')),
           ],
         ),
       ],
@@ -233,7 +233,7 @@ class _LessonEditorState extends State<LessonEditor> {
 
   Widget _addMenu([int? at]) => MoreTips(
     icon: LucideIcons.plus,
-    label: at == null ? 'Add a block' : 'Add a block below',
+    label: 'Add',
     tips: [for (final (type, name, icon) in blockTypes) Tip(icon: icon, label: name, onPressed: () => _add(type, at))],
   );
 
@@ -261,8 +261,8 @@ class _LessonEditorState extends State<LessonEditor> {
               _addMenu(i + 1),
               MoreTips(
                 tips: [
-                  if (i > 0) Tip(icon: LucideIcons.arrowUp, label: 'Move up', onPressed: () => _move(i, -1)),
-                  if (i < _blocks.length - 1) Tip(icon: LucideIcons.arrowDown, label: 'Move down', onPressed: () => _move(i, 1)),
+                  if (i > 0) Tip(icon: LucideIcons.arrowUp, label: 'Up', onPressed: () => _move(i, -1)),
+                  if (i < _blocks.length - 1) Tip(icon: LucideIcons.arrowDown, label: 'Down', onPressed: () => _move(i, 1)),
                   Tip(icon: LucideIcons.trash2, label: 'Remove', danger: true, onPressed: () => setState(() => _blocks.removeAt(i).dispose())),
                 ],
               ),
@@ -348,7 +348,7 @@ class _LessonEditorState extends State<LessonEditor> {
               ),
             ),
             if (c.uploading) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-            Tip(icon: LucideIcons.replace, label: video ? 'Replace the video' : 'Replace the image', onPressed: c.uploading ? null : () => _pick(c)),
+            Tip(icon: LucideIcons.replace, label: 'Replace', onPressed: c.uploading ? null : () => _pick(c)),
           ],
         ),
       ],
@@ -388,10 +388,10 @@ class _LessonEditorState extends State<LessonEditor> {
             ),
             Tip(
               icon: poster == null ? LucideIcons.imagePlus : LucideIcons.replace,
-              label: poster == null ? 'Add a cover image' : 'Replace the cover image',
+              label: poster == null ? 'Cover' : 'Replace',
               onPressed: c.uploading ? null : () => _pick(c, poster: true),
             ),
-            if (poster != null) Tip(icon: LucideIcons.x, label: 'Remove the cover image', onPressed: () => setState(() => info!.remove('poster'))),
+            if (poster != null) Tip(icon: LucideIcons.x, label: 'Remove', onPressed: () => setState(() => info!.remove('poster'))),
           ],
         ),
       ],

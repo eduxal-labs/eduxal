@@ -55,7 +55,7 @@ class _PermissionsState extends State<_Permissions> {
                           onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
                         ),
                       ),
-                      FilterChip(label: const Text('Only what I have'), selected: _mine, onSelected: (v) => setState(() => _mine = v)),
+                      FilterChip(label: const Text('Mine'), selected: _mine, onSelected: (v) => setState(() => _mine = v)),
                     ],
                   ),
                 ),

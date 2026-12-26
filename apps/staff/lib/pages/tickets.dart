@@ -560,7 +560,7 @@ class _ConversationState extends State<Conversation> {
     context,
     title: 'Close this ticket?',
     body: 'Closed tickets take no more replies, from staff or the user. The user opens a new ticket for anything else. It can be reopened.',
-    action: 'Close ticket',
+    action: 'Close',
     danger: false,
     run: () async {
       await api.updateTicket(t.str('id'), {'status': 3});
@@ -688,16 +688,16 @@ class _ConversationState extends State<Conversation> {
     final actions = <Widget>[
       if (session.can('tickets', 'assign', chain)) ...[
         if (!isMine && _me != null)
-          Tip(icon: Icons.person_outline, size: 18, label: 'Assign to me', onPressed: _busy ? null : () => _assignTo(t, _me, 'Assigned to you')),
+          Tip(icon: Icons.person_outline, size: 18, label: 'Take', onPressed: _busy ? null : () => _assignTo(t, _me, 'Assigned to you')),
         if (t.list('people').isNotEmpty)
-          Tip(icon: Icons.person_add_alt, size: 18, label: 'Assign to someone', onPressed: _busy ? null : () => _reassign(t))
+          Tip(icon: Icons.person_add_alt, size: 18, label: 'Assign', onPressed: _busy ? null : () => _reassign(t))
         else if (t.s('staff_name') != null)
           Tip(icon: Icons.person_remove_outlined, size: 18, label: 'Unassign', onPressed: _busy ? null : () => _assignTo(t, null, 'Ticket unassigned')),
         if (t.list('departments').any((d) => d['id'] != t['department']))
-          Tip(icon: Icons.apartment_outlined, size: 18, label: 'Move to another department', onPressed: _busy ? null : () => _move(t)),
+          Tip(icon: Icons.apartment_outlined, size: 18, label: 'Move', onPressed: _busy ? null : () => _move(t)),
       ],
       if (status < 3 && session.can('tickets', 'close', chain))
-        Tip(icon: Icons.archive_outlined, size: 18, label: 'Close ticket', onPressed: _busy ? null : () => _close(t)),
+        Tip(icon: Icons.archive_outlined, size: 18, label: 'Close', onPressed: _busy ? null : () => _close(t)),
       if (status < 2 && session.can('tickets', 'close', chain))
         FilledButton.icon(
           style: small,

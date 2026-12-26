@@ -103,7 +103,7 @@ class _RolesPageState extends State<RolesPage> {
       context,
       title: 'New role',
       intro: 'Starts with no permissions. To start from another role, clone it instead.',
-      submit: 'Create role',
+      submit: 'Create',
       fields: const [
         FieldSpec('name', 'Name', required: true, max: 80),
         FieldSpec('description', 'What it is for', type: FieldType.textarea, max: 500),
@@ -144,7 +144,7 @@ class _RolesPageState extends State<RolesPage> {
             PageHead(
               title: 'Roles',
               sub: 'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
-              actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.shieldPlus, label: 'New role', primary: true, onPressed: _create)],
+              actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.shieldPlus, label: 'New', primary: true, onPressed: _create)],
             ),
             if (_canRoles)
               FetchedView<List<Json>>(
@@ -182,7 +182,7 @@ Future<String?> cloneRole(BuildContext context, Json r) async {
     context,
     title: 'Clone ${r.str('name')}',
     intro: 'The copy starts with the same permissions and can be edited.',
-    submit: 'Clone role',
+    submit: 'Clone',
     fields: [FieldSpec('name', 'Name of the copy', required: true, max: 80, value: '${r.str('name')} (copy)')],
     onSubmit: (v) async {
       final c = await api.cloneRole(r.str('id'), v.text('name')!);
@@ -202,7 +202,7 @@ Future<bool> toggleRole(BuildContext context, Json r) async {
     body: on
         ? 'Everyone holding it loses what it allows at once. Their assignments stay, so enabling it again restores them.'
         : 'Everyone holding it gets what it allows at once.',
-    action: on ? 'Disable role' : 'Enable role',
+    action: on ? 'Disable' : 'Enable',
     danger: on,
     run: () => api.updateRole(r.str('id'), enabled: !on),
   );
@@ -401,7 +401,7 @@ class _RoleDetailState extends State<RoleDetail> {
       context,
       title: 'Delete ${r.str('name')}?',
       body: 'Everyone holding it loses it. This cannot be undone.',
-      action: 'Delete role',
+      action: 'Delete',
       run: () => api.deleteRole(r.str('id')),
     );
     if (!ok) return;
@@ -478,7 +478,7 @@ class _RoleDetailState extends State<RoleDetail> {
         children: [
           Expanded(child: Text('${n(total)} action${total == 1 ? '' : 's'} on ${n(rows.length)} resource${rows.length == 1 ? '' : 's'}', style: Ex.mutedSmall)),
           if (_editable && _canAdd && free.isNotEmpty)
-            Tip(icon: LucideIcons.listPlus, label: 'Add resource', size: 16, primary: true, onPressed: _busy ? null : () => _add(r, cat, free, perms, null)),
+            Tip(icon: LucideIcons.listPlus, label: 'Add', size: 16, primary: true, onPressed: _busy ? null : () => _add(r, cat, free, perms, null)),
         ],
       ),
       if (_editable)
@@ -575,12 +575,12 @@ class _RoleDetailState extends State<RoleDetail> {
                     children: [
                       // As the web: the + only shows while the line has actions left to add.
                       if (_canAdd && more)
-                        Tip(icon: LucideIcons.listPlus, label: 'Add actions', size: 16, onPressed: _busy ? null : () => _add(r, cat, free, perms, res)),
+                        Tip(icon: LucideIcons.listPlus, label: 'Add', size: 16, onPressed: _busy ? null : () => _add(r, cat, free, perms, res)),
                       if (_canRemove && acts.every((a) => _mine(res.str('name'), a.str('name'), perms['$id:${a.i('id')}'], actWhere(a.i('id'))))) ...[
                         const SizedBox(width: 6),
                         Tip(
                           icon: LucideIcons.trash2,
-                          label: 'Remove resource',
+                          label: 'Remove',
                           size: 16,
                           danger: true,
                           onPressed: _busy
@@ -589,7 +589,7 @@ class _RoleDetailState extends State<RoleDetail> {
                                   context,
                                   title: 'Remove $name from ${r.str('name')}?',
                                   body: 'Everyone holding the role loses every action on it at once.',
-                                  action: 'Remove resource',
+                                  action: 'Remove',
                                   danger: true,
                                   run: () async => _change(() => api.removeRoleResource(r.str('id'), id), '$name removed'),
                                 ),
@@ -727,7 +727,7 @@ class _RoleDetailState extends State<RoleDetail> {
           context,
           title: 'Take ${r.str('name')} from all staff?',
           body: 'Only the people and departments listed keep it.',
-          action: 'Take from all staff',
+          action: 'Withdraw',
           run: () => api.revokeEveryone(r.str('id')),
         );
         if (!ok) return;
@@ -795,7 +795,7 @@ class _RoleDetailState extends State<RoleDetail> {
             if (grantable)
               Tip(
                 icon: LucideIcons.userPlus,
-                label: 'Give this role to someone',
+                label: 'Grant',
                 size: 16,
                 primary: true,
                 onPressed: () async {
@@ -868,7 +868,7 @@ class _RoleDetailState extends State<RoleDetail> {
       context,
       title: h.i('kind') == 2 ? 'Take ${r.str('name')} from all staff?' : 'Take ${r.str('name')} from ${h.s('holder_name') ?? 'this holder'}?',
       body: h.i('kind') == 2 ? 'Only people given it directly keep it.' : 'They lose what this role allows there at once.',
-      action: 'Revoke role',
+      action: 'Revoke',
       run: () => h.i('kind') == 2
           ? api.revokeEveryone(r.str('id'))
           : api.revoke(role: r.str('id'), scope: h.i('scope'), object: h.str('object'), kind: h.i('kind'), holder: h.str('holder')),
@@ -1108,7 +1108,7 @@ class _ActChipState extends State<_ActChip> {
                   ),
                   child: _MenuItem(
                     icon: LucideIcons.trash2,
-                    label: 'Remove from role',
+                    label: 'Remove',
                     danger: true,
                     onTap: _mine(res.str('name'), a.str('name'), widget.guard, widget.where)
                         ? () {

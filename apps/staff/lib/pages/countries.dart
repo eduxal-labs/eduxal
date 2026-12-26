@@ -87,7 +87,7 @@ class _CountriesPageState extends State<CountriesPage> {
       context,
       title: 'Remove ${c.str('name')}?',
       body: 'Eduxal stops serving it. Only a country no school or curriculum uses can be removed.',
-      action: 'Remove country',
+      action: 'Remove',
       run: () => api.removeCountry(c.str('code')),
     );
     if (!ok) return;
@@ -124,7 +124,7 @@ class _CountriesPageState extends State<CountriesPage> {
           PageHead(
             title: 'Countries',
             sub: list == null ? 'Loading…' : '${n(list.length)} countries served',
-            actions: [if (session.canAny('countries', 'add')) Tip(icon: LucideIcons.globePlus, label: 'Add a country', primary: true, onPressed: _add)],
+            actions: [if (session.canAny('countries', 'add')) Tip(icon: LucideIcons.globePlus, label: 'Add', primary: true, onPressed: _add)],
           ),
           if (_error != null)
             ErrorState(error: _error, retry: _load)
@@ -214,8 +214,8 @@ class _CountryRow extends StatelessWidget {
               keep: 1,
               spacing: 6,
               tips: [
-                if (onEdit != null) Tip(icon: Icons.edit_outlined, size: 16, label: 'Edit ${c.str('name')}', onPressed: () => onEdit!(c)),
-                if (onRemove != null) Tip(icon: LucideIcons.trash2, size: 16, danger: true, label: 'Remove ${c.str('name')}', onPressed: () => onRemove!(c)),
+                if (onEdit != null) Tip(icon: Icons.edit_outlined, size: 16, label: 'Edit', onPressed: () => onEdit!(c)),
+                if (onRemove != null) Tip(icon: LucideIcons.trash2, size: 16, danger: true, label: 'Remove', onPressed: () => onRemove!(c)),
               ],
             ),
           ],
@@ -290,7 +290,7 @@ class _AddCountryState extends State<_AddCountry> {
           children: [
             Row(
               children: [
-                Expanded(child: Text('Add a country', style: Ex.heading(size: 19))),
+                Expanded(child: Text('Add', style: Ex.heading(size: 19))),
                 IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
               ],
             ),
@@ -347,7 +347,7 @@ class _PickRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Add ${c.str('name')}',
+    label: 'Add',
     excludeSemantics: true,
     child: Material(
       color: Colors.transparent,

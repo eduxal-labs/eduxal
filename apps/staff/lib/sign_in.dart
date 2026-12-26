@@ -259,7 +259,7 @@ class _SignInPageState extends State<SignInPage> {
         : Text('Your number is shown to Eduxal staff only.', style: Ex.mutedSmall),
     _errorLine(),
     const SizedBox(height: 20),
-    FilledButton(onPressed: _busy ? null : _sendCode, child: Text(_busy ? 'Sending…' : 'Send code')),
+    FilledButton(onPressed: _busy ? null : _sendCode, child: Text(_busy ? 'Sending…' : 'Send')),
     const SizedBox(height: 22),
     Text('For Eduxal staff. Schools and families use the Eduxal app.', style: Ex.mutedSmall, textAlign: TextAlign.center),
   ];
@@ -273,7 +273,7 @@ class _SignInPageState extends State<SignInPage> {
           _error = null;
         }),
         icon: const Icon(Icons.chevron_left),
-        label: const Text('Change number'),
+        label: const Text('Change'),
       ),
     ),
     Text('Enter the code', style: Ex.heading(size: 30, weight: FontWeight.w800)),
@@ -299,20 +299,15 @@ class _SignInPageState extends State<SignInPage> {
         child: Text('Development API: your code is $_devCode', style: Ex.text(size: 14, color: Ex.amberInk)),
       ),
     const SizedBox(height: 20),
-    CodeBoxes(
-      controller: _code,
-      error: _error != null,
-      onChanged: (_) => setState(() => _error = null),
-      onCompleted: (_) => _verify(),
-    ),
+    CodeBoxes(controller: _code, error: _error != null, onChanged: (_) => setState(() => _error = null), onCompleted: (_) => _verify()),
     _errorLine(),
     const SizedBox(height: 20),
-    FilledButton(onPressed: _busy || _code.text.length < 6 ? null : _verify, child: Text(_busy ? 'Checking…' : 'Sign in')),
+    FilledButton(onPressed: _busy || _code.text.length < 6 ? null : _verify, child: Text(_busy ? 'Checking…' : 'Continue')),
     const SizedBox(height: 10),
     Center(
       child: _wait > 0
           ? Text('Send a new code in $_wait s', style: Ex.mutedSmall)
-          : TextButton(onPressed: _busy ? null : _sendCode, child: const Text('Send a new code')),
+          : TextButton(onPressed: _busy ? null : _sendCode, child: const Text('Resend')),
     ),
   ];
 
@@ -344,7 +339,7 @@ class _SignInPageState extends State<SignInPage> {
     ),
     _errorLine(),
     const SizedBox(height: 16),
-    FilledButton(onPressed: _busy ? null : _setup, child: Text(_busy ? 'Creating…' : 'Create account')),
+    FilledButton(onPressed: _busy ? null : _setup, child: Text(_busy ? 'Creating…' : 'Create')),
   ];
 }
 

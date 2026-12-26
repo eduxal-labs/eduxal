@@ -109,7 +109,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
           PageHead(
             title: 'Schools',
             sub: sub,
-            actions: [if (canRegister) Tip(icon: LucideIcons.buildingComplexPlus, label: 'Register a school', primary: true, onPressed: _register)],
+            actions: [if (canRegister) Tip(icon: LucideIcons.buildingComplexPlus, label: 'Register', primary: true, onPressed: _register)],
           ),
           FilterTabs<String>(value: status, options: _statusTabs, onChanged: (v) => _set({'status': v})),
           FilterBar(
@@ -132,9 +132,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
               icon: Icons.school_outlined,
               title: filtered ? 'No schools match' : 'No schools yet',
               body: canRegister && !filtered ? 'Register the first school on Eduxal.' : null,
-              action: canRegister && !filtered
-                  ? Tip(icon: LucideIcons.buildingComplexPlus, label: 'Register a school', primary: true, onPressed: _register)
-                  : null,
+              action: canRegister && !filtered ? Tip(icon: LucideIcons.buildingComplexPlus, label: 'Register', primary: true, onPressed: _register) : null,
             )
           else ...[
             Group(
@@ -262,7 +260,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
       context,
       title: 'Change status',
       intro: 'Now ${schoolStatus[now]?.$1 ?? 'unknown'}. Closing a school ends access for everyone in it.',
-      submit: 'Change status',
+      submit: 'Save',
       fields: [
         FieldSpec(
           'status',
@@ -293,7 +291,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
     context,
     title: 'Remove ${o.str('name')} as owner?',
     body: '${o.str('name')} stops running ${s.str('name')} but stays a member. A school always keeps at least one owner.',
-    action: 'Remove owner',
+    action: 'Remove',
     run: () async {
       try {
         await api.removeOwner(s.str('id'), o.str('id'));
@@ -355,7 +353,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
           children: [
             Row(
               children: [
-                Expanded(child: Text('Add a curriculum', style: Ex.heading(size: 19))),
+                Expanded(child: Text('Add', style: Ex.heading(size: 19))),
                 Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: () => Navigator.of(c).pop()),
               ],
             ),
@@ -386,7 +384,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
     context,
     title: 'Drop ${c.str('name')}?',
     body: '${s.str('name')} stops teaching ${c.str('name')}. Their records stay in the school.',
-    action: 'Drop curriculum',
+    action: 'Drop',
     run: () async {
       await api.drop(s.str('id'), c.str('id'));
       toast('${c.str('name')} dropped');
@@ -431,7 +429,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
           ),
           DetailActions([
             if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(s)),
-            if (canEdit) Tip(icon: Icons.person_add_alt, label: 'Add owner', onPressed: () => _addOwner(s)),
+            if (canEdit) Tip(icon: Icons.person_add_alt, label: 'Owner', onPressed: () => _addOwner(s)),
             if (session.can('settings', 'set residency') || session.can('settings', 'set replica'))
               Tip(icon: Icons.public, label: 'Residency', onPressed: () => _settings(s)),
             if (session.can('schools', 'change status') || session.can('schools', 'close'))
@@ -449,7 +447,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
             count: curriculums.length,
             // Actions sit at the section's edge as icon buttons, not as a form inside it (Geek, Dec 21).
             trailing: session.can('adoptions', 'adopt curriculum') && _catalog != null
-                ? Tip(icon: LucideIcons.bookPlus, label: 'Add a curriculum', size: 18, onPressed: () => _adopt(s, catalog))
+                ? Tip(icon: LucideIcons.bookPlus, label: 'Add', size: 18, onPressed: () => _adopt(s, catalog))
                 : null,
             children: [
               if (curriculums.isEmpty)
@@ -474,7 +472,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
           ),
 
           SchoolBilling(school: s.str('id'), leave: widget.leave, overdue: _overdue),
-          SchoolPayments(school: s.str('id'), count: _channels),
+          SchoolPayments(key: ValueKey(s.str('id')), school: s.str('id'), count: _channels),
 
           // Owners
           DetailBlock(
@@ -488,7 +486,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
                   sub: Text(o.str('phone')),
                   trailing: [
                     StatusChip(label(memberStatus, o.n('status'))),
-                    if (canEdit) Tip(icon: Icons.close, size: 18, label: 'Remove ${o.str('name')} as owner', onPressed: () => _removeOwner(s, o)),
+                    if (canEdit) Tip(icon: Icons.close, size: 18, label: 'Remove', onPressed: () => _removeOwner(s, o)),
                   ],
                 ),
             ],
@@ -591,12 +589,7 @@ class _SchoolBillingState extends State<SchoolBilling> {
             title: 'Subscriptions',
             count: _subs?.length,
             trailing: canSub
-                ? Tip(
-                    icon: LucideIcons.creditCardPlus,
-                    label: 'Add a subscription',
-                    size: 18,
-                    onPressed: () => widget.leave('/billing/subscriptions?school=$school&new=1'),
-                  )
+                ? Tip(icon: LucideIcons.creditCardPlus, label: 'Add', size: 18, onPressed: () => widget.leave('/billing/subscriptions?school=$school&new=1'))
                 : null,
             children: [
               if (_subs == null)
@@ -623,7 +616,7 @@ class _SchoolBillingState extends State<SchoolBilling> {
             title: 'Invoices',
             count: _invoices?.length,
             trailing: canInvoice
-                ? Tip(icon: LucideIcons.receipt, label: 'Draft an invoice', size: 18, onPressed: () => widget.leave('/billing/invoices?school=$school&new=1'))
+                ? Tip(icon: LucideIcons.receipt, label: 'Draft', size: 18, onPressed: () => widget.leave('/billing/invoices?school=$school&new=1'))
                 : null,
             children: [
               if (_invoices == null)

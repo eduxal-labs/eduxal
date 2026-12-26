@@ -128,16 +128,16 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
     check(s.includes('M-Pesa Paybill 400200 · Account: Admission number · Keys set') && s.includes('Main'), `paybill row ${w}`);
     check(s.includes('M-Pesa Till 5123456') && s.includes('Pending'), `till row ${w}`);
     if (process.env.SHOTPAY) await p.screenshot({ path: `/tmp/look/pay-${w}.png` });
-    await tap(p, 'Add a paybill or till');
+    await p.getByRole('button', { name: L('Add') }).last().click({ timeout: 8000 }); await p.waitForTimeout(900);
     s = await snap(p);
     for (const f of ['Number', 'Name parents see', 'Account to type', 'Consumer key', 'Consumer secret', 'Passkey', 'Make it the main one']) check(s.includes(f), `add form has ${f} ${w}`);
     await tap(p, 'Add');
     check((await snap(p)).includes('Enter number'), `add needs fields ${w}`);
     await tap(p, 'Cancel');
     // The till's ⋯: activate (refused locally: 503, shown as a toast), plus the other actions.
-    await p.getByRole('button', { name: L('More actions') }).last().click(); await p.waitForTimeout(800);
+    await p.getByRole('button', { name: L('More') }).last().click(); await p.waitForTimeout(800);
     s = await snap(p);
-    for (const a of ['Edit', 'Make it the main one', 'Activate', 'Disable', 'Replace keys', 'Remove']) check(s.includes(a), `till menu has ${a} ${w}`);
+    for (const a of ['Edit', 'Main', 'Activate', 'Disable', 'Keys', 'Remove']) check(s.includes(a), `till menu has ${a} ${w}`);
     const seen = []; p.on('response', (r) => { if (r.request().method() === 'PATCH') seen.push(r.status()); });
     await p.getByRole('menuitem', { name: 'Activate' }).or(p.getByRole('button', { name: 'Activate', exact: true })).first().click(); await p.waitForTimeout(1200);
     { const t = await snap(p); check(t.includes("The school can't be reached right now"), `write error shown ${w}`, seen); }
@@ -148,8 +148,8 @@ for (const vp of [{ width: 1400, height: 900 }, { width: 390, height: 844 }]) {
     await go(p, `/schools/${SCHOOL}`);
     for (let k = 0; k < 6; k++) { await p.mouse.move(vp.width - 150, vp.height / 2); await p.mouse.wheel(0, 400); await p.waitForTimeout(300); }
     const s = await snap(p);
-    check(s.includes('Canteen till') && !s.includes('Add a paybill or till'), `finance sees, cannot add ${w}`);
-    await p.getByRole('button', { name: L('More actions') }).last().click(); await p.waitForTimeout(800);
+    { const pay = s.slice(s.indexOf('group "Payments"')); const sec = pay.slice(0, pay.indexOf('\n    - group', 10) > 0 ? pay.indexOf('\n    - group', 10) : undefined); check(s.includes('Canteen till') && !/button "Add/.test(sec), `finance sees, cannot add ${w}`, sec.slice(0, 400)); }
+    await p.getByRole('button', { name: L('More') }).last().click(); await p.waitForTimeout(800);
     const m = await snap(p);
     check(m.includes('Activate') && !m.includes('Replace keys') && !m.includes('Remove'), `finance menu limited ${w}`);
     await ctx.close();

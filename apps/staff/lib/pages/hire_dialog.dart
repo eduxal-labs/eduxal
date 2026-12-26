@@ -347,7 +347,7 @@ class _HireState extends State<_Hire> {
               ],
             ),
           ),
-          Tip(icon: Icons.edit_outlined, label: 'Change number', size: 18, onPressed: _changeNumber),
+          Tip(icon: Icons.edit_outlined, label: 'Change', size: 18, onPressed: _changeNumber),
         ],
       ),
     );
@@ -416,12 +416,7 @@ class _HireState extends State<_Hire> {
       // One icon button at the bottom right (Geek, Dec 26: not a big button naming everything). Close is the ×.
       Align(
         alignment: Alignment.centerRight,
-        child: Tip(
-          icon: LucideIcons.userPlus,
-          label: _addOnly ? 'Add here' : (_teacher ? 'Add teacher' : 'Add staff'),
-          primary: true,
-          onPressed: _busy || !_ready ? null : _hire,
-        ),
+        child: Tip(icon: LucideIcons.userPlus, label: 'Add', primary: true, onPressed: _busy || !_ready ? null : _hire),
       ),
     ];
   }

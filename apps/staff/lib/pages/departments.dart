@@ -73,7 +73,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     final ok = await openForm(
       context,
       title: 'Add a department',
-      submit: 'Add department',
+      submit: 'Add',
       fields: [
         const FieldSpec('name', 'Name', required: true, max: 80),
         const FieldSpec('description', 'What it does', type: FieldType.textarea, max: 500),
@@ -110,8 +110,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                 title: 'Departments',
                 sub: all == null ? 'Loading…' : '${n(all.length)} departments',
                 actions: [
-                  if (session.canAny('departments', 'create'))
-                    Tip(icon: LucideIcons.layersPlus, label: 'Add a department', primary: true, onPressed: () => _create()),
+                  if (session.canAny('departments', 'create')) Tip(icon: LucideIcons.layersPlus, label: 'Add', primary: true, onPressed: () => _create()),
                 ],
               ),
               FetchedView<List<Json>>(fetched: _list, rows: 4, builder: (c, list) => _rows(list)),
@@ -129,9 +128,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
       return EmptyState(
         icon: Icons.apartment_outlined,
         title: 'No departments yet',
-        action: session.canAny('departments', 'create')
-            ? Tip(icon: LucideIcons.layersPlus, label: 'Add a department', primary: true, onPressed: () => _create())
-            : null,
+        action: session.canAny('departments', 'create') ? Tip(icon: LucideIcons.layersPlus, label: 'Add', primary: true, onPressed: () => _create()) : null,
       );
     }
     String nameOf(String id) => all.where((d) => d.str('id') == id).map((d) => d.str('name')).firstOrNull ?? '—';
@@ -375,7 +372,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
             if (session.canAny('relations', 'assign role'))
               Tip(
                 icon: LucideIcons.key,
-                label: 'Grant role',
+                label: 'Grant',
                 onPressed: () {
                   widget.onLeave();
                   context.go('/roles?grant=1&department=${d.str('id')}');
@@ -391,7 +388,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
                     context,
                     title: 'Delete ${d.str('name')}?',
                     body: 'Its members leave it, and roles held through it end. This cannot be undone.',
-                    action: 'Delete department',
+                    action: 'Delete',
                     run: () => api.deleteDepartment(d.str('id')),
                   );
                   if (!ok) return;
@@ -416,9 +413,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
             title: 'Departments inside',
             count: children.length,
             empty: 'None yet.',
-            trailing: canCreate
-                ? Tip(icon: LucideIcons.layersPlus, label: 'Add a department inside', size: 16, onPressed: () => widget.onAdd(d.str('id')))
-                : null,
+            trailing: canCreate ? Tip(icon: LucideIcons.layersPlus, label: 'Add', size: 16, onPressed: () => widget.onAdd(d.str('id'))) : null,
             children: [
               for (final c in children)
                 DepartmentRow(
@@ -434,7 +429,7 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
           count: members.length,
           empty: 'Nobody yet.',
           // Adding is a + at the section's edge that opens a picker (Geek, Dec 21), not a select in the list.
-          trailing: _canAdd(chain) ? Tip(icon: LucideIcons.userPlus, label: 'Add member', size: 16, onPressed: _busy ? null : () => _add(d, addable)) : null,
+          trailing: _canAdd(chain) ? Tip(icon: LucideIcons.userPlus, label: 'Add', size: 16, onPressed: _busy ? null : () => _add(d, addable)) : null,
           children: [
             for (final (i, m) in members.indexed)
               LineItem(
@@ -446,13 +441,13 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
                     if (canHead)
                       Tip(
                         icon: LucideIcons.crown,
-                        label: m.b('head') ? 'Stop heading' : 'Make head',
+                        label: m.b('head') ? 'Unhead' : 'Head',
                         size: 16,
                         primary: m.b('head'),
                         onPressed: _busy ? null : () => _toggleHead(d, m),
                       ),
                     if (canHead && canRemove) const SizedBox(width: 6),
-                    if (canRemove) Tip(icon: LucideIcons.x, label: 'Remove from department', size: 16, onPressed: () => _remove(d, m)),
+                    if (canRemove) Tip(icon: LucideIcons.x, label: 'Remove', size: 16, onPressed: () => _remove(d, m)),
                   ],
                 ),
                 children: [

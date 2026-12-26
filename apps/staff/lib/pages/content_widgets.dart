@@ -696,10 +696,7 @@ class _ReviewBoxState extends State<ReviewBox> {
           )
         else if (!_allowed('approve'))
           const Spacer(),
-        if (_allowed('request changes')) ...[
-          Tip(icon: Icons.undo, label: 'Request changes', onPressed: _busy ? null : () => _decide(1)),
-          const SizedBox(width: 8),
-        ],
+        if (_allowed('request changes')) ...[Tip(icon: Icons.undo, label: 'Revise', onPressed: _busy ? null : () => _decide(1)), const SizedBox(width: 8)],
         if (_allowed('reject')) ...[
           Tip(icon: Icons.close, label: 'Reject', danger: true, onPressed: _busy ? null : () => _decide(2)),
           const SizedBox(width: 8),

@@ -61,9 +61,7 @@ class _UsersPageState extends State<UsersPage> {
         title: 'Users',
         sub: 'Everyone with an Eduxal account. Staff see contact details only; learner records stay inside each school.',
         // The + belongs to People: suspensions are not added from here.
-        actions: [
-          if (session.can('users', 'invite') && !_suspensionsTab) Tip(icon: LucideIcons.userPlus, label: 'Invite someone', primary: true, onPressed: _invite),
-        ],
+        actions: [if (session.can('users', 'invite') && !_suspensionsTab) Tip(icon: LucideIcons.userPlus, label: 'Invite', primary: true, onPressed: _invite)],
       ),
       if (session.canAny('users', 'search') && session.canAny('suspensions', 'list'))
         Padding(
@@ -363,7 +361,7 @@ List<Widget> resolveButtons(BuildContext context, Json s, VoidCallback onDone) {
     context,
     title: 'Move to review?',
     body: 'Marks this suspension as being reviewed. The account stays suspended.',
-    action: 'Move to review',
+    action: 'Review',
     danger: false,
     run: () async {
       await api.resolveSuspension(s.str('id'), 2);
@@ -375,7 +373,7 @@ List<Widget> resolveButtons(BuildContext context, Json s, VoidCallback onDone) {
     context,
     title: 'Lift this suspension?',
     body: 'The account is active again once no other suspension is open.',
-    action: 'Lift suspension',
+    action: 'Lift',
     danger: false,
     run: () async {
       await api.resolveSuspension(s.str('id'), 3);
@@ -384,8 +382,8 @@ List<Widget> resolveButtons(BuildContext context, Json s, VoidCallback onDone) {
     },
   );
   return [
-    if (session.can('suspensions', 'review') && status != 2) Tip(icon: LucideIcons.squareCheckBig, size: 16, label: 'Move to review', onPressed: review),
-    if (session.can('suspensions', 'lift')) Tip(icon: Icons.check, size: 16, label: 'Lift suspension', onPressed: lift),
+    if (session.can('suspensions', 'review') && status != 2) Tip(icon: LucideIcons.squareCheckBig, size: 16, label: 'Review', onPressed: review),
+    if (session.can('suspensions', 'lift')) Tip(icon: Icons.check, size: 16, label: 'Lift', onPressed: lift),
   ];
 }
 
@@ -446,7 +444,7 @@ class _UserDetailState extends State<UserDetail> {
     context,
     title: 'Sign ${u.str('name')} out everywhere?',
     body: 'Every device they use is signed out. They can sign in again with a code.',
-    action: 'Sign out everywhere',
+    action: 'Logout',
     run: () async {
       await api.revokeUserSessions(u.str('id'));
       toast('Signed out everywhere');
@@ -458,7 +456,7 @@ class _UserDetailState extends State<UserDetail> {
     context,
     title: 'Sign out ${s.str('name')}?',
     body: '${u.str('name')} is signed out on this device only. Their other devices stay signed in.',
-    action: 'Sign out device',
+    action: 'Logout',
     run: () async {
       try {
         await api.revokeUserSession(u.str('id'), s.str('id'));
@@ -542,7 +540,7 @@ class _UserDetailState extends State<UserDetail> {
           else
             DetailActions([
               if (session.can('users', 'support edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(u)),
-              if (canRevoke) Tip(icon: Icons.logout, label: 'Sign out all', onPressed: () => _signOutAll(u)),
+              if (canRevoke) Tip(icon: Icons.logout, label: 'Logout', onPressed: () => _signOutAll(u)),
               if (session.can('suspensions', 'suspend') && u.i('status') != 3)
                 Tip(icon: Icons.block, label: 'Suspend', danger: true, onPressed: () => _suspend(u)),
             ]),
@@ -589,9 +587,7 @@ class _UserDetailState extends State<UserDetail> {
                   ),
                   title: Text(s.str('name')),
                   sub: Text('${platformName[s.i('platform')] ?? 'Device'} · since ${dateTime(s.n('created'))}'),
-                  trailing: [
-                    if (!_self && canRevoke) Tip(icon: Icons.logout, size: 18, label: 'Sign out ${s.str('name')}', onPressed: () => _signOutDevice(u, s)),
-                  ],
+                  trailing: [if (!_self && canRevoke) Tip(icon: Icons.logout, size: 18, label: 'Logout', onPressed: () => _signOutDevice(u, s))],
                 ),
             ],
           ),
@@ -724,7 +720,7 @@ class _InviteDialogState extends State<_InviteDialog> {
       children: [
         Row(
           children: [
-            Expanded(child: Text('Invite someone', style: Ex.heading(size: 19))),
+            Expanded(child: Text('Invite', style: Ex.heading(size: 19))),
             Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: () => Navigator.of(context).pop()),
           ],
         ),

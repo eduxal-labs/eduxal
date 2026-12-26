@@ -376,7 +376,7 @@ class ShowMore extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 14),
     child: Center(
-      child: OutlinedButton(onPressed: busy ? null : onPressed, child: Text(busy ? 'Loading…' : 'Show more')),
+      child: OutlinedButton(onPressed: busy ? null : onPressed, child: Text(busy ? 'Loading…' : 'More')),
     ),
   );
 }

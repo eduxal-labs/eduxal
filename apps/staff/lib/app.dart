@@ -71,7 +71,7 @@ final router = GoRouter(
     body: EmptyState(
       icon: Icons.info_outline,
       title: 'Nothing here',
-      action: OutlinedButton(onPressed: () => c.go('/'), child: const Text('Go to overview')),
+      action: OutlinedButton(onPressed: () => c.go('/'), child: const Text('Overview')),
     ),
   ),
 );
@@ -199,9 +199,9 @@ class _SplashState extends State<_Splash> {
                       setState(() => _stage = 1);
                       session.load();
                     },
-                    child: const Text('Try again'),
+                    child: const Text('Retry'),
                   ),
-                  OutlinedButton(onPressed: () => session.signOut(), child: const Text('Sign out')),
+                  OutlinedButton(onPressed: () => session.signOut(), child: const Text('Logout')),
                 ],
               ),
             ],
@@ -251,11 +251,11 @@ class _Notice extends StatelessWidget {
                 Wrap(
                   spacing: 10,
                   children: [
-                    if (retry) FilledButton(onPressed: session.load, child: const Text('Try again')),
+                    if (retry) FilledButton(onPressed: session.load, child: const Text('Retry')),
                     if (retry)
-                      OutlinedButton(onPressed: session.signOut, child: const Text('Sign out'))
+                      OutlinedButton(onPressed: session.signOut, child: const Text('Logout'))
                     else
-                      FilledButton(onPressed: session.signOut, child: const Text('Sign out')),
+                      FilledButton(onPressed: session.signOut, child: const Text('Logout')),
                   ],
                 ),
               ],
