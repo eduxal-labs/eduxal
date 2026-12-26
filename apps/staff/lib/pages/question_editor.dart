@@ -541,8 +541,7 @@ class _PartEditor extends StatelessWidget {
               ],
             ),
           ),
-        if (p.options!.length < 8)
-          TextButton.icon(onPressed: () => set(() => p.options!.add('')), icon: const Icon(LucideIcons.plus, size: 16), label: const Text('Add an option')),
+        if (p.options!.length < 8) Tip(icon: LucideIcons.listPlus, label: 'Add an option', size: 16, onPressed: () => set(() => p.options!.add(''))),
       ],
     ),
   );

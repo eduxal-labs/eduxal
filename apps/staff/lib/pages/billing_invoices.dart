@@ -251,6 +251,28 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
     run: () async => _changed(await billed(api.setInvoiceStatus(i.str('id'), 4)), 'Invoice voided'),
   );
 
+  Future<void> _delete(Json i) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Delete this draft?',
+      body: 'It was never issued, so ${i.str('school_name')} never saw it. This cannot be undone.',
+      action: 'Delete draft',
+      run: () => api.deleteInvoice(i.str('id')),
+    );
+    if (!ok || !mounted) return;
+    toast('Draft deleted');
+    widget.onChanged();
+    context.go('/billing/invoices');
+  }
+
+  void _removeLine(Json i, Json x) => confirmAction(
+    context,
+    title: 'Remove this ${x.i('amount') < 0 ? 'credit' : 'charge'}?',
+    body: '${money(x.i('amount').abs(), i.str('currency'))} comes off the draft.',
+    action: 'Remove line',
+    run: () async => _changed(await billed(api.removeInvoiceLine(i.str('id'), x.str('id'))), 'Line removed'),
+  );
+
   void _adjust(Json i) {
     // One choice per subscription on the invoice.
     final subs = <String, String>{for (final x in i.list('items')) x.str('subscription'): x.str('plan_name')};
@@ -411,8 +433,11 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
           if (status == 0 && mayIssue) Tip(icon: Icons.add, label: 'Adjustment', onPressed: _busy ? null : () => _adjust(i)),
           if (status == 1 && mayIssue) Tip(icon: Icons.schedule, label: 'Mark overdue', onPressed: _busy ? null : () => _move(i, 3, 'Marked overdue')),
           if (status == 3 && mayIssue) Tip(icon: Icons.refresh, label: 'Mark issued', onPressed: _busy ? null : () => _move(i, 1, 'Marked issued')),
-          if (status != 2 && status != 4 && can('invoices', 'void'))
+          if (status != 0 && status != 2 && status != 4 && can('invoices', 'void'))
             Tip(icon: Icons.block, danger: true, label: 'Void', onPressed: _busy || i.i('paid') > 0 ? null : () => _void(i)),
+          // A draft was never sent, so it can simply go.
+          if (status == 0 && can('invoices', 'void'))
+            Tip(icon: LucideIcons.trash2, danger: true, label: 'Delete draft', onPressed: _busy ? null : () => _delete(i)),
         ]),
         const SizedBox(height: 18),
         FactGrid([
@@ -460,6 +485,10 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                 ),
               ),
               Text(money(x.i('amount'), cur), style: Ex.strong),
+              if (status == 0 && x.i('kind') == 2 && mayIssue) ...[
+                const SizedBox(width: 6),
+                Tip(icon: LucideIcons.trash2, label: 'Remove line', size: 16, danger: true, onPressed: _busy ? null : () => _removeLine(i, x)),
+              ],
             ],
           ),
         LineRow(

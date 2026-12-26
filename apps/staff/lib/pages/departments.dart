@@ -381,6 +381,25 @@ class _DepartmentDetailState extends State<DepartmentDetail> {
                   context.go('/roles?grant=1&department=${d.str('id')}');
                 },
               ),
+            if (session.can('departments', 'delete', chain))
+              Tip(
+                icon: LucideIcons.trash2,
+                label: 'Delete',
+                danger: true,
+                onPressed: () async {
+                  final ok = await confirmAction(
+                    context,
+                    title: 'Delete ${d.str('name')}?',
+                    body: 'Its members leave it, and roles held through it end. This cannot be undone.',
+                    action: 'Delete department',
+                    run: () => api.deleteDepartment(d.str('id')),
+                  );
+                  if (!ok) return;
+                  toast('${d.str('name')} deleted');
+                  widget.onChanged();
+                  widget.onLeave();
+                },
+              ),
           ],
         ),
         KeyFacts([

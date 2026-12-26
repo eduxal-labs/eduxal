@@ -74,6 +74,19 @@ class _PlansSectionState extends State<PlansSection> {
     if (done == true) _load(quiet: true);
   }
 
+  Future<void> _delete(Json p) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Delete ${p.str('name')}?',
+      body: 'Nobody is subscribed to it. This cannot be undone.',
+      action: 'Delete plan',
+      run: () => api.deletePlan(p.str('id')),
+    );
+    if (!ok) return;
+    toast('Plan deleted');
+    _load();
+  }
+
   void _retire(Json p) => confirmAction(
     context,
     title: 'Retire ${p.str('name')}?',
@@ -125,6 +138,7 @@ class _PlansSectionState extends State<PlansSection> {
             onEdit: can('plans', 'edit') ? () => _edit(p) : null,
             onRetire: can('plans', 'retire') ? () => _retire(p) : null,
             onRestore: can('plans', 'retire') ? () => _restore(p) : null,
+            onDelete: can('plans', 'delete') && p.i('subscriptions') == 0 ? () => _delete(p) : null,
           ),
     ];
     return DetailSplit(list: list, detailTitle: 'Plan', onClose: () {});
@@ -132,9 +146,9 @@ class _PlansSectionState extends State<PlansSection> {
 }
 
 class _PlanRow extends StatelessWidget {
-  const _PlanRow({required this.plan, this.onEdit, this.onRetire, this.onRestore});
+  const _PlanRow({required this.plan, this.onEdit, this.onRetire, this.onRestore, this.onDelete});
   final Json plan;
-  final VoidCallback? onEdit, onRetire, onRestore;
+  final VoidCallback? onEdit, onRetire, onRestore, onDelete;
   @override
   Widget build(BuildContext context) {
     final p = plan;
@@ -143,16 +157,16 @@ class _PlanRow extends StatelessWidget {
     final subs = p.i('subscriptions');
     final subsText = subs != 0 ? plural(subs, 'subscription') : 'No subscriptions';
     final wide = isWide(context);
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
+    final actions = TipGroup(
+      keep: 2,
+      spacing: 6,
+      tips: [
         if (onEdit != null) Tip(icon: Icons.edit_outlined, label: 'Edit plan', size: 18, onPressed: onEdit),
-        if (onRetire != null) ...[
-          const SizedBox(width: 6),
+        if (onRetire != null)
           retired
               ? Tip(icon: Icons.refresh, label: 'Offer again', size: 18, onPressed: onRestore)
               : Tip(icon: Icons.archive_outlined, label: 'Retire plan', size: 18, danger: true, onPressed: onRetire),
-        ],
+        if (onDelete != null) Tip(icon: LucideIcons.trash2, label: 'Delete plan', size: 18, danger: true, onPressed: onDelete),
       ],
     );
     return Opacity(

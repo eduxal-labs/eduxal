@@ -32,6 +32,19 @@ String errorText(Object? e) {
     if (e.code == 'school_not_opened') return "The school's owner must open the school in the app once first.";
     if (e.code == 'school_unavailable') return "The school can't be reached right now. Try again in a moment.";
     if (e.code == 'channel_exists') return 'That number is already set up for payments.';
+    // Removes refused because something still uses the item (System, Dec 26).
+    const inUse = {
+      'country_in_use': 'Schools or curriculums still use this country.',
+      'department_in_use': 'This department still has departments inside, tickets or openings. Move or remove those first.',
+      'opening_in_use': 'People have applied to this opening. Close it instead.',
+      'plan_in_use': 'Schools are subscribed to this plan. Retire it instead.',
+      'not_draft': 'Only a draft can be deleted. Void an issued invoice instead.',
+      'has_payments': 'This invoice has payments recorded, so it cannot be deleted.',
+      'not_adjustment': 'Only adjustment lines can be removed.',
+      'media_in_use': 'A version of the lesson or a question still uses this file.',
+    };
+    if (inUse[e.code] != null) return inUse[e.code]!;
+    if (e.code == 'submitted') return 'The applicant has already handed this trial in, so it stays.';
     if (e.code == 'credentials_rejected') return 'Safaricom rejected these keys. Check the consumer key, secret and passkey.';
     if (e.code == 'invalid_content') return 'Not saved: ${e.message}';
     if (e.code == 'last_admin') {

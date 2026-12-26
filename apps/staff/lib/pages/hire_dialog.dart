@@ -54,15 +54,16 @@ class _HireState extends State<_Hire> {
   Json? get _staff => _look?.obj('staff');
   bool get _onStaff => _staff != null && _staff!.i('status') <= 1;
   bool get _hasLicence => (_staff?.s('license') ?? '').isNotEmpty;
+
   /// Already on staff and hiring onto a node: only the relationship is added.
   bool get _addOnly => _onStaff && widget.node != null;
   bool get _ready =>
       _look != null &&
       (_addOnly ||
           !_onStaff &&
-      _title.text.trim().isNotEmpty &&
-      (_user != null || _name.text.trim().isNotEmpty) &&
-          (!_teacher || _hasLicence || (_license.text.trim().isNotEmpty && _issuer.text.trim().isNotEmpty)));
+              _title.text.trim().isNotEmpty &&
+              (_user != null || _name.text.trim().isNotEmpty) &&
+              (!_teacher || _hasLicence || (_license.text.trim().isNotEmpty && _issuer.text.trim().isNotEmpty)));
 
   @override
   void initState() {
@@ -294,23 +295,33 @@ class _HireState extends State<_Hire> {
     _label('Phone number'),
     ValueListenableBuilder(
       valueListenable: session.countries,
-      builder: (context, _, _) => PhoneField(
-        countries: _countries,
-        country: _country,
-        onCountry: (c) => setState(() => _country = c),
-        controller: _local,
-        autofocus: true,
-        onSubmitted: (_) => _lookup(),
+      // Find sits beside the number as an icon button (Geek, Dec 26: no wordy find buttons).
+      builder: (context, _, _) => Row(
+        children: [
+          Expanded(
+            child: PhoneField(
+              countries: _countries,
+              country: _country,
+              onCountry: (c) => setState(() => _country = c),
+              controller: _local,
+              autofocus: true,
+              onSubmitted: (_) => _lookup(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _busy
+              ? const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              : Tip(icon: LucideIcons.search, label: 'Find', primary: true, onPressed: phoneLooksRight(_phone) ? _lookup : null),
+        ],
       ),
     ),
     const SizedBox(height: 12),
     ?_errorLine(),
     Text("To protect people's privacy, each person can look up a limited number of numbers a day without adding them.", style: Ex.mutedSmall),
-    const SizedBox(height: 16),
-    Align(
-      alignment: Alignment.centerRight,
-      child: FilledButton(onPressed: _busy || !phoneLooksRight(_phone) ? null : _lookup, child: Text(_busy ? 'Checking…' : 'Continue')),
-    ),
   ];
 
   Widget _person() {
@@ -351,7 +362,10 @@ class _HireState extends State<_Hire> {
       if (_user == null)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: Text('This number has no Eduxal account yet. Adding them creates an invited account; they sign in with this number on WhatsApp.', style: Ex.mutedSmall),
+          child: Text(
+            'This number has no Eduxal account yet. Adding them creates an invited account; they sign in with this number on WhatsApp.',
+            style: Ex.mutedSmall,
+          ),
         ),
       if (_addOnly)
         Padding(
@@ -399,14 +413,15 @@ class _HireState extends State<_Hire> {
       ],
       ?_errorLine(),
       const SizedBox(height: 4),
-      Wrap(
-        alignment: WrapAlignment.end,
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: _busy || !_ready ? null : _hire, child: Text(_busy ? 'Adding…' : (_addOnly ? 'Add here' : _teacher ? 'Add teacher' : 'Add staff'))),
-        ],
+      // One icon button at the bottom right (Geek, Dec 26: not a big button naming everything). Close is the ×.
+      Align(
+        alignment: Alignment.centerRight,
+        child: Tip(
+          icon: LucideIcons.userPlus,
+          label: _addOnly ? 'Add here' : (_teacher ? 'Add teacher' : 'Add staff'),
+          primary: true,
+          onPressed: _busy || !_ready ? null : _hire,
+        ),
       ),
     ];
   }

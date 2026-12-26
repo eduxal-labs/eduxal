@@ -121,10 +121,12 @@ class _TestimonialsPageState extends State<TestimonialsPage> {
     // As the web: a small Approve button, then small round icon buttons.
     return [
       if (status != 1 && session.can('testimonials', 'approve'))
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 14), textStyle: Ex.text(size: 13.5, weight: FontWeight.w600)),
+        Tip(
+          icon: LucideIcons.check,
+          size: 16,
+          primary: true,
+          label: 'Approve',
           onPressed: busy ? null : () => _update(t, status: 1, done: 'Approved for the website'),
-          child: const Text('Approve'),
         ),
       if (status == 1 && session.can('testimonials', 'hide or feature')) ...[
         Tip(

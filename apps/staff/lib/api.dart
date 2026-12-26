@@ -69,6 +69,13 @@ class StaffApi {
   Future<Json> updateRole(String id, {String? name, Object? description = _keep, bool? enabled}) =>
       c.patch('/system/roles/$id', {'name': ?name, if (description != _keep) 'description': description, 'enabled': ?enabled});
   Future<Json> deleteRole(String id) => c.delete('/system/roles/$id');
+  Future<void> removeCountry(String code) => c.delete('/system/countries/$code');
+  Future<void> deleteDepartment(String id) => c.delete('/system/departments/$id');
+  Future<void> deleteOpening(String id) => c.delete('/system/openings/$id');
+  Future<Json> removeTrial(String id) => c.delete('/system/trials/$id');
+  Future<void> deletePlan(String id) => c.delete('/system/plans/$id');
+  Future<void> deleteInvoice(String id) => c.delete('/system/invoices/$id');
+  Future<Json> removeInvoiceLine(String id, String item) => c.delete('/system/invoices/$id/items/$item');
 
   /// add/remove: [{resource, action}] (catalogue ids)
   Future<Json> rolePermissions(String id, {List<Json> add = const [], List<Json> remove = const []}) =>

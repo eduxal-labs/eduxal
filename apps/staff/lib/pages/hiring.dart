@@ -529,6 +529,19 @@ class _OpeningPageState extends State<OpeningPage> {
     }
   }
 
+  Future<void> _delete(Json o) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Delete ${o.str('title')}?',
+      body: 'It leaves the careers page and the list. Only an opening nobody applied to can be deleted.',
+      action: 'Delete opening',
+      run: () => api.deleteOpening(o.str('id')),
+    );
+    if (!ok || !mounted) return;
+    toast('Opening deleted');
+    context.go('/hiring');
+  }
+
   Future<void> _close(Json o) async {
     Json? r;
     final ok = await confirmAction(
@@ -596,6 +609,7 @@ class _OpeningPageState extends State<OpeningPage> {
         Tip(icon: LucideIcons.pause, label: 'Pause', onPressed: _busy ? null : () => _move(o, 'pause', 'Opening paused')),
       if (st < 3 && session.can('openings', 'close', chain))
         Tip(icon: LucideIcons.archive, label: 'Close', danger: true, onPressed: _busy ? null : () => _close(o)),
+      if (session.can('openings', 'delete', chain)) Tip(icon: LucideIcons.trash2, label: 'Delete', danger: true, onPressed: _busy ? null : () => _delete(o)),
     ];
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
