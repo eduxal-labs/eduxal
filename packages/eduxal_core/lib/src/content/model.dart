@@ -6,7 +6,7 @@ import '../api/client.dart' show Json;
 
 /// An image or video file of a lesson.
 class Media {
-  Media(this.id, this.kind, this.type, {this.size, this.width, this.height, this.alt, this.seconds, this.poster});
+  Media(this.id, this.kind, this.type, {this.size, this.width, this.height, this.alt, this.seconds, this.poster, this.source});
   final String id;
   final String kind; // image | video
   final String type; // MIME
@@ -16,6 +16,9 @@ class Media {
   final String? alt;
   final int? seconds;
   final String? poster;
+
+  /// Where a file taken from the web came from, for reviewers: { url, credit?, licence? } (System fills it in).
+  final MediaSource? source;
   bool get isSvg => type == 'image/svg+xml';
 
   static Map<String, Media> mapOf(Object? m) => {
@@ -32,9 +35,23 @@ class Media {
           alt: v['alt'] as String?,
           seconds: (v['seconds'] as num?)?.toInt(),
           poster: v['poster'] as String?,
+          source: MediaSource.of(v['source']),
         );
       }(),
   };
+}
+
+/// The web address a lesson file came from, with its credit and licence when known.
+class MediaSource {
+  MediaSource(this.url, {this.credit, this.licence});
+  final String url;
+  final String? credit;
+  final String? licence;
+  static MediaSource? of(Object? v) {
+    if (v is! Map || v['url'] is! String || (v['url'] as String).isEmpty) return null;
+    String? s(Object? x) => x is String && x.trim().isNotEmpty ? x.trim() : null;
+    return MediaSource(v['url'] as String, credit: s(v['credit']), licence: s(v['licence']));
+  }
 }
 
 /// One block of a lesson: heading, text, image, video, example or note.
@@ -93,7 +110,16 @@ class Rubric {
 }
 
 class Part {
-  Part({this.label, this.text = '', this.figures = const [], required this.marks, this.options = const [], this.answer, this.rubric = const [], this.space = const []});
+  Part({
+    this.label,
+    this.text = '',
+    this.figures = const [],
+    required this.marks,
+    this.options = const [],
+    this.answer,
+    this.rubric = const [],
+    this.space = const [],
+  });
   final String? label;
   final String text;
   final List<String> figures;

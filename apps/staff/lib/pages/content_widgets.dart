@@ -8,6 +8,7 @@ import 'package:eduxal_core/content.dart' as cx;
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../session.dart';
@@ -459,6 +460,7 @@ class LessonView extends StatelessWidget {
           id: lesson,
           load: loadMedia,
           video: videoTile,
+          openSource: (u) => launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication).ignore(),
           changed: oblocks == null
               ? const {}
               : {

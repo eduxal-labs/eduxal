@@ -245,14 +245,48 @@ class ContentImage extends StatelessWidget {
 
 /// A whole lesson: objectives, then its blocks in order. Reading width is capped on wide screens.
 class LessonView extends StatelessWidget {
-  const LessonView({super.key, required this.lesson, required this.id, required this.load, this.video, this.changed = const {}});
+  const LessonView({super.key, required this.lesson, required this.id, required this.load, this.video, this.changed = const {}, this.openSource});
   final Lesson lesson;
   final String id;
   final MediaLoader load;
   final VideoBuilder? video;
 
+  /// Given, files taken from the web show "Source: credit, licence, link" under them (for reviewers; Console).
+  final void Function(String url)? openSource;
+
   /// Indexes of blocks that changed (compare view); they get a side mark.
   final Set<int> changed;
+
+  Widget _source(Media? m) {
+    final src = m?.source;
+    final open = openSource;
+    if (src == null || open == null) return const SizedBox.shrink();
+    final host = Uri.tryParse(src.url)?.host.replaceFirst(RegExp(r'^www\.'), '') ?? src.url;
+    final lead = [src.credit, src.licence].whereType<String>().join(', ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: Semantics(
+        link: true,
+        label: 'Source: ${lead.isEmpty ? '' : '$lead, '}$host',
+        child: InkWell(
+          onTap: () => open(src.url),
+          child: Text.rich(
+            TextSpan(
+              style: Ex.text(size: 12.5, color: _muted),
+              children: [
+                const TextSpan(text: 'Source: '),
+                if (lead.isNotEmpty) TextSpan(text: '$lead, '),
+                TextSpan(
+                  text: host,
+                  style: const TextStyle(color: Ex.tealInk, decoration: TextDecoration.underline),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -324,6 +358,7 @@ class LessonView extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
                       child: Text(b.caption!, style: Ex.text(size: 13, color: _muted)),
                     ),
+                  _source(lesson.media[b.media]),
                 ],
               ),
             ),
@@ -346,6 +381,8 @@ class LessonView extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                       child: Text(b.caption!, style: Ex.text(size: 13, color: _muted)),
                     ),
+                  if ((b.caption ?? '').isEmpty && lesson.media[b.media]!.source != null && openSource != null) const SizedBox(height: 10),
+                  _source(lesson.media[b.media]),
                 ],
               ),
             ),

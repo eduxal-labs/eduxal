@@ -27,6 +27,8 @@ const _types = {
   'jpeg': 'image/jpeg',
   'png': 'image/png',
   'webp': 'image/webp',
+  'mp4': 'video/mp4',
+  'webm': 'video/webm',
   'txt': 'text/plain',
   'md': 'text/markdown',
 };
@@ -111,7 +113,7 @@ class NodeFilesState extends State<NodeFiles> {
     final ext = (picked.extension ?? picked.name.split('.').last).toLowerCase();
     final mime = _types[ext];
     if (mime == null) {
-      toast('Choose a PDF, a photo (JPEG, PNG, WebP) or a text file.', bad: true);
+      toast('Choose a PDF, a photo (JPEG, PNG, WebP), a video (MP4, WebM) or a text file.', bad: true);
       return;
     }
     if (bytes.length > _maxBytes) {
@@ -186,12 +188,13 @@ class NodeFilesState extends State<NodeFiles> {
     return [
       fileSize(f.i('size')),
       if (pages != null && pages > 0) '$pages page${pages == 1 ? '' : 's'}',
-      switch (f.i('text')) {
-        0 => 'Not read yet',
-        2 => 'Scanned, no text',
-        3 => 'Could not be read',
-        _ => null,
-      },
+      if (!f.str('type').startsWith('video/'))
+        switch (f.i('text')) {
+          0 => 'Not read yet',
+          2 => 'Scanned, no text',
+          3 => 'Could not be read',
+          _ => null,
+        },
       if (f.str('object') != widget.object && f.str('at').isNotEmpty) 'from ${f.str('at')}',
       [f.s('staff_name'), ago(f.n('created'))].whereType<String>().where((x) => x.isNotEmpty).join(', '),
     ].whereType<String>().where((x) => x.isNotEmpty).join(' · ');
@@ -258,6 +261,8 @@ class NodeFilesState extends State<NodeFiles> {
 
 IconData _fileIcon(String type) => type.startsWith('image/')
     ? LucideIcons.fileImage
+    : type.startsWith('video/')
+    ? LucideIcons.fileVideoCamera
     : type == 'application/pdf'
     ? LucideIcons.fileText
     : LucideIcons.file;
