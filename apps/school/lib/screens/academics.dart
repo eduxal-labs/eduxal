@@ -17,6 +17,7 @@ import 'office_a_terms.dart' show createTerm, editTerm;
 import 'office_terms.dart' show nextTermName;
 import 'office_discipline.dart';
 import 'grades.dart';
+import 'grades_class.dart' show deleteTerm;
 import 'office_exams.dart';
 import 'office_fees.dart';
 import 'office_health.dart';
@@ -249,6 +250,14 @@ class _TermPageState extends State<TermPage> {
       actions: [
         ?slot,
         // terms are created and changed here now (the Terms list left More with the Learning group)
+        if (School.of(context).access.anywhere('terms', 'delete'))
+          IconButton(
+            tooltip: 'Delete this term',
+            icon: const Icon(LucideIcons.trash2, size: 20),
+            onPressed: () async {
+              if (await deleteTerm(context, t) && context.mounted) Navigator.of(context).maybePop();
+            },
+          ),
         if (School.of(context).access.anywhere('terms', 'edit'))
           IconButton(
             tooltip: 'Edit this term',

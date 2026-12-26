@@ -68,14 +68,17 @@ void linkGuardian(SchoolCtx s, {required String student, required String student
 }
 
 class AdmitPage extends StatefulWidget {
-  const AdmitPage({super.key});
+  const AdmitPage({super.key, this.stream});
+
+  /// The class to admit into, already chosen (adding students from a class page).
+  final String? stream;
   @override
   State<AdmitPage> createState() => _AdmitPageState();
 }
 
 class _AdmitPageState extends State<AdmitPage> {
   final _form = GlobalKey<FormState>();
-  final _v = <String, Object?>{'gender': '1', 'kind': '0', 'primary': true, 'fees': true, 'pickup': true};
+  late final _v = <String, Object?>{'gender': '1', 'kind': '0', 'primary': true, 'fees': true, 'pickup': true, 'stream': ?widget.stream};
   bool _dirty = false;
   Found? _g;
   Found? _own; // the student's own phone, to sign in (optional)

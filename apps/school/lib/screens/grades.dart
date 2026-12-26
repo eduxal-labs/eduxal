@@ -24,7 +24,8 @@ import 'classes_data.dart' show streamName, streamSize, Taught;
 import 'classes_work.dart' show NewWorkPage;
 import 'office.dart' show openStudent;
 import 'office_a_common.dart' show PlusButton;
-import 'children_data.dart' show todayUtc;
+import 'grades_class.dart';
+import 'grades_stats.dart';
 
 /// The year a term page is about (streams are per year); outside a term, this year.
 int _yearOf(BuildContext context, Db db) {
@@ -181,7 +182,7 @@ class GradePage extends StatefulWidget {
   final int year;
   final String? stream;
 
-  /// The class tab to open on: students or subjects.
+  /// The class tab to open on: students, subjects or attendance.
   final String inner;
   @override
   State<GradePage> createState() => _GradePageState();
@@ -195,42 +196,87 @@ class _GradePageState extends State<GradePage> {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final g = bytesOf(widget.grade);
-    return SchoolWatch<({String name, List<(String, String)> streams})>(
-      tables: const {'grades', 'streams'},
-      query: (db, s) => (
-        name: (db.value('SELECT name FROM grades WHERE id = ?', [g]) as String?) ?? 'Grade',
-        streams: [
+    return SchoolWatch<({String name, List<(String, String)> streams, int students, int subjects})>(
+      tables: const {'grades', 'streams', 'placements', 'allocations'},
+      query: (db, s) {
+        final streams = [
           for (final st in db.select('SELECT id, name FROM streams WHERE grade = ? AND year = ? AND closed IS NULL ORDER BY name', [g, widget.year]))
             (hexOf(st['id']), (st['name'] as String?) ?? ''),
-        ],
-      ),
+        ];
+        final cur = streams.any((x) => x.$1 == _tab) ? bytesOf(_tab) : null;
+        return (
+          name: (db.value('SELECT name FROM grades WHERE id = ?', [g]) as String?) ?? 'Grade',
+          streams: streams,
+          students: cur == null ? 0 : db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [cur]),
+          subjects: cur == null ? 0 : db.count('SELECT count(*) FROM allocations WHERE stream = ?', [cur]),
+        );
+      },
       builder: (context, d) {
         final tab = d.streams.any((x) => x.$1 == _tab) ? _tab : 'all';
-        final canAddStream = s.access.can('streams', 'create', [(scope: Scope.grade, object: widget.grade)]);
-        final canAllocate = tab != 'all' && s.access.can('allocations', 'allocate', _streamChain(tab, widget.grade));
+        final a = s.access;
+        final canAddStream = a.can('streams', 'create', [(scope: Scope.grade, object: widget.grade)]);
+        final chain = tab == 'all' ? const <Place>[] : _streamChain(tab, widget.grade);
+        final canAllocate = tab != 'all' && a.can('allocations', 'allocate', chain);
+        final canPlace = tab != 'all' && (a.can('placements', 'place', chain) || a.anywhere('students', 'admit'));
+        final canCloseGrade = d.streams.isNotEmpty && d.streams.every((st) => canCloseStream(a, st.$1, widget.grade));
+        final canClose = tab != 'all' && canCloseStream(a, tab, widget.grade);
         final tabs = Segments<String>(items: [('all', 'All'), for (final st in d.streams) (st.$1, st.$2)], value: tab, onChanged: (v) => setState(() => _tab = v));
         final addStreamButton = IconButton.outlined(
           tooltip: 'Add a class to ${d.name}',
           onPressed: () => addStream(context, widget.grade, widget.year),
-          icon: const Icon(Icons.add, size: 20),
+          icon: const Icon(LucideIcons.layersPlus, size: 20),
         );
+        void addStudents() => go(context, AddStudentsPage(stream: tab));
+        void addSub() => addSubject(context, stream: tab, grade: widget.grade);
         final body = tab == 'all'
-            ? _AllTab(grade: widget.grade, year: widget.year, streams: d.streams, onOpen: (st) => setState(() => _tab = st))
-            : _StreamTab(key: ValueKey(tab), grade: widget.grade, stream: tab, tab: _inner, onTab: (v) => setState(() => _inner = v));
+            ? GradeStatsView(grade: widget.grade, streams: d.streams, onOpen: (st) => setState(() => _tab = st), onAddClass: canAddStream ? () => addStream(context, widget.grade, widget.year) : null)
+            : _StreamTab(
+                key: ValueKey(tab),
+                grade: widget.grade,
+                stream: tab,
+                tab: _inner,
+                onTab: (v) => setState(() => _inner = v),
+                onAddStudents: canPlace ? addStudents : null,
+                onAddSubject: canAllocate ? addSub : null,
+              );
+        // one round + for the tab that adds, and only once its list has something (an empty list
+        // carries its own + button)
+        final fab = isWide(context) || tab == 'all'
+            ? null
+            : _inner == 'students' && canPlace && d.students > 0
+            ? AddFab(tooltip: 'Add students', onPressed: addStudents)
+            : _inner == 'subjects' && canAllocate && d.subjects > 0
+            ? AddFab(tooltip: 'Add a subject', onPressed: addSub)
+            : null;
+        final streamName0 = d.streams.where((x) => x.$1 == tab).firstOrNull?.$2;
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 4,
             leadingWidth: 62,
             leading: const Center(child: BackSquare(size: 40)),
             title: Text(d.name, style: Ex.heading(size: 17)),
+            actions: [
+              if (canClose || canCloseGrade)
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
+                  onSelected: (v) async {
+                    if (v == 'stream') {
+                      if (await deleteStream(context, tab) && mounted) setState(() => _tab = 'all');
+                    } else if (v == 'grade') {
+                      if (await deleteGrade(context, widget.grade, widget.year) && context.mounted) Navigator.of(context).maybePop();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (canClose) PopupMenuItem(value: 'stream', child: Text('Delete class $streamName0', style: Ex.text(size: 15, color: Ex.redInk))),
+                    if (canCloseGrade) PopupMenuItem(value: 'grade', child: Text('Delete ${d.name}', style: Ex.text(size: 15, color: Ex.redInk))),
+                  ],
+                ),
+              const SizedBox(width: 6),
+            ],
           ),
           body: SectionPage(
-            fab: !isWide(context) && canAllocate && _inner == 'subjects'
-                ? AddFab(
-                    tooltip: 'Assign a teacher',
-                    onPressed: () => assignTeacher(context, stream: tab, grade: widget.grade),
-                  )
-                : null,
+            fab: fab,
             children: [
               Row(
                 children: [
@@ -250,116 +296,14 @@ class _GradePageState extends State<GradePage> {
   }
 }
 
-class _AllTab extends StatelessWidget {
-  const _AllTab({required this.grade, required this.year, required this.streams, required this.onOpen});
-  final String grade;
-  final int year;
-  final List<(String, String)> streams;
-  final ValueChanged<String> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = School.of(context);
-    final g = bytesOf(grade);
-    return SchoolWatch<({int girls, int boys, int subjects, int taught, int present, int marked, List<(String, String, int, String?)> rows})>(
-      tables: const {'placements', 'students', 'subjects', 'allocations', 'attendance', 'registers', 'streams', 'relations'},
-      query: (db, s) {
-        final ids = [for (final st in streams) bytesOf(st.$1)];
-        final inList = ids.isEmpty ? 'NULL' : ids.map((_) => '?').join(',');
-        int count(String sql, [List<Object?> more = const []]) => db.count(sql, [...ids, ...more]);
-        final day = todayUtc();
-        final girls = count('SELECT count(*) FROM placements p JOIN students st ON st.id = p.student WHERE p.stream IN ($inList) AND p."left" IS NULL AND st.gender = 1');
-        final all = count('SELECT count(*) FROM placements p WHERE p.stream IN ($inList) AND p."left" IS NULL');
-        final subjects = db.count('SELECT count(*) FROM subjects WHERE grade = ?', [g]);
-        final taught = count('SELECT count(DISTINCT stream || subject) FROM allocations WHERE stream IN ($inList)');
-        // registers record only who was not present: present = students of the classes registered today minus those marked absent
-        final marked = count('SELECT count(*) FROM placements p WHERE p."left" IS NULL AND p.stream IN ($inList) AND p.stream IN (SELECT stream FROM registers WHERE day = ?)', [
-          day,
-        ]);
-        final absent = count(
-          'SELECT count(*) FROM attendance a JOIN placements p ON p.student = a.student AND p."left" IS NULL WHERE p.stream IN ($inList) AND a.day = ? AND a.status IN (0, 2, 3)',
-          [day],
-        );
-        final present = (marked - absent).clamp(0, marked);
-        return (
-          girls: girls,
-          boys: all - girls,
-          subjects: subjects,
-          taught: taught,
-          present: present,
-          marked: marked,
-          rows: [
-            for (final st in streams)
-              (
-                st.$1,
-                st.$2,
-                streamSize(db, st.$1),
-                db.value(
-                      'SELECT u.name FROM relations r JOIN users u ON u.id = r.holder JOIN roles ro ON ro.id = r.role WHERE r.resource = ? AND r.object = ? AND ro.name = ? LIMIT 1',
-                      [Scope.stream, bytesOf(st.$1), 'Class teacher'],
-                    )
-                    as String?,
-              ),
-          ],
-        );
-      },
-      builder: (context, v) {
-        final students = v.girls + v.boys;
-        final missing = streams.length * v.subjects - v.taught;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 12),
-            NeedsAttention([
-              if (v.subjects > 0 && missing > 0) (text: missing == 1 ? '1 subject has no teacher in a class' : '$missing class subjects have no teacher', tone: Tone.wait),
-            ]),
-            KeyFacts([
-              KeyFact('Students', '$students'),
-              KeyFact('Classes', '${streams.length}'),
-              KeyFact('Girls · boys', '${v.girls} · ${v.boys}'),
-              KeyFact('Present today', v.marked == 0 ? 'Not taken' : '${v.present} of ${v.marked}', tone: v.marked == 0 ? Tone.wait : null),
-            ]),
-            Group(
-              title: 'Classes',
-              count: streams.length,
-              children: [
-                for (final r in v.rows)
-                  Item(icon: Icons.groups_outlined, title: r.$2, meta: '${plural(r.$3, 'student')}${r.$4 == null ? '' : ' · class teacher ${r.$4}'}', onTap: () => onOpen(r.$1)),
-              ],
-            ),
-            Group(
-              title: 'Subjects',
-              count: v.subjects,
-              empty: 'The curriculum lists no subjects for this grade.',
-              children: [
-                for (final sub in s.db.select('SELECT id, name FROM subjects WHERE grade = ? ORDER BY position', [g]))
-                  () {
-                    final n = s.db.count(
-                      'SELECT count(DISTINCT stream) FROM allocations WHERE subject = ? AND stream IN (${streams.isEmpty ? 'NULL' : streams.map((_) => '?').join(',')})',
-                      [sub['id'], for (final st in streams) bytesOf(st.$1)],
-                    );
-                    return Item(
-                      icon: Icons.menu_book_outlined,
-                      tint: n < streams.length ? Tint.amber : Tint.ink,
-                      title: (sub['name'] as String?) ?? '',
-                      meta: n == streams.length ? 'A teacher in every class' : 'A teacher in $n of ${streams.length} classes',
-                    );
-                  }(),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 class _StreamTab extends StatelessWidget {
-  const _StreamTab({super.key, required this.grade, required this.stream, required this.tab, required this.onTab});
+  const _StreamTab({super.key, required this.grade, required this.stream, required this.tab, required this.onTab, this.onAddStudents, this.onAddSubject});
   final String grade;
   final String stream;
   final String tab;
   final ValueChanged<String> onTab;
+  final VoidCallback? onAddStudents;
+  final VoidCallback? onAddSubject;
 
   @override
   Widget build(BuildContext context) {
@@ -371,58 +315,71 @@ class _StreamTab extends StatelessWidget {
         students: db.select('SELECT st.id, st.name, st.number FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [
           st,
         ]),
+        // only the subjects this class takes (added with +), not every subject of the grade
         subjects: db.select(
-          '''SELECT sub.id, sub.name, a.id AS allocation, a.weekly, u.name AS teacher FROM subjects sub
-             LEFT JOIN allocations a ON a.subject = sub.id AND a.stream = ? LEFT JOIN users u ON u.id = a.teacher
-             WHERE sub.grade = ? ORDER BY sub.position''',
-          [st, bytesOf(grade)],
+          'SELECT sub.id, sub.name, a.id AS allocation, a.weekly, u.name AS teacher FROM allocations a '
+          'JOIN subjects sub ON sub.id = a.subject LEFT JOIN users u ON u.id = a.teacher WHERE a.stream = ? ORDER BY sub.position',
+          [st],
         ),
       ),
       builder: (context, v) {
         final a = s.access;
-        final chain = _streamChain(stream, grade);
-        final canAllocate = a.can('allocations', 'allocate', chain);
         final office = a.officeAreas.any((x) => x.key == 'students');
-        final students = Group(
-          title: '',
-          top: 12,
-          empty: 'No students in this class yet.',
-          children: [
-            for (final p in v.students)
-              Item(
-                icon: Icons.person_outline,
-                leading: Face((p['name'] as String?) ?? ''),
-                title: (p['name'] as String?) ?? '',
-                meta: 'Admission ${p['number']}',
-                onTap: () => office ? openStudent(context, hexOf(p['id'])) : classes.openStudent(context, hexOf(p['id']), stream: stream),
-              ),
-          ],
-        );
-        final subjects = Group(
-          title: '',
-          top: 12,
-          empty: 'The curriculum lists no subjects for this grade.',
-          trailing: canAllocate && isWide(context)
-              ? PlusButton(
-                  tooltip: 'Assign a teacher',
-                  onPressed: () => assignTeacher(context, stream: stream, grade: grade),
-                )
-              : null,
-          children: [
-            for (final sub in v.subjects)
-              Item(
+        final wide = isWide(context);
+        final klass = streamName(s.db, stream);
+        final students = v.students.isEmpty
+            ? EmptyPage(
+                icon: Icons.groups_outlined,
+                title: 'No students in $klass yet',
+                body: onAddStudents == null ? 'Students show here once the school adds them to this class.' : 'Add students who have no class yet, or admit a new one straight into it.',
+                addIcon: LucideIcons.userPlus,
+                addLabel: 'Add students',
+                onAdd: onAddStudents,
+              )
+            : Group(
+                title: '',
+                top: 12,
+                trailing: onAddStudents != null && wide ? PlusButton(tooltip: 'Add students', onPressed: onAddStudents!) : null,
+                children: [
+                  for (final p in v.students)
+                    Item(
+                      icon: Icons.person_outline,
+                      leading: Face((p['name'] as String?) ?? ''),
+                      title: (p['name'] as String?) ?? '',
+                      meta: 'Admission ${p['number']}',
+                      onTap: () => office ? openStudent(context, hexOf(p['id'])) : classes.openStudent(context, hexOf(p['id']), stream: stream),
+                    ),
+                ],
+              );
+        final subjects = v.subjects.isEmpty
+            ? EmptyPage(
                 icon: Icons.menu_book_outlined,
-                tint: sub['allocation'] == null ? Tint.amber : Tint.ink,
-                title: (sub['name'] as String?) ?? '',
-                meta: sub['allocation'] == null ? 'No teacher yet' : '${sub['teacher'] ?? 'A teacher'} · ${plural((sub['weekly'] as int?) ?? 0, 'lesson')} a week',
-                onTap: sub['allocation'] != null
-                    ? () => go(context, SubjectPage(allocation: hexOf(sub['allocation'])))
-                    : canAllocate
-                    ? () => assignTeacher(context, stream: stream, grade: grade, subject: hexOf(sub['id']))
-                    : null,
-              ),
-          ],
-        );
+                title: 'No subjects yet',
+                body: onAddSubject == null ? 'Subjects show here once the school gives them to this class.' : 'Add the subjects $klass takes from its curriculum, each with its teacher.',
+                addIcon: LucideIcons.bookPlus,
+                addLabel: 'Add a subject',
+                onAdd: onAddSubject,
+              )
+            : Group(
+                title: '',
+                top: 12,
+                trailing: onAddSubject != null && wide ? PlusButton(tooltip: 'Add a subject', onPressed: onAddSubject!) : null,
+                children: [
+                  for (final sub in v.subjects)
+                    Item(
+                      icon: Icons.menu_book_outlined,
+                      tint: sub['teacher'] == null ? Tint.amber : Tint.ink,
+                      title: (sub['name'] as String?) ?? '',
+                      meta: '${sub['teacher'] ?? 'No teacher yet'} · ${plural((sub['weekly'] as int?) ?? 0, 'lesson')} a week',
+                      onTap: () => go(context, SubjectPage(allocation: hexOf(sub['allocation']))),
+                    ),
+                ],
+              );
+        final inner = switch (tab) {
+          'subjects' => subjects,
+          'attendance' => AttendanceTab(stream: stream),
+          _ => students,
+        };
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -430,11 +387,15 @@ class _StreamTab extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Segments<String>(items: [('students', 'Students · ${v.students.length}'), ('subjects', 'Subjects · ${v.subjects.length}')], value: tab, onChanged: onTab),
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Segments<String>(
+                  items: [('students', 'Students · ${v.students.length}'), ('subjects', 'Subjects · ${v.subjects.length}'), ('attendance', 'Attendance')],
+                  value: tab,
+                  onChanged: onTab,
+                ),
               ),
             ),
-            TabBody(id: tab, child: tab == 'subjects' ? subjects : students),
+            TabBody(id: tab, child: inner),
           ],
         );
       },
@@ -601,6 +562,25 @@ class _SubjectPageState extends State<SubjectPage> {
                 Text(row['teacher'] == null ? 'No teacher yet' : 'Taught by ${row['teacher']}', style: Ex.text(size: 12, color: kMuted)),
               ],
             ),
+            actions: [
+              if (s.access.can('allocations', 'teacher', chain) || s.access.can('allocations', 'remove', chain))
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
+                  onSelected: (v) async {
+                    if (v == 'teacher') {
+                      await assignTeacher(context, stream: stream, grade: grade, subject: hexOf(row['subject']));
+                    } else if (v == 'remove') {
+                      if (await removeSubject(context, widget.allocation) && context.mounted) Navigator.of(context).maybePop();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (s.access.can('allocations', 'teacher', chain)) const PopupMenuItem(value: 'teacher', child: Text('Change teacher')),
+                    if (s.access.can('allocations', 'remove', chain)) PopupMenuItem(value: 'remove', child: Text('Remove from $klass', style: Ex.text(size: 15, color: Ex.redInk))),
+                  ],
+                ),
+              const SizedBox(width: 6),
+            ],
           ),
           body: SectionPage(
             fab: canAdd && !isWide(context) ? AddFab(tooltip: _tab == 'assignments' ? 'New assignment' : 'New assessment', onPressed: add) : null,

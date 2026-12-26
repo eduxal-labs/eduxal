@@ -2,6 +2,7 @@
 // without knowing how it is built. Each section file implements its own entries.
 
 import 'grades.dart' show GradePage, SubjectPage, ClassTopicPage, ClassLessonPage;
+import 'grades_class.dart' show AddStudentsPage;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ids.dart';
@@ -102,10 +103,14 @@ void devOpen(BuildContext context, SchoolCtx ctx, String key) {
     case 'practice' || 'marked' || 'history' when ctx.access.online:
       final t = first('SELECT id, student FROM tasks WHERE status = ${key == 'practice' ? 0 : 2} LIMIT 1');
       if (t != null) go(c, key == 'history' ? TasksPage(student: hexOf(t['student'])) : TaskPage(student: hexOf(t['student']), task: hexOf(t['id'])));
-    case 'grade' || 'grade-stream' || 'grade-subjects':
+    case 'grade' || 'grade-stream' || 'grade-subjects' || 'grade-attendance' || 'grade-add':
       final st = first('SELECT id, grade, year FROM streams WHERE closed IS NULL ORDER BY year DESC LIMIT 1');
       if (st != null) {
-        go(c, _GradeDev(grade: hexOf(st['grade']), year: (st['year'] as int?) ?? DateTime.now().year, stream: key == 'grade' ? null : hexOf(st['id']), subjects: key == 'grade-subjects'));
+        if (key == 'grade-add') {
+          go(c, AddStudentsPage(stream: hexOf(st['id'])));
+          return;
+        }
+        go(c, _GradeDev(grade: hexOf(st['grade']), year: (st['year'] as int?) ?? DateTime.now().year, stream: key == 'grade' ? null : hexOf(st['id']), inner: key == 'grade-subjects' ? 'subjects' : key == 'grade-attendance' ? 'attendance' : 'students'));
       }
     case 'class-topic' || 'class-mastery' || 'class-lesson':
       final al = first('SELECT a.stream, a.subject FROM allocations a JOIN topics t ON t.subject = a.subject LIMIT 1');
@@ -134,11 +139,11 @@ void devOpen(BuildContext context, SchoolCtx ctx, String key) {
 
 /// Development: a grade page opened on a class (and its Subjects tab).
 class _GradeDev extends StatelessWidget {
-  const _GradeDev({required this.grade, required this.year, this.stream, this.subjects = false});
+  const _GradeDev({required this.grade, required this.year, this.stream, this.inner = 'students'});
   final String grade;
   final int year;
   final String? stream;
-  final bool subjects;
+  final String inner;
   @override
-  Widget build(BuildContext context) => GradePage(grade: grade, year: year, stream: stream, inner: subjects ? 'subjects' : 'students');
+  Widget build(BuildContext context) => GradePage(grade: grade, year: year, stream: stream, inner: inner);
 }
