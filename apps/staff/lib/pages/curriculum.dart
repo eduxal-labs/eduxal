@@ -517,10 +517,11 @@ class _CurriculumPageState extends State<CurriculumPage> {
         icon: Icons.menu_book_outlined,
         title: 'No ${curriculumLevels[_depth]} yet',
         body: _canCreate
-            ? 'Add the first ${levelSingular[l]} with the + button.'
+            ? 'Add the first ${levelSingular[l]}.'
             : _depth == 0
             ? 'You hold no curriculum roles that let you see one.'
             : null,
+        action: _canCreate ? Tip(icon: addIcon(l), label: 'Add a ${levelSingular[l]}', primary: true, onPressed: _add) : null,
       );
       // As the web: the list's line under the tabs stays when it is empty.
       return _depth == 0 ? empty : Column(children: [const Divider(), empty]);

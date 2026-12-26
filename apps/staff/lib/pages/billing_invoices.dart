@@ -126,7 +126,15 @@ class _InvoicesSectionState extends State<InvoicesSection> {
         EmptyState(
           icon: Icons.receipt_long_outlined,
           title: q.isNotEmpty || st.isNotEmpty ? 'No invoices match' : 'No invoices yet',
-          body: can('invoices', 'issue') && q.isEmpty ? 'Draft one from a school’s subscriptions with the Draft an invoice button.' : null,
+          body: can('invoices', 'issue') && q.isEmpty ? 'Draft one from a school’s subscription.' : null,
+          action: can('invoices', 'issue') && q.isEmpty && st.isEmpty
+              ? Tip(
+                  icon: LucideIcons.filePlus,
+                  label: 'Draft an invoice',
+                  primary: true,
+                  onPressed: () => context.go(Uri(path: GoRouterState.of(context).uri.path, queryParameters: {...widget.args.query, 'new': '1'}).toString()),
+                )
+              : null,
         )
       else ...[
         Group(

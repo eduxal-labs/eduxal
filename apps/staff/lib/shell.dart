@@ -78,15 +78,17 @@ class _ShellState extends State<Shell> {
 
   /// A section the person's roles don't open (a link or an old bookmark) shows one clear "No access" page
   /// instead of its tabs over an error.
+  /// A section the person's roles don't open (an old link, or access changed while it was open) is never
+  /// shown: they go to the overview, which everyone has (Geek, Dec 25).
   Widget get _gated {
-    final s = sectionOf(Uri.parse(widget.location).path);
-    if (s == null || s.visible()) return widget.child;
-    return EmptyState(
-      icon: LucideIcons.lock,
-      title: 'No access to ${s.label}',
-      body: 'Your roles do not open this page. Ask an Admin if you need it.',
-      action: OutlinedButton(onPressed: () => context.go('/'), child: const Text('Go to overview')),
-    );
+    final path = Uri.parse(widget.location).path;
+    final s = sectionOf(path);
+    final more = path == '/more' && visibleSections().length <= bottomSections(visibleSections()).length;
+    if ((s == null || s.visible()) && !more) return widget.child;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.go('/');
+    });
+    return const SizedBox.shrink();
   }
 
   Widget _desktop(BuildContext context, String? current) {
@@ -298,13 +300,6 @@ class MorePage extends StatelessWidget {
           return n == null ? null : NumberFormat.decimalPattern().format(n);
         }
 
-        if (rest.isEmpty) {
-          return const EmptyState(
-            icon: LucideIcons.layoutGrid,
-            title: 'Nothing more here',
-            body: 'Your roles open only the pages in the bar below. Ask an Admin if you need more.',
-          );
-        }
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
           children: [
@@ -455,5 +450,8 @@ class _AccountButton extends StatelessWidget {
 class _PageFab extends StatelessWidget {
   const _PageFab();
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<Widget?>(valueListenable: pageFab, builder: (context, fab, _) => fab ?? const SizedBox.shrink());
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([pageFab, emptyAdds]),
+    builder: (context, _) => emptyAdds.value > 0 ? const SizedBox.shrink() : (pageFab.value ?? const SizedBox.shrink()),
+  );
 }

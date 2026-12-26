@@ -116,7 +116,15 @@ class _SubscriptionsSectionState extends State<SubscriptionsSection> {
         EmptyState(
           icon: Icons.school_outlined,
           title: q.isNotEmpty || st.isNotEmpty ? 'No subscriptions match' : 'No subscriptions yet',
-          body: can('subscriptions', 'subscribe') && q.isEmpty ? 'Put a school on a plan with the Subscribe a school button.' : null,
+          body: can('subscriptions', 'subscribe') && q.isEmpty ? 'Put a school on a plan.' : null,
+          action: can('subscriptions', 'subscribe') && q.isEmpty && st.isEmpty
+              ? Tip(
+                  icon: LucideIcons.creditCardPlus,
+                  label: 'Subscribe a school',
+                  primary: true,
+                  onPressed: () => context.go(Uri(path: GoRouterState.of(context).uri.path, queryParameters: {...widget.args.query, 'new': '1'}).toString()),
+                )
+              : null,
         )
       else ...[
         Group(

@@ -122,14 +122,7 @@ class _OpeningsState extends State<_Openings> {
                   if (creatable.isNotEmpty) Tip(icon: LucideIcons.briefcasePlus, label: 'New opening', primary: true, onPressed: () => _create(creatable)),
                 ],
               ),
-              if (!session.canAny('openings', 'list'))
-                const EmptyState(
-                  icon: Icons.person_search_outlined,
-                  title: 'No openings access',
-                  body: 'You can see applications but not the openings list. Ask an Admin for the Recruiter role on a department.',
-                )
-              else
-                ..._list(items, departments, creatable),
+              ..._list(items, departments, creatable),
             ],
           ),
         ),
@@ -184,7 +177,10 @@ class _OpeningsState extends State<_Openings> {
             return EmptyState(
               icon: Icons.person_search_outlined,
               title: filtered ? 'No openings match' : 'No openings yet',
-              body: filtered ? 'Try other filters.' : (creatable.isNotEmpty ? 'Draft one with the + button, then publish it to the careers page.' : null),
+              body: filtered ? 'Try other filters.' : (creatable.isNotEmpty ? 'Draft one, then publish it to the careers page.' : null),
+              action: !filtered && creatable.isNotEmpty
+                  ? Tip(icon: LucideIcons.briefcasePlus, label: 'New opening', primary: true, onPressed: () => _create(creatable))
+                  : null,
             );
           }
           return Group(children: [for (final o in shown) _row(o, wide)]);
@@ -658,14 +654,7 @@ class _OpeningPageState extends State<OpeningPage> {
           const Hint('A draft. Publish it to show it on the careers page and take applications.', icon: LucideIcons.info),
         ],
         const SizedBox(height: 18),
-        if (!session.canAny('applications', 'list'))
-          EmptyState(
-            icon: LucideIcons.users,
-            title: 'You cannot see applications',
-            body: 'Ask for the applications list permission on ${o.str('department_name')}.',
-          )
-        else
-          FetchedView<List<Json>>(fetched: _apps, rows: 3, height: 80, builder: (c, apps) => _pipeline(o, apps)),
+        if (session.canAny('applications', 'list')) FetchedView<List<Json>>(fetched: _apps, rows: 3, height: 80, builder: (c, apps) => _pipeline(o, apps)),
       ],
     );
   }

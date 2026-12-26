@@ -131,7 +131,10 @@ class _SchoolsPageState extends State<SchoolsPage> {
             EmptyState(
               icon: Icons.school_outlined,
               title: filtered ? 'No schools match' : 'No schools yet',
-              body: canRegister && !filtered ? 'Register the first one with Register a school.' : null,
+              body: canRegister && !filtered ? 'Register the first school on Eduxal.' : null,
+              action: canRegister && !filtered
+                  ? Tip(icon: LucideIcons.buildingComplexPlus, label: 'Register a school', primary: true, onPressed: _register)
+                  : null,
             )
           else ...[
             Group(

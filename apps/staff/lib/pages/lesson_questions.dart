@@ -117,7 +117,8 @@ class _QuestionsTabState extends State<QuestionsTab> {
       return EmptyState(
         icon: Icons.layers_outlined,
         title: 'No questions yet',
-        body: _canAdd ? 'Add questions with the add button. Each one is reviewed like the lesson.' : 'Nobody has written questions for this lesson.',
+        body: _canAdd ? 'Each question is reviewed like the lesson.' : 'Nobody has written questions for this lesson.',
+        action: _canAdd ? Tip(icon: LucideIcons.messageSquarePlus, label: 'Add a question', primary: true, onPressed: _add) : null,
       );
     }
     return Column(

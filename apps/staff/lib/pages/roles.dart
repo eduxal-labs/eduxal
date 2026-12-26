@@ -146,9 +146,7 @@ class _RolesPageState extends State<RolesPage> {
               sub: 'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
               actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.shieldPlus, label: 'New role', primary: true, onPressed: _create)],
             ),
-            if (!_canRoles)
-              const EmptyState(icon: LucideIcons.key, title: 'You cannot list roles')
-            else
+            if (_canRoles)
               FetchedView<List<Json>>(
                 fetched: _roles,
                 rows: 6,

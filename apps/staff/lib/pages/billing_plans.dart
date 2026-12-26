@@ -105,7 +105,19 @@ class _PlansSectionState extends State<PlansSection> {
       else if (_loading)
         const Skeleton(rows: 4, height: 72)
       else if (_items.isEmpty)
-        EmptyState(icon: Icons.layers_outlined, title: 'No plans yet', body: can('plans', 'create') ? 'Add what Eduxal sells with the New plan button.' : null)
+        EmptyState(
+          icon: Icons.layers_outlined,
+          title: 'No plans yet',
+          body: can('plans', 'create') ? 'Add what Eduxal sells.' : null,
+          action: can('plans', 'create')
+              ? Tip(
+                  icon: LucideIcons.tagPlus,
+                  label: 'New plan',
+                  primary: true,
+                  onPressed: () => context.go(Uri(path: GoRouterState.of(context).uri.path, queryParameters: {...widget.args.query, 'new': '1'}).toString()),
+                )
+              : null,
+        )
       else
         for (final p in _items)
           _PlanRow(
@@ -198,7 +210,12 @@ class _PlanRow extends StatelessWidget {
                       ),
                   if (!wide) ...[
                     const SizedBox(height: 6),
-                    Row(children: [Expanded(child: Text(subsText, style: Ex.mutedSmall)), actions]),
+                    Row(
+                      children: [
+                        Expanded(child: Text(subsText, style: Ex.mutedSmall)),
+                        actions,
+                      ],
+                    ),
                   ],
                 ],
               ),
@@ -308,7 +325,11 @@ class _PlanFormState extends State<PlanForm> {
       TextSpan(
         children: [
           TextSpan(text: text),
-          if (note != null) TextSpan(text: ' $note', style: Ex.text(size: 13.5, color: Ex.muted, weight: FontWeight.w400)),
+          if (note != null)
+            TextSpan(
+              text: ' $note',
+              style: Ex.text(size: 13.5, color: Ex.muted, weight: FontWeight.w400),
+            ),
         ],
       ),
       style: Ex.text(size: 14, weight: FontWeight.w600),

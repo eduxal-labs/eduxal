@@ -125,7 +125,15 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
   Widget _rows(List<Json> all) {
     // Only top-level departments here; the ones inside open from their parent's sheet.
     final tops = all.where((d) => d.s('parent') == null || !all.any((x) => x.str('id') == d.str('parent'))).toList();
-    if (tops.isEmpty) return const EmptyState(icon: Icons.apartment_outlined, title: 'No departments yet');
+    if (tops.isEmpty) {
+      return EmptyState(
+        icon: Icons.apartment_outlined,
+        title: 'No departments yet',
+        action: session.canAny('departments', 'create')
+            ? Tip(icon: LucideIcons.layersPlus, label: 'Add a department', primary: true, onPressed: () => _create())
+            : null,
+      );
+    }
     String nameOf(String id) => all.where((d) => d.str('id') == id).map((d) => d.str('name')).firstOrNull ?? '—';
     return Column(
       children: [

@@ -60,19 +60,11 @@ class _Billing extends StatelessWidget {
   Widget build(BuildContext context) {
     final sections = _sections.where((s) => can(s.perm, 'view')).toList();
     if (sections.isEmpty) {
-      return const PageBody(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageHead(title: 'Billing'),
-            EmptyState(
-              icon: Icons.account_balance_wallet_outlined,
-              title: 'No billing access',
-              body: 'Your roles allow billing only on places other than the platform. Ask an Admin.',
-            ),
-          ],
-        ),
-      );
+      // Never a page that only says "no access" (Geek, Dec 25): go to the overview.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go('/');
+      });
+      return const SizedBox.shrink();
     }
     final tab = sections.firstWhere((s) => s.value == args.p('tab'), orElse: () => sections.first);
     final id = args.p('tab') == tab.value ? args.p('id') : null;

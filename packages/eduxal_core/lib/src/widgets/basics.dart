@@ -201,11 +201,39 @@ class EmptyState extends StatelessWidget {
               ),
             ),
           ],
-          if (action != null) ...[const SizedBox(height: 14), action!],
+          if (action != null) ...[const SizedBox(height: 14), action is Tip ? _EmptyAdd(child: action!) : action!],
         ],
       ),
     ),
   );
+}
+
+/// How many empty states on screen hold their page's add button. While any does, the shell hides the page's
+/// floating button, so an empty page has one way to add (Geek, Dec 25: the + sits in the empty state).
+final emptyAdds = ValueNotifier<int>(0);
+
+class _EmptyAdd extends StatefulWidget {
+  const _EmptyAdd({required this.child});
+  final Widget child;
+  @override
+  State<_EmptyAdd> createState() => _EmptyAddState();
+}
+
+class _EmptyAddState extends State<_EmptyAdd> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => emptyAdds.value++);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => emptyAdds.value--);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// A failure that a working connection would fix (no network, a timeout, the server briefly away).
