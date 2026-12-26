@@ -44,7 +44,7 @@ class ClassesScreen extends StatelessWidget {
             empty: 'You have no classes at this school yet.',
             children: [
               if (v.canSetWork && wide)
-                Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework for a class you teach', action: 'New', onTap: () => openNewWork(context)),
+                Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework for a class you teach', onTap: () => openNewWork(context)),
               for (final r in v.streams)
                 Item(
                   icon: Icons.menu_book_outlined,
@@ -70,8 +70,6 @@ class ClassesScreen extends StatelessWidget {
                   tint: w.unsure > 0 ? Tint.amber : Tint.ink,
                   title: w.title,
                   meta: [w.streamName, w.state, if ((sheets[w.id] ?? 0) > 0) '${plural(sheets[w.id]!, 'sheet')} to upload'].join(' · '),
-                  action: w.unsure > 0 ? 'Review' : w.problems > 0 || w.reading > 0 ? 'Open' : 'Scan',
-                  primary: w.unsure > 0,
                   onTap: () => w.unsure > 0 ? openReview(context, w.id) : openScan(context, w.id),
                 ),
             ],
@@ -85,7 +83,6 @@ class ClassesScreen extends StatelessWidget {
                   tint: p.entered >= p.students ? Tint.teal : Tint.amber,
                   title: p.title,
                   meta: '${p.streamName} · ${p.entered} of ${p.students} marks in',
-                  action: p.entered >= p.students ? 'Open' : 'Enter',
                   onTap: () => go(context, PaperMarksPage(paper: p.paper, stream: p.stream)),
                 ),
             ],
@@ -99,7 +96,6 @@ class ClassesScreen extends StatelessWidget {
                   tint: c.missing > 0 ? Tint.amber : Tint.teal,
                   title: '${c.streamName} · ${c.title}',
                   meta: '${c.written} of ${c.total} written',
-                  action: c.missing > 0 ? 'Write' : 'Open',
                   onTap: () => openComments(context, c.stream),
                 ),
             ],
@@ -160,7 +156,9 @@ class _Overview {
       final name = streamName(db, st);
       final size = streamSize(db, st);
       students += size;
-      final subjects = [for (final t in a.teaching.where((t) => t.stream == st)) shortSubject((db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? '')];
+      final subjects = [
+        for (final t in a.teaching.where((t) => t.stream == st)) shortSubject((db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? ''),
+      ];
       final cover = coverUntil(a, st);
       final held = a.classStreams.containsKey(st);
       final parts = <String>[
@@ -195,7 +193,10 @@ class _Overview {
       final c = (x.cover == null ? 0 : 1).compareTo(y.cover == null ? 0 : 1);
       return c != 0 ? c : x.name.compareTo(y.name);
     });
-    final marking = [for (final w in all) if (w.unsure > 0 || w.problems > 0 || w.reading > 0 || w.scansDue) w]..sort((x, y) => (y.unsure > 0 ? 1 : 0).compareTo(x.unsure > 0 ? 1 : 0));
+    final marking = [
+      for (final w in all)
+        if (w.unsure > 0 || w.problems > 0 || w.reading > 0 || w.scansDue) w,
+    ]..sort((x, y) => (y.unsure > 0 ? 1 : 0).compareTo(x.unsure > 0 ? 1 : 0));
     final comments = <_Comments>[];
     for (final st in a.streams) {
       final r = reportSet(db, a, st);

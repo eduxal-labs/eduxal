@@ -26,6 +26,7 @@ import 'office.dart' show openStudent;
 import 'office_a_common.dart' show PlusButton;
 import 'grades_class.dart';
 import 'grades_stats.dart';
+import 'work_edit.dart' show WorkMenu;
 
 /// The year a term page is about (streams are per year); outside a term, this year.
 int _yearOf(BuildContext context, Db db) {
@@ -229,7 +230,12 @@ class _GradePageState extends State<GradePage> {
         void addStudents() => go(context, AddStudentsPage(stream: tab));
         void addSub() => addSubject(context, stream: tab, grade: widget.grade);
         final body = tab == 'all'
-            ? GradeStatsView(grade: widget.grade, streams: d.streams, onOpen: (st) => setState(() => _tab = st), onAddClass: canAddStream ? () => addStream(context, widget.grade, widget.year) : null)
+            ? GradeStatsView(
+                grade: widget.grade,
+                streams: d.streams,
+                onOpen: (st) => setState(() => _tab = st),
+                onAddClass: canAddStream ? () => addStream(context, widget.grade, widget.year) : null,
+              )
             : _StreamTab(
                 key: ValueKey(tab),
                 grade: widget.grade,
@@ -268,8 +274,16 @@ class _GradePageState extends State<GradePage> {
                     }
                   },
                   itemBuilder: (_) => [
-                    if (canClose) PopupMenuItem(value: 'stream', child: Text('Delete class $streamName0', style: Ex.text(size: 15, color: Ex.redInk))),
-                    if (canCloseGrade) PopupMenuItem(value: 'grade', child: Text('Delete ${d.name}', style: Ex.text(size: 15, color: Ex.redInk))),
+                    if (canClose)
+                      PopupMenuItem(
+                        value: 'stream',
+                        child: Text('Delete class $streamName0', style: Ex.text(size: 15, color: Ex.redInk)),
+                      ),
+                    if (canCloseGrade)
+                      PopupMenuItem(
+                        value: 'grade',
+                        child: Text('Delete ${d.name}', style: Ex.text(size: 15, color: Ex.redInk)),
+                      ),
                   ],
                 ),
               const SizedBox(width: 6),
@@ -331,7 +345,9 @@ class _StreamTab extends StatelessWidget {
             ? EmptyPage(
                 icon: Icons.groups_outlined,
                 title: 'No students in $klass yet',
-                body: onAddStudents == null ? 'Students show here once the school adds them to this class.' : 'Add students who have no class yet, or admit a new one straight into it.',
+                body: onAddStudents == null
+                    ? 'Students show here once the school adds them to this class.'
+                    : 'Add students who have no class yet, or admit a new one straight into it.',
                 addIcon: LucideIcons.userPlus,
                 addLabel: 'Add students',
                 onAdd: onAddStudents,
@@ -355,7 +371,9 @@ class _StreamTab extends StatelessWidget {
             ? EmptyPage(
                 icon: Icons.menu_book_outlined,
                 title: 'No subjects yet',
-                body: onAddSubject == null ? 'Subjects show here once the school gives them to this class.' : 'Add the subjects $klass takes from its curriculum, each with its teacher.',
+                body: onAddSubject == null
+                    ? 'Subjects show here once the school gives them to this class.'
+                    : 'Add the subjects $klass takes from its curriculum, each with its teacher.',
                 addIcon: LucideIcons.bookPlus,
                 addLabel: 'Add a subject',
                 onAdd: onAddSubject,
@@ -515,11 +533,12 @@ class _SubjectPageState extends State<SubjectPage> {
       ),
       builder: (context, v) {
         final row = v.a;
-        if (row == null)
+        if (row == null) {
           return const DrillPage(
             title: 'Subject',
             children: [Note('This subject is no longer on this device.', tint: Tint.muted)],
           );
+        }
         final stream = hexOf(row['stream']);
         final grade = hexOf(row['grade']);
         final chain = [(scope: Scope.subject, object: hexOf(row['subject'])), ..._streamChain(stream, grade)];
@@ -546,6 +565,7 @@ class _SubjectPageState extends State<SubjectPage> {
                 title: (w['title'] as String?) ?? '',
                 meta: [if (w['due'] != null) 'Due ${date(w['due'] as int)}', '${w['marks']} marks', '${w['got']} of $size results'].join(' · '),
                 onTap: () => classes.openScores(context, hexOf(w['id'])),
+                trailing: WorkMenu(id: hexOf(w['id'])),
               ),
           ],
         );
@@ -576,7 +596,11 @@ class _SubjectPageState extends State<SubjectPage> {
                   },
                   itemBuilder: (_) => [
                     if (s.access.can('allocations', 'teacher', chain)) const PopupMenuItem(value: 'teacher', child: Text('Change teacher')),
-                    if (s.access.can('allocations', 'remove', chain)) PopupMenuItem(value: 'remove', child: Text('Remove from $klass', style: Ex.text(size: 15, color: Ex.redInk))),
+                    if (s.access.can('allocations', 'remove', chain))
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: Text('Remove from $klass', style: Ex.text(size: 15, color: Ex.redInk)),
+                      ),
                   ],
                 ),
               const SizedBox(width: 6),

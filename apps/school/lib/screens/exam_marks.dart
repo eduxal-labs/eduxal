@@ -18,7 +18,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'classes_data.dart' show patch, streamName;
 import 'office_a_common.dart' show PlusButton;
-import 'office_b_common.dart' show dateRange, longDate;
+import 'office_b_common.dart' show dateRange, inform, longDate;
 
 const examStates = ['Draft', 'Scheduled', 'Running', 'Marking', 'Finished'];
 const _day = 86400000;
@@ -54,17 +54,15 @@ class PaperToMark {
 /// Papers of exams open for marking that this user can mark, class by class.
 List<PaperToMark> papersToMark(SchoolCtx s) {
   final out = <PaperToMark>[];
-  for (final p in s.db.select(
-    '''SELECT p.id, p.grade, p.subject, e.name AS exam, sub.name AS subject_name FROM papers p
+  for (final p in s.db.select('''SELECT p.id, p.grade, p.subject, e.name AS exam, sub.name AS subject_name FROM papers p
        JOIN exams e ON e.id = p.exam LEFT JOIN subjects sub ON sub.id = p.subject
-       WHERE e.status IN (2, 3) ORDER BY e.starts, sub.position''',
-  )) {
+       WHERE e.status IN (2, 3) ORDER BY e.starts, sub.position''')) {
     for (final st in markableStreams(s, p)) {
       final kids = s.db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(st)]);
-      final got = s.db.count(
-        'SELECT count(*) FROM results r JOIN placements pl ON pl.student = r.student AND pl.stream = ? AND pl."left" IS NULL WHERE r.item = ?',
-        [bytesOf(st), p['id']],
-      );
+      final got = s.db.count('SELECT count(*) FROM results r JOIN placements pl ON pl.student = r.student AND pl.stream = ? AND pl."left" IS NULL WHERE r.item = ?', [
+        bytesOf(st),
+        p['id'],
+      ]);
       out.add(PaperToMark(hexOf(p['id']), st, '${p['exam']} · ${p['subject_name'] ?? 'Paper'}', streamName(s.db, st), got, kids));
     }
   }
@@ -130,7 +128,15 @@ class ExamPage extends StatelessWidget {
       ),
       builder: (context, v) {
         final (e, papers) = v;
-        if (e == null) return const DrillPage(title: 'Exam', children: [SizedBox(height: 16), Note('This exam is no longer on this device.', tint: Tint.muted)]);
+        if (e == null) {
+          return const DrillPage(
+            title: 'Exam',
+            children: [
+              SizedBox(height: 16),
+              Note('This exam is no longer on this device.', tint: Tint.muted),
+            ],
+          );
+        }
         final a = s.access;
         final status = ((e['status'] as int?) ?? 0).clamp(0, 4);
         final name = (e['name'] as String?) ?? 'Exam';
@@ -164,38 +170,54 @@ class ExamPage extends StatelessWidget {
           ],
           actions: [
             if (step != null) Tip(icon: Icons.check_circle_outline, label: step, primary: true, onPressed: () => _step(context, e, key!)),
-            if (canAdd) Tip(icon: Icons.add, label: 'Add a paper', onPressed: () => addPaper(context, exam: e)),
+            if (canAdd)
+              Tip(
+                icon: Icons.add,
+                label: 'Add a paper',
+                onPressed: () => addPaper(context, exam: e),
+              ),
+            if (a.anywhere('exams', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => editExam(context, e)),
             if (status == 0 && a.anywhere('exams', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete exam', danger: true, onPressed: () => _delete(context, e)),
           ],
           facts: [
             KeyFact('Papers', '${papers.length}'),
             KeyFact('Marks in', status >= 2 ? '$got of $want' : 'Not yet', tone: status >= 2 && want > 0 && got >= want ? Tone.ok : null),
           ],
-          details: [
-            ('Starts', longDate((e['starts'] as int?) ?? 0)),
-            ('Ends', longDate((e['ends'] as int?) ?? 0)),
-            ('Status', examStates[status]),
-          ],
+          details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('Status', examStates[status])],
           children: [
             Group(
               title: 'Papers',
               count: papers.isEmpty ? null : papers.length,
               empty: canAdd ? 'No papers yet. Add one for each grade and subject.' : 'No papers.',
-              trailing: canAdd ? PlusButton(tooltip: 'Add a paper', onPressed: () => addPaper(context, exam: e)) : null,
+              trailing: canAdd
+                  ? PlusButton(
+                      tooltip: 'Add a paper',
+                      onPressed: () => addPaper(context, exam: e),
+                    )
+                  : null,
               children: [
                 for (final p in papers)
                   Item(
                     icon: Icons.article_outlined,
                     tint: Tint.muted,
                     title: '${p['grade_name'] ?? ''} · ${p['subject_name'] ?? ''}',
-                    meta: [
-                      '${p['marks']} marks',
-                      if (p['date'] != null) longDate(p['date'] as int),
-                      if (status >= 2) '${p['got']} of ${p['kids']} marks in',
-                    ].join(' · '),
+                    meta: ['${p['marks']} marks', if (p['date'] != null) longDate(p['date'] as int), if (status >= 2) '${p['got']} of ${p['kids']} marks in'].join(' · '),
                     onTap: status >= 2 && markableStreams(s, p).isNotEmpty ? () => _openMarks(context, p) : null,
-                    action: status == 0 && a.anywhere('papers', 'remove') ? 'Remove' : (status >= 2 && markableStreams(s, p).isNotEmpty ? 'Marks' : null),
-                    onAction: status == 0 ? () => _removePaper(context, p) : () => _openMarks(context, p),
+                    trailing: a.anywhere('papers', 'edit') || (status == 0 && a.anywhere('papers', 'remove'))
+                        ? PopupMenuButton<String>(
+                            tooltip: 'More',
+                            icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
+                            onSelected: (v) => v == 'edit' ? editPaper(context, p) : _removePaper(context, p),
+                            itemBuilder: (_) => [
+                              if (a.anywhere('papers', 'edit')) const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                              if (status == 0 && a.anywhere('papers', 'remove'))
+                                PopupMenuItem(
+                                  value: 'remove',
+                                  child: Text('Remove', style: Ex.text(size: 15, color: Ex.redInk)),
+                                ),
+                            ],
+                          )
+                        : null,
                   ),
               ],
             ),
@@ -225,16 +247,38 @@ class ExamPage extends StatelessWidget {
       'mark' => ('Open $name for marking?', 'Teachers can then enter marks for the classes they teach.', 3),
       _ => ('Finish marking $name?', 'Marks can still be corrected afterwards. Reports are published separately.', 4),
     };
-    if (!await confirm(context, title: title, body: body, yes: switch (key) { 'schedule' => 'Schedule', 'mark' => 'Open marking', _ => 'Finish' })) return;
+    if (!await confirm(
+      context,
+      title: title,
+      body: body,
+      yes: switch (key) {
+        'schedule' => 'Schedule',
+        'mark' => 'Open marking',
+        _ => 'Finish',
+      },
+    )) {
+      return;
+    }
     final id = e['id'] as List<int>;
     final GeneratedMessage args = switch (key) {
       'schedule' => ExamsSchedule(id: id),
       'mark' => ExamsMark(id: id),
       _ => ExamsPublish(id: id),
     };
-    s.sync.act('exams', key, args, what: '${switch (key) { 'schedule' => 'Schedule', 'mark' => 'Open marking for', _ => 'Finish marking' }} $name', local: (l) {
-      patch(l, s.db, 'exams', {'id': id}, {'status': to, 'updated': DateTime.now().millisecondsSinceEpoch});
-    });
+    s.sync.act(
+      'exams',
+      key,
+      args,
+      what:
+          '${switch (key) {
+            'schedule' => 'Schedule',
+            'mark' => 'Open marking for',
+            _ => 'Finish marking',
+          }} $name',
+      local: (l) {
+        patch(l, s.db, 'exams', {'id': id}, {'status': to, 'updated': DateTime.now().millisecondsSinceEpoch});
+      },
+    );
     done('${examStates[to]}: $name.', offline: !s.sync.online);
   }
 
@@ -243,12 +287,18 @@ class ExamPage extends StatelessWidget {
     final name = (e['name'] as String?) ?? 'the exam';
     if (!await confirm(context, title: 'Delete $name?', body: 'Its papers go too. Only a draft can be deleted.', yes: 'Delete', danger: true)) return;
     final id = e['id'] as List<int>;
-    s.sync.act('exams', 'delete', ExamsDelete(id: id), what: 'Delete the exam $name', local: (l) {
-      for (final p in s.db.select('SELECT id FROM papers WHERE exam = ?', [id])) {
-        l.remove('papers', {'id': p['id']});
-      }
-      l.remove('exams', {'id': id});
-    });
+    s.sync.act(
+      'exams',
+      'delete',
+      ExamsDelete(id: id),
+      what: 'Delete the exam $name',
+      local: (l) {
+        for (final p in s.db.select('SELECT id FROM papers WHERE exam = ?', [id])) {
+          l.remove('papers', {'id': p['id']});
+        }
+        l.remove('exams', {'id': id});
+      },
+    );
     done('$name deleted.', offline: !s.sync.online);
     if (context.mounted) Navigator.of(context).maybePop();
   }
@@ -256,10 +306,83 @@ class ExamPage extends StatelessWidget {
   Future<void> _removePaper(BuildContext context, Map<String, Object?> p) async {
     final s = School.of(context);
     final what = '${p['grade_name'] ?? ''} ${p['subject_name'] ?? ''}'.trim();
+    final got = (p['got'] as int?) ?? s.db.count('SELECT count(*) FROM results WHERE item = ?', [p['id']]);
+    if (got > 0) {
+      return inform(context, title: 'This paper cannot be removed', body: 'The $what paper has ${plural(got, 'mark')} in. Marks stay on students\' records.');
+    }
     if (!await confirm(context, title: 'Remove the $what paper?', body: 'Only while the exam is a draft.', yes: 'Remove', danger: true)) return;
-    s.sync.act('papers', 'remove', PapersRemove(id: p['id'] as List<int>), what: 'Remove the $what paper', local: (l) => l.remove('papers', {'id': p['id']}));
+    s.sync.act(
+      'papers',
+      'remove',
+      PapersRemove(id: p['id'] as List<int>),
+      what: 'Remove the $what paper',
+      local: (l) => l.remove('papers', {'id': p['id']}),
+    );
     done('Paper removed.', offline: !s.sync.online);
   }
+}
+
+/// exams.edit: name and dates.
+Future<void> editExam(BuildContext context, Map<String, Object?> e) async {
+  final s = School.of(context);
+  final ok = await openForm(
+    context,
+    title: 'Edit the exam',
+    submit: 'Save',
+    fields: [
+      FieldSpec('name', 'Name', required: true, value: (e['name'] as String?) ?? '', max: 80),
+      FieldSpec('starts', 'Starts', type: FieldType.date, required: true, value: e['starts'] as int?),
+      FieldSpec('ends', 'Ends', type: FieldType.date, required: true, value: e['ends'] as int?),
+    ],
+    onSubmit: (v) async {
+      final name = (v.text('name') ?? '').trim();
+      final starts = v.ms('starts');
+      final ends = v.ms('ends');
+      if (name.isEmpty) throw ApiError(0, 'bad_args', 'Give the exam a name.');
+      if (starts == null || ends == null) throw ApiError(0, 'bad_args', 'Choose when it starts and ends.');
+      if (ends < starts) throw ApiError(0, 'bad_args', 'It cannot end before it starts.');
+      final id = e['id'] as List<int>;
+      s.sync.act(
+        'exams',
+        'edit',
+        ExamsEdit(id: id, name: name, starts: Int64(starts), ends: Int64(ends)),
+        what: 'Edit the exam $name',
+        local: (l) => patch(l, s.db, 'exams', {'id': id}, {'name': name, 'starts': starts, 'ends': ends, 'updated': DateTime.now().millisecondsSinceEpoch}),
+      );
+    },
+  );
+  if (ok) done('Exam saved.', offline: !s.sync.online);
+}
+
+/// papers.edit: marks and the day it is written.
+Future<void> editPaper(BuildContext context, Map<String, Object?> p) async {
+  final s = School.of(context);
+  final what = '${p['grade_name'] ?? ''} ${p['subject_name'] ?? ''}'.trim();
+  final got = (p['got'] as int?) ?? 0;
+  final ok = await openForm(
+    context,
+    title: 'Edit the $what paper',
+    intro: got > 0 ? '${plural(got, 'mark')} already in. Changing what it is out of keeps the marks as they are.' : null,
+    submit: 'Save',
+    fields: [
+      FieldSpec('marks', 'Out of', type: FieldType.number, required: true, value: '${p['marks'] ?? ''}'),
+      FieldSpec('date', 'Written on (optional)', type: FieldType.date, value: p['date'] as int?),
+    ],
+    onSubmit: (v) async {
+      final marks = int.tryParse(v.text('marks') ?? '') ?? 0;
+      if (marks < 1 || marks > 1000) throw ApiError(0, 'bad_args', 'Marks must be between 1 and 1000.');
+      final date = v.ms('date');
+      final id = p['id'] as List<int>;
+      s.sync.act(
+        'papers',
+        'edit',
+        PapersEdit(id: id, marks: Int64(marks), date: date == null ? null : Int64(date), clear_4: date == null && p['date'] != null ? [Int64(3)] : null),
+        what: 'Edit the $what paper',
+        local: (l) => patch(l, s.db, 'papers', {'id': id}, {'marks': marks, 'date': date}),
+      );
+    },
+  );
+  if (ok) done('Paper saved.', offline: !s.sync.online);
 }
 
 /// papers.add: grade, subject, marks and (optionally) the day it is written.
@@ -351,12 +474,18 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
   }
 
   int? _value(String id) => int.tryParse(_ctrl[id]!.text.trim());
-  List<String> get _changed => [for (final id in _ctrl.keys) if (_value(id) != null && _value(id) != _was[id]) id];
+  List<String> get _changed => [
+    for (final id in _ctrl.keys)
+      if (_value(id) != null && _value(id) != _was[id]) id,
+  ];
 
   void _save() {
     final p = _p!;
     final marks = p['marks'] as int;
-    final bad = [for (final k in _kids) if ((_value(hexOf(k['id'])) ?? 0) > marks) k['name']];
+    final bad = [
+      for (final k in _kids)
+        if ((_value(hexOf(k['id'])) ?? 0) > marks) k['name'],
+    ];
     if (bad.isNotEmpty) return toast('Marks are out of $marks. Check ${bad.first}.', bad: true);
     final ids = _changed;
     if (ids.isEmpty) return toast('Nothing changed.');
@@ -366,9 +495,15 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
     for (final id in ids) {
       final name = _kids.firstWhere((k) => hexOf(k['id']) == id)['name'];
       final score = _value(id)!;
-      s.sync.act('results', 'score', ResultsScore(student: bytesOf(id), item: item, score: Int64(score)), what: 'Entered $name\'s mark for ${p['exam']} ${p['subject']}', local: (l) {
-        patch(l, s.db, 'results', {'student': bytesOf(id), 'item': item}, {'kind': 2, 'score': score, 'marker': 1, 'status': 1, 'updated': now});
-      });
+      s.sync.act(
+        'results',
+        'score',
+        ResultsScore(student: bytesOf(id), item: item, score: Int64(score)),
+        what: 'Entered $name\'s mark for ${p['exam']} ${p['subject']}',
+        local: (l) {
+          patch(l, s.db, 'results', {'student': bytesOf(id), 'item': item}, {'kind': 2, 'score': score, 'marker': 1, 'status': 1, 'updated': now});
+        },
+      );
       _was[id] = score;
     }
     done('${plural(ids.length, 'mark')} saved.', offline: !s.sync.online);
@@ -378,7 +513,15 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
   @override
   Widget build(BuildContext context) {
     final p = _p;
-    if (p == null) return const DrillPage(title: 'Marks', children: [SizedBox(height: 16), Note('This paper is no longer on this device.', tint: Tint.muted)]);
+    if (p == null) {
+      return const DrillPage(
+        title: 'Marks',
+        children: [
+          SizedBox(height: 16),
+          Note('This paper is no longer on this device.', tint: Tint.muted),
+        ],
+      );
+    }
     final s = School.of(context);
     final n = _changed.length;
     return DrillPage(
