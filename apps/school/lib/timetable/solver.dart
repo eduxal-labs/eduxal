@@ -6,7 +6,10 @@
 //   * a class has one lesson per period,
 //   * an allocation never gets more than its weekly lessons,
 //   * double lessons take two lesson periods in a row, with no break or lunch between them,
-//   * a teacher gets no lesson at a time they are away (TtAway: a day, or part of one, by clock time).
+//   * a teacher gets no lesson at a time they are away (TtAway: a day, or part of one, by clock time),
+//   * rules that must hold (TtLimit strong): a teacher's or subject's lessons never at some times, or
+//     only at some times (several "only" rules for the same lesson add up: any of their times will do).
+// Rules marked "try" (TtLimit not strong) are a soft goal: broken only when nothing else fits.
 // Softer goals, traded against each other in one cost: a subject at most once a day (a double counts
 // once), no teacher overloaded on one day or waiting long between lessons, heavy subjects not last.
 //
@@ -76,7 +79,27 @@ class TtAway {
   final int to;
 }
 
-enum TtReason { noBellTimes, noDoubleRoom, classFull, teacherFull, noCommonFree }
+/// A timetable rule (the school's `limits`), already narrowed to the allocations it covers: a
+/// teacher's rule covers all their allocations, a subject's those of the subject (in a grade or a
+/// class when narrowed). `never` true: no lesson at these times; false: lessons only at these times.
+/// `positions` are bell period positions (null = the whole day). `strong` false = try to keep it.
+class TtLimit {
+  const TtLimit({required this.allocations, required this.never, required this.days, this.positions, this.strong = true, this.words = 'a rule'});
+  final Set<String> allocations;
+  final bool never;
+
+  /// Weekdays, 1 = Monday.
+  final Set<int> days;
+  final Set<int>? positions;
+  final bool strong;
+
+  /// The rule in plain words, for "why it found no place".
+  final String words;
+
+  bool covers(int day, int position) => days.contains(day) && (positions == null || positions!.contains(position));
+}
+
+enum TtReason { noBellTimes, noDoubleRoom, classFull, teacherFull, noCommonFree, rules }
 
 /// A lesson that found no place, and why in plain words.
 class TtUnplaced {
@@ -95,6 +118,7 @@ class TtInput {
     this.days = const [1, 2, 3, 4, 5],
     this.keep = const [],
     this.away = const [],
+    this.limits = const [],
     this.seed = 1,
     this.budgetMs = 2000,
     this.restarts = 6,
@@ -111,6 +135,9 @@ class TtInput {
 
   /// Times teachers are away.
   final List<TtAway> away;
+
+  /// Rules for when lessons may go.
+  final List<TtLimit> limits;
   final int seed;
 
   /// Wall-clock limit for all the work. Within it, results depend only on the seed.
@@ -122,7 +149,16 @@ class TtInput {
 }
 
 class TtResult {
-  const TtResult({required this.placements, required this.unplaced, required this.score, required this.lessons, required this.placed, required this.repeats, required this.millis, required this.seed});
+  const TtResult({
+    required this.placements,
+    required this.unplaced,
+    required this.score,
+    required this.lessons,
+    required this.placed,
+    required this.repeats,
+    required this.millis,
+    required this.seed,
+  });
   final List<TtPlacement> placements;
   final List<TtUnplaced> unplaced;
 
@@ -147,6 +183,12 @@ TtResult solve(TtInput input) => _Solver(input).run();
 // ---------------------------------------------------------------------------------------------
 
 const _unplacedCost = 1000;
+
+/// Each period of a lesson that breaks a "try" rule.
+const _softCost = 20;
+
+/// In an allocation's rule cells: a rule that must hold forbids this period.
+const _hard = 255;
 
 /// In a teacher's cells: away at that time.
 const _away = -2;
@@ -196,6 +238,9 @@ class _Solver {
   late final List<List<int>> teacherDay; // teacher * D + day -> units
   // allocations
   late final Int32List allocDay; // alloc * D + day -> units placed
+  // rules: per allocation, null when no rule covers it; else day * L + local -> _hard, or "try" rules broken
+  late final List<Uint8List?> ruleCells;
+  late final List<List<TtLimit>> allocRules;
   final units = <_Unit>[];
   int iter = 0;
 
@@ -218,8 +263,14 @@ class _Solver {
         });
       }
       gp.add(g);
-      starts1.add([for (var i = 0; i < ps.length; i++) if (ps[i].kind == 0) i]);
-      starts2.add([for (var i = 0; i + 1 < ps.length; i++) if (ps[i].kind == 0 && ps[i + 1].kind == 0) i]);
+      starts1.add([
+        for (var i = 0; i < ps.length; i++)
+          if (ps[i].kind == 0) i,
+      ]);
+      starts2.add([
+        for (var i = 0; i + 1 < ps.length; i++)
+          if (ps[i].kind == 0 && ps[i + 1].kind == 0) i,
+      ]);
       lastLesson.add(starts1.last.isEmpty ? -1 : starts1.last.last);
       cells.add(Int32List(nDays * ps.length)..fillRange(0, nDays * ps.length, -1));
     }
@@ -227,7 +278,10 @@ class _Solver {
       for (var a = 0; a < nG; a++)
         gEnds[a] <= gStarts[a]
             ? [a]
-            : [for (var b = 0; b < nG; b++) if (b == a || (gEnds[b] > gStarts[b] && gStarts[a] < gEnds[b] && gStarts[b] < gEnds[a])) b],
+            : [
+                for (var b = 0; b < nG; b++)
+                  if (b == a || (gEnds[b] > gStarts[b] && gStarts[a] < gEnds[b] && gStarts[b] < gEnds[a])) b,
+              ],
     ];
     allocDay = Int32List(input.allocations.length * nDays);
     for (var ai = 0; ai < input.allocations.length; ai++) {
@@ -258,6 +312,7 @@ class _Solver {
       }
     }
     teacherDay = [for (var i = 0; i < teacherAt.length * nDays; i++) <int>[]];
+    _setupRules();
     // lessons to keep: each takes one unit of its allocation with the same span
     final allocIndex = {for (var i = 0; i < input.allocations.length; i++) input.allocations[i].id: i};
     for (final k in input.keep) {
@@ -276,9 +331,64 @@ class _Solver {
     }
   }
 
+  void _setupRules() {
+    allocRules = [
+      for (final a in input.allocations)
+        [
+          for (final l in input.limits)
+            if (l.allocations.contains(a.id)) l,
+        ],
+    ];
+    ruleCells = List<Uint8List?>.filled(input.allocations.length, null);
+    for (var ai = 0; ai < input.allocations.length; ai++) {
+      final rules = allocRules[ai];
+      final si = streamIndex[input.allocations[ai].stream];
+      if (rules.isEmpty || si == null) continue;
+      final ps = periods[si], L = ps.length;
+      final out = Uint8List(nDays * L);
+      for (var d = 0; d < nDays; d++) {
+        final day = input.days[d];
+        for (var li = 0; li < L; li++) {
+          final pos = ps[li].position;
+          out[d * L + li] = _cellRule(rules, true, day, pos) ? _hard : (_cellRule(rules, false, day, pos) ? 1 : 0);
+        }
+      }
+      ruleCells[ai] = out;
+    }
+  }
+
+  /// Whether the rules of one strength forbid (strong) or dislike (try) a period: inside a "never"
+  /// rule, or outside every "only" rule of that strength.
+  static bool _cellRule(List<TtLimit> rules, bool strong, int day, int pos) {
+    var anyOnly = false, inOnly = false;
+    for (final r in rules) {
+      if (r.strong != strong) continue;
+      if (r.never) {
+        if (r.covers(day, pos)) return true;
+      } else {
+        anyOnly = true;
+        if (r.covers(day, pos)) inOnly = true;
+      }
+    }
+    return anyOnly && !inOnly;
+  }
+
+  /// A rule that must hold forbids `u` at (d, li).
+  bool _ruled(int u, int d, int li) {
+    final x = units[u];
+    final rc = ruleCells[x.alloc];
+    if (rc == null) return false;
+    final L = _len(x.stream);
+    for (var k = 0; k < x.span; k++) {
+      if (rc[d * L + li + k] == _hard) return true;
+    }
+    return false;
+  }
+
   int _len(int si) => periods[si].length;
 
   bool _free(int u, int d, int li) {
+    if (_ruled(u, d, li)) return false;
     final x = units[u];
     final c = cells[x.stream], L = _len(x.stream), g = gp[x.stream], t = teacherAt[x.teacher];
     for (var k = 0; k < x.span; k++) {
@@ -294,6 +404,7 @@ class _Solver {
 
   /// Lessons in the way of placing `u` at (d, li).
   List<int> _blockers(int u, int d, int li) {
+    if (_ruled(u, d, li)) return _cannot;
     final x = units[u];
     final c = cells[x.stream], L = _len(x.stream), g = gp[x.stream], t = teacherAt[x.teacher];
     final out = <int>[];
@@ -355,9 +466,8 @@ class _Solver {
     var cost = over > 0 ? 4 * over * over : 0;
     if (us.length > 1) {
       // waiting between lessons: about one point per free period
-      final spans = [
-        for (final u in us) (gStarts[gp[units[u].stream][units[u].start]], gEnds[gp[units[u].stream][units[u].start + units[u].span - 1]]),
-      ]..sort((a, b) => a.$1.compareTo(b.$1));
+      final spans = [for (final u in us) (gStarts[gp[units[u].stream][units[u].start]], gEnds[gp[units[u].stream][units[u].start + units[u].span - 1]])]
+        ..sort((a, b) => a.$1.compareTo(b.$1));
       for (var i = 1; i < spans.length; i++) {
         final gap = spans[i].$1 - spans[i - 1].$2;
         if (gap > 0) cost += gap ~/ 35;
@@ -369,7 +479,15 @@ class _Solver {
   int _unitCost(int u) {
     final x = units[u];
     if (x.day < 0) return _unplacedCost * x.span;
-    return x.heavy && x.start + x.span - 1 == lastLesson[x.stream] ? 3 : 0;
+    var cost = x.heavy && x.start + x.span - 1 == lastLesson[x.stream] ? 3 : 0;
+    final rc = ruleCells[x.alloc];
+    if (rc != null) {
+      final L = _len(x.stream);
+      for (var k = 0; k < x.span; k++) {
+        if (rc[x.day * L + x.start + k] == 1) cost += _softCost;
+      }
+    }
+    return cost;
   }
 
   /// Cost of everything that `us` and days `ds` touch.
@@ -515,7 +633,10 @@ class _Solver {
       final x = units[u];
       if (x.locked || x.stream < 0) continue;
       final room = max(1, nDays * starts1[x.stream].length);
-      key[u] = (x.span == 2 ? 1000 : 0) + teacherLoad[x.teacher] * 3 + 100 * load[x.stream] / room + rng.nextDouble() * 12;
+      // lessons held by rules go early, while their allowed periods are still free
+      final rules = allocRules[x.alloc];
+      final ruled = rules.any((r) => r.strong) ? 600 : (rules.isNotEmpty ? 300 : 0);
+      key[u] = (x.span == 2 ? 1000 : 0) + ruled + teacherLoad[x.teacher] * 3 + 100 * load[x.stream] / room + rng.nextDouble() * 12;
       order.add(u);
     }
     order.sort((a, b) => key[b]!.compareTo(key[a]!));
@@ -565,7 +686,10 @@ class _Solver {
   // ---------- local search ----------
 
   void _search() {
-    final movable = [for (var u = 0; u < units.length; u++) if (!units[u].locked && units[u].stream >= 0) u];
+    final movable = [
+      for (var u = 0; u < units.length; u++)
+        if (!units[u].locked && units[u].stream >= 0) u,
+    ];
     if (movable.isEmpty) return;
     final steps = input.steps > 0 ? input.steps : min(400000, 250 * movable.length);
     var cost = _total();
@@ -577,7 +701,10 @@ class _Solver {
       final temp = t0 * pow(t1 / t0, step / steps);
       // now and then, try again to fit a lesson that has no place
       if (step % 50 == 0) {
-        final un = [for (final u in movable) if (units[u].day < 0) u];
+        final un = [
+          for (final u in movable)
+            if (units[u].day < 0) u,
+        ];
         if (un.isNotEmpty) {
           cost += _tryInsert(un[rng.nextInt(un.length)]);
           if (cost < bestCost) {
@@ -606,7 +733,12 @@ class _Solver {
           _place(u, d0, l0);
           continue;
         }
-      } else if (b.length == 1 && units[b.first].stream == x.stream && units[b.first].span == x.span && !units[b.first].locked && units[b.first].start == li && units[b.first].day == d) {
+      } else if (b.length == 1 &&
+          units[b.first].stream == x.stream &&
+          units[b.first].span == x.span &&
+          !units[b.first].locked &&
+          units[b.first].start == li &&
+          units[b.first].day == d) {
         // swap two lessons of the same class
         final v = b.first;
         final before = _around([u, v], [d0, d]);
@@ -683,7 +815,16 @@ class _Solver {
     for (final c in allocDay) {
       if (c > 1) repeats += c - 1;
     }
-    return TtResult(placements: placements, unplaced: unplaced, score: _total() - _unplacedCost * (lessons - placed), lessons: lessons, placed: placed, repeats: repeats, millis: watch.elapsedMilliseconds, seed: input.seed);
+    return TtResult(
+      placements: placements,
+      unplaced: unplaced,
+      score: _total() - _unplacedCost * (lessons - placed),
+      lessons: lessons,
+      placed: placed,
+      repeats: repeats,
+      millis: watch.elapsedMilliseconds,
+      seed: input.seed,
+    );
   }
 
   (TtReason, String) _why(_Unit x, List<int> streamNeed, List<int> teacherNeed) {
@@ -696,6 +837,33 @@ class _Solver {
     final cap = nDays * _teacherPeriods(x.teacher);
     if (teacherNeed[x.teacher] > cap) return (TtReason.teacherFull, 'The teacher has ${teacherNeed[x.teacher]} lessons a week but there are only $cap lesson periods.');
     final away = input.away.any((w) => teacherIndex[w.teacher] == x.teacher) ? ' (the teacher is away at some times)' : '';
+    final strong = allocRules[x.alloc].where((r) => r.strong).toList();
+    if (strong.isNotEmpty) {
+      // would it fit without the rules? then the rules are why
+      final ss = x.span == 1 ? starts1[x.stream] : starts2[x.stream];
+      final rc = ruleCells[x.alloc]!, L = _len(x.stream);
+      var allowed = 0;
+      for (var d = 0; d < nDays; d++) {
+        for (final li in ss) {
+          var ok = true;
+          for (var k = 0; k < x.span; k++) {
+            if (rc[d * L + li + k] == _hard) ok = false;
+          }
+          if (ok) allowed++;
+        }
+      }
+      final words = strong.map((r) => r.words).toSet().join('; ');
+      final need = units.where((v) => v.alloc == x.alloc && v.span == x.span).length;
+      if (allowed < need) {
+        return (
+          TtReason.rules,
+          allowed == 0
+              ? 'The rule "$words" leaves no period for it.'
+              : 'The rule "$words" leaves only ${allowed == 1 ? '1 period' : '$allowed periods'} for ${need == 1 ? '1 lesson' : '$need lessons'}.',
+        );
+      }
+      return (TtReason.rules, 'No period left that the rule "$words" allows and where both the class and the teacher are free$away.');
+    }
     return (
       TtReason.noCommonFree,
       x.span == 2 ? 'No two periods in a row left where both the class and the teacher are free$away.' : 'No period left where both the class and the teacher are free$away.',

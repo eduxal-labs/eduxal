@@ -9,13 +9,15 @@
 //                        periods to demanding subjects first); numbers already set are kept;
 //                        + and − per subject, copy to the other classes of the grade
 //   5 Double lessons     per subject, where the bell times have two lessons in a row
-//   6 Teachers away      whole days or periods a teacher cannot teach (kept on this device)
+//   6 Times and rules    the earlier app's teacher and subject rules: a teacher away, or teaching only at
+//                        some times; a subject never or only at some days and lessons (in every class of
+//                        its grade or one class); each one Must (always kept) or Try (kept when it can
+//                        be), which replaces the earlier "which takes priority?" question (limits.dart)
 //   7 Review             what is ready and what is missing, then make it
 // Every step shows what is set and what is missing, and any step can be opened from the list, so
 // a school that has filled them goes straight to Review. Making it saves changed lessons a week
 // (allocations.load), then generate_page.dart solves on this device, reviews and saves the draft.
 
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -32,16 +34,17 @@ import '../screens/office_a_common.dart' show hm, narrow, PlusButton;
 import '../screens/office_a_terms.dart';
 import '../screens/office_b_common.dart' show Field, PickField, Toggle;
 import '../screens/office_days.dart';
-import '../session.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
+import '../screens/grades_class.dart' show rowMenu;
 import 'generate_page.dart';
+import 'limits.dart';
 import 'solver.dart';
 
 const _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-const _steps = ['Term and days', 'Bell times', 'Who teaches what', 'Lessons a week', 'Double lessons', 'Teachers away', 'Review'];
+const _steps = ['Term and days', 'Bell times', 'Who teaches what', 'Lessons a week', 'Double lessons', 'Times and rules', 'Review'];
 
 final _heavy = RegExp(r'math|science|physics|chemistry|biology', caseSensitive: false);
 
@@ -196,43 +199,20 @@ Map<String, int> suggestWeekly(int capacity, List<({String id, int set, bool hea
   return out;
 }
 
-// ---------- teachers away, kept on this device ----------
-
-String _awayKey(SchoolCtx s) => 'ttaway:${s.id}';
-
-Map<String, List<TtAway>> _loadAway(SchoolCtx s) {
-  final raw = session.user.get(_awayKey(s));
-  if (raw == null) return {};
-  try {
-    final m = (jsonDecode(raw) as Map).cast<String, dynamic>();
-    return {
-      for (final e in m.entries) e.key: [for (final w in (e.value as List)) TtAway(teacher: e.key, day: (w as List)[0] as int, from: w[1] as int, to: w[2] as int)],
-    };
-  } catch (_) {
-    return {};
+/// Whether rules (all of one strength) keep a lesson out of a period: inside a "never" rule, or
+/// outside every "only" rule. The solver reads rules the same way (solver.dart _cellRule).
+bool _ruleBlocks(List<Limit> rules, int day, int position) {
+  var anyOnly = false, inOnly = false;
+  for (final r in rules) {
+    final hit = r.weekdays.contains(day) && (r.positions == null || r.positions!.contains(position));
+    if (r.never) {
+      if (hit) return true;
+    } else {
+      anyOnly = true;
+      if (hit) inOnly = true;
+    }
   }
-}
-
-void _saveAway(SchoolCtx s, Map<String, List<TtAway>> away) {
-  final m = {
-    for (final e in away.entries)
-      if (e.value.isNotEmpty)
-        e.key: [
-          for (final w in e.value) [w.day, w.from, w.to],
-        ],
-  };
-  session.user.put(_awayKey(s), m.isEmpty ? null : jsonEncode(m));
-}
-
-/// "Away Monday, Wednesday 08:00 and 08:40" or "Available every teaching day".
-String awayWords(List<TtAway> away) {
-  if (away.isEmpty) return 'Available every teaching day';
-  final byDay = <int, List<TtAway>>{};
-  for (final w in away) {
-    (byDay[w.day] ??= []).add(w);
-  }
-  final days = byDay.keys.toList()..sort();
-  return 'Away ${[for (final d in days) byDay[d]!.any((w) => w.from == 0 && w.to >= 1440) ? _dayNames[d - 1] : '${_dayNames[d - 1].substring(0, 3)} ${(byDay[d]!..sort((a, b) => a.from.compareTo(b.from))).map((w) => hm(w.from)).join(', ')}'].join(' · ')}';
+  return anyOnly && !inOnly;
 }
 
 // ---------- the page ----------
@@ -253,14 +233,16 @@ class _SetupPageState extends State<SetupPage> {
 
   /// Lessons a week and doubles changed here: allocation -> (weekly, doubles). Saved when the timetable is made.
   final edits = <String, (int, int)>{};
-  Map<String, List<TtAway>>? away;
+  List<Limit>? limits;
+  late LimitStore store;
 
   SchoolCtx get s => School.of(context);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    away ??= _loadAway(School.of(context));
+    store = limitsOf(School.of(context));
+    limits ??= store.all();
   }
 
   // ---------- lessons a week ----------
@@ -330,23 +312,23 @@ class _SetupPageState extends State<SetupPage> {
         final full = <String>[];
         for (final t in d.teachers.keys) {
           final need = d.allocs.values.where((a) => a.teacher == t).fold<int>(0, (n, a) => n + (loads[a.id]?.$1 ?? 0));
-          if (need > _teacherRoom(d, t)) full.add(d.teachers[t]!);
+          if (need > _teacherRoom(d, t) && !limits!.any((l) => l.strong && l.teacher == t)) full.add(d.teachers[t]!);
         }
-        return [if (full.isNotEmpty) 'More lessons than free periods for ${full.take(3).join(', ')}${full.length > 3 ? '…' : ''}.'];
+        return [if (full.isNotEmpty) 'More lessons than free periods for ${full.take(3).join(', ')}${full.length > 3 ? '…' : ''}.', ..._conflicts(d, loads)];
       case 6:
         return [for (var k = 0; k < 6; k++) ..._missing(d, k)];
     }
     return const [];
   }
 
-  /// Lesson periods a teacher can still teach in a week, after the times they are away.
+  /// Lesson periods a teacher can still teach in a week, after their rules that must hold.
   int _teacherRoom(_Data d, String t) {
     final ps = _teacherPeriods(d, t);
-    final aw = away![t] ?? const <TtAway>[];
+    final mine = limits!.where((l) => l.strong && l.teacher == t).toList();
     var n = 0;
     for (final day in d.weekdays) {
       for (final p in ps) {
-        if (!aw.any((w) => w.day == day && w.from < p.ends && p.starts < w.to)) n++;
+        if (!_ruleBlocks(mine, day, p.position)) n++;
       }
     }
     return n;
@@ -395,7 +377,7 @@ class _SetupPageState extends State<SetupPage> {
       final r = s.db.first('SELECT id FROM timetables WHERE status = 1 ORDER BY (term = ?) DESC, updated DESC LIMIT 1', [bytesOf(t)]);
       if (r != null) keepFrom = hexOf(r['id']);
     }
-    await go(context, GeneratePage(term: t, termName: termName, name: name ?? '$termName timetable', keepFrom: keepFrom, loads: loads, away: [for (final l in away!.values) ...l]));
+    await go(context, GeneratePage(term: t, termName: termName, name: name ?? '$termName timetable', keepFrom: keepFrom, loads: loads, limits: limits!));
   }
 
   @override
@@ -413,7 +395,7 @@ class _SetupPageState extends State<SetupPage> {
           2 => _teachStep(context, d),
           3 => _lessonStep(context, d),
           4 => _doubleStep(context, d),
-          5 => _awayStep(context, d),
+          5 => _rulesStep(context, d),
           _ => _reviewStep(context, d, missing),
         };
         final steps = Group(
@@ -463,7 +445,7 @@ class _SetupPageState extends State<SetupPage> {
     3 =>
       _suggested(d) == 0 ? 'Set: every subject has its lessons a week.' : '${plural(_suggested(d), 'subject')} use a suggested number. They are saved when you make the timetable.',
     4 => 'Optional. Doubles go only where the bell times have two lessons in a row.',
-    5 => 'Optional. Teachers are placed only at times they are in school.',
+    5 => limits!.isEmpty ? 'Optional. Add a rule when a teacher is away or a subject has its times.' : 'Set: ${plural(limits!.length, 'rule')}, all of them can be kept.',
     _ => '',
   };
 
@@ -724,12 +706,38 @@ class _SetupPageState extends State<SetupPage> {
     ];
   }
 
-  // ---------- 6 teachers away ----------
+  // ---------- 6 times and rules ----------
 
-  List<Widget> _awayStep(BuildContext context, _Data d) {
+  List<Widget> _rulesStep(BuildContext context, _Data d) {
     final loads = _allLoads(d);
+    final rules = limits!;
     final ids = d.teachers.keys.toList()..sort((a, b) => d.teachers[a]!.compareTo(d.teachers[b]!));
     return [
+      if (rules.isEmpty)
+        EmptyPage(
+          icon: Icons.event_note_outlined,
+          title: 'No times or rules yet',
+          body: 'Say when a teacher is away, or when a subject must or must never be taught, like PE never in the first lesson.',
+          addIcon: LucideIcons.calendarPlus,
+          addLabel: 'Add a rule',
+          onAdd: () => _newRule(context, d),
+        )
+      else
+        Group(
+          title: 'Rules',
+          trailing: PlusButton(tooltip: 'Add a rule', onPressed: () => _newRule(context, d)),
+          children: [
+            for (final l in rules)
+              Item(
+                icon: l.forTeacher ? Icons.person_outline : Icons.menu_book_outlined,
+                tint: _conflicts(d, loads, only: l).isNotEmpty ? Tint.amber : Tint.ink,
+                title: limitWho(s.db, l),
+                meta: '${l.never ? 'Never' : 'Only'} ${limitWhen(s.db, l)} · ${l.strong ? 'Must' : 'Try'}',
+                onTap: () => _editRule(context, d, l),
+                trailing: rowMenu([('edit', 'Edit rule', false), ('remove', 'Remove rule', true)], (v) => v == 'edit' ? _editRule(context, d, l) : _removeRule(l)),
+              ),
+          ],
+        ),
       Group(
         title: 'Teachers',
         empty: 'No teacher has a class yet.',
@@ -738,12 +746,17 @@ class _SetupPageState extends State<SetupPage> {
             () {
               final need = d.allocs.values.where((a) => a.teacher == t).fold<int>(0, (n, a) => n + (loads[a.id]?.$1 ?? 0));
               final room = _teacherRoom(d, t);
+              final own = rules.where((l) => l.teacher == t).length;
               return Item(
-                icon: (away![t] ?? const []).isEmpty ? Icons.person_outline : Icons.event_busy_outlined,
+                icon: own == 0 ? Icons.person_outline : Icons.event_busy_outlined,
                 tint: need > room ? Tint.amber : Tint.ink,
                 title: d.teachers[t]!,
-                meta: '${plural(need, 'lesson')} a week · ${plural(room, 'period')} free · ${awayWords(away![t] ?? const [])}',
-                onTap: () => _editAway(context, d, t),
+                meta: '${plural(need, 'lesson')} a week · ${plural(room, 'period')} free${own == 0 ? '' : ' · ${plural(own, 'rule')}'}',
+                trailing: IconButton(
+                  tooltip: 'Add a rule for ${d.teachers[t]}',
+                  icon: const Icon(LucideIcons.calendarPlus, size: 20),
+                  onPressed: () => _editRule(context, d, Limit(id: '', teacher: t, days: 0)),
+                ),
               );
             }(),
         ],
@@ -751,61 +764,207 @@ class _SetupPageState extends State<SetupPage> {
     ];
   }
 
-  Future<void> _editAway(BuildContext context, _Data d, String t) async {
-    final ps = _teacherPeriods(d, t);
-    final pick = [...?away![t]];
-    bool whole(int day) => pick.any((w) => w.day == day && w.from == 0 && w.to >= 1440);
-    bool at(int day, TtPeriod p) => pick.any((w) => w.day == day && w.from == p.starts && w.to == p.ends);
+  void _removeRule(Limit l) {
+    store.remove(l.id);
+    setState(() => limits = store.all());
+    toast('Rule removed.');
+  }
+
+  Future<void> _newRule(BuildContext context, _Data d) async {
+    final kind = await pickOne<int>(
+      context,
+      title: 'A rule for',
+      options: const [(0, 'A teacher', 'Away at times, or teaches only at times'), (1, 'A subject', 'Never or only at some times, like PE never first')],
+    );
+    if (kind == null || !context.mounted) return;
+    final who = kind == 0 ? await _pickTeacher(context, d) : await _pickSubject(context, d);
+    if (who == null || !context.mounted) return;
+    await _editRule(context, d, Limit(id: '', teacher: kind == 0 ? who : null, subject: kind == 1 ? who : null, days: 0));
+  }
+
+  Future<String?> _pickTeacher(BuildContext context, _Data d) {
+    final ids = d.teachers.keys.toList()..sort((a, b) => d.teachers[a]!.compareTo(d.teachers[b]!));
+    return pickOne<String>(
+      context,
+      title: 'Which teacher?',
+      options: [for (final t in ids) (t, d.teachers[t]!, plural(d.allocs.values.where((a) => a.teacher == t).length, 'class', 'classes'))],
+    );
+  }
+
+  Future<String?> _pickSubject(BuildContext context, _Data d) {
+    final seen = <String, (String, String)>{};
+    for (final c in d.classes) {
+      for (final a in c.allocs) {
+        seen.putIfAbsent(a.subject, () => (a.subjectName, c.gradeName));
+      }
+    }
+    return pickOne<String>(context, title: 'Which subject?', options: [for (final e in seen.entries) (e.key, e.value.$1, e.value.$2.isEmpty ? null : e.value.$2)]);
+  }
+
+  /// The lesson periods a rule's times are picked from: the bell times of the teacher's or the subject's classes.
+  List<TtPeriod> _rulePeriods(_Data d, Limit l) {
+    if (l.teacher != null) return _teacherPeriods(d, l.teacher!);
+    final c = d.classes.where((c) => c.periods.isNotEmpty && (l.stream == null ? c.allocs.any((a) => a.subject == l.subject) : c.id == l.stream)).firstOrNull;
+    return (c ?? d.classes.where((c) => c.periods.isNotEmpty).firstOrNull)?.periods.where((p) => p.kind == 0).toList() ?? const [];
+  }
+
+  Future<void> _editRule(BuildContext context, _Data d, Limit start) async {
+    var l = start;
+    final fresh = start.id.isEmpty;
     await openSheet<void>(
       context,
-      title: '${d.teachers[t]} away',
+      title: fresh ? 'New rule' : 'Edit rule',
       action: 'Save',
       builder: (c) => StatefulBuilder(
-        builder: (c, set) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('No lesson of theirs is placed at these times. Kept on this device for the next timetable.', style: Ex.text(size: 14, color: kMuted)),
-            for (final day in d.weekdays) ...[
-              const SizedBox(height: 16),
-              Text(_dayNames[day - 1], style: Ex.text(size: 14, weight: FontWeight.w700)),
-              const SizedBox(height: 8),
+        builder: (c, set) {
+          final ps = _rulePeriods(d, l);
+          final classes = l.subject == null ? const <_Class>[] : d.classes.where((x) => x.allocs.any((a) => a.subject == l.subject)).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Field(
+                label: l.forTeacher ? 'Teacher' : 'Subject',
+                child: PickField(
+                  value: limitWho(s.db, l.copyWith()).split(' · ').first,
+                  onTap: () async {
+                    final v = l.forTeacher ? await _pickTeacher(c, d) : await _pickSubject(c, d);
+                    if (v != null)
+                      set(
+                        () => l = l.forTeacher
+                            ? l.copyWith(teacher: v)
+                            : Limit(id: l.id, subject: v, mode: l.mode, days: l.days, periods: l.periods, strong: l.strong, created: l.created),
+                      );
+                  },
+                ),
+              ),
+              if (!l.forTeacher && classes.length > 1)
+                Field(
+                  label: 'In',
+                  child: PickField(
+                    value: l.stream == null ? 'Every class of ${classes.first.gradeName.isEmpty ? 'the grade' : classes.first.gradeName}' : streamName(s.db, l.stream!),
+                    onTap: () async {
+                      final v = await pickOne<String>(c, title: 'Which classes?', options: [('', 'Every class', null), for (final x in classes) (x.id, x.name, null)]);
+                      if (v != null) {
+                        set(
+                          () => l = Limit(
+                            id: l.id,
+                            subject: l.subject,
+                            stream: v.isEmpty ? null : v,
+                            mode: l.mode,
+                            days: l.days,
+                            periods: l.periods,
+                            strong: l.strong,
+                            created: l.created,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+              _label('When'),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  Toggle(
-                    'All day',
-                    on: whole(day),
-                    onTap: () => set(() {
-                      final on = whole(day);
-                      pick.removeWhere((w) => w.day == day);
-                      if (!on) pick.add(TtAway(teacher: t, day: day));
-                    }),
-                  ),
-                  if (!whole(day))
+                  Toggle(l.forTeacher ? 'Away at these times' : 'Never at these times', on: l.never, onTap: () => set(() => l = l.copyWith(mode: 0))),
+                  Toggle('Only at these times', on: !l.never, onTap: () => set(() => l = l.copyWith(mode: 1))),
+                ],
+              ),
+              _label('Days'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final day in d.weekdays)
+                    Toggle(
+                      _dayNames[day - 1].substring(0, 3),
+                      on: l.weekdays.contains(day),
+                      onTap: () => set(() => l = l.copyWith(days: l.days ^ (1 << (day - 1)))),
+                    ),
+                ],
+              ),
+              _label('Lessons'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Toggle('All day', on: l.periods == null, onTap: () => set(() => l = l.periods == null ? l.copyWith(periods: 0) : l.copyWith(wholeDay: true))),
+                  if (l.periods != null)
                     for (final p in ps)
                       Toggle(
                         hm(p.starts),
-                        on: at(day, p),
-                        onTap: () => set(() {
-                          if (at(day, p)) {
-                            pick.removeWhere((w) => w.day == day && w.from == p.starts && w.to == p.ends);
-                          } else {
-                            pick.add(TtAway(teacher: t, day: day, from: p.starts, to: p.ends));
-                          }
-                        }),
+                        on: (l.positions ?? const {}).contains(p.position),
+                        onTap: () => set(() => l = l.copyWith(periods: l.periods! ^ (1 << p.position))),
                       ),
                 ],
               ),
+              _label('How strict'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Toggle('Must', on: l.strong, onTap: () => set(() => l = l.copyWith(strong: true))),
+                  Toggle('Try', on: !l.strong, onTap: () => set(() => l = l.copyWith(strong: false))),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l.strong
+                    ? 'Must: never broken. A lesson with no time left is listed for you to place by hand.'
+                    : 'Try: kept whenever the other lessons allow, broken only when nothing else fits.',
+                style: Ex.text(size: 14, color: kMuted),
+              ),
             ],
-          ],
-        ),
+          );
+        },
       ),
       onAction: (c) async {
-        setState(() => away![t] = pick);
-        _saveAway(s, away!);
+        if (l.days == 0) return toast('Pick at least one day.', bad: true);
+        if (l.periods == 0) return toast('Pick the lessons, or All day.', bad: true);
+        if (fresh) {
+          store.add(
+            Limit(id: hexOf(newId()), teacher: l.teacher, subject: l.subject, grade: l.grade, stream: l.stream, mode: l.mode, days: l.days, periods: l.periods, strong: l.strong),
+          );
+        } else {
+          store.edit(l.copyWith());
+        }
+        setState(() => limits = store.all());
       },
     );
+  }
+
+  Widget _label(String t) => Padding(
+    padding: const EdgeInsets.only(top: 14, bottom: 8),
+    child: Text(t, style: Ex.text(size: 14, weight: FontWeight.w700)),
+  );
+
+  /// Rules that leave too few periods: a teacher's lessons against the periods their rules allow, a
+  /// subject's lessons in each class against the periods its rules allow. [only] checks one rule.
+  List<String> _conflicts(_Data d, Map<String, (int, int)> loads, {Limit? only}) {
+    final out = <String>[];
+    final rules = limits!.where((l) => l.strong).toList();
+    for (final t in d.teachers.keys) {
+      final mine = rules.where((l) => l.teacher == t).toList();
+      if (mine.isEmpty || (only != null && only.teacher != t)) continue;
+      final need = d.allocs.values.where((a) => a.teacher == t).fold<int>(0, (n, a) => n + (loads[a.id]?.$1 ?? 0));
+      final room = _teacherRoom(d, t);
+      if (need > room) out.add('${d.teachers[t]}’s rules leave ${plural(room, 'period')} for ${plural(need, 'lesson')} a week.');
+    }
+    for (final c in d.classes) {
+      for (final a in c.allocs) {
+        final mine = rules.where((l) => l.subject == a.subject && (l.stream == null || l.stream == c.id)).toList();
+        if (mine.isEmpty || (only != null && (only.subject != a.subject || (only.stream != null && only.stream != c.id)))) continue;
+        var room = 0;
+        for (final day in d.weekdays) {
+          for (final p in c.periods.where((p) => p.kind == 0)) {
+            if (!_ruleBlocks(mine, day, p.position)) room++;
+          }
+        }
+        final need = loads[a.id]?.$1 ?? 0;
+        if (need > room) out.add('${a.subjectName} in ${c.name}: the rules leave ${plural(room, 'period')} for ${plural(need, 'lesson')} a week.');
+      }
+    }
+    return out;
   }
 
   // ---------- 7 review ----------
@@ -815,7 +974,6 @@ class _SetupPageState extends State<SetupPage> {
     final lessons = loads.values.fold<int>(0, (n, l) => n + l.$1);
     final ready = d.classes.where((c) => c.lessonsADay > 0 && c.allocs.isNotEmpty).length;
     final doubles = loads.values.fold<int>(0, (n, l) => n + l.$2);
-    final aways = away!.values.where((l) => l.isNotEmpty).length;
     final problems = [
       for (var i = 0; i < 6; i++)
         for (final m in missing[i]) (i, m),
@@ -826,7 +984,7 @@ class _SetupPageState extends State<SetupPage> {
         KeyFact('Classes ready', '$ready of ${d.classes.length}', tone: ready < d.classes.length ? Tone.wait : Tone.ok),
         KeyFact('Lessons to place', '$lessons'),
         KeyFact('Double lessons', '$doubles'),
-        KeyFact('Teachers away', '$aways'),
+        KeyFact('Times and rules', '${limits!.length}'),
       ]),
       const SizedBox(height: 14),
       problems.isEmpty

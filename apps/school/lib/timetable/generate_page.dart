@@ -1,5 +1,5 @@
 // Make a timetable draft automatically, on this device: after the steps (setup_page.dart: term,
-// bell times, lessons a week, doubles, teachers away), the solver (solver.dart) runs off the UI isolate, then a
+// bell times, lessons a week, doubles, times and rules), the solver (solver.dart) runs off the UI isolate, then a
 // review page shows how many lessons found a place, the ones that did not and why, each teacher's
 // week, and the week grid by class or by teacher. "Try again" runs it with a new seed; "Save as
 // draft" sends it to the school in one timetables.generate action (saveGenerated) and opens it like any other draft.
@@ -21,6 +21,7 @@ import '../screens/office_b_common.dart' show Field, PickField;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
+import 'limits.dart';
 import 'solver.dart';
 
 const _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -46,14 +47,16 @@ class GenData {
   /// Teacher id -> name.
   final Map<String, String> teachers;
 
-  late final Map<String, List<TtPeriod>> periods = {for (final s in input.streams) s.id: [...s.periods]..sort((a, b) => a.position.compareTo(b.position))};
+  late final Map<String, List<TtPeriod>> periods = {
+    for (final s in input.streams) s.id: [...s.periods]..sort((a, b) => a.position.compareTo(b.position)),
+  };
 }
 
 final _heavy = RegExp(r'math|science|physics|chemistry|biology', caseSensitive: false);
 
 /// `loads` (allocation -> lessons a week and doubles) replaces what the device has, `away` adds the
-/// times teachers are away.
-GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = const {}, List<TtAway> away = const []}) {
+/// times teachers are away (by clock time) and `limits` the school's timetable rules.
+GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = const {}, List<TtAway> away = const [], List<Limit> limits = const []}) {
   final streams = <String, String>{};
   final ttStreams = <TtStream>[];
   final bySchedule = <String, List<TtPeriod>>{};
@@ -63,23 +66,34 @@ GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = co
     final sch = r['schedule'];
     final ps = sch == null
         ? const <TtPeriod>[]
-        : bySchedule.putIfAbsent(hexOf(sch), () => [
-            for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [sch]))
-              TtPeriod(hexOf(p['id']), kind: (p['kind'] as int?) ?? 0, position: (p['position'] as int?) ?? 0, starts: (p['starts'] as int?) ?? 0, ends: (p['ends'] as int?) ?? 0),
-          ]);
+        : bySchedule.putIfAbsent(
+            hexOf(sch),
+            () => [
+              for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [sch]))
+                TtPeriod(
+                  hexOf(p['id']),
+                  kind: (p['kind'] as int?) ?? 0,
+                  position: (p['position'] as int?) ?? 0,
+                  starts: (p['starts'] as int?) ?? 0,
+                  ends: (p['ends'] as int?) ?? 0,
+                ),
+            ],
+          );
     ttStreams.add(TtStream(id, ps));
   }
   final allocs = <String, GenAlloc>{};
   final teachers = <String, String>{};
   final ttAllocs = <TtAllocation>[];
+  final ruleAllocs = <String, ({String stream, String? grade, String subject, String teacher})>{};
   for (final r in db.select(
-    'SELECT a.id, a.stream, a.teacher, a.weekly, a.doubles, su.name AS subject, u.name AS teacher_name FROM allocations a JOIN streams s ON s.id = a.stream '
+    'SELECT a.id, a.stream, a.teacher, a.weekly, a.doubles, a.subject AS sid, s.grade, su.name AS subject, u.name AS teacher_name FROM allocations a JOIN streams s ON s.id = a.stream '
     'LEFT JOIN subjects su ON su.id = a.subject LEFT JOIN users u ON u.id = a.teacher WHERE s.closed IS NULL ORDER BY a.stream, su.position, su.name',
   )) {
     final id = hexOf(r['id']), stream = hexOf(r['stream']), teacher = hexOf(r['teacher']);
     final subject = (r['subject'] as String?) ?? 'Lesson';
     final tName = (r['teacher_name'] as String?) ?? 'A teacher';
     allocs[id] = GenAlloc(stream, subject, teacher, tName);
+    ruleAllocs[id] = (stream: stream, grade: r['grade'] == null ? null : hexOf(r['grade']), subject: hexOf(r['sid']), teacher: teacher);
     teachers[teacher] = tName;
     final l = loads[id] ?? ((r['weekly'] as int?) ?? 0, (r['doubles'] as int?) ?? 0);
     ttAllocs.add(TtAllocation(id: id, stream: stream, subject: subject, teacher: teacher, weekly: l.$1, doubles: l.$2, heavy: _heavy.hasMatch(subject)));
@@ -87,13 +101,29 @@ GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = co
   final keep = keepFrom == null
       ? const <TtPlacement>[]
       : [
-          for (final r in db.select('SELECT sl.allocation, sl.day, sl.period, sl.span, a.stream FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = ? AND sl.week = 0', [bytesOf(keepFrom)]))
+          for (final r in db.select(
+            'SELECT sl.allocation, sl.day, sl.period, sl.span, a.stream FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = ? AND sl.week = 0',
+            [bytesOf(keepFrom)],
+          ))
             TtPlacement(stream: hexOf(r['stream']), day: (r['day'] as int?) ?? 1, period: hexOf(r['period']), span: (r['span'] as int?) ?? 1, allocation: hexOf(r['allocation'])),
         ];
-  return GenData(TtInput(streams: ttStreams, allocations: ttAllocs, days: teachingWeekdays(readDays(db)), keep: keep, away: away), streams, allocs, teachers);
+  return GenData(
+    TtInput(
+      streams: ttStreams,
+      allocations: ttAllocs,
+      days: teachingWeekdays(readDays(db)),
+      keep: keep,
+      away: away,
+      limits: [for (final l in limits) l.toTt(ruleAllocs, limitWords(db, l))],
+    ),
+    streams,
+    allocs,
+    teachers,
+  );
 }
 
-TtInput _withSeed(TtInput i, int seed) => TtInput(streams: i.streams, allocations: i.allocations, days: i.days, keep: i.keep, away: i.away, seed: seed, budgetMs: i.budgetMs);
+TtInput _withSeed(TtInput i, int seed) =>
+    TtInput(streams: i.streams, allocations: i.allocations, days: i.days, keep: i.keep, away: i.away, limits: i.limits, seed: seed, budgetMs: i.budgetMs);
 
 // ---------- saving ----------
 
@@ -104,13 +134,7 @@ String saveGenerated(SchoolCtx s, {required String term, required String name, r
   // the first clash (and the device rolls the local rows back).
   final id = newId();
   final now = DateTime.now().millisecondsSinceEpoch;
-  final items = [
-    for (final p in result.placements)
-      (
-        id: newId(),
-        p: p,
-      ),
-  ];
+  final items = [for (final p in result.placements) (id: newId(), p: p)];
   s.sync.act(
     'timetables',
     'generate',
@@ -137,13 +161,13 @@ String saveGenerated(SchoolCtx s, {required String term, required String name, r
 // ---------- the page ----------
 
 class GeneratePage extends StatefulWidget {
-  const GeneratePage({super.key, required this.term, required this.termName, required this.name, this.keepFrom, this.loads = const {}, this.away = const []});
+  const GeneratePage({super.key, required this.term, required this.termName, required this.name, this.keepFrom, this.loads = const {}, this.limits = const []});
   final String term;
   final String termName;
   final String name;
   final String? keepFrom;
   final Map<String, (int, int)> loads;
-  final List<TtAway> away;
+  final List<Limit> limits;
   @override
   State<GeneratePage> createState() => _GeneratePageState();
 }
@@ -163,7 +187,7 @@ class _GeneratePageState extends State<GeneratePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (data != null) return;
-    data = loadGenData(School.of(context).db, keepFrom: widget.keepFrom, loads: widget.loads, away: widget.away);
+    data = loadGenData(School.of(context).db, keepFrom: widget.keepFrom, loads: widget.loads, limits: widget.limits);
     _run();
   }
 
@@ -203,7 +227,14 @@ class _GeneratePageState extends State<GeneratePage> {
     done('Draft ${widget.name} saved with ${plural(r.placed, 'lesson')}.', offline: !s.sync.online);
     if (!mounted) return;
     final nav = Navigator.of(context, rootNavigator: !isWide(context));
-    nav.pushReplacement(MaterialPageRoute<void>(builder: (_) => School(ctx: s, child: TimetablePage(id: id))));
+    nav.pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => School(
+          ctx: s,
+          child: TimetablePage(id: id),
+        ),
+      ),
+    );
   }
 
   @override
@@ -226,7 +257,11 @@ class _GeneratePageState extends State<GeneratePage> {
                 const SizedBox(height: 22),
                 Text('Placing ${plural(lessons, 'lesson')} for ${plural(d.streams.length, 'class', 'classes')}…', style: Ex.heading(size: 17), textAlign: TextAlign.center),
                 const SizedBox(height: 6),
-                Text('No teacher in two places, one lesson per class at a time. This takes a few seconds.', style: Ex.text(size: 14, color: kMuted), textAlign: TextAlign.center),
+                Text(
+                  'No teacher in two places, one lesson per class at a time. This takes a few seconds.',
+                  style: Ex.text(size: 14, color: kMuted),
+                  textAlign: TextAlign.center,
+                ),
               ],
             ),
         ],
@@ -278,7 +313,10 @@ class _GeneratePageState extends State<GeneratePage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (r.unplaced.isNotEmpty) ...[Expanded(child: narrow([unplaced]).first), const SizedBox(width: 24)],
+                if (r.unplaced.isNotEmpty) ...[
+                  Expanded(child: narrow([unplaced]).first),
+                  const SizedBox(width: 24),
+                ],
                 Expanded(child: narrow([load]).first),
                 if (r.unplaced.isEmpty) const Expanded(child: SizedBox.shrink()),
               ],
@@ -306,7 +344,8 @@ class _GeneratePageState extends State<GeneratePage> {
             icon: Icons.warning_amber_rounded,
             tint: Tint.amber,
             title: '${d.allocs[u.allocation]?.subject ?? 'Lesson'} · ${d.streams[u.stream] ?? 'a class'}',
-            meta: '${n == 1 ? (u.span == 2 ? 'A double lesson' : 'One lesson') : '$n ${u.span == 2 ? 'double lessons' : 'lessons'}'} · ${d.allocs[u.allocation]?.teacherName ?? ''} · ${u.words}',
+            meta:
+                '${n == 1 ? (u.span == 2 ? 'A double lesson' : 'One lesson') : '$n ${u.span == 2 ? 'double lessons' : 'lessons'}'} · ${d.allocs[u.allocation]?.teacherName ?? ''} · ${u.words}',
           ),
       ],
     );
@@ -359,11 +398,7 @@ class _GeneratePageState extends State<GeneratePage> {
     final teacherIds = d.teachers.keys.toList()..sort((a, b) => d.teachers[a]!.compareTo(d.teachers[b]!));
     final st = streamIds.contains(stream) ? stream : streamIds.firstOrNull;
     final te = teacherIds.contains(teacher) ? teacher : teacherIds.firstOrNull;
-    final switcher = Segments<bool>(
-      items: const [(false, 'By class'), (true, 'By teacher')],
-      value: byTeacher,
-      onChanged: (v) => setState(() => byTeacher = v),
-    );
+    final switcher = Segments<bool>(items: const [(false, 'By class'), (true, 'By teacher')], value: byTeacher, onChanged: (v) => setState(() => byTeacher = v));
     final picker = Field(
       label: byTeacher ? 'Teacher' : 'Class',
       child: PickField(
@@ -409,7 +444,8 @@ class _GeneratePageState extends State<GeneratePage> {
   Widget _classGrid(GenData d, TtResult r, String? st, bool wide) {
     if (st == null) return const Note('No classes yet.', tint: Tint.muted);
     final periods = d.periods[st] ?? const <TtPeriod>[];
-    if (periods.where((p) => p.kind == 0).isEmpty) return const Note('This class has no bell times with lessons yet. Pick a bell schedule for it under Timetable.', tint: Tint.amber);
+    if (periods.where((p) => p.kind == 0).isEmpty)
+      return const Note('This class has no bell times with lessons yet. Pick a bell schedule for it under Timetable.', tint: Tint.amber);
     final cells = <String, _Cell>{};
     for (final p in r.placements) {
       if (p.stream != st) continue;
@@ -422,7 +458,10 @@ class _GeneratePageState extends State<GeneratePage> {
 
   Widget _teacherGrid(GenData d, TtResult r, String? te, bool wide) {
     if (te == null) return const Note('No teachers yet.', tint: Tint.muted);
-    final mine = [for (final p in r.placements) if (d.allocs[p.allocation]?.teacher == te) p];
+    final mine = [
+      for (final p in r.placements)
+        if (d.allocs[p.allocation]?.teacher == te) p,
+    ];
     // rows: the bell times most of this teacher's classes follow
     final counts = <List<TtPeriod>, int>{};
     for (final a in d.allocs.values.where((a) => a.teacher == te)) {
@@ -497,7 +536,12 @@ class _WeekGrid extends StatelessWidget {
     double h(TtPeriod p) => p.kind == 0 ? lessonH : breakH;
     Widget head(String t) => SizedBox(
       height: 34,
-      child: Center(child: Text(t, style: Ex.text(size: wide ? 12.5 : 11.5, weight: FontWeight.w700, color: kMuted))),
+      child: Center(
+        child: Text(
+          t,
+          style: Ex.text(size: wide ? 12.5 : 11.5, weight: FontWeight.w700, color: kMuted),
+        ),
+      ),
     );
     final timeCol = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -508,7 +552,10 @@ class _WeekGrid extends StatelessWidget {
             height: h(p),
             alignment: Alignment.centerLeft,
             padding: EdgeInsets.only(left: wide ? 10 : 4),
-            decoration: BoxDecoration(color: p.kind == 0 ? null : Tint.muted.bg, border: const Border(top: BorderSide(color: kLine))),
+            decoration: BoxDecoration(
+              color: p.kind == 0 ? null : Tint.muted.bg,
+              border: const Border(top: BorderSide(color: kLine)),
+            ),
             child: Text(
               p.kind == 0 ? (wide ? '${hm(p.starts)}–${hm(p.ends)}' : hm(p.starts)) : (p.kind == 2 ? 'Lunch' : 'Break'),
               style: Ex.text(size: wide ? (p.kind == 0 ? 12 : 11) : (p.kind == 0 ? 10.5 : 9.5), color: kMuted),
@@ -521,25 +568,40 @@ class _WeekGrid extends StatelessWidget {
       for (var i = 0; i < periods.length; i++) {
         final p = periods[i];
         if (p.kind != 0) {
-          out.add(Container(
-            height: breakH,
-            decoration: BoxDecoration(color: Tint.muted.bg, border: const Border(top: BorderSide(color: kLine))),
-          ));
+          out.add(
+            Container(
+              height: breakH,
+              decoration: BoxDecoration(
+                color: Tint.muted.bg,
+                border: const Border(top: BorderSide(color: kLine)),
+              ),
+            ),
+          );
           continue;
         }
         final c = cells['$day:${p.id}'];
         final span = c == null ? 1 : min(c.span, periods.length - i);
-        out.add(Container(
-          height: lessonH * span,
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: kLine))),
-          padding: const EdgeInsets.all(2),
-          child: c == null ? Center(child: Text('—', style: Ex.text(size: 12, color: Ex.faint))) : _lesson(c, p),
-        ));
+        out.add(
+          Container(
+            height: lessonH * span,
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: kLine)),
+            ),
+            padding: const EdgeInsets.all(2),
+            child: c == null
+                ? Center(
+                    child: Text('—', style: Ex.text(size: 12, color: Ex.faint)),
+                  )
+                : _lesson(c, p),
+          ),
+        );
         i += span - 1;
       }
       return Expanded(
         child: Container(
-          decoration: const BoxDecoration(border: Border(left: BorderSide(color: kLine))),
+          decoration: const BoxDecoration(
+            border: Border(left: BorderSide(color: kLine)),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out),
         ),
       );
@@ -547,7 +609,11 @@ class _WeekGrid extends StatelessWidget {
 
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: Ex.white, border: Border.all(color: kCardBorder), borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(
+        color: Ex.white,
+        border: Border.all(color: kCardBorder),
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -563,7 +629,10 @@ class _WeekGrid extends StatelessWidget {
     return Material(
       color: bg,
       // kept from the published timetable: outlined
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: c.kept ? BorderSide(color: fg.withValues(alpha: 0.45)) : BorderSide.none),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: c.kept ? BorderSide(color: fg.withValues(alpha: 0.45)) : BorderSide.none,
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () => toast('${c.title} · ${c.sub} · ${hm(p.starts)}${c.span == 2 ? ' · double lesson' : ''}${c.kept ? ' · kept from the published timetable' : ''}'),
@@ -573,8 +642,18 @@ class _WeekGrid extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(wide ? c.title : _short(c.title), style: Ex.text(size: wide ? 13 : 11.5, weight: FontWeight.w700, color: fg), maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(c.sub, style: Ex.text(size: wide ? 11.5 : 10, color: fg.withValues(alpha: 0.8)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(
+                wide ? c.title : _short(c.title),
+                style: Ex.text(size: wide ? 13 : 11.5, weight: FontWeight.w700, color: fg),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                c.sub,
+                style: Ex.text(size: wide ? 11.5 : 10, color: fg.withValues(alpha: 0.8)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ),

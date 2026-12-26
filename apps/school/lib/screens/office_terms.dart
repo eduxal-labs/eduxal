@@ -17,6 +17,7 @@ import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_terms.dart';
 import 'office_days.dart';
+import '../timetable/limits.dart';
 import '../timetable/setup_page.dart' show SetupPage;
 
 const termTables = {'settings', 'terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'placements', 'grades', 'changes'};
@@ -104,7 +105,9 @@ class TermsArea extends StatelessWidget {
                 title: streamName(s.db, hexOf(c['id'])),
                 waiting: d.waitStreams.contains(hexOf(c['id'])),
                 meta: '${plural(c['n'] as int, 'student')} · ${c['bells'] ?? 'no bell times'}',
-                onTap: a.anywhere('streams', 'rename') || a.anywhere('streams', 'schedule') ? () => editClass(context, hexOf(c['id']), c['schedule'] == null ? null : hexOf(c['schedule'])) : null,
+                onTap: a.anywhere('streams', 'rename') || a.anywhere('streams', 'schedule')
+                    ? () => editClass(context, hexOf(c['id']), c['schedule'] == null ? null : hexOf(c['schedule']))
+                    : null,
               ),
           ],
         );
@@ -190,5 +193,18 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
       devGo(c, s, const SetupPage(start: 5));
     case 'generate-review':
       devGo(c, s, const SetupPage(start: 6));
+    case 'generate-rules':
+      // sample rules for screenshots: a teacher away on Friday, PE never first, Maths better in the morning
+      final store = limitsOf(s);
+      if (store.all().isEmpty) {
+        final t = s.db.first('SELECT teacher FROM allocations LIMIT 1');
+        final pe = s.db.first("SELECT a.subject FROM allocations a JOIN subjects su ON su.id = a.subject ORDER BY su.position DESC LIMIT 1");
+        final m = s.db.first("SELECT a.subject FROM allocations a JOIN subjects su ON su.id = a.subject ORDER BY su.position LIMIT 1");
+        if (t != null) store.add(Limit(id: hexOf(newId()), teacher: hexOf(t['teacher']), days: Limit.daysOf([5])));
+        if (pe != null) store.add(Limit(id: hexOf(newId()), subject: hexOf(pe['subject']), days: Limit.daysOf([1, 2, 3, 4, 5]), periods: Limit.periodsOf([0])));
+        if (m != null)
+          store.add(Limit(id: hexOf(newId()), subject: hexOf(m['subject']), mode: 1, days: Limit.daysOf([1, 2, 3, 4, 5]), periods: Limit.periodsOf([0, 1, 3, 4]), strong: false));
+      }
+      devGo(c, s, const SetupPage(start: 5));
   }
 }

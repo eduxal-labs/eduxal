@@ -3,7 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// P1 P2 break P3 P4 break P5 P6 lunch P7 P8 P9: nine lessons a day.
 List<TtPeriod> bells(String prefix) {
-  const plan = [(480, 520, 0), (520, 560, 0), (560, 580, 1), (580, 620, 0), (620, 660, 0), (660, 680, 1), (680, 720, 0), (720, 760, 0), (760, 820, 2), (820, 860, 0), (860, 900, 0), (900, 940, 0)];
+  const plan = [
+    (480, 520, 0),
+    (520, 560, 0),
+    (560, 580, 1),
+    (580, 620, 0),
+    (620, 660, 0),
+    (660, 680, 1),
+    (680, 720, 0),
+    (720, 760, 0),
+    (760, 820, 2),
+    (820, 860, 0),
+    (860, 900, 0),
+    (900, 940, 0),
+  ];
   return [for (var i = 0; i < plan.length; i++) TtPeriod('$prefix$i', kind: plan[i].$3, position: i, starts: plan[i].$1, ends: plan[i].$2)];
 }
 
@@ -28,7 +41,15 @@ TtInput school(int streams, {int seed = 1, int budgetMs = 60000, List<TtPlacemen
     allocations: [
       for (var s = 0; s < streams; s++)
         for (final sub in subjects)
-          TtAllocation(id: 's$s-${sub.$1}', stream: 's$s', subject: sub.$1, teacher: '${sub.$1}-${s ~/ sub.$4}', weekly: sub.$2, doubles: sub.$3, heavy: sub.$1 == 'Maths' || sub.$1 == 'Science'),
+          TtAllocation(
+            id: 's$s-${sub.$1}',
+            stream: 's$s',
+            subject: sub.$1,
+            teacher: '${sub.$1}-${s ~/ sub.$4}',
+            weekly: sub.$2,
+            doubles: sub.$3,
+            heavy: sub.$1 == 'Maths' || sub.$1 == 'Science',
+          ),
     ],
     keep: keep,
     seed: seed,
@@ -42,7 +63,9 @@ TtInput school(int streams, {int seed = 1, int budgetMs = 60000, List<TtPlacemen
 List<String> problems(TtInput input, TtResult r) {
   final out = <String>[];
   final alloc = {for (final a in input.allocations) a.id: a};
-  final periodsOf = {for (final s in input.streams) s.id: ([...s.periods]..sort((a, b) => a.position.compareTo(b.position)))};
+  final periodsOf = {
+    for (final s in input.streams) s.id: ([...s.periods]..sort((a, b) => a.position.compareTo(b.position))),
+  };
   final streamAt = <String, String>{};
   final teacherAt = <String, List<(int, int)>>{};
   final count = <String, int>{};
@@ -123,7 +146,11 @@ void main() {
   });
 
   test('a class with no bell times and a double that cannot fit are reported', () {
-    final noDouble = [const TtPeriod('a', position: 0, starts: 480, ends: 520), const TtPeriod('b', kind: 1, position: 1, starts: 520, ends: 540), const TtPeriod('c', position: 2, starts: 540, ends: 580)];
+    final noDouble = [
+      const TtPeriod('a', position: 0, starts: 480, ends: 520),
+      const TtPeriod('b', kind: 1, position: 1, starts: 520, ends: 540),
+      const TtPeriod('c', position: 2, starts: 540, ends: 580),
+    ];
     final input = TtInput(
       streams: [TtStream('x', noDouble), const TtStream('empty', [])],
       allocations: const [
@@ -171,12 +198,103 @@ void main() {
     final input = TtInput(streams: base.streams, allocations: base.allocations, keep: base.keep, away: away, seed: 3, budgetMs: 60000, steps: 4000);
     final r = solve(input);
     expect(problems(input, r), isEmpty);
-    final p = {for (final s in input.streams) for (final x in s.periods) x.id: x};
+    final p = {
+      for (final s in input.streams)
+        for (final x in s.periods) x.id: x,
+    };
     for (final pl in r.placements.where((pl) => pl.allocation.endsWith('-Maths'))) {
       expect(pl.day, isNot(1));
       if (pl.day == 3) expect(p[pl.period]!.starts, greaterThanOrEqualTo(12 * 60));
     }
     expect(r.placements.where((pl) => pl.allocation.endsWith('-Maths')).fold<int>(0, (n, pl) => n + pl.span), 18);
+  });
+
+  TtInput withLimits(TtInput base, List<TtLimit> limits) =>
+      TtInput(streams: base.streams, allocations: base.allocations, keep: base.keep, limits: limits, seed: 3, budgetMs: 60000, steps: 4000);
+  Map<String, TtPeriod> periodsOf(TtInput i) => {
+    for (final s in i.streams)
+      for (final x in s.periods) x.id: x,
+  };
+
+  test('a subject that must never be on Friday or in the first lesson never is', () {
+    final base = school(3, steps: 4000);
+    final pe = {
+      for (final a in base.allocations)
+        if (a.subject == 'PE') a.id,
+    };
+    final input = withLimits(base, [
+      TtLimit(allocations: pe, never: true, days: {5}, words: 'PE never on Friday'),
+      TtLimit(allocations: pe, never: true, days: {1, 2, 3, 4, 5}, positions: {0}, words: 'PE never first'),
+    ]);
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    final p = periodsOf(input);
+    final placed = r.placements.where((pl) => pe.contains(pl.allocation)).toList();
+    expect(placed.fold<int>(0, (n, pl) => n + pl.span), 9);
+    for (final pl in placed) {
+      expect(pl.day, isNot(5));
+      expect(p[pl.period]!.position, isNot(0));
+    }
+  });
+
+  test('"only" rules add up, and a teacher rule covers all their classes', () {
+    final base = school(3, steps: 4000);
+    final cre = {
+      for (final a in base.allocations)
+        if (a.teacher == 'CRE-0') a.id,
+    };
+    final input = withLimits(base, [
+      TtLimit(allocations: cre, never: false, days: {2}, words: 'Only Tuesday'),
+      TtLimit(allocations: cre, never: false, days: {4}, positions: {0, 1, 3, 4}, words: 'Only Thursday mornings'),
+    ]);
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    final p = periodsOf(input);
+    final placed = r.placements.where((pl) => cre.contains(pl.allocation)).toList();
+    expect(placed.length, 9);
+    for (final pl in placed) {
+      expect(pl.day == 2 || (pl.day == 4 && {0, 1, 3, 4}.contains(p[pl.period]!.position)), isTrue);
+    }
+  });
+
+  test('a rule that leaves too few periods explains itself', () {
+    final base = school(1, steps: 2000);
+    final maths = {
+      for (final a in base.allocations)
+        if (a.subject == 'Maths') a.id,
+    };
+    final input = withLimits(base, [
+      TtLimit(allocations: maths, never: false, days: {1}, positions: {0, 1}, words: 'Maths only Monday first two'),
+    ]);
+    final r = solve(input);
+    expect(problems(input, r), isEmpty);
+    final out = r.unplaced.where((u) => maths.contains(u.allocation)).toList();
+    expect(out, isNotEmpty);
+    expect(out.every((u) => u.reason == TtReason.rules && u.words.contains('Maths only Monday first two')), isTrue);
+  });
+
+  test('a "try" rule is broken far less than with no rule', () {
+    final base = school(2, steps: 6000);
+    final arts = {
+      for (final a in base.allocations)
+        if (a.subject == 'Arts') a.id,
+    };
+    int early(TtInput input) {
+      final r = solve(input);
+      expect(problems(input, r), isEmpty);
+      final placed = r.placements.where((pl) => arts.contains(pl.allocation)).toList();
+      expect(placed.length, 6);
+      return placed.where((pl) => pl.day <= 3).length;
+    }
+
+    final free = early(withLimits(base, const []));
+    final ruled = early(
+      withLimits(base, [
+        TtLimit(allocations: arts, never: true, days: {1, 2, 3}, strong: false, words: 'Arts better late in the week'),
+      ]),
+    );
+    expect(ruled, lessThanOrEqualTo(1));
+    expect(ruled, lessThan(free));
   });
 
   test('the same seed gives the same timetable', () {
