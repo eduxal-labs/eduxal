@@ -159,6 +159,13 @@ jobs:
     defaults: { run: { working-directory: apps/school } }
     steps:
       - uses: actions/checkout@v4
+      # firebase-ios-sdk 13 needs Swift tools 6.2 (Xcode 26); the Intel image defaults to an older Xcode
+      - name: Newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; else echo "::warning::No Xcode 26 on this image"; fi
+          xcodebuild -version
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
       - run: flutter pub get
@@ -178,6 +185,13 @@ jobs:
     defaults: { run: { working-directory: apps/school } }
     steps:
       - uses: actions/checkout@v4
+      # firebase-ios-sdk 13 needs Swift tools 6.2 (Xcode 26); the Intel image defaults to an older Xcode
+      - name: Newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; else echo "::warning::No Xcode 26 on this image"; fi
+          xcodebuild -version
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
       - run: flutter pub get
