@@ -38,7 +38,10 @@ String? statusOnly(Map<String, Object?> visit) => switch (visit['outcome']) {
 };
 
 /// Does this visit row carry its details (the complaint) or only its status?
-bool hasDetails(Map<String, Object?> visit) => visit['complaint'] != null;
+bool hasDetails(Map<String, Object?> visit) => '${visit['complaint'] ?? ''}'.isNotEmpty;
+
+/// The complaint, or the status when the school sent no details (hidden columns arrive empty).
+String complaintOrStatus(Map<String, Object?> visit) => hasDetails(visit) ? '${visit['complaint']}' : (statusOnly(visit) ?? 'Resting or away');
 
 /// A student's part in a case.
 const parts = ['Did it', 'Was hurt', 'Saw it'];
@@ -137,8 +140,3 @@ int? parseCents(String text) {
   final c = int.parse(parts[0]) * 100 + (parts.length == 2 ? int.parse(parts[1].padRight(2, '0')) : 0);
   return c > 0 ? c : null;
 }
-
-/// Medicine the dispensary can give: id, name, how many are left. It comes from the shared stock records
-/// of the stock stage; until those are in this app it is empty, and the screens say so.
-/// WAITING: connect to the stock tables when claude/stage-4a-records is merged.
-List<({List<int> id, String name, int left})> medicineChoices(Object? db) => const [];

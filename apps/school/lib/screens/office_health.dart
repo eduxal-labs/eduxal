@@ -19,6 +19,7 @@ import 'office.dart';
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
 import 'care_health.dart';
+import 'care_logic.dart' show complaintOrStatus;
 
 abstract final class Outcome {
   static const back = 0;
@@ -83,9 +84,9 @@ class HealthArea extends StatelessWidget {
                     title: (inBay[i]['sname'] as String?) ?? '',
                     meta: [
                       studentClass(s.db, inBay[i]['student']),
-                      inBay[i]['complaint'],
+                      complaintOrStatus(inBay[i]),
                       'since ${time(inBay[i]['time'] as int?)}',
-                    ].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
+                    ].where((x) => x.isNotEmpty).join(' · '),
                     action: s.access.anywhere('visits', 'edit') ? 'Outcome' : null,
                     primary: i == 0,
                     onTap: s.access.anywhere('visits', 'edit') ? () => openOutcome(context, hexOf(inBay[i]['id'])) : null,
@@ -101,7 +102,7 @@ class HealthArea extends StatelessWidget {
                     icon: Icons.medical_services_outlined,
                     tint: x['outcome'] == Outcome.back ? Tint.muted : Tint.amber,
                     title: (x['sname'] as String?) ?? '',
-                    meta: '${x['complaint'] ?? 'Resting or away'} · ${outcomeWord(x['outcome'])}${x['notified'] != null ? ' · guardians told' : ''}',
+                    meta: '${complaintOrStatus(x)} · ${outcomeWord(x['outcome'])}${x['notified'] != null ? ' · guardians told' : ''}',
                     right: shortDate(x['time'] as int?),
                   ),
               ],

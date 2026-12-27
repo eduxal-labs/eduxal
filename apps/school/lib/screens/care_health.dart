@@ -7,6 +7,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -202,6 +203,23 @@ Future<void> openGive(BuildContext context, Map<String, Object?> visit) {
 
 typedef Medicine = ({List<int> id, String name, int left});
 
+/// Medicine the dispensary can give: items in a dispensary store (kind 4) with what is left that has not expired
+/// (batches that have not passed their date, plus stock held without a batch). The school takes the same way.
+List<Medicine> medicineChoices(Db db) {
+  if (!db.hasTable('stock') || !db.hasTable('stores')) return const [];
+  final now = DateTime.now().millisecondsSinceEpoch;
+  return [
+    for (final r in db.select(
+      'SELECT s.id, s.name, s.balance, '
+      '(SELECT coalesce(sum(b.qty), 0) FROM batches b WHERE b.item = s.id) AS batched, '
+      '(SELECT coalesce(sum(b.qty), 0) FROM batches b WHERE b.item = s.id AND (b.expiry IS NULL OR b.expiry > ?)) AS good '
+      'FROM stock s JOIN stores t ON t.id = s.store WHERE t.kind = 4 AND s.archived = 0 ORDER BY s.name',
+      [now],
+    ))
+      (id: r['id'] as List<int>, name: '${r['name']}', left: ((r['good'] as int?) ?? 0) + (((r['balance'] as int?) ?? 0) - ((r['batched'] as int?) ?? 0)).clamp(0, 1 << 30)),
+  ];
+}
+
 class GiveMedicine extends StatefulWidget {
   const GiveMedicine({super.key, required this.choices, required this.conditions, required this.onGive});
   final List<Medicine> choices;
@@ -302,6 +320,17 @@ class _RestockSheetState extends State<_RestockSheet> {
   );
 }
 
+/// Medicine in the dispensary store: what is left and good, the low mark and the soonest expiry.
+List<Map<String, Object?>> _stock(Db db) {
+  if (!db.hasTable('stock')) return const [];
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final left = {for (final m in medicineChoices(db)) hexOf(m.id): m.left};
+  return [
+    for (final r in db.select('SELECT s.id, s.name, s.unit, s.low, (SELECT min(b.expiry) FROM batches b WHERE b.item = s.id AND b.qty > 0 AND b.expiry > ?) AS soon FROM stock s JOIN stores t ON t.id = s.store WHERE t.kind = 4 AND s.archived = 0 ORDER BY s.name', [now]))
+      {...r, 'left': left[hexOf(r['id'])] ?? 0},
+  ];
+}
+
 /// The dispensary: medicine given, stock, restock asks and the reports.
 class DispensaryPage extends StatefulWidget {
   const DispensaryPage({super.key});
@@ -315,17 +344,18 @@ class _DispensaryPageState extends State<DispensaryPage> {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<(List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>)>(
-      tables: const {'doses', 'visits', 'restocks', 'students', 'terms'},
+    return SchoolWatch<(List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>)>(
+      tables: const {'doses', 'visits', 'restocks', 'students', 'terms', 'stock', 'batches', 'stores'},
       query: (db, s) => (
         db.select('SELECT d.*, st.name AS sname FROM doses d JOIN students st ON st.id = d.student ORDER BY d.given DESC LIMIT 40'),
         db.select('SELECT * FROM restocks ORDER BY created DESC LIMIT 20'),
         db.select('SELECT id, complaint, time, outcome FROM visits WHERE complaint IS NOT NULL'),
         db.select('SELECT given, cost, qty, name FROM doses'),
         db.select('SELECT name, starts, ends FROM terms'),
+        _stock(db),
       ),
       builder: (context, v) {
-        final (given, asks, visits, allDoses, terms) = v;
+        final (given, asks, visits, allDoses, terms, stock) = v;
         final termList = [for (final t in terms) ('${t['name']}', (t['starts'] as int?) ?? 0, (t['ends'] as int?) ?? 0)];
         final visitRows = byPeriod([for (final x in visits) ((x['time'] as int?) ?? 0, 0)], period, termList);
         final doseRows = byPeriod([for (final d in allDoses) ((d['given'] as int?) ?? 0, (d['cost'] as int?) ?? 0)], period, termList);
@@ -347,6 +377,23 @@ class _DispensaryPageState extends State<DispensaryPage> {
                     title: '${d['name']} × ${d['qty']}',
                     meta: [d['sname'], if (d['dose'] != null) d['dose'], if (d['override'] != null) 'allergy reason: ${d['override']}'].join(' · '),
                     right: s.cash((d['cost'] as int?) ?? 0),
+                  ),
+              ],
+            ),
+            Group(
+              title: 'Stock',
+              empty: 'No medicine in the dispensary store yet. The stock is kept in the stores records.',
+              children: [
+                for (final m in stock)
+                  Item(
+                    icon: Icons.healing_outlined,
+                    tint: ((m['left'] as int?) ?? 0) <= ((m['low'] as int?) ?? 0) ? Tint.red : (m['soon'] != null && (m['soon'] as int) < DateTime.now().millisecondsSinceEpoch + 30 * 86400000) ? Tint.amber : Tint.teal,
+                    title: '${m['name']}',
+                    meta: [
+                      if (((m['left'] as int?) ?? 0) <= ((m['low'] as int?) ?? 0)) 'low',
+                      if (m['soon'] != null) 'expires ${shortDate(m['soon'] as int?)}',
+                    ].join(' · '),
+                    right: '${m['left']} ${m['unit']}',
                   ),
               ],
             ),

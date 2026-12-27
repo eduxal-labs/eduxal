@@ -91,6 +91,27 @@ enum Resource {
   RESOURCE_PAYSLIPS = 81;
   RESOURCE_CLOSINGS = 82;
   RESOURCE_TALLIES = 83;
+  RESOURCE_STORES = 110;
+  RESOURCE_STOCK = 111;
+  RESOURCE_BATCHES = 112;
+  RESOURCE_MOVEMENTS = 113;
+  RESOURCE_COUNTS = 114;
+  RESOURCE_ASSETS = 115;
+  RESOURCE_SERVICES = 116;
+  RESOURCE_BOOKS = 117;
+  RESOURCE_COPIES = 118;
+  RESOURCE_LOANS = 119;
+  RESOURCE_HOUSES = 120;
+  RESOURCE_HOUSESTAFF = 121;
+  RESOURCE_CUBES = 122;
+  RESOURCE_BEDS = 123;
+  RESOURCE_ROLLS = 124;
+  RESOURCE_LEAVES = 125;
+  RESOURCE_MENUS = 126;
+  RESOURCE_MEALS = 127;
+  RESOURCE_LABS = 128;
+  RESOURCE_BOOKINGS = 129;
+  RESOURCE_KEEPING = 130;
   RESOURCE_DOSES = 135;
   RESOURCE_RESTOCKS = 136;
   RESOURCE_CASES = 137;
@@ -1303,6 +1324,7 @@ enum IncidentsAction {
   INCIDENTS_APPEAL = 10; // Appeal
   INCIDENTS_RULE = 11; // Rule on appeal
   INCIDENTS_FOLLOW = 12; // Follow up
+  INCIDENTS_MINE = 13; // View own (read)
 }
 message IncidentsReport {
   bytes event = 1; // 12-byte id
@@ -2012,6 +2034,454 @@ message ClosingsReopen {
 // ---- tallies (83) ----
 enum TalliesAction {
   TALLIES_VIEW = 0; // View (read)
+}
+
+// ---- stores (110) ----
+enum StoresAction {
+  STORES_LIST = 0; // List (read)
+  STORES_ADD = 1; // Add
+  STORES_RENAME = 2; // Rename
+}
+message StoresAdd {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  sint64 kind = 3;
+}
+message StoresRename {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+}
+
+// ---- stock (111) ----
+enum StockAction {
+  STOCK_LIST = 0; // List (read)
+  STOCK_ADD = 1; // Add
+  STOCK_ARCHIVE = 2; // Archive
+  STOCK_EDIT = 3; // Edit
+}
+message StockAdd {
+  bytes id = 1; // 12-byte id
+  bytes store = 2; // 12-byte id
+  string name = 3;
+  string unit = 4;
+  sint64 low = 5;
+  optional string hazard = 6;
+  optional string note = 7;
+}
+message StockArchive {
+  bytes id = 1; // 12-byte id
+  bool archived = 2;
+}
+message StockEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional string unit = 3;
+  optional sint64 low = 4;
+  optional string hazard = 5;
+  optional string note = 6;
+}
+
+// ---- batches (112) ----
+enum BatchesAction {
+  BATCHES_LIST = 0; // List (read)
+}
+
+// ---- movements (113) ----
+enum MovementsAction {
+  MOVEMENTS_LIST = 0; // List (read)
+  MOVEMENTS_RECEIVE = 1; // Receive
+  MOVEMENTS_OUT = 2; // Take out
+  MOVEMENTS_BACK = 3; // Return
+  MOVEMENTS_MOVE = 4; // Move
+  MOVEMENTS_FIX = 5; // Correct
+}
+message MovementsReceive {
+  bytes id = 1; // 12-byte id
+  bytes item = 2; // 12-byte id
+  sint64 qty = 3;
+  optional sint64 cost = 4; // cents
+  optional string code = 5;
+  optional sint64 expiry = 6; // ms since 1970
+  optional string reason = 7;
+  optional sint64 refkind = 8;
+  optional bytes ref = 9; // 12-byte id
+}
+message MovementsOut {
+  bytes id = 1; // 12-byte id
+  bytes item = 2; // 12-byte id
+  sint64 kind = 3;
+  sint64 qty = 4;
+  optional bytes batch = 5; // 12-byte id
+  optional sint64 cost = 6; // cents
+  optional string reason = 7;
+  optional sint64 refkind = 8;
+  optional bytes ref = 9; // 12-byte id
+}
+message MovementsBack {
+  bytes id = 1; // 12-byte id
+  bytes item = 2; // 12-byte id
+  sint64 qty = 3;
+  optional bytes batch = 4; // 12-byte id
+  optional string reason = 5;
+  optional sint64 refkind = 6;
+  optional bytes ref = 7; // 12-byte id
+}
+message MovementsMove {
+  bytes id = 1; // 12-byte id
+  bytes into = 2; // 12-byte id
+  bytes item = 3; // 12-byte id
+  bytes to = 4; // 12-byte id
+  sint64 qty = 5;
+  optional bytes batch = 6; // 12-byte id
+  optional string reason = 7;
+}
+message MovementsFix {
+  bytes id = 1; // 12-byte id
+  bytes item = 2; // 12-byte id
+  sint64 delta = 3;
+  optional bytes batch = 4; // 12-byte id
+  string reason = 5;
+}
+
+// ---- counts (114) ----
+enum CountsAction {
+  COUNTS_LIST = 0; // List (read)
+  COUNTS_COUNT = 1; // Count
+}
+message CountsCount {
+  bytes store = 1; // 12-byte id
+  message LinesItem {
+    bytes id = 1; // 12-byte id
+    bytes item = 2; // 12-byte id
+    sint64 counted = 3;
+    optional string note = 4;
+  }
+  repeated LinesItem lines = 2;
+}
+
+// ---- assets (115) ----
+enum AssetsAction {
+  ASSETS_LIST = 0; // List (read)
+  ASSETS_ADD = 1; // Add
+  ASSETS_EDIT = 2; // Edit
+  ASSETS_STATUS = 3; // Set status
+}
+message AssetsAdd {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  string tag = 3;
+  string category = 4;
+  optional string place = 5;
+  sint64 condition = 6;
+  optional sint64 cost = 7; // cents
+  optional bytes purchase = 8; // 12-byte id
+  optional sint64 bought = 9; // ms since 1970
+  optional string note = 10;
+}
+message AssetsEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional string category = 3;
+  optional string place = 4;
+  optional sint64 condition = 5;
+  optional string note = 6;
+}
+message AssetsStatus {
+  bytes id = 1; // 12-byte id
+  sint64 status = 2;
+  optional string note = 3;
+}
+
+// ---- services (116) ----
+enum ServicesAction {
+  SERVICES_LIST = 0; // List (read)
+  SERVICES_LOG = 1; // Log
+}
+message ServicesLog {
+  bytes id = 1; // 12-byte id
+  bytes asset = 2; // 12-byte id
+  sint64 kind = 3;
+  string note = 4;
+  optional sint64 cost = 5; // cents
+  optional sint64 next = 6; // ms since 1970
+  bool done = 7;
+}
+
+// ---- books (117) ----
+enum BooksAction {
+  BOOKS_LIST = 0; // List (read)
+  BOOKS_ADD = 1; // Add
+  BOOKS_EDIT = 2; // Edit
+}
+message BooksAdd {
+  bytes id = 1; // 12-byte id
+  string title = 2;
+  optional string author = 3;
+  optional string subject = 4;
+  optional string category = 5;
+  optional string shelf = 6;
+  optional string isbn = 7;
+}
+message BooksEdit {
+  bytes id = 1; // 12-byte id
+  optional string title = 2;
+  optional string author = 3;
+  optional string subject = 4;
+  optional string category = 5;
+  optional string shelf = 6;
+}
+
+// ---- copies (118) ----
+enum CopiesAction {
+  COPIES_LIST = 0; // List (read)
+  COPIES_ADD = 1; // Add
+  COPIES_SHELVE = 2; // Shelve
+  COPIES_MEND = 3; // Mend
+}
+message CopiesAdd {
+  bytes id = 1; // 12-byte id
+  bytes book = 2; // 12-byte id
+  string code = 3;
+  optional string shelf = 4;
+}
+message CopiesShelve {
+  bytes id = 1; // 12-byte id
+  optional string shelf = 2;
+}
+message CopiesMend {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- loans (119) ----
+enum LoansAction {
+  LOANS_LIST = 0; // List (read)
+  LOANS_LEND = 1; // Lend
+  LOANS_RENEW = 2; // Renew
+  LOANS_RETURN = 3; // Return
+  LOANS_LOSE = 4; // Lost
+  LOANS_DAMAGE = 5; // Damaged
+}
+message LoansLend {
+  bytes id = 1; // 12-byte id
+  bytes copy = 2; // 12-byte id
+  sint64 kind = 3;
+  bytes borrower = 4; // 12-byte id
+  optional string note = 5;
+}
+message LoansRenew {
+  bytes id = 1; // 12-byte id
+}
+message LoansReturn {
+  bytes id = 1; // 12-byte id
+}
+message LoansLose {
+  bytes id = 1; // 12-byte id
+  optional string note = 2;
+}
+message LoansDamage {
+  bytes id = 1; // 12-byte id
+  optional string note = 2;
+}
+
+// ---- houses (120) ----
+enum HousesAction {
+  HOUSES_LIST = 0; // List (read)
+  HOUSES_ADD = 1; // Add
+  HOUSES_EDIT = 2; // Edit
+}
+message HousesAdd {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  sint64 gender = 3;
+}
+message HousesEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional sint64 gender = 3;
+}
+
+// ---- housestaff (121) ----
+enum HousestaffAction {
+  HOUSESTAFF_LIST = 0; // List (read)
+  HOUSESTAFF_ASSIGN = 1; // Assign
+  HOUSESTAFF_REMOVE = 2; // Remove
+}
+message HousestaffAssign {
+  bytes house = 1; // 12-byte id
+  bytes user = 2; // 12-byte id
+  sint64 role = 3;
+}
+message HousestaffRemove {
+  bytes house = 1; // 12-byte id
+  bytes user = 2; // 12-byte id
+}
+
+// ---- cubes (122) ----
+enum CubesAction {
+  CUBES_LIST = 0; // List (read)
+  CUBES_ADD = 1; // Add
+  CUBES_EDIT = 2; // Edit
+}
+message CubesAdd {
+  bytes id = 1; // 12-byte id
+  bytes house = 2; // 12-byte id
+  string name = 3;
+  sint64 capacity = 4;
+}
+message CubesEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional sint64 capacity = 3;
+}
+
+// ---- beds (123) ----
+enum BedsAction {
+  BEDS_LIST = 0; // List (read)
+  BEDS_PLACE = 1; // Place
+  BEDS_MOVE = 2; // Move
+  BEDS_END = 3; // End
+}
+message BedsPlace {
+  bytes id = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  bytes cube = 3; // 12-byte id
+  bytes term = 4; // 12-byte id
+}
+message BedsMove {
+  bytes id = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  bytes cube = 3; // 12-byte id
+}
+message BedsEnd {
+  bytes student = 1; // 12-byte id
+}
+
+// ---- rolls (124) ----
+enum RollsAction {
+  ROLLS_LIST = 0; // List (read)
+  ROLLS_MARK = 1; // Mark
+}
+message RollsMark {
+  sint64 day = 1; // ms since 1970
+  sint64 round = 2;
+  message MarksItem {
+    bytes student = 1; // 12-byte id
+    bool present = 2;
+    optional string note = 3;
+  }
+  repeated MarksItem marks = 3;
+}
+
+// ---- leaves (125) ----
+enum LeavesAction {
+  LEAVES_LIST = 0; // List (read)
+  LEAVES_OUT = 1; // Out
+  LEAVES_BACK = 2; // Back
+}
+message LeavesOut {
+  bytes id = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  optional sint64 expected = 3; // ms since 1970
+  string reason = 4;
+  optional bytes allowed = 5; // 12-byte id
+}
+message LeavesBack {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- menus (126) ----
+enum MenusAction {
+  MENUS_LIST = 0; // List (read)
+  MENUS_SET = 1; // Set
+  MENUS_CLEAR = 2; // Clear
+}
+message MenusSet {
+  bytes id = 1; // 12-byte id
+  sint64 day = 2; // ms since 1970
+  sint64 meal = 3;
+  string dish = 4;
+  optional string note = 5;
+}
+message MenusClear {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- meals (127) ----
+enum MealsAction {
+  MEALS_LIST = 0; // List (read)
+  MEALS_SERVE = 1; // Serve
+}
+message MealsServe {
+  bytes id = 1; // 12-byte id
+  sint64 day = 2; // ms since 1970
+  sint64 meal = 3;
+  sint64 served = 4;
+  sint64 wasted = 5;
+  optional string note = 6;
+  message LinesItem {
+    bytes id = 1; // 12-byte id
+    bytes item = 2; // 12-byte id
+    sint64 qty = 3;
+    optional bytes batch = 4; // 12-byte id
+    bool waste = 5;
+  }
+  repeated LinesItem lines = 7;
+}
+
+// ---- labs (128) ----
+enum LabsAction {
+  LABS_LIST = 0; // List (read)
+  LABS_ADD = 1; // Add
+  LABS_EDIT = 2; // Edit
+}
+message LabsAdd {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  optional bytes store = 3; // 12-byte id
+  optional string place = 4;
+}
+message LabsEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional string place = 3;
+}
+
+// ---- bookings (129) ----
+enum BookingsAction {
+  BOOKINGS_LIST = 0; // List (read)
+  BOOKINGS_BOOK = 1; // Book
+  BOOKINGS_CANCEL = 2; // Cancel
+  BOOKINGS_FINISH = 3; // Finish
+}
+message BookingsBook {
+  bytes id = 1; // 12-byte id
+  bytes lab = 2; // 12-byte id
+  bytes teacher = 3; // 12-byte id
+  optional bytes stream = 4; // 12-byte id
+  optional bytes subject = 5; // 12-byte id
+  string topic = 6;
+  sint64 starts = 7; // ms since 1970
+  sint64 ends = 8; // ms since 1970
+}
+message BookingsCancel {
+  bytes id = 1; // 12-byte id
+}
+message BookingsFinish {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- keeping (130) ----
+enum KeepingAction {
+  KEEPING_VIEW = 0; // View (read)
+  KEEPING_BOARDING = 1; // Set boarding
+  KEEPING_LIBRARY = 2; // Set loan limits
+}
+message KeepingBoarding {
+  bool on = 1;
+}
+message KeepingLibrary {
+  sint64 max = 1;
+  sint64 days = 2;
 }
 
 // ---- doses (135) ----

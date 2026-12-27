@@ -7,6 +7,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -71,6 +72,7 @@ class _DamageFormPageState extends State<DamageFormPage> {
   late final List<StudentHit> who = [...widget.students];
   final shares = <String, TextEditingController>{};
   int kind = 4;
+  ({String id, String name})? thing;
   bool lost = false, saved = false, custom = false;
 
   @override
@@ -90,7 +92,7 @@ class _DamageFormPageState extends State<DamageFormPage> {
   }
 
   String? get problem => total == null || who.isEmpty ? null : sharesProblem(total!, amounts);
-  bool get ok => label.text.trim().isNotEmpty && what.text.trim().isNotEmpty && total != null && problem == null && kind == 4;
+  bool get ok => label.text.trim().isNotEmpty && what.text.trim().isNotEmpty && total != null && problem == null && (kind == 4 || thing != null);
 
   void _save() {
     final s = School.of(context);
@@ -98,10 +100,10 @@ class _DamageFormPageState extends State<DamageFormPage> {
     s.sync.act(
       'damages',
       'report',
-      DamagesReport(id: id, event: widget.event, kind: Int64(kind), label: label.text.trim(), what: what.text.trim(), cost: Int64(total!), loss: Int64(lost ? 1 : 0), students: [for (final w in who) bytesOf(w.id)], amounts: [for (final x in a) Int64(x)]),
+      DamagesReport(id: id, event: widget.event, kind: Int64(kind), thing: kind == 4 ? null : bytesOf(thing!.id), label: label.text.trim(), what: what.text.trim(), cost: Int64(total!), loss: Int64(lost ? 1 : 0), students: [for (final w in who) bytesOf(w.id)], amounts: [for (final x in a) Int64(x)]),
       what: 'Reported damage: ${label.text.trim()}',
       local: (l) {
-        l.put('damages', {'id': id, 'event': widget.event, 'kind': kind, 'label': label.text.trim(), 'what': what.text.trim(), 'cost': total, 'loss': lost ? 1 : 0, 'state': 0, 'staff': s.meBytes, 'created': now, 'updated': now});
+        l.put('damages', {'id': id, 'event': widget.event, 'kind': kind, 'thing': kind == 4 ? null : bytesOf(thing!.id), 'label': label.text.trim(), 'what': what.text.trim(), 'cost': total, 'loss': lost ? 1 : 0, 'state': 0, 'staff': s.meBytes, 'created': now, 'updated': now});
         for (var i = 0; i < who.length; i++) {
           l.put('shares', {'damage': id, 'student': bytesOf(who[i].id), 'amount': a[i], 'created': now});
         }
@@ -127,8 +129,26 @@ class _DamageFormPageState extends State<DamageFormPage> {
           const SizedBox(height: 14),
           FormWidth(
             children: [
-              Field(label: 'Kind', child: Wrap(spacing: 8, runSpacing: 8, children: [for (var i = 0; i < damageKinds.length; i++) Toggle(damageKinds[i], on: kind == i, onTap: () => setState(() => kind = i))])),
-              if (kind != 4) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Equipment, library and stock records are not connected to this school yet. Use Other item.')),
+              Field(label: 'Kind', child: Wrap(spacing: 8, runSpacing: 8, children: [for (var i = 0; i < damageKinds.length; i++) Toggle(damageKinds[i], on: kind == i, onTap: () => setState(() {
+                kind = i;
+                thing = null;
+              }))])),
+              if (kind != 4)
+                Field(
+                  label: damageKinds[kind],
+                  child: PickField(
+                    value: thing?.name,
+                    placeholder: 'Choose from the records',
+                    icon: Icons.search,
+                    onTap: () async {
+                      final t = await pickThing(context, kind);
+                      if (t != null) {
+                        setState(() => thing = t);
+                        if (label.text.trim().isEmpty) label.text = t.name;
+                      }
+                    },
+                  ),
+                ),
               Field(label: 'Item', child: TextField(controller: label, decoration: box(hint: 'For example: window pane'), onChanged: (_) => setState(() {}))),
               Field(label: 'What happened', child: TextField(controller: what, minLines: 2, maxLines: 5, decoration: box(hint: 'How it was damaged or lost'), onChanged: (_) => setState(() {}))),
               Field(label: 'Cost', child: TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: s.cash(0)), onChanged: (_) => setState(() {}))),
@@ -165,6 +185,38 @@ class _DamageFormPageState extends State<DamageFormPage> {
       ),
     );
   }
+}
+
+/// Things a charge can be about, from the school's equipment, library and stock records: 0 lab equipment, 1 library copy, 2 boarding item, 3 stock item.
+List<({String id, String name})> thingsOf(Db db, int kind, [String q = '', bool anyCategory = false]) {
+  final like = '%${q.trim().toLowerCase()}%';
+  final rows = switch (kind) {
+    1 => db.hasTable('copies') ? db.select("SELECT c.id, b.title || ' ' || c.code AS name FROM copies c JOIN books b ON b.id = c.book WHERE lower(b.title || ' ' || c.code) LIKE ? ORDER BY name LIMIT 60", [like]) : const <Map<String, Object?>>[],
+    3 => db.hasTable('stock') ? db.select("SELECT id, name FROM stock WHERE archived = 0 AND lower(name) LIKE ? ORDER BY name LIMIT 60", [like]) : const <Map<String, Object?>>[],
+    _ => db.hasTable('assets') ? db.select("SELECT id, name || ' ' || tag AS name FROM assets WHERE status != 4 AND lower(name || ' ' || tag || ' ' || category) LIKE ? AND (? = 1 OR lower(category) LIKE ?) ORDER BY name LIMIT 60", [like, anyCategory ? 1 : 0, kind == 2 ? 'board%' : 'lab%']) : const <Map<String, Object?>>[],
+  };
+  return [for (final r in rows) (id: hexOf(r['id']), name: '${r['name']}')];
+}
+
+Future<({String id, String name})?> pickThing(BuildContext context, int kind) {
+  final s = School.of(context);
+  return sheet<({String id, String name})>(
+    context,
+    title: damageKinds[kind],
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) {
+        final all = thingsOf(s.db, kind);
+        final rows = all.isEmpty && kind != 3 && kind != 1 ? thingsOf(s.db, kind, '', true) : all;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (rows.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('Nothing recorded yet.'))),
+            for (final t in rows) Choice(title: t.name, selected: false, onTap: () => Navigator.of(c).pop(t)),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 /// One charge: shares and what each still owes, approving, reversals, repairs and replacement.

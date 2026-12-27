@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/data/db.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/schema.dart';
+import 'package:eduxal_school/screens/care_charges.dart' show thingsOf;
 import 'package:eduxal_school/screens/care_health.dart';
 import 'package:eduxal_school/screens/care_logic.dart';
 import 'package:eduxal_school/sync/school.dart';
@@ -44,7 +45,10 @@ void main() {
     expect(statusOnly({'outcome': 3}), 'Resting in the sick bay');
     expect(statusOnly({'outcome': 1}), 'Sent home');
     expect(statusOnly({'outcome': 0}), isNull);
+    expect(hasDetails({'outcome': 3, 'complaint': ''}), isFalse, reason: 'hidden columns arrive empty');
     expect(hasDetails({'outcome': 3, 'complaint': null}), isFalse);
+    expect(complaintOrStatus({'outcome': 3, 'complaint': ''}), 'Resting in the sick bay');
+    expect(complaintOrStatus({'outcome': 3, 'complaint': 'Fever'}), 'Fever');
     expect(hasDetails({'outcome': 3, 'complaint': 'Fever'}), isTrue);
   });
 
@@ -97,6 +101,27 @@ void main() {
       Schema.from(raw).apply(db);
     });
     tearDown(() => db.close());
+
+    test('medicine is what the dispensary store holds and has not expired; things are found in the records', () {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final disp = bytesOf('d1' * 12), kitchen = bytesOf('d2' * 12), pana = bytesOf('a1' * 12), rice = bytesOf('a2' * 12), old = bytesOf('a3' * 12);
+      db.execute('INSERT INTO stores (id, name, kind, created) VALUES (?, ?, 4, ?)', [disp, 'Dispensary', now]);
+      db.execute('INSERT INTO stores (id, name, kind, created) VALUES (?, ?, 1, ?)', [kitchen, 'Kitchen', now]);
+      for (final (id, store, name, bal) in [(pana, disp, 'Panadol', 8), (rice, kitchen, 'Rice', 9), (old, disp, 'Amoxil', 4)]) {
+        db.execute('INSERT INTO stock (id, store, name, unit, low, balance, archived, created, updated) VALUES (?, ?, ?, ?, 2, ?, 0, ?, ?)', [id, store, name, 'tab', bal, now, now]);
+      }
+      db.execute('INSERT INTO batches (id, item, code, expiry, qty, received) VALUES (?, ?, ?, ?, 5, ?)', [bytesOf('b1' * 12), pana, 'A', now + 86400000, now]);
+      db.execute('INSERT INTO batches (id, item, code, expiry, qty, received) VALUES (?, ?, ?, ?, 3, ?)', [bytesOf('b2' * 12), pana, 'B', now - 1000, now]);
+      db.execute('INSERT INTO batches (id, item, code, expiry, qty, received) VALUES (?, ?, ?, ?, 4, ?)', [bytesOf('b3' * 12), old, 'C', now - 1000, now]);
+      final m = {for (final x in medicineChoices(db)) x.name: x.left};
+      expect(m, {'Amoxil': 0, 'Panadol': 5}, reason: 'kitchen stock is not medicine; expired batches are not offered');
+      db.execute('INSERT INTO assets (id, name, tag, category, condition, status, created, updated) VALUES (?, ?, ?, ?, 0, 0, ?, ?)', [bytesOf('c1' * 12), 'Microscope', 'LAB-1', 'Laboratory', now, now]);
+      db.execute('INSERT INTO assets (id, name, tag, category, condition, status, created, updated) VALUES (?, ?, ?, ?, 0, 0, ?, ?)', [bytesOf('c2' * 12), 'Mattress', 'BRD-1', 'Boarding', now, now]);
+      expect([for (final t in thingsOf(db, 0)) t.name], ['Microscope LAB-1']);
+      expect([for (final t in thingsOf(db, 2)) t.name], ['Mattress BRD-1']);
+      expect(thingsOf(db, 3, 'pana').single.name, 'Panadol');
+      expect(thingsOf(db, 1), isEmpty);
+    });
 
     test('the tables and columns the screens read are in the contract', () {
       final now = DateTime.now().millisecondsSinceEpoch;
