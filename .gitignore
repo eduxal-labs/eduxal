@@ -71,3 +71,4 @@ test_materials/
 *.pdf
 *.xlsx
 
+packages/eduxal_core/build/
