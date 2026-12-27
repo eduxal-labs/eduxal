@@ -39,6 +39,8 @@ import '../screens/audit_page.dart' show AuditPage;
 import '../screens/children.dart';
 import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
+import '../screens/finance.dart';
+import '../screens/finance_data.dart' show hasFinance;
 import '../screens/office.dart';
 import '../screens/school_tab.dart';
 
@@ -86,6 +88,8 @@ const _destInfo = {
   'terms': Dest('terms', 'Timetable', Icons.event_outlined, 'School'),
   // exams, grades, fees, health, discipline and notices belong to a term, so they open inside one
   'academics': Dest('academics', 'Academics', Icons.school_outlined, 'School'),
+  // money has a tab of its own: Overview, Fees, Expenses, Purchases, Salaries (fees used to sit inside a term)
+  'finance': Dest('finance', 'Finance', Icons.account_balance_wallet_outlined, 'Money'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
 };
@@ -97,7 +101,7 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'people', 'terms', 'roles', 'history', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'people', 'terms', 'roles', 'history', 'school'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
@@ -106,7 +110,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -144,6 +148,7 @@ Widget destPage(String key) => switch (key) {
   'today' => const TodayScreen(),
   'history' => const AuditPage(),
   'academics' => const AcademicsScreen(),
+  'finance' => const FinanceScreen(),
   _ => areaPage(key),
 };
 
@@ -227,6 +232,8 @@ class _SchoolShellState extends State<SchoolShell> {
   /// switches tab (Back returns), anything else opens as a full page with a back button.
   /// Desktop: switches the content (Back returns).
   void _select(String key) {
+    // an old link to Fees opens Finance
+    if (key == 'fees') key = 'finance';
     final wide = isWide(context);
     // a term's section (a Home card about fees, a notification about a visit): open the current
     // term at that section; with no term yet, the Academics list
@@ -323,7 +330,7 @@ class _SchoolShellState extends State<SchoolShell> {
           name: name,
           sync: _sync,
           access: access,
-          currency: _currency(school?['country'] as String?),
+          currency: (_sync.db.value('SELECT currency FROM settings WHERE currency IS NOT NULL LIMIT 1') as String?) ?? _currency(school?['country'] as String?),
           openSection: _select,
         );
         _ctx = ctx;

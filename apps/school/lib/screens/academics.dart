@@ -19,7 +19,6 @@ import 'office_discipline.dart';
 import 'grades.dart';
 import 'grades_class.dart' show deleteTerm;
 import 'office_exams.dart';
-import 'office_fees.dart';
 import 'office_health.dart';
 import 'office_notices.dart';
 
@@ -49,14 +48,13 @@ class TermSection {
 const _sections = [
   TermSection('grades', 'Grades', Icons.school_outlined),
   TermSection('exams', 'Exams', Icons.description_outlined),
-  TermSection('fees', 'Fees', Icons.account_balance_wallet_outlined),
   TermSection('health', 'Health', Icons.medical_services_outlined),
   TermSection('discipline', 'Discipline', Icons.flag_outlined),
   TermSection('notices', 'Notices', Icons.campaign_outlined),
 ];
 
 /// The sections that sit inside a term (the office areas that moved there, and grades).
-const termAreas = {'grades', 'exams', 'fees', 'health', 'discipline', 'notices'};
+const termAreas = {'grades', 'exams', 'health', 'discipline', 'notices'};
 
 /// The sections this person may open inside a term.
 List<TermSection> termSectionsFor(Access a) {
@@ -73,7 +71,6 @@ bool hasAcademics(Access a) => termSectionsFor(a).isNotEmpty;
 Widget _sectionPage(String key) => switch (key) {
   'grades' => const GradesArea(),
   'exams' => const ExamsArea(),
-  'fees' => const FeesArea(),
   'health' => const HealthArea(),
   'discipline' => const DisciplineArea(),
   'notices' => const NoticesArea(),

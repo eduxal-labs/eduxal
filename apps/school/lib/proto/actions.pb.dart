@@ -11055,6 +11055,227 @@ class StructuresRefresh extends $pb.GeneratedMessage {
   void clearId() => $_clearField(1);
 }
 
+class StructuresPlan extends $pb.GeneratedMessage {
+  factory StructuresPlan({
+    $core.List<$core.int>? id,
+    $core.String? name,
+    $fixnum.Int64? kind,
+    $core.List<$core.int>? term,
+    $fixnum.Int64? year,
+    $fixnum.Int64? scope,
+    $core.List<$core.int>? object,
+    $fixnum.Int64? due,
+  }) {
+    final result = StructuresPlan._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (kind != null) result.kind = kind;
+    if (term != null) result.term = term;
+    if (year != null) result.year = year;
+    if (scope != null) result.scope = scope;
+    if (object != null) result.object = object;
+    if (due != null) result.due = due;
+    return result;
+  }
+
+  StructuresPlan._();
+
+  factory StructuresPlan.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StructuresPlan()..mergeFromBuffer(data, registry);
+  factory StructuresPlan.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StructuresPlan()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StructuresPlan',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: StructuresPlan.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'term', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'year', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'scope', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'object', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'due', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StructuresPlan clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StructuresPlan copyWith(void Function(StructuresPlan) updates) =>
+      super.copyWith((message) => updates(message as StructuresPlan))
+          as StructuresPlan;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StructuresPlan() / StructuresPlan.new instead')
+  static StructuresPlan create() => StructuresPlan._();
+  static $pb.GeneratedMessage $_createMessage() => StructuresPlan._();
+  @$core.override
+  StructuresPlan createEmptyInstance() => StructuresPlan._();
+  @$core.pragma('dart2js:noInline')
+  static StructuresPlan getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StructuresPlan>(
+          StructuresPlan.$_createMessage);
+  static StructuresPlan? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get kind => $_getI64(2);
+  @$pb.TagNumber(3)
+  set kind($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasKind() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearKind() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get term => $_getN(3);
+  @$pb.TagNumber(4)
+  set term($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTerm() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTerm() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get year => $_getI64(4);
+  @$pb.TagNumber(5)
+  set year($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasYear() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearYear() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get scope => $_getI64(5);
+  @$pb.TagNumber(6)
+  set scope($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasScope() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearScope() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get object => $_getN(6);
+  @$pb.TagNumber(7)
+  set object($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasObject() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearObject() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get due => $_getI64(7);
+  @$pb.TagNumber(8)
+  set due($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasDue() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearDue() => $_clearField(8);
+}
+
+class StructuresAssign extends $pb.GeneratedMessage {
+  factory StructuresAssign({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? term,
+  }) {
+    final result = StructuresAssign._();
+    if (id != null) result.id = id;
+    if (term != null) result.term = term;
+    return result;
+  }
+
+  StructuresAssign._();
+
+  factory StructuresAssign.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StructuresAssign()..mergeFromBuffer(data, registry);
+  factory StructuresAssign.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StructuresAssign()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StructuresAssign',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: StructuresAssign.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'term', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StructuresAssign clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StructuresAssign copyWith(void Function(StructuresAssign) updates) =>
+      super.copyWith((message) => updates(message as StructuresAssign))
+          as StructuresAssign;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StructuresAssign() / StructuresAssign.new instead')
+  static StructuresAssign create() => StructuresAssign._();
+  static $pb.GeneratedMessage $_createMessage() => StructuresAssign._();
+  @$core.override
+  StructuresAssign createEmptyInstance() => StructuresAssign._();
+  @$core.pragma('dart2js:noInline')
+  static StructuresAssign getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StructuresAssign>(
+          StructuresAssign.$_createMessage);
+  static StructuresAssign? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get term => $_getN(1);
+  @$pb.TagNumber(2)
+  set term($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTerm() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTerm() => $_clearField(2);
+}
+
 class FeesAdd extends $pb.GeneratedMessage {
   factory FeesAdd({
     $core.List<$core.int>? id,
@@ -14623,6 +14844,122 @@ class SettingsCaps extends $pb.GeneratedMessage {
   void clearLessons() => $_clearField(2);
 }
 
+class SettingsCurrency extends $pb.GeneratedMessage {
+  factory SettingsCurrency({
+    $core.String? currency,
+  }) {
+    final result = SettingsCurrency._();
+    if (currency != null) result.currency = currency;
+    return result;
+  }
+
+  SettingsCurrency._();
+
+  factory SettingsCurrency.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsCurrency()..mergeFromBuffer(data, registry);
+  factory SettingsCurrency.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsCurrency()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsCurrency',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsCurrency.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'currency')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsCurrency clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsCurrency copyWith(void Function(SettingsCurrency) updates) =>
+      super.copyWith((message) => updates(message as SettingsCurrency))
+          as SettingsCurrency;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsCurrency() / SettingsCurrency.new instead')
+  static SettingsCurrency create() => SettingsCurrency._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsCurrency._();
+  @$core.override
+  SettingsCurrency createEmptyInstance() => SettingsCurrency._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsCurrency getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsCurrency>(
+          SettingsCurrency.$_createMessage);
+  static SettingsCurrency? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get currency => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set currency($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCurrency() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCurrency() => $_clearField(1);
+}
+
+class SettingsRelax extends $pb.GeneratedMessage {
+  factory SettingsRelax({
+    $core.bool? relaxed,
+  }) {
+    final result = SettingsRelax._();
+    if (relaxed != null) result.relaxed = relaxed;
+    return result;
+  }
+
+  SettingsRelax._();
+
+  factory SettingsRelax.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsRelax()..mergeFromBuffer(data, registry);
+  factory SettingsRelax.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsRelax()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsRelax',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsRelax.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'relaxed')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsRelax clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsRelax copyWith(void Function(SettingsRelax) updates) =>
+      super.copyWith((message) => updates(message as SettingsRelax))
+          as SettingsRelax;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsRelax() / SettingsRelax.new instead')
+  static SettingsRelax create() => SettingsRelax._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsRelax._();
+  @$core.override
+  SettingsRelax createEmptyInstance() => SettingsRelax._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsRelax getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsRelax>(
+          SettingsRelax.$_createMessage);
+  static SettingsRelax? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get relaxed => $_getBF(0);
+  @$pb.TagNumber(1)
+  set relaxed($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRelaxed() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRelaxed() => $_clearField(1);
+}
+
 class HoursSet_RowsItem extends $pb.GeneratedMessage {
   factory HoursSet_RowsItem({
     $fixnum.Int64? day,
@@ -17213,6 +17550,2343 @@ class LimitsRemove extends $pb.GeneratedMessage {
   $core.bool hasId() => $_has(0);
   @$pb.TagNumber(1)
   void clearId() => $_clearField(1);
+}
+
+class CategoriesAdd extends $pb.GeneratedMessage {
+  factory CategoriesAdd({
+    $core.List<$core.int>? id,
+    $core.String? name,
+  }) {
+    final result = CategoriesAdd._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  CategoriesAdd._();
+
+  factory CategoriesAdd.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CategoriesAdd()..mergeFromBuffer(data, registry);
+  factory CategoriesAdd.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CategoriesAdd()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CategoriesAdd',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: CategoriesAdd.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CategoriesAdd clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CategoriesAdd copyWith(void Function(CategoriesAdd) updates) =>
+      super.copyWith((message) => updates(message as CategoriesAdd))
+          as CategoriesAdd;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CategoriesAdd() / CategoriesAdd.new instead')
+  static CategoriesAdd create() => CategoriesAdd._();
+  static $pb.GeneratedMessage $_createMessage() => CategoriesAdd._();
+  @$core.override
+  CategoriesAdd createEmptyInstance() => CategoriesAdd._();
+  @$core.pragma('dart2js:noInline')
+  static CategoriesAdd getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CategoriesAdd>(
+          CategoriesAdd.$_createMessage);
+  static CategoriesAdd? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+}
+
+class CategoriesRename extends $pb.GeneratedMessage {
+  factory CategoriesRename({
+    $core.List<$core.int>? id,
+    $core.String? name,
+  }) {
+    final result = CategoriesRename._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  CategoriesRename._();
+
+  factory CategoriesRename.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CategoriesRename()..mergeFromBuffer(data, registry);
+  factory CategoriesRename.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CategoriesRename()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CategoriesRename',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: CategoriesRename.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CategoriesRename clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CategoriesRename copyWith(void Function(CategoriesRename) updates) =>
+      super.copyWith((message) => updates(message as CategoriesRename))
+          as CategoriesRename;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CategoriesRename() / CategoriesRename.new instead')
+  static CategoriesRename create() => CategoriesRename._();
+  static $pb.GeneratedMessage $_createMessage() => CategoriesRename._();
+  @$core.override
+  CategoriesRename createEmptyInstance() => CategoriesRename._();
+  @$core.pragma('dart2js:noInline')
+  static CategoriesRename getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CategoriesRename>(
+          CategoriesRename.$_createMessage);
+  static CategoriesRename? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+}
+
+class CategoriesRemove extends $pb.GeneratedMessage {
+  factory CategoriesRemove({
+    $core.List<$core.int>? id,
+  }) {
+    final result = CategoriesRemove._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  CategoriesRemove._();
+
+  factory CategoriesRemove.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CategoriesRemove()..mergeFromBuffer(data, registry);
+  factory CategoriesRemove.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CategoriesRemove()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CategoriesRemove',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: CategoriesRemove.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CategoriesRemove clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CategoriesRemove copyWith(void Function(CategoriesRemove) updates) =>
+      super.copyWith((message) => updates(message as CategoriesRemove))
+          as CategoriesRemove;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CategoriesRemove() / CategoriesRemove.new instead')
+  static CategoriesRemove create() => CategoriesRemove._();
+  static $pb.GeneratedMessage $_createMessage() => CategoriesRemove._();
+  @$core.override
+  CategoriesRemove createEmptyInstance() => CategoriesRemove._();
+  @$core.pragma('dart2js:noInline')
+  static CategoriesRemove getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CategoriesRemove>(
+          CategoriesRemove.$_createMessage);
+  static CategoriesRemove? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class ExpensesPost extends $pb.GeneratedMessage {
+  factory ExpensesPost({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? category,
+    $fixnum.Int64? day,
+    $fixnum.Int64? amount,
+    $core.String? payee,
+    $fixnum.Int64? method,
+    $core.String? reference,
+    $core.List<$core.int>? department,
+    $core.String? note,
+  }) {
+    final result = ExpensesPost._();
+    if (id != null) result.id = id;
+    if (category != null) result.category = category;
+    if (day != null) result.day = day;
+    if (amount != null) result.amount = amount;
+    if (payee != null) result.payee = payee;
+    if (method != null) result.method = method;
+    if (reference != null) result.reference = reference;
+    if (department != null) result.department = department;
+    if (note != null) result.note = note;
+    return result;
+  }
+
+  ExpensesPost._();
+
+  factory ExpensesPost.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExpensesPost()..mergeFromBuffer(data, registry);
+  factory ExpensesPost.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExpensesPost()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExpensesPost',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExpensesPost.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'category', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'day', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'amount', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(5, _omitFieldNames ? '' : 'payee')
+    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'method', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(7, _omitFieldNames ? '' : 'reference')
+    ..a<$core.List<$core.int>>(
+        8, _omitFieldNames ? '' : 'department', $pb.PbFieldType.OY)
+    ..aOS(9, _omitFieldNames ? '' : 'note')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExpensesPost clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExpensesPost copyWith(void Function(ExpensesPost) updates) =>
+      super.copyWith((message) => updates(message as ExpensesPost))
+          as ExpensesPost;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExpensesPost() / ExpensesPost.new instead')
+  static ExpensesPost create() => ExpensesPost._();
+  static $pb.GeneratedMessage $_createMessage() => ExpensesPost._();
+  @$core.override
+  ExpensesPost createEmptyInstance() => ExpensesPost._();
+  @$core.pragma('dart2js:noInline')
+  static ExpensesPost getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExpensesPost>(
+          ExpensesPost.$_createMessage);
+  static ExpensesPost? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get category => $_getN(1);
+  @$pb.TagNumber(2)
+  set category($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCategory() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCategory() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get day => $_getI64(2);
+  @$pb.TagNumber(3)
+  set day($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDay() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDay() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get amount => $_getI64(3);
+  @$pb.TagNumber(4)
+  set amount($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAmount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAmount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get payee => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set payee($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPayee() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPayee() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get method => $_getI64(5);
+  @$pb.TagNumber(6)
+  set method($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMethod() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMethod() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get reference => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set reference($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasReference() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearReference() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.List<$core.int> get department => $_getN(7);
+  @$pb.TagNumber(8)
+  set department($core.List<$core.int> value) => $_setBytes(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasDepartment() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearDepartment() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get note => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set note($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasNote() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearNote() => $_clearField(9);
+}
+
+class ExpensesReverse extends $pb.GeneratedMessage {
+  factory ExpensesReverse({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? expense,
+    $core.String? reason,
+  }) {
+    final result = ExpensesReverse._();
+    if (id != null) result.id = id;
+    if (expense != null) result.expense = expense;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  ExpensesReverse._();
+
+  factory ExpensesReverse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExpensesReverse()..mergeFromBuffer(data, registry);
+  factory ExpensesReverse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExpensesReverse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExpensesReverse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExpensesReverse.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'expense', $pb.PbFieldType.OY)
+    ..aOS(3, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExpensesReverse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExpensesReverse copyWith(void Function(ExpensesReverse) updates) =>
+      super.copyWith((message) => updates(message as ExpensesReverse))
+          as ExpensesReverse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExpensesReverse() / ExpensesReverse.new instead')
+  static ExpensesReverse create() => ExpensesReverse._();
+  static $pb.GeneratedMessage $_createMessage() => ExpensesReverse._();
+  @$core.override
+  ExpensesReverse createEmptyInstance() => ExpensesReverse._();
+  @$core.pragma('dart2js:noInline')
+  static ExpensesReverse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExpensesReverse>(
+          ExpensesReverse.$_createMessage);
+  static ExpensesReverse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get expense => $_getN(1);
+  @$pb.TagNumber(2)
+  set expense($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpense() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpense() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get reason => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set reason($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasReason() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearReason() => $_clearField(3);
+}
+
+class PurchasesCreate extends $pb.GeneratedMessage {
+  factory PurchasesCreate({
+    $core.List<$core.int>? id,
+    $core.String? title,
+    $core.List<$core.int>? department,
+    $core.List<$core.int>? category,
+    $core.String? payee,
+  }) {
+    final result = PurchasesCreate._();
+    if (id != null) result.id = id;
+    if (title != null) result.title = title;
+    if (department != null) result.department = department;
+    if (category != null) result.category = category;
+    if (payee != null) result.payee = payee;
+    return result;
+  }
+
+  PurchasesCreate._();
+
+  factory PurchasesCreate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesCreate()..mergeFromBuffer(data, registry);
+  factory PurchasesCreate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesCreate()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesCreate',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesCreate.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'department', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'category', $pb.PbFieldType.OY)
+    ..aOS(5, _omitFieldNames ? '' : 'payee')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesCreate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesCreate copyWith(void Function(PurchasesCreate) updates) =>
+      super.copyWith((message) => updates(message as PurchasesCreate))
+          as PurchasesCreate;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesCreate() / PurchasesCreate.new instead')
+  static PurchasesCreate create() => PurchasesCreate._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesCreate._();
+  @$core.override
+  PurchasesCreate createEmptyInstance() => PurchasesCreate._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesCreate getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesCreate>(
+          PurchasesCreate.$_createMessage);
+  static PurchasesCreate? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get department => $_getN(2);
+  @$pb.TagNumber(3)
+  set department($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDepartment() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDepartment() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get category => $_getN(3);
+  @$pb.TagNumber(4)
+  set category($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCategory() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCategory() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get payee => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set payee($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPayee() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPayee() => $_clearField(5);
+}
+
+class PurchasesEdit extends $pb.GeneratedMessage {
+  factory PurchasesEdit({
+    $core.List<$core.int>? id,
+    $core.String? title,
+    $core.List<$core.int>? department,
+    $core.List<$core.int>? category,
+    $core.String? payee,
+  }) {
+    final result = PurchasesEdit._();
+    if (id != null) result.id = id;
+    if (title != null) result.title = title;
+    if (department != null) result.department = department;
+    if (category != null) result.category = category;
+    if (payee != null) result.payee = payee;
+    return result;
+  }
+
+  PurchasesEdit._();
+
+  factory PurchasesEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesEdit()..mergeFromBuffer(data, registry);
+  factory PurchasesEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesEdit',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesEdit.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'department', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'category', $pb.PbFieldType.OY)
+    ..aOS(5, _omitFieldNames ? '' : 'payee')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesEdit copyWith(void Function(PurchasesEdit) updates) =>
+      super.copyWith((message) => updates(message as PurchasesEdit))
+          as PurchasesEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesEdit() / PurchasesEdit.new instead')
+  static PurchasesEdit create() => PurchasesEdit._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesEdit._();
+  @$core.override
+  PurchasesEdit createEmptyInstance() => PurchasesEdit._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesEdit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesEdit>(
+          PurchasesEdit.$_createMessage);
+  static PurchasesEdit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get department => $_getN(2);
+  @$pb.TagNumber(3)
+  set department($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDepartment() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDepartment() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get category => $_getN(3);
+  @$pb.TagNumber(4)
+  set category($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCategory() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCategory() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get payee => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set payee($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPayee() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPayee() => $_clearField(5);
+}
+
+class PurchasesSubmit extends $pb.GeneratedMessage {
+  factory PurchasesSubmit({
+    $core.List<$core.int>? id,
+  }) {
+    final result = PurchasesSubmit._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  PurchasesSubmit._();
+
+  factory PurchasesSubmit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesSubmit()..mergeFromBuffer(data, registry);
+  factory PurchasesSubmit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesSubmit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesSubmit',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesSubmit.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesSubmit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesSubmit copyWith(void Function(PurchasesSubmit) updates) =>
+      super.copyWith((message) => updates(message as PurchasesSubmit))
+          as PurchasesSubmit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesSubmit() / PurchasesSubmit.new instead')
+  static PurchasesSubmit create() => PurchasesSubmit._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesSubmit._();
+  @$core.override
+  PurchasesSubmit createEmptyInstance() => PurchasesSubmit._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesSubmit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesSubmit>(
+          PurchasesSubmit.$_createMessage);
+  static PurchasesSubmit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class PurchasesApprove extends $pb.GeneratedMessage {
+  factory PurchasesApprove({
+    $core.List<$core.int>? id,
+  }) {
+    final result = PurchasesApprove._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  PurchasesApprove._();
+
+  factory PurchasesApprove.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesApprove()..mergeFromBuffer(data, registry);
+  factory PurchasesApprove.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesApprove()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesApprove',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesApprove.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesApprove clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesApprove copyWith(void Function(PurchasesApprove) updates) =>
+      super.copyWith((message) => updates(message as PurchasesApprove))
+          as PurchasesApprove;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesApprove() / PurchasesApprove.new instead')
+  static PurchasesApprove create() => PurchasesApprove._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesApprove._();
+  @$core.override
+  PurchasesApprove createEmptyInstance() => PurchasesApprove._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesApprove getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesApprove>(
+          PurchasesApprove.$_createMessage);
+  static PurchasesApprove? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class PurchasesReject extends $pb.GeneratedMessage {
+  factory PurchasesReject({
+    $core.List<$core.int>? id,
+    $core.String? reason,
+  }) {
+    final result = PurchasesReject._();
+    if (id != null) result.id = id;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  PurchasesReject._();
+
+  factory PurchasesReject.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesReject()..mergeFromBuffer(data, registry);
+  factory PurchasesReject.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesReject()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesReject',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesReject.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesReject clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesReject copyWith(void Function(PurchasesReject) updates) =>
+      super.copyWith((message) => updates(message as PurchasesReject))
+          as PurchasesReject;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesReject() / PurchasesReject.new instead')
+  static PurchasesReject create() => PurchasesReject._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesReject._();
+  @$core.override
+  PurchasesReject createEmptyInstance() => PurchasesReject._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesReject getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesReject>(
+          PurchasesReject.$_createMessage);
+  static PurchasesReject? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get reason => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
+}
+
+class PurchasesRevise extends $pb.GeneratedMessage {
+  factory PurchasesRevise({
+    $core.List<$core.int>? id,
+  }) {
+    final result = PurchasesRevise._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  PurchasesRevise._();
+
+  factory PurchasesRevise.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesRevise()..mergeFromBuffer(data, registry);
+  factory PurchasesRevise.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesRevise()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesRevise',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesRevise.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesRevise clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesRevise copyWith(void Function(PurchasesRevise) updates) =>
+      super.copyWith((message) => updates(message as PurchasesRevise))
+          as PurchasesRevise;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesRevise() / PurchasesRevise.new instead')
+  static PurchasesRevise create() => PurchasesRevise._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesRevise._();
+  @$core.override
+  PurchasesRevise createEmptyInstance() => PurchasesRevise._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesRevise getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesRevise>(
+          PurchasesRevise.$_createMessage);
+  static PurchasesRevise? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class PurchasesRelease extends $pb.GeneratedMessage {
+  factory PurchasesRelease({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? expense,
+    $fixnum.Int64? method,
+    $core.String? reference,
+  }) {
+    final result = PurchasesRelease._();
+    if (id != null) result.id = id;
+    if (expense != null) result.expense = expense;
+    if (method != null) result.method = method;
+    if (reference != null) result.reference = reference;
+    return result;
+  }
+
+  PurchasesRelease._();
+
+  factory PurchasesRelease.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesRelease()..mergeFromBuffer(data, registry);
+  factory PurchasesRelease.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesRelease()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesRelease',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesRelease.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'expense', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'method', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(4, _omitFieldNames ? '' : 'reference')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesRelease clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesRelease copyWith(void Function(PurchasesRelease) updates) =>
+      super.copyWith((message) => updates(message as PurchasesRelease))
+          as PurchasesRelease;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesRelease() / PurchasesRelease.new instead')
+  static PurchasesRelease create() => PurchasesRelease._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesRelease._();
+  @$core.override
+  PurchasesRelease createEmptyInstance() => PurchasesRelease._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesRelease getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesRelease>(
+          PurchasesRelease.$_createMessage);
+  static PurchasesRelease? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get expense => $_getN(1);
+  @$pb.TagNumber(2)
+  set expense($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpense() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpense() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get method => $_getI64(2);
+  @$pb.TagNumber(3)
+  set method($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMethod() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMethod() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get reference => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set reference($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReference() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReference() => $_clearField(4);
+}
+
+class PurchasesClose extends $pb.GeneratedMessage {
+  factory PurchasesClose({
+    $core.List<$core.int>? id,
+    $core.String? note,
+  }) {
+    final result = PurchasesClose._();
+    if (id != null) result.id = id;
+    if (note != null) result.note = note;
+    return result;
+  }
+
+  PurchasesClose._();
+
+  factory PurchasesClose.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesClose()..mergeFromBuffer(data, registry);
+  factory PurchasesClose.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesClose()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesClose',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesClose.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'note')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesClose clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesClose copyWith(void Function(PurchasesClose) updates) =>
+      super.copyWith((message) => updates(message as PurchasesClose))
+          as PurchasesClose;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesClose() / PurchasesClose.new instead')
+  static PurchasesClose create() => PurchasesClose._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesClose._();
+  @$core.override
+  PurchasesClose createEmptyInstance() => PurchasesClose._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesClose getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesClose>(
+          PurchasesClose.$_createMessage);
+  static PurchasesClose? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get note => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set note($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNote() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNote() => $_clearField(2);
+}
+
+class PurchasesDiscard extends $pb.GeneratedMessage {
+  factory PurchasesDiscard({
+    $core.List<$core.int>? id,
+  }) {
+    final result = PurchasesDiscard._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  PurchasesDiscard._();
+
+  factory PurchasesDiscard.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesDiscard()..mergeFromBuffer(data, registry);
+  factory PurchasesDiscard.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PurchasesDiscard()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PurchasesDiscard',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PurchasesDiscard.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesDiscard clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PurchasesDiscard copyWith(void Function(PurchasesDiscard) updates) =>
+      super.copyWith((message) => updates(message as PurchasesDiscard))
+          as PurchasesDiscard;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PurchasesDiscard() / PurchasesDiscard.new instead')
+  static PurchasesDiscard create() => PurchasesDiscard._();
+  static $pb.GeneratedMessage $_createMessage() => PurchasesDiscard._();
+  @$core.override
+  PurchasesDiscard createEmptyInstance() => PurchasesDiscard._();
+  @$core.pragma('dart2js:noInline')
+  static PurchasesDiscard getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PurchasesDiscard>(
+          PurchasesDiscard.$_createMessage);
+  static PurchasesDiscard? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class NeedsAdd extends $pb.GeneratedMessage {
+  factory NeedsAdd({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? purchase,
+    $core.String? name,
+    $fixnum.Int64? quantity,
+    $core.String? unit,
+    $fixnum.Int64? price,
+    $fixnum.Int64? kind,
+    $fixnum.Int64? position,
+  }) {
+    final result = NeedsAdd._();
+    if (id != null) result.id = id;
+    if (purchase != null) result.purchase = purchase;
+    if (name != null) result.name = name;
+    if (quantity != null) result.quantity = quantity;
+    if (unit != null) result.unit = unit;
+    if (price != null) result.price = price;
+    if (kind != null) result.kind = kind;
+    if (position != null) result.position = position;
+    return result;
+  }
+
+  NeedsAdd._();
+
+  factory NeedsAdd.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NeedsAdd()..mergeFromBuffer(data, registry);
+  factory NeedsAdd.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NeedsAdd()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'NeedsAdd',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: NeedsAdd.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'purchase', $pb.PbFieldType.OY)
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..a<$fixnum.Int64>(
+        4, _omitFieldNames ? '' : 'quantity', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(5, _omitFieldNames ? '' : 'unit')
+    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'price', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        8, _omitFieldNames ? '' : 'position', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NeedsAdd clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NeedsAdd copyWith(void Function(NeedsAdd) updates) =>
+      super.copyWith((message) => updates(message as NeedsAdd)) as NeedsAdd;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use NeedsAdd() / NeedsAdd.new instead')
+  static NeedsAdd create() => NeedsAdd._();
+  static $pb.GeneratedMessage $_createMessage() => NeedsAdd._();
+  @$core.override
+  NeedsAdd createEmptyInstance() => NeedsAdd._();
+  @$core.pragma('dart2js:noInline')
+  static NeedsAdd getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<NeedsAdd>(NeedsAdd.$_createMessage);
+  static NeedsAdd? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get purchase => $_getN(1);
+  @$pb.TagNumber(2)
+  set purchase($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPurchase() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPurchase() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get quantity => $_getI64(3);
+  @$pb.TagNumber(4)
+  set quantity($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasQuantity() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearQuantity() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get unit => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set unit($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUnit() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUnit() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get price => $_getI64(5);
+  @$pb.TagNumber(6)
+  set price($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPrice() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPrice() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get kind => $_getI64(6);
+  @$pb.TagNumber(7)
+  set kind($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasKind() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearKind() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get position => $_getI64(7);
+  @$pb.TagNumber(8)
+  set position($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPosition() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPosition() => $_clearField(8);
+}
+
+class NeedsEdit extends $pb.GeneratedMessage {
+  factory NeedsEdit({
+    $core.List<$core.int>? id,
+    $core.String? name,
+    $fixnum.Int64? quantity,
+    $core.String? unit,
+    $fixnum.Int64? price,
+    $fixnum.Int64? kind,
+  }) {
+    final result = NeedsEdit._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (quantity != null) result.quantity = quantity;
+    if (unit != null) result.unit = unit;
+    if (price != null) result.price = price;
+    if (kind != null) result.kind = kind;
+    return result;
+  }
+
+  NeedsEdit._();
+
+  factory NeedsEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NeedsEdit()..mergeFromBuffer(data, registry);
+  factory NeedsEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NeedsEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'NeedsEdit',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: NeedsEdit.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..a<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'quantity', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(4, _omitFieldNames ? '' : 'unit')
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'price', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NeedsEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NeedsEdit copyWith(void Function(NeedsEdit) updates) =>
+      super.copyWith((message) => updates(message as NeedsEdit)) as NeedsEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use NeedsEdit() / NeedsEdit.new instead')
+  static NeedsEdit create() => NeedsEdit._();
+  static $pb.GeneratedMessage $_createMessage() => NeedsEdit._();
+  @$core.override
+  NeedsEdit createEmptyInstance() => NeedsEdit._();
+  @$core.pragma('dart2js:noInline')
+  static NeedsEdit getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<NeedsEdit>(NeedsEdit.$_createMessage);
+  static NeedsEdit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get quantity => $_getI64(2);
+  @$pb.TagNumber(3)
+  set quantity($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasQuantity() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearQuantity() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get unit => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set unit($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUnit() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUnit() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get price => $_getI64(4);
+  @$pb.TagNumber(5)
+  set price($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPrice() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPrice() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get kind => $_getI64(5);
+  @$pb.TagNumber(6)
+  set kind($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasKind() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearKind() => $_clearField(6);
+}
+
+class NeedsRemove extends $pb.GeneratedMessage {
+  factory NeedsRemove({
+    $core.List<$core.int>? id,
+  }) {
+    final result = NeedsRemove._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  NeedsRemove._();
+
+  factory NeedsRemove.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NeedsRemove()..mergeFromBuffer(data, registry);
+  factory NeedsRemove.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NeedsRemove()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'NeedsRemove',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: NeedsRemove.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NeedsRemove clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NeedsRemove copyWith(void Function(NeedsRemove) updates) =>
+      super.copyWith((message) => updates(message as NeedsRemove))
+          as NeedsRemove;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use NeedsRemove() / NeedsRemove.new instead')
+  static NeedsRemove create() => NeedsRemove._();
+  static $pb.GeneratedMessage $_createMessage() => NeedsRemove._();
+  @$core.override
+  NeedsRemove createEmptyInstance() => NeedsRemove._();
+  @$core.pragma('dart2js:noInline')
+  static NeedsRemove getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<NeedsRemove>(
+          NeedsRemove.$_createMessage);
+  static NeedsRemove? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class DeliveriesReceive extends $pb.GeneratedMessage {
+  factory DeliveriesReceive({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? need,
+    $fixnum.Int64? quantity,
+    $fixnum.Int64? price,
+    $fixnum.Int64? day,
+    $core.String? note,
+  }) {
+    final result = DeliveriesReceive._();
+    if (id != null) result.id = id;
+    if (need != null) result.need = need;
+    if (quantity != null) result.quantity = quantity;
+    if (price != null) result.price = price;
+    if (day != null) result.day = day;
+    if (note != null) result.note = note;
+    return result;
+  }
+
+  DeliveriesReceive._();
+
+  factory DeliveriesReceive.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeliveriesReceive()..mergeFromBuffer(data, registry);
+  factory DeliveriesReceive.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeliveriesReceive()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeliveriesReceive',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: DeliveriesReceive.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'need', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'quantity', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'price', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'day', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(6, _omitFieldNames ? '' : 'note')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeliveriesReceive clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeliveriesReceive copyWith(void Function(DeliveriesReceive) updates) =>
+      super.copyWith((message) => updates(message as DeliveriesReceive))
+          as DeliveriesReceive;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DeliveriesReceive() / DeliveriesReceive.new instead')
+  static DeliveriesReceive create() => DeliveriesReceive._();
+  static $pb.GeneratedMessage $_createMessage() => DeliveriesReceive._();
+  @$core.override
+  DeliveriesReceive createEmptyInstance() => DeliveriesReceive._();
+  @$core.pragma('dart2js:noInline')
+  static DeliveriesReceive getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DeliveriesReceive>(
+          DeliveriesReceive.$_createMessage);
+  static DeliveriesReceive? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get need => $_getN(1);
+  @$pb.TagNumber(2)
+  set need($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNeed() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNeed() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get quantity => $_getI64(2);
+  @$pb.TagNumber(3)
+  set quantity($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasQuantity() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearQuantity() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get price => $_getI64(3);
+  @$pb.TagNumber(4)
+  set price($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPrice() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPrice() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get day => $_getI64(4);
+  @$pb.TagNumber(5)
+  set day($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDay() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDay() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get note => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set note($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasNote() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearNote() => $_clearField(6);
+}
+
+class PaySet extends $pb.GeneratedMessage {
+  factory PaySet({
+    $core.List<$core.int>? user,
+    $fixnum.Int64? basic,
+    $core.String? note,
+  }) {
+    final result = PaySet._();
+    if (user != null) result.user = user;
+    if (basic != null) result.basic = basic;
+    if (note != null) result.note = note;
+    return result;
+  }
+
+  PaySet._();
+
+  factory PaySet.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PaySet()..mergeFromBuffer(data, registry);
+  factory PaySet.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PaySet()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PaySet',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PaySet.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'user', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'basic', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(3, _omitFieldNames ? '' : 'note')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PaySet clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PaySet copyWith(void Function(PaySet) updates) =>
+      super.copyWith((message) => updates(message as PaySet)) as PaySet;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PaySet() / PaySet.new instead')
+  static PaySet create() => PaySet._();
+  static $pb.GeneratedMessage $_createMessage() => PaySet._();
+  @$core.override
+  PaySet createEmptyInstance() => PaySet._();
+  @$core.pragma('dart2js:noInline')
+  static PaySet getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PaySet>(PaySet.$_createMessage);
+  static PaySet? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get user => $_getN(0);
+  @$pb.TagNumber(1)
+  set user($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUser() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUser() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get basic => $_getI64(1);
+  @$pb.TagNumber(2)
+  set basic($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasBasic() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearBasic() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get note => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set note($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNote() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNote() => $_clearField(3);
+}
+
+class AdjustsAdd extends $pb.GeneratedMessage {
+  factory AdjustsAdd({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? user,
+    $fixnum.Int64? kind,
+    $core.String? name,
+    $fixnum.Int64? amount,
+  }) {
+    final result = AdjustsAdd._();
+    if (id != null) result.id = id;
+    if (user != null) result.user = user;
+    if (kind != null) result.kind = kind;
+    if (name != null) result.name = name;
+    if (amount != null) result.amount = amount;
+    return result;
+  }
+
+  AdjustsAdd._();
+
+  factory AdjustsAdd.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdjustsAdd()..mergeFromBuffer(data, registry);
+  factory AdjustsAdd.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdjustsAdd()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AdjustsAdd',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: AdjustsAdd.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'user', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(4, _omitFieldNames ? '' : 'name')
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'amount', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdjustsAdd clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdjustsAdd copyWith(void Function(AdjustsAdd) updates) =>
+      super.copyWith((message) => updates(message as AdjustsAdd)) as AdjustsAdd;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AdjustsAdd() / AdjustsAdd.new instead')
+  static AdjustsAdd create() => AdjustsAdd._();
+  static $pb.GeneratedMessage $_createMessage() => AdjustsAdd._();
+  @$core.override
+  AdjustsAdd createEmptyInstance() => AdjustsAdd._();
+  @$core.pragma('dart2js:noInline')
+  static AdjustsAdd getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AdjustsAdd>(AdjustsAdd.$_createMessage);
+  static AdjustsAdd? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get user => $_getN(1);
+  @$pb.TagNumber(2)
+  set user($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUser() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUser() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get kind => $_getI64(2);
+  @$pb.TagNumber(3)
+  set kind($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasKind() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearKind() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get name => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set name($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get amount => $_getI64(4);
+  @$pb.TagNumber(5)
+  set amount($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAmount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAmount() => $_clearField(5);
+}
+
+class AdjustsRemove extends $pb.GeneratedMessage {
+  factory AdjustsRemove({
+    $core.List<$core.int>? id,
+  }) {
+    final result = AdjustsRemove._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  AdjustsRemove._();
+
+  factory AdjustsRemove.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdjustsRemove()..mergeFromBuffer(data, registry);
+  factory AdjustsRemove.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdjustsRemove()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AdjustsRemove',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: AdjustsRemove.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdjustsRemove clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdjustsRemove copyWith(void Function(AdjustsRemove) updates) =>
+      super.copyWith((message) => updates(message as AdjustsRemove))
+          as AdjustsRemove;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AdjustsRemove() / AdjustsRemove.new instead')
+  static AdjustsRemove create() => AdjustsRemove._();
+  static $pb.GeneratedMessage $_createMessage() => AdjustsRemove._();
+  @$core.override
+  AdjustsRemove createEmptyInstance() => AdjustsRemove._();
+  @$core.pragma('dart2js:noInline')
+  static AdjustsRemove getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AdjustsRemove>(
+          AdjustsRemove.$_createMessage);
+  static AdjustsRemove? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class RunsCreate extends $pb.GeneratedMessage {
+  factory RunsCreate({
+    $core.List<$core.int>? id,
+    $fixnum.Int64? month,
+  }) {
+    final result = RunsCreate._();
+    if (id != null) result.id = id;
+    if (month != null) result.month = month;
+    return result;
+  }
+
+  RunsCreate._();
+
+  factory RunsCreate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsCreate()..mergeFromBuffer(data, registry);
+  factory RunsCreate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsCreate()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunsCreate',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: RunsCreate.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'month', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsCreate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsCreate copyWith(void Function(RunsCreate) updates) =>
+      super.copyWith((message) => updates(message as RunsCreate)) as RunsCreate;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RunsCreate() / RunsCreate.new instead')
+  static RunsCreate create() => RunsCreate._();
+  static $pb.GeneratedMessage $_createMessage() => RunsCreate._();
+  @$core.override
+  RunsCreate createEmptyInstance() => RunsCreate._();
+  @$core.pragma('dart2js:noInline')
+  static RunsCreate getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RunsCreate>(RunsCreate.$_createMessage);
+  static RunsCreate? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get month => $_getI64(1);
+  @$pb.TagNumber(2)
+  set month($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMonth() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMonth() => $_clearField(2);
+}
+
+class RunsRefresh extends $pb.GeneratedMessage {
+  factory RunsRefresh({
+    $core.List<$core.int>? id,
+  }) {
+    final result = RunsRefresh._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  RunsRefresh._();
+
+  factory RunsRefresh.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsRefresh()..mergeFromBuffer(data, registry);
+  factory RunsRefresh.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsRefresh()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunsRefresh',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: RunsRefresh.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsRefresh clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsRefresh copyWith(void Function(RunsRefresh) updates) =>
+      super.copyWith((message) => updates(message as RunsRefresh))
+          as RunsRefresh;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RunsRefresh() / RunsRefresh.new instead')
+  static RunsRefresh create() => RunsRefresh._();
+  static $pb.GeneratedMessage $_createMessage() => RunsRefresh._();
+  @$core.override
+  RunsRefresh createEmptyInstance() => RunsRefresh._();
+  @$core.pragma('dart2js:noInline')
+  static RunsRefresh getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RunsRefresh>(
+          RunsRefresh.$_createMessage);
+  static RunsRefresh? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class RunsApprove extends $pb.GeneratedMessage {
+  factory RunsApprove({
+    $core.List<$core.int>? id,
+  }) {
+    final result = RunsApprove._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  RunsApprove._();
+
+  factory RunsApprove.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsApprove()..mergeFromBuffer(data, registry);
+  factory RunsApprove.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsApprove()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunsApprove',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: RunsApprove.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsApprove clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsApprove copyWith(void Function(RunsApprove) updates) =>
+      super.copyWith((message) => updates(message as RunsApprove))
+          as RunsApprove;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RunsApprove() / RunsApprove.new instead')
+  static RunsApprove create() => RunsApprove._();
+  static $pb.GeneratedMessage $_createMessage() => RunsApprove._();
+  @$core.override
+  RunsApprove createEmptyInstance() => RunsApprove._();
+  @$core.pragma('dart2js:noInline')
+  static RunsApprove getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RunsApprove>(
+          RunsApprove.$_createMessage);
+  static RunsApprove? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class RunsPay extends $pb.GeneratedMessage {
+  factory RunsPay({
+    $core.List<$core.int>? id,
+    $fixnum.Int64? method,
+    $core.String? reference,
+  }) {
+    final result = RunsPay._();
+    if (id != null) result.id = id;
+    if (method != null) result.method = method;
+    if (reference != null) result.reference = reference;
+    return result;
+  }
+
+  RunsPay._();
+
+  factory RunsPay.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsPay()..mergeFromBuffer(data, registry);
+  factory RunsPay.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsPay()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunsPay',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: RunsPay.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'method', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(3, _omitFieldNames ? '' : 'reference')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsPay clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsPay copyWith(void Function(RunsPay) updates) =>
+      super.copyWith((message) => updates(message as RunsPay)) as RunsPay;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RunsPay() / RunsPay.new instead')
+  static RunsPay create() => RunsPay._();
+  static $pb.GeneratedMessage $_createMessage() => RunsPay._();
+  @$core.override
+  RunsPay createEmptyInstance() => RunsPay._();
+  @$core.pragma('dart2js:noInline')
+  static RunsPay getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RunsPay>(RunsPay.$_createMessage);
+  static RunsPay? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get method => $_getI64(1);
+  @$pb.TagNumber(2)
+  set method($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMethod() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMethod() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get reference => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set reference($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasReference() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearReference() => $_clearField(3);
+}
+
+class RunsDiscard extends $pb.GeneratedMessage {
+  factory RunsDiscard({
+    $core.List<$core.int>? id,
+  }) {
+    final result = RunsDiscard._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  RunsDiscard._();
+
+  factory RunsDiscard.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsDiscard()..mergeFromBuffer(data, registry);
+  factory RunsDiscard.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsDiscard()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunsDiscard',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: RunsDiscard.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsDiscard clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsDiscard copyWith(void Function(RunsDiscard) updates) =>
+      super.copyWith((message) => updates(message as RunsDiscard))
+          as RunsDiscard;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RunsDiscard() / RunsDiscard.new instead')
+  static RunsDiscard create() => RunsDiscard._();
+  static $pb.GeneratedMessage $_createMessage() => RunsDiscard._();
+  @$core.override
+  RunsDiscard createEmptyInstance() => RunsDiscard._();
+  @$core.pragma('dart2js:noInline')
+  static RunsDiscard getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RunsDiscard>(
+          RunsDiscard.$_createMessage);
+  static RunsDiscard? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class ClosingsClose extends $pb.GeneratedMessage {
+  factory ClosingsClose({
+    $core.List<$core.int>? id,
+    $fixnum.Int64? kind,
+    $core.List<$core.int>? term,
+    $fixnum.Int64? month,
+  }) {
+    final result = ClosingsClose._();
+    if (id != null) result.id = id;
+    if (kind != null) result.kind = kind;
+    if (term != null) result.term = term;
+    if (month != null) result.month = month;
+    return result;
+  }
+
+  ClosingsClose._();
+
+  factory ClosingsClose.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClosingsClose()..mergeFromBuffer(data, registry);
+  factory ClosingsClose.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClosingsClose()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ClosingsClose',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ClosingsClose.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'term', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'month', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClosingsClose clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClosingsClose copyWith(void Function(ClosingsClose) updates) =>
+      super.copyWith((message) => updates(message as ClosingsClose))
+          as ClosingsClose;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ClosingsClose() / ClosingsClose.new instead')
+  static ClosingsClose create() => ClosingsClose._();
+  static $pb.GeneratedMessage $_createMessage() => ClosingsClose._();
+  @$core.override
+  ClosingsClose createEmptyInstance() => ClosingsClose._();
+  @$core.pragma('dart2js:noInline')
+  static ClosingsClose getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClosingsClose>(
+          ClosingsClose.$_createMessage);
+  static ClosingsClose? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get kind => $_getI64(1);
+  @$pb.TagNumber(2)
+  set kind($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get term => $_getN(2);
+  @$pb.TagNumber(3)
+  set term($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTerm() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTerm() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get month => $_getI64(3);
+  @$pb.TagNumber(4)
+  set month($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMonth() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMonth() => $_clearField(4);
+}
+
+class ClosingsReopen extends $pb.GeneratedMessage {
+  factory ClosingsReopen({
+    $core.List<$core.int>? id,
+    $core.String? reason,
+  }) {
+    final result = ClosingsReopen._();
+    if (id != null) result.id = id;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  ClosingsReopen._();
+
+  factory ClosingsReopen.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClosingsReopen()..mergeFromBuffer(data, registry);
+  factory ClosingsReopen.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClosingsReopen()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ClosingsReopen',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ClosingsReopen.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClosingsReopen clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClosingsReopen copyWith(void Function(ClosingsReopen) updates) =>
+      super.copyWith((message) => updates(message as ClosingsReopen))
+          as ClosingsReopen;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ClosingsReopen() / ClosingsReopen.new instead')
+  static ClosingsReopen create() => ClosingsReopen._();
+  static $pb.GeneratedMessage $_createMessage() => ClosingsReopen._();
+  @$core.override
+  ClosingsReopen createEmptyInstance() => ClosingsReopen._();
+  @$core.pragma('dart2js:noInline')
+  static ClosingsReopen getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClosingsReopen>(
+          ClosingsReopen.$_createMessage);
+  static ClosingsReopen? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get reason => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
 }
 
 const $core.bool _omitFieldNames =

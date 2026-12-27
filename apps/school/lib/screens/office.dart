@@ -61,7 +61,8 @@ class OfficeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final areas = s.access.officeAreas;
+    // Fees moved to Finance
+    final areas = [for (final a in s.access.officeAreas) if (a.key != 'fees') a];
     if (openArea != null) return areaPage(openArea!);
     if (areas.length == 1) return areaPage(areas.first.key);
     return SchoolWatch<List<(Area, AreaSummary)>>(
