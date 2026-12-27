@@ -128,7 +128,8 @@
  "guards": [
   0,
   4,
-  9
+  9,
+  11
  ],
  "holders": {
   "user": 0,
@@ -6305,6 +6306,12 @@
       "name": "relaxed",
       "type": "bool",
       "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "zone",
+      "type": "text",
+      "nullable": true
      }
     ]
    },
@@ -6350,6 +6357,13 @@
      "kind": "write",
      "message": "SettingsRelax",
      "owner": true
+    },
+    {
+     "n": 6,
+     "key": "zone",
+     "label": "Set time zone",
+     "kind": "write",
+     "message": "SettingsZone"
     }
    ]
   },
@@ -11775,7 +11789,7 @@
   "CREATE INDEX IF NOT EXISTS \"audit_resource_row\" ON \"audit\" (\"resource\", \"row\")",
   "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"channels\" (\"id\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"number\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"account\" TEXT, \"primary\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"low\" INTEGER, \"high\" INTEGER, \"minutes\" INTEGER, \"daily\" INTEGER, \"weekly\" INTEGER, \"record\" INTEGER, \"load\" INTEGER, \"lessons\" INTEGER, \"currency\" TEXT, \"relaxed\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"low\" INTEGER, \"high\" INTEGER, \"minutes\" INTEGER, \"daily\" INTEGER, \"weekly\" INTEGER, \"record\" INTEGER, \"load\" INTEGER, \"lessons\" INTEGER, \"currency\" TEXT, \"relaxed\" INTEGER, \"zone\" TEXT, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"sheets\" (\"id\" BLOB NOT NULL, \"scan\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"student\" BLOB, \"page\" INTEGER, \"pages\" INTEGER, \"questions\" INTEGER, \"marks\" INTEGER, \"cuts\" TEXT, \"status\" INTEGER NOT NULL, \"problem\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"sheets_scan\" ON \"sheets\" (\"scan\")",
   "CREATE INDEX IF NOT EXISTS \"sheets_student_item\" ON \"sheets\" (\"student\", \"item\")",

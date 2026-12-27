@@ -1951,6 +1951,8 @@ class SettingsAction extends $pb.ProtobufEnum {
       SettingsAction._(4, _omitEnumNames ? '' : 'SETTINGS_CURRENCY');
   static const SettingsAction SETTINGS_RELAX =
       SettingsAction._(5, _omitEnumNames ? '' : 'SETTINGS_RELAX');
+  static const SettingsAction SETTINGS_ZONE =
+      SettingsAction._(6, _omitEnumNames ? '' : 'SETTINGS_ZONE');
 
   static const $core.List<SettingsAction> values = <SettingsAction>[
     SETTINGS_VIEW,
@@ -1959,10 +1961,11 @@ class SettingsAction extends $pb.ProtobufEnum {
     SETTINGS_CAPS,
     SETTINGS_CURRENCY,
     SETTINGS_RELAX,
+    SETTINGS_ZONE,
   ];
 
   static final $core.List<SettingsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 5);
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
   static SettingsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

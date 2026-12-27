@@ -1545,6 +1545,7 @@ enum SettingsAction {
   SETTINGS_CAPS = 3; // Set daily lesson limits
   SETTINGS_CURRENCY = 4; // Set currency
   SETTINGS_RELAX = 5; // Relax two-person rules
+  SETTINGS_ZONE = 6; // Set time zone
 }
 message SettingsDays {
   sint64 days = 1;
@@ -1566,6 +1567,9 @@ message SettingsCurrency {
 }
 message SettingsRelax {
   bool relaxed = 1;
+}
+message SettingsZone {
+  optional string zone = 1;
 }
 
 // ---- hours (61) ----
