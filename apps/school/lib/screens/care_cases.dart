@@ -364,7 +364,7 @@ class CasePage extends StatelessWidget {
     final s = School.of(context);
     final bytes = await choosePhoto(context, title: 'Evidence');
     if (bytes == null) return;
-    await queuePhoto(s.sync, 'cases/${hexOf(id)}/evidence/${hexOf(newId())}.png', bytes, name: 'Evidence.png');
+    await queuePhoto(s.sync, 'cases/${hexOf(id)}/evidence/${hexOf(newId())}', bytes, name: 'Evidence.png');
     done(s.sync.online ? 'Photo is being sent.' : 'Photo saved. It is sent when you are online.', offline: !s.sync.online);
   }
 
@@ -559,11 +559,11 @@ class CasePage extends StatelessWidget {
   }
 }
 
-/// The file names of a case's evidence (cases.files is a JSON list, as notices.files is).
+/// The file ids of a case's evidence (cases.files is a JSON list of {id, type, size, time}).
 List<String> caseFiles(Object? json) {
   if (json is! String || json.isEmpty) return const [];
   try {
-    return [for (final x in jsonDecode(json) as List) '$x'.split('/').last];
+    return [for (final x in jsonDecode(json) as List) x is Map ? '${x['id']}' : '$x'.split('/').last];
   } catch (_) {
     return const [];
   }

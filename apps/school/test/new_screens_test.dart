@@ -21,6 +21,7 @@ import 'package:eduxal_school/data/user_store.dart';
 import 'package:eduxal_school/screens/care_cases.dart';
 import 'package:eduxal_school/screens/care_charges.dart';
 import 'package:eduxal_school/screens/children.dart';
+import 'package:eduxal_school/screens/file_queue.dart';
 import 'package:eduxal_school/screens/expense_page.dart';
 import 'package:eduxal_school/screens/finance.dart';
 import 'package:eduxal_school/screens/finance_more.dart';
@@ -109,7 +110,7 @@ Future<SchoolCtx> school({bool owner = true, Map<String, List<String>> can = con
   ins(db, 'structures', {'id': id(64), 'name': 'Boarding fees for Form Four, old structure', 'term': id(6), 'resource': 0, 'status': 1, 'staff': id(2), 'created': now, 'updated': now, 'needs': 1});
   ins(db, 'keeping', {'id': bytesOf('aa' * 12), 'boarding': 0, 'loanmax': 3, 'loandays': 14, 'updated': now});
   ins(db, 'students', {'id': id(70), 'name': 'Chebet Wanjiku Akinyi-Otieno Mwangi', 'admission': 'A1', 'status': 0, 'created': now, 'updated': now});
-  ins(db, 'cases', {'id': id(71), 'what': 'A fight between two students at the lunch queue that turned into a long argument', 'happened': now, 'place': 'Dining hall near the kitchen door', 'category': 1, 'severity': 2, 'files': '["${hexOf(id(72))}.png"]', 'status': 0, 'staff': id(2), 'created': now, 'updated': now});
+  ins(db, 'cases', {'id': id(71), 'what': 'A fight between two students at the lunch queue that turned into a long argument', 'happened': now, 'place': 'Dining hall near the kitchen door', 'category': 1, 'severity': 2, 'files': '[{"id":"${hexOf(id(72))}","type":"image/png","size":10,"time":$now}]', 'status': 0, 'staff': id(2), 'created': now, 'updated': now});
   ins(db, 'statements', {'id': id(73), 'event': id(71), 'speaker': 'Class teacher', 'body': 'I saw the two of them arguing for several minutes before it started.', 'staff': id(2), 'created': now});
   sync.db.touch({'users', 'purchases', 'needs', 'expenses', 'pay', 'adjusts', 'runs', 'payslips', 'closings', 'structures', 'keeping', 'cases', 'statements', 'students', 'terms', 'staff', 'categories', 'departments', 'stock', 'books'});
   return SchoolCtx(id: 'aa' * 12, name: 'Test', sync: sync, access: access, currency: 'KES', openSection: (_) {});
@@ -159,6 +160,42 @@ void main() {
     expect(plainReason('approver_pays', ''), 'The person who approved cannot also pay.');
     expect(plainReason('goods_arrived', ''), contains('Record the difference'));
     expect(plainReason('whatever_new', ''), 'Whatever new.');
+  });
+
+  testWidgets('a line shows what it is linked to; equipment says a record is made; quantities read plainly', (t) async {
+    final s = await school();
+    expect(linkName(s.db, s.db.first('SELECT * FROM needs WHERE id = ?', [id(40)])!), 'Maize flour, 90 kg bags · stock');
+    expect(linkName(s.db, s.db.first('SELECT * FROM needs WHERE id = ?', [id(41)])!), isNull);
+    expect(linkName(s.db, s.db.first('SELECT * FROM needs WHERE id = ?', [id(42)])!), contains('equipment record'));
+    expect(linkChoices(s.db, 1).single.$2, 'Maize flour, 90 kg bags');
+    expect(linkChoices(s.db, 3).single.$2, startsWith('Integrated Science'));
+    expect(linkChoices(s.db, 4), isEmpty);
+    expect(qty(2500), '2.5');
+    expect(qty(30000), '30');
+    expect(caseFiles('[{"id":"ab","type":"image/png"}]'), ['ab']);
+    expect(caseFiles(null), isEmpty);
+    await shot(t, s, 'purchase-lines', PurchasePage(id: hexOf(id(20))));
+    expect(find.textContaining('Maize flour, 90 kg bags · stock'), findsOneWidget);
+  });
+
+  testWidgets('the structure that needs a term says so, and Term is one tap', (t) async {
+    final s = await school();
+    await shot(t, s, 'structure-needs', StructurePage(id: hexOf(id(64))));
+    expect(find.textContaining('has no term'), findsOneWidget);
+  });
+
+  testWidgets('a receipt photo waits on the device with its state; a refused one offers Retry', (t) async {
+    final s = await school();
+    final path = 'expenses/${hexOf(id(50))}/receipt';
+    final dir = Directory.systemTemp.createTempSync('files');
+    final f = File('${dir.path}/r.png')..writeAsBytesSync([1, 2, 3]);
+    final list = [Queued(path: path, file: f.path, name: 'Receipt.png'), Queued(path: '$path-2', file: f.path, name: 'Receipt.png', up: FileUp.failed, error: 'The school did not take it (500). It tries again.')];
+    s.sync.store.putJson('files:${s.sync.id}', {'list': [for (final q in list) q.toJson()]});
+    s.sync.store.db.touch({'kv'});
+    await shot(t, s, 'receipt-queue', const Material(child: QueuedPhotos(under: 'expenses/')));
+    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
   });
 
   for (final (label, size, text) in [('phone', phone, 1.0), ('phone-large', phone, 2.0), ('desktop', desk, 1.0)]) {
