@@ -27,6 +27,7 @@ import 'student_signin.dart';
 import '../data/identifiers.dart';
 import 'children_screens.dart' show After;
 import 'office_students.dart';
+import 'records.dart' show recordsOfStudent;
 import 'transfers.dart';
 import 'grades_class.dart' show confirmDelete;
 import 'office_b_common.dart' show inform;
@@ -427,7 +428,7 @@ class StudentPage extends StatelessWidget {
             ('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
           ],
           detailRows: detailRows,
-          children: [?transferGroup(context, d.transfer, chain), guardians, history],
+          children: [?transferGroup(context, d.transfer, chain), guardians, history, recordsOfStudent(context, student)],
         );
         return release
             ? After(
