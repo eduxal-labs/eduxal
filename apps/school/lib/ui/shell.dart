@@ -65,6 +65,7 @@ const _areaIcons = {
   'health': Icons.medical_services_outlined,
   'discipline': Icons.flag_outlined,
   'records': LucideIcons.package,
+  'charges': Icons.rule_outlined,
 };
 IconData areaIcon(String key) => _areaIcons[key] ?? Icons.grid_view_outlined;
 

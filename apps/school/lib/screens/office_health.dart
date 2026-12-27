@@ -18,6 +18,8 @@ import '../ui/scope.dart';
 import 'office.dart';
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
+import 'care_health.dart';
+import 'care_logic.dart' show complaintOrStatus;
 
 abstract final class Outcome {
   static const back = 0;
@@ -60,14 +62,14 @@ class HealthArea extends StatelessWidget {
         final (inBay, recent, conditions, weekCount) = v;
         final wide = isWide(context);
         final critical = conditions.where((c) => c['severity'] == 2).toList();
-        final canLog = s.access.anywhere('visits', 'log');
+        final canLog = s.access.anywhere('visits', 'log') || s.access.anywhere('visits', 'record');
         final criticalGroup = Narrow(
           child: Group(title: 'Critical conditions', top: wide ? 0 : 22, empty: 'None recorded.', children: [for (final c in critical) _condition(context, c)]),
         );
         return AreaPage(
           title: 'Health',
           action: canLog ? 'Log' : null,
-          onAction: () => go(context, const VisitPage()),
+          onAction: () => go(context, s.access.anywhere('visits', 'record') ? const CareVisitPage() : const VisitPage()),
           rail: [criticalGroup],
           children: [
             const SizedBox(height: 10),
@@ -82,15 +84,16 @@ class HealthArea extends StatelessWidget {
                     title: (inBay[i]['sname'] as String?) ?? '',
                     meta: [
                       studentClass(s.db, inBay[i]['student']),
-                      inBay[i]['complaint'],
+                      complaintOrStatus(inBay[i]),
                       'since ${time(inBay[i]['time'] as int?)}',
-                    ].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
-                    action: 'Outcome',
+                    ].where((x) => x.isNotEmpty).join(' · '),
+                    action: s.access.anywhere('visits', 'edit') ? 'Outcome' : null,
                     primary: i == 0,
-                    onTap: () => openOutcome(context, hexOf(inBay[i]['id'])),
+                    onTap: s.access.anywhere('visits', 'edit') ? () => openOutcome(context, hexOf(inBay[i]['id'])) : null,
                   ),
               ],
             ),
+            if (canDispense(s)) Group(title: 'Dispensary', children: [Item(icon: Icons.healing_outlined, tint: Tint.teal, title: 'Medicine and restocking', meta: 'Given, stock and reports', chevron: true, onTap: () => go(context, const DispensaryPage()))]),
             Group(
               title: 'Visits this week',
               children: [
@@ -99,7 +102,7 @@ class HealthArea extends StatelessWidget {
                     icon: Icons.medical_services_outlined,
                     tint: x['outcome'] == Outcome.back ? Tint.muted : Tint.amber,
                     title: (x['sname'] as String?) ?? '',
-                    meta: '${x['complaint']} · ${outcomeWord(x['outcome'])}${x['notified'] != null ? ' · guardians told' : ''}',
+                    meta: '${complaintOrStatus(x)} · ${outcomeWord(x['outcome'])}${x['notified'] != null ? ' · guardians told' : ''}',
                     right: shortDate(x['time'] as int?),
                   ),
               ],
@@ -372,7 +375,7 @@ class _OutcomeSheetState extends State<_OutcomeSheet> {
         Choice(title: 'Back to class', meta: 'Closes the visit', selected: pick == Outcome.back, onTap: () => setState(() => pick = Outcome.back)),
         Choice(title: 'Keep resting', meta: 'Stays on your list', selected: pick == Outcome.resting, onTap: () => setState(() => pick = Outcome.resting)),
         Choice(title: 'Send home', meta: 'Guardians are told now and the register shows sick', selected: pick == Outcome.home, onTap: () => setState(() => pick = Outcome.home)),
-        SheetButtons(primary: 'Save', onPrimary: _save),
+        SheetButtons(primary: 'Save', onPrimary: _save, secondary: canDispense(School.of(context)) ? 'Medicine' : null, onSecondary: () => openGive(context, widget.visit)),
       ],
     );
   }

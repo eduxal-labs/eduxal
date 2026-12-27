@@ -378,13 +378,14 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
         );
       }
     }
-    for (final i in db.select('SELECT description, notified FROM incidents WHERE student = ? AND notified > ?', [kid, week])) {
+    for (final i in db.select('SELECT description, kind, notified FROM incidents WHERE student = ? AND notified > ?', [kid, week])) {
       updates.add(
         TodayItem(
           icon: Icons.flag_outlined,
           tint: Tint.red,
           title: 'Incident reported',
-          meta: (i['description'] as String?) ?? '',
+          // guardians get their own row without the description, which may name other students
+          meta: ((i['description'] as String?)?.isNotEmpty == true ? i['description'] as String : null) ?? const ['Misconduct', 'Bullying', 'Absenteeism', 'Damage to property', 'Other'][((i['kind'] as int?) ?? 0).clamp(0, 4)],
           tag: e.value,
           go: Go.child,
           target: e.key,

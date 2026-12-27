@@ -15,6 +15,7 @@ import 'academics.dart' show scopedTerm;
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_b_common.dart';
+import 'care_cases.dart';
 
 const incidentKinds = ['Misconduct', 'Bullying', 'Absenteeism', 'Damage to property', 'Other'];
 const decisions = ['Warning', 'Detention', 'Guardian called in', 'Suspension', 'Expulsion'];
@@ -98,6 +99,7 @@ class DisciplineArea extends StatelessWidget {
             ),
           ],
           children: [
+            if (s.access.anywhere('cases', 'list') || s.access.anywhere('cases', 'view')) Group(title: 'Cases', top: 8, children: [Item(icon: Icons.gavel_outlined, tint: Tint.teal, title: 'Cases, statements and levels', meta: 'Hearing, decision, punishment, repeated offences', chevron: true, onTap: () => go(context, const CasesPage()))]),
             Group(
               title: 'Waiting for a decision',
               empty: 'Nothing is waiting.',

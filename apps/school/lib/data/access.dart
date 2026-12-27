@@ -132,7 +132,8 @@ const areas = [
   Area('fees', 'Fees', ['structures', 'fees', 'invoices', 'items', 'waivers', 'payments', 'settlements', 'requests']),
   Area('notices', 'Notices', ['notices', 'targets']),
   Area('health', 'Health', ['conditions', 'visits']),
-  Area('discipline', 'Discipline', ['incidents']),
+  Area('discipline', 'Discipline', ['incidents', 'cases']),
+  Area('charges', 'Charges', ['damages']),
   Area('records', 'Records', recordTables),
 ];
 
