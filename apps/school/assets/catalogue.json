@@ -7337,6 +7337,19 @@
   "CREATE TABLE IF NOT EXISTS \"replies\" (\"task\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"marks\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"picks\" TEXT, \"photo\" INTEGER, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"task\", \"question\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"limits\" (\"id\" BLOB NOT NULL, \"teacher\" BLOB, \"subject\" BLOB, \"grade\" BLOB, \"stream\" BLOB, \"mode\" INTEGER NOT NULL, \"days\" INTEGER NOT NULL, \"periods\" INTEGER, \"strong\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"limits_teacher\" ON \"limits\" (\"teacher\")",
-  "CREATE INDEX IF NOT EXISTS \"limits_subject\" ON \"limits\" (\"subject\")"
+  "CREATE INDEX IF NOT EXISTS \"limits_subject\" ON \"limits\" (\"subject\")",
+  "CREATE TABLE IF NOT EXISTS \"gen_runs\" (\"id\" BLOB NOT NULL, \"seed\" INTEGER NOT NULL, \"plan\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"step\" INTEGER NOT NULL, \"made\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"gen_rows\" (\"tbl\" INTEGER NOT NULL, \"key\" TEXT NOT NULL, \"run\" BLOB NOT NULL, PRIMARY KEY (\"tbl\", \"key\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"gen_rows_run\" ON \"gen_rows\" (\"run\")",
+  "CREATE TABLE IF NOT EXISTS \"answer_sets\" (\"id\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"seed\" INTEGER NOT NULL, \"spread\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"answer_sets_item\" ON \"answer_sets\" (\"item\")",
+  "CREATE TABLE IF NOT EXISTS \"set_students\" (\"aset\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"target\" INTEGER NOT NULL, \"expected\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, PRIMARY KEY (\"aset\", \"student\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"set_answers\" (\"aset\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"marks\" INTEGER NOT NULL, \"expected\" INTEGER NOT NULL, \"points\" TEXT NOT NULL, \"written\" TEXT NOT NULL, \"how\" INTEGER NOT NULL, PRIMARY KEY (\"aset\", \"student\", \"question\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"tunings\" (\"n\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"instructions\" TEXT NOT NULL, \"pass\" INTEGER NOT NULL, \"band\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"n\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"test_runs\" (\"id\" BLOB NOT NULL, \"aset\" BLOB NOT NULL, \"tuning\" INTEGER NOT NULL, \"total\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"test_runs_aset\" ON \"test_runs\" (\"aset\")",
+  "CREATE TABLE IF NOT EXISTS \"run_marks\" (\"run\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"score\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"unsure\" INTEGER, \"points\" TEXT NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"run\", \"student\", \"question\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"set_flags\" (\"aset\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"reason\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"aset\", \"student\", \"question\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"unreviewed\" (\"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"question\", \"version\")) WITHOUT ROWID"
  ]
 }
