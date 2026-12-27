@@ -109,7 +109,7 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'people', 'terms', 'roles', 'history', 'records', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'people', 'terms', 'roles', 'history', 'records', 'school', 'test'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
@@ -118,7 +118,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || k == 'school' || (k == 'test' && a.owner && a.test)) k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 

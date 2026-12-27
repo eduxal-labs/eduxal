@@ -94,14 +94,14 @@ class FinanceOverview extends StatelessWidget {
       Item(icon: Icons.payments_outlined, tint: Tint.amber, title: 'Money out', right: cash(m.out)),
       Item(icon: Icons.account_balance_outlined, tint: m.balance < 0 ? Tint.red : Tint.ink, title: 'Balance', right: cash(m.balance)),
     ]);
-    final a = School.of(context).access;
+    final a = School.maybeOf(context)?.access;
     final waiting = n.requested + n.approved + n.goods + n.runs;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (n.termName != null) block(n.termName!, n.thisTerm),
       block('This year', n.thisYear),
       Group(title: 'Waiting', top: 18, children: [
         Item(icon: Icons.warning_amber_rounded, tint: n.overdue.count > 0 ? Tint.red : Tint.muted, title: 'Overdue fees', meta: '${n.overdue.count} invoices', right: cash(n.overdue.amount)),
-        if (a.anywhere('closings', 'list')) Item(icon: Icons.lock_outline, title: 'Closed months', meta: 'Close or reopen a month or term', chevron: true, onTap: () => go(context, const ClosingsPage())),
+        if (a != null && a.anywhere('closings', 'list')) Item(icon: Icons.lock_outline, title: 'Closed months', meta: 'Close or reopen a month or term', chevron: true, onTap: () => go(context, const ClosingsPage())),
         Item(icon: Icons.hourglass_empty, tint: waiting > 0 ? Tint.amber : Tint.muted, title: 'Purchases and runs', meta: '${n.requested} to approve · ${n.approved} to pay out · ${n.goods} to receive · ${n.runs} salary runs'),
       ]),
     ]);

@@ -133,10 +133,12 @@ class Item extends StatelessWidget {
                     child: Text(action!),
                   ),
           );
+    final stackButton = !wide && action != null && (right != null || MediaQuery.textScalerOf(context).scale(10) > 12);
     final rightText = right == null
         ? null
         : Text(
             right!,
+            textAlign: TextAlign.right,
             style: rightTint == Tint.muted ? Ex.text(size: 14, color: kMuted) : Ex.text(size: 13, weight: FontWeight.w600, color: rightTint.fg),
           );
 
@@ -171,11 +173,16 @@ class Item extends StatelessWidget {
                     children: [
                       titleLine,
                       if (metaText != null) ...[const SizedBox(height: 2), metaText],
+                      // with large text or a long amount the button goes under the words instead of squeezing them
+                      if (button != null && stackButton) ...[const SizedBox(height: 8), Align(alignment: Alignment.centerLeft, child: button)],
                     ],
                   ),
                 ),
-                if (rightText != null) ...[const SizedBox(width: 10), rightText],
-                if (button != null) ...[const SizedBox(width: 10), button],
+                if (rightText != null) ...[
+                  const SizedBox(width: 10),
+                  ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.38), child: rightText),
+                ],
+                if (button != null && !stackButton) ...[const SizedBox(width: 10), button],
                 if (trailing != null) ...[const SizedBox(width: 4), trailing!],
                 if (chevron && button == null && trailing == null && onTap != null && !danger) ...[
                   const SizedBox(width: 6),
@@ -407,7 +414,7 @@ class Heading extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(sub, style: Ex.text(size: 14, color: kMuted)),
+              child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14, color: kMuted)),
             ),
             ?trailing,
           ],
@@ -425,9 +432,11 @@ class Heading extends StatelessWidget {
               children: [
                 Text(
                   title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                   style: Ex.heading(size: isWide(context) ? 24 : 22, weight: FontWeight.w700),
                 ),
-                if (subtitle != null && subtitle!.isNotEmpty) ...[const SizedBox(height: 4), Text(subtitle!, style: Ex.text(size: 14.5, color: kMuted))],
+                if (subtitle != null && subtitle!.isNotEmpty) ...[const SizedBox(height: 4), Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14.5, color: kMuted))],
               ],
             ),
           ),

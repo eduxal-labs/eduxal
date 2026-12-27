@@ -56,7 +56,7 @@ class BoardingSwitch extends StatelessWidget {
         Item(
           icon: Icons.apartment_outlined,
           tint: on ? Tint.teal : Tint.muted,
-          title: 'Boarding',
+          title: 'Boarding school',
           meta: on ? 'On. Houses, cubes and places show in Records.' : 'Off. Switch it on if students board here.',
           action: on ? 'Switch off' : 'Switch on',
           primary: !on,
