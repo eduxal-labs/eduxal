@@ -21,6 +21,7 @@
 import 'catalogue.dart';
 import 'db.dart';
 import 'ids.dart';
+import 'records_tables.dart';
 
 /// Scopes a role can be held at (relations.resource).
 abstract final class Scope {
@@ -132,6 +133,7 @@ const areas = [
   Area('notices', 'Notices', ['notices', 'targets']),
   Area('health', 'Health', ['conditions', 'visits']),
   Area('discipline', 'Discipline', ['incidents']),
+  Area('records', 'Records', recordTables),
 ];
 
 /// One grant from the school's Ready frame: may do `action` on `resource` at `scope` (on

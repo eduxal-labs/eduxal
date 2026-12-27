@@ -15,6 +15,7 @@ import 'children_data.dart';
 import 'children_kit.dart';
 import 'children_pay.dart' as pay;
 import 'children_screens.dart';
+import 'records.dart' show recordsOfStudent;
 import 'transfers.dart';
 import '../ui/photo.dart' show StudentPhoto;
 
@@ -334,7 +335,7 @@ class KidView {
         if (k.official != null) InfoRow(k.official!.$1, k.official!.$2),
       ],
     );
-    return (tiles: tiles, hero: hero, attention: attention, actions: actions, facts: facts, main: [?moving, fees, health, results, more], rail: [teachersGroup], details: details);
+    return (tiles: tiles, hero: hero, attention: attention, actions: actions, facts: facts, main: [?moving, fees, health, results, more, recordsOfStudent(context, k.id)], rail: [teachersGroup], details: details);
   }
 }
 

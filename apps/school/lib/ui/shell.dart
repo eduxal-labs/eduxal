@@ -64,6 +64,7 @@ const _areaIcons = {
   'notices': Icons.campaign_outlined,
   'health': Icons.medical_services_outlined,
   'discipline': Icons.flag_outlined,
+  'records': LucideIcons.package,
 };
 IconData areaIcon(String key) => _areaIcons[key] ?? Icons.grid_view_outlined;
 
@@ -91,6 +92,7 @@ const _destInfo = {
   // money has a tab of its own: Overview, Fees, Expenses, Purchases, Salaries (fees used to sit inside a term)
   'finance': Dest('finance', 'Finance', Icons.account_balance_wallet_outlined, 'Money'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
+  'records': Dest('records', 'Records', LucideIcons.package, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
 };
 
@@ -101,7 +103,7 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'people', 'terms', 'roles', 'history', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'people', 'terms', 'roles', 'history', 'records', 'school'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
