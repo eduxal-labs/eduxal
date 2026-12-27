@@ -190,18 +190,20 @@ class _FeesAreaState extends State<FeesArea> {
                 rows: [
                   for (final st in d.structures)
                     Row4(
-                      [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), structureState(st['status'])],
+                      [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), st['needs'] == 1 ? 'Needs a term' : structureState(st['status'])],
                       title: (st['name'] as String?) ?? '',
                       meta: '${appliesTo(d.db, st)} · ${cash(s, perStudent(d.db, st['id']))} per student',
-                      right: structureState(st['status']),
-                      rightTint: st['status'] == 0
+                      right: st['needs'] == 1 ? 'Needs a term' : structureState(st['status']),
+                      rightTint: st['needs'] == 1
+                          ? Tint.red
+                          : st['status'] == 0
                           ? Tint.amber
                           : st['status'] == 1
                           ? Tint.teal
                           : Tint.muted,
                       icon: Icons.receipt_long_outlined,
                       tint: st['status'] == 0 ? Tint.amber : Tint.ink,
-                      onTap: () => go(context, StructurePage(id: hexOf(st['id']))),
+                      onTap: () => st['needs'] == 1 && s.access.anywhere('structures', 'assign') ? chooseTerm(context, st) : go(context, StructurePage(id: hexOf(st['id']))),
                     ),
                 ],
               );

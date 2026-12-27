@@ -75,6 +75,7 @@ class _RecordsAreaState extends State<RecordsArea> {
           tools: [if (s.access.anywhere('keeping', 'boarding') || s.access.anywhere('keeping', 'library')) IconButton(tooltip: 'Settings', onPressed: () => openRecordsSettings(context), icon: const Icon(RIcons.settings, size: 20))],
           tabs: mine.length > 1 ? Segments<String>(items: [for (final t in mine) (t.key, t.label)], value: now.key, expand: false, onChanged: (v) => setState(() => tab = v)) : null,
           children: [
+            if (!boarding && s.access.anywhere('keeping', 'boarding')) const BoardingSwitch(top: 0),
             watched(recordTables.toSet(), (c, s) => switch (now.key) {
               'stock' => stockChildren(c, s),
               'equipment' => equipmentChildren(c, s),

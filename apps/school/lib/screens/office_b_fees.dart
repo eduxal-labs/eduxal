@@ -557,8 +557,11 @@ class StructurePage extends StatelessWidget {
             chips: [ToneChip(structureState(status), tone: status == 0 ? Tone.info : (status == 1 ? Tone.ok : Tone.off))],
             closeRoom: false,
           ),
-          attention: [if (missing > 0) (text: '${plural(missing, 'student')} joined after publishing and ${missing == 1 ? 'has' : 'have'} no invoice yet', tone: Tone.wait)],
+          attention: [
+            if (st['needs'] == 1) (text: 'This old structure has no term. Choose one so it can be used.', tone: Tone.wait),
+            if (missing > 0) (text: '${plural(missing, 'student')} joined after publishing and ${missing == 1 ? 'has' : 'have'} no invoice yet', tone: Tone.wait)],
           actions: [
+            if (st['needs'] == 1 && s.access.anywhere('structures', 'assign')) Tip(icon: Icons.event_outlined, label: 'Term', primary: true, onPressed: () => chooseTerm(context, st)),
             if (status == 0 && s.access.anywhere('structures', 'publish')) Tip(icon: LucideIcons.send, label: 'Publish', primary: true, onPressed: () => _publish(context, st)),
             if (status == 0 && s.access.anywhere('structures', 'edit')) Tip(icon: LucideIcons.pencil, label: 'Edit', onPressed: () => editStructure(context, st)),
             if (canRefresh) Tip(icon: Icons.receipt_long_outlined, label: 'Invoice', primary: true, onPressed: () => _refresh(context, st)),
@@ -757,4 +760,20 @@ class StructurePage extends StatelessWidget {
     done('Copied to ${next['name']} as a draft.', offline: !s.sync.online);
     if (context.mounted) Navigator.of(context).maybePop();
   }
+}
+
+/// An old structure with no term: pick one (structures.assign). Invoices already issued stay as they are.
+Future<void> chooseTerm(BuildContext context, Map<String, Object?> st) async {
+  final s = School.of(context);
+  final terms = s.db.select('SELECT id, name FROM terms ORDER BY starts DESC');
+  if (terms.isEmpty) return toast('Add a term first in Academics.', bad: true);
+  final ok = await openForm(context, title: 'Choose a term', intro: '${st['name']} needs a term. Invoices already sent do not change.', submit: 'Choose', fields: [
+    FieldSpec('term', 'Term', type: FieldType.select, required: true, value: hexOf(terms.first['id']), options: [for (final t in terms) (hexOf(t['id']), t['name'] as String)]),
+  ], onSubmit: (v) async {
+    final t = v.text('term')!;
+    final year = s.db.value('SELECT year FROM terms WHERE id = ?', [bytesOf(t)]);
+    s.sync.act('structures', 'assign', StructuresAssign(id: st['id'] as List<int>, term: bytesOf(t)), what: 'Chose the term for ${st['name']}',
+        local: (l) => upd(l, s.db, 'structures', {'id': st['id'], 'term': bytesOf(t), 'year': year, 'whole': 0, 'needs': 0, 'updated': DateTime.now().millisecondsSinceEpoch}));
+  });
+  if (ok) done('Term chosen.', offline: !s.sync.online);
 }

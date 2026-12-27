@@ -14,6 +14,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'office_b_notices.dart' show saveNoticeFile;
+import 'records_settings.dart' show BoardingSwitch;
 import 'school_directory.dart';
 import 'school_timetable.dart';
 
@@ -75,6 +76,7 @@ class SchoolTab extends StatelessWidget {
                 if (staff) Item(icon: Icons.badge_outlined, title: 'Staff', meta: '$nStaff people', onTap: () => go(context, const DirectoryPage(staff: true))),
               ],
             ),
+          BoardingSwitch(top: wide && !timetables && !(students || staff) ? 0 : 22),
         ];
         return SectionPage(
           rail: wide
