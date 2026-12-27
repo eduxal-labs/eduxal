@@ -15794,6 +15794,64 @@ class SettingsRelax extends $pb.GeneratedMessage {
   void clearRelaxed() => $_clearField(1);
 }
 
+class SettingsZone extends $pb.GeneratedMessage {
+  factory SettingsZone({
+    $core.String? zone,
+  }) {
+    final result = SettingsZone._();
+    if (zone != null) result.zone = zone;
+    return result;
+  }
+
+  SettingsZone._();
+
+  factory SettingsZone.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsZone()..mergeFromBuffer(data, registry);
+  factory SettingsZone.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsZone()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsZone',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsZone.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'zone')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsZone clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsZone copyWith(void Function(SettingsZone) updates) =>
+      super.copyWith((message) => updates(message as SettingsZone))
+          as SettingsZone;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsZone() / SettingsZone.new instead')
+  static SettingsZone create() => SettingsZone._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsZone._();
+  @$core.override
+  SettingsZone createEmptyInstance() => SettingsZone._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsZone getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsZone>(
+          SettingsZone.$_createMessage);
+  static SettingsZone? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get zone => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set zone($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasZone() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearZone() => $_clearField(1);
+}
+
 class HoursSet_RowsItem extends $pb.GeneratedMessage {
   factory HoursSet_RowsItem({
     $fixnum.Int64? day,

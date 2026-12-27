@@ -1152,6 +1152,7 @@ const SettingsAction$json = {
     {'1': 'SETTINGS_CAPS', '2': 3},
     {'1': 'SETTINGS_CURRENCY', '2': 4},
     {'1': 'SETTINGS_RELAX', '2': 5},
+    {'1': 'SETTINGS_ZONE', '2': 6},
   ],
 };
 
@@ -1159,7 +1160,7 @@ const SettingsAction$json = {
 final $typed_data.Uint8List settingsActionDescriptor = $convert.base64Decode(
     'Cg5TZXR0aW5nc0FjdGlvbhIRCg1TRVRUSU5HU19WSUVXEAASEQoNU0VUVElOR1NfREFZUxABEh'
     'MKD1NFVFRJTkdTX09OTElORRACEhEKDVNFVFRJTkdTX0NBUFMQAxIVChFTRVRUSU5HU19DVVJS'
-    'RU5DWRAEEhIKDlNFVFRJTkdTX1JFTEFYEAU=');
+    'RU5DWRAEEhIKDlNFVFRJTkdTX1JFTEFYEAUSEQoNU0VUVElOR1NfWk9ORRAG');
 
 @$core.Deprecated('Use hoursActionDescriptor instead')
 const HoursAction$json = {
@@ -5661,6 +5662,21 @@ const SettingsRelax$json = {
 /// Descriptor for `SettingsRelax`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List settingsRelaxDescriptor = $convert
     .base64Decode('Cg1TZXR0aW5nc1JlbGF4EhgKB3JlbGF4ZWQYASABKAhSB3JlbGF4ZWQ=');
+
+@$core.Deprecated('Use settingsZoneDescriptor instead')
+const SettingsZone$json = {
+  '1': 'SettingsZone',
+  '2': [
+    {'1': 'zone', '3': 1, '4': 1, '5': 9, '9': 0, '10': 'zone', '17': true},
+  ],
+  '8': [
+    {'1': '_zone'},
+  ],
+};
+
+/// Descriptor for `SettingsZone`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List settingsZoneDescriptor = $convert.base64Decode(
+    'CgxTZXR0aW5nc1pvbmUSFwoEem9uZRgBIAEoCUgAUgR6b25liAEBQgcKBV96b25l');
 
 @$core.Deprecated('Use hoursSetDescriptor instead')
 const HoursSet$json = {
