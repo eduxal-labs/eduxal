@@ -12,6 +12,7 @@ import '../ui/kit.dart' show done;
 import '../ui/scope.dart';
 import 'compose.dart';
 import 'paper_pdf.dart';
+import 'unreviewed.dart';
 import 'store.dart';
 
 Future<void> printPapers(
@@ -27,6 +28,7 @@ Future<void> printPapers(
   required int count,
   bool gaps = true,
   String? due,
+  bool unreviewed = false,
 }) async {
   final store = ContentStore(s.id);
   try {
@@ -42,7 +44,8 @@ Future<void> printPapers(
       return;
     }
     toast('Making ${students.length} papers…');
-    final papers = await composePapers(db: s.db, store: store, item: item, subject: subject, topics: topics, lesson: lesson, students: students, count: count, gaps: gaps);
+    final papers = await composePapers(db: s.db, store: store, item: item, subject: subject, topics: topics, lesson: lesson, students: students, count: count, gaps: gaps, unreviewed: unreviewed ? (topic) => unreviewedOf(s, topic) : null);
+    if (unreviewed) await pinUnreviewed(s, papers);
     if (papers.every((p) => p.questions.isEmpty)) {
       toast('No published questions for this yet. The papers can be printed once the curriculum has some.', bad: true);
       return;

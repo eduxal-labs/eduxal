@@ -170,6 +170,9 @@ class Access {
   final bool offline;
   final bool teacher;
 
+  /// A Test school has the features of both Offline and Online schools.
+  bool get test => online && offline;
+
   /// My own student record when I am a student of this school (students.user); also in [children].
   final String? self;
 

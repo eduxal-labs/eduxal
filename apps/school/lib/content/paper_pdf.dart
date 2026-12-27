@@ -6,6 +6,7 @@
 //   question: 1 (layout) · question id (12) · version id (12)                              = 25 bytes
 // The first page names the student and their admission number.
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -27,7 +28,8 @@ Uint8List questionCode(String question, String version) => Uint8List.fromList([1
 
 /// One question on a paper: the published version pinned for marking.
 class PaperQuestion {
-  PaperQuestion(this.id, this.version, this.lesson, this.q);
+  PaperQuestion(this.id, this.version, this.lesson, this.q, {this.unreviewed = false});
+  final bool unreviewed;
   final String id;
   final String version;
   final String? lesson;
@@ -54,6 +56,59 @@ class PaperInfo {
   final int? minutes;
 }
 
+/// What each student wrote by hand, for a generated paper: [words] is `student/question` -> one text per part. Drawn in
+/// [font] (Caveat) a little differently for every answer: slant, size and position vary, and the writing is cut off at the edge
+/// of its answer space so it never reaches the printed text or the QR codes.
+class Hand {
+  Hand(this.font, this.words, {this.seed = 1});
+  final pw.Font font;
+  final Map<String, List<String>> words;
+  final int seed;
+  String? text(String student, String question, int part) {
+    final w = words['$student/$question'];
+    return w != null && part < w.length && w[part].trim().isNotEmpty ? w[part].trim() : null;
+  }
+}
+
+/// The font file the hand-writing uses (Caveat, SIL Open Font License: assets/fonts/caveat/OFL.txt).
+Future<pw.Font> handFont() async => pw.Font.ttf(await rootBundle.load('assets/fonts/caveat/Caveat.ttf'));
+
+/// The size and the words that fit a box of [w] by [h] points, starting at [start] points: smaller when the text is long, and cut
+/// with … when even the smallest size does not hold it. Caveat letters are about 0.4 em wide and lines 1.2 em apart (with room to spare).
+({double size, String shown}) handFit(String text, double w, double h, double start) {
+  var size = start;
+  int lines(double s) => math.max(1, (text.length * s * 0.4 / w).ceil());
+  while (size > 6 && lines(size) * size * 1.2 > h) {
+    size -= 0.5;
+  }
+  final int room = math.max<int>(1, (h / (size * 1.2)).floor()) * math.max<int>(1, (w / (size * 0.4)).floor());
+  return (size: size, shown: text.length > room ? '${text.substring(0, math.max(0, room - 2))}…' : text);
+}
+
+/// The writing, laid inside a box of [wMm] by [hMm]: smaller when it is long, and cut with … when it still does not fit.
+pw.Widget handWritten(Hand hand, String text, double wMm, double hMm, String key) {
+  final rnd = math.Random(key.codeUnits.fold<int>(hand.seed, (h, c) => (h * 31 + c) & 0x7fffffff));
+  final w = wMm * _mm - 4 * _mm, h = hMm * _mm - 1 * _mm;
+  final fit = handFit(text, w, h, 12.5 + rnd.nextDouble() * 2.5);
+  final size = fit.size, shown = fit.shown;
+  final angle = (rnd.nextDouble() - 0.5) * 0.07; // up to about 2 degrees either way
+  final dx = (1 + rnd.nextDouble() * 4) * _mm, dy = rnd.nextDouble() * 1.5 * _mm;
+  return pw.Positioned.fill(
+    child: pw.ClipRect(
+      child: pw.Stack(overflow: pw.Overflow.clip, children: [
+        pw.Positioned(
+          left: dx,
+          top: dy,
+          child: pw.Transform.rotate(
+            angle: angle,
+            child: pw.SizedBox(width: w - dx, child: pw.Text(shown, style: pw.TextStyle(font: hand.font, fontSize: size, color: const PdfColor(0.10, 0.12, 0.42), lineSpacing: 1))),
+          ),
+        ),
+      ]),
+    ),
+  );
+}
+
 const _mm = PdfPageFormat.mm;
 const _ink = PdfColor.fromInt(0xFF141A4A);
 const _muted = PdfColor.fromInt(0xFF5B6272);
@@ -62,7 +117,7 @@ const _fs = 11.0; // body size, pt
 PdfColor _tone(double t) => PdfColor(0.08 + 0.92 * t, 0.10 + 0.90 * t, 0.29 + 0.71 * t);
 
 /// Builds every student's paper into one PDF.
-Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store) async {
+Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store, {Hand? hand}) async {
   final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
   final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
   final doc = pw.Document(
@@ -70,7 +125,7 @@ Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, Content
     title: info.title,
     author: info.school,
   );
-  final r = _Renderer(store);
+  final r = _Renderer(store, hand);
   await r.prepare(papers);
   for (final p in papers) {
     int? first;
@@ -103,7 +158,7 @@ Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, Content
           );
         },
         build: (c) => [
-          for (final (i, q) in p.questions.indexed) r.question(i + 1, q),
+          for (final (i, q) in p.questions.indexed) r.question(i + 1, q, student: p.student),
           pw.SizedBox(height: 6 * _mm),
           pw.Center(
             child: pw.Text('End of paper', style: pw.TextStyle(fontSize: 9, color: _muted)),
@@ -270,8 +325,9 @@ pw.Widget _runningHead(PaperInfo info, StudentPaper p) => pw.Container(
 );
 
 class _Renderer {
-  _Renderer(this.store);
+  _Renderer(this.store, [this.hand]);
   final ContentStore store;
+  final Hand? hand;
   final _tex = <String, TexImage?>{};
   final _img = <String, pw.Widget>{};
 
@@ -440,7 +496,7 @@ class _Renderer {
   static const _qr = 11 * _mm;
 
   /// Numbered question with its QR at the right; kept on one page (moved whole to the next).
-  pw.Widget question(int n, PaperQuestion pq) {
+  pw.Widget question(int n, PaperQuestion pq, {String? student}) {
     final q = pq.q;
     final single = q.parts.length == 1 && q.parts.first.label == null;
     const width = 180.0 - _indent / _mm; // mm for the spaces
@@ -473,7 +529,10 @@ class _Renderer {
                   style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink),
                 ),
               ),
-              pw.Expanded(child: rich(q.stem)),
+              pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                if (pq.unreviewed) pw.Text('Not reviewed', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: const PdfColor(0.7, 0.2, 0.1))),
+                rich(q.stem),
+              ])),
               if (single) marks(q.marks),
               pw.SizedBox(width: 3 * _mm),
               pw.BarcodeWidget.fromBytes(
@@ -489,7 +548,7 @@ class _Renderer {
             padding: const pw.EdgeInsets.only(left: _indent),
             child: figures(q.figures),
           ),
-          for (final p in q.parts)
+          for (final (pi, p) in q.parts.indexed)
             pw.Padding(
               padding: const pw.EdgeInsets.only(left: _indent, top: 3 * _mm),
               child: pw.Column(
@@ -512,13 +571,16 @@ class _Renderer {
                       ],
                     ),
                   figures(p.figures),
-                  for (final sp in p.spaces)
+                  for (final (si, sp) in p.spaces.indexed)
                     if (sp.kind == 'choice')
-                      _choices(p)
+                      pw.Stack(children: [
+                        _choices(p),
+                        if (si == 0 && student != null && hand?.text(student, pq.id, pi) != null) pw.Positioned(right: 0, top: 0, child: pw.SizedBox(width: 24 * _mm, height: 9 * _mm, child: pw.Stack(children: [handWritten(hand!, hand!.text(student, pq.id, pi)!, 24, 9, '$student/${pq.id}/$pi')]))),
+                      ])
                     else if (sp.kind != 'none')
                       pw.Padding(
                         padding: const pw.EdgeInsets.only(top: 2.5 * _mm),
-                        child: _space(sp, width),
+                        child: _space(sp, width, words: si == 0 && student != null ? hand?.text(student, pq.id, pi) : null, key: '$student/${pq.id}/$pi'),
                       ),
                 ],
               ),
@@ -627,7 +689,7 @@ class _Renderer {
     ),
   );
 
-  pw.Widget _space(Space s, double width) {
+  pw.Widget _space(Space s, double width, {String? words, String? key}) {
     final shape = spaceShape(s, width);
     final texts = shape.prims.whereType<PText>().toList();
     return pw.SizedBox(
@@ -679,6 +741,7 @@ class _Renderer {
               },
             ),
           ),
+          if (words != null && hand != null) handWritten(hand!, words, width, shape.height, key ?? words),
           for (final t in texts)
             pw.Positioned(
               left: t.centre || t.right ? null : t.x * _mm,

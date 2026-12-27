@@ -34,15 +34,17 @@ Future<List<StudentPaper>> composePapers({
   required List<Pick> students,
   required int count,
   bool gaps = true,
+  Future<List<Published>> Function(String topic)? unreviewed,
 }) async {
   final pools = <String, List<Published>>{};
-  Future<List<Published>> pool(String topic) async => pools[topic] ??= (await store.topic(topic)).questions;
+  // A Test school may also be given the questions nobody has reviewed yet, each labelled where it is shown.
+  Future<List<Published>> pool(String topic) async => pools[topic] ??= [...(await store.topic(topic)).questions, ...?await unreviewed?.call(topic)];
   final main = <Published>[];
   for (final t in topics) {
     main.addAll((await pool(t)).where((q) => lesson == null || q.lesson == lesson));
   }
   final versions = <String, Question>{};
-  Future<PaperQuestion> load(Published p) async => PaperQuestion(p.id, p.version, p.lesson, versions['${p.id}/${p.version}'] ??= await store.question(p.id, p.version));
+  Future<PaperQuestion> load(Published p) async => PaperQuestion(p.id, p.version, p.lesson, versions['${p.id}/${p.version}'] ??= await store.question(p.id, p.version), unreviewed: p.unreviewed);
 
   final out = <StudentPaper>[];
   for (final st in students) {
