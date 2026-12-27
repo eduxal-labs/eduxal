@@ -83,8 +83,8 @@ String mimeOf(String name) => switch (name.split('.').last.toLowerCase()) {
 const _maxBytes = 15 * 1024 * 1024;
 
 /// Keeps a photo on this device and queues it for [path]. The picture is shrunk first.
-Future<void> queuePhoto(SchoolSync sync, String path, Uint8List bytes, {String name = 'Photo.png'}) async {
-  final dir = Directory('${session.dir}/files/${sync.id}');
+Future<void> queuePhoto(SchoolSync sync, String path, Uint8List bytes, {String name = 'Photo.png', String? home}) async {
+  final dir = Directory('${home ?? session.dir}/files/${sync.id}');
   await dir.create(recursive: true);
   final file = File('${dir.path}/${path.replaceAll('/', '-')}');
   await file.writeAsBytes(bytes);
@@ -143,14 +143,17 @@ class FileUploads {
             await f.delete();
           } catch (_) {}
         } on ApiError catch (e) {
-          // 409: the school already has one; nothing more to send
-          if (e.status == 409) {
+          // 409 file_exists / receipt_exists: the school already has this very file (an answer was lost
+          // and this is the retry); nothing more to send, and no failure to show. Any other 409
+          // (too_many_files) is a real refusal.
+          if (e.status == 409 && (e.code == 'file_exists' || e.code == 'receipt_exists')) {
             _saveAll(sync, queuedFor(sync)..removeWhere((y) => y.path == x.path));
             continue;
           }
           final (why, last) = switch (e.status) {
             403 => ('You may not add this here.', true),
             404 => ('The school does not have this row yet. It tries again.', false),
+            409 => ('This case already has 12 files. Remove one first.', true),
             413 => ('Larger than 15 MB. Take it again smaller.', true),
             415 => ('The school takes photos and PDFs only.', true),
             _ => ('The school did not take it (${e.status}). It tries again.', false),
@@ -166,6 +169,8 @@ class FileUploads {
       }
     } finally {
       _busy = false;
+      // a photo queued while this run was sending the others waits here, not for the next sync event
+      if (sync.online && queuedFor(sync).any((x) => x.up == FileUp.waiting)) scheduleMicrotask(kick);
       if (again) {
         _retry?.cancel();
         _retry = Timer(const Duration(minutes: 1), kick);
