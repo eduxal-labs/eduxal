@@ -54,9 +54,16 @@ void main() {
 
     gemini = await HttpServer.bind('localhost', 8797);
     gemini.listen((r) async {
-      final body = jsonDecode(await utf8.decodeStream(r)) as Map;
-      asked.add(body);
+      final raw = await utf8.decodeStream(r);
       r.response.headers.contentType = ContentType.json;
+      // the engine first signs in to Vertex with a form post (grant_type=…jwt-bearer): hand it a token
+      if (raw.startsWith('grant_type=')) {
+        r.response.write(jsonEncode({'access_token': 'test-token', 'expires_in': 3600}));
+        await r.response.close();
+        return;
+      }
+      final body = jsonDecode(raw) as Map;
+      asked.add(body);
       r.response.write(jsonEncode({
         'answers': {
           for (final e in (body['questions'] as Map).entries)

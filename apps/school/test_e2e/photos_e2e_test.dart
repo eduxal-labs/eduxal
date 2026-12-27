@@ -16,7 +16,6 @@ import 'package:eduxal_school/api.dart';
 import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/schema.dart';
-import 'package:eduxal_school/env.dart';
 import 'package:eduxal_school/proto/actions.pb.dart';
 import 'package:eduxal_school/screens/file_queue.dart';
 import 'package:eduxal_school/sync/school.dart';
