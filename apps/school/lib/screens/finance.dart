@@ -2,6 +2,7 @@
 // The server holds every rule (whole cents, no edits after posting, closed months, who may approve); this screen asks
 // and shows what the school answers. Nothing is posted twice: each new row gets its id here and the same id is resent.
 
+import '../data/access.dart' show Access;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -31,6 +32,18 @@ class FinanceScreen extends StatefulWidget {
   State<FinanceScreen> createState() => _FinanceScreenState();
 }
 
+/// The tabs of Finance this person may open, with their labels.
+List<(String, String)> financeTabsOf(Access a) => [
+  ('overview', 'Overview'),
+  if (a.officeAreas.any((x) => x.key == 'fees')) ('fees', 'Fees'),
+  if (a.anywhere('expenses', 'list')) ('expenses', 'Expenses'),
+  if (a.anywhere('purchases', 'list')) ('purchases', 'Purchases'),
+  if (a.anywhere('runs', 'list') || a.anywhere('payslips', 'mine')) ('salaries', 'Salaries'),
+];
+
+/// The tab keys of [financeTabsOf].
+List<String> financeTabs(Access a) => [for (final t in financeTabsOf(a)) t.$1];
+
 class _FinanceScreenState extends State<FinanceScreen> {
   late String _tab = widget.tab ?? 'overview';
 
@@ -38,13 +51,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final a = s.access;
-    final tabs = <(String, String)>[
-      ('overview', 'Overview'),
-      if (a.officeAreas.any((x) => x.key == 'fees')) ('fees', 'Fees'),
-      if (a.anywhere('expenses', 'list')) ('expenses', 'Expenses'),
-      if (a.anywhere('purchases', 'list')) ('purchases', 'Purchases'),
-      if (a.anywhere('runs', 'list') || a.anywhere('payslips', 'mine')) ('salaries', 'Salaries'),
-    ];
+    final tabs = financeTabsOf(a);
     final tab = tabs.any((t) => t.$1 == _tab) ? _tab : 'overview';
     return SchoolWatch<FinanceNumbers>(
       tables: const {'tallies', 'terms', 'categories', 'expenses', 'purchases', 'runs', 'payslips', 'pay', 'staff', 'users', 'needs', 'deliveries', 'closings', 'settings'},

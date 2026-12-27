@@ -422,7 +422,8 @@ class Access {
       final r = catalogue.table(t);
       if (r == null) continue;
       for (final g in grants) {
-        if (g.resource != r.id || g.scope != Scope.school || g.guard != null || g.path != null) continue;
+        // a store limit only narrows to kinds of store: a nurse who receives dispensary stock holds Records
+        if (g.resource != r.id || g.scope != Scope.school || (g.guard != null && !g.storeLimit) || g.routed) continue;
         if (g.rule != null && relation(g.rule!).universal != true) continue;
         if (!(r.actionId(g.action)?.read ?? true)) return true;
       }

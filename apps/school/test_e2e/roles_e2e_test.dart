@@ -13,6 +13,8 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'package:eduxal_school/screens/academics.dart' show termSectionsFor;
+import 'package:eduxal_school/screens/finance.dart' show financeTabs;
+import 'package:eduxal_school/screens/finance_data.dart' show hasFinance;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -49,6 +51,9 @@ const guardPath = 'student>students@guardians.user.student';
 
 late String school, grade, maths, english, term;
 late String blue, red;
+/// store kind (records.ts STORE: 0 general, 1 kitchen, 2 library, 3 lab, 4 dispensary, 5 boarding) -> an item held in a store of that kind
+final storeItem = <int, String>{};
+const storeNames = ['general', 'kitchen', 'library', 'lab', 'dispensary', 'boarding'];
 late String amina, brian, chege, dora;
 final ids = <String, String>{}; // person -> user id (hex)
 final signed = <String, Map>{}; // person -> tokens
@@ -94,7 +99,9 @@ bool _forbidden(String? code) => code == 'forbidden' || code == 'owners_only';
 
 /// One probe: an action the app guards, on a target.
 class Probe {
-  Probe(this.name, this.table, this.action, this.chain, this.args);
+  Probe(this.name, this.table, this.action, this.chain, this.args, {this.store});
+  /// The kind of the store the row is about, for the stock tables (a store limit compares it).
+  final int? store;
   final String name;
   final String table;
   final String action;
@@ -120,6 +127,10 @@ List<Probe> probes() => [
     return TermsCreate(id: newId(), year: Int64(y), number: Int64(1), name: 'T $y', starts: Int64(DateTime.utc(y).millisecondsSinceEpoch), ends: Int64(DateTime.utc(y, 3).millisecondsSinceEpoch));
   }),
   Probe('incident about Amina', 'incidents', 'report', (d) => studentChain(d, amina), () => IncidentsReport(event: newId(), kind: Int64(0), description: 'Probe', ids: [newId()], students: [b(amina)])),
+  for (var k = 0; k < 6; k++) ...[
+    Probe('receive stock in the ${storeNames[k]} store', 'movements', 'receive', (_) => const [], () => MovementsReceive(id: newId(), item: b(storeItem[k]!), qty: Int64(1)), store: k),
+    Probe('take stock out of the ${storeNames[k]} store', 'movements', 'out', (_) => const [], () => MovementsOut(id: newId(), item: b(storeItem[k]!), kind: Int64(1), qty: Int64(1)), store: k),
+  ],
 ];
 
 /// For each probe: the app's answer and the school's. Returns the disagreements in words.
@@ -127,7 +138,7 @@ Future<List<String>> disagreements(Device d, String person, {Set<String> only = 
   final out = <String>[];
   for (final p in probes()) {
     if (only.isNotEmpty && !only.contains(p.name)) continue;
-    final app = accessOf(d, person).can(p.table, p.action, p.chain(d));
+    final app = accessOf(d, person).can(p.table, p.action, p.chain(d), p.store);
     final code = await send(d, p.table, p.action, p.args());
     final school = !_forbidden(code);
     if (app != school) out.add('$person / ${p.name}: app ${app ? 'shows it' : 'hides it'}, school ${school ? 'accepts' : 'refuses'}${code == null ? '' : ' ($code)'}');
@@ -232,6 +243,14 @@ void main() {
     await ok(o, 'terms', 'create', TermsCreate(id: b(term), year: Int64(2027), number: Int64(1), name: 'Term 1 2027', starts: Int64(DateTime.utc(2027, 1, 4).millisecondsSinceEpoch), ends: Int64(DateTime.utc(2027, 4, 2).millisecondsSinceEpoch)));
     await ok(o, 'streams', 'create', StreamsCreate(id: b(blue), grade: b(grade), name: 'Blue', year: Int64(2027)));
     await ok(o, 'streams', 'create', StreamsCreate(id: b(red), grade: b(grade), name: 'Red', year: Int64(2027)));
+    // one store of each kind with an item (and some stock, so taking out works)
+    for (var k = 0; k < 6; k++) {
+      final store = id(), item = id();
+      await ok(o, 'stores', 'add', StoresAdd(id: b(store), name: 'Probe ${storeNames[k]}', kind: Int64(k)));
+      await ok(o, 'stock', 'add', StockAdd(id: b(item), store: b(store), name: 'Probe item $k', unit: 'kg', low: Int64(0)));
+      await ok(o, 'movements', 'receive', MovementsReceive(id: newId(), item: b(item), qty: Int64(1000000)));
+      storeItem[k] = item;
+    }
 
     // people: name -> (title, teacher)
     const staff = {
@@ -243,6 +262,13 @@ void main() {
       'cara': ('Clerk', false), // custom role
       'dee': ('Deputy', false), // Deputy Principal
       'kim': ('Cook', false), // staff with no role
+      'pia': ('Principal', false),
+      'dan': ('Discipline master', false),
+      'sam': ('Storekeeper', false),
+      'cora': ('Cook', false), // the Cook role
+      'lia': ('Librarian', false),
+      'lex': ('Lab technician', false),
+      'bo': ('Boarding master', false),
     };
     for (final e in staff.entries) {
       phones[e.key] = phoneFor(e.key);
@@ -274,6 +300,9 @@ void main() {
     await give(roleId('Bursar'), 'ben');
     await give(roleId('Nurse'), 'nina');
     await give(roleId('Deputy Principal'), 'dee');
+    for (final e in {'pia': 'Principal', 'dan': 'Discipline master', 'sam': 'Storekeeper', 'cora': 'Cook', 'lia': 'Librarian', 'lex': 'Lab technician', 'bo': 'Boarding master'}.entries) {
+      await give(roleId(e.value), e.key);
+    }
     for (final p in phones.keys) {
       if (p != 'owner') signed[p] = await signIn(phones[p]!, p);
     }
@@ -287,31 +316,72 @@ void main() {
 
   // ---- 1 + 2: each default role and combination ----
 
-  final expected = <String, ({List<String> bar, List<String> office, bool single})>{
-    // owner with no children: the busiest office work in the bar, the rest under More
-    'owner': (bar: ['today', 'students', 'academics', 'people', 'more'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline'], single: false),
-    // every teacher may report incidents, which they do (and follow up) in Discipline
-    'tom': (bar: ['today', 'classes', 'academics', 'school'], office: ['discipline'], single: false),
-    'tina': (bar: ['today', 'classes', 'academics', 'school'], office: ['discipline'], single: false),
-    'gary': (bar: ['today', 'children', 'classes', 'academics', 'school'], office: ['discipline'], single: false),
-    'ben': (bar: ['today', 'children', 'academics', 'school'], office: ['fees'], single: false),
-    'nina': (bar: ['today', 'academics', 'school'], office: ['health'], single: false),
-    'pat': (bar: ['today', 'children', 'school'], office: [], single: true),
-    'kim': (bar: ['today', 'school'], office: [], single: true),
+  // What each default role sees, from the school's rules (services defaults.ts, access.ts):
+  //  bar/more: the phone bar and More; office: the areas they hold (a write on the area's tables
+  //  for the whole school); term: the sections inside a term; tabs: the Finance tabs.
+  // Money is its own Finance tab, not an area inside a term; Charges (damages) goes to whoever may
+  // report a damage; Requests is for those who ask for purchases or read their payslips but have no Finance.
+  final expected = <String, ({List<String> bar, List<String> more, List<String> office, List<String> term, bool single})>{
+    // the owner can do everything: Fees is inside Finance now, so it is not a term section
+    'owner': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['people', 'terms', 'roles', 'history', 'records', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges', 'records'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
+    // Principal has every table: the same as an owner
+    'pia': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['people', 'terms', 'roles', 'history', 'records', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges', 'records'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
+    // class teacher and subject teacher: report incidents and damage; Requests for purchases and payslips
+    'tom': (bar: ['today', 'classes', 'academics', 'requests', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
+    // teacher
+    'tina': (bar: ['today', 'classes', 'academics', 'requests', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
+    // teacher and guardian
+    'gary': (bar: ['today', 'children', 'classes', 'academics', 'more'], more: ['requests', 'school'], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
+    // bursar: Finance (Fees inside it), damages charges; guardian of Brian
+    'ben': (bar: ['today', 'children', 'finance', 'school'], more: <String>[], office: ['fees', 'charges'], term: <String>[], single: false),
+    // nurse: health, reports damage, dispensary stock (Records)
+    'nina': (bar: ['today', 'academics', 'requests', 'records', 'school'], more: <String>[], office: ['health', 'charges', 'records'], term: ['health'], single: false),
+    // discipline master: incidents and damage charges
+    'dan': (bar: ['today', 'academics', 'requests', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['discipline'], single: false),
+    // storekeeper: purchases and deliveries (Finance), stock and equipment (Records)
+    'sam': (bar: ['today', 'finance', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    // cook: menus and meals (Records) and the kitchen store
+    'cora': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    // librarian: books and loans (Records)
+    'lia': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    // lab technician: labs and apparatus (Records)
+    'lex': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    // boarding master: houses and beds (Records)
+    'bo': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    // guardian: nothing of finance, records or other children
+    'pat': (bar: ['today', 'children', 'school'], more: <String>[], office: <String>[], term: <String>[], single: true),
+    // staff with no role
+    'kim': (bar: ['today', 'requests', 'school'], more: <String>[], office: <String>[], term: <String>[], single: true),
   };
 
-  for (final person in expected.keys) {
+  for (final person in ['owner', 'tom', 'tina', 'gary', 'ben', 'nina', 'pat', 'kim', 'pia', 'dan', 'sam', 'cora', 'lia', 'lex', 'bo']) {
     test('$person: sections, bar and More match their roles; app and school agree on every probe', () async {
       final d = person == 'owner' ? ownerDev : await join(person);
       final v = view(d, person);
-      // Academics: the term sections each one may open
-      expect([for (final t in termSectionsFor(accessOf(d, person))) t.key], {'owner': ['grades', 'exams', 'fees', 'health', 'discipline', 'notices'], 'tom': ['grades', 'discipline'], 'tina': ['grades', 'discipline'], 'gary': ['grades', 'discipline'], 'ben': ['fees'], 'nina': ['health'], 'pat': <String>[], 'kim': <String>[]}[person], reason: 'term sections');
-      final want = expected[person]!;
+      final term = [for (final t in termSectionsFor(accessOf(d, person))) t.key];
       // ignore: avoid_print
-      print('$person  bar=${v.bar}  more=${v.more}  office=${v.office}  single=${v.single}');
-      expect(v.office, want.office, reason: '$person office areas');
-      expect(v.single, want.single, reason: '$person single page');
-      if (!want.single) expect(v.bar, want.bar, reason: '$person bar');
+      print('$person  bar=${v.bar}  more=${v.more}  office=${v.office}  term=$term  single=${v.single}');
+      final want = expected[person];
+      if (want != null) {
+        expect(term, want.term, reason: '$person term sections');
+        expect(v.office, want.office, reason: '$person office areas');
+        expect(v.single, want.single, reason: '$person single page');
+        if (!want.single) {
+          expect(v.bar, want.bar, reason: '$person bar');
+          expect(v.more, want.more, reason: '$person More');
+        }
+      }
+      if (person == 'pat') {
+        // a guardian sees nothing of finance or records, and only their own child
+        final a = accessOf(d, 'pat');
+        expect(hasFinance(a), isFalse);
+        expect(destsFor(a).map((x) => x.key), ['children', 'school']);
+        expect(a.children, [amina], reason: 'only Amina, not Brian, Chege or Dora');
+        for (final t in ['expenses', 'tallies', 'runs', 'stock', 'damages', 'payslips']) {
+          expect(a.anywhere(t, 'list'), isFalse, reason: t);
+        }
+        expect(d.count('students', '1 = 1'), 1, reason: 'only their child is on the device');
+      }
       final asks = needsTheyCannotDo(d, person);
       expect(asks, isEmpty, reason: asks.join('\n'));
       final bad = await disagreements(d, person);
@@ -349,7 +419,12 @@ void main() {
     final d = await join('cara');
     final v = view(d, 'cara');
     expect(v.office, ['fees']);
-    expect(v.bar, ['today', 'academics', 'school']);
+    // Fees is a tab of Finance: the clerk reaches Finance from the bar, and Fees inside it
+    expect(v.bar, ['today', 'finance', 'school']);
+    expect([for (final t in termSectionsFor(accessOf(d, 'cara'))) t.key], isEmpty, reason: 'nothing of money sits inside a term any more');
+    expect(hasFinance(accessOf(d, 'cara')), isTrue);
+    // Staff (held by everyone employed) adds their own purchase requests and payslips
+    expect(financeTabs(accessOf(d, 'cara')), ['overview', 'fees', 'purchases', 'salaries']);
     final bad = await disagreements(d, 'cara');
     expect(bad, isEmpty, reason: bad.join('\n'));
     expect(accessOf(d, 'cara').can('payments', 'cash', studentChain(d, amina)), isTrue);
@@ -358,7 +433,7 @@ void main() {
     // the owner takes the line away while Cara is online: Fees goes, cash is refused
     await ok(ownerDev, 'permissions', 'remove', PermissionsRemove(role: b(role), resource: Int64(cat.table('payments')!.id), action: Int64(cat.table('payments')!.action('cash')!.id)));
     await changed(d, () => view(d, 'cara').office.isEmpty, 'Fees gone after the line is removed');
-    expect(view(d, 'cara').bar, ['today', 'school']);
+    expect(view(d, 'cara').bar, ['today', 'requests', 'school'], reason: 'staff still ask for purchases and read payslips');
     expect(await send(d, 'payments', 'cash', PaymentsCash(id: newId(), student: b(amina), amount: Int64(100), paid: Int64(DateTime.now().millisecondsSinceEpoch))), 'forbidden');
     await d.sync.close();
   });
@@ -412,7 +487,7 @@ void main() {
 
   test('role revoked while online: Fees goes at once; cash queued offline under the old role is refused and rolled back', () async {
     final d = await join('ben');
-    expect(view(d, 'ben').office, ['fees']);
+    expect(view(d, 'ben').office, ['fees', 'charges']);
     await d.sync.close();
     // offline: Ben records cash
     final off = d.restarted();
@@ -429,7 +504,7 @@ void main() {
     expect(off.sync.db.value('SELECT code FROM changes WHERE status = 3 ORDER BY rowid DESC LIMIT 1'), 'forbidden');
     expect(off.count('payments', 'id = ?', [pay]), 0, reason: 'the local copy is rolled back');
     expect(view(off, 'ben').office, isEmpty);
-    expect(view(off, 'ben').bar, ['today', 'children', 'school'], reason: 'still a parent');
+    expect(view(off, 'ben').bar, ['today', 'children', 'requests', 'school'], reason: 'still a parent and staff: Requests, no Finance');
 
     // given back while online: Fees returns without a restart
     await give(roleId('Bursar'), 'ben');
@@ -441,7 +516,7 @@ void main() {
 
   test('role disabled while online: the nurse loses Health, and gets it back when enabled', () async {
     final d = await join('nina');
-    expect(view(d, 'nina').office, ['health']);
+    expect(view(d, 'nina').office, ['health', 'charges', 'records']);
     final nurse = roleId('Nurse');
     await ok(ownerDev, 'roles', 'enable', RolesEnable(id: b(nurse), enabled: false));
     await changed(d, () => view(d, 'nina').office.isEmpty, 'Health gone');
@@ -515,9 +590,9 @@ void main() {
     final v = view(d, 'gary');
     // ignore: avoid_print
     print('gary (all)  $v');
-    expect(v.office, ['fees', 'health', 'discipline']);
-    expect(v.bar, ['today', 'children', 'classes', 'academics', 'school']);
-    expect(v.more, isEmpty);
+    expect(v.office, ['fees', 'health', 'discipline', 'charges', 'records']);
+    expect(v.bar, ['today', 'children', 'classes', 'academics', 'more']);
+    expect(v.more, ['finance', 'records', 'school']);
     final asks = needsTheyCannotDo(d, 'gary');
     expect(asks, isEmpty, reason: asks.join('\n'));
     final bad = await disagreements(d, 'gary');
