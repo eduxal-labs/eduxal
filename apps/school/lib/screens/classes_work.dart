@@ -89,6 +89,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
   final Map<String, String> _names = {};
   int _questions = 10;
   bool _gaps = true;
+  bool _unreviewed = false;
   final _title = TextEditingController();
   bool _titleEdited = false;
   late int _due = _defaultDue();
@@ -287,6 +288,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       count: _questions,
       gaps: _gaps,
       due: longDay(_due),
+      unreviewed: _unreviewed && s.access.test,
     );
   }
 
@@ -509,6 +511,16 @@ class _NewWorkPageState extends State<NewWorkPage> {
           title: Text('Give each student questions on their own gaps', style: Ex.text(size: 15, weight: FontWeight.w600)),
           subtitle: Text('Weaker topics from earlier work are mixed in', style: Ex.text(size: 13, color: kMuted)),
         ),
+        // Only a Test school may use questions nobody has reviewed; each one is marked "Not reviewed" on the paper.
+        if (School.of(context).access.test)
+          SwitchListTile(
+            key: const Key('includeUnreviewed'),
+            contentPadding: EdgeInsets.zero,
+            value: _unreviewed,
+            onChanged: (v) => setState(() => _unreviewed = v),
+            title: Text('Include unreviewed questions', style: Ex.text(size: 15, weight: FontWeight.w600)),
+            subtitle: Text('Test school only. Each one is labelled “Not reviewed” on the paper.', style: Ex.text(size: 13, color: kMuted)),
+          ),
       ],
     ),
   ];

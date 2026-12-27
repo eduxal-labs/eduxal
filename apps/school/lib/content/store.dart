@@ -16,7 +16,7 @@ import 'package:eduxal_core/eduxal_core.dart' show Json;
 
 /// A published item in a topic: a lesson or a question, with the version to show or print.
 class Published {
-  Published({required this.id, required this.version, this.name = '', this.position = 0, this.lesson, this.kind = 0, this.marks = 0, this.difficulty = 0});
+  Published({required this.id, required this.version, this.name = '', this.position = 0, this.lesson, this.kind = 0, this.marks = 0, this.difficulty = 0, this.unreviewed = false});
   final String id;
   final String version;
   final String name;
@@ -25,6 +25,9 @@ class Published {
   final int kind;
   final int marks;
   final int difficulty;
+
+  /// Not reviewed by System yet: only a Test school is given these.
+  final bool unreviewed;
 }
 
 class TopicContent {

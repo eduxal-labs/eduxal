@@ -36,6 +36,7 @@ import '../online/practice.dart' show AnswerUploads;
 import '../screens/routes.dart';
 import '../screens/today.dart';
 import '../screens/audit_page.dart' show AuditPage;
+import '../testing/test_hub.dart';
 import '../screens/children.dart';
 import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
@@ -88,6 +89,7 @@ const _destInfo = {
   'academics': Dest('academics', 'Academics', Icons.school_outlined, 'School'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
+  'test': Dest('test', 'Test tools', LucideIcons.flaskConical, 'School'),
 };
 
 /// A student who signs in sees their own records where a guardian sees their children.
@@ -97,7 +99,7 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'people', 'terms', 'roles', 'history', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'people', 'terms', 'roles', 'history', 'school', 'test'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
@@ -106,7 +108,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || k == 'school' || (k == 'test' && a.test && a.owner)) k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -143,6 +145,7 @@ Widget destPage(String key) => switch (key) {
   'more' => const MorePage(),
   'today' => const TodayScreen(),
   'history' => const AuditPage(),
+  'test' => const TestHubPage(),
   'academics' => const AcademicsScreen(),
   _ => areaPage(key),
 };

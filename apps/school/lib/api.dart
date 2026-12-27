@@ -74,6 +74,13 @@ class SchoolApi {
   Future<void> deleteAnswer(String school, String task, String question) => c.request<Object?>('DELETE', '/schools/$school/files/answers/$task/$question');
   Future<Uint8List> answerPhoto(String school, String task, String question) => c.bytes('/schools/$school/files/answers/$task/$question');
 
+  /// A Test school's tools (owners only, and only in a Test school: the school decides). [path] may carry a query.
+  Future<Json> testCall(String school, String method, String path, [Json? body]) async {
+    final i = path.indexOf('?');
+    final r = await c.request<Json?>(method, '/schools/$school/test/${i < 0 ? path : path.substring(0, i)}', query: i < 0 ? null : Uri.splitQueryString(path.substring(i + 1)), body: method == 'GET' ? null : (body ?? const {}));
+    return r ?? {};
+  }
+
   /// A question with its right answer, once the student's task it was in is marked.
   Future<Json> solvedQuestion(String school, String id, String version, String task) => c.get('/schools/$school/content/questions/$id/$version', {'task': task});
 
