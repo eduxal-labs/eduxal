@@ -15,6 +15,7 @@ import 'fees_edit.dart' show centsOf, newStructure;
 import 'finance_data.dart';
 import 'office_b_common.dart';
 import 'office_fees.dart' show FeesArea;
+import 'expense_page.dart';
 import 'finance_more.dart';
 import 'purchases.dart';
 
@@ -143,7 +144,8 @@ class ExpensesTab extends StatelessWidget {
             meta: '${when(e['day'] as int?)} · ${payMethod(e['method'])}${e['reference'] != null ? ' · ${e['reference']}' : ''}${e['reverses'] != null ? ' · reversal: ${e['reason']}' : reversed.contains(hexOf(e['id'])) ? ' · reversed' : ''}',
             right: '${e['reverses'] != null ? '−' : ''}${s.cash(e['amount'] as int?)}',
             waiting: e['staff'] == null,
-            onTap: e['reverses'] == null && !reversed.contains(hexOf(e['id'])) && s.access.anywhere('expenses', 'reverse') ? () => reverseExpense(context, e) : null,
+            onTap: () => go(context, ExpensePage(id: hexOf(e['id']))),
+            chevron: true,
           ),
       ]),
     ]);

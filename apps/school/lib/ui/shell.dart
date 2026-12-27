@@ -42,6 +42,8 @@ import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
 import '../screens/finance.dart';
 import '../screens/finance_data.dart' show hasFinance;
+import '../screens/requests.dart';
+import '../screens/file_queue.dart';
 import '../screens/office.dart';
 import '../screens/school_tab.dart';
 
@@ -93,6 +95,7 @@ const _destInfo = {
   'academics': Dest('academics', 'Academics', Icons.school_outlined, 'School'),
   // money has a tab of its own: Overview, Fees, Expenses, Purchases, Salaries (fees used to sit inside a term)
   'finance': Dest('finance', 'Finance', Icons.account_balance_wallet_outlined, 'Money'),
+  'requests': Dest('requests', 'Requests', Icons.assignment_outlined, 'Money'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
   'records': Dest('records', 'Records', LucideIcons.package, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
@@ -106,7 +109,7 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'people', 'terms', 'roles', 'history', 'records', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'people', 'terms', 'roles', 'history', 'records', 'school'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
@@ -115,7 +118,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -155,6 +158,7 @@ Widget destPage(String key) => switch (key) {
   'test' => const TestHubPage(),
   'academics' => const AcademicsScreen(),
   'finance' => const FinanceScreen(),
+  'requests' => const RequestsPage(),
   _ => areaPage(key),
 };
 
@@ -190,6 +194,7 @@ class _SchoolShellState extends State<SchoolShell> {
     super.initState();
     // scanned sheets kept on this device upload whenever this school is online
     ScanUploads.watch(_sync);
+    FileUploads.watch(_sync);
     AnswerUploads.of(_sync).kick();
     final s = widget.initialSection;
     if (s != null && termAreas.contains(s)) {
@@ -206,7 +211,8 @@ class _SchoolShellState extends State<SchoolShell> {
     if (old.schoolId != widget.schoolId) {
       _sync = session.school(widget.schoolId);
       ScanUploads.watch(_sync);
-    AnswerUploads.of(_sync).kick();
+      FileUploads.watch(_sync);
+      AnswerUploads.of(_sync).kick();
       _section = 'today';
     }
   }

@@ -2,6 +2,8 @@
 // appeal, follow-up, contact log), the repeated-offence view and the school's punishment levels. Every incident
 // is a case. Guardians see only their own child's part and never another student's name.
 
+import 'dart:convert';
+
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -13,6 +15,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'care_charges.dart' show DamageFormPage;
 import 'care_logic.dart';
+import 'file_queue.dart';
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
 import 'office_discipline.dart' show decisions, openDecide;
@@ -250,7 +253,13 @@ class CasePage extends StatelessWidget {
           onAction: () => closed ? _reopen(context, c) : _close(context, c),
           children: [
             const SizedBox(height: 10),
-            Item(icon: Icons.flag_outlined, title: '${c['what']}', meta: [if (c['place'] != null) c['place'], closed ? 'Closed' : 'Open'].join(' · ')),
+            Item(
+              icon: Icons.flag_outlined,
+              title: '${c['what']}',
+              meta: [if (c['place'] != null) c['place'], closed ? 'Closed' : 'Open'].join(' · '),
+              action: !closed && s.access.anywhere('cases', 'edit') ? 'Edit' : null,
+              onAction: () => _edit(context, c),
+            ),
             Group(
               title: 'Students',
               empty: 'Nobody in this case.',
@@ -301,8 +310,18 @@ class CasePage extends StatelessWidget {
                 title: 'Statements',
                 empty: 'No statements. Tap + to add one.',
                 trailing: s.access.anywhere('statements', 'add') ? PlusButton(tooltip: 'Add a statement', onPressed: () => _statement(context, c, people)) : null,
-                children: [for (final t in statements) Item(icon: Icons.format_quote_outlined, tint: Tint.muted, title: '${t['speaker'] ?? 'Someone'}', meta: '${t['body']}')],
+                children: [
+                  for (final t in statements)
+                    Item(
+                      icon: Icons.format_quote_outlined,
+                      tint: Tint.muted,
+                      title: '${t['speaker'] ?? 'Someone'}',
+                      meta: '${t['body']}',
+                      onTap: !closed && s.access.anywhere('statements', 'remove') ? () => _removeStatement(context, t) : null,
+                    ),
+                ],
               ),
+            if (s.access.anywhere('cases', 'view') || s.access.anywhere('cases', 'list')) _evidence(context, c, closed),
             if (s.access.anywhere('contacts', 'view'))
               Group(
                 title: 'Guardian contact',
@@ -320,6 +339,58 @@ class CasePage extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Photos of the evidence: the ones the school holds (cases.files), the ones waiting on this device, and Add.
+  Widget _evidence(BuildContext context, Map<String, Object?> c, bool closed) {
+    final s = School.of(context);
+    final hex = hexOf(id);
+    final held = caseFiles(c['files']);
+    final canAdd = !closed && s.access.anywhere('cases', 'evidence');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Group(
+        title: 'Evidence',
+        empty: canAdd ? 'No photos. Tap + to add one.' : 'No photos.',
+        trailing: canAdd ? PlusButton(tooltip: 'Add a photo', onPressed: () => _addEvidence(context)) : null,
+        children: [
+          for (final f in held) Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: SchoolPhoto(path: 'cases/$hex/evidence/$f')),
+        ],
+      ),
+      QueuedPhotos(under: 'cases/$hex/evidence/', title: 'Evidence on this device'),
+    ]);
+  }
+
+  Future<void> _addEvidence(BuildContext context) async {
+    final s = School.of(context);
+    final bytes = await choosePhoto(context, title: 'Evidence');
+    if (bytes == null) return;
+    await queuePhoto(s.sync, 'cases/${hexOf(id)}/evidence/${hexOf(newId())}.png', bytes, name: 'Evidence.png');
+    done(s.sync.online ? 'Photo is being sent.' : 'Photo saved. It is sent when you are online.', offline: !s.sync.online);
+  }
+
+  Future<void> _edit(BuildContext context, Map<String, Object?> c) async {
+    final s = School.of(context);
+    final ok = await openForm(context, title: 'Change case', submit: 'Save', fields: [
+      FieldSpec('what', 'What happened', type: FieldType.textarea, required: true, max: 1000, value: c['what']),
+      FieldSpec('happened', 'Day', type: FieldType.date, required: true, value: c['happened']),
+      FieldSpec('place', 'Where', max: 80, value: c['place']),
+      FieldSpec('category', 'Kind', type: FieldType.select, required: true, value: '${c['category'] ?? 0}', options: [for (var i = 0; i < categories.length; i++) ('$i', categories[i])]),
+      FieldSpec('severity', 'How serious', type: FieldType.select, required: true, value: '${c['severity'] ?? 0}', options: [for (var i = 0; i < severities.length; i++) ('$i', severities[i])]),
+      FieldSpec('follow', 'Follow up on', type: FieldType.date, value: c['follow']),
+    ], onSubmit: (v) async {
+      final what = v.text('what')!, place = v.text('place'), cat = int.parse(v.text('category') ?? '0'), sev = int.parse(v.text('severity') ?? '0');
+      final day = v.ms('happened')!, follow = v.ms('follow');
+      s.sync.act('cases', 'edit', CasesEdit(id: id, what: what, happened: Int64(day), place: place, category: Int64(cat), severity: Int64(sev), follow: follow == null ? null : Int64(follow)), what: 'Changed the case',
+          local: (l) => upd(l, s.db, 'cases', {'id': id, 'what': what, 'happened': day, 'place': place, 'category': cat, 'severity': sev, 'follow': follow, 'updated': DateTime.now().millisecondsSinceEpoch}));
+    });
+    if (ok) done('Case changed.', offline: !s.sync.online);
+  }
+
+  Future<void> _removeStatement(BuildContext context, Map<String, Object?> t) async {
+    final s = School.of(context);
+    if (!await confirm(context, title: 'Remove this statement?', body: 'It is taken off the case.', yes: 'Remove', danger: true)) return;
+    s.sync.act('statements', 'remove', StatementsRemove(id: t['id'] as List<int>), what: 'Removed a statement', local: (l) => l.remove('statements', {'id': t['id']}));
+    done('Removed.', offline: !s.sync.online);
   }
 
   void _close(BuildContext context, Map<String, Object?> c) {
@@ -485,5 +556,15 @@ class CasePage extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// The file names of a case's evidence (cases.files is a JSON list, as notices.files is).
+List<String> caseFiles(Object? json) {
+  if (json is! String || json.isEmpty) return const [];
+  try {
+    return [for (final x in jsonDecode(json) as List) '$x'.split('/').last];
+  } catch (_) {
+    return const [];
   }
 }
