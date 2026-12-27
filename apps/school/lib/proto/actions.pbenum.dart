@@ -2456,8 +2456,10 @@ class RunsAction extends $pb.ProtobufEnum {
       RunsAction._(5, _omitEnumNames ? '' : 'RUNS_APPROVE');
   static const RunsAction RUNS_PAY =
       RunsAction._(6, _omitEnumNames ? '' : 'RUNS_PAY');
+  static const RunsAction RUNS_REPAY =
+      RunsAction._(7, _omitEnumNames ? '' : 'RUNS_REPAY');
   static const RunsAction RUNS_DISCARD =
-      RunsAction._(7, _omitEnumNames ? '' : 'RUNS_DISCARD');
+      RunsAction._(8, _omitEnumNames ? '' : 'RUNS_DISCARD');
 
   static const $core.List<RunsAction> values = <RunsAction>[
     RUNS_LIST,
@@ -2467,11 +2469,12 @@ class RunsAction extends $pb.ProtobufEnum {
     RUNS_REFRESH,
     RUNS_APPROVE,
     RUNS_PAY,
+    RUNS_REPAY,
     RUNS_DISCARD,
   ];
 
   static final $core.List<RunsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static RunsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

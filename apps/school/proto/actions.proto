@@ -1899,6 +1899,7 @@ message PurchasesRelease {
 message PurchasesClose {
   bytes id = 1; // 12-byte id
   optional string note = 2;
+  optional bytes expense = 3; // 12-byte id
 }
 message PurchasesDiscard {
   bytes id = 1; // 12-byte id
@@ -1990,7 +1991,8 @@ enum RunsAction {
   RUNS_REFRESH = 4; // Refresh
   RUNS_APPROVE = 5; // Approve
   RUNS_PAY = 6; // Pay
-  RUNS_DISCARD = 7; // Discard
+  RUNS_REPAY = 7; // Pay again
+  RUNS_DISCARD = 8; // Discard
 }
 message RunsCreate {
   bytes id = 1; // 12-byte id
@@ -2006,6 +2008,13 @@ message RunsPay {
   bytes id = 1; // 12-byte id
   sint64 method = 2;
   optional string reference = 3;
+}
+message RunsRepay {
+  bytes id = 1; // 12-byte id
+  bytes user = 2; // 12-byte id
+  bytes expense = 3; // 12-byte id
+  sint64 method = 4;
+  optional string reference = 5;
 }
 message RunsDiscard {
   bytes id = 1; // 12-byte id

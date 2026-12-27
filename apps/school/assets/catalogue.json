@@ -5040,6 +5040,12 @@
       "name": "created",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "booked",
+      "type": "time",
+      "nullable": true
      }
     ]
    },
@@ -8563,6 +8569,13 @@
     },
     {
      "n": 7,
+     "key": "repay",
+     "label": "Pay again",
+     "kind": "write",
+     "message": "RunsRepay"
+    },
+    {
+     "n": 8,
      "key": "discard",
      "label": "Discard",
      "kind": "write",
@@ -11740,7 +11753,7 @@
   "CREATE INDEX IF NOT EXISTS \"items_invoice\" ON \"items\" (\"invoice\")",
   "CREATE TABLE IF NOT EXISTS \"waivers\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"percent\" INTEGER, \"amount\" INTEGER, \"line\" TEXT, \"sponsor\" TEXT, \"starts\" BLOB NOT NULL, \"ends\" BLOB, \"reason\" TEXT NOT NULL, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"ended\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"waivers_student\" ON \"waivers\" (\"student\")",
-  "CREATE TABLE IF NOT EXISTS \"payments\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"channel\" BLOB, \"amount\" INTEGER NOT NULL, \"method\" INTEGER NOT NULL, \"reference\" TEXT, \"payer\" TEXT, \"paid\" INTEGER NOT NULL, \"staff\" BLOB, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"method\", \"reference\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"payments\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"channel\" BLOB, \"amount\" INTEGER NOT NULL, \"method\" INTEGER NOT NULL, \"reference\" TEXT, \"payer\" TEXT, \"paid\" INTEGER NOT NULL, \"staff\" BLOB, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"booked\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"method\", \"reference\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"payments_student\" ON \"payments\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"settlements\" (\"payment\" BLOB NOT NULL, \"invoice\" BLOB NOT NULL, \"amount\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"payment\", \"invoice\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"settlements_invoice\" ON \"settlements\" (\"invoice\")",

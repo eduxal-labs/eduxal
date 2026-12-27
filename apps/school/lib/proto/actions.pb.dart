@@ -19398,10 +19398,12 @@ class PurchasesClose extends $pb.GeneratedMessage {
   factory PurchasesClose({
     $core.List<$core.int>? id,
     $core.String? note,
+    $core.List<$core.int>? expense,
   }) {
     final result = PurchasesClose._();
     if (id != null) result.id = id;
     if (note != null) result.note = note;
+    if (expense != null) result.expense = expense;
     return result;
   }
 
@@ -19422,6 +19424,8 @@ class PurchasesClose extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
     ..aOS(2, _omitFieldNames ? '' : 'note')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'expense', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19463,6 +19467,15 @@ class PurchasesClose extends $pb.GeneratedMessage {
   $core.bool hasNote() => $_has(1);
   @$pb.TagNumber(2)
   void clearNote() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get expense => $_getN(2);
+  @$pb.TagNumber(3)
+  set expense($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpense() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpense() => $_clearField(3);
 }
 
 class PurchasesDiscard extends $pb.GeneratedMessage {
@@ -20563,6 +20576,114 @@ class RunsPay extends $pb.GeneratedMessage {
   $core.bool hasReference() => $_has(2);
   @$pb.TagNumber(3)
   void clearReference() => $_clearField(3);
+}
+
+class RunsRepay extends $pb.GeneratedMessage {
+  factory RunsRepay({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? user,
+    $core.List<$core.int>? expense,
+    $fixnum.Int64? method,
+    $core.String? reference,
+  }) {
+    final result = RunsRepay._();
+    if (id != null) result.id = id;
+    if (user != null) result.user = user;
+    if (expense != null) result.expense = expense;
+    if (method != null) result.method = method;
+    if (reference != null) result.reference = reference;
+    return result;
+  }
+
+  RunsRepay._();
+
+  factory RunsRepay.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsRepay()..mergeFromBuffer(data, registry);
+  factory RunsRepay.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunsRepay()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunsRepay',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: RunsRepay.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'user', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'expense', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'method', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(5, _omitFieldNames ? '' : 'reference')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsRepay clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunsRepay copyWith(void Function(RunsRepay) updates) =>
+      super.copyWith((message) => updates(message as RunsRepay)) as RunsRepay;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RunsRepay() / RunsRepay.new instead')
+  static RunsRepay create() => RunsRepay._();
+  static $pb.GeneratedMessage $_createMessage() => RunsRepay._();
+  @$core.override
+  RunsRepay createEmptyInstance() => RunsRepay._();
+  @$core.pragma('dart2js:noInline')
+  static RunsRepay getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RunsRepay>(RunsRepay.$_createMessage);
+  static RunsRepay? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get user => $_getN(1);
+  @$pb.TagNumber(2)
+  set user($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUser() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUser() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get expense => $_getN(2);
+  @$pb.TagNumber(3)
+  set expense($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpense() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpense() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get method => $_getI64(3);
+  @$pb.TagNumber(4)
+  set method($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMethod() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMethod() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get reference => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set reference($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasReference() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearReference() => $_clearField(5);
 }
 
 class RunsDiscard extends $pb.GeneratedMessage {

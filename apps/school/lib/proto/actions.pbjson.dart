@@ -1465,7 +1465,8 @@ const RunsAction$json = {
     {'1': 'RUNS_REFRESH', '2': 4},
     {'1': 'RUNS_APPROVE', '2': 5},
     {'1': 'RUNS_PAY', '2': 6},
-    {'1': 'RUNS_DISCARD', '2': 7},
+    {'1': 'RUNS_REPAY', '2': 7},
+    {'1': 'RUNS_DISCARD', '2': 8},
   ],
 };
 
@@ -1473,7 +1474,7 @@ const RunsAction$json = {
 final $typed_data.Uint8List runsActionDescriptor = $convert.base64Decode(
     'CgpSdW5zQWN0aW9uEg0KCVJVTlNfTElTVBAAEg0KCVJVTlNfVklFVxABEg0KCVJVTlNfUEFJRB'
     'ACEg8KC1JVTlNfQ1JFQVRFEAMSEAoMUlVOU19SRUZSRVNIEAQSEAoMUlVOU19BUFBST1ZFEAUS'
-    'DAoIUlVOU19QQVkQBhIQCgxSVU5TX0RJU0NBUkQQBw==');
+    'DAoIUlVOU19QQVkQBhIOCgpSVU5TX1JFUEFZEAcSEAoMUlVOU19ESVNDQVJEEAg=');
 
 @$core.Deprecated('Use payslipsActionDescriptor instead')
 const PayslipsAction$json = {
@@ -6527,16 +6528,26 @@ const PurchasesClose$json = {
   '2': [
     {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
     {'1': 'note', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'note', '17': true},
+    {
+      '1': 'expense',
+      '3': 3,
+      '4': 1,
+      '5': 12,
+      '9': 1,
+      '10': 'expense',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_note'},
+    {'1': '_expense'},
   ],
 };
 
 /// Descriptor for `PurchasesClose`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List purchasesCloseDescriptor = $convert.base64Decode(
     'Cg5QdXJjaGFzZXNDbG9zZRIOCgJpZBgBIAEoDFICaWQSFwoEbm90ZRgCIAEoCUgAUgRub3RliA'
-    'EBQgcKBV9ub3Rl');
+    'EBEh0KB2V4cGVuc2UYAyABKAxIAVIHZXhwZW5zZYgBAUIHCgVfbm90ZUIKCghfZXhwZW5zZQ==');
 
 @$core.Deprecated('Use purchasesDiscardDescriptor instead')
 const PurchasesDiscard$json = {
@@ -6760,6 +6771,35 @@ const RunsPay$json = {
 final $typed_data.Uint8List runsPayDescriptor = $convert.base64Decode(
     'CgdSdW5zUGF5Eg4KAmlkGAEgASgMUgJpZBIWCgZtZXRob2QYAiABKBJSBm1ldGhvZBIhCglyZW'
     'ZlcmVuY2UYAyABKAlIAFIJcmVmZXJlbmNliAEBQgwKCl9yZWZlcmVuY2U=');
+
+@$core.Deprecated('Use runsRepayDescriptor instead')
+const RunsRepay$json = {
+  '1': 'RunsRepay',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'user', '3': 2, '4': 1, '5': 12, '10': 'user'},
+    {'1': 'expense', '3': 3, '4': 1, '5': 12, '10': 'expense'},
+    {'1': 'method', '3': 4, '4': 1, '5': 18, '10': 'method'},
+    {
+      '1': 'reference',
+      '3': 5,
+      '4': 1,
+      '5': 9,
+      '9': 0,
+      '10': 'reference',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_reference'},
+  ],
+};
+
+/// Descriptor for `RunsRepay`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runsRepayDescriptor = $convert.base64Decode(
+    'CglSdW5zUmVwYXkSDgoCaWQYASABKAxSAmlkEhIKBHVzZXIYAiABKAxSBHVzZXISGAoHZXhwZW'
+    '5zZRgDIAEoDFIHZXhwZW5zZRIWCgZtZXRob2QYBCABKBJSBm1ldGhvZBIhCglyZWZlcmVuY2UY'
+    'BSABKAlIAFIJcmVmZXJlbmNliAEBQgwKCl9yZWZlcmVuY2U=');
 
 @$core.Deprecated('Use runsDiscardDescriptor instead')
 const RunsDiscard$json = {
