@@ -415,6 +415,34 @@
    "of": 129,
    "of_name": "bookings",
    "label": "I am author of a booking"
+  },
+  {
+   "key": "expenses.staff.id",
+   "name": "author",
+   "of": 74,
+   "of_name": "expenses",
+   "label": "I am author of an expense"
+  },
+  {
+   "key": "deliveries.staff.id",
+   "name": "author",
+   "of": 77,
+   "of_name": "deliveries",
+   "label": "I am author of a delivery"
+  },
+  {
+   "key": "adjusts.user.id",
+   "name": "author",
+   "of": 79,
+   "of_name": "adjusts",
+   "label": "I am author of an adjust"
+  },
+  {
+   "key": "payslips.user.run",
+   "name": "user",
+   "of": 80,
+   "of_name": "runs",
+   "label": "I am user of a run"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -4311,6 +4339,24 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "year",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "whole",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "needs",
+      "type": "bool",
+      "nullable": true
      }
     ]
    },
@@ -4369,6 +4415,20 @@
      "label": "Invoice new students",
      "kind": "write",
      "message": "StructuresRefresh"
+    },
+    {
+     "n": 8,
+     "key": "plan",
+     "label": "Create for term or year",
+     "kind": "write",
+     "message": "StructuresPlan"
+    },
+    {
+     "n": 9,
+     "key": "assign",
+     "label": "Choose term",
+     "kind": "write",
+     "message": "StructuresAssign"
     }
    ]
   },
@@ -6008,6 +6068,18 @@
       "name": "lessons",
       "type": "int",
       "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "currency",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "relaxed",
+      "type": "bool",
+      "nullable": true
      }
     ]
    },
@@ -6038,6 +6110,21 @@
      "label": "Set daily lesson limits",
      "kind": "write",
      "message": "SettingsCaps"
+    },
+    {
+     "n": 4,
+     "key": "currency",
+     "label": "Set currency",
+     "kind": "write",
+     "message": "SettingsCurrency"
+    },
+    {
+     "n": 5,
+     "key": "relax",
+     "label": "Relax two-person rules",
+     "kind": "write",
+     "message": "SettingsRelax",
+     "owner": true
     }
    ]
   },
@@ -7276,6 +7363,1242 @@
      "label": "Remove",
      "kind": "write",
      "message": "LimitsRemove"
+    }
+   ]
+  },
+  {
+   "n": 73,
+   "name": "categories",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "name"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "builtin",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "CategoriesAdd"
+    },
+    {
+     "n": 2,
+     "key": "rename",
+     "label": "Rename",
+     "kind": "write",
+     "message": "CategoriesRename"
+    },
+    {
+     "n": 3,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "CategoriesRemove"
+    }
+   ]
+  },
+  {
+   "n": 74,
+   "name": "expenses",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "reverses"
+     ]
+    ],
+    "index": [
+     [
+      "day"
+     ],
+     [
+      "purchase"
+     ],
+     [
+      "salary"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "category",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "day",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "payee",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "method",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "reference",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "department",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "photo",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "purchase",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "salary",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "reverses",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "reason",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 14,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 15,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View all",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "post",
+     "label": "Post",
+     "kind": "write",
+     "message": "ExpensesPost"
+    },
+    {
+     "n": 3,
+     "key": "reverse",
+     "label": "Reverse",
+     "kind": "write",
+     "message": "ExpensesReverse"
+    },
+    {
+     "n": 4,
+     "key": "photo",
+     "label": "Add receipt",
+     "kind": "local"
+    }
+   ]
+  },
+  {
+   "n": 75,
+   "name": "purchases",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "number"
+     ]
+    ],
+    "index": [
+     [
+      "requester"
+     ],
+     [
+      "status"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "number",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "title",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "department",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "category",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "payee",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "reason",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "requester",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "requested",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "approver",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "approved",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "releaser",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "released",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 14,
+      "name": "receiver",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 15,
+      "name": "received",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 16,
+      "name": "closer",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 17,
+      "name": "closed",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 18,
+      "name": "total",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 19,
+      "name": "funds",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 20,
+      "name": "expense",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 21,
+      "name": "actual",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 22,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 23,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 24,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "PurchasesCreate"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "PurchasesEdit"
+    },
+    {
+     "n": 4,
+     "key": "submit",
+     "label": "Request",
+     "kind": "write",
+     "message": "PurchasesSubmit"
+    },
+    {
+     "n": 5,
+     "key": "approve",
+     "label": "Approve",
+     "kind": "write",
+     "message": "PurchasesApprove"
+    },
+    {
+     "n": 6,
+     "key": "reject",
+     "label": "Reject",
+     "kind": "write",
+     "message": "PurchasesReject"
+    },
+    {
+     "n": 7,
+     "key": "revise",
+     "label": "Revise",
+     "kind": "write",
+     "message": "PurchasesRevise"
+    },
+    {
+     "n": 8,
+     "key": "release",
+     "label": "Release",
+     "kind": "write",
+     "message": "PurchasesRelease"
+    },
+    {
+     "n": 9,
+     "key": "close",
+     "label": "Close",
+     "kind": "write",
+     "message": "PurchasesClose"
+    },
+    {
+     "n": 10,
+     "key": "discard",
+     "label": "Discard",
+     "kind": "write",
+     "message": "PurchasesDiscard"
+    }
+   ]
+  },
+  {
+   "n": 76,
+   "name": "needs",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "purchase"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "purchase",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "quantity",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "unit",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "price",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "got",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "kind",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "stock",
+      "type": "id",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add line",
+     "kind": "write",
+     "message": "NeedsAdd"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit line",
+     "kind": "write",
+     "message": "NeedsEdit"
+    },
+    {
+     "n": 3,
+     "key": "remove",
+     "label": "Remove line",
+     "kind": "write",
+     "message": "NeedsRemove"
+    },
+    {
+     "n": 4,
+     "key": "link",
+     "label": "Link to stock",
+     "kind": "write",
+     "message": "NeedsLink"
+    }
+   ]
+  },
+  {
+   "n": 77,
+   "name": "deliveries",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "purchase"
+     ],
+     [
+      "need"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "purchase",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "need",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "quantity",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "price",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "day",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "receive",
+     "label": "Receive",
+     "kind": "write",
+     "message": "DeliveriesReceive"
+    }
+   ]
+  },
+  {
+   "n": 78,
+   "name": "pay",
+   "table": {
+    "synced": true,
+    "pk": [
+     "user"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "basic",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "set",
+     "label": "Set pay",
+     "kind": "write",
+     "message": "PaySet"
+    }
+   ]
+  },
+  {
+   "n": 79,
+   "name": "adjusts",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "AdjustsAdd"
+    },
+    {
+     "n": 2,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "AdjustsRemove"
+    }
+   ]
+  },
+  {
+   "n": 80,
+   "name": "runs",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "month"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "month",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "creator",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "approver",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "approved",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "payer",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "paid",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "method",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "reference",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "total",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "paid",
+     "label": "View paid",
+     "kind": "read",
+     "columns": [
+      "id",
+      "month",
+      "status",
+      "paid"
+     ],
+     "conditional": true
+    },
+    {
+     "n": 3,
+     "key": "create",
+     "label": "Create",
+     "kind": "write",
+     "message": "RunsCreate"
+    },
+    {
+     "n": 4,
+     "key": "refresh",
+     "label": "Refresh",
+     "kind": "write",
+     "message": "RunsRefresh"
+    },
+    {
+     "n": 5,
+     "key": "approve",
+     "label": "Approve",
+     "kind": "write",
+     "message": "RunsApprove"
+    },
+    {
+     "n": 6,
+     "key": "pay",
+     "label": "Pay",
+     "kind": "write",
+     "message": "RunsPay"
+    },
+    {
+     "n": 7,
+     "key": "discard",
+     "label": "Discard",
+     "kind": "write",
+     "message": "RunsDiscard"
+    }
+   ]
+  },
+  {
+   "n": 81,
+   "name": "payslips",
+   "table": {
+    "synced": true,
+    "pk": [
+     "run",
+     "user"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "run",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "basic",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "allowances",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "deductions",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "net",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "lines",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "expense",
+      "type": "id",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "mine",
+     "label": "View own",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 3,
+     "key": "print",
+     "label": "Print",
+     "kind": "local"
+    }
+   ]
+  },
+  {
+   "n": 82,
+   "name": "closings",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "term",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "month",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "closed",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "closer",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "reopened",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "reopener",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "reason",
+      "type": "text",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "close",
+     "label": "Close",
+     "kind": "write",
+     "message": "ClosingsClose"
+    },
+    {
+     "n": 2,
+     "key": "reopen",
+     "label": "Reopen",
+     "kind": "write",
+     "message": "ClosingsReopen"
+    }
+   ]
+  },
+  {
+   "n": 83,
+   "name": "tallies",
+   "table": {
+    "synced": true,
+    "pk": [
+     "kind",
+     "period",
+     "category",
+     "department"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "period",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "category",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "department",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "count",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
     }
    ]
   },
@@ -9228,7 +10551,7 @@
   "CREATE INDEX IF NOT EXISTS \"reports_exam\" ON \"reports\" (\"exam\")",
   "CREATE INDEX IF NOT EXISTS \"reports_stream\" ON \"reports\" (\"stream\")",
   "CREATE TABLE IF NOT EXISTS \"lines\" (\"report\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"score\" INTEGER, \"band\" BLOB, \"comment\" TEXT, \"teacher\" BLOB, PRIMARY KEY (\"report\", \"subject\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"structures\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"structures\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"year\" INTEGER, \"whole\" INTEGER, \"needs\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"fees\" (\"id\" BLOB NOT NULL, \"structure\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"optional\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"fees_structure\" ON \"fees\" (\"structure\")",
   "CREATE TABLE IF NOT EXISTS \"choices\" (\"student\" BLOB NOT NULL, \"fee\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"fee\")) WITHOUT ROWID",
@@ -9262,7 +10585,7 @@
   "CREATE INDEX IF NOT EXISTS \"audit_resource_row\" ON \"audit\" (\"resource\", \"row\")",
   "CREATE INDEX IF NOT EXISTS \"audit_user\" ON \"audit\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"channels\" (\"id\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"number\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"account\" TEXT, \"primary\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"low\" INTEGER, \"high\" INTEGER, \"minutes\" INTEGER, \"daily\" INTEGER, \"weekly\" INTEGER, \"record\" INTEGER, \"load\" INTEGER, \"lessons\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" BLOB NOT NULL, \"days\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"low\" INTEGER, \"high\" INTEGER, \"minutes\" INTEGER, \"daily\" INTEGER, \"weekly\" INTEGER, \"record\" INTEGER, \"load\" INTEGER, \"lessons\" INTEGER, \"currency\" TEXT, \"relaxed\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"sheets\" (\"id\" BLOB NOT NULL, \"scan\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"student\" BLOB, \"page\" INTEGER, \"pages\" INTEGER, \"questions\" INTEGER, \"marks\" INTEGER, \"cuts\" TEXT, \"status\" INTEGER NOT NULL, \"problem\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"sheets_scan\" ON \"sheets\" (\"scan\")",
   "CREATE INDEX IF NOT EXISTS \"sheets_student_item\" ON \"sheets\" (\"student\", \"item\")",
@@ -9291,6 +10614,27 @@
   "CREATE TABLE IF NOT EXISTS \"limits\" (\"id\" BLOB NOT NULL, \"teacher\" BLOB, \"subject\" BLOB, \"grade\" BLOB, \"stream\" BLOB, \"mode\" INTEGER NOT NULL, \"days\" INTEGER NOT NULL, \"periods\" INTEGER, \"strong\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"limits_teacher\" ON \"limits\" (\"teacher\")",
   "CREATE INDEX IF NOT EXISTS \"limits_subject\" ON \"limits\" (\"subject\")",
+  "CREATE TABLE IF NOT EXISTS \"categories\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"builtin\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"expenses\" (\"id\" BLOB NOT NULL, \"category\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"payee\" TEXT NOT NULL, \"method\" INTEGER NOT NULL, \"reference\" TEXT, \"department\" BLOB, \"note\" TEXT, \"photo\" INTEGER, \"purchase\" BLOB, \"salary\" BLOB, \"reverses\" BLOB, \"reason\" TEXT, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"reverses\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"expenses_day\" ON \"expenses\" (\"day\")",
+  "CREATE INDEX IF NOT EXISTS \"expenses_purchase\" ON \"expenses\" (\"purchase\")",
+  "CREATE INDEX IF NOT EXISTS \"expenses_salary\" ON \"expenses\" (\"salary\")",
+  "CREATE TABLE IF NOT EXISTS \"purchases\" (\"id\" BLOB NOT NULL, \"number\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"department\" BLOB, \"category\" BLOB, \"payee\" TEXT, \"status\" INTEGER NOT NULL, \"reason\" TEXT, \"requester\" BLOB NOT NULL, \"requested\" INTEGER, \"approver\" BLOB, \"approved\" INTEGER, \"releaser\" BLOB, \"released\" INTEGER, \"receiver\" BLOB, \"received\" INTEGER, \"closer\" BLOB, \"closed\" INTEGER, \"total\" INTEGER NOT NULL, \"funds\" INTEGER, \"expense\" BLOB, \"actual\" INTEGER NOT NULL, \"note\" TEXT, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"purchases_requester\" ON \"purchases\" (\"requester\")",
+  "CREATE INDEX IF NOT EXISTS \"purchases_status\" ON \"purchases\" (\"status\")",
+  "CREATE TABLE IF NOT EXISTS \"needs\" (\"id\" BLOB NOT NULL, \"purchase\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"quantity\" INTEGER NOT NULL, \"unit\" TEXT NOT NULL, \"price\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"got\" INTEGER NOT NULL, \"kind\" INTEGER, \"stock\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"needs_purchase\" ON \"needs\" (\"purchase\")",
+  "CREATE TABLE IF NOT EXISTS \"deliveries\" (\"id\" BLOB NOT NULL, \"purchase\" BLOB NOT NULL, \"need\" BLOB NOT NULL, \"quantity\" INTEGER NOT NULL, \"price\" INTEGER NOT NULL, \"day\" INTEGER NOT NULL, \"note\" TEXT, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"deliveries_purchase\" ON \"deliveries\" (\"purchase\")",
+  "CREATE INDEX IF NOT EXISTS \"deliveries_need\" ON \"deliveries\" (\"need\")",
+  "CREATE TABLE IF NOT EXISTS \"pay\" (\"user\" BLOB NOT NULL, \"basic\" INTEGER NOT NULL, \"note\" TEXT, \"staff\" BLOB NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"user\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"adjusts\" (\"id\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"adjusts_user\" ON \"adjusts\" (\"user\")",
+  "CREATE TABLE IF NOT EXISTS \"runs\" (\"id\" BLOB NOT NULL, \"month\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"creator\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"approver\" BLOB, \"approved\" INTEGER, \"payer\" BLOB, \"paid\" INTEGER, \"method\" INTEGER, \"reference\" TEXT, \"total\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"month\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"payslips\" (\"run\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"basic\" INTEGER NOT NULL, \"allowances\" INTEGER NOT NULL, \"deductions\" INTEGER NOT NULL, \"net\" INTEGER NOT NULL, \"lines\" TEXT, \"expense\" BLOB, PRIMARY KEY (\"run\", \"user\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"payslips_user\" ON \"payslips\" (\"user\")",
+  "CREATE TABLE IF NOT EXISTS \"closings\" (\"id\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"term\" BLOB, \"month\" INTEGER, \"closed\" INTEGER NOT NULL, \"closer\" BLOB NOT NULL, \"reopened\" INTEGER, \"reopener\" BLOB, \"reason\" TEXT, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"tallies\" (\"kind\" INTEGER NOT NULL, \"period\" TEXT NOT NULL, \"category\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"count\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"kind\", \"period\", \"category\", \"department\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"stores\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"stock\" (\"id\" BLOB NOT NULL, \"store\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"unit\" TEXT NOT NULL, \"low\" INTEGER NOT NULL, \"balance\" INTEGER NOT NULL, \"unitcost\" INTEGER, \"hazard\" TEXT, \"note\" TEXT, \"archived\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"store\", \"name\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"stock_store\" ON \"stock\" (\"store\")",
