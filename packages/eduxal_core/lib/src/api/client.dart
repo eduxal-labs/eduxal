@@ -228,10 +228,12 @@ class ApiClient {
     // Known to be offline: what was saved opens at once instead of waiting for a timeout.
     if (row != null && row.body != null && !online.value) return Future.value(c.json(row));
     // One request at a time per page of answers, however many widgets ask.
-    return _inflight[key] ??= () async {
+    final epoch = c.epoch;
+    return _inflight['$epoch|$key'] ??= () async {
       try {
         final r = await _get(path, query);
-        c.put(key, body: jsonEncode(r));
+        // Not after a wipe (sign-out, another account): that answer belongs to someone else.
+        if (c.epoch == epoch) c.put(key, body: jsonEncode(r));
         return r;
       } catch (e) {
         // Offline: what was saved is better than an error. A refusal (403, 404) drops what was saved.
@@ -242,7 +244,7 @@ class ApiClient {
         if (row?.body != null) return c.json(row!)!;
         rethrow;
       } finally {
-        _inflight.remove(key);
+        _inflight.remove('$epoch|$key');
       }
     }();
   }

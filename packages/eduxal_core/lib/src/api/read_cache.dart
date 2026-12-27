@@ -64,6 +64,9 @@ class ReadCache extends ChangeNotifier {
   /// Bumps when stale rows are marked, so the visible page can load again.
   int generation = 0;
 
+  /// Counts wipes: an answer that arrives after one (an earlier account's request) is never stored.
+  int epoch = 0;
+
   /// Accepts a path for the default store. Set by the app; lessons and files are never accepted here.
   bool Function(String path) shouldKeep = (_) => true;
 
@@ -164,6 +167,7 @@ class ReadCache extends ChangeNotifier {
     _rows.clear();
     shown.clear();
     backing?.clear();
+    epoch++;
     generation++;
     notifyListeners();
   }

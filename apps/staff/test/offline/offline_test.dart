@@ -313,6 +313,14 @@ void main() {
     expect(f.log.last, 'POST /system/schools');
   });
 
+  test('an answer that arrives after sign-out is not stored for the next account', () async {
+    final (a, o, f, _) = await boot(dir);
+    final pending = a.schools();
+    await o.bind(null); // signed out while the request is on its way
+    await pending;
+    expect(o.cache.count, 0);
+  });
+
   test('our own write makes what it touched stale', () async {
     final (a, o, f, _) = await boot(dir);
     await a.schools();
