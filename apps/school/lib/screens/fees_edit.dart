@@ -19,6 +19,7 @@ import 'academics.dart' show scopedTerm;
 import 'invoices_send.dart';
 import 'office_b_common.dart';
 import 'office_b_fees.dart';
+import 'finance_data.dart' show parseStructureWhere, structureWhereOptions;
 
 const _day = 86400000;
 
@@ -47,8 +48,9 @@ List<(String, String)> _targets(Db db) => [
 Future<void> newStructure(BuildContext context) async {
   final s = School.of(context);
   final term = scopedTerm(context) ?? currentTerm(s.db);
-  if (term == null) {
-    await inform(context, title: 'Create a term first', body: 'A fee structure belongs to a term. Create the term in Academics, then add its fees.');
+  final where = structureWhereOptions(s.db);
+  if (where.isEmpty) {
+    await inform(context, title: 'Create a term first', body: 'A fee structure belongs to a term or a whole year. Create the term in Academics, then add its fees.');
     return;
   }
   final id = newId();
@@ -56,29 +58,36 @@ Future<void> newStructure(BuildContext context) async {
   final ok = await openForm(
     context,
     title: 'New fee structure',
-    intro: 'For ${term.name}. It starts as a draft: add its lines, then publish it to invoice every student it applies to.',
+    intro: 'It starts as a draft: add its lines, then publish it to invoice every student it applies to. A whole year bills each student once.',
     submit: 'Create',
     fields: [
       const FieldSpec('name', 'Name', required: true, placeholder: 'For example: Grade 4 fees', max: 80),
+      FieldSpec('where', 'For', type: FieldType.select, required: true, value: term == null ? where.first.$1 : 't:${hexOf(term.id)}', options: where),
       FieldSpec('to', 'Applies to', type: FieldType.select, required: true, value: 'school', options: _targets(s.db)),
-      FieldSpec('due', 'Due', type: FieldType.date, required: true, value: term.starts + 14 * _day),
+      FieldSpec('due', 'Due', type: FieldType.date, required: true, value: (term?.starts ?? DateTime.now().millisecondsSinceEpoch) + 14 * _day),
     ],
     onSubmit: (v) async {
       name = v.text('name')!;
+      final at = parseStructureWhere(v.text('where'));
+      if (at == null) throw ApiError(0, 'bad_args', 'Choose a term or a year.');
       final to = v.text('to') ?? 'school';
       final scope = to.startsWith('g:') ? 1 : (to.startsWith('s:') ? 2 : 0);
       final object = scope == 0 ? null : bytesOf(to.substring(2));
       final due = v.ms('due')!;
       final now = DateTime.now().millisecondsSinceEpoch;
+      // A whole year sits on the first term of its year, as the school does it.
+      final first = at.whole ? s.db.first('SELECT id FROM terms WHERE year = ? ORDER BY number LIMIT 1', [at.year]) : null;
+      final Object? termId = at.whole ? (first == null ? null : first['id']) : at.term;
+      final year = at.whole ? at.year : s.db.first('SELECT year FROM terms WHERE id = ?', [at.term])?['year'];
       s.sync.act(
         'structures',
-        'create',
-        StructuresCreate(id: id, name: name, term: term.id as List<int>, scope: Int64(scope), object: object, due: Int64(due)),
+        'plan',
+        StructuresPlan(id: id, name: name, kind: Int64(at.whole ? 1 : 0), term: at.whole ? null : at.term, year: at.whole ? Int64(at.year!) : null, scope: Int64(scope), object: object, due: Int64(due)),
         what: 'Created the fee structure $name',
         local: (l) => l.put('structures', {
           'id': id,
           'name': name,
-          'term': term.id,
+          'term': termId,
           'resource': scope,
           'object': object,
           'due': due,
@@ -86,6 +95,9 @@ Future<void> newStructure(BuildContext context) async {
           'staff': s.meBytes,
           'created': now,
           'updated': now,
+          'year': year,
+          'whole': at.whole ? 1 : 0,
+          'needs': 0,
         }),
       );
     },
