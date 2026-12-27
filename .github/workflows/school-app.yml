@@ -38,6 +38,8 @@ jobs:
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos
+      # filled_paper_test reads the QR codes back from the PDF with pdftoppm
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: flutter test
       # The upload key comes from repository secrets (SCHOOL_KEYSTORE is the .jks in base64). Until they
       # exist the APK is signed with a throwaway debug key, and the step says so.
