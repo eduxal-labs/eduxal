@@ -23,11 +23,13 @@ import 'finance_data.dart' show parseStructureWhere, structureWhereOptions;
 
 const _day = 86400000;
 
-/// Typed money to cents: "12,500.50" is 1250050; null when empty or not a number.
+/// Typed money to whole cents: "12,500.50" is 1250050. Null when empty, not a number, negative or finer than a cent.
+/// Read as text, never as a decimal number, so 19.99 is 1999 and 1.005 is refused.
 int? centsOf(String? t) {
   if (t == null) return null;
-  final v = double.tryParse(t.replaceAll(',', '').trim());
-  return v == null ? null : (v * 100).round();
+  final m = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(t.replaceAll(RegExp(r'[,\s]'), ''));
+  if (m == null) return null;
+  return int.parse(m[1]!) * 100 + int.parse((m[2] ?? '0').padRight(2, '0'));
 }
 
 /// Cents as a form would take them back: 1250000 is "12500", 1250050 is "12500.50".

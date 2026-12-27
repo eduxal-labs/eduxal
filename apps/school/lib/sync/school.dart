@@ -497,6 +497,7 @@ String plainReason(String code, String message) {
   const known = {
     ...careReasons,
     'forbidden': 'You do not have permission to do this.',
+    ...financeReasons,
     'owners_only': 'Only an owner of the school can do this.',
     'not_a_member': 'This person is not a member of the school.',
     'bad_args': 'Something in this change was not filled in correctly.',
@@ -558,3 +559,40 @@ String plainReason(String code, String message) {
   if (code.isEmpty) return 'The school refused this change.';
   return sentence(code.replaceAll('_', ' '));
 }
+
+/// Finance refusals in plain sentences (the school's own sentence is used when it sent one).
+const financeReasons = {
+  'own_request': 'Someone other than the person who asked must do this step.',
+  'approver_releases': 'The person who approved cannot also release the funds.',
+  'approver_pays': 'The person who approved cannot also pay.',
+  'own_run': 'Someone else must approve the run you made.',
+  'own_salary': 'You are paid in this run, so someone else must do this step.',
+  'already_released': 'The funds were already released.',
+  'already_closed': 'This month or term is already closed.',
+  'already_reversed': 'This expense was already reversed.',
+  'is_reversal': 'A reversal cannot be reversed. Add the expense again.',
+  'period_closed': 'This month is closed. Reopen it first.',
+  'purchase_closed': 'This request is closed.',
+  'wrong_state': 'This is not at that step now. Someone may have changed it.',
+  'goods_arrived': 'Goods have arrived, so the funds cannot be taken back. Record the difference when you close the request.',
+  'no_lines': 'Add at least one line first.',
+  'no_expense': 'No money was paid out for this request.',
+  'nobody_to_pay': 'Set pay for at least one active staff member first.',
+  'net_not_positive': 'A payslip must pay more than zero. Check the deductions.',
+  'month_has_run': 'This month already has a salary run.',
+  'month_future': 'That month has not started.',
+  'month_invalid': 'Pick a real month.',
+  'day_future': 'The date is in the future.',
+  'day_invalid': 'Pick a real date.',
+  'method_invalid': 'Pick how it was paid.',
+  'term_required': 'Pick the term.',
+  'note_required': 'Say why it is closed short or at another price.',
+  'over_delivery': 'That is more than was bought.',
+  'reference_used': 'This reference was already used.',
+  'in_use': 'It has been used, so it cannot be removed.',
+  'not_closed': 'This period is not closed.',
+  'builtin': 'The built-in categories cannot be changed.',
+  'receipt_exists': 'This expense already has a receipt.',
+  'kind_invalid': 'Only food, medicine and books link to a record.',
+  'already_received': 'Some of it has arrived, so the link cannot change.',
+};
