@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import 'api.dart';
 import 'labels.dart';
+import 'offline/offline.dart';
 
 enum Status { signedOut, loading, notStaff, suspended, error, ready }
 
@@ -20,6 +21,7 @@ class Session extends ChangeNotifier {
   Session(this.tokens) {
     status = tokens.value == null ? Status.signedOut : Status.loading;
     tokens.addListener(_onTokens);
+    offlineOrNull?.onAccess = reloadAccess;
     _onTokens();
   }
 
@@ -34,6 +36,8 @@ class Session extends ChangeNotifier {
     final t = tokens.value;
     if (t == null) {
       _loadedFor = null;
+      // Signed out or the session ended: nothing stays on this device for the next person.
+      offlineOrNull?.bind(null).catchError((_) {});
       me = null;
       account = null;
       countries.value = const [];
@@ -46,7 +50,36 @@ class Session extends ChangeNotifier {
     // A refresh rotates the tokens but keeps the session; load only for a new sign-in.
     if (t.session != _loadedFor) {
       _loadedFor = t.session;
-      load();
+      _begin(t);
+    }
+  }
+
+  Future<void> _begin(Tokens t) async {
+    try {
+      // Another account never sees this one's saved answers: the store follows the user in the token.
+      await offlineOrNull?.bind(userOfToken(t.access));
+    } catch (_) {
+      await offlineOrNull?.bind(null).catchError((_) {});
+    }
+    if (tokens.value?.session == t.session) load();
+  }
+
+  /// Roles, permissions or staff status changed: ask again what this person may do. Paused or removed staff end up on
+  /// the matching screen, and nothing saved for them stays.
+  Future<void> reloadAccess() async {
+    try {
+      me = await api.me();
+      notifyListeners();
+      refreshShared();
+    } on ApiError catch (e) {
+      if (e.code == 'not_staff' || e.code == 'suspended') {
+        status = e.code == 'suspended' ? Status.suspended : Status.notStaff;
+        me = null;
+        await offlineOrNull?.bind(null);
+        notifyListeners();
+      }
+    } catch (_) {
+      // offline: the next signal or visit asks again
     }
   }
 

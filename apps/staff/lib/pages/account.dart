@@ -11,6 +11,8 @@ import '../api.dart';
 import '../names.dart';
 import '../permissions.dart';
 import '../read_path.dart';
+import '../offline/offline.dart';
+import '../offline/settings.dart';
 import '../session.dart';
 import 'staff_shared.dart';
 
@@ -244,6 +246,7 @@ class _ProfileState extends State<_Profile> {
               Entry(icon: LucideIcons.shield, title: 'Permissions', onTap: () => openPermissions(context)),
             ],
           ),
+          if (ConsoleStore.persistent) ...const [Caps('Offline'), SaveOfflineGroup()],
           const SizedBox(height: 22),
           Group(
             children: [Entry(icon: LucideIcons.logOut, title: 'Sign out', danger: true, onTap: () => session.signOut())],

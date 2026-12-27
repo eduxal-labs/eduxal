@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'app.dart';
+import 'offline/offline.dart';
 import 'session.dart';
 
 const apiBase = String.fromEnvironment('API', defaultValue: 'https://api.eduxal.com');
@@ -24,7 +25,16 @@ Future<void> main() async {
   } catch (_) {}
   await useDeviceLocale();
   final tokens = await TokenStore.open('eduxal.staff.tokens');
-  api = StaffApi(ApiClient(base: apiBase.replaceAll(RegExp(r'/+$'), ''), tokens: tokens));
+  final server = apiBase.replaceAll(RegExp(r'/+$'), '');
+  api = StaffApi(ApiClient(base: server, tokens: tokens));
+  // Saved answers: opened from this user's file before the first page, so the Console starts offline too.
+  offline = Offline(api.c, server)..onForget = api.forget;
+  try {
+    await ConsoleStore.bind(offline.cache, server: server, user: userOfToken(tokens.value?.access));
+  } catch (_) {
+    // A damaged file never stops the app: it starts without saved answers.
+    await ConsoleStore.wipe(offline.cache, server: server).catchError((_) {});
+  }
   session = Session(tokens);
   runApp(const StaffApp());
 }

@@ -11,6 +11,9 @@ late final StaffApi api;
 class StaffApi {
   StaffApi(this.c);
   final _media = <String, Future<Uint8List>>{};
+
+  /// Forgets what was read in memory (sign-out): the next account starts clean.
+  void forget() => _media.clear();
   final ApiClient c;
 
   // ---------- auth (no access token) ----------
