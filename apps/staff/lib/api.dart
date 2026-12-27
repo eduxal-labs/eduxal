@@ -247,6 +247,23 @@ class StaffApi {
       c.post(parent == null ? '/system/$level' : '/system/${parent.level}/${parent.id}/$level', b);
   Future<Json> updateNode(String level, String id, Json b) => c.patch('/system/$level/$id', b);
 
+  // ---------- exam papers and grading scales (design/exams-api.md, Dec 26) ----------
+  /// { items: [{id, subject, code, name, marks, weight, term, position, status}], weight }
+  Future<Json> formats(String subject) => c.get('/system/subjects/$subject/formats');
+  Future<Json> addFormat(String subject, Json b) => c.post('/system/subjects/$subject/formats', b);
+  Future<Json> updateFormat(String id, Json b) => c.patch('/system/formats/$id', b);
+  Future<Json> deleteFormat(String id) => c.delete('/system/formats/$id');
+
+  /// Curriculum: { items }. Subject: { own, items (the scale in use), curriculum, curriculum_name }.
+  /// Band: { id, label, min, max, points, position } with scores in hundredths of a percent.
+  Future<Json> bands(String level, String id) => c.get('/system/$level/$id/bands');
+  Future<Json> putBands(String level, String id, List<Json> items) => c.put('/system/$level/$id/bands', {'items': items});
+  Future<Json> addBand(String level, String id, Json b) => c.post('/system/$level/$id/bands', b);
+  Future<Json> ownScale(String subject) => c.post('/system/subjects/$subject/bands', {'copy': true});
+  Future<Json> curriculumScale(String subject) => c.delete('/system/subjects/$subject/bands');
+  Future<Json> updateBand(String id, Json b) => c.patch('/system/bands/$id', b);
+  Future<Json> deleteBand(String id) => c.delete('/system/bands/$id');
+
   /// Deletes a node and, with [all], everything under it (409 not_empty / in_use carry `contents`).
   /// A lesson is deleted for good only with forever=1 (a bare DELETE retires it, for older builds).
   Future<Json> deleteNode(String level, String id, {bool all = false}) =>
@@ -355,7 +372,19 @@ class StaffApi {
   Future<Json> updateQuestion(String id, Json b) => c.patch('/system/questions/$id', b);
   Future<Json> retireQuestion(String id) => c.delete('/system/questions/$id');
 
-  /// Queue item: { kind, id, name, stem, path, curriculum, version, submitted, approvals, needed }
+  // ---------- holds (Geek, Dec 26): 3 review places per version, one fixer of a sent-back item ----------
+  /// Takes or renews a hold (24 h): kind 0 review, 1 fix. -> { version, kind, staff, name, source, expires, holders }.
+  /// 409 full {holders} (review: three are on it) or held {holder} (fix: someone else is fixing).
+  Future<Json> hold(String kind, String object, int hold) => c.post('/system/holds', {'resource': kind == 'lessons' ? 7 : 8, 'object': object, 'kind': hold});
+
+  /// { review: [holder], fix: [holder] }, holder = { staff, name, source 'person'|'ai', expires }
+  Future<Json> holds(String kind, String object) => c.get('/system/holds', {'resource': kind == 'lessons' ? 7 : 8, 'object': object});
+
+  /// Lets go of your hold, or someone else's with reviews.release holds.
+  Future<Json> release(String kind, String object, int hold, {String? staff}) =>
+      c.delete('/system/holds/${kind == 'lessons' ? 7 : 8}/$object', {'kind': hold, 'staff': staff});
+
+  /// Queue item: { kind, id, name, stem, path, curriculum, version, submitted, approvals, needed, held (mine), places (left), holders }
   Future<List<Json>> reviewQueue() => c.items('/system/reviews/queue');
 
   /// Review row: { id, resource, object, version, staff, staff_name, verdict, comment, created, lesson, name, path, stem }

@@ -273,7 +273,16 @@ class _QuestionPanelState extends State<QuestionPanel> {
     },
   );
 
+  int _fixRound = 0;
+
   Future<void> _edit() async {
+    // A sent-back version: take the fix hold first, so nobody else fixes it at the same time (Geek, Dec 26).
+    final fixing = _it?.sentBack == true && _status == 0;
+    if (fixing) {
+      final ok = await startFix('questions', widget.id);
+      if (mounted) setState(() => _fixRound++);
+      if (!ok || !mounted) return;
+    }
     final src = _it?.draft ?? _it?.liveDoc;
     final id = await openQuestionEditor(
       context,
@@ -282,7 +291,12 @@ class _QuestionPanelState extends State<QuestionPanel> {
       initial: readQuestion(src?.obj('content')),
       canSubmit: session.can('questions', 'submit for review', widget.chain),
     );
-    if (id != null) await _changed();
+    if (id != null) {
+      await _changed();
+    } else if (fixing) {
+      endFix('questions', widget.id);
+      if (mounted) setState(() => _fixRound++);
+    }
   }
 
   @override
@@ -372,7 +386,8 @@ class _QuestionPanelState extends State<QuestionPanel> {
           if (showSubmit) FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit')),
         ],
       ),
-      if (it.sentBack && _status == 0) SentBackNote(canEdit: _may('edit')),
+      if (it.sentBack && _status == 0)
+        SentBackNote(key: ValueKey('fix:${widget.id}:$_fixRound'), kind: 'questions', id: widget.id, chain: widget.chain, canEdit: _may('edit')),
       if (it.verdicts.isNotEmpty) ...[const SizedBox(height: 10), VerdictList(reviews: it.verdicts)],
       if (canReview(widget.chain, _status, it.review))
         ReviewBox(kind: 'questions', object: widget.id, version: it.review!.str('version'), chain: widget.chain, onDone: (_) => _changed()),

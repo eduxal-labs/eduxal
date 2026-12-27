@@ -23,20 +23,30 @@ Future<Where> whereIs(String kind, String id) async {
 }
 
 class _Loaded {
-  _Loaded(this.where, this.vs, this.ver, this.liveDoc);
+  _Loaded(this.where, this.vs, this.ver, this.liveDoc, this.hold, this.full);
   final Where where;
+
+  /// The caller's review place (kept 24 hours, renewed on each open), or null.
+  final Json? hold;
+
+  /// Who holds the three places when none is left for the caller.
+  final List<Json>? full;
   final Json vs;
   final Json ver;
   final Json? liveDoc;
 }
 
 class ReviewPane extends StatefulWidget {
-  const ReviewPane({super.key, required this.item, required this.onBack, required this.onDone});
+  const ReviewPane({super.key, required this.item, required this.onBack, required this.onDone, this.onHeld, this.onLeft});
 
   /// Queue item: { kind, id, name, stem, path, curriculum, version, submitted, approvals, needed }
   final Json item;
   final VoidCallback onBack;
   final VoidCallback onDone;
+
+  /// A place was taken (the queue shows it as yours) / given back (back to the queue, which still lists it).
+  final VoidCallback? onHeld;
+  final VoidCallback? onLeft;
   @override
   State<ReviewPane> createState() => _ReviewPaneState();
 }
@@ -54,7 +64,33 @@ class _ReviewPaneState extends State<ReviewPane> {
     final vs = r[1] as Json;
     final live = vs.s('current');
     final liveDoc = live != null && live != _version ? await fetchVersion(_kind, _id, live) : null;
-    return _Loaded(r[0] as Where, vs, r[2] as Json, liveDoc);
+    Json? hold;
+    List<Json>? full;
+    if (canReview((r[0] as Where).chain, 1, r[2] as Json)) {
+      try {
+        hold = await api.hold(_kind, _id, 0);
+        if (widget.item['held'] != true) WidgetsBinding.instance.addPostFrameCallback((_) => widget.onHeld?.call());
+      } on ApiError catch (e) {
+        if (e.code != 'full') rethrow;
+        full = listOf(e.data['holders']);
+      }
+    }
+    return _Loaded(r[0] as Where, vs, r[2] as Json, liveDoc, hold, full);
+  }
+
+  bool _leaving = false;
+
+  /// Backing out without a verdict frees the place for someone else.
+  Future<void> _leave() async {
+    setState(() => _leaving = true);
+    try {
+      await api.release(_kind, _id, 0);
+      toast('Place freed');
+      (widget.onLeft ?? widget.onDone)();
+    } catch (e) {
+      toast(errorText(e), bad: true);
+      if (mounted) setState(() => _leaving = false);
+    }
   }
 
   @override
@@ -129,6 +165,10 @@ class _ReviewPaneState extends State<ReviewPane> {
           Tip(icon: LucideIcons.columns2, label: _compare ? 'Single' : 'Compare', size: 18, onPressed: () => setState(() => _compare = !_compare)),
           const SizedBox(width: 6),
         ],
+        if (d?.hold != null) ...[
+          Tip(icon: LucideIcons.lockOpen, label: 'Leave', hint: 'Leave this review', size: 18, onPressed: _leaving ? null : _leave),
+          const SizedBox(width: 6),
+        ],
         if (d != null) Tip(icon: Icons.arrow_forward, label: 'Open', size: 18, onPressed: () => context.go(d.where.href)),
       ],
     );
@@ -157,6 +197,7 @@ class _ReviewPaneState extends State<ReviewPane> {
         Approvals(count: x.i('approvals'), needed: x.n('needed')),
         Text('by $by · submitted ${ago(x.n('submitted'))}', style: Ex.mutedSmall),
         if (d != null && d.liveDoc == null) Text('First version: nothing is live yet', style: Ex.mutedSmall),
+        if (d?.hold != null) Text('Your place is kept until ${dateTime(d!.hold!.n('expires'))}', style: Ex.mutedSmall),
       ],
     );
   }
@@ -186,6 +227,8 @@ class _ReviewPaneState extends State<ReviewPane> {
     if (failed) return const SizedBox.shrink();
     if (d == null) return const _Closed(Icons.schedule, 'Loading…');
     if (!canReview(d.where.chain, 1, d.ver)) return const _Closed(Icons.info_outline, 'You cannot review this version.');
+    final full = d.full;
+    if (full != null) return _Closed(LucideIcons.users, 'Three reviewers are on this already${full.isEmpty ? '' : ': ${holderNames(full)}'}.');
     return Container(
       // The web's .rv-decide: a white bar with a line above.
       padding: isWide(context) ? const EdgeInsets.fromLTRB(14, 10, 14, 12) : const EdgeInsets.fromLTRB(12, 10, 12, 10),

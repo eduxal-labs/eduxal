@@ -167,6 +167,27 @@ class _ContentTabState extends State<ContentTab> {
   Object? _error;
   Mode _mode = Mode.draft;
   bool _editing = false;
+
+  /// Editing a sent-back version under your fix hold (released if you leave without saving).
+  bool _fixing = false;
+  int _fixRound = 0;
+
+  /// A sent-back version: take the fix hold first, so nobody else fixes it at the same time (Geek, Dec 26).
+  Future<void> _write(ItemData it) async {
+    if (it.sentBack && _status == 0) {
+      setState(() => _busy = true);
+      final ok = await startFix('lessons', _id);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _fixRound++;
+        if (ok) (_editing = true, _fixing = true);
+      });
+      return;
+    }
+    setState(() => _editing = true);
+  }
+
   bool _busy = false;
 
   String get _id => widget.lesson.str('id');
@@ -217,6 +238,7 @@ class _ContentTabState extends State<ContentTab> {
     toast(submit ? 'Saved and sent for review' : 'Saved as a new draft version');
     setState(() {
       _editing = false;
+      _fixing = false; // saving ended the fix hold
       _mode = Mode.draft;
     });
     await _changed();
@@ -253,7 +275,10 @@ class _ContentTabState extends State<ContentTab> {
         initial: readLesson(it.draft?.obj('content') ?? it.liveDoc?.obj('content'), name),
         inReview: _status == 1,
         canSubmit: _may('submit for review'),
-        onCancel: () => setState(() => _editing = false),
+        onCancel: () {
+          if (_fixing) endFix('lessons', _id);
+          setState(() => (_editing = false, _fixing = false));
+        },
         onSave: _save,
       );
     }
@@ -267,12 +292,13 @@ class _ContentTabState extends State<ContentTab> {
         StateBar(
           status: StatusLine(status: _status, item: it),
           actions: [
-            if (_may('edit') && _status != 3) Tip(icon: Icons.edit_outlined, label: 'Write', onPressed: () => setState(() => _editing = true)),
+            if (_may('edit') && _status != 3) Tip(icon: Icons.edit_outlined, label: 'Write', onPressed: _busy ? null : () => _write(it)),
             if (showPublish) OutlinedButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.check, size: 16), label: const Text('Publish')),
             if (showSubmit) FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit')),
           ],
         ),
-        if (it.sentBack && _status == 0) SentBackNote(canEdit: _may('edit')),
+        if (it.sentBack && _status == 0)
+          SentBackNote(key: ValueKey('fix:$_id:$_fixRound'), kind: 'lessons', id: _id, chain: widget.chain, canEdit: _may('edit')),
         if (it.verdicts.isNotEmpty) ...[
           SectionTitle('Reviews of the ${_status == 1 ? 'version in review' : 'latest draft'}'),
           VerdictList(reviews: it.verdicts),
