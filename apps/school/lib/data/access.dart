@@ -21,6 +21,7 @@
 import 'catalogue.dart';
 import 'db.dart';
 import 'ids.dart';
+import 'records_tables.dart';
 
 /// Scopes a role can be held at (relations.resource).
 abstract final class Scope {

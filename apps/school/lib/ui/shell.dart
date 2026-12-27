@@ -92,6 +92,7 @@ const _destInfo = {
   // money has a tab of its own: Overview, Fees, Expenses, Purchases, Salaries (fees used to sit inside a term)
   'finance': Dest('finance', 'Finance', Icons.account_balance_wallet_outlined, 'Money'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
+  'records': Dest('records', 'Records', LucideIcons.package, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
 };
 

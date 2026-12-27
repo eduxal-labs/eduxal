@@ -21,6 +21,7 @@ import 'office_people.dart';
 import 'office_roles.dart';
 import 'office_students.dart';
 import 'office_terms.dart';
+import 'records.dart';
 
 /// Each area's page and its one-line summary for the overview (count = things needing action).
 class AreaSummary {
