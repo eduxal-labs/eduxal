@@ -48,7 +48,7 @@ List<Widget> stockChildren(BuildContext context, SchoolCtx s) {
       Group(
         title: '${st['name']} · ${storeKinds[(st['kind'] as int).clamp(0, 5)]}',
         empty: 'No items yet.',
-        trailing: s.access.anywhere('counts', 'count') ? TextButton(onPressed: () => countStore(context, st), child: const Text('Count')) : null,
+        trailing: s.access.can('counts', 'count', const [], st['kind'] as int?) ? TextButton(onPressed: () => countStore(context, st), child: const Text('Count')) : null,
         children: [
           for (final i in s.db.select('SELECT * FROM stock WHERE store = ? AND archived = 0 ORDER BY name', [st['id']]))
             Item(
@@ -195,7 +195,7 @@ class ItemPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SchoolWatch<Map<String, Object?>?>(
     tables: const {'stock', 'batches', 'movements'},
-    query: (db, s) => db.first('SELECT i.*, st.name AS store_name FROM stock i JOIN stores st ON st.id = i.store WHERE i.id = ?', [bytesOf(item)]),
+    query: (db, s) => db.first('SELECT i.*, st.name AS store_name, st.kind AS store_kind FROM stock i JOIN stores st ON st.id = i.store WHERE i.id = ?', [bytesOf(item)]),
     builder: (context, i) {
       final s = School.of(context);
       if (i == null) return const DrillPage(title: 'Item', children: [Note('This item is not on this device.', tint: Tint.muted)]);
@@ -212,10 +212,10 @@ class ItemPage extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (can.anywhere('movements', 'receive')) FilledButton(onPressed: () => receiveStock(context, i), child: const Text('Receive')),
-              if (can.anywhere('movements', 'out')) OutlinedButton(onPressed: () => takeOut(context, i, batches), child: const Text('Take')),
-              if (can.anywhere('movements', 'back')) OutlinedButton(onPressed: () => giveBack(context, i), child: const Text('Return')),
-              if (can.anywhere('movements', 'fix')) OutlinedButton(onPressed: () => fixStock(context, i), child: const Text('Fix')),
+              if (can.can('movements', 'receive', const [], i['store_kind'] as int?)) FilledButton(onPressed: () => receiveStock(context, i), child: const Text('Receive')),
+              if (can.can('movements', 'out', const [], i['store_kind'] as int?)) OutlinedButton(onPressed: () => takeOut(context, i, batches), child: const Text('Take')),
+              if (can.can('movements', 'back', const [], i['store_kind'] as int?)) OutlinedButton(onPressed: () => giveBack(context, i), child: const Text('Return')),
+              if (can.can('movements', 'fix', const [], i['store_kind'] as int?)) OutlinedButton(onPressed: () => fixStock(context, i), child: const Text('Fix')),
             ],
           ),
           Group(

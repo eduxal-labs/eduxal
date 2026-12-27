@@ -153,12 +153,24 @@ class Grant {
   /// The open "only where" condition (Ready.can[].path), "route@relationship".
   final String? path;
 
-  /// Has an "only where" condition of either kind.
-  bool get conditioned => rule != null || path != null;
+  /// A store limit (guard 11): `path` lists the store kinds the line covers, "3" or "1,5", not a route.
+  bool get storeLimit => guard == storeGuard;
+
+  /// The store kinds a store limit names.
+  Set<int> get storeKinds => storeLimit ? {for (final k in (path ?? '').split(',')) ?int.tryParse(k.trim())} : const {};
+
+  /// Has an "only where" condition of either kind (a store limit is not one).
+  bool get conditioned => rule != null || (path != null && !storeLimit);
+
+  /// An open condition to judge by relationship: a path that is not a store limit.
+  bool get routed => path != null && !storeLimit;
 
   factory Grant.fromJson(Map j) => Grant(j['r'] as int, j['a'] as int, j['s'] as int, j['o'] as String?, j['g'] as int?, j['u'] as int?, path: j['p'] as String?);
   Map<String, Object?> toJson() => {'r': resource, 'a': action, 's': scope, 'o': object, 'g': guard, 'u': rule, if (path != null) 'p': path};
 }
+
+/// Guard 11 (catalogue guards): the line covers only stores of the kinds its `path` names.
+const storeGuard = 11;
 
 class Access {
   Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.self, this.online = false, this.offline = true, this.teacher = false});
@@ -246,7 +258,7 @@ class Access {
 
     // Only the relationships the grants use.
     final used = {for (final g in grants) ?g.rule};
-    final usedPaths = {for (final g in grants) if (g.path != null) Paths.relationship(g.path!)};
+    final usedPaths = {for (final g in grants) if (g.routed) Paths.relationship(g.path!)};
     final rel = <int, RelFacts>{};
     final paths = <String, RelFacts>{};
     if (used.isNotEmpty || usedPaths.isNotEmpty) {
@@ -359,7 +371,7 @@ class Access {
   RelFacts pathFacts(String path) => _paths[Paths.relationship(path)] ?? (RelFacts()..universal = true);
 
   /// A grant can apply somewhere: no condition, or the user has that relationship somewhere.
-  bool applies(Grant g) => (g.rule == null || relation(g.rule!).any) && (g.path == null || pathFacts(g.path!).any);
+  bool applies(Grant g) => (g.rule == null || relation(g.rule!).any) && (!g.routed || pathFacts(g.path!).any);
 
   Iterable<Grant> _for(String table, String action) {
     final r = catalogue.table(table);
@@ -372,16 +384,19 @@ class Access {
   bool anywhere(String table, String action) => owner || _for(table, action).any(applies);
 
   /// May do `action` on `table` at one of `chain` (the target and the places above it), or
-  /// school-wide. A line with an "only where" condition counts only where the user has that
+  /// school-wide. `store` is the kind of the store the stock row is about (stores.kind): a line
+  /// with a store limit covers it only when its kinds name that one, and a row about no store is
+  /// refused, as the school does. A line with an "only where" condition counts only where the user has that
   /// relationship to the target (with no target: anywhere they have it). Row guards (own row,
   /// author, colleague) are enforced by the school.
-  bool can(String table, String action, [List<Place> chain = const []]) {
+  bool can(String table, String action, [List<Place> chain = const [], int? store]) {
     if (owner) return true;
     return _for(table, action).any(
       (g) =>
           (g.scope == Scope.school || chain.any((c) => c.scope == g.scope && c.object == g.object)) &&
           (g.rule == null || relation(g.rule!).on(chain)) &&
-          (g.path == null || pathFacts(g.path!).on(chain)),
+          (!g.storeLimit || (store != null && g.storeKinds.contains(store))) &&
+          (!g.routed || pathFacts(g.path!).on(chain)),
     );
   }
 
@@ -396,7 +411,8 @@ class Access {
             g.action == action &&
             g.scope == Scope.school &&
             (!g.conditioned || (g.rule != null && g.rule == relation && path == null) || (g.path != null && g.path == path && relation == null)) &&
-            (g.guard == null || g.guard == guard),
+            (g.guard == null || g.guard == guard) &&
+            (!g.storeLimit || g.path == path),
       );
 
   /// Holds a write on any of `tables` for the whole school, with no guard and no condition that
