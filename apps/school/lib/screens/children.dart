@@ -4,6 +4,7 @@
 // The single page (guardian-only users, no bar) shows the same through ChildChips and
 // ChildSummary. Everything is read from the school's tables on this device.
 
+import 'care_family.dart';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
@@ -303,6 +304,7 @@ class KidView {
                 ].join(' · '),
           onTap: () => openHealth(context, k.id),
         ),
+        Item(icon: Icons.flag_outlined, title: 'Conduct and charges', meta: 'Discipline, damage charges, medicine given', onTap: () => go(context, FamilyCarePage(kid: k.id))),
       ],
     );
     final teachersGroup = Group(title: 'Teachers', top: 22, count: teachers.isEmpty ? null : teachers.length, children: [for (final t in teachers) teacherRow(context, t)]);

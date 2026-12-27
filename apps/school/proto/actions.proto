@@ -80,6 +80,26 @@ enum Resource {
   RESOURCE_TASKS = 70;
   RESOURCE_REPLIES = 71;
   RESOURCE_LIMITS = 72;
+  RESOURCE_CATEGORIES = 73;
+  RESOURCE_EXPENSES = 74;
+  RESOURCE_PURCHASES = 75;
+  RESOURCE_NEEDS = 76;
+  RESOURCE_DELIVERIES = 77;
+  RESOURCE_PAY = 78;
+  RESOURCE_ADJUSTS = 79;
+  RESOURCE_RUNS = 80;
+  RESOURCE_PAYSLIPS = 81;
+  RESOURCE_CLOSINGS = 82;
+  RESOURCE_TALLIES = 83;
+  RESOURCE_DOSES = 135;
+  RESOURCE_RESTOCKS = 136;
+  RESOURCE_CASES = 137;
+  RESOURCE_STATEMENTS = 138;
+  RESOURCE_LEVELS = 139;
+  RESOURCE_CONTACTS = 140;
+  RESOURCE_DAMAGES = 141;
+  RESOURCE_SHARES = 142;
+  RESOURCE_REVERSALS = 143;
 }
 
 // ---- users (0) ----
@@ -1070,6 +1090,8 @@ enum StructuresAction {
   STRUCTURES_CLOSE = 5; // Close
   STRUCTURES_COPY = 6; // Copy to next term
   STRUCTURES_REFRESH = 7; // Invoice new students
+  STRUCTURES_PLAN = 8; // Create for term or year
+  STRUCTURES_ASSIGN = 9; // Choose term
 }
 message StructuresCreate {
   bytes id = 1; // 12-byte id
@@ -1100,6 +1122,20 @@ message StructuresCopy {
 }
 message StructuresRefresh {
   bytes id = 1; // 12-byte id
+}
+message StructuresPlan {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  sint64 kind = 3;
+  optional bytes term = 4; // 12-byte id
+  optional sint64 year = 5;
+  sint64 scope = 6;
+  optional bytes object = 7; // 12-byte id
+  sint64 due = 8; // ms since 1970
+}
+message StructuresAssign {
+  bytes id = 1; // 12-byte id
+  bytes term = 2; // 12-byte id
 }
 
 // ---- fees (43) ----
@@ -1261,6 +1297,12 @@ enum IncidentsAction {
   INCIDENTS_DECIDE = 4; // Decide action
   INCIDENTS_NOTIFY = 5; // Notify guardians
   INCIDENTS_CLOSE = 6; // Close
+  INCIDENTS_PART = 7; // Set part
+  INCIDENTS_LEVEL = 8; // Set level
+  INCIDENTS_SERVED = 9; // Mark served
+  INCIDENTS_APPEAL = 10; // Appeal
+  INCIDENTS_RULE = 11; // Rule on appeal
+  INCIDENTS_FOLLOW = 12; // Follow up
 }
 message IncidentsReport {
   bytes event = 1; // 12-byte id
@@ -1286,6 +1328,30 @@ message IncidentsNotify {
 }
 message IncidentsClose {
   bytes id = 1; // 12-byte id
+}
+message IncidentsPart {
+  bytes id = 1; // 12-byte id
+  sint64 part = 2;
+}
+message IncidentsLevel {
+  bytes id = 1; // 12-byte id
+  optional bytes level = 2; // 12-byte id
+}
+message IncidentsServed {
+  bytes id = 1; // 12-byte id
+  bool done = 2;
+}
+message IncidentsAppeal {
+  bytes id = 1; // 12-byte id
+  string appeal = 2;
+}
+message IncidentsRule {
+  bytes id = 1; // 12-byte id
+  sint64 ruling = 2;
+}
+message IncidentsFollow {
+  bytes id = 1; // 12-byte id
+  optional sint64 follow = 2; // ms since 1970
 }
 
 // ---- conditions (52) ----
@@ -1323,6 +1389,11 @@ enum VisitsAction {
   VISITS_LOG = 2; // Log visit
   VISITS_EDIT = 3; // Edit
   VISITS_HOME = 4; // Send home
+  VISITS_STATUS = 5; // See who is resting or away (read)
+  VISITS_RECORD = 6; // Record visit
+  VISITS_CHANGE = 7; // Change
+  VISITS_LEAVE = 8; // End rest
+  VISITS_TOLD = 9; // Guardian told
 }
 message VisitsLog {
   bytes id = 1; // 12-byte id
@@ -1340,6 +1411,32 @@ message VisitsEdit {
   repeated sint64 clear = 5; // field numbers of this message to empty
 }
 message VisitsHome {
+  bytes id = 1; // 12-byte id
+}
+message VisitsRecord {
+  bytes id = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  string complaint = 3;
+  optional string obs = 4;
+  optional sint64 temp = 5;
+  optional string treatment = 6;
+  sint64 outcome = 7;
+  optional sint64 follow = 8; // ms since 1970
+  sint64 time = 9; // ms since 1970
+}
+message VisitsChange {
+  bytes id = 1; // 12-byte id
+  optional string obs = 2;
+  optional sint64 temp = 3;
+  optional string treatment = 4;
+  optional sint64 outcome = 5;
+  optional sint64 follow = 6; // ms since 1970
+  repeated sint64 clear = 7; // field numbers of this message to empty
+}
+message VisitsLeave {
+  bytes id = 1; // 12-byte id
+}
+message VisitsTold {
   bytes id = 1; // 12-byte id
 }
 
@@ -1424,6 +1521,8 @@ enum SettingsAction {
   SETTINGS_DAYS = 1; // Set teaching days
   SETTINGS_ONLINE = 2; // Set online lessons
   SETTINGS_CAPS = 3; // Set daily lesson limits
+  SETTINGS_CURRENCY = 4; // Set currency
+  SETTINGS_RELAX = 5; // Relax two-person rules
 }
 message SettingsDays {
   sint64 days = 1;
@@ -1439,6 +1538,12 @@ message SettingsOnline {
 message SettingsCaps {
   optional sint64 load = 1;
   optional sint64 lessons = 2;
+}
+message SettingsCurrency {
+  string currency = 1;
+}
+message SettingsRelax {
+  bool relaxed = 1;
 }
 
 // ---- hours (61) ----
@@ -1676,4 +1781,433 @@ message LimitsEdit {
 }
 message LimitsRemove {
   bytes id = 1; // 12-byte id
+}
+
+// ---- categories (73) ----
+enum CategoriesAction {
+  CATEGORIES_LIST = 0; // List (read)
+  CATEGORIES_ADD = 1; // Add
+  CATEGORIES_RENAME = 2; // Rename
+  CATEGORIES_REMOVE = 3; // Remove
+}
+message CategoriesAdd {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+}
+message CategoriesRename {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+}
+message CategoriesRemove {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- expenses (74) ----
+enum ExpensesAction {
+  EXPENSES_LIST = 0; // List (read)
+  EXPENSES_VIEW = 1; // View all (read)
+  EXPENSES_POST = 2; // Post
+  EXPENSES_REVERSE = 3; // Reverse
+  EXPENSES_PHOTO = 4; // Add receipt (local)
+}
+message ExpensesPost {
+  bytes id = 1; // 12-byte id
+  bytes category = 2; // 12-byte id
+  sint64 day = 3; // ms since 1970
+  sint64 amount = 4; // cents
+  string payee = 5;
+  sint64 method = 6;
+  optional string reference = 7;
+  optional bytes department = 8; // 12-byte id
+  optional string note = 9;
+}
+message ExpensesReverse {
+  bytes id = 1; // 12-byte id
+  bytes expense = 2; // 12-byte id
+  string reason = 3;
+}
+
+// ---- purchases (75) ----
+enum PurchasesAction {
+  PURCHASES_LIST = 0; // List (read)
+  PURCHASES_VIEW = 1; // View (read)
+  PURCHASES_CREATE = 2; // Create
+  PURCHASES_EDIT = 3; // Edit
+  PURCHASES_SUBMIT = 4; // Request
+  PURCHASES_APPROVE = 5; // Approve
+  PURCHASES_REJECT = 6; // Reject
+  PURCHASES_REVISE = 7; // Revise
+  PURCHASES_RELEASE = 8; // Release
+  PURCHASES_CLOSE = 9; // Close
+  PURCHASES_DISCARD = 10; // Discard
+}
+message PurchasesCreate {
+  bytes id = 1; // 12-byte id
+  string title = 2;
+  optional bytes department = 3; // 12-byte id
+  optional bytes category = 4; // 12-byte id
+  optional string payee = 5;
+}
+message PurchasesEdit {
+  bytes id = 1; // 12-byte id
+  optional string title = 2;
+  optional bytes department = 3; // 12-byte id
+  optional bytes category = 4; // 12-byte id
+  optional string payee = 5;
+}
+message PurchasesSubmit {
+  bytes id = 1; // 12-byte id
+}
+message PurchasesApprove {
+  bytes id = 1; // 12-byte id
+}
+message PurchasesReject {
+  bytes id = 1; // 12-byte id
+  string reason = 2;
+}
+message PurchasesRevise {
+  bytes id = 1; // 12-byte id
+}
+message PurchasesRelease {
+  bytes id = 1; // 12-byte id
+  bytes expense = 2; // 12-byte id
+  sint64 method = 3;
+  optional string reference = 4;
+}
+message PurchasesClose {
+  bytes id = 1; // 12-byte id
+  optional string note = 2;
+}
+message PurchasesDiscard {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- needs (76) ----
+enum NeedsAction {
+  NEEDS_LIST = 0; // List (read)
+  NEEDS_ADD = 1; // Add line
+  NEEDS_EDIT = 2; // Edit line
+  NEEDS_REMOVE = 3; // Remove line
+}
+message NeedsAdd {
+  bytes id = 1; // 12-byte id
+  bytes purchase = 2; // 12-byte id
+  string name = 3;
+  sint64 quantity = 4;
+  string unit = 5;
+  sint64 price = 6; // cents
+  optional sint64 kind = 7;
+  sint64 position = 8;
+}
+message NeedsEdit {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  sint64 quantity = 3;
+  string unit = 4;
+  sint64 price = 5; // cents
+  optional sint64 kind = 6;
+}
+message NeedsRemove {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- deliveries (77) ----
+enum DeliveriesAction {
+  DELIVERIES_LIST = 0; // List (read)
+  DELIVERIES_RECEIVE = 1; // Receive
+}
+message DeliveriesReceive {
+  bytes id = 1; // 12-byte id
+  bytes need = 2; // 12-byte id
+  sint64 quantity = 3;
+  optional sint64 price = 4; // cents
+  sint64 day = 5; // ms since 1970
+  optional string note = 6;
+}
+
+// ---- pay (78) ----
+enum PayAction {
+  PAY_LIST = 0; // List (read)
+  PAY_VIEW = 1; // View (read)
+  PAY_SET = 2; // Set pay
+}
+message PaySet {
+  bytes user = 1; // 12-byte id
+  sint64 basic = 2; // cents
+  optional string note = 3;
+}
+
+// ---- adjusts (79) ----
+enum AdjustsAction {
+  ADJUSTS_LIST = 0; // List (read)
+  ADJUSTS_ADD = 1; // Add
+  ADJUSTS_REMOVE = 2; // Remove
+}
+message AdjustsAdd {
+  bytes id = 1; // 12-byte id
+  bytes user = 2; // 12-byte id
+  sint64 kind = 3;
+  string name = 4;
+  sint64 amount = 5; // cents
+}
+message AdjustsRemove {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- runs (80) ----
+enum RunsAction {
+  RUNS_LIST = 0; // List (read)
+  RUNS_VIEW = 1; // View (read)
+  RUNS_PAID = 2; // View paid (read)
+  RUNS_CREATE = 3; // Create
+  RUNS_REFRESH = 4; // Refresh
+  RUNS_APPROVE = 5; // Approve
+  RUNS_PAY = 6; // Pay
+  RUNS_DISCARD = 7; // Discard
+}
+message RunsCreate {
+  bytes id = 1; // 12-byte id
+  sint64 month = 2;
+}
+message RunsRefresh {
+  bytes id = 1; // 12-byte id
+}
+message RunsApprove {
+  bytes id = 1; // 12-byte id
+}
+message RunsPay {
+  bytes id = 1; // 12-byte id
+  sint64 method = 2;
+  optional string reference = 3;
+}
+message RunsDiscard {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- payslips (81) ----
+enum PayslipsAction {
+  PAYSLIPS_LIST = 0; // List (read)
+  PAYSLIPS_VIEW = 1; // View (read)
+  PAYSLIPS_MINE = 2; // View own (read)
+  PAYSLIPS_PRINT = 3; // Print (local)
+}
+
+// ---- closings (82) ----
+enum ClosingsAction {
+  CLOSINGS_LIST = 0; // List (read)
+  CLOSINGS_CLOSE = 1; // Close
+  CLOSINGS_REOPEN = 2; // Reopen
+}
+message ClosingsClose {
+  bytes id = 1; // 12-byte id
+  sint64 kind = 2;
+  optional bytes term = 3; // 12-byte id
+  optional sint64 month = 4;
+}
+message ClosingsReopen {
+  bytes id = 1; // 12-byte id
+  string reason = 2;
+}
+
+// ---- tallies (83) ----
+enum TalliesAction {
+  TALLIES_VIEW = 0; // View (read)
+}
+
+// ---- doses (135) ----
+enum DosesAction {
+  DOSES_VIEW = 0; // View (read)
+  DOSES_GIVE = 1; // Give medicine
+  DOSES_REPORT = 2; // Reports (local)
+}
+message DosesGive {
+  bytes id = 1; // 12-byte id
+  bytes visit = 2; // 12-byte id
+  bytes item = 3; // 12-byte id
+  string name = 4;
+  sint64 qty = 5;
+  optional string dose = 6;
+  optional string override = 7;
+}
+
+// ---- restocks (136) ----
+enum RestocksAction {
+  RESTOCKS_VIEW = 0; // View (read)
+  RESTOCKS_ASK = 1; // Ask to restock
+}
+message RestocksAsk {
+  bytes id = 1; // 12-byte id
+  bytes item = 2; // 12-byte id
+  string name = 3;
+  sint64 qty = 4;
+  sint64 price = 5; // cents
+  optional string why = 6;
+}
+
+// ---- cases (137) ----
+enum CasesAction {
+  CASES_LIST = 0; // List (read)
+  CASES_VIEW = 1; // View (read)
+  CASES_MINE = 2; // View own (read)
+  CASES_OPEN = 3; // Open case
+  CASES_ADD = 4; // Add student
+  CASES_EDIT = 5; // Edit
+  CASES_HEARING = 6; // Hearing
+  CASES_DECIDE = 7; // Decide
+  CASES_CLOSE = 8; // Close
+  CASES_REOPEN = 9; // Reopen
+  CASES_EVIDENCE = 10; // Add evidence
+}
+message CasesOpen {
+  bytes id = 1; // 12-byte id
+  string what = 2;
+  sint64 happened = 3; // ms since 1970
+  optional string place = 4;
+  sint64 category = 5;
+  sint64 severity = 6;
+  repeated bytes ids = 7; // 12-byte id
+  repeated bytes students = 8; // 12-byte id
+  repeated sint64 parts = 9;
+}
+message CasesAdd {
+  bytes id = 1; // 12-byte id
+  bytes event = 2; // 12-byte id
+  bytes student = 3; // 12-byte id
+  sint64 part = 4;
+}
+message CasesEdit {
+  bytes id = 1; // 12-byte id
+  optional string what = 2;
+  optional sint64 happened = 3; // ms since 1970
+  optional string place = 4;
+  optional sint64 category = 5;
+  optional sint64 severity = 6;
+  optional sint64 follow = 7; // ms since 1970
+}
+message CasesHearing {
+  bytes id = 1; // 12-byte id
+  sint64 hearing = 2; // ms since 1970
+  optional string heard = 3;
+}
+message CasesDecide {
+  bytes id = 1; // 12-byte id
+  string decision = 2;
+  optional sint64 follow = 3; // ms since 1970
+}
+message CasesClose {
+  bytes id = 1; // 12-byte id
+}
+message CasesReopen {
+  bytes id = 1; // 12-byte id
+}
+message CasesEvidence {
+  bytes id = 1; // 12-byte id
+  string files = 2;
+}
+
+// ---- statements (138) ----
+enum StatementsAction {
+  STATEMENTS_VIEW = 0; // View (read)
+  STATEMENTS_ADD = 1; // Add statement
+  STATEMENTS_REMOVE = 2; // Remove
+}
+message StatementsAdd {
+  bytes id = 1; // 12-byte id
+  bytes event = 2; // 12-byte id
+  optional bytes student = 3; // 12-byte id
+  optional string speaker = 4;
+  string body = 5;
+}
+message StatementsRemove {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- levels (139) ----
+enum LevelsAction {
+  LEVELS_VIEW = 0; // View (read)
+  LEVELS_ADD = 1; // Add
+  LEVELS_EDIT = 2; // Edit
+  LEVELS_REMOVE = 3; // Remove
+}
+message LevelsAdd {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  sint64 rank = 3;
+  optional string description = 4;
+}
+message LevelsEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional sint64 rank = 3;
+  optional string description = 4;
+}
+message LevelsRemove {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- contacts (140) ----
+enum ContactsAction {
+  CONTACTS_VIEW = 0; // View (read)
+  CONTACTS_LOG = 1; // Log contact
+}
+message ContactsLog {
+  bytes id = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  optional bytes event = 3; // 12-byte id
+  sint64 kind = 4;
+  string note = 5;
+  sint64 time = 6; // ms since 1970
+}
+
+// ---- damages (141) ----
+enum DamagesAction {
+  DAMAGES_LIST = 0; // List (read)
+  DAMAGES_VIEW = 1; // View (read)
+  DAMAGES_MINE = 2; // View own (read)
+  DAMAGES_REPORT = 3; // Report damage
+  DAMAGES_APPROVE = 4; // Approve
+  DAMAGES_WAIVE = 5; // Waive
+  DAMAGES_REDUCE = 6; // Reduce
+  DAMAGES_CANCEL = 7; // Cancel
+  DAMAGES_FIXED = 8; // Mark fixed
+  DAMAGES_REPLACE = 9; // Ask to replace
+}
+message DamagesReport {
+  bytes id = 1; // 12-byte id
+  optional bytes event = 2; // 12-byte id
+  sint64 kind = 3;
+  optional bytes thing = 4; // 12-byte id
+  string label = 5;
+  string what = 6;
+  sint64 cost = 7; // cents
+  sint64 loss = 8;
+  repeated bytes students = 9; // 12-byte id
+  repeated sint64 amounts = 10;
+}
+message DamagesApprove {
+  bytes id = 1; // 12-byte id
+}
+message DamagesWaive {
+  bytes id = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  string reason = 3;
+}
+message DamagesReduce {
+  bytes id = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  sint64 amount = 3; // cents
+  string reason = 4;
+}
+message DamagesCancel {
+  bytes id = 1; // 12-byte id
+  string reason = 2;
+}
+message DamagesFixed {
+  bytes id = 1; // 12-byte id
+  sint64 fix = 2;
+}
+message DamagesReplace {
+  bytes id = 1; // 12-byte id
+  sint64 qty = 2;
+  sint64 price = 3; // cents
 }

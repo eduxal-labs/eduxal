@@ -9,6 +9,7 @@
 // replays only what is new. A reset (also sent when the user's access changes) clears the school's
 // rows on this device but keeps pending actions.
 
+import '../screens/care_logic.dart' show careReasons;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -494,6 +495,7 @@ String plainReason(String code, String message) {
   }
 
   const known = {
+    ...careReasons,
     'forbidden': 'You do not have permission to do this.',
     'owners_only': 'Only an owner of the school can do this.',
     'not_a_member': 'This person is not a member of the school.',

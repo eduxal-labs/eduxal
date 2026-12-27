@@ -11,6 +11,7 @@ import '../data/access.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/shell.dart';
+import 'care_charges.dart';
 import 'office_discipline.dart';
 import 'office_exams.dart';
 import 'office_fees.dart';
@@ -38,6 +39,7 @@ Widget areaPage(String key) => switch (key) {
   'notices' => const NoticesArea(),
   'health' => const HealthArea(),
   'discipline' => const DisciplineArea(),
+  'charges' => const ChargesArea(),
   _ => const SizedBox.shrink(),
 };
 
@@ -51,6 +53,7 @@ AreaSummary areaSummary(SchoolCtx s, String key) => switch (key) {
   'notices' => noticesSummary(s),
   'health' => healthSummary(s),
   'discipline' => disciplineSummary(s),
+  'charges' => chargesSummary(s),
   _ => const AreaSummary(''),
 };
 
