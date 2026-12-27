@@ -272,9 +272,9 @@ Future<void> openRestock(BuildContext context) {
     context,
     title: 'Ask to restock',
     builder: (c) => _RestockSheet(
-      onAsk: (name, qty, price, why) {
+      known: medicineChoices(s.db),
+      onAsk: (name, item, qty, price, why) {
         final id = newId();
-        final item = newId();
         s.sync.act(
           'restocks',
           'ask',
@@ -290,14 +290,16 @@ Future<void> openRestock(BuildContext context) {
 }
 
 class _RestockSheet extends StatefulWidget {
-  const _RestockSheet({required this.onAsk});
-  final void Function(String name, int qty, int price, String why) onAsk;
+  const _RestockSheet({required this.onAsk, required this.known});
+  final List<Medicine> known;
+  final void Function(String name, List<int>? item, int qty, int price, String why) onAsk;
   @override
   State<_RestockSheet> createState() => _RestockSheetState();
 }
 
 class _RestockSheetState extends State<_RestockSheet> {
   final name = TextEditingController(), qty = TextEditingController(), price = TextEditingController(), why = TextEditingController();
+  List<int>? item;
   @override
   void dispose() {
     for (final c in [name, qty, price, why]) {
@@ -311,11 +313,12 @@ class _RestockSheetState extends State<_RestockSheet> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Field(label: 'Medicine', child: TextField(controller: name, decoration: box(hint: 'For example: paracetamol'), onChanged: (_) => setState(() {}))),
+      if (widget.known.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: [for (final m in widget.known) Toggle(m.name, on: item != null && sameId(item, m.id), onTap: () => setState(() { item = m.id; name.text = m.name; }))]),
+      Field(label: 'Medicine', child: TextField(controller: name, decoration: box(hint: 'For example: paracetamol'), onChanged: (_) => setState(() => item = null))),
       Field(label: 'How many', child: TextField(controller: qty, keyboardType: TextInputType.number, decoration: box(hint: '50'), onChanged: (_) => setState(() {}))),
       Field(label: 'Price each', child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: '5.00'), onChanged: (_) => setState(() {}))),
       Field(label: 'Why', child: TextField(controller: why, decoration: box(hint: 'Optional'))),
-      SheetButtons(primary: 'Ask', onPrimary: ok ? () => widget.onAsk(name.text.trim(), int.parse(qty.text.trim()), parseCents(price.text)!, why.text.trim()) : () {}),
+      SheetButtons(primary: 'Ask', onPrimary: ok ? () => widget.onAsk(name.text.trim(), item, int.parse(qty.text.trim()), parseCents(price.text)!, why.text.trim()) : () {}),
     ],
   );
 }

@@ -7942,22 +7942,23 @@ const RestocksAsk$json = {
   '1': 'RestocksAsk',
   '2': [
     {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
-    {'1': 'item', '3': 2, '4': 1, '5': 12, '10': 'item'},
+    {'1': 'item', '3': 2, '4': 1, '5': 12, '9': 0, '10': 'item', '17': true},
     {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
     {'1': 'qty', '3': 4, '4': 1, '5': 18, '10': 'qty'},
     {'1': 'price', '3': 5, '4': 1, '5': 18, '10': 'price'},
-    {'1': 'why', '3': 6, '4': 1, '5': 9, '9': 0, '10': 'why', '17': true},
+    {'1': 'why', '3': 6, '4': 1, '5': 9, '9': 1, '10': 'why', '17': true},
   ],
   '8': [
+    {'1': '_item'},
     {'1': '_why'},
   ],
 };
 
 /// Descriptor for `RestocksAsk`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List restocksAskDescriptor = $convert.base64Decode(
-    'CgtSZXN0b2Nrc0FzaxIOCgJpZBgBIAEoDFICaWQSEgoEaXRlbRgCIAEoDFIEaXRlbRISCgRuYW'
-    '1lGAMgASgJUgRuYW1lEhAKA3F0eRgEIAEoElIDcXR5EhQKBXByaWNlGAUgASgSUgVwcmljZRIV'
-    'CgN3aHkYBiABKAlIAFIDd2h5iAEBQgYKBF93aHk=');
+    'CgtSZXN0b2Nrc0FzaxIOCgJpZBgBIAEoDFICaWQSFwoEaXRlbRgCIAEoDEgAUgRpdGVtiAEBEh'
+    'IKBG5hbWUYAyABKAlSBG5hbWUSEAoDcXR5GAQgASgSUgNxdHkSFAoFcHJpY2UYBSABKBJSBXBy'
+    'aWNlEhUKA3doeRgGIAEoCUgBUgN3aHmIAQFCBwoFX2l0ZW1CBgoEX3doeQ==');
 
 @$core.Deprecated('Use casesOpenDescriptor instead')
 const CasesOpen$json = {

@@ -10836,7 +10836,7 @@
       "n": 1,
       "name": "item",
       "type": "id",
-      "nullable": false
+      "nullable": true
      },
      {
       "n": 2,
@@ -11846,7 +11846,7 @@
   "CREATE TABLE IF NOT EXISTS \"doses\" (\"id\" BLOB NOT NULL, \"visit\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"qty\" INTEGER NOT NULL, \"dose\" TEXT, \"cost\" INTEGER NOT NULL, \"batches\" TEXT, \"override\" TEXT, \"staff\" BLOB NOT NULL, \"given\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"doses_visit\" ON \"doses\" (\"visit\")",
   "CREATE INDEX IF NOT EXISTS \"doses_student\" ON \"doses\" (\"student\")",
-  "CREATE TABLE IF NOT EXISTS \"restocks\" (\"id\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"qty\" INTEGER NOT NULL, \"why\" TEXT, \"purchase\" BLOB, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"restocks\" (\"id\" BLOB NOT NULL, \"item\" BLOB, \"name\" TEXT NOT NULL, \"qty\" INTEGER NOT NULL, \"why\" TEXT, \"purchase\" BLOB, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"restocks_item\" ON \"restocks\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"cases\" (\"id\" BLOB NOT NULL, \"what\" TEXT NOT NULL, \"happened\" INTEGER NOT NULL, \"place\" TEXT, \"category\" INTEGER NOT NULL, \"severity\" INTEGER NOT NULL, \"hearing\" INTEGER, \"heard\" TEXT, \"decision\" TEXT, \"follow\" INTEGER, \"files\" TEXT, \"told\" INTEGER, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"cases_status\" ON \"cases\" (\"status\")",

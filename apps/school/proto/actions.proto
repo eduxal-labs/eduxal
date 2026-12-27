@@ -2507,7 +2507,7 @@ enum RestocksAction {
 }
 message RestocksAsk {
   bytes id = 1; // 12-byte id
-  bytes item = 2; // 12-byte id
+  optional bytes item = 2; // 12-byte id
   string name = 3;
   sint64 qty = 4;
   sint64 price = 5; // cents
