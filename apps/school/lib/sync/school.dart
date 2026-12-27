@@ -311,6 +311,7 @@ class SchoolSync extends ChangeNotifier {
       'owner': r.owner,
       'user': hexOf(r.user),
       'time': r.time.toInt(),
+      if (r.hasKind()) 'kind': r.kind.toInt(),
       'can': [
         for (final g in r.can)
           Grant(
@@ -510,6 +511,9 @@ String plainReason(String code, String message) {
     'period_in_use': 'The period is in use on a timetable.',
     'schedule_in_use': 'Classes or a short version still use these bell times.',
     'already_member': 'They are already a member of the school.',
+    'test_school': 'This is a Test school: it cannot send messages or take payments.',
+    'teacher_exists': 'They are already a teacher here.',
+    'cannot_add_staff': 'You may register people who are already staff. Adding new staff needs more permission.',
     'invite_expired': 'The invitation has expired.',
     'not_invited': 'There is no invitation to answer.',
     'name_required': 'Nobody has this number yet: enter their name.',

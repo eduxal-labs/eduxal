@@ -22,6 +22,7 @@ import '../ui/scope.dart';
 import '../sync/school.dart';
 import '../ui/find_person.dart';
 import 'office_a_common.dart';
+import 'office_a_existing.dart';
 import 'office_a_grant.dart';
 import 'office_people.dart';
 import 'office_departments.dart';
@@ -99,6 +100,12 @@ class _InvitePageState extends State<InvitePage> {
   bool _dirty = false;
   bool _started = false;
 
+  /// The phone number steps, instead of the list of people already here.
+  bool _newPerson = false;
+
+  /// The person was picked from the people already here (no phone to type).
+  Here? _here;
+
   void _set(String k, Object? v) => setState(() {
     _v[k] = v;
     _dirty = true;
@@ -106,6 +113,9 @@ class _InvitePageState extends State<InvitePage> {
 
   void _pick(_Kind k) => setState(() {
     _kind = k;
+    _newPerson = false;
+    _here = null;
+    _found = null;
     _v['title'] = k == _Kind.teacher ? 'Teacher' : null;
     _dirty = true;
   });
@@ -141,7 +151,8 @@ class _InvitePageState extends State<InvitePage> {
     final f = _found;
     final blocked = f == null || kind == null ? null : _blocked(f);
     final ready = f != null && blocked == null;
-    final upgrade = kind == _Kind.teacher && f != null && f.staff && !f.teacher; // staff who will now teach
+    // staff, or an owner picked from the people here, who will now teach: one teachers.register action
+    final upgrade = kind == _Kind.teacher && f != null && !f.teacher && (f.staff || _here != null);
     final canLicense = s.access.anywhere('teachers', 'license') || s.access.anywhere('teachers', 'register');
     Widget field(FieldSpec spec) => FieldInput(spec: spec, value: _v[spec.name], onChanged: (v) => _set(spec.name, v));
     final roles = giveableRoles(s);
@@ -173,11 +184,49 @@ class _InvitePageState extends State<InvitePage> {
                     onPressed: () => setState(() {
                       _kind = null;
                       _found = null;
+                      _here = null;
+                      _newPerson = false;
                     }),
                   ),
               ],
             ),
-            FindPerson(key: ValueKey(kind), onChanged: (v) => setState(() => _found = v)),
+            if (kind != _Kind.member && _here == null && !_newPerson)
+              ExistingPeople(
+                key: ValueKey(kind),
+                teacher: kind == _Kind.teacher,
+                canAddStaff: canStaff,
+                onPick: (p) => setState(() {
+                  _here = p;
+                  _found = p.found;
+                  _dirty = true;
+                }),
+                onNew: () => setState(() => _newPerson = true),
+              )
+            else if (_here != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Initials(name: _here!.name, size: 38),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_here!.name, style: Ex.text(size: 15, weight: FontWeight.w600)),
+                          Text(_here!.role, style: Ex.mutedSmall),
+                        ],
+                      ),
+                    ),
+                    Tip(icon: LucideIcons.x, label: 'Choose someone else', size: 16, onPressed: () => setState(() {
+                      _here = null;
+                      _found = null;
+                    })),
+                  ],
+                ),
+              )
+            else
+              FindPerson(key: ValueKey(kind), onChanged: (v) => setState(() => _found = v)),
             if (blocked != null) Note(blocked, tint: Tint.amber),
           ],
         ),
@@ -296,7 +345,11 @@ class _InvitePageState extends State<InvitePage> {
         'register',
         TeachersRegister(user: holder, license: license.isEmpty ? null : license, issuer: issuer.isEmpty ? null : issuer),
         what: 'Register $shown as a teacher',
-        local: (l) => l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now}),
+        local: (l) {
+          // an owner who is not staff yet becomes staff and a teacher together, as the school does it
+          if (!f.staff) l.put('staff', {'user': holder, 'title': 'Owner', 'status': 0, 'created': now, 'updated': now});
+          l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now});
+        },
       );
     } else if (kind == _Kind.member) {
       s.sync.act(

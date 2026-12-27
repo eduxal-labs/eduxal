@@ -46,6 +46,13 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) => ToneChip(label.$1, tone: label.$2);
 }
 
+/// The mark on a Test school wherever it is shown: a school with both the offline and online features that never reaches anyone outside.
+class TestBadge extends StatelessWidget {
+  const TestBadge({super.key});
+  @override
+  Widget build(BuildContext context) => const ToneChip('Test', tone: Tone.info);
+}
+
 /// School mark colours, as on the web (picked from the school id).
 const _palette = [Color(0xFF141A4A), Color(0xFF00695C), Color(0xFF2A3170), Color(0xFF7A4D00), Color(0xFF00574D), Color(0xFF5A3A8A)];
 

@@ -45,6 +45,7 @@ message Ready {
   bool owner = 4;    // owners may do everything
   repeated Grant can = 5; // what this user may do, for showing and hiding controls
   bytes school = 6;
+  optional sint64 kind = 7; // the school's type: 0 Offline · 1 Online · 2 Test; absent from older servers
 }
 message Grant {
   sint64 resource = 1;

@@ -13,6 +13,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/access.dart' show Scope;
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../data/people.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
@@ -99,7 +100,7 @@ PeopleData peopleData(Db db) {
       'LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1 '
       // owners run the school even when they were never added as staff, so they are listed too
       "UNION SELECT u.id, u.name, u.phone, '' AS title, 0 AS status FROM memberships m JOIN users u ON u.id = m.user "
-      'WHERE m.owner = 1 AND m.status = 1 AND m.user NOT IN (SELECT user FROM staff) ORDER BY 2',
+      'WHERE m.user IN ($ownersWithoutStaff) ORDER BY 2',
     ))
       StaffRow(
         hexOf(r['id']),
@@ -113,7 +114,7 @@ PeopleData peopleData(Db db) {
   ];
   final invites = [
     for (final r in db.select(
-      'SELECT u.id, u.name, u.phone, st.title, m.created FROM memberships m JOIN users u ON u.id = m.user '
+      "SELECT u.id, u.name, u.phone, coalesce(st.title, CASE WHEN m.owner = 1 THEN 'Owner' END) AS title, m.created FROM memberships m JOIN users u ON u.id = m.user "
       'LEFT JOIN staff st ON st.user = m.user WHERE m.status = 0 AND $notGuardian ORDER BY m.created',
     ))
       InviteRow(hexOf(r['id']), r['name'] as String, (r['phone'] as String?) ?? '', r['title'] as String?, (r['created'] as int?) ?? 0, waitUsers.contains(hexOf(r['id']))),
@@ -427,7 +428,7 @@ Future<void> cancelInvite(BuildContext context, InviteRow i) async {
 }
 
 AreaSummary peopleSummary(SchoolCtx s) {
-  final staff = s.db.count('SELECT count(*) FROM staff st LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1');
+  final staff = s.db.count('SELECT count(*) FROM staff st LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1') + s.db.count(ownersWithoutStaffCount);
   final inv = s.db.count('SELECT count(*) FROM memberships m WHERE m.status = 0 AND $notGuardian');
   return AreaSummary('${plural(staff, 'staff member')}${inv > 0 ? ' · ${plural(inv, 'invite')} waiting' : ''}', s.access.anywhere('memberships', 'resend') ? inv : 0);
 }

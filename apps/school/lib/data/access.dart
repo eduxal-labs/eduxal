@@ -158,10 +158,13 @@ class Grant {
 }
 
 class Access {
-  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.self, this.online = false, this.teacher = false});
+  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.self, this.online = false, this.offline = true, this.teacher = false});
 
   /// This is the online school (lib/online/), and whether I am one of its teachers.
   final bool online;
+
+  /// The school has the ordinary school features (terms, classes and fees run by the school): Offline and Test, not Online.
+  final bool offline;
   final bool teacher;
 
   /// My own student record when I am a student of this school (students.user); also in [children].
@@ -198,7 +201,7 @@ class Access {
   final Map<String, RelFacts> _paths;
 
   /// `ready` is the stored Ready frame ({owner, can: [grant json]}); null before the first sync.
-  static Access compute(Db db, String meHex, Catalogue catalogue, [Map<String, dynamic>? ready, bool online = false]) {
+  static Access compute(Db db, String meHex, Catalogue catalogue, [Map<String, dynamic>? ready, bool online = false, bool offline = true]) {
     final me = bytesOf(meHex);
     final now = DateTime.now().millisecondsSinceEpoch;
     final owner = ready?['owner'] == true || db.count('SELECT count(*) FROM memberships WHERE user = ? AND owner = 1 AND status = 1', [me]) > 0;
@@ -339,7 +342,7 @@ class Access {
         }
       }
     }
-    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, self: self, online: online, teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0);
+    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, self: self, online: online, offline: offline, teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0);
   }
 
   /// What relationship `id` covers for this user (empty when no grant uses it).

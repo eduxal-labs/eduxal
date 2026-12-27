@@ -31,7 +31,7 @@ import 'search.dart';
 import 'notifications.dart';
 import '../online/lessons_page.dart';
 import '../online/manage_page.dart';
-import '../online/online_data.dart' show isOnline;
+import '../online/online_data.dart' show isOnline, schoolKind;
 import '../online/practice.dart' show AnswerUploads;
 import '../screens/routes.dart';
 import '../screens/today.dart';
@@ -289,7 +289,7 @@ class _SchoolShellState extends State<SchoolShell> {
       tables: _accessTables,
       query: (db) {
         readDays(db); // the school's teaching days, for screens without a database at hand
-        return Access.compute(db, session.myId, Catalogue.current!, _sync.ready, isOnline(widget.schoolId));
+        return Access.compute(db, session.myId, Catalogue.current!, _sync.ready, isOnline(widget.schoolId, _sync.ready), hasOffline(schoolKind(widget.schoolId, _sync.ready)));
       },
       builder: (context, access) {
         final sections = sectionsFor(access);
@@ -393,6 +393,7 @@ class _SchoolShellState extends State<SchoolShell> {
             SchoolLogo(name: ctx.name, id: ctx.id, size: 28),
             const SizedBox(width: 10),
             Expanded(child: Text(ctx.name, style: Ex.heading(size: 16.5), overflow: TextOverflow.ellipsis)),
+            if (isTest(schoolKind(ctx.id, _sync.ready))) const Padding(padding: EdgeInsets.only(left: 6), child: TestBadge()),
           ],
         ),
         actions: [
@@ -433,7 +434,7 @@ class _SchoolShellState extends State<SchoolShell> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SchoolSwitcher(current: ctx),
+                  _SchoolSwitcher(current: ctx, test: isTest(schoolKind(ctx.id, _sync.ready))),
                   const SizedBox(height: 8),
                   if (!single)
                     Expanded(
@@ -560,8 +561,9 @@ class _NavItem extends StatelessWidget {
 }
 
 class _SchoolSwitcher extends StatelessWidget {
-  const _SchoolSwitcher({required this.current});
+  const _SchoolSwitcher({required this.current, this.test = false});
   final SchoolCtx current;
+  final bool test;
   @override
   Widget build(BuildContext context) {
     final others = session.user.schools().where((s) => s['membership'] == 1 && s['id'] != current.id).toList();
@@ -590,6 +592,7 @@ class _SchoolSwitcher extends StatelessWidget {
             SchoolLogo(name: current.name, id: current.id, size: 40),
             const SizedBox(width: 12),
             Expanded(child: Text(current.name, style: Ex.heading(size: 15.5), maxLines: 2, overflow: TextOverflow.ellipsis)),
+            if (test) const Padding(padding: EdgeInsets.only(right: 4), child: TestBadge()),
             const Icon(Icons.unfold_more, size: 18, color: kMuted),
           ],
         ),

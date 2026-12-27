@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/days.dart';
 import '../data/db.dart';
+import '../data/people.dart';
 import '../ui/charts.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
@@ -241,7 +242,7 @@ Board computeBoard(Db db, SchoolCtx s, Glance glance, void Function(String key) 
   if (areas.contains('people')) {
     final active = db.count('SELECT count(*) FROM memberships WHERE status = 1');
     final invited = db.count('SELECT count(*) FROM memberships WHERE status = 0');
-    final staff = db.count('SELECT count(*) FROM staff WHERE status != 2');
+    final staff = db.count('SELECT count(*) FROM staff WHERE status != 2') + db.count(ownersWithoutStaffCount);
     final weeks = buckets([
       for (final r in db.select('SELECT created FROM memberships WHERE status = 1 AND created > ?', [now - 56 * day])) (r['created'] as int?) ?? 0,
     ]);

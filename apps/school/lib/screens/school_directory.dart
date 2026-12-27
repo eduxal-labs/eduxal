@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
+import '../data/people.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office.dart' show openStudent, openPerson;
@@ -26,11 +27,12 @@ class _DirectoryPageState extends State<DirectoryPage> {
     final s = School.of(context);
     final like = '%${q.trim()}%';
     return SchoolWatch<List<Map<String, Object?>>>(
-      tables: widget.staff ? const {'staff', 'users', 'teachers'} : const {'students', 'placements', 'streams'},
+      tables: widget.staff ? const {'staff', 'users', 'teachers', 'memberships'} : const {'students', 'placements', 'streams'},
       query: (db, s) => widget.staff
           ? db.select(
-              '''SELECT u.id, u.name, u.phone, st.title, st.status, EXISTS (SELECT 1 FROM teachers t WHERE t.user = u.id) AS teaches
-                 FROM staff st JOIN users u ON u.id = st.user WHERE st.status != 2 AND (u.name LIKE ? OR st.title LIKE ?) ORDER BY u.name''',
+              '''SELECT u.id, u.name, u.phone, coalesce(st.title, 'Owner') AS title, coalesce(st.status, 0) AS status, EXISTS (SELECT 1 FROM teachers t WHERE t.user = u.id) AS teaches
+                 FROM users u LEFT JOIN staff st ON st.user = u.id
+                 WHERE ((st.user IS NOT NULL AND st.status != 2) OR u.id IN ($ownersWithoutStaff)) AND (u.name LIKE ? OR coalesce(st.title, 'Owner') LIKE ?) ORDER BY u.name''',
               [like, like],
             )
           : db.select(

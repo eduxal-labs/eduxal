@@ -3,7 +3,7 @@
 import 'package:eduxal_core/eduxal_core.dart';
 
 const schoolStatus = <int, Label>{0: ('Trial', Tone.info), 1: ('Active', Tone.ok), 2: ('Suspended', Tone.bad), 3: ('Closed', Tone.off)};
-const schoolKind = <int, String>{0: 'School', 1: 'Eduxal online school'};
+const schoolKind = schoolKindNames;
 const userStatus = <int, Label>{
   0: ('Invited', Tone.info),
   1: ('Pending', Tone.wait),

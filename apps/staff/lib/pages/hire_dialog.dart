@@ -40,6 +40,7 @@ class _HireState extends State<_Hire> {
   final _title = TextEditingController();
   final _license = TextEditingController();
   final _issuer = TextEditingController();
+  final _find = TextEditingController();
   late String _department = widget.department ?? '';
 
   /// The lookup answer; null until looked up.
@@ -68,14 +69,14 @@ class _HireState extends State<_Hire> {
   @override
   void initState() {
     super.initState();
-    for (final c in [_local, _name, _title, _license, _issuer]) {
+    for (final c in [_local, _name, _title, _license, _issuer, _find]) {
       c.addListener(() => setState(() {}));
     }
   }
 
   @override
   void dispose() {
-    for (final c in [_local, _name, _title, _license, _issuer]) {
+    for (final c in [_local, _name, _title, _license, _issuer, _find]) {
       c.dispose();
     }
     super.dispose();
@@ -146,6 +147,34 @@ class _HireState extends State<_Hire> {
             : e is ApiError && e.code == 'already_staff'
             ? 'They are already on staff.'
             : errorText(e);
+      });
+    }
+  }
+
+  /// Someone already on Eduxal staff goes onto the node or department with one tap: no phone number to type again.
+  Future<void> _pick(Json p) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final node = widget.node;
+      final r = await api.hire({
+        'phone': p.str('phone'),
+        'kind': 0,
+        'title': p.s('title') ?? 'Staff',
+        if (node != null) 'node': {'scope': node.scope, 'object': node.object},
+        if (node != null && widget.relationship != null) 'relationship': widget.relationship,
+        if (_department.isNotEmpty) 'department': _department,
+      });
+      toast('${p.str('name')} is now ${(widget.relationshipName ?? 'member').toLowerCase()} of ${node?.name ?? 'this department'}');
+      session.refreshStaff();
+      if (mounted) Navigator.of(context).pop(r.s('id'));
+    } catch (e) {
+      setState(() {
+        _busy = false;
+        _error = errorText(e);
       });
     }
   }
@@ -283,7 +312,38 @@ class _HireState extends State<_Hire> {
     ),
   );
 
+  /// Staff already on Eduxal, searchable, shown first when adding to a place. What the list holds is what the server lets this person see.
+  List<Widget> _existing() {
+    if (widget.node == null && _department.isEmpty) return const [];
+    final people = session.staffList.value.where((p) => p.i('status') <= 1 && (p.s('phone') ?? '').isNotEmpty).toList();
+    if (people.isEmpty) return const [];
+    final q = _find.text.trim().toLowerCase();
+    final shown = people.where((p) => q.isEmpty || '${p.str('name')} ${p.s('title') ?? ''}'.toLowerCase().contains(q)).take(6).toList();
+    return [
+      _label('Already on staff'),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: TextField(
+          controller: _find,
+          decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search, size: 18)),
+        ),
+      ),
+      if (shown.isEmpty) _intro('No one on staff matches.'),
+      for (final p in shown)
+        LineTile(
+          leading: Initials(name: p.str('name'), size: 36),
+          title: Text(p.str('name')),
+          subtitle: Text(p.s('title') ?? 'Staff'),
+          onTap: _busy ? null : () => _pick(p),
+        ),
+      ?_errorLine(),
+      const SizedBox(height: 14),
+      _label('Someone new'),
+    ];
+  }
+
   List<Widget> _kinds() => [
+    ..._existing(),
     _intro('Who are you adding?'),
     _kindTile(_Kind.teacher, LucideIcons.book, 'Teacher', 'Writes or reviews lessons. Needs a teaching licence.'),
     const SizedBox(height: 10),

@@ -358,11 +358,18 @@ class _SchoolRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      style: Ex.text(size: 15, weight: FontWeight.w500, height: 1.3),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            style: Ex.text(size: 15, weight: FontWeight.w500, height: 1.3),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (isTest(row['kind'] as int?)) const Padding(padding: EdgeInsets.only(left: 6), child: TestBadge()),
+                      ],
                     ),
                     const SizedBox(height: 1),
                     Text(

@@ -180,6 +180,7 @@ message TeachersRegister {
   bytes user = 1; // 12-byte id
   optional string license = 2;
   optional string issuer = 3;
+  optional string title = 4;
 }
 message TeachersLicense {
   bytes user = 1; // 12-byte id

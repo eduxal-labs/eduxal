@@ -12,6 +12,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/access.dart';
 import '../data/catalogue.dart';
 import '../data/ids.dart';
+import '../data/people.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
@@ -194,7 +195,8 @@ class _GrantPageState extends State<GrantPage> {
     final people = [
       for (final r in s.db.select(
         'SELECT u.id, u.name, st.title FROM staff st JOIN users u ON u.id = st.user LEFT JOIN memberships m ON m.user = st.user '
-        'WHERE (m.status IS NULL OR m.status IN (0, 1)) AND st.status != 2 ORDER BY u.name',
+        'WHERE (m.status IS NULL OR m.status IN (0, 1)) AND st.status != 2 '
+        "UNION SELECT u.id, u.name, 'Owner' AS title FROM users u WHERE u.id IN ($ownersWithoutStaff) ORDER BY 2",
       ))
         (hexOf(r['id']), '${r['name']}${(r['title'] as String?)?.isNotEmpty == true ? ' · ${r['title']}' : ''}'),
     ];

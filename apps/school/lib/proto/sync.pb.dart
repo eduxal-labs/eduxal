@@ -419,6 +419,7 @@ class Ready extends $pb.GeneratedMessage {
     $core.bool? owner,
     $core.Iterable<Grant>? can,
     $core.List<$core.int>? school,
+    $fixnum.Int64? kind,
   }) {
     final result = Ready._();
     if (token != null) result.token = token;
@@ -427,6 +428,7 @@ class Ready extends $pb.GeneratedMessage {
     if (owner != null) result.owner = owner;
     if (can != null) result.can.addAll(can);
     if (school != null) result.school = school;
+    if (kind != null) result.kind = kind;
     return result;
   }
 
@@ -454,6 +456,8 @@ class Ready extends $pb.GeneratedMessage {
         subBuilder: Grant.$_createMessage)
     ..a<$core.List<$core.int>>(
         6, _omitFieldNames ? '' : 'school', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -523,6 +527,15 @@ class Ready extends $pb.GeneratedMessage {
   $core.bool hasSchool() => $_has(5);
   @$pb.TagNumber(6)
   void clearSchool() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get kind => $_getI64(6);
+  @$pb.TagNumber(7)
+  set kind($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasKind() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearKind() => $_clearField(7);
 }
 
 class Grant extends $pb.GeneratedMessage {

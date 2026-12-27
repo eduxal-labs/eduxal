@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
+import '../data/people.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
@@ -33,7 +34,7 @@ class SchoolTab extends StatelessWidget {
              FROM timetables t LEFT JOIN terms tm ON tm.id = t.term WHERE t.status = 1 ORDER BY tm.starts DESC'''),
         db.count('SELECT count(*) FROM students WHERE status = 0'),
         db.count('SELECT count(*) FROM streams WHERE closed IS NULL'),
-        db.count('SELECT count(*) FROM staff WHERE status != 2'),
+        db.count('SELECT count(*) FROM staff WHERE status != 2') + db.count(ownersWithoutStaffCount),
       ),
       builder: (context, v) {
         final (all, nStudents, nClasses, nStaff) = v;

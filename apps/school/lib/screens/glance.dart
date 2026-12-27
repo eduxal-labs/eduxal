@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/db.dart';
 import '../data/ids.dart' show bytesOf;
+import '../data/people.dart';
 import '../online/online_data.dart' show lessonsOf, studentLessons, takingOf, whenShort, whenWords;
 import '../ui/kit.dart';
 import '../ui/photo.dart';
@@ -190,7 +191,7 @@ Glance computeGlance(Db db, SchoolCtx s, void Function(String key) open) {
     );
   }
   if (areas.contains('people') && tiles.length < 6) {
-    final staff = db.count('SELECT count(*) FROM staff st LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1');
+    final staff = db.count('SELECT count(*) FROM staff st LEFT JOIN memberships m ON m.user = st.user WHERE m.status IS NULL OR m.status = 1') + db.count(ownersWithoutStaffCount);
     tiles.add(Stat('Staff', '$staff', icon: LucideIcons.idCard, tint: Tint.ink, note: 'At ${s.name}', onTap: () => open('people')));
   }
   return Glance(kids: kids, tiles: tiles.take(6).toList());

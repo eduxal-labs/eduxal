@@ -1486,18 +1486,20 @@ const TeachersRegister$json = {
       '17': true
     },
     {'1': 'issuer', '3': 3, '4': 1, '5': 9, '9': 1, '10': 'issuer', '17': true},
+    {'1': 'title', '3': 4, '4': 1, '5': 9, '9': 2, '10': 'title', '17': true},
   ],
   '8': [
     {'1': '_license'},
     {'1': '_issuer'},
+    {'1': '_title'},
   ],
 };
 
 /// Descriptor for `TeachersRegister`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List teachersRegisterDescriptor = $convert.base64Decode(
     'ChBUZWFjaGVyc1JlZ2lzdGVyEhIKBHVzZXIYASABKAxSBHVzZXISHQoHbGljZW5zZRgCIAEoCU'
-    'gAUgdsaWNlbnNliAEBEhsKBmlzc3VlchgDIAEoCUgBUgZpc3N1ZXKIAQFCCgoIX2xpY2Vuc2VC'
-    'CQoHX2lzc3Vlcg==');
+    'gAUgdsaWNlbnNliAEBEhsKBmlzc3VlchgDIAEoCUgBUgZpc3N1ZXKIAQESGQoFdGl0bGUYBCAB'
+    'KAlIAlIFdGl0bGWIAQFCCgoIX2xpY2Vuc2VCCQoHX2lzc3VlckIICgZfdGl0bGU=');
 
 @$core.Deprecated('Use teachersLicenseDescriptor instead')
 const TeachersLicense$json = {

@@ -8,6 +8,7 @@ export 'src/api/json.dart';
 export 'src/api/tokens.dart';
 export 'src/format.dart';
 export 'src/icons.dart';
+export 'src/school_kind.dart';
 export 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 export 'src/theme.dart';
 export 'src/widgets/basics.dart';

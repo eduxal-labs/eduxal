@@ -980,11 +980,13 @@ class TeachersRegister extends $pb.GeneratedMessage {
     $core.List<$core.int>? user,
     $core.String? license,
     $core.String? issuer,
+    $core.String? title,
   }) {
     final result = TeachersRegister._();
     if (user != null) result.user = user;
     if (license != null) result.license = license;
     if (issuer != null) result.issuer = issuer;
+    if (title != null) result.title = title;
     return result;
   }
 
@@ -1006,6 +1008,7 @@ class TeachersRegister extends $pb.GeneratedMessage {
         1, _omitFieldNames ? '' : 'user', $pb.PbFieldType.OY)
     ..aOS(2, _omitFieldNames ? '' : 'license')
     ..aOS(3, _omitFieldNames ? '' : 'issuer')
+    ..aOS(4, _omitFieldNames ? '' : 'title')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1056,6 +1059,15 @@ class TeachersRegister extends $pb.GeneratedMessage {
   $core.bool hasIssuer() => $_has(2);
   @$pb.TagNumber(3)
   void clearIssuer() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get title => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set title($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTitle() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTitle() => $_clearField(4);
 }
 
 class TeachersLicense extends $pb.GeneratedMessage {

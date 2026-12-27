@@ -344,7 +344,7 @@ class _RegisterState extends State<_Register> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _label('Kind'),
-                SelectBox<String>(value: _kind, options: const [('0', 'School'), ('1', 'Eduxal online school')], onChanged: (v) => setState(() => _kind = v)),
+                SelectBox<String>(value: _kind, options: schoolKindChoices, onChanged: (v) => setState(() => _kind = v)),
               ],
             ),
           ),

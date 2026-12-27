@@ -1,14 +1,18 @@
 // The online school's rows as its screens need them (services school/docs/protocol.md, "The online
 // school"). A class there is a stream with one subject.
 
+import 'package:eduxal_core/eduxal_core.dart' show hasOnline;
+
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../session.dart';
 import 'pay.dart' show Bill, billOf;
 import 'times.dart';
 
-/// System schools.kind of the online school.
-bool isOnline(String school) => session.user.school(school)?['kind'] == 1;
+/// The school's type: what the school itself last said in Ready (so a change reaches an open app at once), else System's list.
+/// An older server says nothing; a number this app does not know counts as Offline, so nothing crashes and the ordinary features show.
+int? schoolKind(String school, [Map<String, dynamic>? ready]) => (ready?['kind'] as int?) ?? (session.user.school(school)?['kind'] as int?);
+bool isOnline(String school, [Map<String, dynamic>? ready]) => hasOnline(schoolKind(school, ready));
 
 const onlineTables = {
   'hours', 'enrolments', 'offers', 'meetings', 'presence', 'prices', 'rates', 'skills', 'streams', 'placements',

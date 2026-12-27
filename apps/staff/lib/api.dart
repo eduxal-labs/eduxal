@@ -144,6 +144,12 @@ class StaffApi {
   /// any of name, slug, county, country, kind, status
   Future<Json> updateSchool(String id, Json b) => c.patch('/system/schools/$id', b);
 
+  /// Changes an Offline or Online school to Test; [name] is the school's name, typed to confirm. Nothing in the school is deleted.
+  Future<Json> makeTestSchool(String id, String name) => c.post('/system/schools/$id/test', {'confirm': name});
+
+  /// Changes a Test school back to the type it had before.
+  Future<Json> revertTestSchool(String id) => c.post('/system/schools/$id/test/revert', {});
+
   /// Member: { id, name, phone, user_status, owner, status (0 invited,1 active,2 declined,3 revoked,4 left), created }
   Future<List<Json>> schoolMembers(String id) => c.items('/system/schools/$id/members');
   Future<Json> addOwner(String id, {required String phone, String? name}) => c.post('/system/schools/$id/owners', {'phone': phone, 'name': ?name});

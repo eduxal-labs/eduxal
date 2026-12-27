@@ -15,7 +15,6 @@ import 'schools_kit.dart';
 import 'staff_shared.dart' show showSheet;
 
 const _statusTabs = [('', 'All', null), ('1', 'Active', null), ('0', 'Trial', null), ('2', 'Suspended', null), ('3', 'Closed', null)];
-const _kinds = [('0', 'School'), ('1', 'Eduxal online school')];
 
 List<(String, String)> _countryOptions() => [for (final c in session.countries.value) (c.str('code'), c.str('name'))];
 
@@ -142,7 +141,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
                     selected: a.p('id') == s.str('id'),
                     leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: 40),
                     title: Text(s.str('name')),
-                    subtitle: Text('${_place(s)} · ${s.str('slug')}${s.i('kind') == 1 ? ' · online school' : ''}'),
+                    subtitle: Text('${schoolKindName(s.i('kind'))} · ${_place(s)} · ${s.str('slug')}'),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -151,6 +150,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
                             padding: const EdgeInsets.only(right: 12),
                             child: Text('since ${date(s.n('created'))}', style: Ex.mutedSmall),
                           ),
+                        if (isTest(s.i('kind'))) const Padding(padding: EdgeInsets.only(right: 6), child: TestBadge()),
                         StatusChip(label(schoolStatus, s.n('status'))),
                       ],
                     ),
@@ -238,7 +238,8 @@ class _SchoolDetailState extends State<SchoolDetail> {
       FieldSpec('slug', 'Short name', required: true, max: 40, value: s.str('slug')),
       FieldSpec('country', 'Country', type: FieldType.select, required: true, value: s.str('country'), options: _countryOptions()),
       FieldSpec('county', 'County or region', max: 80, value: s.str('county')),
-      FieldSpec('kind', 'Kind', type: FieldType.select, value: '${s.i('kind')}', required: true, options: _kinds),
+      // A Test school is changed back with its own button, which asks first.
+      if (!isTest(s.i('kind'))) FieldSpec('kind', 'Type', type: FieldType.select, value: '${s.i('kind')}', required: true, options: schoolKindChoices),
     ],
     onSubmit: (v) async {
       await api.updateSchool(s.str('id'), {
@@ -246,12 +247,48 @@ class _SchoolDetailState extends State<SchoolDetail> {
         'slug': v.text('slug'),
         'country': v.text('country'),
         'county': v.text('county'),
-        'kind': int.parse(v.text('kind') ?? '0'),
+        if (!isTest(s.i('kind'))) 'kind': int.parse(v.text('kind') ?? '0'),
       });
       toast('School saved');
       await _changed();
     },
   );
+
+  /// Offline or Online to Test: says what changes in plain words and asks for the school's name, which System checks again.
+  Future<void> _makeTest(Json s) => openForm(
+    context,
+    title: 'Change ${s.str('name')} to Test?',
+    intro:
+        'A Test school has the Offline and the Online features. It sends no messages, asks no phone to pay, is not billed, and is left out of Eduxal\'s totals and the list of online schools. '
+        'Nothing in the school is deleted or changed, and you can change it back to ${schoolKindName(s.i('kind'))}. Type the school\'s name to confirm.',
+    submit: 'Change',
+    danger: true,
+    fields: [FieldSpec('name', 'School name', required: true, placeholder: s.str('name'))],
+    onSubmit: (v) async {
+      final typed = (v.text('name') ?? '').trim();
+      if (typed != s.str('name')) throw const FormatException('That is not the school\'s name.');
+      await api.makeTestSchool(s.str('id'), typed);
+      toast('${s.str('name')} is a Test school');
+      await _changed();
+    },
+  );
+
+  /// Test back to what the school was before; the server may refuse once a school holds generated data.
+  Future<void> _leaveTest(Json s) {
+    final was = schoolKindName(s.i('previous_kind'));
+    return confirmAction(
+      context,
+      title: 'Change ${s.str('name')} back to $was?',
+      body: 'It goes back to $was. Nothing in it is deleted or changed.',
+      action: 'Change',
+      danger: false,
+      run: () async {
+        await api.revertTestSchool(s.str('id'));
+        toast('${s.str('name')} is $was again');
+        await _changed();
+      },
+    );
+  }
 
   Future<void> _setStatus(Json s) {
     final now = s.i('status');
@@ -410,8 +447,8 @@ class _SchoolDetailState extends State<SchoolDetail> {
           DetailHero(
             leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: isWide(context) ? 56 : 72),
             title: s.str('name'),
-            subtitle: [schoolKind[s.i('kind')], _place(s)].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
-            chips: [StatusChip(label(schoolStatus, s.n('status')))],
+            subtitle: [schoolKindName(s.i('kind')), _place(s)].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
+            chips: [if (isTest(s.i('kind'))) const TestBadge(), StatusChip(label(schoolStatus, s.n('status')))],
           ),
           ListenableBuilder(
             listenable: Listenable.merge([_overdue, _channels]),
@@ -430,6 +467,9 @@ class _SchoolDetailState extends State<SchoolDetail> {
           DetailActions([
             if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(s)),
             if (canEdit) Tip(icon: Icons.person_add_alt, label: 'Owner', onPressed: () => _addOwner(s)),
+            if (canEdit && !isTest(s.i('kind'))) Tip(icon: LucideIcons.flaskConical, label: 'Test', onPressed: () => _makeTest(s)),
+            if (canEdit && isTest(s.i('kind')) && s.n('previous_kind') != null)
+              Tip(icon: LucideIcons.undo2, label: 'Back', onPressed: () => _leaveTest(s)),
             if (session.can('settings', 'set residency') || session.can('settings', 'set replica'))
               Tip(icon: Icons.public, label: 'Residency', onPressed: () => _settings(s)),
             if (session.can('schools', 'change status') || session.can('schools', 'close'))

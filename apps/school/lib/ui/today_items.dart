@@ -660,7 +660,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
         ),
       );
   }
-  if (areaKeys.contains('terms') && !a.online) {
+  if (areaKeys.contains('terms') && a.offline) {
     final next = db.count('SELECT count(*) FROM terms WHERE starts > ?', [now]);
     final current = db.count('SELECT count(*) FROM terms WHERE starts <= ? AND ends >= ?', [now, now]);
     if (next == 0 && current > 0 && a.anywhere('terms', 'create'))

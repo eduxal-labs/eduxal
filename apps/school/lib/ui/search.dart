@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
+import '../data/people.dart';
 import '../screens/children.dart' as children;
 import '../screens/classes.dart' as classes;
 import '../screens/office.dart' as office;
@@ -43,7 +44,7 @@ List<Hit> search(SchoolCtx s, String q) {
     final mine = s.access.children.contains(id);
     out.add(Hit(Icons.person_outline, r['name'] as String, mine ? 'Your child' : 'Student · admission ${r['number'] ?? ''}', (c) => mine ? children.openChild(c, id) : office.openStudent(c, id)));
   }
-  for (final r in db.select('SELECT u.id, u.name, st.title FROM users u JOIN staff st ON st.user = u.id WHERE u.name LIKE ? ORDER BY u.name LIMIT 10', [like])) {
+  for (final r in db.select("SELECT u.id, u.name, coalesce(st.title, 'Owner') AS title FROM users u LEFT JOIN staff st ON st.user = u.id WHERE (st.user IS NOT NULL OR u.id IN ($ownersWithoutStaff)) AND u.name LIKE ? ORDER BY u.name LIMIT 10", [like])) {
     out.add(Hit(Icons.badge_outlined, r['name'] as String, (r['title'] as String?) ?? 'Staff', (c) => office.openPerson(c, hexOf(r['id']))));
   }
   for (final r in db.select("SELECT s.id, s.name, g.name AS grade FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE (coalesce(g.name, '') || ' ' || s.name) LIKE ? LIMIT 10", [like])) {
