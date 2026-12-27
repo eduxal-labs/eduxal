@@ -5,6 +5,7 @@ export 'src/action_icons.dart';
 export 'src/icon_map.g.dart';
 export 'src/api/client.dart';
 export 'src/api/json.dart';
+export 'src/api/read_cache.dart';
 export 'src/api/tokens.dart';
 export 'src/format.dart';
 export 'src/icons.dart';

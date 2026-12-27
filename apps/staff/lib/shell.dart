@@ -16,6 +16,7 @@ import 'notify.dart';
 import 'palette.dart';
 import 'pages/account.dart';
 import 'permissions.dart';
+import 'offline/offline.dart';
 import 'session.dart';
 
 class Shell extends StatefulWidget {
@@ -84,7 +85,7 @@ class _ShellState extends State<Shell> {
     final path = Uri.parse(widget.location).path;
     final s = sectionOf(path);
     final more = path == '/more' && visibleSections().length <= bottomSections(visibleSections()).length;
-    if ((s == null || s.visible()) && !more) return widget.child;
+    if ((s == null || s.visible()) && !more) return LivePage(location: widget.location, child: widget.child);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.go('/');
     });

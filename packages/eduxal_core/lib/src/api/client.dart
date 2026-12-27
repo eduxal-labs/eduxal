@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'read_cache.dart';
 import 'tokens.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -63,6 +64,7 @@ String errorText(Object? e) {
     final m = e.message.isNotEmpty ? e.message : e.code.replaceAll('_', ' ');
     return m.isEmpty ? 'Something went wrong. Try again.' : m[0].toUpperCase() + m.substring(1);
   }
+  if (e is ApiError && e.code == 'offline') return 'You are offline. Connect to the internet to do this.';
   if (e is http.ClientException || e is TimeoutException) {
     return 'Could not reach Eduxal. Check your connection and try again.';
   }
@@ -76,6 +78,26 @@ class ApiClient {
   final TokenStore tokens;
   final http.Client _http;
   Future<bool>? _refreshing;
+
+  /// What pages read, kept so they open at once and offline (null = every read goes to the server).
+  ReadCache? cache;
+
+  /// False after the network failed, true after any answer. Writes are refused while false, never queued.
+  final online = ValueNotifier<bool>(true);
+
+  /// Told after every successful write (method, path), so the app can mark what it changed as stale.
+  void Function(String method, String path)? onWrote;
+  final _inflight = <String, Future<Json>>{};
+
+  /// Asks the server for nothing but a yes: finds out whether the network is back.
+  Future<bool> probe() async {
+    try {
+      await _send('GET', '/');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Uri uri(String path, [Map<String, Object?>? query]) {
     final q = <String, String>{};
@@ -95,7 +117,13 @@ class ApiClient {
       req.body = jsonEncode(body);
       req.headers['content-type'] = 'application/json';
     }
-    return _http.send(req).then(http.Response.fromStream).timeout(const Duration(seconds: 45));
+    return _http.send(req).then(http.Response.fromStream).timeout(const Duration(seconds: 45)).then((r) {
+      if (!online.value) online.value = true;
+      return r;
+    }, onError: (Object e) {
+      if (online.value && e is! ApiError) online.value = false;
+      throw e;
+    });
   }
 
   T _parse<T>(http.Response res) {
@@ -154,16 +182,34 @@ class ApiClient {
     }
     var t = tokens.value;
     if (t == null) throw ApiError(401, 'missing_token', 'sign in first');
+    final write = method != 'GET' && method != 'HEAD';
+    if (write && cache != null && !online.value) throw ApiError(0, 'offline', 'You are offline');
     if (t.expires > 0 && t.expires - DateTime.now().millisecondsSinceEpoch < 30000 && await refresh()) t = tokens.value!;
     var res = await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: t.access);
     if (res.statusCode == 401 && await refresh()) {
       res = await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: tokens.value!.access);
     }
-    return _parse<T>(res);
+    final out = _parse<T>(res);
+    if (write) onWrote?.call(method, path);
+    return out;
   }
 
   /// Raw bytes of an authenticated GET (photos, CVs). Throws ApiError on failure.
   Future<Uint8List> bytes(String path) async {
+    final c = cache;
+    final saved = c != null && c.saveContent && c.isContent(path) ? c.row(path) : null;
+    if (saved?.data != null && !saved!.stale) return saved.data!;
+    try {
+      final b = await _bytes(path);
+      if (c != null && c.saveContent && c.isContent(path)) c.put(path, data: b);
+      return b;
+    } catch (e) {
+      if (saved?.data != null && (e is! ApiError)) return saved!.data!;
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> _bytes(String path) async {
     var t = tokens.value;
     if (t == null) throw ApiError(401, 'missing_token', 'sign in first');
     var res = await _send('GET', path, bearer: t.access);
@@ -172,7 +218,38 @@ class ApiClient {
     return res.bodyBytes;
   }
 
-  Future<Json> get(String path, [Map<String, Object?>? query]) async => (await request<Json?>('GET', path, query: query)) ?? {};
+  Future<Json> get(String path, [Map<String, Object?>? query]) {
+    final c = cache;
+    if (c == null || !c.wants(path)) return _get(path, query);
+    final key = ReadCache.keyFor(path, query);
+    final row = c.row(key);
+    c.shown.add(key);
+    if (row != null && row.body != null && c.fresh(row)) return Future.value(c.json(row));
+    // Known to be offline: what was saved opens at once instead of waiting for a timeout.
+    if (row != null && row.body != null && !online.value) return Future.value(c.json(row));
+    // One request at a time per page of answers, however many widgets ask.
+    final epoch = c.epoch;
+    return _inflight['$epoch|$key'] ??= () async {
+      try {
+        final r = await _get(path, query);
+        // Not after a wipe (sign-out, another account): that answer belongs to someone else.
+        if (c.epoch == epoch) c.put(key, body: jsonEncode(r));
+        return r;
+      } catch (e) {
+        // Offline: what was saved is better than an error. A refusal (403, 404) drops what was saved.
+        if (e is ApiError) {
+          if (e.status == 403 || e.status == 404 || e.status == 401) c.remove(key);
+          rethrow;
+        }
+        if (row?.body != null) return c.json(row!)!;
+        rethrow;
+      } finally {
+        _inflight.remove('$epoch|$key');
+      }
+    }();
+  }
+
+  Future<Json> _get(String path, Map<String, Object?>? query) async => (await request<Json?>('GET', path, query: query)) ?? {};
   Future<Json> post(String path, [Object? body]) async => (await request<Json?>('POST', path, body: body ?? const {})) ?? {};
   Future<Json> patch(String path, Object body) async => (await request<Json?>('PATCH', path, body: body)) ?? {};
   Future<Json> put(String path, [Object? body]) async => (await request<Json?>('PUT', path, body: body ?? const {})) ?? {};
