@@ -7,7 +7,7 @@ name: School app
 
 on:
   push:
-    branches: [claude/project-thread-ulwjwt]
+    branches: [main]
     paths: ['apps/school/**', 'packages/**', '.github/workflows/school-app.yml']
   workflow_dispatch:
 

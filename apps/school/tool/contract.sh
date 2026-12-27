@@ -2,12 +2,12 @@
 # Refreshes the sync contract from the school sync engine (eduxal-labs/services):
 #   proto/school/v1/*.proto  -> apps/school/proto/ and generated Dart in lib/proto/
 #   school/catalogue.json    -> assets/catalogue.json (tables, columns, actions, device DDL)
-# Usage: tool/contract.sh <path to a services checkout> [git ref, default origin/claude/project-thread-hjeumq]
+# Usage: tool/contract.sh <path to a services checkout> [git ref, default origin/main]
 # Needs protoc (pip install grpcio-tools gives `python3 -m grpc_tools.protoc`) and
 # `dart pub global activate protoc_plugin`.
 set -euo pipefail
 SRC="${1:?path to services checkout}"
-REF="${2:-origin/claude/project-thread-hjeumq}"
+REF="${2:-origin/main}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 git -C "$SRC" fetch -q origin "${REF#origin/}" || true
 for f in sync actions; do git -C "$SRC" show "$REF:proto/school/v1/$f.proto" > "$HERE/proto/$f.proto"; done

@@ -6,7 +6,7 @@ name: Staff app
 
 on:
   push:
-    branches: [claude/project-thread-6byjoy]
+    branches: [main]
     paths: ['apps/staff/**', 'packages/**', '.github/workflows/staff-app.yml']
   workflow_dispatch:
 
