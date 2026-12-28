@@ -488,9 +488,9 @@ class SchoolSync extends ChangeNotifier {
   }
 }
 
-/// The refusals the two-person rule causes, and the sentence that tells an owner where the switch is.
-const relaxHintCodes = {'own_request', 'approver_releases', 'approver_pays', 'own_salary', 'own_run', 'self_approval', 'self_approve'};
-final relaxHintWords = RegExp(r'your own (request|salary)|approved cannot also|someone else must (approve|pay)|someone other than the requester|you are paid in this run|you cannot (do this for|pay) your own', caseSensitive: false);
+/// The refusals the switch can lift (never a damage charge you reported yourself), and the sentence that tells an owner where it is.
+const relaxHintCodes = {'own_request', 'approver_releases', 'approver_pays', 'own_salary', 'own_run'};
+final relaxHintWords = RegExp(r'your own (request|salary)|approved cannot also|someone else must approve the run|someone other than the requester|you are paid in this run|you cannot (do this for|pay) your own', caseSensitive: false);
 const relaxHint = 'To let one person do every step, go to Finance, then Settings.';
 
 /// Why the school refused a change, in words for people: the school's message when it gave one,

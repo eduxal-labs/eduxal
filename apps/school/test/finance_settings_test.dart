@@ -96,6 +96,7 @@ void main() {
     expect(relaxHintWords.hasMatch('you are paid in this run; someone else must pay it'), isTrue);
     expect(relaxHintWords.hasMatch('someone else must approve the run you made'), isTrue);
     expect(relaxHintWords.hasMatch('the register for that day was taken'), isFalse);
+    expect(relaxHintWords.hasMatch('someone else must approve a charge you reported'), isFalse, reason: 'the switch does not change this rule');
     expect(relaxHintCodes, containsAll(['own_request', 'approver_releases', 'own_salary', 'own_run', 'approver_pays']));
     expect(relaxHint, contains('Finance'));
   });
