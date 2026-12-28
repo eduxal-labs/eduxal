@@ -173,7 +173,7 @@ class Grant {
 const storeGuard = 11;
 
 class Access {
-  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.self, this.online = false, this.offline = true, this.test = false, this.teacher = false});
+  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.shut = const {}, this.self, this.online = false, this.offline = true, this.test = false, this.teacher = false});
 
   /// This is the online school (lib/online/), and whether I am one of its teachers.
   final bool online;
@@ -206,6 +206,12 @@ class Access {
 
   /// Allocations this user teaches: (allocation, stream, subject) hex.
   final List<({String allocation, String stream, String subject})> teaching;
+
+  /// Classes the school has deleted (closed): they stay in the school's records, but not on anyone's list of classes.
+  final Set<String> shut;
+
+  /// What this user teaches in classes that are still open (the lists of classes and work leave out deleted ones).
+  List<({String allocation, String stream, String subject})> get liveTeaching => [for (final t in teaching) if (!shut.contains(t.stream)) t];
 
   /// Streams held through a role given on that stream (class teacher, register cover), with expiry.
   final Map<String, int?> classStreams;
@@ -360,7 +366,8 @@ class Access {
         }
       }
     }
-    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, self: self, online: online, offline: offline, test: test, teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0);
+    final shut = {for (final r in db.select('SELECT id FROM streams WHERE closed IS NOT NULL')) hexOf(r['id'])};
+    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, shut: shut, self: self, online: online, offline: offline, test: test, teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0);
   }
 
   /// What relationship `id` covers for this user (empty when no grant uses it).
@@ -435,9 +442,9 @@ class Access {
   List<Area> get officeAreas => owner ? areas : [for (final a in areas) if (_writesSchoolWide(a.tables)) a];
 
   bool get hasChildren => children.isNotEmpty;
-  bool get hasClasses => teaching.isNotEmpty || classStreams.isNotEmpty;
+  bool get hasClasses => streams.isNotEmpty;
   bool get hasOffice => officeAreas.isNotEmpty;
 
   /// Streams on the Classes page: taught or held, each once.
-  Set<String> get streams => {...teaching.map((t) => t.stream), ...classStreams.keys};
+  Set<String> get streams => {...liveTeaching.map((t) => t.stream), ...classStreams.keys.where((k) => !shut.contains(k))};
 }

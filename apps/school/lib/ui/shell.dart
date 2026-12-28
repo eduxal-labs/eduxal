@@ -55,7 +55,7 @@ class Section {
   final IconData selectedIcon;
 }
 
-const _accessTables = {'_ready', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers'};
+const _accessTables = {'_ready', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers', 'streams'};
 
 const _areaIcons = {
   'people': Icons.badge_outlined,

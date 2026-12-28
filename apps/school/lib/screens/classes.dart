@@ -157,7 +157,7 @@ class _Overview {
       final size = streamSize(db, st);
       students += size;
       final subjects = [
-        for (final t in a.teaching.where((t) => t.stream == st)) shortSubject((db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? ''),
+        for (final t in a.liveTeaching.where((t) => t.stream == st)) shortSubject((db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? ''),
       ];
       final cover = coverUntil(a, st);
       final held = a.classStreams.containsKey(st);
@@ -209,7 +209,7 @@ class _Overview {
       rows,
       marking,
       comments,
-      a.teaching.isNotEmpty && (a.anywhere('assessments', 'create') || a.anywhere('homeworks', 'set')),
+      a.liveTeaching.isNotEmpty && (a.anywhere('assessments', 'create') || a.anywhere('homeworks', 'set')),
       due,
       all.fold(0, (x, w) => x + w.unsure),
       students,
@@ -256,7 +256,7 @@ Future<void> openNewWork(BuildContext context, {String? allocation}) async {
 void dev(BuildContext c, SchoolCtx s, String key) {
   final db = s.db;
   final a = s.access;
-  final cls = a.classStreams.entries.where((e) => e.value == null).map((e) => e.key).firstOrNull ?? a.streams.firstOrNull;
+  final cls = a.classStreams.entries.where((e) => e.value == null && !a.shut.contains(e.key)).map((e) => e.key).firstOrNull ?? a.streams.firstOrNull;
   final all = works(db, a);
   Widget wrap(Widget page) => School(ctx: s, child: page);
   void open(Widget page) => go(c, wrap(page));
@@ -302,7 +302,7 @@ void dev(BuildContext c, SchoolCtx s, String key) {
       final w = all.where((w) => w.got > 0 && w.unsure == 0).firstOrNull ?? all.firstOrNull;
       if (w != null) open(ScoresPage(item: w.id));
     case 'syllabus' || 'topic' || 'questions' || 'lesson':
-      final t = a.teaching.firstOrNull;
+      final t = a.liveTeaching.firstOrNull;
       if (t == null) return;
       final name = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
       final top = db.first('SELECT id, name FROM topics WHERE subject = ? ORDER BY position LIMIT 1', [bytesOf(t.subject)]);

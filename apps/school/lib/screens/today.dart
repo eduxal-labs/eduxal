@@ -33,7 +33,7 @@ class TodayScreen extends StatelessWidget {
       builder: (context) => SchoolWatch<(TodayData, Lesson?, Lesson?, List<Lesson>, Glance?, Board?)>(
         tables: {...todayTables, ...glanceTables, if (!single) ...boardTables, 'slots', 'periods', 'timetables'},
         query: (db, s) {
-          final day = myDay(db, s.access.teaching.map((t) => t.allocation).toSet());
+          final day = myDay(db, s.access.liveTeaching.map((t) => t.allocation).toSet());
           final now = DateTime.now();
           final mins = now.hour * 60 + now.minute;
           final cur = day.where((l) => l.starts <= mins && mins < l.ends).firstOrNull;
