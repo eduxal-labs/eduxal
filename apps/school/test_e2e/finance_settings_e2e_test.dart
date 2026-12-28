@@ -3,6 +3,8 @@
 // the switch. Currency, time zone and teaching days are unchanged afterwards. Not part of `flutter test`: see test_e2e/README.md.
 //   flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/finance_settings_e2e_test.dart
 
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
 import 'dart:convert';
 import 'dart:io';
 

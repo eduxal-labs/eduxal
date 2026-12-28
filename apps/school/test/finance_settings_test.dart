@@ -10,7 +10,6 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/schema.dart';
 import 'package:eduxal_school/data/user_store.dart';
 import 'package:eduxal_school/proto/actions.pb.dart';
-import 'package:eduxal_school/screens/finance.dart' show financeTabs;
 import 'package:eduxal_school/screens/finance_settings.dart';
 import 'package:eduxal_school/sync/school.dart';
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme;
