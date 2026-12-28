@@ -76,7 +76,7 @@ class Taught {
 
 List<Taught> taught(Db db, Access a, {String? stream}) {
   final out = <Taught>[];
-  for (final t in a.teaching) {
+  for (final t in a.liveTeaching) {
     if (stream != null && t.stream != stream) continue;
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
     out.add(Taught(t.allocation, t.stream, t.subject, sub, streamName(db, t.stream), streamSize(db, t.stream)));
@@ -184,7 +184,7 @@ String ordinal(int x) {
 
 List<Work> works(Db db, Access a, {String? stream, String? only}) {
   final out = <Work>[];
-  for (final t in a.teaching) {
+  for (final t in a.liveTeaching) {
     if (stream != null && t.stream != stream) continue;
     final alloc = bytesOf(t.allocation);
     final sname = streamName(db, t.stream);

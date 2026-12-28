@@ -51,7 +51,7 @@ String rolesLine(Db db, Access a) {
     if (seen.add(s)) parts.add(s);
   }
   final bySubject = <String, List<String>>{};
-  for (final t in a.teaching) {
+  for (final t in a.liveTeaching) {
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Teaching';
     bySubject.putIfAbsent(sub, () => []).add(streamName(db, t.stream));
   }

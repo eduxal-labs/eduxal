@@ -101,7 +101,7 @@ Glance computeGlance(Db db, SchoolCtx s, void Function(String key) open) {
       ),
     );
   } else if (a.hasClasses) {
-    final day = myDay(db, a.teaching.map((t) => t.allocation).toSet());
+    final day = myDay(db, a.liveTeaching.map((t) => t.allocation).toSet());
     final mins = now.hour * 60 + now.minute;
     final next = day.where((l) => l.ends > mins).firstOrNull;
     tiles.add(

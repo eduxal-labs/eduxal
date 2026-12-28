@@ -91,7 +91,7 @@ class _TimetablePageState extends State<TimetablePage> {
       final p = s.db.first('SELECT stream FROM placements WHERE student = ? AND "left" IS NULL', [bytesOf(s.access.children.first)]);
       if (p != null) stream = hexOf(p['stream']);
     }
-    stream ??= s.access.classStreams.keys.firstOrNull ?? s.access.teaching.map((t) => t.stream).firstOrNull;
+    stream ??= s.access.classStreams.keys.firstOrNull ?? s.access.liveTeaching.map((t) => t.stream).firstOrNull;
   }
 
   @override

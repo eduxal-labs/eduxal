@@ -397,7 +397,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
 
   // Class teacher / cover: today's register
   if (isSchoolDay(DateTime.now())) {
-    for (final s in a.classStreams.keys) {
+    for (final s in a.classStreams.keys.where((k) => !a.shut.contains(k))) {
       final taken = db.count('SELECT count(*) FROM registers WHERE stream = ? AND day = ?', [bytesOf(s), today]) > 0;
       if (taken || !a.can('registers', 'take', [(scope: Scope.stream, object: s)])) continue;
       final name = _stream(db, s);
@@ -420,7 +420,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
   }
 
   // Register cover: starting (given in the last 7 days) and ending (within a day)
-  for (final c in a.classStreams.entries) {
+  for (final c in a.classStreams.entries.where((e) => !a.shut.contains(e.key))) {
     final until = c.value;
     if (until == null) continue;
     final name = _stream(db, c.key);
@@ -484,7 +484,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
   }
 
   // Subject teacher: AI marks to review, scans to upload
-  for (final t in a.teaching) {
+  for (final t in a.liveTeaching) {
     final alloc = bytesOf(t.allocation);
     for (final w in db.select(
       '''SELECT x.id, x.title, x.due, (SELECT count(*) FROM answers a WHERE a.item = x.id AND a.unsure IS NOT NULL) AS unsure,
