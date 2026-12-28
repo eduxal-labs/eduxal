@@ -11,6 +11,7 @@ import '../data/ids.dart';
 import '../sync/school.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/search.dart' show openSearch;
 
 /// An Office area's own page: heading, the main action (phone: fixed at the bottom; desktop:
 /// top right), lists, and on desktop a right rail.
@@ -50,6 +51,17 @@ class AreaPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
+    final route = ModalRoute.of(context);
+    // Opened on its own (a pushed route) the page has nothing behind it: no Scaffold, so no background, no
+    // back button and no name once the route's transition ends. Pages shown inside the shell, or inside a
+    // DrillPage / DestPage, already sit on a Scaffold and are left as they are.
+    final loose = route is PageRoute && Scaffold.maybeOf(context) == null;
+    final back = wide && route is PageRoute && !route.isFirst;
+    final body = _body(context, wide: wide, back: back);
+    return loose ? _PushedFrame(title: title, wide: wide, child: body) : body;
+  }
+
+  Widget _body(BuildContext context, {required bool wide, required bool back}) {
     return SectionPage(
       rail: wide ? rail : const [],
       fab: action == null || !asFab ? null : AddFab(tooltip: action!, onPressed: onAction),
@@ -61,6 +73,7 @@ class AreaPage extends StatelessWidget {
               child: Text(action!),
             ),
       children: [
+        if (back) const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(bottom: 10), child: BackSquare())),
         if (tabs != null && !wide)
           Row(
             children: [
@@ -94,6 +107,37 @@ class AreaPage extends StatelessWidget {
         ...children,
         if (!wide) ...rail,
       ],
+    );
+  }
+}
+
+/// What an Office page needs when it is opened as a route of its own: the themed background, the back button,
+/// the page's name and Search, as a destination opened from More has them (see DestPage).
+class _PushedFrame extends StatelessWidget {
+  const _PushedFrame({required this.title, required this.wide, required this.child});
+  final String title;
+  final bool wide;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (wide) return Scaffold(body: child);
+    final ctx = School.maybeOf(context);
+    return BarToolsScope(
+      builder: (context, slot) => Scaffold(
+        appBar: AppBar(
+          titleSpacing: 4,
+          leadingWidth: 62,
+          leading: const Center(child: BackSquare(size: 40)),
+          title: Text(title, style: Ex.heading(size: 17)),
+          actions: [
+            slot,
+            if (ctx != null) IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),
+            const SizedBox(width: 6),
+          ],
+        ),
+        body: child,
+      ),
     );
   }
 }

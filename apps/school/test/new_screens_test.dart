@@ -174,7 +174,7 @@ void main() {
     expect(qty(30000), '30');
     expect(caseFiles('[{"id":"ab","type":"image/png"}]'), ['ab']);
     expect(caseFiles(null), isEmpty);
-    await shot(t, s, 'purchase-lines', PurchasePage(id: hexOf(id(20))));
+    await shot(t, s, 'purchase-lines', PurchasePage(id: hexOf(id(20))), size: const Size(390, 1000));
     expect(find.textContaining('Maize flour, 90 kg bags · stock'), findsOneWidget);
   });
 
