@@ -254,7 +254,7 @@ void main() {
   });
 
   Future<void> generate(String sid, String token) async {
-    final plan = {'grades': [grade], 'teachers': 2, 'perClass': 4, 'guardians': 1, 'streams': 1, 'subjects': 1, 'terms': 1, 'days': 2, 'assessments': 1, 'fees': 2, 'paid': 50};
+    final plan = {'grades': [grade], 'teachers': 2, 'perClass': 4, 'guardians': 1, 'streams': 1, 'subjects': 1, 'terms': 1, 'days': 2, 'assessments': 1, 'fees': 2, 'paid': 50, 'records': false};
     expect((await call('POST', '/schools/$sid/test/generate/start', token: token, json: plan)).$1, 200);
     for (var i = 0; i < 60; i++) {
       final (s, st) = await call('POST', '/schools/$sid/test/generate/step', token: token);
