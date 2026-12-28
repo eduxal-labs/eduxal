@@ -18,6 +18,7 @@ import 'office_b_common.dart';
 import 'office_fees.dart' show FeesArea;
 import 'expense_page.dart';
 import 'finance_more.dart';
+import 'finance_settings.dart';
 import 'purchases.dart';
 
 const _day = 86400000;
@@ -39,6 +40,7 @@ List<(String, String)> financeTabsOf(Access a) => [
   if (a.anywhere('expenses', 'list')) ('expenses', 'Expenses'),
   if (a.anywhere('purchases', 'list')) ('purchases', 'Purchases'),
   if (a.anywhere('runs', 'list') || a.anywhere('payslips', 'mine')) ('salaries', 'Salaries'),
+  if (a.owner || a.anywhere('settings', 'currency') || a.anywhere('settings', 'zone')) ('settings', 'Settings'),
 ];
 
 /// The tab keys of [financeTabsOf].
@@ -74,6 +76,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 'expenses' => ExpensesTab(n: n),
                 'purchases' => const PurchasesTab(),
                 'salaries' => const SalariesTab(),
+                'settings' => const FinanceSettingsTab(),
                 _ => FinanceOverview(n: n, cash: s.cash),
               },
             ),

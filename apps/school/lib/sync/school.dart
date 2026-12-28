@@ -348,6 +348,10 @@ class SchoolSync extends ChangeNotifier {
     });
   }
 
+  /// An owner who is refused by the two-person rule is told where the small-school switch is.
+  String _withSwitchHint(String code, String message, String why) =>
+      (relaxHintCodes.contains(code) || relaxHintWords.hasMatch(message)) && ready?['owner'] == true ? '$why $relaxHint' : why;
+
   void _answer(pb.Result r, {required bool ok}) {
     final change = r.change.toInt();
     for (final c in db.select('SELECT id, "values" FROM changes WHERE status IN (0, 1)')) {
@@ -356,7 +360,7 @@ class SchoolSync extends ChangeNotifier {
         db.execute('UPDATE changes SET status = 2, "values" = NULL WHERE id = ?', [c['id']]);
       } else {
         _rollback(c);
-        db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [r.error, plainReason(r.error, r.message), c['id']]);
+        db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [r.error, _withSwitchHint(r.error, r.message, plainReason(r.error, r.message)), c['id']]);
       }
       db.touch({'changes'});
     }
@@ -483,6 +487,11 @@ class SchoolSync extends ChangeNotifier {
     db.close();
   }
 }
+
+/// The refusals the two-person rule causes, and the sentence that tells an owner where the switch is.
+const relaxHintCodes = {'own_request', 'approver_releases', 'approver_pays', 'own_salary', 'own_run', 'self_approval', 'self_approve'};
+final relaxHintWords = RegExp(r'your own (request|salary)|approved cannot also|someone else must (approve|pay)|someone other than the requester|you are paid in this run|you cannot (do this for|pay) your own', caseSensitive: false);
+const relaxHint = 'To let one person do every step, go to Finance, then Settings.';
 
 /// Why the school refused a change, in words for people: the school's message when it gave one,
 /// otherwise words for the code (never the code itself).

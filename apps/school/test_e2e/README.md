@@ -6,6 +6,7 @@ Start the engine with `wrangler dev` on port 8790 (DEV=1 in system/.dev.vars, mi
 
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/sync_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/online_e2e_test.dart
+    flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/finance_settings_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 --dart-define=API=http://localhost:8790 test_e2e/practice_e2e_test.dart
 
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/release_e2e_test.dart
