@@ -15,6 +15,7 @@ class UserStore {
       name TEXT NOT NULL,
       slug TEXT,
       kind INTEGER,
+      test INTEGER,                -- 1 = a Test school (any type); null on rows saved before the flag
       country TEXT,
       owner INTEGER NOT NULL DEFAULT 0,
       membership INTEGER NOT NULL, -- 0 invited, 1 active
@@ -23,6 +24,8 @@ class UserStore {
       joined INTEGER,              -- when accepted on this device (queued accept)
       created INTEGER
     )''');
+    // Rows saved before the Test flag: add the column; reading them still goes through readSchoolKind.
+    if (!db.select('PRAGMA table_info(schools)').any((c) => c['name'] == 'test')) db.execute('ALTER TABLE schools ADD COLUMN test INTEGER');
     db.execute('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
   }
 
@@ -30,9 +33,13 @@ class UserStore {
 
   final Db db;
 
-  List<Rec> schools() => db.select('SELECT * FROM schools ORDER BY membership, name');
+  /// Rows come back with `kind` 0 or 1 and `test` 0 or 1, also when saved before the flag (kind 2 = an old Test school).
+  List<Rec> schools() => [for (final r in db.select('SELECT * FROM schools ORDER BY membership, name')) normalizeSchool(r)];
 
-  Rec? school(String id) => db.first('SELECT * FROM schools WHERE id = ?', [id]);
+  Rec? school(String id) {
+    final r = db.first('SELECT * FROM schools WHERE id = ?', [id]);
+    return r == null ? null : normalizeSchool(r);
+  }
 
   /// Replaces the list with what the System API says (memberships with status 0 or 1).
   /// Returns schools that disappeared, so their files can be removed.
@@ -47,17 +54,19 @@ class UserStore {
         db.execute('DELETE FROM schools WHERE id = ?', [g]);
       }
       for (final m in items) {
+        final k = readSchoolKind(m);
         db.execute(
-          '''INSERT INTO schools (id, name, slug, kind, country, owner, membership, status, logo, created)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT (id) DO UPDATE SET name = excluded.name, slug = excluded.slug, kind = excluded.kind,
+          '''INSERT INTO schools (id, name, slug, kind, test, country, owner, membership, status, logo, created)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET name = excluded.name, slug = excluded.slug, kind = excluded.kind, test = excluded.test,
                country = excluded.country, owner = excluded.owner, membership = excluded.membership,
                status = excluded.status, logo = coalesce(excluded.logo, schools.logo), created = excluded.created''',
           [
             m.str('school'),
             m.str('name'),
             m['slug'],
-            m['kind'],
+            k.kind,
+            k.test ? 1 : 0,
             m['country'],
             m['owner'] == 1 || m['owner'] == true ? 1 : 0,
             m['status'],

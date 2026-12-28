@@ -46,7 +46,7 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) => ToneChip(label.$1, tone: label.$2);
 }
 
-/// The mark on a Test school wherever it is shown: a school with both the offline and online features that never reaches anyone outside.
+/// The mark on a Test school (either type) wherever it is shown: a school of made-up people and work that never reaches anyone outside.
 class TestBadge extends StatelessWidget {
   const TestBadge({super.key});
   @override

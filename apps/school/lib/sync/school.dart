@@ -313,6 +313,7 @@ class SchoolSync extends ChangeNotifier {
       'user': hexOf(r.user),
       'time': r.time.toInt(),
       if (r.hasKind()) 'kind': r.kind.toInt(),
+      if (r.hasTest()) 'test': r.test.toInt(),
       'can': [
         for (final g in r.can)
           Grant(

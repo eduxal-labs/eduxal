@@ -420,6 +420,7 @@ class Ready extends $pb.GeneratedMessage {
     $core.Iterable<Grant>? can,
     $core.List<$core.int>? school,
     $fixnum.Int64? kind,
+    $fixnum.Int64? test,
   }) {
     final result = Ready._();
     if (token != null) result.token = token;
@@ -429,6 +430,7 @@ class Ready extends $pb.GeneratedMessage {
     if (can != null) result.can.addAll(can);
     if (school != null) result.school = school;
     if (kind != null) result.kind = kind;
+    if (test != null) result.test = test;
     return result;
   }
 
@@ -457,6 +459,8 @@ class Ready extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         6, _omitFieldNames ? '' : 'school', $pb.PbFieldType.OY)
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'test', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
@@ -536,6 +540,15 @@ class Ready extends $pb.GeneratedMessage {
   $core.bool hasKind() => $_has(6);
   @$pb.TagNumber(7)
   void clearKind() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get test => $_getI64(7);
+  @$pb.TagNumber(8)
+  set test($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasTest() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearTest() => $_clearField(8);
 }
 
 class Grant extends $pb.GeneratedMessage {

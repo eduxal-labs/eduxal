@@ -30,15 +30,21 @@ class GeneratePage extends StatefulWidget {
 
 class _GeneratePageState extends State<GeneratePage> {
   final choices = GenChoices();
-  Json? run, preview;
+  Json? run, preview, step;
   int rows = 0;
-  bool busy = false, making = false;
+  bool busy = false, making = false, amounts = false, loaded = false;
   String? error;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    making = false; // the server keeps the place: coming back shows Resume
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -48,9 +54,12 @@ class _GeneratePageState extends State<GeneratePage> {
       setState(() {
         run = s['run'] as Json?;
         rows = (s['rows'] as num?)?.toInt() ?? 0;
+        loaded = true;
+        // a run left half way: its place is on the server
+        if (!making && run != null && run!['step'] != null) step = {...?step, ...run!};
       });
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => (error = '$e', loaded = true));
     }
   }
 
@@ -62,20 +71,28 @@ class _GeneratePageState extends State<GeneratePage> {
     try {
       await f();
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = isNoCurriculum(e) ? noCurriculumWords : '$e');
     }
     if (mounted) setState(() => busy = false);
   }
 
-  Future<void> _preview() => _do(() async {
-        if (choices.grades.isEmpty && widget.grades.isNotEmpty) choices.grades = [widget.grades.first.key];
-        final p = await widget.call('POST', 'generate/preview', choices.toJson());
-        setState(() => preview = p);
+  /// [custom]: the amounts chosen by hand; otherwise {} and the server's defaults, which fill the whole school.
+  Json _body(bool custom) => custom ? choices.toJson() : const {};
+
+  Future<void> _preview({bool custom = false}) => _do(() async {
+        if (custom && choices.grades.isEmpty && widget.grades.isNotEmpty) choices.grades = [widget.grades.first.key];
+        final p = await widget.call('POST', 'generate/preview', _body(custom));
+        setState(() {
+          preview = p;
+          _custom = custom;
+        });
       });
+
+  bool _custom = false;
 
   /// Batches until done, stopped or failed; the server keeps the place, so it can be stopped and picked up again.
   Future<void> _start() => _do(() async {
-        await widget.call('POST', 'generate/start', choices.toJson());
+        await widget.call('POST', 'generate/start', _body(_custom));
         await _go();
       });
 
@@ -83,6 +100,7 @@ class _GeneratePageState extends State<GeneratePage> {
     setState(() => making = true);
     while (making && mounted) {
       final s = await widget.call('POST', 'generate/step');
+      if (mounted) setState(() => step = s);
       await _load();
       if ((s['status'] as num?)?.toInt() != 0) break;
     }
@@ -98,7 +116,8 @@ class _GeneratePageState extends State<GeneratePage> {
   }
 
   Future<void> _resume() => _do(() async {
-        await widget.call('POST', 'generate/resume');
+        // stopped: the server picks up again; still marked as making (the page was left): just carry on
+        if ((run?['status'] as num?)?.toInt() == 2) await widget.call('POST', 'generate/resume');
         await _go();
       });
 
@@ -107,6 +126,7 @@ class _GeneratePageState extends State<GeneratePage> {
         do {
           r = await widget.call('POST', 'generate/clear');
         } while ((r['left'] as num?)?.toInt() != 0);
+        setState(() => (preview = null, step = null));
         await _load();
       });
 
@@ -117,23 +137,44 @@ class _GeneratePageState extends State<GeneratePage> {
         IconButton(key: Key('more_$name'), icon: const Icon(Icons.add), onPressed: busy ? null : () => setState(() => choices.set(name, choices.get(name) + 1))),
       ]);
 
+  Widget _switch(String name, String label, bool value, void Function(bool) set) =>
+      SwitchListTile(key: Key('switch_$name'), contentPadding: EdgeInsets.zero, value: value, onChanged: busy ? null : (v) => setState(() => set(v)), title: Text(label));
+
   @override
   Widget build(BuildContext context) {
+    final status = (run?['status'] as num?)?.toInt();
     final has = run != null && rows > 0;
-    final empty = run == null && preview == null;
+    final done = !making && status == 1;
+    final unfinished = !making && run != null && (status == 2 || status == 0);
+    final fraction = stepFraction(step);
+    final needs = preview == null ? const <String>[] : previewNeeds(preview!);
+    final ready = preview == null || previewReady(preview!);
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Generate')),
-      floatingActionButton: empty ? FloatingActionButton(key: const Key('add'), onPressed: _preview, child: const Icon(Icons.add)) : null,
       body: _columns(context, [
-        Card(child: Padding(padding: const EdgeInsets.all(12), child: Text('Made-up people and records, only in this Test school. They cannot sign in and nothing is ever sent to them.', style: Theme.of(context).textTheme.bodyMedium))),
-        if (empty && !has) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Nothing generated yet. Tap + to begin.', key: Key('empty')))),
-        if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(error!, key: const Key('error'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
-        if (!empty) ...[
+        Card(child: Padding(padding: const EdgeInsets.all(12), child: Text('Made-up people and records, only in this Test school. They cannot sign in and nothing is ever sent to them.', style: theme.textTheme.bodyMedium))),
+        if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(error!, key: const Key('error'), style: TextStyle(color: theme.colorScheme.error))),
+        if (loaded && !has && run == null)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Choose', style: Theme.of(context).textTheme.titleMedium),
+                const Text('Nothing generated yet.', key: Key('empty')),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, children: [
+                  FilledButton(key: const Key('fill'), onPressed: busy ? null : () => _preview(), child: const Text('Fill this school')),
+                  OutlinedButton(key: const Key('amounts'), onPressed: busy ? null : () => setState(() => amounts = !amounts), child: const Text('Choose amounts')),
+                ]),
+              ]),
+            ),
+          ),
+        if (amounts && run == null)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Choose amounts', style: theme.textTheme.titleMedium),
                 _number('teachers', 'Teachers'),
                 _number('perClass', 'Students per class'),
                 _number('guardians', 'Guardians each'),
@@ -144,22 +185,31 @@ class _GeneratePageState extends State<GeneratePage> {
                 _number('assessments', 'Assessments per subject'),
                 _number('fees', 'Fees'),
                 _number('paid', 'Paid (percent)'),
+                _switch('staff', 'Staff', choices.staff, (v) => choices.staff = v),
+                _switch('timetable', 'Timetable', choices.timetable, (v) => choices.timetable = v),
+                _switch('work', 'Work', choices.work, (v) => choices.work = v),
+                _switch('records', 'Records', choices.records, (v) => choices.records = v),
+                const SizedBox(height: 8),
+                OutlinedButton(key: const Key('preview'), onPressed: busy ? null : () => _preview(custom: true), child: const Text('Preview')),
               ]),
             ),
           ),
-        ],
-        if (!empty)
+        if (preview != null && run == null)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Preview', style: Theme.of(context).textTheme.titleMedium),
-                if (preview == null) const Text('Tap Preview to see what will be made.'),
-                if (preview != null) for (final l in previewLines(preview!)) Text(l),
+                Text('This will make', style: theme.textTheme.titleMedium),
+                for (final l in previewLines(preview!)) Text(l),
+                if (!ready) ...[
+                  const SizedBox(height: 8),
+                  for (final n in needs) Text(n),
+                  if (needs.isEmpty) const Text('This school is not ready to be filled yet.', key: Key('need')),
+                ],
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, children: [
-                  OutlinedButton(key: const Key('preview'), onPressed: busy ? null : _preview, child: const Text('Preview')),
-                  FilledButton(key: const Key('start'), onPressed: busy || preview == null || has ? null : _start, child: const Text('Start')),
+                  FilledButton(key: const Key('start'), onPressed: busy || !ready || has ? null : _start, child: const Text('Make it')),
+                  OutlinedButton(key: const Key('cancel'), onPressed: busy ? null : () => setState(() => preview = null), child: const Text('Cancel')),
                 ]),
               ]),
             ),
@@ -169,13 +219,21 @@ class _GeneratePageState extends State<GeneratePage> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Progress', style: Theme.of(context).textTheme.titleMedium),
-                Text('${runWord(run)}: $rows rows made', key: const Key('progress')),
-                if (making) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+                Text(done ? 'Done' : 'Progress', style: theme.textTheme.titleMedium),
+                if (done && preview != null) ...[for (final l in previewLines(preview!)) Text(l)],
+                Text(
+                  done
+                      ? 'Made $rows rows'
+                      : fraction != null
+                          ? '${step!['label'] ?? runWord(run)}: ${(step!['step'] as num).toInt()} of ${(step!['total'] as num).toInt()}'
+                          : '${runWord(run)}: $rows rows made',
+                  key: const Key('progress'),
+                ),
+                if (making || unfinished || (fraction != null && !done)) Padding(padding: const EdgeInsets.only(top: 8), child: LinearProgressIndicator(key: const Key('bar'), value: making ? fraction : (fraction ?? 0))),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, children: [
                   if (making) OutlinedButton(key: const Key('stop'), onPressed: _stop, child: const Text('Stop')),
-                  if (!making && (run!['status'] as num?)?.toInt() == 2) FilledButton(key: const Key('resume'), onPressed: busy ? null : _resume, child: const Text('Resume')),
+                  if (unfinished) FilledButton(key: const Key('resume'), onPressed: busy ? null : _resume, child: const Text('Resume')),
                   if (!making && rows > 0) OutlinedButton(key: const Key('clear'), onPressed: busy ? null : _clear, child: const Text('Clear')),
                 ]),
               ]),

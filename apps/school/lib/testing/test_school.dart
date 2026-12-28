@@ -20,10 +20,17 @@ class GenChoices {
     this.assessments = 1,
     this.fees = 2,
     this.paid = 60,
+    this.staff = true,
+    this.timetable = true,
+    this.work = true,
+    this.records = true,
     List<String>? grades,
   }) : grades = grades ?? <String>[];
 
   int seed, teachers, perClass, guardians, streams, subjects, terms, days, assessments, fees, paid;
+
+  /// What to make besides the school itself: other staff, the timetable and lessons, homework and exams, records. All on by default.
+  bool staff, timetable, work, records;
   List<String> grades;
 
   static const limits = <String, List<int>>{
@@ -60,24 +67,49 @@ class GenChoices {
   Json toJson() => {
         'seed': seed, 'teachers': teachers, 'perClass': perClass, 'guardians': guardians, 'streams': streams, 'subjects': subjects,
         'terms': terms, 'days': days, 'assessments': assessments, 'fees': fees, 'paid': paid, 'grades': grades,
+        'staff': staff, 'timetable': timetable, 'work': work, 'records': records,
       };
 }
 
-/// Plain words for a preview the server sent.
+/// Plain words for a preview the server sent. Counts that are 0 (or missing) are left out.
 List<String> previewLines(Json p) {
-  String n(String key, String one, String many) {
-    final v = (p[key] as num?)?.toInt() ?? 0;
-    return '$v ${v == 1 ? one : many}';
-  }
-  return [
-    n('teachers', 'teacher', 'teachers'),
-    n('classes', 'class', 'classes'),
-    n('students', 'student', 'students'),
-    n('guardians', 'guardian', 'guardians'),
-    n('allocations', 'subject taught', 'subjects taught'),
-    n('assessments', 'assessment', 'assessments'),
-    n('rows', 'row in all', 'rows in all'),
+  const parts = <(String, String, String)>[
+    ('teachers', 'teacher', 'teachers'),
+    ('otherStaff', 'other staff member', 'other staff'),
+    ('classTeachers', 'class teacher', 'class teachers'),
+    ('classes', 'class', 'classes'),
+    ('students', 'student', 'students'),
+    ('guardians', 'guardian', 'guardians'),
+    ('enrolments', 'enrolment', 'enrolments'),
+    ('allocations', 'subject taught', 'subjects taught'),
+    ('lessons', 'lesson', 'lessons'),
+    ('homework', 'homework', 'homework'),
+    ('exams', 'exam', 'exams'),
+    ('assessments', 'assessment', 'assessments'),
+    ('records', 'record', 'records'),
+    ('rows', 'row in all', 'rows in all'),
   ];
+  return [
+    for (final (key, one, many) in parts)
+      if (((p[key] as num?)?.toInt() ?? 0) > 0) '${(p[key] as num).toInt()} ${(p[key] as num).toInt() == 1 ? one : many}',
+  ];
+}
+
+/// False only when a newer server says the school cannot be filled yet; an older server never says, so it is ready.
+bool previewReady(Json p) => p['ready'] != false;
+
+/// The plain sentences saying what is missing.
+List<String> previewNeeds(Json p) => [for (final n in (p['needs'] as List?) ?? const []) '$n'];
+
+/// True for the server's answer when the school has no curriculum.
+bool isNoCurriculum(Object e) => '$e'.contains('no_curriculum');
+
+const noCurriculumWords = 'This school has no curriculum yet. Eduxal adds one when the school is set up.';
+
+/// A progress bar value from a step answer: step of total, or null when the server did not send them (older servers).
+double? stepFraction(Json? s) {
+  final step = (s?['step'] as num?)?.toDouble(), total = (s?['total'] as num?)?.toDouble();
+  return step == null || total == null || total <= 0 ? null : (step / total).clamp(0.0, 1.0);
 }
 
 /// "3 left today", "none left today".

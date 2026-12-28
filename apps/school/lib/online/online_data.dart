@@ -1,7 +1,7 @@
 // The online school's rows as its screens need them (services school/docs/protocol.md, "The online
 // school"). A class there is a stream with one subject.
 
-import 'package:eduxal_core/eduxal_core.dart' show hasOnline;
+import 'package:eduxal_core/eduxal_core.dart' show SchoolKind, hasOnline, readSchoolKind;
 
 import '../data/db.dart';
 import '../data/ids.dart';
@@ -9,9 +9,13 @@ import '../session.dart';
 import 'pay.dart' show Bill, billOf;
 import 'times.dart';
 
-/// The school's type: what the school itself last said in Ready (so a change reaches an open app at once), else System's list.
-/// An older server says nothing; a number this app does not know counts as Offline, so nothing crashes and the ordinary features show.
-int? schoolKind(String school, [Map<String, dynamic>? ready]) => (ready?['kind'] as int?) ?? (session.user.school(school)?['kind'] as int?);
+/// The school's type (0 Offline, 1 Online) and Test flag: what the school itself last said in Ready (so a change reaches
+/// an open app at once), else System's list. An older server says nothing, or says kind 2 for Test: readSchoolKind handles both.
+/// A number this app does not know has kind as it is, so nothing crashes and the ordinary features show.
+SchoolKind schoolKindOf(String school, [Map<String, dynamic>? ready]) =>
+    ready != null && ready['kind'] != null ? readSchoolKind(ready) : readSchoolKind(session.user.school(school));
+int? schoolKind(String school, [Map<String, dynamic>? ready]) => schoolKindOf(school, ready).kind;
+bool isTestSchool(String school, [Map<String, dynamic>? ready]) => schoolKindOf(school, ready).test;
 bool isOnline(String school, [Map<String, dynamic>? ready]) => hasOnline(schoolKind(school, ready));
 
 const onlineTables = {

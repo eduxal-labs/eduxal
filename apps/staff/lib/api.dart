@@ -134,23 +134,31 @@ class StaffApi {
       c.delete('/system/relations', {'role': role, 'scope': scope, 'object': object, 'kind': kind, 'holder': holder});
 
   // ---------- schools ----------
-  /// Page { items: School[], next }. School: { id, name, slug, kind (0 school, 1 online), country, county, status (0 trial,1 active,2 suspended,3 closed), agreed, created, updated }
-  Future<Json> schools({String? before, int? limit, int? status, String? country, String? q}) =>
-      c.get('/system/schools', {'before': before, 'limit': limit, 'status': status, 'country': country, 'q': q});
+  /// Page { items: School[], next }. School: { id, name, slug, kind (0 Offline, 1 Online), test (0 or 1), country, county, status (0 trial,1 active,2 suspended,3 closed), agreed, created, updated }
+  /// [kind] and [test] filter independently. Rows from an older server, or saved before the Test flag (kind 2, previous_kind), come back
+  /// in the new shape, and an older server that ignores the filters is filtered here too.
+  Future<Json> schools({String? before, int? limit, int? status, String? country, String? q, int? kind, int? test}) async {
+    final page = await c.get('/system/schools', {'before': before, 'limit': limit, 'status': status, 'country': country, 'q': q, 'kind': kind, 'test': test});
+    final items = [
+      for (final r in (page['items'] as List? ?? const []))
+        if (r is Map) normalizeSchool(r),
+    ].where((r) => (kind == null || r['kind'] == kind) && (test == null || r['test'] == test)).toList();
+    return {...page, 'items': items};
+  }
 
   /// School + owners [{id,name,phone,status}], settings {residency, replica}|null, curriculums [{id,name}], members (count)
-  Future<Json> school(String id) => c.get('/system/schools/$id');
+  Future<Json> school(String id) async => normalizeSchool(await c.get('/system/schools/$id'));
 
-  /// body: { name, slug, country, county?, kind?, owner: { phone, name? } }
+  /// body: { name, slug, country, county?, kind?, test?, owner: { phone, name? } }
   Future<Json> registerSchool(Json b) => c.post('/system/schools', b);
 
   /// any of name, slug, county, country, kind, status
   Future<Json> updateSchool(String id, Json b) => c.patch('/system/schools/$id', b);
 
-  /// Changes an Offline or Online school to Test; [name] is the school's name, typed to confirm. Nothing in the school is deleted.
+  /// Switches Test on for a school of either type; [name] is the school's name, typed to confirm. The type stays; nothing is deleted.
   Future<Json> makeTestSchool(String id, String name) => c.post('/system/schools/$id/test', {'confirm': name});
 
-  /// Changes a Test school back to the type it had before.
+  /// Switches Test off; the server refuses while generated data exists. The type stays.
   Future<Json> revertTestSchool(String id) => c.post('/system/schools/$id/test/revert', {});
 
   /// Member: { id, name, phone, user_status, owner, status (0 invited,1 active,2 declined,3 revoked,4 left), created }

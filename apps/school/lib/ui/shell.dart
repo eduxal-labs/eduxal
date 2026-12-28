@@ -31,7 +31,7 @@ import 'search.dart';
 import 'notifications.dart';
 import '../online/lessons_page.dart';
 import '../online/manage_page.dart';
-import '../online/online_data.dart' show isOnline, schoolKind;
+import '../online/online_data.dart' show isOnline, isTestSchool, schoolKind;
 import '../online/practice.dart' show AnswerUploads;
 import '../screens/routes.dart';
 import '../screens/today.dart';
@@ -308,7 +308,7 @@ class _SchoolShellState extends State<SchoolShell> {
       tables: _accessTables,
       query: (db) {
         readDays(db); // the school's teaching days, for screens without a database at hand
-        return Access.compute(db, session.myId, Catalogue.current!, _sync.ready, isOnline(widget.schoolId, _sync.ready), hasOffline(schoolKind(widget.schoolId, _sync.ready)));
+        return Access.compute(db, session.myId, Catalogue.current!, _sync.ready, isOnline(widget.schoolId, _sync.ready), hasOffline(schoolKind(widget.schoolId, _sync.ready)), isTestSchool(widget.schoolId, _sync.ready));
       },
       builder: (context, access) {
         final sections = sectionsFor(access);
@@ -412,7 +412,7 @@ class _SchoolShellState extends State<SchoolShell> {
             SchoolLogo(name: ctx.name, id: ctx.id, size: 28),
             const SizedBox(width: 10),
             Expanded(child: Text(ctx.name, style: Ex.heading(size: 16.5), overflow: TextOverflow.ellipsis)),
-            if (isTest(schoolKind(ctx.id, _sync.ready))) const Padding(padding: EdgeInsets.only(left: 6), child: TestBadge()),
+            if (isTestSchool(ctx.id, _sync.ready)) const Padding(padding: EdgeInsets.only(left: 6), child: TestBadge()),
           ],
         ),
         actions: [
@@ -453,7 +453,7 @@ class _SchoolShellState extends State<SchoolShell> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SchoolSwitcher(current: ctx, test: isTest(schoolKind(ctx.id, _sync.ready))),
+                  _SchoolSwitcher(current: ctx, test: isTestSchool(ctx.id, _sync.ready)),
                   const SizedBox(height: 8),
                   if (!single)
                     Expanded(

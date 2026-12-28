@@ -247,6 +247,7 @@ class _RegisterState extends State<_Register> {
   final _county = TextEditingController();
   String _country = 'KE';
   String _kind = '0';
+  bool _test = false;
   final _o = _Owner();
   String? _error;
   bool _busy = false;
@@ -286,6 +287,7 @@ class _RegisterState extends State<_Register> {
         'country': _country,
         if (county.isNotEmpty) 'county': county,
         'kind': int.parse(_kind),
+        'test': _test ? 1 : 0,
         'owner': _o.value,
       });
       if (mounted) Navigator.of(context).pop(s);
@@ -343,9 +345,20 @@ class _RegisterState extends State<_Register> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _label('Kind'),
+                _label('Type'),
                 SelectBox<String>(value: _kind, options: schoolKindChoices, onChanged: (v) => setState(() => _kind = v)),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: SwitchListTile(
+              key: const Key('registerTest'),
+              contentPadding: EdgeInsets.zero,
+              value: _test,
+              onChanged: (v) => setState(() => _test = v),
+              title: const Text('Test'),
+              subtitle: const Text('Made-up people and work. No real messages, payment prompts or bills.'),
             ),
           ),
           _OwnerPicker(o: _o, label: "Owner's phone"),

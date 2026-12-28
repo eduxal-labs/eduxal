@@ -189,9 +189,11 @@ const Ready$json = {
     },
     {'1': 'school', '3': 6, '4': 1, '5': 12, '10': 'school'},
     {'1': 'kind', '3': 7, '4': 1, '5': 18, '9': 0, '10': 'kind', '17': true},
+    {'1': 'test', '3': 8, '4': 1, '5': 18, '9': 1, '10': 'test', '17': true},
   ],
   '8': [
     {'1': '_kind'},
+    {'1': '_test'},
   ],
 };
 
@@ -200,7 +202,8 @@ final $typed_data.Uint8List readyDescriptor = $convert.base64Decode(
     'CgVSZWFkeRIUCgV0b2tlbhgBIAEoCVIFdG9rZW4SEgoEdGltZRgCIAEoElIEdGltZRISCgR1c2'
     'VyGAMgASgMUgR1c2VyEhQKBW93bmVyGAQgASgIUgVvd25lchIpCgNjYW4YBSADKAsyFy5lZHV4'
     'YWwuc2Nob29sLnYxLkdyYW50UgNjYW4SFgoGc2Nob29sGAYgASgMUgZzY2hvb2wSFwoEa2luZB'
-    'gHIAEoEkgAUgRraW5kiAEBQgcKBV9raW5k');
+    'gHIAEoEkgAUgRraW5kiAEBEhcKBHRlc3QYCCABKBJIAVIEdGVzdIgBAUIHCgVfa2luZEIHCgVf'
+    'dGVzdA==');
 
 @$core.Deprecated('Use grantDescriptor instead')
 const Grant$json = {

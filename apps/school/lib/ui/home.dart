@@ -368,7 +368,7 @@ class _SchoolRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (isTest(row['kind'] as int?)) const Padding(padding: EdgeInsets.only(left: 6), child: TestBadge()),
+                        if (isTest(row)) const Padding(padding: EdgeInsets.only(left: 6), child: TestBadge()),
                       ],
                     ),
                     const SizedBox(height: 1),

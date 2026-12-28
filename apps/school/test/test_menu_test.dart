@@ -14,19 +14,32 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   final raw = jsonDecode(File('assets/catalogue.json').readAsStringSync()) as Map<String, dynamic>;
   final cat = Catalogue.parse(raw);
-  Access access({required bool owner, required bool online, required bool offline}) {
+  Access access({required bool owner, required bool online, required bool offline, bool test = false}) {
     final db = Db.memory();
     Schema.from(raw).apply(db);
-    return Access.compute(db, 'ab' * 12, cat, {'owner': owner, 'can': const []}, online, offline);
+    return Access.compute(db, 'ab' * 12, cat, {'owner': owner, 'can': const []}, online, offline, test);
   }
 
-  test('Test tools are in the menu only in a Test school, and only for an owner', () {
+  test('Test tools are in the menu when the Test flag is on, in both types, and only for an owner', () {
     bool has(Access a) => destsFor(a).any((d) => d.key == 'test') || moreDestsFor(a).any((d) => d.key == 'test');
-    expect(has(access(owner: true, online: true, offline: true)), isTrue, reason: 'Test school owner');
-    expect(has(access(owner: false, online: true, offline: true)), isFalse, reason: 'Test school, not an owner');
+    expect(has(access(owner: true, online: false, offline: true, test: true)), isTrue, reason: 'Offline Test school owner');
+    expect(has(access(owner: true, online: true, offline: false, test: true)), isTrue, reason: 'Online Test school owner');
+    expect(has(access(owner: false, online: true, offline: false, test: true)), isFalse, reason: 'Test school, not an owner');
     expect(has(access(owner: true, online: false, offline: true)), isFalse, reason: 'Offline school');
     expect(has(access(owner: true, online: true, offline: false)), isFalse, reason: 'Online school');
     expect(destLabel('test'), 'Test tools');
+  });
+
+  test('a Test school shows exactly the screens of its type', () {
+    Set<String> keys(Access a) => {for (final d in [...destsFor(a), ...moreDestsFor(a)]) d.key};
+    final off = keys(access(owner: true, online: false, offline: true));
+    final offTest = keys(access(owner: true, online: false, offline: true, test: true));
+    final on = keys(access(owner: true, online: true, offline: false));
+    final onTest = keys(access(owner: true, online: true, offline: false, test: true));
+    expect(offTest.difference(off), {'test'});
+    expect(onTest.difference(on), {'test'});
+    expect(off.difference(offTest), isEmpty);
+    expect(on.difference(onTest), isEmpty);
   });
 
   Future<Json> call(String method, String path, [Json? body]) async {
@@ -52,7 +65,7 @@ void main() {
       expect(find.byKey(const Key('openAccuracy')), findsOneWidget);
       await tester.tap(find.byKey(const Key('openGenerate')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('empty')), findsOneWidget);
+      expect(find.byKey(const Key('fill')), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('openAccuracy')));

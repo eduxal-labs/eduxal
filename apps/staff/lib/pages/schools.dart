@@ -30,7 +30,7 @@ class SchoolsPage extends StatefulWidget {
 class _SchoolsPageState extends State<SchoolsPage> {
   RouteArgs get a => widget.args;
   late final Paged _list = Paged(
-    (before) => api.schools(status: int.tryParse(a.q('status') ?? ''), q: _nz(a.q('q')), country: _nz(a.q('country')), limit: 50, before: before),
+    (before) => api.schools(status: int.tryParse(a.q('status') ?? ''), q: _nz(a.q('q')), country: _nz(a.q('country')), kind: int.tryParse(a.q('kind') ?? ''), test: int.tryParse(a.q('test') ?? ''), limit: 50, before: before),
   )..addListener(_rebuild);
   late final RoutedPanel _panel = RoutedPanel(
     this,
@@ -40,7 +40,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
   );
 
   static String? _nz(String? s) => s == null || s.isEmpty ? null : s;
-  String _filters(RouteArgs x) => '${x.q('status')}|${x.q('q')}|${x.q('country')}';
+  String _filters(RouteArgs x) => '${x.q('status')}|${x.q('q')}|${x.q('country')}|${x.q('kind')}|${x.q('test')}';
   void _rebuild() => setState(() {});
 
   @override
@@ -94,7 +94,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
     _panel.sync(a.p('id'));
     final wide = isWide(context);
     final status = a.q('status') ?? '';
-    final filtered = (a.q('q') ?? '').isNotEmpty || status.isNotEmpty || (a.q('country') ?? '').isNotEmpty;
+    final filtered = (a.q('q') ?? '').isNotEmpty || status.isNotEmpty || (a.q('country') ?? '').isNotEmpty || (a.q('kind') ?? '').isNotEmpty || (a.q('test') ?? '').isNotEmpty;
     final canRegister = session.canAny('schools', 'register');
     final sub = _list.loading
         ? 'Loading…'
@@ -119,6 +119,18 @@ class _SchoolsPageState extends State<SchoolsPage> {
                 value: a.q('country') ?? '',
                 options: [('', 'All countries'), ..._countryOptions()],
                 onChanged: (v) => _set({'country': v}),
+              ),
+              SelectFilter(
+                label: 'Type',
+                value: a.q('kind') ?? '',
+                options: [('', 'All types'), for (final (v, l) in schoolKindChoices) (v, l)],
+                onChanged: (v) => _set({'kind': v}),
+              ),
+              SelectFilter(
+                label: 'Test',
+                value: a.q('test') ?? '',
+                options: const [('', 'All schools'), ('1', 'Test only'), ('0', 'Not Test')],
+                onChanged: (v) => _set({'test': v}),
               ),
             ],
           ),
@@ -150,7 +162,7 @@ class _SchoolsPageState extends State<SchoolsPage> {
                             padding: const EdgeInsets.only(right: 12),
                             child: Text('since ${date(s.n('created'))}', style: Ex.mutedSmall),
                           ),
-                        if (isTest(s.i('kind'))) const Padding(padding: EdgeInsets.only(right: 6), child: TestBadge()),
+                        if (isTest(s)) const Padding(padding: EdgeInsets.only(right: 6), child: TestBadge()),
                         StatusChip(label(schoolStatus, s.n('status'))),
                       ],
                     ),
@@ -238,8 +250,8 @@ class _SchoolDetailState extends State<SchoolDetail> {
       FieldSpec('slug', 'Short name', required: true, max: 40, value: s.str('slug')),
       FieldSpec('country', 'Country', type: FieldType.select, required: true, value: s.str('country'), options: _countryOptions()),
       FieldSpec('county', 'County or region', max: 80, value: s.str('county')),
-      // A Test school is changed back with its own button, which asks first.
-      if (!isTest(s.i('kind'))) FieldSpec('kind', 'Type', type: FieldType.select, value: '${s.i('kind')}', required: true, options: schoolKindChoices),
+      // The type is Offline or Online for every school, Test ones too; Test is its own switch on the page.
+      FieldSpec('kind', 'Type', type: FieldType.select, value: '${s.i('kind')}', required: true, options: schoolKindChoices),
     ],
     onSubmit: (v) async {
       await api.updateSchool(s.str('id'), {
@@ -247,44 +259,45 @@ class _SchoolDetailState extends State<SchoolDetail> {
         'slug': v.text('slug'),
         'country': v.text('country'),
         'county': v.text('county'),
-        if (!isTest(s.i('kind'))) 'kind': int.parse(v.text('kind') ?? '0'),
+        'kind': int.parse(v.text('kind') ?? '0'),
       });
       toast('School saved');
       await _changed();
     },
   );
 
-  /// Offline or Online to Test: says what changes in plain words and asks for the school's name, which System checks again.
+  /// Switch Test on: says what it means in plain words and asks for the school's name, which System checks again.
   Future<void> _makeTest(Json s) => openForm(
     context,
-    title: 'Change ${s.str('name')} to Test?',
+    title: 'Switch Test on for ${s.str('name')}?',
     intro:
-        'A Test school has the Offline and the Online features. It sends no messages, asks no phone to pay, is not billed, and is left out of Eduxal\'s totals and the list of online schools. '
-        'Nothing in the school is deleted or changed, and you can change it back to ${schoolKindName(s.i('kind'))}. Type the school\'s name to confirm.',
-    submit: 'Change',
+        'The school stays ${schoolKindName(s.i('kind'))}. Nothing in it is deleted. '
+        'It can then be filled with made-up people and work. No real messages, payment prompts or bills are sent, '
+        'and it is left out of Eduxal\'s totals and the list of online schools. Type the school\'s name to confirm.',
+    submit: 'Switch on',
     danger: true,
     fields: [FieldSpec('name', 'School name', required: true, placeholder: s.str('name'))],
     onSubmit: (v) async {
       final typed = (v.text('name') ?? '').trim();
       if (typed != s.str('name')) throw const FormatException('That is not the school\'s name.');
       await api.makeTestSchool(s.str('id'), typed);
-      toast('${s.str('name')} is a Test school');
+      toast('Test is on for ${s.str('name')}');
       await _changed();
     },
   );
 
-  /// Test back to what the school was before; the server may refuse once a school holds generated data.
+  /// Switch Test off; the server refuses while the school holds generated data, so the text says to clear it first.
   Future<void> _leaveTest(Json s) {
-    final was = schoolKindName(s.i('previous_kind'));
+    final type = schoolKindName(s.i('kind'));
     return confirmAction(
       context,
-      title: 'Change ${s.str('name')} back to $was?',
-      body: 'It goes back to $was. Nothing in it is deleted or changed.',
-      action: 'Change',
+      title: 'Switch Test off for ${s.str('name')}?',
+      body: 'The school stays $type. If it still holds generated people or work, clear them first: open the school, then Test tools, then Generate, then Clear. Until then it stays a Test school.',
+      action: 'Switch off',
       danger: false,
       run: () async {
         await api.revertTestSchool(s.str('id'));
-        toast('${s.str('name')} is $was again');
+        toast('Test is off for ${s.str('name')}');
         await _changed();
       },
     );
@@ -448,7 +461,7 @@ class _SchoolDetailState extends State<SchoolDetail> {
             leading: SchoolMark(name: s.str('name'), id: s.s('id'), size: isWide(context) ? 56 : 72),
             title: s.str('name'),
             subtitle: [schoolKindName(s.i('kind')), _place(s)].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
-            chips: [if (isTest(s.i('kind'))) const TestBadge(), StatusChip(label(schoolStatus, s.n('status')))],
+            chips: [if (isTest(s)) const TestBadge(), StatusChip(label(schoolStatus, s.n('status')))],
           ),
           ListenableBuilder(
             listenable: Listenable.merge([_overdue, _channels]),
@@ -467,14 +480,20 @@ class _SchoolDetailState extends State<SchoolDetail> {
           DetailActions([
             if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(s)),
             if (canEdit) Tip(icon: Icons.person_add_alt, label: 'Owner', onPressed: () => _addOwner(s)),
-            if (canEdit && !isTest(s.i('kind'))) Tip(icon: LucideIcons.flaskConical, label: 'Test', onPressed: () => _makeTest(s)),
-            if (canEdit && isTest(s.i('kind')) && s.n('previous_kind') != null)
-              Tip(icon: LucideIcons.undo2, label: 'Back', onPressed: () => _leaveTest(s)),
             if (session.can('settings', 'set residency') || session.can('settings', 'set replica'))
               Tip(icon: Icons.public, label: 'Residency', onPressed: () => _settings(s)),
             if (session.can('schools', 'change status') || session.can('schools', 'close'))
               Tip(icon: Icons.block, label: 'Status', danger: true, onPressed: () => _setStatus(s)),
           ]),
+          if (canEdit)
+            SwitchListTile(
+              key: const Key('testSwitch'),
+              contentPadding: EdgeInsets.zero,
+              value: isTest(s),
+              onChanged: (on) => on ? _makeTest(s) : _leaveTest(s),
+              title: const Text('Test'),
+              subtitle: const Text('Made-up people and work. The type stays the same.'),
+            ),
           KeyFacts([
             KeyFact('Members', n(s.i('members'))),
             KeyFact('Curriculums', n(curriculums.length), tone: curriculums.isEmpty ? Tone.wait : null),
