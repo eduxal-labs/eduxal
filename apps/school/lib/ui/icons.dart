@@ -206,4 +206,15 @@ abstract final class Icons {
   static const IconData credit_card = LucideIcons.creditCard;
   static const IconData storefront_outlined = LucideIcons.store;
   static const IconData sync_problem_outlined = LucideIcons.cloudAlert;
+  // Salaries, advances and requests
+  static const IconData help_outline = LucideIcons.circleHelp;
+  static const IconData inventory_2_outlined = LucideIcons.archive;
+  static const IconData pending_actions_outlined = LucideIcons.clock;
+  static const IconData select_all = LucideIcons.listChecks;
+  static const IconData request_quote_outlined = LucideIcons.handCoins;
+  static const IconData event_repeat_outlined = LucideIcons.calendarClock;
+  static const IconData notes_outlined = LucideIcons.fileText;
+  static const IconData chat_bubble_outline = LucideIcons.messageSquare;
+  static const IconData print_outlined = LucideIcons.printer;
+  static const IconData event_available_outlined = LucideIcons.calendarCheck;
 }

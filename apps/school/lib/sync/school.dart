@@ -134,6 +134,11 @@ class SchoolSync extends ChangeNotifier {
 
   /// Called after live changes (not a fresh download) are stored.
   void Function(SchoolSync)? onLive;
+
+  /// Called when the school refuses a change, with what the person did and why it was refused in plain words. The change is undone on this
+  /// device and listed on Home; this also tells the person where they are, at once, so a refused action never just disappears. Screens may
+  /// replace it (a test listens here); the default is a message over whatever is open.
+  void Function(String what, String why) onRefused = _tellRefused;
   WebSocketChannel? _ch;
   StreamSubscription? _sub;
   Timer? _retry;
@@ -245,6 +250,10 @@ class SchoolSync extends ChangeNotifier {
 
   // ---------- incoming ----------
 
+  /// Hands a frame from the school to this engine as if it had just arrived (tests answer an action this way).
+  @visibleForTesting
+  void handleFrame(Uint8List b) => _onFrame(b);
+
   void _onFrame(Uint8List b) {
     final f = DownFrame.parse(b);
     if (f == null) return;
@@ -355,18 +364,29 @@ class SchoolSync extends ChangeNotifier {
 
   void _answer(pb.Result r, {required bool ok}) {
     final change = r.change.toInt();
+    final refused = <(String, String)>[];
     for (final c in db.select('SELECT id, "values" FROM changes WHERE status IN (0, 1)')) {
       if (changeNo(c['id']) != change) continue;
       if (ok) {
         db.execute('UPDATE changes SET status = 2, "values" = NULL WHERE id = ?', [c['id']]);
       } else {
         _rollback(c);
-        db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [r.error, _withSwitchHint(r.error, r.message, plainReason(r.error, r.message)), c['id']]);
+        final why = _withSwitchHint(r.error, r.message, plainReason(r.error, r.message));
+        db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [r.error, why, c['id']]);
+        refused.add((((jsonDecode((c['values'] as String?) ?? '{}') as Map)['what'] as String?) ?? 'A change', why));
       }
       db.touch({'changes'});
     }
     // applied rows are history; keep the last day for "waiting to sync" tags to settle
     db.execute('DELETE FROM changes WHERE status = 2 AND created < ?', [DateTime.now().millisecondsSinceEpoch - 86400000]);
+    // Said last, once everything is stored: telling the person must never stop the screen from catching up.
+    for (final (what, why) in refused) {
+      try {
+        onRefused(what, why);
+      } catch (e) {
+        debugPrint('could not tell the person about a refusal: $e');
+      }
+    }
   }
 
   void _rollback(Map<String, Object?> change) {
@@ -496,6 +516,8 @@ const relaxHint = 'To let one person do every step, go to Finance, then Settings
 
 /// Why the school refused a change, in words for people: the school's message when it gave one,
 /// otherwise words for the code (never the code itself).
+void _tellRefused(String what, String why) => toast('Not done: $why', bad: true);
+
 String plainReason(String code, String message) {
   String sentence(String m) {
     final t = m.trim();
@@ -605,4 +627,21 @@ const financeReasons = {
   'receipt_exists': 'This expense already has a receipt.',
   'kind_invalid': 'Only food, medicine and books link to a record.',
   'already_received': 'Some of it has arrived, so the link cannot change.',
+  'below_third': 'That would leave less than a third of the month\'s pay.',
+  'more_than_left': 'That is more than is left of the advance.',
+  'over_limit': 'That is more than the school allows to be outstanding at a time.',
+  'open_request': 'You already have a request that is not finished.',
+  'no_pay': 'Pay has not been set for this person yet.',
+  'not_staff': 'Only staff who work here can ask for an advance.',
+  'run_closed': 'The pay for that month is already approved, so this cannot change.',
+  'not_in_run': 'This person is not paid in this run.',
+  'not_recovering': 'This advance is not being taken back from this person in this run.',
+  'recovering': 'Part of this advance is being taken back from pay, so its payment cannot be reversed.',
+  'deductions_too_big': 'The deductions are as much as the pay. Check the amounts.',
+  'users_required': 'Choose at least one person.',
+  'left': 'This person no longer works here.',
+  'amount_too_high': 'The amount can be lowered, not raised.',
+  'months_invalid': 'The months to repay are outside what the school allows.',
+  'not_yours': 'You can do this only for your own request.',
+  'month_mismatch': 'The charge is for a different month than the run.',
 };

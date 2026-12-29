@@ -56,7 +56,7 @@ List<(String, String)> linkChoices(Db db, int kind) => switch (kind) {
 // ---------- a new request ----------
 
 /// A new request: what for, the department and the first line. It opens next so more lines can be added.
-Future<void> newPurchase(BuildContext context) async {
+Future<void> newPurchase(BuildContext context, {List<int>? department}) async {
   final s = School.of(context);
   final id = newId(), line = newId();
   final deps = s.db.select('SELECT id, name FROM departments ORDER BY name');
@@ -68,7 +68,7 @@ Future<void> newPurchase(BuildContext context) async {
     submit: 'Create',
     fields: [
       const FieldSpec('title', 'For', required: true, max: 120, placeholder: 'For example: Lab chemicals'),
-      if (deps.isNotEmpty) FieldSpec('department', 'Department', type: FieldType.select, options: [('', 'None'), for (final d in deps) (hexOf(d['id']), d['name'] as String)]),
+      if (deps.isNotEmpty) FieldSpec('department', 'Department', type: FieldType.select, value: department == null ? null : hexOf(department), options: [('', 'None'), for (final d in deps) (hexOf(d['id']), d['name'] as String)]),
       if (cats.isNotEmpty) FieldSpec('category', 'Category', type: FieldType.select, options: [('', 'Other'), for (final c in cats) (hexOf(c['id']), c['name'] as String)]),
       const FieldSpec('item', 'First item', required: true, max: 80),
       FieldSpec('kind', 'It is', type: FieldType.select, value: '0', options: [for (final k in needKinds) ('${k.$1}', k.$2)]),

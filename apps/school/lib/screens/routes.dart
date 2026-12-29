@@ -20,6 +20,8 @@ import 'classes.dart' as classes;
 import 'office.dart' as office;
 import 'school_tab.dart' as school;
 import 'rejected.dart';
+import 'salaries_runs.dart' show PayslipPage;
+import 'staff_pay.dart' show StaffPayPage;
 
 /// Opens what resolves a Today item.
 void openItem(BuildContext context, TodayItem item) {
@@ -28,6 +30,10 @@ void openItem(BuildContext context, TodayItem item) {
   switch (item.go) {
     case Go.pay:
       children.openPay(context, invoice: t);
+    case Go.payslip:
+      if (t != null) go(context, PayslipPage(run: bytesOf(t), user: s.meBytes, name: 'Me'));
+    case Go.advance:
+      go(context, const StaffPayPage());
     case Go.child:
       if (t != null) children.openChild(context, t);
     case Go.transfer:

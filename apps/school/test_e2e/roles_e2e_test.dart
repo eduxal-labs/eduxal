@@ -325,33 +325,33 @@ void main() {
     // the owner can do everything: Fees is inside Finance now, so it is not a term section
     'owner': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['people', 'terms', 'roles', 'history', 'records', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges', 'records'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
     // Principal has every table: the same as an owner
-    'pia': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['people', 'terms', 'roles', 'history', 'records', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges', 'records'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
+    'pia': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['pay', 'people', 'terms', 'roles', 'history', 'records', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges', 'records'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
     // class teacher and subject teacher: report incidents and damage; Requests for purchases and payslips
-    'tom': (bar: ['today', 'classes', 'academics', 'requests', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
+    'tom': (bar: ['today', 'classes', 'academics', 'requests', 'more'], more: ['pay', 'school'], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
     // teacher
-    'tina': (bar: ['today', 'classes', 'academics', 'requests', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
+    'tina': (bar: ['today', 'classes', 'academics', 'requests', 'more'], more: ['pay', 'school'], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
     // teacher and guardian
-    'gary': (bar: ['today', 'children', 'classes', 'academics', 'more'], more: ['requests', 'school'], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
+    'gary': (bar: ['today', 'children', 'classes', 'academics', 'more'], more: ['requests', 'pay', 'school'], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
     // bursar: Finance (Fees inside it), damages charges; guardian of Brian
-    'ben': (bar: ['today', 'children', 'finance', 'school'], more: <String>[], office: ['fees', 'charges'], term: <String>[], single: false),
+    'ben': (bar: ['today', 'children', 'finance', 'pay', 'school'], more: <String>[], office: ['fees', 'charges'], term: <String>[], single: false),
     // nurse: health, reports damage, dispensary stock (Records)
-    'nina': (bar: ['today', 'academics', 'requests', 'records', 'school'], more: <String>[], office: ['health', 'charges', 'records'], term: ['health'], single: false),
+    'nina': (bar: ['today', 'academics', 'requests', 'pay', 'more'], more: ['records', 'school'], office: ['health', 'charges', 'records'], term: ['health'], single: false),
     // discipline master: incidents and damage charges
-    'dan': (bar: ['today', 'academics', 'requests', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['discipline'], single: false),
+    'dan': (bar: ['today', 'academics', 'requests', 'pay', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['discipline'], single: false),
     // storekeeper: purchases and deliveries (Finance), stock and equipment (Records)
-    'sam': (bar: ['today', 'finance', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'sam': (bar: ['today', 'finance', 'pay', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
     // cook: menus and meals (Records) and the kitchen store
-    'cora': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'cora': (bar: ['today', 'requests', 'pay', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
     // librarian: books and loans (Records)
-    'lia': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'lia': (bar: ['today', 'requests', 'pay', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
     // lab technician: labs and apparatus (Records)
-    'lex': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'lex': (bar: ['today', 'requests', 'pay', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
     // boarding master: houses and beds (Records)
-    'bo': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'bo': (bar: ['today', 'requests', 'pay', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
     // guardian: nothing of finance, records or other children
     'pat': (bar: ['today', 'children', 'school'], more: <String>[], office: <String>[], term: <String>[], single: true),
     // staff with no role
-    'kim': (bar: ['today', 'requests', 'school'], more: <String>[], office: <String>[], term: <String>[], single: true),
+    'kim': (bar: ['today', 'requests', 'pay', 'school'], more: <String>[], office: <String>[], term: <String>[], single: true),
   };
 
   for (final person in ['owner', 'tom', 'tina', 'gary', 'ben', 'nina', 'pat', 'kim', 'pia', 'dan', 'sam', 'cora', 'lia', 'lex', 'bo']) {
@@ -420,11 +420,11 @@ void main() {
     final v = view(d, 'cara');
     expect(v.office, ['fees']);
     // Fees is a tab of Finance: the clerk reaches Finance from the bar, and Fees inside it
-    expect(v.bar, ['today', 'finance', 'school']);
+    expect(v.bar, ['today', 'finance', 'pay', 'school']);
     expect([for (final t in termSectionsFor(accessOf(d, 'cara'))) t.key], isEmpty, reason: 'nothing of money sits inside a term any more');
     expect(hasFinance(accessOf(d, 'cara')), isTrue);
     // Staff (held by everyone employed) adds their own purchase requests and payslips
-    expect(financeTabs(accessOf(d, 'cara')), ['overview', 'fees', 'purchases', 'salaries']);
+    expect(financeTabs(accessOf(d, 'cara')), ['overview', 'fees', 'requests', 'salaries']);
     final bad = await disagreements(d, 'cara');
     expect(bad, isEmpty, reason: bad.join('\n'));
     expect(accessOf(d, 'cara').can('payments', 'cash', studentChain(d, amina)), isTrue);
@@ -433,7 +433,7 @@ void main() {
     // the owner takes the line away while Cara is online: Fees goes, cash is refused
     await ok(ownerDev, 'permissions', 'remove', PermissionsRemove(role: b(role), resource: Int64(cat.table('payments')!.id), action: Int64(cat.table('payments')!.action('cash')!.id)));
     await changed(d, () => view(d, 'cara').office.isEmpty, 'Fees gone after the line is removed');
-    expect(view(d, 'cara').bar, ['today', 'requests', 'school'], reason: 'staff still ask for purchases and read payslips');
+    expect(view(d, 'cara').bar, ['today', 'requests', 'pay', 'school'], reason: 'staff still ask for purchases, and have their own Pay page');
     expect(await send(d, 'payments', 'cash', PaymentsCash(id: newId(), student: b(amina), amount: Int64(100), paid: Int64(DateTime.now().millisecondsSinceEpoch))), 'forbidden');
     await d.sync.close();
   });
@@ -504,7 +504,7 @@ void main() {
     expect(off.sync.db.value('SELECT code FROM changes WHERE status = 3 ORDER BY rowid DESC LIMIT 1'), 'forbidden');
     expect(off.count('payments', 'id = ?', [pay]), 0, reason: 'the local copy is rolled back');
     expect(view(off, 'ben').office, isEmpty);
-    expect(view(off, 'ben').bar, ['today', 'children', 'requests', 'school'], reason: 'still a parent and staff: Requests, no Finance');
+    expect(view(off, 'ben').bar, ['today', 'children', 'requests', 'pay', 'school'], reason: 'still a parent and staff: Requests, no Finance');
 
     // given back while online: Fees returns without a restart
     await give(roleId('Bursar'), 'ben');
@@ -592,7 +592,7 @@ void main() {
     print('gary (all)  $v');
     expect(v.office, ['fees', 'health', 'discipline', 'charges', 'records']);
     expect(v.bar, ['today', 'children', 'classes', 'academics', 'more']);
-    expect(v.more, ['finance', 'records', 'school']);
+    expect(v.more, ['finance', 'pay', 'records', 'school']);
     final asks = needsTheyCannotDo(d, 'gary');
     expect(asks, isEmpty, reason: asks.join('\n'));
     final bad = await disagreements(d, 'gary');

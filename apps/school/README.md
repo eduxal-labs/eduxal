@@ -28,6 +28,11 @@ Windows, macOS and Linux. Spec: project files `app-design/requirements.md`; mock
 - Plain words, no role names or permission tables. Every action has an icon (`actionIcon`).
 - Confirm before anything that tells guardians, cannot be undone, or removes data from the device.
 
+## Pay and Finance
+Finance has Overview, Fees, Expenses, Requests and Salaries. Salaries has Staff (everyone paid, and their pay), Runs and Advances; Requests lists each department's requests still going.
+Every staff member and teacher has their own **Pay** page (payslips, advances) whatever else they may do. A refusal by the school is said at once where the person is
+(`SchoolSync.onRefused`), as well as listed on Home. Widget tests: `test/salaries_test.dart` (set `SHOTS=/some/folder` to write pictures of each page at phone and wide size in the app's fonts; they are not kept in the repository).
+
 ## Run and check
     flutter build linux --debug --dart-define=DEMO=true --dart-define=START=sunrise/classes
     tool/shot.sh /tmp/x.png 390x844      # phone size; 1280x800 for desktop

@@ -173,7 +173,7 @@ class Grant {
 const storeGuard = 11;
 
 class Access {
-  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.shut = const {}, this.self, this.online = false, this.offline = true, this.test = false, this.teacher = false});
+  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.shut = const {}, this.self, this.online = false, this.offline = true, this.test = false, this.teacher = false, this.staff = false});
 
   /// This is the online school (lib/online/), and whether I am one of its teachers.
   final bool online;
@@ -181,6 +181,9 @@ class Access {
   /// The school has the ordinary school features (terms, classes and fees run by the school): Offline, not Online.
   final bool offline;
   final bool teacher;
+
+  /// I am on the school's staff (a staff row that is not marked left): teachers are staff too. Staff have their own Pay page.
+  final bool staff;
 
   /// A Test school (either type): shows the Test tools. It shows exactly its own type's screens.
   final bool test;
@@ -367,7 +370,7 @@ class Access {
       }
     }
     final shut = {for (final r in db.select('SELECT id FROM streams WHERE closed IS NOT NULL')) hexOf(r['id'])};
-    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, shut: shut, self: self, online: online, offline: offline, test: test, teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0);
+    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, shut: shut, self: self, online: online, offline: offline, test: test, teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0, staff: db.count('SELECT count(*) FROM staff WHERE user = ? AND status <> 2', [me]) > 0);
   }
 
   /// What relationship `id` covers for this user (empty when no grant uses it).

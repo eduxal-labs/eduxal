@@ -91,6 +91,10 @@ enum Resource {
   RESOURCE_PAYSLIPS = 81;
   RESOURCE_CLOSINGS = 82;
   RESOURCE_TALLIES = 83;
+  RESOURCE_ADVANCES = 84;
+  RESOURCE_RECOVERIES = 85;
+  RESOURCE_CHARGES = 86;
+  RESOURCE_PAYRULES = 87;
   RESOURCE_STORES = 110;
   RESOURCE_STOCK = 111;
   RESOURCE_BATCHES = 112;
@@ -1962,9 +1966,27 @@ enum PayAction {
   PAY_LIST = 0; // List (read)
   PAY_VIEW = 1; // View (read)
   PAY_SET = 2; // Set pay
+  PAY_SAVE = 3; // Save pay
+  PAY_MANY = 4; // Set pay for several
 }
 message PaySet {
   bytes user = 1; // 12-byte id
+  sint64 basic = 2; // cents
+  optional string note = 3;
+}
+message PaySave {
+  bytes user = 1; // 12-byte id
+  sint64 basic = 2; // cents
+  optional string note = 3;
+  message LinesItem {
+    sint64 kind = 1;
+    string name = 2;
+    sint64 amount = 3; // cents
+  }
+  repeated LinesItem lines = 4;
+}
+message PayMany {
+  repeated bytes users = 1; // 12-byte id
   sint64 basic = 2; // cents
   optional string note = 3;
 }
@@ -1997,6 +2019,7 @@ enum RunsAction {
   RUNS_PAY = 6; // Pay
   RUNS_REPAY = 7; // Pay again
   RUNS_DISCARD = 8; // Discard
+  RUNS_RECOVER = 9; // Recover
 }
 message RunsCreate {
   bytes id = 1; // 12-byte id
@@ -2022,6 +2045,12 @@ message RunsRepay {
 }
 message RunsDiscard {
   bytes id = 1; // 12-byte id
+}
+message RunsRecover {
+  bytes id = 1; // 12-byte id
+  bytes user = 2; // 12-byte id
+  bytes advance = 3; // 12-byte id
+  sint64 amount = 4;
 }
 
 // ---- payslips (81) ----
@@ -2052,6 +2081,76 @@ message ClosingsReopen {
 // ---- tallies (83) ----
 enum TalliesAction {
   TALLIES_VIEW = 0; // View (read)
+}
+
+// ---- advances (84) ----
+enum AdvancesAction {
+  ADVANCES_LIST = 0; // List (read)
+  ADVANCES_REQUEST = 1; // Ask for an advance
+  ADVANCES_WITHDRAW = 2; // Withdraw
+  ADVANCES_APPROVE = 3; // Approve
+  ADVANCES_REFUSE = 4; // Refuse
+  ADVANCES_PAY = 5; // Pay out
+}
+message AdvancesRequest {
+  bytes id = 1; // 12-byte id
+  sint64 amount = 2; // cents
+  sint64 months = 3;
+  string reason = 4;
+}
+message AdvancesWithdraw {
+  bytes id = 1; // 12-byte id
+}
+message AdvancesApprove {
+  bytes id = 1; // 12-byte id
+  optional sint64 amount = 2; // cents
+  optional sint64 months = 3;
+  optional string note = 4;
+}
+message AdvancesRefuse {
+  bytes id = 1; // 12-byte id
+  string reason = 2;
+}
+message AdvancesPay {
+  bytes id = 1; // 12-byte id
+  bytes expense = 2; // 12-byte id
+  sint64 method = 3;
+  optional string reference = 4;
+}
+
+// ---- recoveries (85) ----
+enum RecoveriesAction {
+  RECOVERIES_LIST = 0; // List (read)
+}
+
+// ---- charges (86) ----
+enum ChargesAction {
+  CHARGES_LIST = 0; // List (read)
+  CHARGES_ADD = 1; // Add charge
+  CHARGES_REMOVE = 2; // Remove charge
+}
+message ChargesAdd {
+  bytes id = 1; // 12-byte id
+  bytes user = 2; // 12-byte id
+  optional bytes run = 3; // 12-byte id
+  optional sint64 month = 4;
+  sint64 kind = 5;
+  string reason = 6;
+  sint64 amount = 7; // cents
+}
+message ChargesRemove {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- payrules (87) ----
+enum PayrulesAction {
+  PAYRULES_VIEW = 0; // View (read)
+  PAYRULES_SET = 1; // Set limits
+}
+message PayrulesSet {
+  sint64 cap = 1;
+  sint64 open = 2;
+  sint64 months = 3;
 }
 
 // ---- stores (110) ----

@@ -43,6 +43,7 @@ import '../screens/classes_scan.dart' show ScanUploads;
 import '../screens/finance.dart';
 import '../screens/finance_data.dart' show hasFinance;
 import '../screens/requests.dart';
+import '../screens/staff_pay.dart';
 import '../screens/file_queue.dart';
 import '../screens/office.dart';
 import '../screens/school_tab.dart';
@@ -96,6 +97,8 @@ const _destInfo = {
   // money has a tab of its own: Overview, Fees, Expenses, Purchases, Salaries (fees used to sit inside a term)
   'finance': Dest('finance', 'Finance', Icons.account_balance_wallet_outlined, 'Money'),
   'requests': Dest('requests', 'Requests', Icons.assignment_outlined, 'Money'),
+  // every staff member's and teacher's own payslips and advances, whatever else they may do in Finance
+  'pay': Dest('pay', 'Pay', Icons.payments_outlined, 'Money'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
   'records': Dest('records', 'Records', LucideIcons.package, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
@@ -109,7 +112,7 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'people', 'terms', 'roles', 'history', 'records', 'school', 'test'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'pay', 'people', 'terms', 'roles', 'history', 'records', 'school', 'test'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
@@ -118,7 +121,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || k == 'school' || (k == 'test' && a.owner && a.test)) k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || (k == 'pay' && hasPay(a)) || k == 'school' || (k == 'test' && a.owner && a.test)) k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -159,6 +162,7 @@ Widget destPage(String key) => switch (key) {
   'academics' => const AcademicsScreen(),
   'finance' => const FinanceScreen(),
   'requests' => const RequestsPage(),
+  'pay' => const StaffPayPage(),
   _ => areaPage(key),
 };
 

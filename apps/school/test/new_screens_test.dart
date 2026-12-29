@@ -31,6 +31,8 @@ import 'package:eduxal_school/screens/office_health.dart';
 import 'package:eduxal_school/screens/purchases.dart';
 import 'package:eduxal_school/screens/records.dart';
 import 'package:eduxal_school/screens/requests.dart';
+import 'package:eduxal_school/screens/salaries.dart';
+import 'package:eduxal_school/screens/salaries_runs.dart';
 import 'package:eduxal_school/screens/school_tab.dart';
 import 'package:eduxal_school/screens/fees_edit.dart' show centsOf;
 import 'package:eduxal_school/screens/finance_data.dart';
@@ -202,7 +204,7 @@ void main() {
     group('$label', () {
       testWidgets('Finance tabs', (t) async {
         final s = await school();
-        for (final tab in ['overview', 'expenses', 'purchases', 'salaries']) {
+        for (final tab in ['overview', 'expenses', 'requests', 'salaries']) {
           await shot(t, s, 'finance-$tab-$label', FinanceScreen(tab: tab), size: size, text: text);
         }
       });
@@ -217,6 +219,7 @@ void main() {
         await shot(t, s, 'pay-$label', PayPage(user: bytesOf(me), name: longName), size: size, text: text);
         await shot(t, s, 'closings-$label', const ClosingsPage(), size: size, text: text);
         await shot(t, s, 'run-$label', RunPage(id: hexOf(id(62))), size: size, text: text);
+        await shot(t, s, 'payslip-$label', PayslipPage(run: id(62), user: bytesOf(me), name: longName), size: size, text: text);
       });
 
       testWidgets('Requests for a plain staff member', (t) async {
@@ -224,7 +227,6 @@ void main() {
           'purchases': ['list', 'view', 'create', 'edit', 'submit', 'revise', 'discard'],
           'needs': ['list', 'add', 'edit', 'remove', 'link'],
           'categories': ['list'],
-          'payslips': ['mine'],
         });
         expect(hasFinance(s.access), isFalse);
         expect(hasRequests(s.access), isTrue);
