@@ -185,6 +185,18 @@ String makeWords(Object e) {
 /// An answer that says the school got the call and refused it (so repeating it will not help), not one that got lost.
 bool _refused(Object e) => e is ApiError && e.status >= 400 && e.status < 500 && e.status != 408 && e.status != 429;
 
+/// The run going on, which tells its listeners again each time it moves on (the same run changes under them).
+class RunNotifier extends ChangeNotifier {
+  MakeRun? _value;
+  MakeRun? get value => _value;
+  set value(MakeRun? v) {
+    _value = v;
+    notifyListeners();
+  }
+
+  void touch() => notifyListeners();
+}
+
 /// The "Make" side of one school: what it can make, runs, and what has been made. One per school, shared by every page.
 class MakeService extends ChangeNotifier {
   MakeService(this.school, this.call, {this.read, this.write, this.pause = const Duration(milliseconds: 600)});
@@ -313,7 +325,7 @@ class MakeService extends ChangeNotifier {
   // ---- runs ----
 
   /// The run going on now, for the sheet to show.
-  final running = ValueNotifier<MakeRun?>(null);
+  final running = RunNotifier();
 
   /// What the last run finished with; the sheet reads it when it opens again.
   MakeRun? last;
@@ -337,8 +349,7 @@ class MakeService extends ChangeNotifier {
           ..total = (r['total'] as num?)?.toInt() ?? run.total
           ..made = (r['made'] as num?)?.toInt() ?? run.made
           ..done = r['done'] == true;
-        running.value = null;
-        running.value = run; // tell the listeners again
+        running.touch(); // the step moved on
       } catch (e) {
         if (_refused(e)) {
           run.error = makeWords(e);

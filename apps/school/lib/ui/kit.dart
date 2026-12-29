@@ -643,6 +643,10 @@ Future<T?> openSheet<T>(
 /// Keys of the dialogs and sheets that are opening or open now.
 final _opening = <Object>{};
 
+/// For tests: forget dialogs a finished test left open.
+@visibleForTesting
+void forgetOpenDialogs() => _opening.clear();
+
 /// Opens a dialog or sheet unless the same one ([key]) is already opening or open: a second tap
 /// while it opens, or while slow checks before it run, does nothing instead of stacking a copy.
 Future<T?> openOnce<T>(Object key, Future<T?> Function() open) async {

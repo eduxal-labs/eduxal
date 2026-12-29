@@ -37,7 +37,8 @@ class MakeSheet extends StatefulWidget {
 }
 
 class _MakeSheetState extends State<MakeSheet> {
-  late final MakeService svc;
+  late MakeService svc;
+  bool _ready = false;
   Maker? maker;
   Json options = {};
   MakePreview? preview;
@@ -49,24 +50,22 @@ class _MakeSheetState extends State<MakeSheet> {
   bool _asked = false;
 
   @override
-  void initState() {
-    super.initState();
-    svc = widget.service ?? MakeService.of(School.of(context).id);
-    svc.running.addListener(_ran);
-  }
-
-  @override
   void dispose() {
     _wait?.cancel();
-    svc.running.removeListener(_ran);
+    if (_ready) svc.running.removeListener(_ran);
     super.dispose();
   }
 
-  bool get _online => School.maybeOf(context)?.sync.online ?? true;
+  bool get _online => School.maybeOf(context)?.sync.onlineNow.value ?? true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_ready) {
+      _ready = true;
+      svc = widget.service ?? MakeService.of(School.of(context).id);
+      svc.running.addListener(_ran);
+    }
     // load when the school is reachable (and again when the connection comes back)
     if (_online && maker == null && !loading && !_asked) {
       _asked = true;
@@ -96,6 +95,7 @@ class _MakeSheetState extends State<MakeSheet> {
       error = null;
     });
     try {
+      await svc.ensure(); // what the school can make, to know which missing things it could make first
       final m = await svc.maker(widget.make);
       if (!mounted) return;
       if (m == null) {
@@ -227,7 +227,7 @@ class _MakeSheetState extends State<MakeSheet> {
   List<Widget> _missing() => [
     for (final n in needs) ...[
       Note(n.message, tint: Tint.amber, icon: Icons.info_outline),
-      if (n.maker != null && MakeService.of(School.of(context).id).offers(n.maker!)) ...[
+      if (n.maker != null && svc.offers(n.maker!)) ...[
         const SizedBox(height: 10),
         FilledButton.icon(
           key: Key('first_${n.maker}'),

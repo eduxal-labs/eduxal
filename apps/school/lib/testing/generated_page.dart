@@ -63,7 +63,7 @@ class _GeneratedPageState extends State<GeneratedPage> {
   @override
   Widget build(BuildContext context) {
     final l = items;
-    final online = School.maybeOf(context)?.sync.online ?? true;
+    final online = School.maybeOf(context)?.sync.onlineNow.value ?? true;
     return DrillPage(
       title: 'Generated',
       subtitle: 'Made-up rows in this Test school',
