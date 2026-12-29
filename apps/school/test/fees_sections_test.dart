@@ -246,7 +246,7 @@ void main() {
       insertRow(s.db, 'allocations', {'id': idOf(101 + i), 'stream': idOf(20 + i), 'subject': idOf(100), 'teacher': idOf(9), 'weekly': 5});
     }
     s.db.execute('UPDATE streams SET closed = 1 WHERE id = ?', [idOf(21)]);
-    expect(teachesOf(s.db, idOf(9)), 'Mathematics Grade 1 Blue');
+    expect(teachesOf(s.db, idOf(9)), 'Mathematics 1 Blue');
     s.db.execute('UPDATE streams SET closed = 1');
     expect(teachesOf(s.db, idOf(9)), '');
     expect(rolesOf(s.db, idOf(9)), isNot(contains('Teaches')));
