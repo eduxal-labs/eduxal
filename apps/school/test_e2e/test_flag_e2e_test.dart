@@ -260,7 +260,7 @@ void main() {
       var v = view(old);
       // Old data says only kind 2: it is a Test school for certain; its type was not saved, so it reads as Offline until the school answers.
       expect((v.kind, v.test, v.online), (0, true, false), reason: 'opened from saved data, before any server answer');
-      expect(v.sections, contains('test'));
+      expect(v.access.test, isTrue);
       expect(v.sections, isNot(contains('online')));
       expect(d.store.school(m.id)!['test'], 1);
       // the list from System corrects the saved row
@@ -274,7 +274,7 @@ void main() {
       v = view(old);
       expect((v.kind, v.test, v.online), (type, true, type == 1), reason: 'corrected by the school');
       expect(v.sections.contains('online'), type == 1);
-      expect(v.sections, contains('test'));
+      expect(v.access.test, isTrue);
       await d.sync.close();
     });
   }
