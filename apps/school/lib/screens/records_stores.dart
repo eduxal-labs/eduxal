@@ -100,6 +100,7 @@ class _StoresPageState extends State<StoresPage> {
     body: 'A store is a place that holds stock: the kitchen, the lab, the library, the general store.',
     addIcon: Icons.add,
     addLabel: 'Add a store',
+    make: const Make('stock'),
     onAdd: s.access.anywhere('stores', 'add') ? () => addStore(c) : null,
   );
 }

@@ -126,7 +126,13 @@ int needsCount(Db db, Access a) {
   return d.rejected.length + d.needs.length;
 }
 
-List<Map<String, Object?>> pendingInvites() => session.user.schools().where((x) => x['membership'] == 0).toList();
+List<Map<String, Object?>> pendingInvites() {
+  try {
+    return session.user.schools().where((x) => x['membership'] == 0).toList();
+  } catch (_) {
+    return const []; // no signed-in user (a screen test)
+  }
+}
 
 /// [cash] formats cents in the school's currency (SchoolCtx.cash); without it, plain numbers.
 /// [invites]: the user's invitations to other schools (from the user file), shown as Needs you.

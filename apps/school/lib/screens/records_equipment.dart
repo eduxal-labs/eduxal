@@ -73,6 +73,7 @@ List<Widget> equipmentList(BuildContext context, SchoolCtx s, {List<Map<String, 
         body: 'Keep each single thing here: its tag, where it is, what shape it is in and when it was serviced.',
         addIcon: Icons.add,
         addLabel: 'Add equipment',
+        make: const Make('assets'),
         onAdd: onAdd ?? (s.access.anywhere('assets', 'add') ? () => addAsset(context) : null),
       ),
     ];

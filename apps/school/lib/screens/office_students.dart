@@ -237,16 +237,25 @@ class _StudentsAreaState extends State<StudentsArea> {
                 addIcon: LucideIcons.userPlus,
                 addLabel: 'Admit a student',
                 onAdd: canAdmit ? admit : null,
+                make: const Make('students'),
               ),
             ],
           );
         }
         return SectionPage(
-          fab: canAdmit ? areaFab(context, 'Admit a student', admit) : null,
+          fab: canAdmit ? areaFab(context, 'Admit a student', admit, make: const Make('students')) : null,
           children: [
             AreaHead(
               'Students',
-              more: [if (canAdmit && isWide(context)) Tip(icon: LucideIcons.userPlus, label: 'Admit a student', primary: true, onPressed: admit)],
+              more: [
+                if (canAdmit && isWide(context))
+                  MakeAnchor(
+                    make: const Make('students'),
+                    onManual: admit,
+                    manualTip: 'Admit a student',
+                    builder: (c, press) => Tip(icon: LucideIcons.userPlus, label: 'Admit a student', primary: true, onPressed: press),
+                  ),
+              ],
             ),
             filters,
             list,

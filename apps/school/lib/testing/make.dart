@@ -197,6 +197,13 @@ class RunNotifier extends ChangeNotifier {
   void touch() => notifyListeners();
 }
 
+/// A message to the person; where there is no screen (a test of the calls alone) it is left unsaid.
+void _say(String text, {bool bad = false, String? action, VoidCallback? onAction}) {
+  try {
+    toast(text, bad: bad, action: action, onAction: onAction);
+  } catch (_) {}
+}
+
 /// The "Make" side of one school: what it can make, runs, and what has been made. One per school, shared by every page.
 class MakeService extends ChangeNotifier {
   MakeService(this.school, this.call, {this.read, this.write, this.pause = const Duration(milliseconds: 600)});
@@ -366,9 +373,9 @@ class MakeService extends ChangeNotifier {
     running.value = null;
     unawaited(refresh());
     if (run.error == null) {
-      toast(madeWords(run), action: 'Undo', onAction: () => unawaited(undo(run.id)));
+      _say(madeWords(run), action: 'Undo', onAction: () => unawaited(undo(run.id)));
     } else {
-      toast(run.error!, bad: true);
+      _say(run.error!, bad: true);
     }
     return run;
   }
@@ -390,12 +397,12 @@ class MakeService extends ChangeNotifier {
       do {
         r = await call('POST', 'made/$run/undo');
       } while (r['done'] != true && ((r['left'] as num?)?.toInt() ?? 0) > 0);
-      toast('Taken back');
+      _say('Taken back');
       unawaited(refresh());
       return null;
     } catch (e) {
       final why = makeWords(e);
-      toast(why, bad: true);
+      _say(why, bad: true);
       return why;
     }
   }
@@ -407,12 +414,12 @@ class MakeService extends ChangeNotifier {
       do {
         r = await call('POST', 'made/clear');
       } while (r['done'] != true && ((r['left'] as num?)?.toInt() ?? 0) > 0);
-      toast('Everything generated was taken back');
+      _say('Everything generated was taken back');
       unawaited(refresh());
       return null;
     } catch (e) {
       final why = makeWords(e);
-      toast(why, bad: true);
+      _say(why, bad: true);
       return why;
     }
   }

@@ -197,6 +197,7 @@ class ExamPage extends StatelessWidget {
                   ? PlusButton(
                       tooltip: 'Add a paper',
                       onPressed: () => addPaper(context, exam: e),
+                      make: Make('exams', context: {'exam': exam}),
                     )
                   : null,
               children: [

@@ -77,12 +77,17 @@ class GradesArea extends StatelessWidget {
         final canAdd = s.access.anywhere('streams', 'create');
         final curricula = {for (final g in grades) g.curriculum}.length;
         return SectionPage(
-          fab: canAdd && grades.isNotEmpty && !isWide(context) ? AddFab(tooltip: 'Add a grade', onPressed: () => addGrade(context, year)) : null,
+          fab: canAdd && grades.isNotEmpty && !isWide(context) ? AddFab(tooltip: 'Add a grade', onPressed: () => addGrade(context, year), make: const Make('grades')) : null,
           children: [
             Heading(
               'Grades',
               trailing: canAdd && grades.isNotEmpty && isWide(context)
-                  ? FilledButton.icon(onPressed: () => addGrade(context, year), icon: const Icon(Icons.add, size: 18), label: const Text('Add'))
+                  ? MakeAnchor(
+                      make: const Make('grades'),
+                      onManual: () => addGrade(context, year),
+                      manualTip: 'Add a grade',
+                      builder: (c, press) => FilledButton.icon(onPressed: press, icon: const Icon(Icons.add, size: 18), label: const Text('Add')),
+                    )
                   : null,
             ),
             if (grades.isEmpty)
@@ -93,6 +98,7 @@ class GradesArea extends StatelessWidget {
                 addIcon: LucideIcons.layersPlus,
                 addLabel: 'Add a grade',
                 onAdd: canAdd ? () => addGrade(context, year) : null,
+                make: const Make('grades'),
               ),
             for (final cur in {for (final g in grades) g.curriculum})
               Group(
@@ -233,10 +239,11 @@ class _GradePageState extends State<GradePage> {
         final canClose = tab != 'all' && canCloseStream(a, tab, widget.grade);
         final inner = _innerFor(tab);
         final tabs = Segments<String>(items: [('all', 'All'), for (final st in d.streams) (st.$1, st.$2)], value: tab, onChanged: (v) => setState(() => _tab = v));
-        final addStreamButton = IconButton.outlined(
-          tooltip: 'Add a class to ${d.name}',
-          onPressed: () => addStream(context, widget.grade, widget.year),
-          icon: const Icon(LucideIcons.layersPlus, size: 20),
+        final addStreamButton = MakeAnchor(
+          make: Make('streams', context: {'grade': widget.grade}),
+          onManual: () => addStream(context, widget.grade, widget.year),
+          manualTip: 'Add a class to ${d.name}',
+          builder: (c, press) => IconButton.outlined(tooltip: 'Add a class to ${d.name}', onPressed: press, icon: const Icon(LucideIcons.layersPlus, size: 20)),
         );
         void addStudents() => go(context, AddStudentsPage(stream: tab));
         void addSub() => addSubject(context, stream: tab, grade: widget.grade);
@@ -253,9 +260,9 @@ class _GradePageState extends State<GradePage> {
         final fab = isWide(context) || tab == 'all'
             ? null
             : inner == 'students' && canPlace && d.students > 0
-            ? AddFab(tooltip: 'Add students', onPressed: addStudents)
+            ? AddFab(tooltip: 'Add students', onPressed: addStudents, make: Make('students', context: {'stream': tab}))
             : inner == 'subjects' && canAllocate && d.subjects > 0
-            ? AddFab(tooltip: 'Add a subject', onPressed: addSub)
+            ? AddFab(tooltip: 'Add a subject', onPressed: addSub, make: Make('subjects_teachers', context: {'stream': tab}))
             : null;
         final Widget content = tab == 'all'
             ? SectionPage(
@@ -384,11 +391,12 @@ class _StreamTab extends StatelessWidget {
                 addIcon: LucideIcons.userPlus,
                 addLabel: 'Add students',
                 onAdd: onAddStudents,
+                make: Make('students', context: {'stream': stream}),
               )
             : Group(
                 title: '',
                 top: 12,
-                trailing: onAddStudents != null && wide ? PlusButton(tooltip: 'Add students', onPressed: onAddStudents!) : null,
+                trailing: onAddStudents != null && wide ? PlusButton(tooltip: 'Add students', onPressed: onAddStudents!, make: Make('students', context: {'stream': stream})) : null,
                 children: [
                   for (final p in v.students)
                     Item(
@@ -414,11 +422,12 @@ class _StreamTab extends StatelessWidget {
                 addIcon: LucideIcons.bookPlus,
                 addLabel: 'Add a subject',
                 onAdd: onAddSubject,
+                make: Make('subjects_teachers', context: {'stream': stream}),
               )
             : Group(
                 title: '',
                 top: 12,
-                trailing: onAddSubject != null && wide ? PlusButton(tooltip: 'Add a subject', onPressed: onAddSubject!) : null,
+                trailing: onAddSubject != null && wide ? PlusButton(tooltip: 'Add a subject', onPressed: onAddSubject!, make: Make('subjects_teachers', context: {'stream': stream})) : null,
                 children: [
                   for (final sub in v.subjects)
                     Item(
@@ -615,7 +624,13 @@ class _SubjectPageState extends State<SubjectPage> {
               ),
           ],
         );
-        final addButton = IconButton.outlined(tooltip: _tab == 'assignments' ? 'New assignment' : 'New assessment', onPressed: add, icon: const Icon(Icons.add, size: 20));
+        final workMake = Make(_tab == 'assignments' ? 'homework' : 'assessments', context: {'stream': stream});
+        final addButton = MakeAnchor(
+          make: workMake,
+          onManual: add,
+          manualTip: _tab == 'assignments' ? 'New assignment' : 'New assessment',
+          builder: (c, press) => IconButton.outlined(tooltip: _tab == 'assignments' ? 'New assignment' : 'New assessment', onPressed: press, icon: const Icon(Icons.add, size: 20)),
+        );
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 4,
@@ -653,7 +668,7 @@ class _SubjectPageState extends State<SubjectPage> {
             ],
           ),
           body: SectionPage(
-            fab: canAdd && !isWide(context) ? AddFab(tooltip: _tab == 'assignments' ? 'New assignment' : 'New assessment', onPressed: add) : null,
+            fab: canAdd && !isWide(context) ? AddFab(tooltip: _tab == 'assignments' ? 'New assignment' : 'New assessment', onPressed: add, make: workMake) : null,
             children: [
               Row(
                 children: [

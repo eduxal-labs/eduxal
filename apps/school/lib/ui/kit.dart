@@ -638,7 +638,8 @@ Future<T?> openSheet<T>(
   String? action,
   Future<T?> Function(BuildContext)? onAction,
   bool danger = false,
-}) => openOnce('sheet:$title', () => _openSheet<T>(context, title: title, builder: builder, action: action, onAction: onAction, danger: danger));
+  bool scrolls = true,
+}) => openOnce('sheet:$title', () => _openSheet<T>(context, title: title, builder: builder, action: action, onAction: onAction, danger: danger, scrolls: scrolls));
 
 /// Keys of the dialogs and sheets that are opening or open now.
 final _opening = <Object>{};
@@ -665,13 +666,15 @@ Future<T?> _openSheet<T>(
   String? action,
   Future<T?> Function(BuildContext)? onAction,
   bool danger = false,
+  bool scrolls = true,
 }) {
+  // [scrolls] false: the builder lays out its own scrolling part and anything that stays in view (a button at the bottom)
   Widget body(BuildContext c) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Flexible(
-        child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: builder(c)),
+        child: scrolls ? SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: builder(c)) : Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: builder(c)),
       ),
       if (action != null)
         Padding(

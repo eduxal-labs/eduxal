@@ -70,6 +70,7 @@ class HealthArea extends StatelessWidget {
           title: 'Health',
           action: canLog ? 'Log' : null,
           onAction: () => go(context, s.access.anywhere('visits', 'record') ? const CareVisitPage() : const VisitPage()),
+          make: const Make('visits'),
           rail: [criticalGroup],
           children: [
             const SizedBox(height: 10),
@@ -110,7 +111,7 @@ class HealthArea extends StatelessWidget {
             Group(
               title: 'All conditions',
               empty: critical.isEmpty ? 'No conditions recorded.' : 'None besides the critical ones.',
-              trailing: s.access.anywhere('conditions', 'add') ? PlusButton(tooltip: 'Add a condition', onPressed: () => openCondition(context)) : null,
+              trailing: s.access.anywhere('conditions', 'add') ? PlusButton(tooltip: 'Add a condition', make: const Make('conditions'), onPressed: () => openCondition(context)) : null,
               children: [for (final c in conditions.where((c) => c['severity'] != 2)) _condition(context, c)],
             ),
           ],

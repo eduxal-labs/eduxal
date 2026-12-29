@@ -281,7 +281,7 @@ class StudentPage extends StatelessWidget {
           title: 'Guardians',
           count: d.guardians.length + d.pending.length,
           empty: 'No guardian yet. Invite one so the family gets the app.',
-          trailing: canLink ? PlusButton(tooltip: 'Invite a guardian', onPressed: () => _addGuardian(context, name)) : null,
+          trailing: canLink ? PlusButton(tooltip: 'Invite a guardian', onPressed: () => _addGuardian(context, name), make: Make('guardians', context: {'student': student})) : null,
           children: [
             for (final g in d.guardians)
               Item(

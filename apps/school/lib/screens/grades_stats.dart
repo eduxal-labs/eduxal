@@ -159,6 +159,7 @@ class GradeStatsView extends StatelessWidget {
         addIcon: LucideIcons.layersPlus,
         addLabel: 'Add a class',
         onAdd: onAddClass,
+        make: Make('streams', context: {'grade': grade}),
       );
     }
     return SchoolWatch<GradeStats>(

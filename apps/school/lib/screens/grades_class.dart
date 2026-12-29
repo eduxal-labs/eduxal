@@ -190,6 +190,7 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
         leadingWidth: 62,
         leading: const Center(child: BackSquare(size: 40)),
         title: Text('Add students · $name', style: Ex.heading(size: 17)),
+        actions: [MakeTool(make: Make('placements', context: {'stream': widget.stream})), const SizedBox(width: 8)],
       ),
       bottomNavigationBar: _picked.isEmpty
           ? null
@@ -350,6 +351,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
                   onPressed: week.last >= today ? null : () => setState(() => _on = _lastSchoolDay((_on + 7 * _oneDay).clamp(0, today))),
                   icon: const Icon(LucideIcons.chevronRight, size: 20),
                 ),
+                MakeTool(make: Make('attendance', context: {'stream': widget.stream})),
               ],
             ),
             const SizedBox(height: 10),

@@ -33,7 +33,6 @@ class FakeMake {
 
   /// Fail the next call with a refusal.
   ApiError? failNext;
-  var _undone = <String, int>{};
   final progress = <String, int>{};
 
   static const labels = {

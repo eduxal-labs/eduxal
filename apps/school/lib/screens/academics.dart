@@ -102,12 +102,17 @@ class AcademicsScreen extends StatelessWidget {
           byYear.putIfAbsent(y, () => []).add(t);
         }
         return SectionPage(
-          fab: canCreate && terms.isNotEmpty && isWide(context) == false ? AddFab(tooltip: 'Create a term', onPressed: () => createTerm(context)) : null,
+          fab: canCreate && terms.isNotEmpty && isWide(context) == false ? AddFab(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms')) : null,
           children: [
             Heading(
               'Academics',
               trailing: canCreate && terms.isNotEmpty && isWide(context)
-                  ? Tip(icon: LucideIcons.calendarPlus, label: 'Create a term', onPressed: () => createTerm(context))
+                  ? MakeAnchor(
+                      make: const Make('terms'),
+                      onManual: () => createTerm(context),
+                      manualTip: 'Create a term',
+                      builder: (c, press) => Tip(icon: LucideIcons.calendarPlus, label: 'Create a term', onPressed: press),
+                    )
                   : null,
             ),
             if (terms.isEmpty)
@@ -118,6 +123,7 @@ class AcademicsScreen extends StatelessWidget {
                 addIcon: LucideIcons.calendarPlus,
                 addLabel: 'Create a term',
                 onAdd: canCreate ? () => createTerm(context) : null,
+                make: const Make('terms'),
               ),
             if (terms.isNotEmpty && canCreate && !terms.any((t) => t.starts > now))
               Padding(
