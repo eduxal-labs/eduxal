@@ -3,6 +3,8 @@
 
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import 'dart:typed_data';
+
 import '../api.dart';
 import '../content/paper_pdf.dart';
 import '../content/store.dart';
@@ -88,7 +90,7 @@ class FillPapersPage extends StatefulWidget {
 class _FillPapersPageState extends State<FillPapersPage> {
   List<Map<String, dynamic>> students = [];
   String? one, error;
-  bool all = true, ai = false, busy = false;
+  bool all = true, ai = false, busy = false, leave = false;
   int done = 0, total = 0;
 
   @override
@@ -112,7 +114,7 @@ class _FillPapersPageState extends State<FillPapersPage> {
     });
     try {
       for (final x in who) {
-        await (widget.writer?.call('${x['student']}', ai) ?? handIn(widget.call, widget.school, widget.set, '${x['student']}', ai: ai, hand: widget.hand));
+        await (widget.writer?.call('${x['student']}', ai) ?? handIn(widget.call, widget.school, widget.set, '${x['student']}', ai: ai, hand: widget.hand, leaveOutLast: leave));
         if (mounted) setState(() => done++);
       }
     } catch (e) {
@@ -139,6 +141,7 @@ class _FillPapersPageState extends State<FillPapersPage> {
               items: [for (final x in students) DropdownMenuItem(value: '${x['student']}', child: Text('${x['name']}'))],
               onChanged: busy ? null : (v) => setState(() => one = v),
             ),
+          SwitchListTile(key: const Key('leaveOut'), value: leave, onChanged: busy ? null : (v) => setState(() => leave = v), title: const Text('Leave out the last page'), subtitle: const Text('To see what a paper with a page missing looks like when it is scanned.')),
           SwitchListTile(key: const Key('aiWords'), value: ai, onChanged: busy ? null : (v) => setState(() => ai = v), title: const Text('Reword answers with AI'), subtitle: const Text('Off by default. When marking AI is on, answers may sound more like a student. It uses one of today’s marking runs for each paper.')),
           const SizedBox(height: 8),
           FilledButton(key: const Key('write'), onPressed: busy || (!all && one == null) ? null : _run, child: Text(busy ? 'Writing…' : 'Write and hand in')),
@@ -157,7 +160,7 @@ String fillWords(int done, int total) => total == 0 ? '' : done >= total ? '$tot
 
 /// One student's filled-in paper: the paper they would normally get (same questions, versions and QR codes), the answers in
 /// handwriting, sent to the school as a scan of that paper.
-Future<void> handIn(TestCall call, SchoolCtx? school, String set, String student, {bool ai = false, Hand? hand}) async {
+Future<void> handIn(TestCall call, SchoolCtx? school, String set, String student, {bool ai = false, Hand? hand, bool leaveOutLast = false}) async {
   final s = school!;
   final sheet = await call('GET', 'sets/$set/sheet/$student${ai ? '?words=ai' : ''}');
   final view = await call('GET', 'sets/$set');
@@ -172,9 +175,27 @@ Future<void> handIn(TestCall call, SchoolCtx? school, String set, String student
   final paper = StudentPaper(student: student, name: '${sheet['name']}', number: '${sheet['number']}', klass: klass, questions: questions);
   final font = hand ?? Hand(await handFont(), {for (final a in answers) '$student/${a['question']}': [for (final w in (a['write'] as List)) '$w']}, seed: student.codeUnits.fold(1, (h, c) => (h * 31 + c) & 0x7fffffff));
   final bytes = await buildPapers(PaperInfo(school: s.name, title: '${sheet['title']}', subject: '', item: item), [paper], store, hand: hand == null ? font : Hand(hand.font, {for (final a in answers) '$student/${a['question']}': [for (final w in (a['write'] as List)) '$w']}, seed: hand.seed));
-  await api.putScan(s.id, hexOf(newId()), bytes, 'application/pdf', item: item);
+  await api.putScan(s.id, hexOf(newId()), leaveOutLast ? dropLastPage(bytes) : bytes, 'application/pdf', item: item);
 }
 
+/// The same PDF without its last page (a paper handed in with a page missing). A paper of one page is left alone. The PDFs the app makes keep
+/// their page list in plain text, so the last page is taken out of it without moving anything else.
+Uint8List dropLastPage(Uint8List pdf) {
+  final text = String.fromCharCodes(pdf);
+  final m = RegExp(r'/Kids\[([^\]]*)\]/Count (\d+)').firstMatch(text);
+  if (m == null) return pdf;
+  final refs = RegExp(r'\d+ 0 R').allMatches(m.group(1)!).toList();
+  if (refs.length < 2) return pdf;
+  final last = refs.last, base = m.start + '/Kids['.length;
+  final out = Uint8List.fromList(pdf);
+  for (var i = base + last.start; i < base + last.end; i++) {
+    out[i] = 0x20;
+  }
+  final count = '/Count ${refs.length - 1}'.padRight('/Count ${m.group(2)}'.length);
+  final at = m.end - '/Count ${m.group(2)}'.length;
+  out.setRange(at, m.end, count.codeUnits);
+  return out;
+}
 
 class AccuracyPage extends StatefulWidget {
   const AccuracyPage({super.key, required this.call, required this.set, this.run});

@@ -28,6 +28,13 @@ Windows, macOS and Linux. Spec: project files `app-design/requirements.md`; mock
 - Plain words, no role names or permission tables. Every action has an icon (`actionIcon`).
 - Confirm before anything that tells guardians, cannot be undone, or removes data from the device.
 
+## Student papers
+Each student's own paper is chosen on a device (`content/compose.dart`) and pinned in the school's `picks` (`content/pins.dart`, first pin stands), so the
+Questions button of a student's row on the scan page (`screens/classes_papers.dart`), a second print and the marking are about the same questions.
+`content/paper_pdf.dart` makes two kinds of PDF: with answer spaces (page code at the top, layout 3) and compact (questions only, layout 4; not
+scanned). `content/paper_state.dart` says what a scanned paper still lacks, by the rule the school keeps (a paper is marked only when complete).
+`test/paper_layouts_test.dart` writes real PDFs when `PAPERS_DIR` is set, for the school's reader to read (services `school/test/printed.mjs`).
+
 ## Pay and Finance
 Finance has Overview, Fees, Expenses, Requests and Salaries. Salaries has Staff (everyone paid, and their pay), Runs and Advances; Requests lists each department's requests still going.
 Every staff member and teacher has their own **Pay** page (payslips, advances) whatever else they may do. A refusal by the school is said at once where the person is

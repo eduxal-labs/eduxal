@@ -47,6 +47,7 @@ Future<SchoolCtx> classSchool({
   bool mastery = true,
   bool work = true,
   bool reports = true,
+  List<(String, String)> grants = const [],
 }) async {
   SharedPreferences.setMockInitialValues({});
   final raw = jsonDecode(File('assets/catalogue.json').readAsStringSync()) as Map<String, dynamic>;
@@ -108,7 +109,7 @@ Future<SchoolCtx> classSchool({
     ins(db, 'guardians', {'student': cid(100), 'user': bytesOf(me), 'kind': 0, 'primary': 1, 'fees': 0, 'pickup': 0, 'created': now, 'updated': now});
   }
   Map<String, Object?> g(String table, String action) => {'r': cat.table(table)!.id, 'a': cat.table(table)!.action(action)!.id, 's': 0, 'o': null, 'g': null, 'u': null};
-  final can = role == 'owner' || role == 'guardian' ? <Object>[] : [g('registers', 'take')];
+  final can = role == 'owner' || role == 'guardian' ? <Object>[] : [g('registers', 'take'), for (final x in grants) g(x.$1, x.$2)];
   final access = Access.compute(db, me, cat, {'owner': role == 'owner', 'can': can});
   db.touch({for (final t in ['users', 'grades', 'terms', 'streams', 'subjects', 'allocations', 'students', 'placements', 'registers', 'attendance', 'exams', 'reports', 'progress', 'assessments', 'answers']) t});
   return SchoolCtx(id: 'aa' * 12, name: 'Test', sync: sync, access: access, currency: 'KES', openSection: (_) {});

@@ -1,10 +1,13 @@
 // Assessment and homework papers, built by the app (not the backend), one personal paper per
 // student in a single PDF. A4, 15 mm margins. Answer spaces print at their exact sizes from
 // space_geom.dart (lines 8 mm apart, grid squares 5 mm, graphs in cm). QR codes (layout agreed with
-// the school engine, school/docs/protocol.md "Lessons, questions and papers"; binary, level M):
-//   page:     1 (layout) · student (12) · assessment or homework id (12) · page number (1) = 26 bytes
-//   question: 1 (layout) · question id (12) · version id (12)                              = 25 bytes
-// The first page names the student and their admission number.
+// the school engine, school/docs/protocol.md "Lessons, questions and papers"; binary):
+//   page:     layout (3 with answer spaces, 4 compact) · student (12) · assessment or homework id (12) · page (1) · pages (1) · questions (1) · marks (2) = 30 bytes
+//             at the TOP right of every page, 18 mm, level Q (papers printed before had layout 2: 15 mm at the bottom, level M)
+//   question: 1 (layout) · question id (12) · version id (12)                              = 25 bytes, level M, 11 mm at the right of the question's first line
+//             (on a compact paper, which is not scanned, 10 mm in front of the question's number)
+// The first page names the student and their admission number. A compact paper has no answer spaces: only the questions, close together,
+// for an exercise book.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -19,10 +22,14 @@ import '../data/ids.dart';
 import 'package:eduxal_core/content.dart';
 import 'store.dart';
 
-/// The code at the bottom of a page: whose paper it is and which page, and how many pages, questions
+/// Page code layouts: 2 and 1 are older papers (the code at the bottom); 3 has answer spaces; 4 is compact (nothing to scan).
+const layoutSpaces = 3;
+const layoutCompact = 4;
+
+/// The code at the top of a page: whose paper it is and which page, and how many pages, questions
 /// and marks this student's paper has, so a missing page or question is noticed when it is scanned.
-Uint8List pageCode(String student, String item, int page, {required int pages, required int questions, required int marks}) =>
-    Uint8List.fromList([2, ...bytesOf(student), ...bytesOf(item), page.clamp(1, 255), pages.clamp(1, 255), questions.clamp(0, 255), (marks >> 8) & 255, marks & 255]);
+Uint8List pageCode(String student, String item, int page, {required int pages, required int questions, required int marks, int layout = layoutSpaces}) =>
+    Uint8List.fromList([layout, ...bytesOf(student), ...bytesOf(item), page.clamp(1, 255), pages.clamp(1, 255), questions.clamp(0, 255), (marks >> 8) & 255, marks & 255]);
 
 Uint8List questionCode(String question, String version) => Uint8List.fromList([1, ...bytesOf(question), ...bytesOf(version)]);
 
@@ -116,58 +123,64 @@ const _fs = 11.0; // body size, pt
 
 PdfColor _tone(double t) => PdfColor(0.08 + 0.92 * t, 0.10 + 0.90 * t, 0.29 + 0.71 * t);
 
-/// Builds every student's paper into one PDF.
-Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store, {Hand? hand}) async {
+/// Builds every student's paper into one PDF. [space] false makes the compact kind: only the questions, close together, to be answered in an
+/// exercise book. The page code is in the header, which needs the number of pages: the papers are laid out once to count them, then again.
+Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store, {Hand? hand, bool space = true}) async {
   final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
   final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
-  final doc = pw.Document(
-    theme: pw.ThemeData.withFont(base: base, bold: bold, italic: base, boldItalic: bold),
-    title: info.title,
-    author: info.school,
-  );
-  final r = _Renderer(store, hand);
+  final r = _Renderer(store, hand, !space);
   await r.prepare(papers);
-  for (final p in papers) {
-    int? first;
-    var pages = 1; // headers of every page are laid out before any footer is drawn
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 15 * _mm, marginRight: 15 * _mm, marginTop: 14 * _mm, marginBottom: 12 * _mm),
-        header: (c) {
-          first ??= c.pageNumber;
-          final page = c.pageNumber - first! + 1;
-          if (page > pages) pages = page;
-          return page == 1 ? _firstHead(info, p) : _runningHead(info, p);
-        },
-        footer: (c) {
-          final page = c.pageNumber - (first ?? c.pageNumber) + 1;
-          return pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              pw.Expanded(
-                child: pw.Text('${p.name} · ${p.number} · page $page of $pages', style: pw.TextStyle(fontSize: 8, color: _muted)),
-              ),
-              pw.BarcodeWidget.fromBytes(
-                barcode: Barcode.qrCode(errorCorrectLevel: BarcodeQRCorrectionLevel.medium),
-                data: pageCode(p.student, info.item, page, pages: pages, questions: p.questions.length, marks: p.marks),
-                width: 15 * _mm,
-                height: 15 * _mm,
-                drawText: false,
-              ),
-            ],
-          );
-        },
-        build: (c) => [
-          for (final (i, q) in p.questions.indexed) r.question(i + 1, q, student: p.student),
-          pw.SizedBox(height: 6 * _mm),
-          pw.Center(
-            child: pw.Text('End of paper', style: pw.TextStyle(fontSize: 9, color: _muted)),
-          ),
-        ],
-      ),
+  final counts = <String, int>{};
+  Future<Uint8List> pass(Map<String, int> known) async {
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(base: base, bold: bold, italic: base, boldItalic: bold),
+      title: info.title,
+      author: info.school,
     );
+    for (final p in papers) {
+      int? first;
+      var pages = known[p.student] ?? 1;
+      pw.Widget code(int page) => pw.BarcodeWidget.fromBytes(
+        barcode: Barcode.qrCode(errorCorrectLevel: BarcodeQRCorrectionLevel.quartile),
+        data: pageCode(p.student, info.item, page, pages: pages, questions: p.questions.length, marks: p.marks, layout: space ? layoutSpaces : layoutCompact),
+        width: pageQr,
+        height: pageQr,
+        drawText: false,
+      );
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 15 * _mm, marginRight: 15 * _mm, marginTop: pageTop, marginBottom: 12 * _mm),
+          header: (c) {
+            first ??= c.pageNumber;
+            final page = c.pageNumber - first! + 1;
+            counts[p.student] = math.max(counts[p.student] ?? 1, page);
+            return space ? (page == 1 ? _firstHead(info, p, code(page)) : _runningHead(info, p, code(page))) : _compactHead(info, p, page == 1, code(page));
+          },
+          footer: (c) {
+            final page = c.pageNumber - (first ?? c.pageNumber) + 1;
+            return pw.Row(
+              children: [
+                pw.Expanded(
+                  child: pw.Text('${p.name} · ${p.number} · page $page of ${known[p.student] ?? counts[p.student] ?? 1}', style: pw.TextStyle(fontSize: 8, color: _muted)),
+                ),
+              ],
+            );
+          },
+          build: (c) => [
+            for (final (i, q) in p.questions.indexed) r.question(i + 1, q, student: p.student),
+            pw.SizedBox(height: space ? 6 * _mm : 2 * _mm),
+            pw.Center(
+              child: pw.Text('End of paper', style: pw.TextStyle(fontSize: 9, color: _muted)),
+            ),
+          ],
+        ),
+      );
+    }
+    return doc.save();
   }
-  return doc.save();
+
+  await pass(const {});
+  return pass(Map.of(counts));
 }
 
 /// The teacher's marking scheme: every question used on any paper once, with its answer and
@@ -233,7 +246,36 @@ Future<Uint8List> buildScheme(PaperInfo info, List<StudentPaper> papers, Content
   return doc.save();
 }
 
-pw.Widget _firstHead(PaperInfo info, StudentPaper p) {
+/// Where the page code sits: 18 mm, its top edge 14 mm from the top of the paper, its right edge at the right margin (layout 3 in school/src/marking/layout.ts).
+const pageQr = 18 * _mm;
+const pageTop = 14 * _mm;
+
+pw.Widget _compactHead(PaperInfo info, StudentPaper p, bool first, pw.Widget code) => pw.Container(
+  height: pageQr,
+  margin: const pw.EdgeInsets.only(bottom: 4 * _mm),
+  child: pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Expanded(
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(info.school, style: pw.TextStyle(fontSize: 8.5, color: _muted)),
+            pw.Text(info.title, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: _ink)),
+            pw.Text('${p.name} · ${p.number} · ${p.klass}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: _ink)),
+            pw.Text(
+              first ? '${[info.subject, '${p.marks} marks', if (info.due != null) 'due ${info.due}'].join(' · ')} · answer in your exercise book, numbering each answer' : 'Answer in your exercise book',
+              style: pw.TextStyle(fontSize: 8, color: _muted),
+            ),
+          ],
+        ),
+      ),
+      code,
+    ],
+  ),
+);
+
+pw.Widget _firstHead(PaperInfo info, StudentPaper p, pw.Widget code) {
   pw.Widget field(String label, String value, {int flex = 1}) => pw.Expanded(
     flex: flex,
     child: pw.Column(
@@ -293,6 +335,8 @@ pw.Widget _firstHead(PaperInfo info, StudentPaper p) {
                 ],
               ),
             ),
+            pw.SizedBox(width: 3 * _mm),
+            code,
           ],
         ),
         pw.SizedBox(height: 4 * _mm),
@@ -308,24 +352,29 @@ pw.Widget _firstHead(PaperInfo info, StudentPaper p) {
   );
 }
 
-pw.Widget _runningHead(PaperInfo info, StudentPaper p) => pw.Container(
+pw.Widget _runningHead(PaperInfo info, StudentPaper p, pw.Widget code) => pw.Container(
+  height: pageQr,
   margin: const pw.EdgeInsets.only(bottom: 4 * _mm),
-  padding: const pw.EdgeInsets.only(bottom: 1.5 * _mm),
-  decoration: pw.BoxDecoration(
-    border: pw.Border(bottom: pw.BorderSide(color: _tone(0.75), width: 0.5)),
-  ),
   child: pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
       pw.Expanded(
-        child: pw.Text(info.title, style: pw.TextStyle(fontSize: 8.5, color: _muted)),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(info.title, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: _ink)),
+            pw.Text('${p.name} · ${p.number}', style: pw.TextStyle(fontSize: 8.5, color: _muted)),
+          ],
+        ),
       ),
-      pw.Text('${p.name} · ${p.number}', style: pw.TextStyle(fontSize: 8.5, color: _muted)),
+      code,
     ],
   ),
 );
 
 class _Renderer {
-  _Renderer(this.store, [this.hand]);
+  _Renderer(this.store, [this.hand, this.compact = false]);
+  final bool compact;
   final ContentStore store;
   final Hand? hand;
   final _tex = <String, TexImage?>{};
@@ -386,7 +435,7 @@ class _Renderer {
   }
 
   Future<pw.Widget> _image(Media m, Uint8List b) async {
-    final maxW = 120 * _mm, maxH = 60 * _mm;
+    final maxW = (compact ? 100 : 120) * _mm, maxH = (compact ? 45 : 60) * _mm;
     if (m.isSvg) return pw.SvgImage(svg: String.fromCharCodes(b), width: maxW, height: maxH, fit: pw.BoxFit.contain);
     var bytes = b;
     if (!m.type.contains('png') && !m.type.contains('jpeg') && !m.type.contains('jpg')) {
@@ -494,54 +543,58 @@ class _Renderer {
 
   static const _indent = 8 * _mm;
   static const _qr = 11 * _mm;
+  static const _qrCompact = 10 * _mm;
 
   /// Numbered question with its QR at the right; kept on one page (moved whole to the next).
   pw.Widget question(int n, PaperQuestion pq, {String? student}) {
     final q = pq.q;
+    pw.Widget code(double size) => pw.BarcodeWidget.fromBytes(
+      barcode: Barcode.qrCode(errorCorrectLevel: BarcodeQRCorrectionLevel.medium),
+      data: questionCode(pq.id, pq.version),
+      width: size,
+      height: size,
+      drawText: false,
+    );
+    final sz = compact ? 10.0 : _fs;
     final single = q.parts.length == 1 && q.parts.first.label == null;
     const width = 180.0 - _indent / _mm; // mm for the spaces
     pw.Widget marks(int m) => pw.Padding(
       padding: const pw.EdgeInsets.only(left: 3 * _mm),
-      child: pw.Text('[$m]', style: pw.TextStyle(fontSize: 9.5, color: _muted)),
+      child: pw.Text('[$m]', style: pw.TextStyle(fontSize: compact ? 9 : 9.5, color: _muted)),
     );
     pw.Widget figures(List<String> ids) => pw.Column(
       children: [
         for (final f in ids)
           if (_img[f] != null)
             pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 2 * _mm),
+              padding: pw.EdgeInsets.only(top: (compact ? 1 : 2) * _mm),
               child: pw.Align(alignment: pw.Alignment.centerLeft, child: _img[f]!),
             ),
       ],
     );
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 7 * _mm),
+      padding: pw.EdgeInsets.only(bottom: (compact ? 3.5 : 7) * _mm),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
+              // Compact: the code is in front of the number. With answer spaces it is at the right (where the reader looks for it).
+              if (compact) ...[code(_qrCompact), pw.SizedBox(width: 2 * _mm)],
               pw.SizedBox(
                 width: _indent,
                 child: pw.Text(
                   '$n.',
-                  style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink),
+                  style: pw.TextStyle(fontSize: compact ? 10.5 : 12, fontWeight: pw.FontWeight.bold, color: _ink),
                 ),
               ),
               pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
                 if (pq.unreviewed) pw.Text('Not reviewed', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: const PdfColor(0.7, 0.2, 0.1))),
-                rich(q.stem),
+                rich(q.stem, size: sz),
               ])),
               if (single) marks(q.marks),
-              pw.SizedBox(width: 3 * _mm),
-              pw.BarcodeWidget.fromBytes(
-                barcode: Barcode.qrCode(errorCorrectLevel: BarcodeQRCorrectionLevel.medium),
-                data: questionCode(pq.id, pq.version),
-                width: _qr,
-                height: _qr,
-                drawText: false,
-              ),
+              if (!compact) ...[pw.SizedBox(width: 3 * _mm), code(_qr)],
             ],
           ),
           pw.Padding(
@@ -550,7 +603,7 @@ class _Renderer {
           ),
           for (final (pi, p) in q.parts.indexed)
             pw.Padding(
-              padding: const pw.EdgeInsets.only(left: _indent, top: 3 * _mm),
+              padding: pw.EdgeInsets.only(left: _indent + (compact ? 0 : 0), top: (compact ? 1.5 : 3) * _mm),
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
@@ -563,10 +616,10 @@ class _Renderer {
                             width: 7 * _mm,
                             child: pw.Text(
                               '(${p.label})',
-                              style: pw.TextStyle(fontSize: _fs, color: _ink),
+                              style: pw.TextStyle(fontSize: sz, color: _ink),
                             ),
                           ),
-                        pw.Expanded(child: rich(p.text)),
+                        pw.Expanded(child: rich(p.text, size: sz)),
                         if (!single) marks(p.marks),
                       ],
                     ),
@@ -574,10 +627,10 @@ class _Renderer {
                   for (final (si, sp) in p.spaces.indexed)
                     if (sp.kind == 'choice')
                       pw.Stack(children: [
-                        _choices(p),
+                        _choices(p, sz),
                         if (si == 0 && student != null && hand?.text(student, pq.id, pi) != null) pw.Positioned(right: 0, top: 0, child: pw.SizedBox(width: 24 * _mm, height: 9 * _mm, child: pw.Stack(children: [handWritten(hand!, hand!.text(student, pq.id, pi)!, 24, 9, '$student/${pq.id}/$pi')]))),
                       ])
-                    else if (sp.kind != 'none')
+                    else if (sp.kind != 'none' && !compact)
                       pw.Padding(
                         padding: const pw.EdgeInsets.only(top: 2.5 * _mm),
                         child: _space(sp, width, words: si == 0 && student != null ? hand?.text(student, pq.id, pi) : null, key: '$student/${pq.id}/$pi'),
@@ -659,14 +712,14 @@ class _Renderer {
     );
   }
 
-  pw.Widget _choices(Part p) => pw.Padding(
-    padding: const pw.EdgeInsets.only(top: 2 * _mm),
+  pw.Widget _choices(Part p, [double size = _fs]) => pw.Padding(
+    padding: pw.EdgeInsets.only(top: (compact ? 0.5 : 2) * _mm),
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         for (final (i, o) in p.options.indexed)
           pw.Padding(
-            padding: const pw.EdgeInsets.only(top: 1.8 * _mm),
+            padding: pw.EdgeInsets.only(top: (compact ? 0.8 : 1.8) * _mm),
             child: pw.Row(
               crossAxisAlignment: pw.CrossAxisAlignment.center,
               children: [
@@ -681,7 +734,7 @@ class _Renderer {
                   child: pw.Text(letter(i), style: pw.TextStyle(fontSize: 7.5, color: _tone(0.35))),
                 ),
                 pw.SizedBox(width: 3 * _mm),
-                pw.Expanded(child: rich(o)),
+                pw.Expanded(child: rich(o, size: size)),
               ],
             ),
           ),

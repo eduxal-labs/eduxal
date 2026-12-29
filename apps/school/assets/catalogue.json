@@ -3899,6 +3899,20 @@
      "label": "Read and mark again",
      "kind": "write",
      "message": "ResultsRemark"
+    },
+    {
+     "n": 10,
+     "key": "pin",
+     "label": "Keep the questions of papers",
+     "kind": "write",
+     "message": "ResultsPin"
+    },
+    {
+     "n": 11,
+     "key": "mark",
+     "label": "Mark the papers",
+     "kind": "write",
+     "message": "ResultsMark"
     }
    ]
   },
@@ -12146,6 +12160,51 @@
     ]
    },
    "actions": []
+  },
+  {
+   "n": 144,
+   "name": "picks",
+   "follows": "results",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "item"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "item"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "list",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": []
   }
  ],
  "internal": [],
@@ -12366,6 +12425,8 @@
   "CREATE INDEX IF NOT EXISTS \"shares_student\" ON \"shares\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"reversals\" (\"id\" BLOB NOT NULL, \"damage\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"reason\" TEXT NOT NULL, \"staff\" BLOB NOT NULL, \"item\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"reversals_damage\" ON \"reversals\" (\"damage\")",
+  "CREATE TABLE IF NOT EXISTS \"picks\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"list\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"picks_item\" ON \"picks\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"gen_runs\" (\"id\" BLOB NOT NULL, \"seed\" INTEGER NOT NULL, \"plan\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"step\" INTEGER NOT NULL, \"made\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"gen_rows\" (\"tbl\" INTEGER NOT NULL, \"key\" TEXT NOT NULL, \"run\" BLOB NOT NULL, PRIMARY KEY (\"tbl\", \"key\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"gen_rows_run\" ON \"gen_rows\" (\"run\")",

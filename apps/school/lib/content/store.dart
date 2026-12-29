@@ -55,6 +55,9 @@ class TopicContent {
   );
 }
 
+/// Makes the store of a school. Tests put their own here.
+ContentStore Function(String school) contentStoreFor = ContentStore.new;
+
 class ContentStore {
   ContentStore(this.school);
   final String school;
