@@ -11,6 +11,7 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'package:eduxal_core/content.dart';
+import 'checked_by_ai.dart';
 import 'comments.dart';
 import 'own_questions.dart';
 import 'question_editor.dart';
@@ -128,7 +129,7 @@ class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
                 Item(
                   icon: LucideIcons.bookOpenText,
                   title: l.name,
-                  tag: unreviewedTag(s, l.unreviewed),
+                  tag: contentTag(s, unreviewed: l.unreviewed, checkedByAi: l.checkedByAi),
                   tagTint: Tint.amber,
                   onTap: () => go(context, LessonPage(id: l.id, version: l.version, name: l.name)),
                 ),
@@ -252,13 +253,13 @@ class _LessonBar extends StatelessWidget {
     final s = School.of(context);
     final unreviewed = ((s.db.first('SELECT unreviewed FROM lessons WHERE id = ?', [bytesOf(id)])?['unreviewed']) as int?) == 1;
     final may = mayComment(s);
-    if (!showUnreviewed(s, unreviewed) && !may) return const SizedBox.shrink();
+    if (!showUnreviewed(s, unreviewed) && !may && !seesCheckedByAi(s)) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
           Expanded(
-            child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [UnreviewedPill(unreviewed: unreviewed), CommentsBadge(item: id)]),
+            child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [UnreviewedPill(unreviewed: unreviewed), LessonCheckedByAi(store: contentStoreOf(s.id), id: id, version: version), CommentsBadge(item: id)]),
           ),
           CommentButton(kind: 0, lesson: id, item: id, version: version),
         ],

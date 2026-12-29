@@ -13,6 +13,7 @@ import '../data/db.dart' show Db;
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'checked_by_ai.dart';
 import 'comments.dart';
 import 'own_questions.dart';
 import 'reasons.dart';
@@ -101,7 +102,7 @@ class QuestionCard extends StatelessWidget {
                   Pill(const ['Easy', 'Medium', 'Hard'][p.difficulty.clamp(0, 2)], tint: const [Tint.teal, Tint.ink, Tint.amber][p.difficulty.clamp(0, 2)]),
                 ],
               ),
-              if (p.school || showUnreviewed(s, p.unreviewed))
+              if (p.school || showUnreviewed(s, p.unreviewed) || showCheckedByAi(s, p.checkedByAi))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Wrap(
@@ -110,6 +111,7 @@ class QuestionCard extends StatelessWidget {
                     children: [
                       if (p.school) const Pill('School', tint: Tint.teal),
                       UnreviewedPill(unreviewed: p.unreviewed),
+                      CheckedByAiPill(checked: p.checkedByAi),
                       CommentsBadge(item: p.id),
                     ],
                   ),

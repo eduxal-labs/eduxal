@@ -84,7 +84,11 @@ class FakeStore extends ContentStore {
   static final kept = <String, Json>{};
   static final media_ = <String, Uint8List>{};
   static final flags = <String>{};
+
+  /// '{id}/{version}' of lessons the AI checked (what the topic lists kept on this device say).
+  static final aiChecked = <String>{};
   static void reset() {
+    aiChecked.clear();
     topics.clear();
     versions.clear();
     kept.clear();
@@ -114,6 +118,8 @@ class FakeStore extends ContentStore {
 
   @override
   Future<bool> isUnreviewed(String question) async => flags.contains(question);
+  @override
+  Future<bool> isCheckedByAi(String id, String version) async => aiChecked.contains('$id/$version');
 }
 
 /// A body in the content format: one part, [marks] marks, a rubric that adds up.

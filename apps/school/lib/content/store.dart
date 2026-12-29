@@ -16,7 +16,7 @@ import 'package:eduxal_core/eduxal_core.dart' show Json;
 
 /// A published item in a topic: a lesson or a question, with the version to show or print.
 class Published {
-  Published({required this.id, required this.version, this.name = '', this.position = 0, this.lesson, this.kind = 0, this.marks = 0, this.difficulty = 0, this.unreviewed = false, this.school = false, this.author, this.stem = ''});
+  Published({required this.id, required this.version, this.name = '', this.position = 0, this.lesson, this.kind = 0, this.marks = 0, this.difficulty = 0, this.unreviewed = false, this.checkedByAi = false, this.school = false, this.author, this.stem = ''});
   final String id;
   final String version;
   final String name;
@@ -29,11 +29,18 @@ class Published {
   /// Not reviewed by System yet: only a Test school is given these.
   final bool unreviewed;
 
+  /// The AI checked this version and it was published without the three approvals (`checked_by: 'ai'` in the list). Older lists and
+  /// older school servers do not have the field: then it is false and nothing is labelled.
+  final bool checkedByAi;
+
   /// One of the school's own questions (shown with the label "School").
   final bool school;
   final String? author;
   final String stem;
 }
+
+/// `checked_by` of a list entry: only the text 'ai' counts; anything else (missing, null, another word, another type) means no label.
+bool checkedByAiOf(Object? entry) => entry is Map && entry['checked_by'] is String && (entry['checked_by'] as String).toLowerCase() == 'ai';
 
 class TopicContent {
   TopicContent(this.lessons, this.questions, {this.test = false});
@@ -49,7 +56,7 @@ class TopicContent {
       // a lesson with no version has nothing to show (after Test is switched off, one that work stands on)
       for (final l in (j['lessons'] as List?) ?? const [])
         if ((l as Map)['version'] != null && '${l['version']}'.isNotEmpty)
-          Published(id: '${l['id']}', version: '${l['version']}', name: (l['name'] as String?) ?? '', position: (l['position'] as num?)?.toInt() ?? 0, unreviewed: l['unreviewed'] == true),
+          Published(id: '${l['id']}', version: '${l['version']}', name: (l['name'] as String?) ?? '', position: (l['position'] as num?)?.toInt() ?? 0, unreviewed: l['unreviewed'] == true, checkedByAi: checkedByAiOf(l)),
     ]..sort((a, b) => a.position.compareTo(b.position)),
     [
       for (final q in (j['questions'] as List?) ?? const [])
@@ -61,6 +68,7 @@ class TopicContent {
           marks: (q['marks'] as num?)?.toInt() ?? 0,
           difficulty: (q['difficulty'] as num?)?.toInt() ?? 0,
           unreviewed: q['unreviewed'] == true,
+          checkedByAi: checkedByAiOf(q),
           school: q['school'] == true,
           author: q['author'] as String?,
           stem: (q['stem'] as String?) ?? '',
@@ -103,6 +111,7 @@ class ContentStore {
       }
       await f.writeAsString(jsonEncode(j));
       (_flags[school] ??= {}).addAll([for (final q in (j['questions'] as List?) ?? const []) if ((q as Map)['unreviewed'] == true) '${q['id']}']);
+      _aiChecked[school]?.addAll(_aiKeys(j));
       return TopicContent.of(j);
     } catch (_) {
       if (await f.exists()) return TopicContent.of((jsonDecode(await f.readAsString()) as Map).cast<String, dynamic>());
@@ -118,6 +127,34 @@ class ContentStore {
   }
 
   static final _flags = <String, Set<String>>{};
+
+  /// Whether this exact version of a lesson or question was checked by the AI and published without review, from the topic lists kept
+  /// on this device (for screens that only know the id and version, like an open lesson). A list kept before the field existed says no.
+  Future<bool> isCheckedByAi(String id, String version) async {
+    final m = _aiChecked[school] ??= await _readAiChecked();
+    return m.contains('$id/$version');
+  }
+
+  static final _aiChecked = <String, Set<String>>{};
+
+  static Set<String> _aiKeys(Map j) => {
+    for (final kind in const ['lessons', 'questions'])
+      for (final x in (j[kind] as List?) ?? const [])
+        if (checkedByAiOf(x)) '${(x as Map)['id']}/${x['version']}',
+  };
+
+  Future<Set<String>> _readAiChecked() async {
+    final out = <String>{};
+    if (demoMode || !await _dir.exists()) return out;
+    await for (final f in _dir.list()) {
+      final name = f.path.split('/').last;
+      if (f is! File || !name.startsWith('topic-')) continue;
+      try {
+        out.addAll(_aiKeys(jsonDecode(await f.readAsString()) as Map));
+      } catch (_) {}
+    }
+    return out;
+  }
 
   Future<Set<String>> _readFlags() async {
     final out = <String>{};
