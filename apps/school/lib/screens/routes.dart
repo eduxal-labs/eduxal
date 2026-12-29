@@ -85,15 +85,15 @@ void openItem(BuildContext context, TodayItem item) {
 }
 
 /// Everything on Today to deal with: the changes the school refused, then Needs you.
-List<TodayItem> needsOf(SchoolCtx s) {
-  final d = computeToday(s.db, s.access, cash: s.cash, invites: pendingInvites());
+List<TodayItem> needsOf(SchoolCtx s, {List<Map<String, Object?>>? invites}) {
+  final d = computeToday(s.db, s.access, cash: s.cash, invites: invites ?? pendingInvites());
   return [...d.rejected, ...d.needs];
 }
 
 /// What the "needs you" pill and the red number on a school do: one thing opens that very thing, as tapping it on
 /// Today would; several open a list of them, each opening its own thing.
-void openNeeds(BuildContext context) {
-  final items = needsOf(School.of(context));
+void openNeeds(BuildContext context, {List<Map<String, Object?>>? invites}) {
+  final items = needsOf(School.of(context), invites: invites);
   if (items.isEmpty) return;
   if (items.length == 1) return openItem(context, items.first);
   openSheet<void>(

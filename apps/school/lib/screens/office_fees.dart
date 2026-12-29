@@ -181,6 +181,7 @@ class _FeesAreaState extends State<FeesArea> {
                 addIcon: canCreate ? LucideIcons.filePlus : null,
                 addLabel: canCreate ? 'New fee structure' : null,
                 onAdd: canCreate ? () => newStructure(context) : null,
+                make: const Make('structures'),
               )
             : TableGroup(
                 title: 'Fee structures',
@@ -231,6 +232,7 @@ class _FeesAreaState extends State<FeesArea> {
                 addIcon: canCharge ? LucideIcons.filePlus : null,
                 addLabel: canCharge ? 'Add a one-off charge' : null,
                 onAdd: canCharge ? () => chargeStudent(context) : null,
+                make: const Make('invoices'),
               )
             : TableGroup(
                 title: 'Owing',
@@ -270,6 +272,12 @@ class _FeesAreaState extends State<FeesArea> {
             'structures' => () => newStructure(context),
             'owing' => () => chargeStudent(context),
             _ => () => openRecord(context),
+          },
+          make: switch (tab) {
+            'payments' => const Make('payments'),
+            'structures' => const Make('structures'),
+            'owing' => const Make('invoices'),
+            _ => null,
           },
           tools: [
             if (canWaive && tab == 'owing') IconButton.outlined(tooltip: 'Add a waiver', onPressed: () => newWaiver(context), icon: const Icon(LucideIcons.badgePercent, size: 20)),

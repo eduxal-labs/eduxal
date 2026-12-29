@@ -391,35 +391,7 @@ class _SchoolRow extends StatelessWidget {
               ),
               if (sum.needs > 0 && !sync.downloading) ...[
                 const SizedBox(width: 2),
-                Tooltip(
-                  message: '${sum.needs} need you',
-                  child: Semantics(
-                    button: true,
-                    excludeSemantics: true,
-                    label: sum.needs == 1 ? '1 thing needs you. Open $name on it' : '${sum.needs} things need you. Open $name on them',
-                    onTap: onNeeds,
-                    child: InkResponse(
-                      key: const Key('schoolNeeds'),
-                      onTap: onNeeds,
-                      radius: 24,
-                      containedInkWell: false,
-                      child: Padding(
-                        // a bigger tap area than the small red number
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                        child: Container(
-                          constraints: const BoxConstraints(minWidth: 22),
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(999)),
-                          child: Text(
-                            '${sum.needs}',
-                            textAlign: TextAlign.center,
-                            style: Ex.text(size: 12, weight: FontWeight.w600, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                NeedsBadge(count: sum.needs, school: name, onTap: onNeeds),
               ],
             ],
           ),
@@ -427,6 +399,44 @@ class _SchoolRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The red number on a school in the schools list: a button that opens the school on Today and leads to what needs the person.
+class NeedsBadge extends StatelessWidget {
+  const NeedsBadge({super.key, required this.count, required this.school, this.onTap});
+  final int count;
+  final String school;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: '$count need you',
+    child: Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: count == 1 ? '1 thing needs you. Open $school on it' : '$count things need you. Open $school on them',
+      onTap: onTap,
+      child: InkResponse(
+        key: const Key('schoolNeeds'),
+        onTap: onTap,
+        radius: 24,
+        containedInkWell: false,
+        child: Padding(
+          // a bigger tap area than the small red number
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 22),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(999)),
+            child: Text(
+              '$count',
+              textAlign: TextAlign.center,
+              style: Ex.text(size: 12, weight: FontWeight.w600, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Invite extends StatefulWidget {

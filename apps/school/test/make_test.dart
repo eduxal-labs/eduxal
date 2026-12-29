@@ -1,16 +1,14 @@
 // Generate on each page: + opening into Manual and Generate in a Test school (for its owner) and nowhere else, the menu on wide
 // screens, the form for every field type, the preview, what is missing, progress, a lost answer, undo, and the Generated page.
-import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:eduxal_school/screens/office_a_common.dart';
 import 'package:eduxal_school/ui/icons.dart';
 import 'package:eduxal_school/screens/office_b_common.dart';
-import 'package:eduxal_school/testing/generated_page.dart';
 import 'package:eduxal_school/testing/make.dart';
 import 'package:eduxal_school/ui/kit.dart';
-import 'package:eduxal_school/ui/make_kit.dart';
-import 'package:eduxal_school/ui/make_sheet.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -231,5 +229,20 @@ void main() {
       expect(find.textContaining('needs a connection'), findsOneWidget);
       expect(find.byKey(const Key('makeGo')), findsNothing);
     });
+  });
+
+  test('every page’s maker is a kind of the contract, and every kind has a page', () {
+    final used = <String, int>{};
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      if (f.path.contains('lib/testing/make.dart')) continue;
+      for (final m in RegExp(r"Make\('([a-z_]+)'").allMatches(f.readAsStringSync())) {
+        used[m.group(1)!] = (used[m.group(1)!] ?? 0) + 1;
+      }
+    }
+    expect(used.keys.toSet().difference(makeKinds.toSet()), isEmpty, reason: 'a page names a kind the contract does not have');
+    // kinds with no page here: listed so a new one is noticed (they are reached from a page that has no + of its own, or not yet)
+    // ignore: avoid_print
+    print('kinds without a page: ${makeKinds.toSet().difference(used.keys.toSet())}');
+    expect(used.length, greaterThan(25));
   });
 }

@@ -162,6 +162,7 @@ List<Widget> labsChildren(BuildContext context, SchoolCtx s) {
         addIcon: Icons.add,
         addLabel: 'Add a lab',
         onAdd: s.access.anywhere('labs', 'add') ? () => addLab(context) : null,
+        make: const Make('labs'),
       ),
     ];
   }

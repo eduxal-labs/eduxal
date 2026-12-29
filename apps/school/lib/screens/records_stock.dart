@@ -38,6 +38,7 @@ List<Widget> stockChildren(BuildContext context, SchoolCtx s) {
         addIcon: Icons.add,
         addLabel: 'Add a store',
         onAdd: s.access.anywhere('stores', 'add') ? () => addStore(context) : null,
+        make: const Make('stock'),
       ),
     ];
   }
@@ -206,6 +207,7 @@ class ItemPage extends StatelessWidget {
       return DrillPage(
         title: i['name'] as String,
         subtitle: '${i['store_name']} · ${qtyText(i['balance'] as int, unit)}',
+        make: Make('restocks', context: {'store': hexOf(i['store'])}),
         children: [
           if ((i['hazard'] as String?) != null) Note('Hazard: ${i['hazard']}', tint: Tint.red),
           Wrap(
@@ -372,6 +374,7 @@ List<Widget> equipmentChildren(BuildContext context, SchoolCtx s) {
         addIcon: Icons.add,
         addLabel: 'Add equipment',
         onAdd: s.access.anywhere('assets', 'add') ? () => addAsset(context) : null,
+        make: const Make('assets'),
       ),
     ];
   }

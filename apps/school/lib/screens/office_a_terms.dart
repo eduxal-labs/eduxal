@@ -557,7 +557,7 @@ class SchedulePage extends StatelessWidget {
                 title: 'Short days',
                 top: 22,
                 empty: 'Same bell times every day.',
-                trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add short bell times for some days', onPressed: () => addShortDay(context, id)) : null,
+                trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add short bell times for some days', onPressed: () => addShortDay(context, id), make: const Make('bells')) : null,
                 children: [
                   for (final v in d.shorts)
                     Item(
@@ -572,6 +572,7 @@ class SchedulePage extends StatelessWidget {
           title: sc['name'] as String,
           subtitle: '${plural(d.periods.where((p) => p['kind'] == 0).length, 'lesson')} a day${variant ? ' · on ${daysWords((sc['days'] as int?) ?? 0)}' : ''}',
           action: canAdd ? 'Add' : null,
+          make: const Make('bells'),
           onAction: () => _period(context, null, d.periods.isEmpty ? null : d.periods.last),
           actions: [
             if (a.anywhere('schedules', 'edit')) IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, sc['name'] as String)),
