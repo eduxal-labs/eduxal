@@ -16,8 +16,8 @@ import 'salaries_advances.dart';
 import 'salaries_runs.dart' show PayslipPage;
 import 'salary_data.dart';
 
-/// Whether this person gets the Pay page: they are staff (or a teacher), so they have payslips and may ask for an advance.
-bool hasPay(Access access) => access.anywhere('payslips', 'mine') || access.anywhere('advances', 'request');
+/// Whether this person gets the Pay page: they are on the staff (a teacher is staff), so they have payslips and may ask for an advance.
+bool hasPay(Access access) => access.staff && (access.anywhere('payslips', 'mine') || access.anywhere('advances', 'request'));
 
 class StaffPayPage extends StatelessWidget {
   const StaffPayPage({super.key});
