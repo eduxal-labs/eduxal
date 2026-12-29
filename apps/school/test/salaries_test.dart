@@ -504,6 +504,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Pay out').last);
       await t.pumpAndSettle();
+      expect(find.textContaining('Without a reference this is harder to prove'), findsOneWidget, reason: 'no reference: it says so first');
+      expect(queued(s, 'advances.pay'), isEmpty);
+      await t.tap(find.text('Pay out').last);
+      await t.pumpAndSettle();
       expect(queued(s, 'advances.pay').length, 1);
       expect(s.db.value('SELECT status FROM advances WHERE id = ?', [id(61)]), 2);
     });

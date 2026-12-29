@@ -466,9 +466,9 @@ class DisputePage extends StatelessWidget {
               ? '${_c(s, owed)} is being paid back now'
               : '${_c(s, planned > 0 ? planned : owed)} will be returned in $who next pay as its own line',
           meta: mine ? 'It was taken from your pay for money you did not receive.' : 'It was taken from pay for money that was not received.',
-          action: owed > 0 && !refundActive && canPrepare ? 'Pay it back now' : null,
-          onAction: () => payBackNow(context, d),
         ),
+      if (credit > 0 && owed > 0 && !refundActive && canPrepare)
+        Item(key: const Key('next-payback'), icon: Icons.payments_outlined, title: 'Pay it back now', meta: 'Instead of waiting for the next pay: prepared here, approved by someone else.', chevron: true, onTap: () => payBackNow(context, d)),
       if (recover > 0 && !mine)
         Item(
           key: const Key('next-recover'),
