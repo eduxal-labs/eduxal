@@ -20,6 +20,7 @@ import 'children.dart' as children;
 import 'classes.dart' as classes;
 import 'office.dart' as office;
 import 'school_tab.dart' as school;
+import 'disputes.dart' show DisputePage;
 import 'rejected.dart';
 import 'salaries_runs.dart' show PayslipPage;
 import 'staff_pay.dart' show StaffPayPage;
@@ -35,6 +36,8 @@ void openItem(BuildContext context, TodayItem item) {
       if (t != null) go(context, PayslipPage(run: bytesOf(t), user: s.meBytes, name: 'Me'));
     case Go.advance:
       go(context, const StaffPayPage());
+    case Go.dispute:
+      if (t != null) go(context, DisputePage(id: t));
     case Go.child:
       if (t != null) children.openChild(context, t);
     case Go.transfer:

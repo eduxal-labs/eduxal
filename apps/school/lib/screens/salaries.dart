@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/dispute_data.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -17,6 +18,7 @@ import 'fees_edit.dart' show centsOf, typedCash;
 import 'finance.dart' show monthName;
 import 'finance_data.dart';
 import 'office_b_common.dart';
+import 'disputes.dart';
 import 'loan_data.dart';
 import 'loans.dart';
 import 'payouts.dart';
@@ -34,7 +36,11 @@ List<(String, String)> salaryTabsOf(Access a) => [
   if (a.anywhere('advances', 'approve') || a.anywhere('advances', 'pay')) ('advances', 'Advances'),
   if (a.anywhere('staffloans', 'approve') || a.anywhere('staffloans', 'pay') || a.anywhere('staffloans', 'enter')) ('loans', 'Loans'),
   if (a.anywhere('disbursements', 'list') && (a.anywhere('disbursements', 'prepare') || a.anywhere('disbursements', 'approve') || a.anywhere('disbursements', 'send'))) ('payouts', 'Payouts'),
+  if (seesDisputes(a)) ('disputes', 'Disputes'),
 ];
+
+/// Finance, whoever approves salaries, and owners see every dispute (a person sees only their own, on their Pay page).
+bool seesDisputes(Access a) => a.owner || a.anywhere('disputes', 'answer') || a.anywhere('disputes', 'agree') || a.anywhere('runs', 'back') || a.anywhere('runs', 'approve');
 
 class SalariesTab extends StatelessWidget {
   const SalariesTab({super.key, required this.sub, required this.onSub});
@@ -44,7 +50,8 @@ class SalariesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final tabs = salaryTabsOf(s.access);
+    final needs = seesDisputes(s.access) ? disputeNeedCount(s.db, s.access) : 0;
+    final tabs = [for (final t in salaryTabsOf(s.access)) t.$1 == 'disputes' && needs > 0 ? (t.$1, '${t.$2} · $needs') : t];
     if (tabs.isEmpty) {
       // Someone who handles no one else's pay: their own pay page is all there is.
       return Group(title: 'Salaries', top: 18, children: [
@@ -62,6 +69,7 @@ class SalariesTab extends StatelessWidget {
           'advances' => const AdvancesTab(),
           'loans' => const LoansTab(),
           'payouts' => const PayoutsTab(),
+          'disputes' => const DisputesTab(),
           _ => StaffTab(onRuns: () => onSub('runs')),
         },
       ),

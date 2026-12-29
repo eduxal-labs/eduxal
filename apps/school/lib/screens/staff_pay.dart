@@ -9,6 +9,8 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../data/access.dart';
+import '../data/dispute_data.dart';
+import 'disputes.dart';
 import 'finance.dart' show monthName;
 import 'office_b_common.dart';
 import 'finance_data.dart';
@@ -27,8 +29,8 @@ class StaffPayPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({List<Map<String, Object?>> slips, List<Map<String, Object?>> advances, List<Map<String, Object?>> loans, Map<String, Map<String, Object?>> overs, AdvanceRoom room})>(
-      tables: const {'payslips', 'runs', 'advances', 'pay', 'payrules', 'staffloans', 'overs', 'disbursements'},
+    return SchoolWatch<({List<Map<String, Object?>> slips, List<Map<String, Object?>> advances, List<Map<String, Object?>> loans, Map<String, Map<String, Object?>> overs, Map<String, Map<String, Object?>> holds, AdvanceRoom room})>(
+      tables: const {'payslips', 'runs', 'advances', 'pay', 'payrules', 'staffloans', 'overs', 'disbursements', 'disputes'},
       query: (db, s) => (
         // Only months that were paid to this person: a draft or an approved run is the school's own work, and a reversed payment is not shown as paid.
         // A payment sent by M-Pesa shows at once, with its receipt, even while the rest of the run is still being paid.
@@ -37,6 +39,7 @@ class StaffPayPage extends StatelessWidget {
             WHERE p.user = ? AND p.expense IS NOT NULL ORDER BY r.month DESC''', [s.meBytes]),
         loans: db.hasTable('staffloans') ? db.select('SELECT * FROM staffloans WHERE user = ? ORDER BY created DESC', [s.meBytes]) : const [],
         overs: oversByRef(db),
+        holds: onHold(db),
         advances: db.select('SELECT * FROM advances WHERE user = ? ORDER BY created DESC', [s.meBytes]),
         room: AdvanceRoom.of(db, s.meBytes),
       ),
@@ -71,6 +74,11 @@ class StaffPayPage extends StatelessWidget {
               ]),
             if (waiting.isNotEmpty)
               Padding(padding: const EdgeInsets.only(top: 18), child: Note(key: const Key('accept-note'), 'Your loan of ${plainCash(s.cash(waiting.first['amount'] as int?))} is agreed. Read the terms and accept them. Nothing is paid out until you do.', icon: Icons.fact_check_outlined)),
+            for (final l in d.loans)
+              if (d.holds.containsKey(hexOf(l['id']))) Padding(padding: const EdgeInsets.only(top: 18), child: Note(key: ValueKey('hold-${hexOf(l['id'])}'), '$onHoldWords: your loan "${l['reason']}". $onHoldPerson', tint: Tint.amber, icon: Icons.pause_circle_outline)),
+            for (final a in d.advances)
+              if (d.holds.containsKey(hexOf(a['id']))) Padding(padding: const EdgeInsets.only(top: 18), child: Note(key: ValueKey('hold-${hexOf(a['id'])}'), '$onHoldWords: your advance "${a['reason']}". $onHoldPerson', tint: Tint.amber, icon: Icons.pause_circle_outline)),
+            const PaymentsToMe(),
             if (lastLines.isNotEmpty || owedLoans.isNotEmpty || owedAdvances.isNotEmpty)
               Group(title: 'Taken from your pay, and still owed', top: 18, children: [
                 for (final l in lastLines) Item(key: ValueKey('taken-${loanLineTitle(l.name)}'), icon: Icons.remove_circle_outline, tint: Tint.amber, title: loanLineTitle(l.name), meta: 'Taken from your ${monthName(d.slips.first['month'] as int).split(' ').first} pay${loanLineLeft(l.name) == null ? '' : ' · ${plainCash(s.cash(loanLineLeft(l.name)))} still owed on it'}', right: '− ${plainCash(s.cash(l.amount))}'),
@@ -98,7 +106,7 @@ class StaffPayPage extends StatelessWidget {
                     icon: Icons.account_balance_outlined,
                     tint: l['status'] == 5 || l['status'] == 6 ? Tint.muted : Tint.ink,
                     title: '${plainCash(s.cash(l['amount'] as int?))} · ${l['reason']}',
-                    tag: d.overs.containsKey(hexOf(l['id'])) ? 'Over limit' : null,
+                    tag: d.holds.containsKey(hexOf(l['id'])) ? onHoldWords : (d.overs.containsKey(hexOf(l['id'])) ? 'Over limit' : null),
                     tagTint: Tint.amber,
                     meta: '${loanState(l, mine: true)} · ${plainCash(s.cash(l['monthly'] as int?))} a month for ${l['months']} ${l['months'] == 1 ? 'month' : 'months'}${l['status'] == 3 ? ' · ${plainCash(s.cash(l['left'] as int?))} left to pay back' : ''}${l['status'] == 5 && l['note'] != null ? ' · ${l['note']}' : ''}',
                     action: l['status'] == 1 ? 'Accept' : (l['status'] == 0 && s.access.anywhere('staffloans', 'withdraw') ? 'Withdraw' : null),
@@ -116,7 +124,7 @@ class StaffPayPage extends StatelessWidget {
                   icon: Icons.request_quote_outlined,
                   tint: a['status'] == 3 || a['status'] == 4 ? Tint.muted : Tint.ink,
                   title: '${s.cash(a['amount'] as int?)} · ${a['reason']}',
-                  tag: d.overs.containsKey(hexOf(a['id'])) ? 'Over limit' : null,
+                  tag: d.holds.containsKey(hexOf(a['id'])) ? onHoldWords : (d.overs.containsKey(hexOf(a['id'])) ? 'Over limit' : null),
                   tagTint: Tint.amber,
                   meta: '${advanceState(a)} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left to recover' : ''}${a['status'] == 3 && a['note'] != null ? ' · ${a['note']}' : ''}',
                   action: a['status'] == 0 && canAsk ? 'Withdraw' : null,

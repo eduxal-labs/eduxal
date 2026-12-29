@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
+import '../data/dispute_data.dart';
 import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
@@ -45,6 +46,7 @@ enum Go {
   task,
   payslip,
   advance,
+  dispute,
   none,
 }
 
@@ -118,6 +120,9 @@ const todayTables = {
   'advances',
   'staffloans',
   'disbursements',
+  'payreceipts',
+  'disputes',
+  'disputesteps',
 };
 
 int dayStart([DateTime? d]) {
@@ -861,6 +866,35 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
       ));
     }
   }
+  // Disputes: what waits for this person. The person: finance answered, or an owner decided and they may open it once more. Finance: to answer.
+  // Owners: with an owner, or overdue. Nobody sees their own dispute as something to answer.
+  for (final x in disputeNeeds(db, a)) {
+    final d = x.d, n = numberOf(d['number']);
+    final name = firstName(d['name'] as String?);
+    final what = paidKind(d['kind']);
+    final amt = plainCash(money(d['amount'] as int));
+    final overdue = d['overdue'] != null;
+    final since = (d['since'] as int?) ?? now;
+    final waiting = since < now - day ? '${((now - since) ~/ day)} days' : 'today';
+    needs.add(TodayItem(
+      icon: Icons.flag_outlined,
+      tint: overdue ? Tint.red : Tint.amber,
+      title: switch (x.role) {
+        'person' when d['status'] == dAnswered => 'Finance answered your dispute $n: say if you got it',
+        'person' => 'An owner decided dispute $n: you may open it once more',
+        'owner' when d['status'] == dOwner => '$name says the $what of $amt is still not received ($n)',
+        _ => '$name says a $what of $amt did not arrive ($n)',
+      },
+      meta: x.role == 'person' ? 'Open it to read the answer' : '${overdue ? 'OVERDUE · ' : ''}${disputeChip(d)} · waiting $waiting',
+      tag: 'Disputes',
+      action: 'Open',
+      primary: x.role == 'person',
+      go: Go.dispute,
+      target: hexOf(d['id']),
+      when: since,
+    ));
+  }
+  needs.sort((x, y) => x.when.compareTo(y.when));
   updates.sort((x, y) => y.when.compareTo(x.when));
   return TodayData(rejected, needs, updates);
 }

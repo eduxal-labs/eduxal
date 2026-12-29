@@ -95,6 +95,8 @@ enum Resource {
   RESOURCE_RECOVERIES = 85;
   RESOURCE_CHARGES = 86;
   RESOURCE_PAYRULES = 87;
+  RESOURCE_DISPUTES = 88;
+  RESOURCE_DISPUTESTEPS = 89;
   RESOURCE_DISBURSEMENTS = 100;
   RESOURCE_DSTEPS = 101;
   RESOURCE_PAYSET = 102;
@@ -103,6 +105,7 @@ enum Resource {
   RESOURCE_LOANEVENTS = 106;
   RESOURCE_LOANLIMITS = 107;
   RESOURCE_OVERS = 108;
+  RESOURCE_PAYRECEIPTS = 109;
   RESOURCE_STORES = 110;
   RESOURCE_STOCK = 111;
   RESOURCE_BATCHES = 112;
@@ -2028,6 +2031,7 @@ enum RunsAction {
   RUNS_REPAY = 7; // Pay again
   RUNS_DISCARD = 8; // Discard
   RUNS_RECOVER = 9; // Recover
+  RUNS_BACK = 10; // Send back
 }
 message RunsCreate {
   bytes id = 1; // 12-byte id
@@ -2059,6 +2063,10 @@ message RunsRecover {
   bytes user = 2; // 12-byte id
   bytes advance = 3; // 12-byte id
   sint64 amount = 4;
+}
+message RunsBack {
+  bytes id = 1; // 12-byte id
+  optional string reason = 2;
 }
 
 // ---- payslips (81) ----
@@ -2160,6 +2168,91 @@ message PayrulesSet {
   sint64 cap = 1;
   sint64 open = 2;
   sint64 months = 3;
+}
+
+// ---- disputes (88) ----
+enum DisputesAction {
+  DISPUTES_LIST = 0; // List (read)
+  DISPUTES_OPEN = 1; // Dispute a payment
+  DISPUTES_BEHALF = 2; // Open for someone
+  DISPUTES_ANSWER = 3; // Answer with proof
+  DISPUTES_AGREE = 4; // Agree it was not received
+  DISPUTES_GOT = 5; // I got it
+  DISPUTES_STILL = 6; // Still not received
+  DISPUTES_DECIDE = 7; // Decide it was received
+  DISPUTES_WITHDRAW = 8; // Take it back
+  DISPUTES_REOPEN = 9; // Open it again
+  DISPUTES_NOTE = 10; // Add a note
+  DISPUTES_LATE = 11; // Record money that came later
+}
+message DisputesOpen {
+  bytes id = 1; // 12-byte id
+  bytes receipt = 2; // 12-byte id
+  sint64 claim = 3;
+  optional sint64 got = 4; // cents
+  optional string note = 5;
+}
+message DisputesBehalf {
+  bytes id = 1; // 12-byte id
+  bytes receipt = 2; // 12-byte id
+  sint64 claim = 3;
+  optional sint64 got = 4; // cents
+  optional string note = 5;
+}
+message DisputesAnswer {
+  bytes id = 1; // 12-byte id
+  bytes step = 2; // 12-byte id
+  string text = 3;
+  optional string reference = 4;
+  optional sint64 amount = 5; // cents
+  optional bool picture = 6;
+}
+message DisputesAgree {
+  bytes id = 1; // 12-byte id
+  string note = 2;
+  optional sint64 got = 3; // cents
+}
+message DisputesGot {
+  bytes id = 1; // 12-byte id
+  optional string note = 2;
+}
+message DisputesStill {
+  bytes id = 1; // 12-byte id
+  optional string note = 2;
+}
+message DisputesDecide {
+  bytes id = 1; // 12-byte id
+  bytes step = 2; // 12-byte id
+  string reason = 3;
+  string proof = 4;
+  optional string reference = 5;
+  optional bool picture = 6;
+}
+message DisputesWithdraw {
+  bytes id = 1; // 12-byte id
+  optional string note = 2;
+}
+message DisputesReopen {
+  bytes id = 1; // 12-byte id
+  string note = 2;
+}
+message DisputesNote {
+  bytes id = 1; // 12-byte id
+  bytes step = 2; // 12-byte id
+  optional string text = 3;
+  optional string reference = 4;
+  optional bool picture = 5;
+}
+message DisputesLate {
+  bytes id = 1; // 12-byte id
+  sint64 how = 2;
+  optional string reference = 3;
+  string note = 4;
+}
+
+// ---- disputesteps (89) ----
+enum DisputestepsAction {
+  DISPUTESTEPS_LIST = 0; // List (read)
 }
 
 // ---- disbursements (100) ----
@@ -2368,6 +2461,15 @@ message LoanlimitsUnexcept {
 // ---- overs (108) ----
 enum OversAction {
   OVERS_LIST = 0; // List (read)
+}
+
+// ---- payreceipts (109) ----
+enum PayreceiptsAction {
+  PAYRECEIPTS_LIST = 0; // List (read)
+  PAYRECEIPTS_CONFIRM = 1; // I got it
+}
+message PayreceiptsConfirm {
+  bytes id = 1; // 12-byte id
 }
 
 // ---- stores (110) ----

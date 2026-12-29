@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/dispute_data.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -61,9 +62,12 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final tabs = financeTabsOf(a);
     final tab = tabs.any((t) => t.$1 == _tab) ? _tab : 'overview';
     return SchoolWatch<FinanceNumbers>(
-      tables: const {'tallies', 'terms', 'categories', 'expenses', 'purchases', 'runs', 'payslips', 'pay', 'staff', 'users', 'needs', 'deliveries', 'closings', 'settings', 'advances'},
+      tables: const {'tallies', 'terms', 'categories', 'expenses', 'purchases', 'runs', 'payslips', 'pay', 'staff', 'users', 'needs', 'deliveries', 'closings', 'settings', 'advances', 'disputes', 'payreceipts'},
       query: (db, s) => FinanceNumbers(db),
       builder: (context, n) {
+        // what waits for this person in Disputes shows on the Salaries tab, where the Disputes list is
+        final needs = seesDisputes(a) ? disputeNeedCount(n.db, a) : 0;
+        final shownTabs = [for (final t in tabs) t.$1 == 'salaries' && needs > 0 ? (t.$1, '${t.$2} · $needs') : t];
         final canPost = a.anywhere('expenses', 'post');
         final canBuy = a.anywhere('purchases', 'create');
         final canRun = a.anywhere('runs', 'create');
@@ -90,7 +94,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
             _ => null,
           },
           make: switch (tab) { 'expenses' => const Make('expenses'), 'requests' => const Make('purchases'), 'salaries' => const Make('payroll'), 'fees' => const Make('structures'), _ => null },
-          tabs: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
+          tabs: Segments<String>(items: shownTabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
           children: [
             TabBody(
               id: tab,

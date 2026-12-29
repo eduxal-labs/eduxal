@@ -107,6 +107,8 @@ const Resource$json = {
     {'1': 'RESOURCE_RECOVERIES', '2': 85},
     {'1': 'RESOURCE_CHARGES', '2': 86},
     {'1': 'RESOURCE_PAYRULES', '2': 87},
+    {'1': 'RESOURCE_DISPUTES', '2': 88},
+    {'1': 'RESOURCE_DISPUTESTEPS', '2': 89},
     {'1': 'RESOURCE_DISBURSEMENTS', '2': 100},
     {'1': 'RESOURCE_DSTEPS', '2': 101},
     {'1': 'RESOURCE_PAYSET', '2': 102},
@@ -115,6 +117,7 @@ const Resource$json = {
     {'1': 'RESOURCE_LOANEVENTS', '2': 106},
     {'1': 'RESOURCE_LOANLIMITS', '2': 107},
     {'1': 'RESOURCE_OVERS', '2': 108},
+    {'1': 'RESOURCE_PAYRECEIPTS', '2': 109},
     {'1': 'RESOURCE_STORES', '2': 110},
     {'1': 'RESOURCE_STOCK', '2': 111},
     {'1': 'RESOURCE_BATCHES', '2': 112},
@@ -185,23 +188,24 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'CgxSRVNPVVJDRV9QQVkQThIUChBSRVNPVVJDRV9BREpVU1RTEE8SEQoNUkVTT1VSQ0VfUlVOUx'
     'BQEhUKEVJFU09VUkNFX1BBWVNMSVBTEFESFQoRUkVTT1VSQ0VfQ0xPU0lOR1MQUhIUChBSRVNP'
     'VVJDRV9UQUxMSUVTEFMSFQoRUkVTT1VSQ0VfQURWQU5DRVMQVBIXChNSRVNPVVJDRV9SRUNPVk'
-    'VSSUVTEFUSFAoQUkVTT1VSQ0VfQ0hBUkdFUxBWEhUKEVJFU09VUkNFX1BBWVJVTEVTEFcSGgoW'
-    'UkVTT1VSQ0VfRElTQlVSU0VNRU5UUxBkEhMKD1JFU09VUkNFX0RTVEVQUxBlEhMKD1JFU09VUk'
-    'NFX1BBWVNFVBBmEhIKDlJFU09VUkNFX1JFQ09OEGcSFwoTUkVTT1VSQ0VfU1RBRkZMT0FOUxBp'
-    'EhcKE1JFU09VUkNFX0xPQU5FVkVOVFMQahIXChNSRVNPVVJDRV9MT0FOTElNSVRTEGsSEgoOUk'
-    'VTT1VSQ0VfT1ZFUlMQbBITCg9SRVNPVVJDRV9TVE9SRVMQbhISCg5SRVNPVVJDRV9TVE9DSxBv'
-    'EhQKEFJFU09VUkNFX0JBVENIRVMQcBIWChJSRVNPVVJDRV9NT1ZFTUVOVFMQcRITCg9SRVNPVV'
-    'JDRV9DT1VOVFMQchITCg9SRVNPVVJDRV9BU1NFVFMQcxIVChFSRVNPVVJDRV9TRVJWSUNFUxB0'
-    'EhIKDlJFU09VUkNFX0JPT0tTEHUSEwoPUkVTT1VSQ0VfQ09QSUVTEHYSEgoOUkVTT1VSQ0VfTE'
-    '9BTlMQdxITCg9SRVNPVVJDRV9IT1VTRVMQeBIXChNSRVNPVVJDRV9IT1VTRVNUQUZGEHkSEgoO'
-    'UkVTT1VSQ0VfQ1VCRVMQehIRCg1SRVNPVVJDRV9CRURTEHsSEgoOUkVTT1VSQ0VfUk9MTFMQfB'
-    'ITCg9SRVNPVVJDRV9MRUFWRVMQfRISCg5SRVNPVVJDRV9NRU5VUxB+EhIKDlJFU09VUkNFX01F'
-    'QUxTEH8SEgoNUkVTT1VSQ0VfTEFCUxCAARIWChFSRVNPVVJDRV9CT09LSU5HUxCBARIVChBSRV'
-    'NPVVJDRV9LRUVQSU5HEIIBEhMKDlJFU09VUkNFX0RPU0VTEIcBEhYKEVJFU09VUkNFX1JFU1RP'
-    'Q0tTEIgBEhMKDlJFU09VUkNFX0NBU0VTEIkBEhgKE1JFU09VUkNFX1NUQVRFTUVOVFMQigESFA'
-    'oPUkVTT1VSQ0VfTEVWRUxTEIsBEhYKEVJFU09VUkNFX0NPTlRBQ1RTEIwBEhUKEFJFU09VUkNF'
-    'X0RBTUFHRVMQjQESFAoPUkVTT1VSQ0VfU0hBUkVTEI4BEhcKElJFU09VUkNFX1JFVkVSU0FMUx'
-    'CPAQ==');
+    'VSSUVTEFUSFAoQUkVTT1VSQ0VfQ0hBUkdFUxBWEhUKEVJFU09VUkNFX1BBWVJVTEVTEFcSFQoR'
+    'UkVTT1VSQ0VfRElTUFVURVMQWBIZChVSRVNPVVJDRV9ESVNQVVRFU1RFUFMQWRIaChZSRVNPVV'
+    'JDRV9ESVNCVVJTRU1FTlRTEGQSEwoPUkVTT1VSQ0VfRFNURVBTEGUSEwoPUkVTT1VSQ0VfUEFZ'
+    'U0VUEGYSEgoOUkVTT1VSQ0VfUkVDT04QZxIXChNSRVNPVVJDRV9TVEFGRkxPQU5TEGkSFwoTUk'
+    'VTT1VSQ0VfTE9BTkVWRU5UUxBqEhcKE1JFU09VUkNFX0xPQU5MSU1JVFMQaxISCg5SRVNPVVJD'
+    'RV9PVkVSUxBsEhgKFFJFU09VUkNFX1BBWVJFQ0VJUFRTEG0SEwoPUkVTT1VSQ0VfU1RPUkVTEG'
+    '4SEgoOUkVTT1VSQ0VfU1RPQ0sQbxIUChBSRVNPVVJDRV9CQVRDSEVTEHASFgoSUkVTT1VSQ0Vf'
+    'TU9WRU1FTlRTEHESEwoPUkVTT1VSQ0VfQ09VTlRTEHISEwoPUkVTT1VSQ0VfQVNTRVRTEHMSFQ'
+    'oRUkVTT1VSQ0VfU0VSVklDRVMQdBISCg5SRVNPVVJDRV9CT09LUxB1EhMKD1JFU09VUkNFX0NP'
+    'UElFUxB2EhIKDlJFU09VUkNFX0xPQU5TEHcSEwoPUkVTT1VSQ0VfSE9VU0VTEHgSFwoTUkVTT1'
+    'VSQ0VfSE9VU0VTVEFGRhB5EhIKDlJFU09VUkNFX0NVQkVTEHoSEQoNUkVTT1VSQ0VfQkVEUxB7'
+    'EhIKDlJFU09VUkNFX1JPTExTEHwSEwoPUkVTT1VSQ0VfTEVBVkVTEH0SEgoOUkVTT1VSQ0VfTU'
+    'VOVVMQfhISCg5SRVNPVVJDRV9NRUFMUxB/EhIKDVJFU09VUkNFX0xBQlMQgAESFgoRUkVTT1VS'
+    'Q0VfQk9PS0lOR1MQgQESFQoQUkVTT1VSQ0VfS0VFUElORxCCARITCg5SRVNPVVJDRV9ET1NFUx'
+    'CHARIWChFSRVNPVVJDRV9SRVNUT0NLUxCIARITCg5SRVNPVVJDRV9DQVNFUxCJARIYChNSRVNP'
+    'VVJDRV9TVEFURU1FTlRTEIoBEhQKD1JFU09VUkNFX0xFVkVMUxCLARIWChFSRVNPVVJDRV9DT0'
+    '5UQUNUUxCMARIVChBSRVNPVVJDRV9EQU1BR0VTEI0BEhQKD1JFU09VUkNFX1NIQVJFUxCOARIX'
+    'ChJSRVNPVVJDRV9SRVZFUlNBTFMQjwE=');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -1489,6 +1493,7 @@ const RunsAction$json = {
     {'1': 'RUNS_REPAY', '2': 7},
     {'1': 'RUNS_DISCARD', '2': 8},
     {'1': 'RUNS_RECOVER', '2': 9},
+    {'1': 'RUNS_BACK', '2': 10},
   ],
 };
 
@@ -1497,7 +1502,7 @@ final $typed_data.Uint8List runsActionDescriptor = $convert.base64Decode(
     'CgpSdW5zQWN0aW9uEg0KCVJVTlNfTElTVBAAEg0KCVJVTlNfVklFVxABEg0KCVJVTlNfUEFJRB'
     'ACEg8KC1JVTlNfQ1JFQVRFEAMSEAoMUlVOU19SRUZSRVNIEAQSEAoMUlVOU19BUFBST1ZFEAUS'
     'DAoIUlVOU19QQVkQBhIOCgpSVU5TX1JFUEFZEAcSEAoMUlVOU19ESVNDQVJEEAgSEAoMUlVOU1'
-    '9SRUNPVkVSEAk=');
+    '9SRUNPVkVSEAkSDQoJUlVOU19CQUNLEAo=');
 
 @$core.Deprecated('Use payslipsActionDescriptor instead')
 const PayslipsAction$json = {
@@ -1600,6 +1605,46 @@ const PayrulesAction$json = {
 /// Descriptor for `PayrulesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List payrulesActionDescriptor = $convert.base64Decode(
     'Cg5QYXlydWxlc0FjdGlvbhIRCg1QQVlSVUxFU19WSUVXEAASEAoMUEFZUlVMRVNfU0VUEAE=');
+
+@$core.Deprecated('Use disputesActionDescriptor instead')
+const DisputesAction$json = {
+  '1': 'DisputesAction',
+  '2': [
+    {'1': 'DISPUTES_LIST', '2': 0},
+    {'1': 'DISPUTES_OPEN', '2': 1},
+    {'1': 'DISPUTES_BEHALF', '2': 2},
+    {'1': 'DISPUTES_ANSWER', '2': 3},
+    {'1': 'DISPUTES_AGREE', '2': 4},
+    {'1': 'DISPUTES_GOT', '2': 5},
+    {'1': 'DISPUTES_STILL', '2': 6},
+    {'1': 'DISPUTES_DECIDE', '2': 7},
+    {'1': 'DISPUTES_WITHDRAW', '2': 8},
+    {'1': 'DISPUTES_REOPEN', '2': 9},
+    {'1': 'DISPUTES_NOTE', '2': 10},
+    {'1': 'DISPUTES_LATE', '2': 11},
+  ],
+};
+
+/// Descriptor for `DisputesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List disputesActionDescriptor = $convert.base64Decode(
+    'Cg5EaXNwdXRlc0FjdGlvbhIRCg1ESVNQVVRFU19MSVNUEAASEQoNRElTUFVURVNfT1BFThABEh'
+    'MKD0RJU1BVVEVTX0JFSEFMRhACEhMKD0RJU1BVVEVTX0FOU1dFUhADEhIKDkRJU1BVVEVTX0FH'
+    'UkVFEAQSEAoMRElTUFVURVNfR09UEAUSEgoORElTUFVURVNfU1RJTEwQBhITCg9ESVNQVVRFU1'
+    '9ERUNJREUQBxIVChFESVNQVVRFU19XSVRIRFJBVxAIEhMKD0RJU1BVVEVTX1JFT1BFThAJEhEK'
+    'DURJU1BVVEVTX05PVEUQChIRCg1ESVNQVVRFU19MQVRFEAs=');
+
+@$core.Deprecated('Use disputestepsActionDescriptor instead')
+const DisputestepsAction$json = {
+  '1': 'DisputestepsAction',
+  '2': [
+    {'1': 'DISPUTESTEPS_LIST', '2': 0},
+  ],
+};
+
+/// Descriptor for `DisputestepsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List disputestepsActionDescriptor =
+    $convert.base64Decode(
+        'ChJEaXNwdXRlc3RlcHNBY3Rpb24SFQoRRElTUFVURVNURVBTX0xJU1QQAA==');
 
 @$core.Deprecated('Use disbursementsActionDescriptor instead')
 const DisbursementsAction$json = {
@@ -1740,6 +1785,20 @@ const OversAction$json = {
 /// Descriptor for `OversAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List oversActionDescriptor =
     $convert.base64Decode('CgtPdmVyc0FjdGlvbhIOCgpPVkVSU19MSVNUEAA=');
+
+@$core.Deprecated('Use payreceiptsActionDescriptor instead')
+const PayreceiptsAction$json = {
+  '1': 'PayreceiptsAction',
+  '2': [
+    {'1': 'PAYRECEIPTS_LIST', '2': 0},
+    {'1': 'PAYRECEIPTS_CONFIRM', '2': 1},
+  ],
+};
+
+/// Descriptor for `PayreceiptsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List payreceiptsActionDescriptor = $convert.base64Decode(
+    'ChFQYXlyZWNlaXB0c0FjdGlvbhIUChBQQVlSRUNFSVBUU19MSVNUEAASFwoTUEFZUkVDRUlQVF'
+    'NfQ09ORklSTRAB');
 
 @$core.Deprecated('Use storesActionDescriptor instead')
 const StoresAction$json = {
@@ -7123,6 +7182,23 @@ final $typed_data.Uint8List runsRecoverDescriptor = $convert.base64Decode(
     'CgtSdW5zUmVjb3ZlchIOCgJpZBgBIAEoDFICaWQSEgoEdXNlchgCIAEoDFIEdXNlchIYCgdhZH'
     'ZhbmNlGAMgASgMUgdhZHZhbmNlEhYKBmFtb3VudBgEIAEoElIGYW1vdW50');
 
+@$core.Deprecated('Use runsBackDescriptor instead')
+const RunsBack$json = {
+  '1': 'RunsBack',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'reason', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'reason', '17': true},
+  ],
+  '8': [
+    {'1': '_reason'},
+  ],
+};
+
+/// Descriptor for `RunsBack`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runsBackDescriptor = $convert.base64Decode(
+    'CghSdW5zQmFjaxIOCgJpZBgBIAEoDFICaWQSGwoGcmVhc29uGAIgASgJSABSBnJlYXNvbogBAU'
+    'IJCgdfcmVhc29u');
+
 @$core.Deprecated('Use closingsCloseDescriptor instead')
 const ClosingsClose$json = {
   '1': 'ClosingsClose',
@@ -7320,6 +7396,289 @@ const PayrulesSet$json = {
 final $typed_data.Uint8List payrulesSetDescriptor = $convert.base64Decode(
     'CgtQYXlydWxlc1NldBIQCgNjYXAYASABKBJSA2NhcBISCgRvcGVuGAIgASgSUgRvcGVuEhYKBm'
     '1vbnRocxgDIAEoElIGbW9udGhz');
+
+@$core.Deprecated('Use disputesOpenDescriptor instead')
+const DisputesOpen$json = {
+  '1': 'DisputesOpen',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'receipt', '3': 2, '4': 1, '5': 12, '10': 'receipt'},
+    {'1': 'claim', '3': 3, '4': 1, '5': 18, '10': 'claim'},
+    {'1': 'got', '3': 4, '4': 1, '5': 18, '9': 0, '10': 'got', '17': true},
+    {'1': 'note', '3': 5, '4': 1, '5': 9, '9': 1, '10': 'note', '17': true},
+  ],
+  '8': [
+    {'1': '_got'},
+    {'1': '_note'},
+  ],
+};
+
+/// Descriptor for `DisputesOpen`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesOpenDescriptor = $convert.base64Decode(
+    'CgxEaXNwdXRlc09wZW4SDgoCaWQYASABKAxSAmlkEhgKB3JlY2VpcHQYAiABKAxSB3JlY2VpcH'
+    'QSFAoFY2xhaW0YAyABKBJSBWNsYWltEhUKA2dvdBgEIAEoEkgAUgNnb3SIAQESFwoEbm90ZRgF'
+    'IAEoCUgBUgRub3RliAEBQgYKBF9nb3RCBwoFX25vdGU=');
+
+@$core.Deprecated('Use disputesBehalfDescriptor instead')
+const DisputesBehalf$json = {
+  '1': 'DisputesBehalf',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'receipt', '3': 2, '4': 1, '5': 12, '10': 'receipt'},
+    {'1': 'claim', '3': 3, '4': 1, '5': 18, '10': 'claim'},
+    {'1': 'got', '3': 4, '4': 1, '5': 18, '9': 0, '10': 'got', '17': true},
+    {'1': 'note', '3': 5, '4': 1, '5': 9, '9': 1, '10': 'note', '17': true},
+  ],
+  '8': [
+    {'1': '_got'},
+    {'1': '_note'},
+  ],
+};
+
+/// Descriptor for `DisputesBehalf`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesBehalfDescriptor = $convert.base64Decode(
+    'Cg5EaXNwdXRlc0JlaGFsZhIOCgJpZBgBIAEoDFICaWQSGAoHcmVjZWlwdBgCIAEoDFIHcmVjZW'
+    'lwdBIUCgVjbGFpbRgDIAEoElIFY2xhaW0SFQoDZ290GAQgASgSSABSA2dvdIgBARIXCgRub3Rl'
+    'GAUgASgJSAFSBG5vdGWIAQFCBgoEX2dvdEIHCgVfbm90ZQ==');
+
+@$core.Deprecated('Use disputesAnswerDescriptor instead')
+const DisputesAnswer$json = {
+  '1': 'DisputesAnswer',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'step', '3': 2, '4': 1, '5': 12, '10': 'step'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+    {
+      '1': 'reference',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '9': 0,
+      '10': 'reference',
+      '17': true
+    },
+    {
+      '1': 'amount',
+      '3': 5,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'amount',
+      '17': true
+    },
+    {
+      '1': 'picture',
+      '3': 6,
+      '4': 1,
+      '5': 8,
+      '9': 2,
+      '10': 'picture',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_reference'},
+    {'1': '_amount'},
+    {'1': '_picture'},
+  ],
+};
+
+/// Descriptor for `DisputesAnswer`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesAnswerDescriptor = $convert.base64Decode(
+    'Cg5EaXNwdXRlc0Fuc3dlchIOCgJpZBgBIAEoDFICaWQSEgoEc3RlcBgCIAEoDFIEc3RlcBISCg'
+    'R0ZXh0GAMgASgJUgR0ZXh0EiEKCXJlZmVyZW5jZRgEIAEoCUgAUglyZWZlcmVuY2WIAQESGwoG'
+    'YW1vdW50GAUgASgSSAFSBmFtb3VudIgBARIdCgdwaWN0dXJlGAYgASgISAJSB3BpY3R1cmWIAQ'
+    'FCDAoKX3JlZmVyZW5jZUIJCgdfYW1vdW50QgoKCF9waWN0dXJl');
+
+@$core.Deprecated('Use disputesAgreeDescriptor instead')
+const DisputesAgree$json = {
+  '1': 'DisputesAgree',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'note', '3': 2, '4': 1, '5': 9, '10': 'note'},
+    {'1': 'got', '3': 3, '4': 1, '5': 18, '9': 0, '10': 'got', '17': true},
+  ],
+  '8': [
+    {'1': '_got'},
+  ],
+};
+
+/// Descriptor for `DisputesAgree`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesAgreeDescriptor = $convert.base64Decode(
+    'Cg1EaXNwdXRlc0FncmVlEg4KAmlkGAEgASgMUgJpZBISCgRub3RlGAIgASgJUgRub3RlEhUKA2'
+    'dvdBgDIAEoEkgAUgNnb3SIAQFCBgoEX2dvdA==');
+
+@$core.Deprecated('Use disputesGotDescriptor instead')
+const DisputesGot$json = {
+  '1': 'DisputesGot',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'note', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'note', '17': true},
+  ],
+  '8': [
+    {'1': '_note'},
+  ],
+};
+
+/// Descriptor for `DisputesGot`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesGotDescriptor = $convert.base64Decode(
+    'CgtEaXNwdXRlc0dvdBIOCgJpZBgBIAEoDFICaWQSFwoEbm90ZRgCIAEoCUgAUgRub3RliAEBQg'
+    'cKBV9ub3Rl');
+
+@$core.Deprecated('Use disputesStillDescriptor instead')
+const DisputesStill$json = {
+  '1': 'DisputesStill',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'note', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'note', '17': true},
+  ],
+  '8': [
+    {'1': '_note'},
+  ],
+};
+
+/// Descriptor for `DisputesStill`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesStillDescriptor = $convert.base64Decode(
+    'Cg1EaXNwdXRlc1N0aWxsEg4KAmlkGAEgASgMUgJpZBIXCgRub3RlGAIgASgJSABSBG5vdGWIAQ'
+    'FCBwoFX25vdGU=');
+
+@$core.Deprecated('Use disputesDecideDescriptor instead')
+const DisputesDecide$json = {
+  '1': 'DisputesDecide',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'step', '3': 2, '4': 1, '5': 12, '10': 'step'},
+    {'1': 'reason', '3': 3, '4': 1, '5': 9, '10': 'reason'},
+    {'1': 'proof', '3': 4, '4': 1, '5': 9, '10': 'proof'},
+    {
+      '1': 'reference',
+      '3': 5,
+      '4': 1,
+      '5': 9,
+      '9': 0,
+      '10': 'reference',
+      '17': true
+    },
+    {
+      '1': 'picture',
+      '3': 6,
+      '4': 1,
+      '5': 8,
+      '9': 1,
+      '10': 'picture',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_reference'},
+    {'1': '_picture'},
+  ],
+};
+
+/// Descriptor for `DisputesDecide`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesDecideDescriptor = $convert.base64Decode(
+    'Cg5EaXNwdXRlc0RlY2lkZRIOCgJpZBgBIAEoDFICaWQSEgoEc3RlcBgCIAEoDFIEc3RlcBIWCg'
+    'ZyZWFzb24YAyABKAlSBnJlYXNvbhIUCgVwcm9vZhgEIAEoCVIFcHJvb2YSIQoJcmVmZXJlbmNl'
+    'GAUgASgJSABSCXJlZmVyZW5jZYgBARIdCgdwaWN0dXJlGAYgASgISAFSB3BpY3R1cmWIAQFCDA'
+    'oKX3JlZmVyZW5jZUIKCghfcGljdHVyZQ==');
+
+@$core.Deprecated('Use disputesWithdrawDescriptor instead')
+const DisputesWithdraw$json = {
+  '1': 'DisputesWithdraw',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'note', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'note', '17': true},
+  ],
+  '8': [
+    {'1': '_note'},
+  ],
+};
+
+/// Descriptor for `DisputesWithdraw`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesWithdrawDescriptor = $convert.base64Decode(
+    'ChBEaXNwdXRlc1dpdGhkcmF3Eg4KAmlkGAEgASgMUgJpZBIXCgRub3RlGAIgASgJSABSBG5vdG'
+    'WIAQFCBwoFX25vdGU=');
+
+@$core.Deprecated('Use disputesReopenDescriptor instead')
+const DisputesReopen$json = {
+  '1': 'DisputesReopen',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'note', '3': 2, '4': 1, '5': 9, '10': 'note'},
+  ],
+};
+
+/// Descriptor for `DisputesReopen`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesReopenDescriptor = $convert.base64Decode(
+    'Cg5EaXNwdXRlc1Jlb3BlbhIOCgJpZBgBIAEoDFICaWQSEgoEbm90ZRgCIAEoCVIEbm90ZQ==');
+
+@$core.Deprecated('Use disputesNoteDescriptor instead')
+const DisputesNote$json = {
+  '1': 'DisputesNote',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'step', '3': 2, '4': 1, '5': 12, '10': 'step'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'text', '17': true},
+    {
+      '1': 'reference',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '9': 1,
+      '10': 'reference',
+      '17': true
+    },
+    {
+      '1': 'picture',
+      '3': 5,
+      '4': 1,
+      '5': 8,
+      '9': 2,
+      '10': 'picture',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_text'},
+    {'1': '_reference'},
+    {'1': '_picture'},
+  ],
+};
+
+/// Descriptor for `DisputesNote`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesNoteDescriptor = $convert.base64Decode(
+    'CgxEaXNwdXRlc05vdGUSDgoCaWQYASABKAxSAmlkEhIKBHN0ZXAYAiABKAxSBHN0ZXASFwoEdG'
+    'V4dBgDIAEoCUgAUgR0ZXh0iAEBEiEKCXJlZmVyZW5jZRgEIAEoCUgBUglyZWZlcmVuY2WIAQES'
+    'HQoHcGljdHVyZRgFIAEoCEgCUgdwaWN0dXJliAEBQgcKBV90ZXh0QgwKCl9yZWZlcmVuY2VCCg'
+    'oIX3BpY3R1cmU=');
+
+@$core.Deprecated('Use disputesLateDescriptor instead')
+const DisputesLate$json = {
+  '1': 'DisputesLate',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'how', '3': 2, '4': 1, '5': 18, '10': 'how'},
+    {
+      '1': 'reference',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '9': 0,
+      '10': 'reference',
+      '17': true
+    },
+    {'1': 'note', '3': 4, '4': 1, '5': 9, '10': 'note'},
+  ],
+  '8': [
+    {'1': '_reference'},
+  ],
+};
+
+/// Descriptor for `DisputesLate`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disputesLateDescriptor = $convert.base64Decode(
+    'CgxEaXNwdXRlc0xhdGUSDgoCaWQYASABKAxSAmlkEhAKA2hvdxgCIAEoElIDaG93EiEKCXJlZm'
+    'VyZW5jZRgDIAEoCUgAUglyZWZlcmVuY2WIAQESEgoEbm90ZRgEIAEoCVIEbm90ZUIMCgpfcmVm'
+    'ZXJlbmNl');
 
 @$core.Deprecated('Use disbursementsPrepareDescriptor instead')
 const DisbursementsPrepare$json = {
@@ -7901,6 +8260,18 @@ const LoanlimitsUnexcept$json = {
 /// Descriptor for `LoanlimitsUnexcept`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List loanlimitsUnexceptDescriptor =
     $convert.base64Decode('ChJMb2FubGltaXRzVW5leGNlcHQSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use payreceiptsConfirmDescriptor instead')
+const PayreceiptsConfirm$json = {
+  '1': 'PayreceiptsConfirm',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `PayreceiptsConfirm`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List payreceiptsConfirmDescriptor =
+    $convert.base64Decode('ChJQYXlyZWNlaXB0c0NvbmZpcm0SDgoCaWQYASABKAxSAmlk');
 
 @$core.Deprecated('Use storesAddDescriptor instead')
 const StoresAdd$json = {

@@ -453,6 +453,20 @@
    "label": "I am author of a payrule"
   },
   {
+   "key": "disputes.user.id",
+   "name": "author",
+   "of": 88,
+   "of_name": "disputes",
+   "label": "I am author of a dispute"
+  },
+  {
+   "key": "disputesteps.user.id",
+   "name": "author",
+   "of": 89,
+   "of_name": "disputesteps",
+   "label": "I am author of a disputestep"
+  },
+  {
    "key": "movements.user.id",
    "name": "author",
    "of": 113,
@@ -556,6 +570,13 @@
    "of": 107,
    "of_name": "loanlimits",
    "label": "I am author of a loanlimit"
+  },
+  {
+   "key": "payreceipts.user.id",
+   "name": "author",
+   "of": 109,
+   "of_name": "payreceipts",
+   "label": "I am author of a payreceipt"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -8678,6 +8699,13 @@
      "label": "Recover",
      "kind": "write",
      "message": "RunsRecover"
+    },
+    {
+     "n": 10,
+     "key": "back",
+     "label": "Send back",
+     "kind": "write",
+     "message": "RunsBack"
     }
    ]
   },
@@ -9338,6 +9366,450 @@
      "label": "Set limits",
      "kind": "write",
      "message": "PayrulesSet"
+    }
+   ]
+  },
+  {
+   "n": 88,
+   "name": "disputes",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "number"
+     ],
+     [
+      "slot"
+     ]
+    ],
+    "index": [
+     [
+      "user"
+     ],
+     [
+      "status"
+     ],
+     [
+      "receipt"
+     ],
+     [
+      "ref"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "number",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "receipt",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "ref",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "claim",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "got",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "slot",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "how",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "opener",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 14,
+      "name": "opened",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 15,
+      "name": "since",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 16,
+      "name": "answered",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 17,
+      "name": "decider",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 18,
+      "name": "decided",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 19,
+      "name": "closed",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 20,
+      "name": "disagreed",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 21,
+      "name": "reopens",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 22,
+      "name": "missing",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 23,
+      "name": "credit",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 24,
+      "name": "refunded",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 25,
+      "name": "planned",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 26,
+      "name": "credit_run",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 27,
+      "name": "recover",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 28,
+      "name": "rest",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 29,
+      "name": "fixed",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 30,
+      "name": "late",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 31,
+      "name": "ask",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 32,
+      "name": "told",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 33,
+      "name": "overdue",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 34,
+      "name": "reminded",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 35,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "open",
+     "label": "Dispute a payment",
+     "kind": "write",
+     "message": "DisputesOpen",
+     "own": true
+    },
+    {
+     "n": 2,
+     "key": "behalf",
+     "label": "Open for someone",
+     "kind": "write",
+     "message": "DisputesBehalf"
+    },
+    {
+     "n": 3,
+     "key": "answer",
+     "label": "Answer with proof",
+     "kind": "write",
+     "message": "DisputesAnswer"
+    },
+    {
+     "n": 4,
+     "key": "agree",
+     "label": "Agree it was not received",
+     "kind": "write",
+     "message": "DisputesAgree"
+    },
+    {
+     "n": 5,
+     "key": "got",
+     "label": "I got it",
+     "kind": "write",
+     "message": "DisputesGot",
+     "own": true
+    },
+    {
+     "n": 6,
+     "key": "still",
+     "label": "Still not received",
+     "kind": "write",
+     "message": "DisputesStill",
+     "own": true
+    },
+    {
+     "n": 7,
+     "key": "decide",
+     "label": "Decide it was received",
+     "kind": "write",
+     "message": "DisputesDecide",
+     "owner": true
+    },
+    {
+     "n": 8,
+     "key": "withdraw",
+     "label": "Take it back",
+     "kind": "write",
+     "message": "DisputesWithdraw",
+     "own": true
+    },
+    {
+     "n": 9,
+     "key": "reopen",
+     "label": "Open it again",
+     "kind": "write",
+     "message": "DisputesReopen",
+     "own": true
+    },
+    {
+     "n": 10,
+     "key": "note",
+     "label": "Add a note",
+     "kind": "write",
+     "message": "DisputesNote",
+     "own": true
+    },
+    {
+     "n": 11,
+     "key": "late",
+     "label": "Record money that came later",
+     "kind": "write",
+     "message": "DisputesLate"
+    }
+   ]
+  },
+  {
+   "n": 89,
+   "name": "disputesteps",
+   "follows": "disputes",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "dispute"
+     ],
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "dispute",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "who",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "at",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "text",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "amount",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "reference",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "hint",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "picture",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "item",
+      "type": "id",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
     }
    ]
   },
@@ -10459,6 +10931,164 @@
      "key": "list",
      "label": "List",
      "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 109,
+   "name": "payreceipts",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "key"
+     ]
+    ],
+    "index": [
+     [
+      "user"
+     ],
+     [
+      "ref"
+     ],
+     [
+      "expense"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "key",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "ref",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "disb",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "expense",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "provider",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "method",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "paid",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "reference",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "hint",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "handlers",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 14,
+      "name": "state",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 15,
+      "name": "confirmed",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 16,
+      "name": "dispute",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 17,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 18,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "confirm",
+     "label": "I got it",
+     "kind": "write",
+     "message": "PayreceiptsConfirm",
+     "own": true
     }
    ]
   },
@@ -13464,6 +14094,14 @@
   "CREATE INDEX IF NOT EXISTS \"charges_month\" ON \"charges\" (\"month\")",
   "CREATE INDEX IF NOT EXISTS \"charges_run\" ON \"charges\" (\"run\")",
   "CREATE TABLE IF NOT EXISTS \"payrules\" (\"id\" BLOB NOT NULL, \"cap\" INTEGER NOT NULL, \"open\" INTEGER NOT NULL, \"months\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"disputes\" (\"id\" BLOB NOT NULL, \"number\" INTEGER NOT NULL, \"user\" BLOB NOT NULL, \"receipt\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"ref\" BLOB NOT NULL, \"amount\" INTEGER NOT NULL, \"claim\" INTEGER NOT NULL, \"got\" INTEGER, \"note\" TEXT, \"status\" INTEGER NOT NULL, \"slot\" TEXT, \"how\" INTEGER, \"opener\" BLOB NOT NULL, \"opened\" INTEGER NOT NULL, \"since\" INTEGER NOT NULL, \"answered\" INTEGER, \"decider\" BLOB, \"decided\" INTEGER, \"closed\" INTEGER, \"disagreed\" INTEGER NOT NULL, \"reopens\" INTEGER NOT NULL, \"missing\" INTEGER, \"credit\" INTEGER NOT NULL, \"refunded\" INTEGER NOT NULL, \"planned\" INTEGER NOT NULL, \"credit_run\" BLOB, \"recover\" INTEGER NOT NULL, \"rest\" BLOB, \"fixed\" INTEGER, \"late\" INTEGER, \"ask\" INTEGER NOT NULL, \"told\" INTEGER, \"overdue\" INTEGER, \"reminded\" INTEGER, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\"), UNIQUE (\"slot\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"disputes_user\" ON \"disputes\" (\"user\")",
+  "CREATE INDEX IF NOT EXISTS \"disputes_status\" ON \"disputes\" (\"status\")",
+  "CREATE INDEX IF NOT EXISTS \"disputes_receipt\" ON \"disputes\" (\"receipt\")",
+  "CREATE INDEX IF NOT EXISTS \"disputes_ref\" ON \"disputes\" (\"ref\")",
+  "CREATE TABLE IF NOT EXISTS \"disputesteps\" (\"id\" BLOB NOT NULL, \"dispute\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"who\" BLOB, \"at\" INTEGER NOT NULL, \"text\" TEXT, \"amount\" INTEGER, \"reference\" TEXT, \"hint\" TEXT, \"picture\" INTEGER NOT NULL, \"item\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"disputesteps_dispute\" ON \"disputesteps\" (\"dispute\")",
+  "CREATE INDEX IF NOT EXISTS \"disputesteps_user\" ON \"disputesteps\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"disbursements\" (\"id\" BLOB NOT NULL, \"purpose\" INTEGER NOT NULL, \"run\" BLOB, \"ref\" BLOB, \"slot\" TEXT, \"user\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"method\" INTEGER, \"channel\" BLOB, \"entitlement\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"carry\" INTEGER NOT NULL, \"fee\" INTEGER, \"state\" INTEGER NOT NULL, \"attempt\" INTEGER NOT NULL, \"previous\" BLOB, \"hint\" TEXT, \"receipt\" TEXT, \"reason\" TEXT, \"flag\" INTEGER NOT NULL, \"note\" TEXT, \"preparer\" BLOB NOT NULL, \"approver\" BLOB, \"approved\" INTEGER, \"sender\" BLOB, \"sent\" INTEGER, \"settled\" INTEGER, \"expense\" BLOB, \"feeexp\" BLOB, \"carried\" BLOB, \"checks\" INTEGER NOT NULL, \"next\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"slot\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"disbursements_user_state\" ON \"disbursements\" (\"user\", \"state\")",
   "CREATE INDEX IF NOT EXISTS \"disbursements_state\" ON \"disbursements\" (\"state\")",
@@ -13482,6 +14120,10 @@
   "CREATE TABLE IF NOT EXISTS \"loanlimits\" (\"id\" BLOB NOT NULL, \"user\" BLOB, \"months\" INTEGER, \"amount\" INTEGER, \"reason\" TEXT, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"loanlimits_user\" ON \"loanlimits\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"overs\" (\"ref\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"limit\" INTEGER NOT NULL, \"before\" INTEGER NOT NULL, \"after\" INTEGER NOT NULL, \"over\" INTEGER NOT NULL, \"reason\" TEXT NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"ref\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"payreceipts\" (\"id\" BLOB NOT NULL, \"key\" TEXT NOT NULL, \"user\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"ref\" BLOB NOT NULL, \"disb\" BLOB, \"expense\" BLOB, \"amount\" INTEGER NOT NULL, \"provider\" INTEGER NOT NULL, \"method\" INTEGER, \"paid\" INTEGER NOT NULL, \"reference\" TEXT, \"hint\" TEXT, \"handlers\" TEXT NOT NULL, \"state\" INTEGER NOT NULL, \"confirmed\" INTEGER, \"dispute\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"key\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"payreceipts_user\" ON \"payreceipts\" (\"user\")",
+  "CREATE INDEX IF NOT EXISTS \"payreceipts_ref\" ON \"payreceipts\" (\"ref\")",
+  "CREATE INDEX IF NOT EXISTS \"payreceipts_expense\" ON \"payreceipts\" (\"expense\")",
   "CREATE TABLE IF NOT EXISTS \"stores\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"stock\" (\"id\" BLOB NOT NULL, \"store\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"unit\" TEXT NOT NULL, \"low\" INTEGER NOT NULL, \"balance\" INTEGER NOT NULL, \"unitcost\" INTEGER, \"hazard\" TEXT, \"note\" TEXT, \"archived\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"store\", \"name\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"stock_store\" ON \"stock\" (\"store\")",

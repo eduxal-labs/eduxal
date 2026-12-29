@@ -18,6 +18,7 @@ import 'office_b_common.dart';
 import 'loan_data.dart';
 import 'loans.dart' show overGroup;
 import 'payouts.dart' show payAdvance;
+import 'reference_guard.dart';
 import 'salary_data.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -306,6 +307,7 @@ Future<void> refuseAdvance(BuildContext context, Map<String, Object?> a) async {
 
 Future<void> payAdvanceByHand(BuildContext context, Map<String, Object?> a) async {
   final s = School.of(context);
+  final guard = ReferenceGuard();
   final expense = newId();
   final ok = await openForm(
     context,
@@ -317,6 +319,7 @@ Future<void> payAdvanceByHand(BuildContext context, Map<String, Object?> a) asyn
       const FieldSpec('reference', 'Reference', max: 80),
     ],
     onSubmit: (v) async {
+      guard.check(v.text('reference'));
       final method = int.parse(v.text('method') ?? '1');
       s.sync.act(
         'advances',

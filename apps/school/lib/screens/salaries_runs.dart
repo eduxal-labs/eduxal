@@ -19,6 +19,7 @@ import 'fees_edit.dart' show centsOf, typedCash;
 import 'finance.dart' show monthName;
 import 'finance_data.dart';
 import 'finance_more.dart' show payAgain;
+import 'reference_guard.dart';
 import 'office_b_common.dart';
 import 'payslip_pdf.dart';
 import 'loan_data.dart';
@@ -229,10 +230,12 @@ class RunPage extends StatelessWidget {
 
   Future<void> _pay(BuildContext context, List<int> rid) async {
     final s = School.of(context);
+    final guard = ReferenceGuard();
     final ok = await openForm(context, title: 'Record payment', intro: 'Say how the school paid. This posts one expense for each payslip.', submit: 'Pay', fields: [
       FieldSpec('method', 'How', type: FieldType.select, required: true, value: '2', options: [for (final m in payMethods) ('${m.$1}', m.$2)]),
       const FieldSpec('reference', 'Reference', max: 80),
     ], onSubmit: (v) async {
+      guard.check(v.text('reference'));
       s.sync.act('runs', 'pay', RunsPay(id: rid, method: Int64(int.parse(v.text('method') ?? '2')), reference: v.text('reference')), what: 'Recorded the salary payment', local: (l) => upd(l, s.db, 'runs', {'id': rid, 'status': 2, 'paid': _now(), 'updated': _now()}));
     });
     if (ok) done('Paid.', offline: !s.sync.online);

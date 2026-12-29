@@ -21,6 +21,7 @@ import 'loan_data.dart';
 import 'loan_pdf.dart';
 import 'office_b_common.dart';
 import 'payouts.dart' show payLoan;
+import 'reference_guard.dart';
 import 'salary_data.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -622,6 +623,7 @@ Future<void> withdrawLoan(BuildContext context, Map<String, Object?> l) async {
 /// Paid by hand: how the school paid and a reference, one expense (the existing way; M-Pesa is a payout).
 Future<void> payLoanByHand(BuildContext context, Map<String, Object?> l) async {
   final s = School.of(context);
+  final guard = ReferenceGuard();
   final expense = newId();
   final ok = await openForm(
     context,
@@ -633,6 +635,7 @@ Future<void> payLoanByHand(BuildContext context, Map<String, Object?> l) async {
       const FieldSpec('reference', 'Reference', max: 80),
     ],
     onSubmit: (v) async {
+      guard.check(v.text('reference'));
       final method = int.parse(v.text('method') ?? '2');
       s.sync.act('staffloans', 'pay', StaffloansPay(id: l['id'] as List<int>, expense: expense, method: Int64(method), reference: v.text('reference')), what: 'Paid out the loan for ${l['name']}', local: (x) => upd(x, s.db, 'staffloans', {'id': l['id'], 'status': 3, 'payer': s.meBytes, 'paid': _now(), 'method': method, 'reference': v.text('reference'), 'expense': expense, 'left': l['amount'], 'updated': _now()}));
     },

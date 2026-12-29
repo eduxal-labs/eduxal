@@ -18,6 +18,7 @@ import 'finance.dart' show monthName;
 import 'loan_data.dart';
 import 'loans.dart' show payLoanByHand;
 import 'office_b_common.dart';
+import 'reference_guard.dart';
 import 'salaries_advances.dart' show payAdvanceByHand;
 import 'salary_data.dart';
 
@@ -376,7 +377,9 @@ Future<void> retryPayout(BuildContext context, Map<String, Object?> d) async {
 
 Future<void> recordPayout(BuildContext context, Map<String, Object?> d) async {
   final s = School.of(context);
+  final guard = ReferenceGuard();
   final ok = await openForm(context, title: 'Record as paid by hand', intro: 'Say that ${d['name']} was paid ${_c(s, d['amount'] as int?)} by hand. This posts one expense.', submit: 'Record', fields: const [FieldSpec('receipt', 'Reference or receipt', max: 40)], onSubmit: (v) async {
+    guard.check(v.text('receipt'));
     s.sync.act('disbursements', 'record', DisbursementsRecord(id: d['id'] as List<int>, receipt: v.text('receipt')), what: 'Recorded the payout to ${d['name']} as paid by hand');
   });
   if (ok) done('Recorded.', offline: !s.sync.online);

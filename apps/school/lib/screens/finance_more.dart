@@ -12,6 +12,7 @@ import '../ui/scope.dart';
 import 'finance.dart' show monthName;
 import 'finance_data.dart';
 import 'office_b_common.dart';
+import 'reference_guard.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
@@ -19,10 +20,12 @@ int _now() => DateTime.now().millisecondsSinceEpoch;
 Future<void> payAgain(BuildContext context, List<int> run, List<int> user, String name) async {
   final s = School.of(context);
   final expense = newId();
+  final guard = ReferenceGuard();
   final ok = await openForm(context, title: 'Pay $name again', intro: 'Their payment was reversed. This posts one new expense for their payslip alone.', submit: 'Pay', fields: [
     FieldSpec('method', 'How', type: FieldType.select, required: true, value: '2', options: [for (final m in payMethods) ('${m.$1}', m.$2)]),
     const FieldSpec('reference', 'Reference', max: 80),
   ], onSubmit: (v) async {
+    guard.check(v.text('reference'));
     s.sync.act('runs', 'repay', RunsRepay(id: run, user: user, expense: expense, method: Int64(int.parse(v.text('method') ?? '2')), reference: v.text('reference')), what: 'Paid $name again',
         local: (l) => upd(l, s.db, 'payslips', {'run': run, 'user': user, 'expense': expense}, pk: const ['run', 'user']));
   });

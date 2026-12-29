@@ -191,6 +191,10 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(86, _omitEnumNames ? '' : 'RESOURCE_CHARGES');
   static const Resource RESOURCE_PAYRULES =
       Resource._(87, _omitEnumNames ? '' : 'RESOURCE_PAYRULES');
+  static const Resource RESOURCE_DISPUTES =
+      Resource._(88, _omitEnumNames ? '' : 'RESOURCE_DISPUTES');
+  static const Resource RESOURCE_DISPUTESTEPS =
+      Resource._(89, _omitEnumNames ? '' : 'RESOURCE_DISPUTESTEPS');
   static const Resource RESOURCE_DISBURSEMENTS =
       Resource._(100, _omitEnumNames ? '' : 'RESOURCE_DISBURSEMENTS');
   static const Resource RESOURCE_DSTEPS =
@@ -207,6 +211,8 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(107, _omitEnumNames ? '' : 'RESOURCE_LOANLIMITS');
   static const Resource RESOURCE_OVERS =
       Resource._(108, _omitEnumNames ? '' : 'RESOURCE_OVERS');
+  static const Resource RESOURCE_PAYRECEIPTS =
+      Resource._(109, _omitEnumNames ? '' : 'RESOURCE_PAYRECEIPTS');
   static const Resource RESOURCE_STORES =
       Resource._(110, _omitEnumNames ? '' : 'RESOURCE_STORES');
   static const Resource RESOURCE_STOCK =
@@ -357,6 +363,8 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_RECOVERIES,
     RESOURCE_CHARGES,
     RESOURCE_PAYRULES,
+    RESOURCE_DISPUTES,
+    RESOURCE_DISPUTESTEPS,
     RESOURCE_DISBURSEMENTS,
     RESOURCE_DSTEPS,
     RESOURCE_PAYSET,
@@ -365,6 +373,7 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_LOANEVENTS,
     RESOURCE_LOANLIMITS,
     RESOURCE_OVERS,
+    RESOURCE_PAYRECEIPTS,
     RESOURCE_STORES,
     RESOURCE_STOCK,
     RESOURCE_BATCHES,
@@ -2507,6 +2516,8 @@ class RunsAction extends $pb.ProtobufEnum {
       RunsAction._(8, _omitEnumNames ? '' : 'RUNS_DISCARD');
   static const RunsAction RUNS_RECOVER =
       RunsAction._(9, _omitEnumNames ? '' : 'RUNS_RECOVER');
+  static const RunsAction RUNS_BACK =
+      RunsAction._(10, _omitEnumNames ? '' : 'RUNS_BACK');
 
   static const $core.List<RunsAction> values = <RunsAction>[
     RUNS_LIST,
@@ -2519,10 +2530,11 @@ class RunsAction extends $pb.ProtobufEnum {
     RUNS_REPAY,
     RUNS_DISCARD,
     RUNS_RECOVER,
+    RUNS_BACK,
   ];
 
   static final $core.List<RunsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 10);
   static RunsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -2685,6 +2697,73 @@ class PayrulesAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const PayrulesAction._(super.value, super.name);
+}
+
+/// ---- disputes (88) ----
+class DisputesAction extends $pb.ProtobufEnum {
+  static const DisputesAction DISPUTES_LIST =
+      DisputesAction._(0, _omitEnumNames ? '' : 'DISPUTES_LIST');
+  static const DisputesAction DISPUTES_OPEN =
+      DisputesAction._(1, _omitEnumNames ? '' : 'DISPUTES_OPEN');
+  static const DisputesAction DISPUTES_BEHALF =
+      DisputesAction._(2, _omitEnumNames ? '' : 'DISPUTES_BEHALF');
+  static const DisputesAction DISPUTES_ANSWER =
+      DisputesAction._(3, _omitEnumNames ? '' : 'DISPUTES_ANSWER');
+  static const DisputesAction DISPUTES_AGREE =
+      DisputesAction._(4, _omitEnumNames ? '' : 'DISPUTES_AGREE');
+  static const DisputesAction DISPUTES_GOT =
+      DisputesAction._(5, _omitEnumNames ? '' : 'DISPUTES_GOT');
+  static const DisputesAction DISPUTES_STILL =
+      DisputesAction._(6, _omitEnumNames ? '' : 'DISPUTES_STILL');
+  static const DisputesAction DISPUTES_DECIDE =
+      DisputesAction._(7, _omitEnumNames ? '' : 'DISPUTES_DECIDE');
+  static const DisputesAction DISPUTES_WITHDRAW =
+      DisputesAction._(8, _omitEnumNames ? '' : 'DISPUTES_WITHDRAW');
+  static const DisputesAction DISPUTES_REOPEN =
+      DisputesAction._(9, _omitEnumNames ? '' : 'DISPUTES_REOPEN');
+  static const DisputesAction DISPUTES_NOTE =
+      DisputesAction._(10, _omitEnumNames ? '' : 'DISPUTES_NOTE');
+  static const DisputesAction DISPUTES_LATE =
+      DisputesAction._(11, _omitEnumNames ? '' : 'DISPUTES_LATE');
+
+  static const $core.List<DisputesAction> values = <DisputesAction>[
+    DISPUTES_LIST,
+    DISPUTES_OPEN,
+    DISPUTES_BEHALF,
+    DISPUTES_ANSWER,
+    DISPUTES_AGREE,
+    DISPUTES_GOT,
+    DISPUTES_STILL,
+    DISPUTES_DECIDE,
+    DISPUTES_WITHDRAW,
+    DISPUTES_REOPEN,
+    DISPUTES_NOTE,
+    DISPUTES_LATE,
+  ];
+
+  static final $core.List<DisputesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 11);
+  static DisputesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DisputesAction._(super.value, super.name);
+}
+
+/// ---- disputesteps (89) ----
+class DisputestepsAction extends $pb.ProtobufEnum {
+  static const DisputestepsAction DISPUTESTEPS_LIST =
+      DisputestepsAction._(0, _omitEnumNames ? '' : 'DISPUTESTEPS_LIST');
+
+  static const $core.List<DisputestepsAction> values = <DisputestepsAction>[
+    DISPUTESTEPS_LIST,
+  ];
+
+  static final $core.List<DisputestepsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static DisputestepsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DisputestepsAction._(super.value, super.name);
 }
 
 /// ---- disbursements (100) ----
@@ -2914,6 +2993,26 @@ class OversAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const OversAction._(super.value, super.name);
+}
+
+/// ---- payreceipts (109) ----
+class PayreceiptsAction extends $pb.ProtobufEnum {
+  static const PayreceiptsAction PAYRECEIPTS_LIST =
+      PayreceiptsAction._(0, _omitEnumNames ? '' : 'PAYRECEIPTS_LIST');
+  static const PayreceiptsAction PAYRECEIPTS_CONFIRM =
+      PayreceiptsAction._(1, _omitEnumNames ? '' : 'PAYRECEIPTS_CONFIRM');
+
+  static const $core.List<PayreceiptsAction> values = <PayreceiptsAction>[
+    PAYRECEIPTS_LIST,
+    PAYRECEIPTS_CONFIRM,
+  ];
+
+  static final $core.List<PayreceiptsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static PayreceiptsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PayreceiptsAction._(super.value, super.name);
 }
 
 /// ---- stores (110) ----
