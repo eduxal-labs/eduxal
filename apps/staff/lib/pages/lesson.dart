@@ -306,7 +306,10 @@ class _ContentTabState extends State<ContentTab> {
             if (showSubmit) FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit')),
           ],
         ),
-        if (it.direct != null) DirectBar(kind: 'lessons', id: _id, direct: it.direct!, canPublish: _may('publish'), onChanged: _changed),
+        if (it.direct != null)
+          DirectBar(kind: 'lessons', id: _id, direct: it.direct!, canPublish: _may('publish'), onChanged: _changed)
+        else if (widget.lesson.s('approval') == 'people')
+          Padding(padding: const EdgeInsets.only(top: 12), child: Align(alignment: Alignment.centerLeft, child: ApprovalChip(widget.lesson.s('approval')))),
         if (it.sentBack && _status == 0)
           SentBackNote(key: ValueKey('fix:$_id:$_fixRound'), kind: 'lessons', id: _id, chain: widget.chain, canEdit: _may('edit')),
         if (it.verdicts.isNotEmpty) ...[
@@ -391,6 +394,7 @@ class VersionsTab extends StatelessWidget {
           ),
         const SizedBox(height: 16),
         VersionList(
+          decided: vs.obj('direct'),
           items: vs.list('items'),
           needed: vs.n('needed'),
           onOpen: (v) => openVersion(context, kind: kind, id: id, info: v, live: vs.s('current'), title: title, qkind: qkind),

@@ -10,6 +10,7 @@ import '../api.dart';
 import '../names.dart';
 import '../route_args.dart';
 import '../session.dart';
+import 'ai_content.dart' show ApprovalChip, approvalFilter, filterApproval;
 import 'content_doc.dart';
 import 'content_widgets.dart';
 import 'curriculum_exams.dart';
@@ -79,6 +80,7 @@ class CurriculumPage extends StatefulWidget {
 
 class _CurriculumPageState extends State<CurriculumPage> {
   List<Json>? _rows;
+  String _approval = '';
   Object? _rowsError;
   Json? _current;
 
@@ -587,7 +589,17 @@ class _CurriculumPageState extends State<CurriculumPage> {
       // As the web: the list's line under the tabs stays when it is empty.
       return _depth == 0 ? empty : Column(children: [const Divider(), empty]);
     }
-    return Group(children: [for (final (i, r) in rows.indexed) _row(l, rows, i, r)]);
+    final shown = l == 'lessons' ? filterApproval(rows, _approval) : rows;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (l == 'lessons') approvalFilter(rows, _approval, (v) => setState(() => _approval = v)),
+        if (shown.isEmpty)
+          const EmptyState(icon: Icons.menu_book_outlined, title: 'No lessons here', body: 'None of the lessons match this filter.')
+        else
+          Group(children: [for (final r in shown) _row(l, rows, rows.indexOf(r), r)]),
+      ],
+    );
   }
 
   Widget _row(String l, List<Json> rows, int i, Json r) {
@@ -627,7 +639,14 @@ class _CurriculumPageState extends State<CurriculumPage> {
         // Phones open the row with a tap, no chevron (as the web).
       ],
     );
-    return LineTile(onTap: () => context.go('${_href(_depth)}/$id'), title: Text(r.str('name')), subtitle: Text(sub), trailing: trailing);
+    return LineTile(
+      onTap: () => context.go('${_href(_depth)}/$id'),
+      title: Text(r.str('name')),
+      subtitle: l == 'lessons' && r.s('approval') != null
+          ? Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [Text(sub), ApprovalChip(r.s('approval'))])
+          : Text(sub),
+      trailing: trailing,
+    );
   }
 }
 

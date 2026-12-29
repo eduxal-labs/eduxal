@@ -173,7 +173,7 @@ void main() {
     await tab(t);
     final filters = t.widget<FilterButton>(find.byType(FilterButton)).filters;
     SelectFilter f(String label) => filters.singleWhere((x) => x.label == label);
-    expect(filters.map((x) => x.label), ['Curriculum', 'Subject', 'State', 'Test']);
+    expect(filters.map((x) => x.label), ['Curriculum', 'Subject', 'State', 'Test', 'Content']);
     expect(f('Curriculum').options.map((o) => o.$2), ['All curriculums', 'Kenya CBC']);
     expect(f('Subject').options.map((o) => o.$2), ['All subjects', 'Mathematics', 'English']);
     expect(f('State').options.map((o) => o.$2), ['Any state', 'Sent', 'Seen', 'Accepted', 'Fixed', 'Declined']);

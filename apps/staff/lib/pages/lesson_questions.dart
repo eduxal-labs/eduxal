@@ -29,6 +29,7 @@ class QuestionsTab extends StatefulWidget {
 
 class _QuestionsTabState extends State<QuestionsTab> {
   bool _retired = false;
+  String _approval = '';
   String? _opened;
 
   List<Place> _chainOf(String q) => [...widget.chain, (scope: 8, object: q)];
@@ -103,17 +104,21 @@ class _QuestionsTabState extends State<QuestionsTab> {
             ],
           ),
         ),
+        approvalFilter(all, _approval, (v) => setState(() => _approval = v)),
         if (widget.error != null && all == null)
           ErrorState(error: widget.error, retry: widget.reload)
         else if (all == null)
           const Skeleton(rows: 4, height: 64)
         else
-          _list(all.where((q) => _retired || q.i('status') != 3).toList()),
+          _list(filterApproval(all.where((q) => _retired || q.i('status') != 3).toList(), _approval), filtered: _approval.isNotEmpty),
       ],
     );
   }
 
-  Widget _list(List<Json> list) {
+  Widget _list(List<Json> list, {bool filtered = false}) {
+    if (list.isEmpty && filtered) {
+      return const EmptyState(icon: Icons.layers_outlined, title: 'No questions here', body: 'None of the questions match this filter.');
+    }
     if (list.isEmpty) {
       return EmptyState(
         icon: Icons.layers_outlined,
@@ -156,7 +161,7 @@ class _QuestionsTabState extends State<QuestionsTab> {
                         Text(marksText(q.i('marks')), style: Ex.mutedSmall),
                         Difficulty(q.i('difficulty')),
                         if (q.i('source') == 1 || q['source'] == 'ai') const ToneChip('Written by AI', tone: Tone.info),
-                        if (q.b('direct')) const ToneChip('Published without review', tone: Tone.wait),
+                        if (q.s('approval') != null) ApprovalChip(q.s('approval')) else if (q.b('direct')) const ToneChip('Published without review', tone: Tone.wait),
                       ],
                     ),
                   ),
@@ -389,7 +394,10 @@ class _QuestionPanelState extends State<QuestionPanel> {
           if (showSubmit) FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit')),
         ],
       ),
-      if (it.direct != null) DirectBar(kind: 'questions', id: widget.id, direct: it.direct!, canPublish: _may('publish'), onChanged: _changed),
+      if (it.direct != null)
+        DirectBar(kind: 'questions', id: widget.id, direct: it.direct!, canPublish: _may('publish'), onChanged: _changed)
+      else if (q.s('approval') == 'people')
+        Padding(padding: const EdgeInsets.only(top: 12), child: Align(alignment: Alignment.centerLeft, child: ApprovalChip(q.s('approval')))),
       if (it.sentBack && _status == 0)
         SentBackNote(key: ValueKey('fix:${widget.id}:$_fixRound'), kind: 'questions', id: widget.id, chain: widget.chain, canEdit: _may('edit')),
       if (it.verdicts.isNotEmpty) ...[const SizedBox(height: 10), VerdictList(reviews: it.verdicts)],
@@ -411,6 +419,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
           ),
         ),
         child: VersionList(
+          decided: it.direct,
           items: it.items,
           needed: it.needed,
           selected: _viewing?.s('version'),

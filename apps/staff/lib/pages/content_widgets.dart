@@ -826,12 +826,16 @@ class _ReviewBoxState extends State<ReviewBox> {
 
 /// Each row shows its verdicts without opening it. needed: approvals that publish a version.
 class VersionList extends StatelessWidget {
-  const VersionList({super.key, required this.items, this.needed, this.selected, required this.onOpen, this.empty});
+  const VersionList({super.key, required this.items, this.needed, this.selected, required this.onOpen, this.empty, this.decided});
   final List<Json> items;
   final int? needed;
   final String? selected;
   final ValueChanged<Json> onOpen;
   final Widget? empty;
+
+  /// `direct` of the versions answer: how the live version was published (its `mode` says AI decides or Direct).
+  final Json? decided;
+  Json _withMode(Json v) => decided != null && decided!.s('version') == v.s('version') && decided!.s('mode') != null ? {...v, 'mode': decided!['mode']} : v;
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return empty ?? const SizedBox.shrink();
@@ -844,7 +848,8 @@ class VersionList extends StatelessWidget {
     );
   }
 
-  Widget _versionRow(BuildContext context, Json v, int i) {
+  Widget _versionRow(BuildContext context, Json raw, int i) {
+    final v = _withMode(raw);
     final ai = v.s('source') == 'ai';
     final size = v.i('size');
     final reviewed = v.b('in_review') || v.i('approvals') > 0 || v.i('changes') > 0 || v.i('rejections') > 0;

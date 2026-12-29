@@ -34,7 +34,7 @@ class CommentsTab extends StatefulWidget {
 }
 
 class _CommentsTabState extends State<CommentsTab> {
-  String _curriculum = '', _subject = '', _state = '', _test = '';
+  String _curriculum = '', _subject = '', _state = '', _test = '', _ai = '';
   // Every curriculum and subject seen so far, so a filter that is on does not empty its own list.
   final _curriculums = <String, String>{}, _subjects = <String, String>{};
 
@@ -44,6 +44,7 @@ class _CommentsTabState extends State<CommentsTab> {
       subject: _subject.isEmpty ? null : _subject,
       state: _state.isEmpty ? null : int.parse(_state),
       test: _test.isEmpty ? null : int.parse(_test),
+      ai: _ai.isEmpty ? null : int.parse(_ai),
     );
     for (final g in r) {
       final parts = g.str('path').split(' › ');
@@ -58,7 +59,7 @@ class _CommentsTabState extends State<CommentsTab> {
     final wide = isWide(context);
     final pad = wide ? 32.0 : 16.0;
     return Loads<List<Json>>(
-      deps: '$_curriculum|$_subject|$_state|$_test',
+      deps: '$_curriculum|$_subject|$_state|$_test|$_ai',
       load: _load,
       loading: Padding(padding: EdgeInsets.symmetric(horizontal: pad), child: const Skeleton(rows: 4, height: 80)),
       builder: (context, groups, reload) => RefreshIndicator(
@@ -91,6 +92,12 @@ class _CommentsTabState extends State<CommentsTab> {
                   value: _test,
                   options: const [('', 'All schools'), ('1', 'Test only'), ('0', 'Not Test')],
                   onChanged: (v) => setState(() => _test = v),
+                ),
+                SelectFilter(
+                  label: 'Content',
+                  value: _ai,
+                  options: const [('', 'All content'), ('1', 'Checked by AI only')],
+                  onChanged: (v) => setState(() => _ai = v),
                 ),
               ],
             ),
@@ -200,6 +207,7 @@ class _CommentGroupState extends State<CommentGroup> {
                       ToneChip(plural(g.i('count'), 'comment'), tone: Tone.info),
                       ToneChip(plural(g.i('schools'), 'school'), tone: Tone.off),
                       if (test > 0) ToneChip(plural(test, 'Test school'), tone: Tone.wait),
+                      if (g.b('ai_checked')) const ToneChip('On AI-checked content', tone: Tone.wait),
                       for (final e in commentState.entries)
                         if (e.key != _sent && ((states[e.value.$1.toLowerCase()] as num?) ?? 0) > 0) ToneChip('${states[e.value.$1.toLowerCase()]} ${e.value.$1.toLowerCase()}', tone: e.value.$2),
                       if (((states['sent'] as num?) ?? 0) > 0) ToneChip('${states['sent']} new', tone: Tone.wait),
@@ -303,6 +311,7 @@ class _CommentRow extends StatelessWidget {
               if (part != null && part.isNotEmpty) ToneChip('Part $part', tone: Tone.off),
               ToneChip(commentState[st]?.$1 ?? c.str('state'), tone: commentState[st]?.$2 ?? Tone.off),
               if (c.b('test')) const TestBadge(),
+              if (c.b('ai_checked')) const ToneChip('On AI-checked content', tone: Tone.wait),
             ],
           ),
           const SizedBox(height: 8),

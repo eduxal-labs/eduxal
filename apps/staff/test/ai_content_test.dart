@@ -56,7 +56,8 @@ void main() {
       await page(t);
       expect(find.text('Review: needs approval'), findsOneWidget);
       expect(find.textContaining('Changed by Wanjiru Head'), findsOneWidget);
-      expect(t.widget<SwitchListTile>(find.byKey(const Key('aiDirectSwitch'))).value, isFalse);
+      expect(t.widget<ListTile>(find.byKey(const Key('aiMode:review'))).selected, isTrue);
+      expect(t.widget<ListTile>(find.byKey(const Key('aiMode:direct'))).selected, isFalse);
       expect(find.textContaining('Wanjiru Head · Review to Direct'), findsOneWidget);
     });
 
@@ -64,7 +65,7 @@ void main() {
       s.can({'platform': ['view']});
       await page(t);
       expect(find.text('Review: needs approval'), findsOneWidget);
-      expect(find.byKey(const Key('aiDirectSwitch')), findsNothing);
+      expect(find.byKey(const Key('aiMode:direct')), findsNothing);
       expect(find.byKey(const Key('aiReadOnly')), findsOneWidget);
       expect(find.text('Changes'), findsNothing);
       expect(s.log.where((l) => l.contains('audit')), isEmpty);
@@ -73,7 +74,7 @@ void main() {
     testWidgets('switching to Direct says what will happen, and changes nothing until confirmed', (t) async {
       s.can({'platform': ['view', 'set AI content']});
       await page(t);
-      await t.tap(find.byKey(const Key('aiDirectSwitch')));
+      await t.tap(find.byKey(const Key('aiMode:direct')));
       await t.pumpAndSettle();
       expect(find.text(directConfirm), findsOneWidget);
       expect(find.textContaining('published to schools at once, without review'), findsOneWidget);
@@ -83,14 +84,14 @@ void main() {
       await t.pumpAndSettle();
       expect(s.bodies['PUT /system/ai-content'], {'mode': 'direct', 'confirm': true});
       expect(find.text('Direct: goes to production at once'), findsOneWidget);
-      expect(t.widget<SwitchListTile>(find.byKey(const Key('aiDirectSwitch'))).value, isTrue);
+      expect(t.widget<ListTile>(find.byKey(const Key('aiMode:direct'))).selected, isTrue);
     });
 
     testWidgets('switching back to Review confirms too', (t) async {
       mode = 'direct';
       s.can({'platform': ['view', 'set AI content']});
       await page(t);
-      await t.tap(find.byKey(const Key('aiDirectSwitch')));
+      await t.tap(find.byKey(const Key('aiMode:review')));
       await t.pumpAndSettle();
       expect(find.text(reviewConfirm), findsOneWidget);
       expect(s.log.where((l) => l.startsWith('PUT')), isEmpty);
@@ -105,7 +106,7 @@ void main() {
       s.can({'platform': ['view', 'set AI content']});
       await page(t);
       expect(find.text(connectorMissing), findsOneWidget, reason: 'the page already says it');
-      await t.tap(find.byKey(const Key('aiDirectSwitch')));
+      await t.tap(find.byKey(const Key('aiMode:direct')));
       await t.pumpAndSettle();
       await t.tap(find.text('Direct').last);
       await t.pumpAndSettle();
@@ -117,7 +118,7 @@ void main() {
     testWidgets('on a phone it fits and still works', (t) async {
       s.can({'platform': ['view', 'set AI content']});
       await page(t, size: const Size(390, 844));
-      expect(find.byKey(const Key('aiDirectSwitch')), findsOneWidget);
+      expect(find.byKey(const Key('aiMode:direct')), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

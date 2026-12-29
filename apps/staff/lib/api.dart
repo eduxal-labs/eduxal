@@ -394,7 +394,16 @@ class StaffApi {
   Future<Json> aiContent() => c.get('/system/ai-content');
 
   /// 400 confirm_required, 403, 409 connector_not_ready. -> { mode, changed }
-  Future<Json> setAiContent(String mode) => c.put('/system/ai-content', {'mode': mode, 'confirm': true});
+  /// [mode] 'review' | 'ai' (AI decides) | 'direct'; [hourlyLimit] 1..100000 (how many items the AI may publish in an hour).
+  Future<Json> setAiContent(String mode, {int? hourlyLimit}) => c.put('/system/ai-content', {'mode': mode, 'confirm': true, 'hourly_limit': ?hourlyLimit});
+
+  /// What the AI published (AI decides or Direct), newest first: { items: [{ type, id, version, previous, lesson, name, path, stem, by, at,
+  /// mode, via, reason, checks: {claimed, verified}, live, undone: null|{how, at} }], next }. [mode] 'ai'|'direct', [state] 'live'|'undone'|'all'.
+  Future<Json> aiPublished({String? mode, String state = 'live', String? type, int? since, String? before, int limit = 50}) =>
+      c.get('/system/ai/published', {'mode': mode, 'state': state, 'type': type, 'since': since, 'before': before, 'limit': limit});
+
+  /// Takes back [items] ({type, id}) or everything since [since] (ms). -> { undone, skipped, results: [{type, id, result: 'undone'|'skipped', code, message}] }
+  Future<Json> undoAi({List<Json>? items, int? since, String to = 'review'}) => c.post('/system/ai/undo', {'items': ?items, 'since': ?since, 'to': to});
 
   /// [{ id, staff, name, at (ms), from, to }], newest first (those who may publish).
   Future<List<Json>> aiContentAudit() => c.items('/system/ai-content/audit');
@@ -405,12 +414,13 @@ class StaffApi {
 
   /// One entry per lesson or question: { kind, id, lesson, name, path, curriculum, subject, stem, count, schools, test, states, latest, comments: [...] }.
   /// A comment: { id, school, school_name, test, kind, object, version, part, reason, text, sender, state, state_n, reply, replied_at, created, updated }.
-  Future<List<Json>> commentGroups({String? curriculum, String? subject, int? state, int? test}) => c.items('/system/comments', {
+  Future<List<Json>> commentGroups({String? curriculum, String? subject, int? state, int? test, int? ai}) => c.items('/system/comments', {
     'group': 1,
     'curriculum': curriculum,
     'subject': subject,
     'state': state,
     'test': test,
+    'ai': ai,
   });
 
   /// state 1 seen | 2 accepted | 3 fixed | 4 declined; a reply (needed to decline). Up to 100 ids. -> { changed }

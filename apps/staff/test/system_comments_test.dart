@@ -64,7 +64,7 @@ void main() {
     final stamp = DateTime.now().millisecondsSinceEpoch;
     // The AI content setting reads for any staff.
     final mode = await api.aiContent();
-    expect(['review', 'direct'], contains(mode.s('mode')));
+    expect(['review', 'ai', 'direct'], contains(mode.s('mode')));
     expect(mode['can_change'], isTrue);
 
     // A question in a lesson, and a Test school.
