@@ -1,8 +1,7 @@
 // The fee structure form with several grades, a photo and a file when adding students, on the screens themselves.
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:eduxal_core/eduxal_core.dart' show ApiClient, TokenStore;
-import 'package:eduxal_school/api.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/table_file.dart';
 import 'package:eduxal_school/screens/fees_edit.dart';
@@ -12,8 +11,6 @@ import 'package:eduxal_school/screens/office_a_students.dart';
 import 'package:eduxal_school/screens/office_b_fees.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/harness.dart';
@@ -100,15 +97,25 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('the class page offers a file, and admitting offers a photo', (t) async {
+  testWidgets('the class page offers a file', (t) async {
     final s = await school();
-    // The admit page asks for the countries of phone numbers.
-    api = SchoolApi(ApiClient(base: 'http://x', tokens: await TokenStore.open('admit'), client: MockClient((_) async => http.Response('{"items":[]}', 200))));
     await pumpPage(t, s, AddStudentsPage(stream: hexOf(idOf(20))));
     expect(find.text('Add from a file'), findsOneWidget);
-    await pumpPage(t, s, AdmitPage(stream: hexOf(idOf(20))));
-    expect(find.textContaining('Photo'), findsWidgets);
-    expect(find.text('Choose'), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a photo can be chosen, changed and removed while admitting', (t) async {
+    final s = await school();
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    var picked = 0, removed = 0;
+    await pumpPage(t, s, PhotoChoice(photo: null, onPick: () => picked++, onRemove: () => removed++), size: const Size(320, 568), text: 2);
+    expect(find.textContaining('Photo'), findsOneWidget);
+    await t.tap(find.text('Choose'));
+    expect(find.text('Remove'), findsNothing);
+    await pumpPage(t, s, PhotoChoice(photo: png, onPick: () => picked++, onRemove: () => removed++));
+    await t.tap(find.text('Change'));
+    await t.tap(find.text('Remove'));
+    expect((picked, removed), (2, 1));
     expect(t.takeException(), isNull);
   });
 }

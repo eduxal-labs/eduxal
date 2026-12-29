@@ -121,6 +121,53 @@ Uint8List admitStudent(
   return id;
 }
 
+/// The new student's photo on the admit form: a round preview, Choose, then Change or Remove.
+class PhotoChoice extends StatelessWidget {
+  const PhotoChoice({super.key, required this.photo, required this.onPick, required this.onRemove});
+  final Uint8List? photo;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) => Row(
+      children: [
+        InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPick,
+          child: photo == null
+              ? Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(color: Tint.teal.bg, shape: BoxShape.circle),
+                  child: Icon(LucideIcons.userPlus, size: 26, color: Tint.teal.fg),
+                )
+              : ClipOval(child: Image.memory(photo!, width: 72, height: 72, fit: BoxFit.cover)),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text.rich(
+                TextSpan(text: 'Photo', children: [TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted))]),
+                style: Ex.text(size: 14, weight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(onPressed: onPick, child: Text(photo == null ? 'Choose' : 'Change')),
+                  if (photo != null) TextButton(onPressed: onRemove, child: const Text('Remove')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+}
+
 class AdmitPage extends StatefulWidget {
   const AdmitPage({super.key, this.stream});
 
@@ -166,43 +213,7 @@ class _AdmitPageState extends State<AdmitPage> {
       top: wide ? 18 : 0,
       children: [
         if (s.access.anywhere('students', 'photo'))
-          Row(
-            children: [
-              InkWell(
-                customBorder: const CircleBorder(),
-                onTap: _pickPhoto,
-                child: _photo == null
-                    ? Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(color: Tint.teal.bg, shape: BoxShape.circle),
-                        child: Icon(LucideIcons.userPlus, size: 26, color: Tint.teal.fg),
-                      )
-                    : ClipOval(child: Image.memory(_photo!, width: 72, height: 72, fit: BoxFit.cover)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(text: 'Photo', children: [TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted))]),
-                      style: Ex.text(size: 14, weight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton(onPressed: _pickPhoto, child: Text(_photo == null ? 'Choose' : 'Change')),
-                        if (_photo != null) TextButton(onPressed: () => setState(() => _photo = null), child: const Text('Remove')),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          PhotoChoice(photo: _photo, onPick: _pickPhoto, onRemove: () => setState(() => _photo = null)),
         f(const FieldSpec('name', 'Full name', required: true)),
         f(FieldSpec('gender', 'Gender', type: FieldType.select, required: true, options: [for (final e in genders.entries) ('${e.key}', e.value)])),
         f(const FieldSpec('born', 'Date of birth', type: FieldType.date)),
