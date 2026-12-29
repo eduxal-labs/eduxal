@@ -120,7 +120,6 @@ Future<SchoolCtx> school({Map<String, List<String>> can = bursar, bool owner = f
   final sync = SchoolSync.memory('aa' * 12, tokens, UserStore(Db.memory()));
   final db = sync.db;
   final who = asUser ?? me;
-  final access = Access.compute(db, who, cat, {'owner': owner, 'can': grants(can)});
   final people = [
     (bytesOf(me), 'Beatrice Bursar', 'Bursar', 0, 9500000),
     (id(2), 'Anne Wanjiru Muthoni-Kipchumba Onyango-Wafula', 'Deputy Principal', 0, 12000000),
@@ -175,6 +174,7 @@ Future<SchoolCtx> school({Map<String, List<String>> can = bursar, bool owner = f
   }
   ins(db, 'settings', {'id': bytesOf('aa' * 12), 'days': 31, 'updated': now});
   db.touch({'users', 'staff', 'pay', 'adjusts', 'runs', 'payslips', 'charges', 'advances', 'recoveries', 'payrules', 'departments', 'purchases', 'settings'});
+  final access = Access.compute(db, who, cat, {'owner': owner, 'can': grants(can)});
   return SchoolCtx(id: 'aa' * 12, name: 'Test School', sync: sync, access: access, currency: 'KES', openSection: (_) {});
 }
 
