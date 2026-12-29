@@ -483,16 +483,22 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   );
 }
 
+/// Big type makes a tile taller, so nothing is cut off (1 at normal size).
+double _grow(BuildContext context) => (MediaQuery.textScalerOf(context).scale(14) / 14 - 1).clamp(0.0, 1.5) * 70;
+
 /// The big tiles: a carousel on phones (the next one peeks in), a grid on desktop.
 class TileDeck extends StatefulWidget {
-  const TileDeck({super.key, required this.tiles});
+  const TileDeck({super.key, required this.tiles, this.compact = false});
   final List<Tile> tiles;
+
+  /// Phones only: short tiles (no picture) that leave room for what is under them. Home never sets it.
+  final bool compact;
   @override
   State<TileDeck> createState() => _TileDeckState();
 }
 
 class _TileDeckState extends State<TileDeck> {
-  final _page = PageController(viewportFraction: 0.84);
+  late final _page = PageController(viewportFraction: widget.compact ? 0.62 : 0.84);
   double _at = 0;
   @override
   void initState() {
@@ -531,11 +537,13 @@ class _TileDeckState extends State<TileDeck> {
         },
       );
     }
-    if (tiles.length == 1) return _TileCard(t: tiles.first);
+    final compact = widget.compact;
+    final grow = _grow(context);
+    if (tiles.length == 1) return _TileCard(t: tiles.first, compact: compact);
     return Column(
       children: [
         SizedBox(
-          height: 212,
+          height: (compact ? 138 : 212) + grow,
           child: PageView.builder(
             controller: _page,
             padEnds: false,
@@ -545,7 +553,7 @@ class _TileDeckState extends State<TileDeck> {
               padding: const EdgeInsets.fromLTRB(0, 4, 12, 8),
               child: Reveal(
                 delay: Duration(milliseconds: 70 * i),
-                child: _TileCard(t: tiles[i]),
+                child: _TileCard(t: tiles[i], compact: compact),
               ),
             ),
           ),
@@ -570,14 +578,15 @@ class _TileDeckState extends State<TileDeck> {
 }
 
 class _TileCard extends StatelessWidget {
-  const _TileCard({required this.t});
+  const _TileCard({required this.t, this.compact = false});
   final Tile t;
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final tone = t.tint == Tint.muted ? Tint.ink : t.tint;
     final number = Ex.heading(size: 32, weight: FontWeight.w800, color: t.tint == Tint.teal ? Tint.teal.fg : Ex.ink).copyWith(letterSpacing: -0.8, height: 1.05);
     return Container(
-      height: 196,
+      height: (compact ? 124 : 196) + _grow(context),
       decoration: BoxDecoration(
         color: Ex.white,
         borderRadius: BorderRadius.circular(18),
@@ -590,7 +599,7 @@ class _TileCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: t.onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            padding: compact ? const EdgeInsets.fromLTRB(14, 12, 14, 10) : const EdgeInsets.fromLTRB(18, 16, 18, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -614,7 +623,7 @@ class _TileCard extends StatelessWidget {
                     const Icon(LucideIcons.arrowUpRight, size: 16, color: Color(0xFFB4BAC6)),
                   ],
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: compact ? 6 : 12),
                 Row(
                   children: [
                     Expanded(
@@ -628,8 +637,8 @@ class _TileCard extends StatelessWidget {
                   ],
                 ),
                 const Spacer(),
-                ?t.picture,
-                const SizedBox(height: 6),
+                if (!compact) ?t.picture,
+                SizedBox(height: compact ? 2 : 6),
                 Text(
                   t.sub,
                   maxLines: 1,

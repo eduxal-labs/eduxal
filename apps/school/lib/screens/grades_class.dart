@@ -332,7 +332,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
             const SizedBox(height: 12),
             Row(
               children: [
-                IconButton(tooltip: 'Week before', onPressed: () => setState(() => _on -= 7 * _oneDay), icon: const Icon(LucideIcons.chevronLeft, size: 20)),
+                IconButton(tooltip: 'Week before', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 34, height: 40), padding: EdgeInsets.zero, onPressed: () => setState(() => _on -= 7 * _oneDay), icon: const Icon(LucideIcons.chevronLeft, size: 20)),
                 Expanded(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -344,6 +344,9 @@ class _AttendanceTabState extends State<AttendanceTab> {
                 ),
                 IconButton(
                   tooltip: 'Week after',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 40),
+                  padding: EdgeInsets.zero,
                   onPressed: week.last >= today ? null : () => setState(() => _on = _lastSchoolDay((_on + 7 * _oneDay).clamp(0, today))),
                   icon: const Icon(LucideIcons.chevronRight, size: 20),
                 ),
