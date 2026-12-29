@@ -53,6 +53,15 @@ class StudentPaper {
   int get marks => questions.fold(0, (a, q) => a + q.q.marks);
 }
 
+/// 45 -> 45 minutes, 60 -> 1 hour, 150 -> 2 hours 30 minutes.
+String paperTime(int minutes) {
+  final h = minutes ~/ 60, m = minutes % 60;
+  return [if (h > 0) h == 1 ? '1 hour' : '$h hours', if (m > 0) m == 1 ? '1 minute' : '$m minutes'].join(' ');
+}
+
+/// The time suggested for a paper: about a minute and a half a mark, to the nearest five minutes.
+int suggestedMinutes(int marks) => ((marks * 1.5) / 5).round() * 5;
+
 class PaperInfo {
   PaperInfo({required this.school, required this.title, required this.subject, required this.item, this.due, this.minutes});
   final String school;
@@ -264,7 +273,7 @@ pw.Widget _compactHead(PaperInfo info, StudentPaper p, bool first, pw.Widget cod
             pw.Text(info.title, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: _ink)),
             pw.Text('${p.name} · ${p.number} · ${p.klass}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: _ink)),
             pw.Text(
-              first ? '${[info.subject, '${p.marks} marks', if (info.due != null) 'due ${info.due}'].join(' · ')} · answer in your exercise book, numbering each answer' : 'Answer in your exercise book',
+              first ? '${[info.subject, '${p.marks} marks', if (info.minutes != null) 'time: ${paperTime(info.minutes!)}', if (info.due != null) 'due ${info.due}'].join(' · ')} · answer in your exercise book, numbering each answer' : 'Answer in your exercise book',
               style: pw.TextStyle(fontSize: 8, color: _muted),
             ),
           ],
@@ -309,7 +318,7 @@ pw.Widget _firstHead(PaperInfo info, StudentPaper p, pw.Widget code) {
                     style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: _ink),
                   ),
                   pw.Text(
-                    [info.subject, '${p.marks} marks', if (info.minutes != null) '${info.minutes} minutes', if (info.due != null) 'due ${info.due}'].join(' · '),
+                    [info.subject, '${p.marks} marks', if (info.minutes != null) 'time: ${paperTime(info.minutes!)}', if (info.due != null) 'due ${info.due}'].join(' · '),
                     style: pw.TextStyle(fontSize: 9.5, color: _muted),
                   ),
                 ],

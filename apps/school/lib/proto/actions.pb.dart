@@ -7799,6 +7799,7 @@ class AssessmentsCreate extends $pb.GeneratedMessage {
     $core.String? title,
     $fixnum.Int64? marks,
     $fixnum.Int64? due,
+    $fixnum.Int64? minutes,
   }) {
     final result = AssessmentsCreate._();
     if (id != null) result.id = id;
@@ -7808,6 +7809,7 @@ class AssessmentsCreate extends $pb.GeneratedMessage {
     if (title != null) result.title = title;
     if (marks != null) result.marks = marks;
     if (due != null) result.due = due;
+    if (minutes != null) result.minutes = minutes;
     return result;
   }
 
@@ -7837,6 +7839,8 @@ class AssessmentsCreate extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'marks', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'due', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'minutes', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
@@ -7924,6 +7928,15 @@ class AssessmentsCreate extends $pb.GeneratedMessage {
   $core.bool hasDue() => $_has(6);
   @$pb.TagNumber(7)
   void clearDue() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get minutes => $_getI64(7);
+  @$pb.TagNumber(8)
+  set minutes($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasMinutes() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearMinutes() => $_clearField(8);
 }
 
 class AssessmentsEdit extends $pb.GeneratedMessage {
@@ -7933,6 +7946,7 @@ class AssessmentsEdit extends $pb.GeneratedMessage {
     $fixnum.Int64? marks,
     $fixnum.Int64? due,
     $core.Iterable<$fixnum.Int64>? clear_5,
+    $fixnum.Int64? minutes,
   }) {
     final result = AssessmentsEdit._();
     if (id != null) result.id = id;
@@ -7940,6 +7954,7 @@ class AssessmentsEdit extends $pb.GeneratedMessage {
     if (marks != null) result.marks = marks;
     if (due != null) result.due = due;
     if (clear_5 != null) result.clear_5.addAll(clear_5);
+    if (minutes != null) result.minutes = minutes;
     return result;
   }
 
@@ -7965,6 +7980,8 @@ class AssessmentsEdit extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'due', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..p<$fixnum.Int64>(5, _omitFieldNames ? '' : 'clear', $pb.PbFieldType.KS6)
+    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'minutes', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8027,6 +8044,15 @@ class AssessmentsEdit extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(5)
   $pb.PbList<$fixnum.Int64> get clear_5 => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get minutes => $_getI64(5);
+  @$pb.TagNumber(6)
+  set minutes($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMinutes() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMinutes() => $_clearField(6);
 }
 
 class AssessmentsQuestions extends $pb.GeneratedMessage {
@@ -8243,6 +8269,7 @@ class HomeworksSet extends $pb.GeneratedMessage {
     $fixnum.Int64? marks,
     $fixnum.Int64? due,
     $core.Iterable<HomeworksSet_ItemsItem>? items,
+    $fixnum.Int64? minutes,
   }) {
     final result = HomeworksSet._();
     if (id != null) result.id = id;
@@ -8251,6 +8278,7 @@ class HomeworksSet extends $pb.GeneratedMessage {
     if (marks != null) result.marks = marks;
     if (due != null) result.due = due;
     if (items != null) result.items.addAll(items);
+    if (minutes != null) result.minutes = minutes;
     return result;
   }
 
@@ -8279,6 +8307,8 @@ class HomeworksSet extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..pPM<HomeworksSet_ItemsItem>(6, _omitFieldNames ? '' : 'items',
         subBuilder: HomeworksSet_ItemsItem.$_createMessage)
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'minutes', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8350,6 +8380,15 @@ class HomeworksSet extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(6)
   $pb.PbList<HomeworksSet_ItemsItem> get items => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get minutes => $_getI64(6);
+  @$pb.TagNumber(7)
+  set minutes($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMinutes() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMinutes() => $_clearField(7);
 }
 
 class HomeworksEdit extends $pb.GeneratedMessage {
@@ -8360,6 +8399,7 @@ class HomeworksEdit extends $pb.GeneratedMessage {
     $fixnum.Int64? due,
     $core.List<$core.int>? content,
     $core.Iterable<$fixnum.Int64>? clear_6,
+    $fixnum.Int64? minutes,
   }) {
     final result = HomeworksEdit._();
     if (id != null) result.id = id;
@@ -8368,6 +8408,7 @@ class HomeworksEdit extends $pb.GeneratedMessage {
     if (due != null) result.due = due;
     if (content != null) result.content = content;
     if (clear_6 != null) result.clear_6.addAll(clear_6);
+    if (minutes != null) result.minutes = minutes;
     return result;
   }
 
@@ -8395,6 +8436,8 @@ class HomeworksEdit extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'content', $pb.PbFieldType.OY)
     ..p<$fixnum.Int64>(6, _omitFieldNames ? '' : 'clear', $pb.PbFieldType.KS6)
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'minutes', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8466,6 +8509,15 @@ class HomeworksEdit extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(6)
   $pb.PbList<$fixnum.Int64> get clear_6 => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get minutes => $_getI64(6);
+  @$pb.TagNumber(7)
+  set minutes($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMinutes() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMinutes() => $_clearField(7);
 }
 
 class HomeworksDelete extends $pb.GeneratedMessage {

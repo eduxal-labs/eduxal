@@ -17,7 +17,7 @@ import 'unreviewed.dart';
 
 /// What a piece of work's papers are made from.
 class WorkSpec {
-  WorkSpec({required this.item, required this.title, required this.homework, required this.subject, required this.subjectName, required this.stream, required this.streamName, required this.topics, this.lesson, required this.marks, this.due});
+  WorkSpec({required this.item, required this.title, required this.homework, required this.subject, required this.subjectName, required this.stream, required this.streamName, required this.topics, this.lesson, required this.marks, this.due, this.minutes});
   final String item;
   final String title;
   final bool homework;
@@ -29,6 +29,9 @@ class WorkSpec {
   final String? lesson;
   final int marks;
   final int? due;
+
+  /// How long the paper is given, printed at its top; none = no time limit.
+  final int? minutes;
 }
 
 /// The work as its class sees it, or null when this user does not teach it (or it is not on this device).
@@ -56,7 +59,7 @@ WorkSpec? workSpec(SchoolCtx s, String item) {
     }
   }
   if (topics.isEmpty || topics.any((t) => t.isEmpty)) return null;
-  return WorkSpec(item: item, title: w.title, homework: w.homework, subject: hexOf(subject), subjectName: w.subjectName, stream: w.stream, streamName: w.streamName, topics: topics, lesson: lesson, marks: w.marks, due: w.due);
+  return WorkSpec(item: item, title: w.title, homework: w.homework, subject: hexOf(subject), subjectName: w.subjectName, stream: w.stream, streamName: w.streamName, topics: topics, lesson: lesson, marks: w.marks, due: w.due, minutes: w.minutes);
 }
 
 /// The students placed in a class now, by name.

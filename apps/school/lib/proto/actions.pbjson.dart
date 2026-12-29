@@ -3892,9 +3892,19 @@ const AssessmentsCreate$json = {
     {'1': 'title', '3': 5, '4': 1, '5': 9, '10': 'title'},
     {'1': 'marks', '3': 6, '4': 1, '5': 18, '10': 'marks'},
     {'1': 'due', '3': 7, '4': 1, '5': 18, '9': 0, '10': 'due', '17': true},
+    {
+      '1': 'minutes',
+      '3': 8,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'minutes',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_due'},
+    {'1': '_minutes'},
   ],
 };
 
@@ -3903,7 +3913,8 @@ final $typed_data.Uint8List assessmentsCreateDescriptor = $convert.base64Decode(
     'ChFBc3Nlc3NtZW50c0NyZWF0ZRIOCgJpZBgBIAEoDFICaWQSHgoKYWxsb2NhdGlvbhgCIAEoDF'
     'IKYWxsb2NhdGlvbhISCgRpdGVtGAMgASgMUgRpdGVtEhIKBGtpbmQYBCABKBJSBGtpbmQSFAoF'
     'dGl0bGUYBSABKAlSBXRpdGxlEhQKBW1hcmtzGAYgASgSUgVtYXJrcxIVCgNkdWUYByABKBJIAF'
-    'IDZHVliAEBQgYKBF9kdWU=');
+    'IDZHVliAEBEh0KB21pbnV0ZXMYCCABKBJIAVIHbWludXRlc4gBAUIGCgRfZHVlQgoKCF9taW51'
+    'dGVz');
 
 @$core.Deprecated('Use assessmentsEditDescriptor instead')
 const AssessmentsEdit$json = {
@@ -3914,11 +3925,21 @@ const AssessmentsEdit$json = {
     {'1': 'marks', '3': 3, '4': 1, '5': 18, '9': 1, '10': 'marks', '17': true},
     {'1': 'due', '3': 4, '4': 1, '5': 18, '9': 2, '10': 'due', '17': true},
     {'1': 'clear', '3': 5, '4': 3, '5': 18, '10': 'clear'},
+    {
+      '1': 'minutes',
+      '3': 6,
+      '4': 1,
+      '5': 18,
+      '9': 3,
+      '10': 'minutes',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_title'},
     {'1': '_marks'},
     {'1': '_due'},
+    {'1': '_minutes'},
   ],
 };
 
@@ -3926,7 +3947,8 @@ const AssessmentsEdit$json = {
 final $typed_data.Uint8List assessmentsEditDescriptor = $convert.base64Decode(
     'Cg9Bc3Nlc3NtZW50c0VkaXQSDgoCaWQYASABKAxSAmlkEhkKBXRpdGxlGAIgASgJSABSBXRpdG'
     'xliAEBEhkKBW1hcmtzGAMgASgSSAFSBW1hcmtziAEBEhUKA2R1ZRgEIAEoEkgCUgNkdWWIAQES'
-    'FAoFY2xlYXIYBSADKBJSBWNsZWFyQggKBl90aXRsZUIICgZfbWFya3NCBgoEX2R1ZQ==');
+    'FAoFY2xlYXIYBSADKBJSBWNsZWFyEh0KB21pbnV0ZXMYBiABKBJIA1IHbWludXRlc4gBAUIICg'
+    'ZfdGl0bGVCCAoGX21hcmtzQgYKBF9kdWVCCgoIX21pbnV0ZXM=');
 
 @$core.Deprecated('Use assessmentsQuestionsDescriptor instead')
 const AssessmentsQuestions$json = {
@@ -3971,10 +3993,20 @@ const HomeworksSet$json = {
       '6': '.eduxal.school.v1.HomeworksSet.ItemsItem',
       '10': 'items'
     },
+    {
+      '1': 'minutes',
+      '3': 7,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'minutes',
+      '17': true
+    },
   ],
   '3': [HomeworksSet_ItemsItem$json],
   '8': [
     {'1': '_due'},
+    {'1': '_minutes'},
   ],
 };
 
@@ -3992,8 +4024,9 @@ final $typed_data.Uint8List homeworksSetDescriptor = $convert.base64Decode(
     'CgxIb21ld29ya3NTZXQSDgoCaWQYASABKAxSAmlkEh4KCmFsbG9jYXRpb24YAiABKAxSCmFsbG'
     '9jYXRpb24SFAoFdGl0bGUYAyABKAlSBXRpdGxlEhQKBW1hcmtzGAQgASgSUgVtYXJrcxIVCgNk'
     'dWUYBSABKBJIAFIDZHVliAEBEj4KBWl0ZW1zGAYgAygLMiguZWR1eGFsLnNjaG9vbC52MS5Ib2'
-    '1ld29ya3NTZXQuSXRlbXNJdGVtUgVpdGVtcxozCglJdGVtc0l0ZW0SEgoEaXRlbRgBIAEoDFIE'
-    'aXRlbRISCgRraW5kGAIgASgSUgRraW5kQgYKBF9kdWU=');
+    '1ld29ya3NTZXQuSXRlbXNJdGVtUgVpdGVtcxIdCgdtaW51dGVzGAcgASgSSAFSB21pbnV0ZXOI'
+    'AQEaMwoJSXRlbXNJdGVtEhIKBGl0ZW0YASABKAxSBGl0ZW0SEgoEa2luZBgCIAEoElIEa2luZE'
+    'IGCgRfZHVlQgoKCF9taW51dGVz');
 
 @$core.Deprecated('Use homeworksEditDescriptor instead')
 const HomeworksEdit$json = {
@@ -4013,12 +4046,22 @@ const HomeworksEdit$json = {
       '17': true
     },
     {'1': 'clear', '3': 6, '4': 3, '5': 18, '10': 'clear'},
+    {
+      '1': 'minutes',
+      '3': 7,
+      '4': 1,
+      '5': 18,
+      '9': 4,
+      '10': 'minutes',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_title'},
     {'1': '_marks'},
     {'1': '_due'},
     {'1': '_content'},
+    {'1': '_minutes'},
   ],
 };
 
@@ -4026,8 +4069,9 @@ const HomeworksEdit$json = {
 final $typed_data.Uint8List homeworksEditDescriptor = $convert.base64Decode(
     'Cg1Ib21ld29ya3NFZGl0Eg4KAmlkGAEgASgMUgJpZBIZCgV0aXRsZRgCIAEoCUgAUgV0aXRsZY'
     'gBARIZCgVtYXJrcxgDIAEoEkgBUgVtYXJrc4gBARIVCgNkdWUYBCABKBJIAlIDZHVliAEBEh0K'
-    'B2NvbnRlbnQYBSABKAxIA1IHY29udGVudIgBARIUCgVjbGVhchgGIAMoElIFY2xlYXJCCAoGX3'
-    'RpdGxlQggKBl9tYXJrc0IGCgRfZHVlQgoKCF9jb250ZW50');
+    'B2NvbnRlbnQYBSABKAxIA1IHY29udGVudIgBARIUCgVjbGVhchgGIAMoElIFY2xlYXISHQoHbW'
+    'ludXRlcxgHIAEoEkgEUgdtaW51dGVziAEBQggKBl90aXRsZUIICgZfbWFya3NCBgoEX2R1ZUIK'
+    'CghfY29udGVudEIKCghfbWludXRlcw==');
 
 @$core.Deprecated('Use homeworksDeleteDescriptor instead')
 const HomeworksDelete$json = {

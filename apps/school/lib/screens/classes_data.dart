@@ -93,6 +93,7 @@ class Work {
     required this.title,
     required this.marks,
     required this.due,
+    this.minutes,
     required this.created,
     required this.allocation,
     required this.stream,
@@ -111,6 +112,9 @@ class Work {
   final String title;
   final int marks;
   final int? due;
+
+  /// How long it is given; none = no time limit.
+  final int? minutes;
   final int created;
   final String allocation;
   final String stream;
@@ -190,7 +194,7 @@ List<Work> works(Db db, Access a, {String? stream, String? only}) {
     final sname = streamName(db, t.stream);
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
     for (final w in db.select(
-      '''SELECT x.id, x.hw, x.title, x.marks, x.due, x.created,
+      '''SELECT x.id, x.hw, x.title, x.marks, x.due, x.minutes, x.created,
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.status > 0) AS got,
                 (SELECT count(*) FROM answers a WHERE a.item = x.id AND a.unsure IS NOT NULL) AS unsure,
                 (SELECT count(*) FROM sheets h WHERE h.item = x.id AND h.status = 3) AS problems,
@@ -198,8 +202,8 @@ List<Work> works(Db db, Access a, {String? stream, String? only}) {
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status > 0) AS ai,
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.released IS NOT NULL) AS released,
                 (SELECT avg(score) FROM results r WHERE r.item = x.id AND r.status > 0) AS mean
-         FROM (SELECT id, 0 AS hw, title, marks, due, created FROM assessments WHERE allocation = ?
-               UNION ALL SELECT id, 1 AS hw, title, marks, due, created FROM homeworks WHERE allocation = ?) x
+         FROM (SELECT id, 0 AS hw, title, marks, due, minutes, created FROM assessments WHERE allocation = ?
+               UNION ALL SELECT id, 1 AS hw, title, marks, due, minutes, created FROM homeworks WHERE allocation = ?) x
          ORDER BY coalesce(x.due, x.created) DESC''',
       [alloc, alloc],
     )) {
@@ -211,6 +215,7 @@ List<Work> works(Db db, Access a, {String? stream, String? only}) {
         title: (w['title'] as String?) ?? 'Work',
         marks: (w['marks'] as int?) ?? 0,
         due: w['due'] as int?,
+        minutes: w['minutes'] as int?,
         created: (w['created'] as int?) ?? 0,
         allocation: t.allocation,
         stream: t.stream,

@@ -3350,6 +3350,12 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "minutes",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -3458,6 +3464,12 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "minutes",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -12329,9 +12341,9 @@
   "CREATE INDEX IF NOT EXISTS \"progress_item\" ON \"progress\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"registers\" (\"stream\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"stream\", \"day\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"attendance\" (\"student\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"reason\" TEXT, \"staff\" BLOB NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"day\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"assessments\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"assessments\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"minutes\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"assessments_allocation\" ON \"assessments\" (\"allocation\")",
-  "CREATE TABLE IF NOT EXISTS \"homeworks\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"homeworks\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"minutes\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"homeworks_allocation\" ON \"homeworks\" (\"allocation\")",
   "CREATE TABLE IF NOT EXISTS \"coverage\" (\"homework\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, PRIMARY KEY (\"homework\", \"item\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"exams\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",

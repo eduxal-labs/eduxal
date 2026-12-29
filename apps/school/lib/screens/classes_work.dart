@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
+import '../content/paper_pdf.dart' show paperTime, suggestedMinutes;
 import '../content/print_papers.dart';
 
 import '../data/ids.dart';
@@ -88,6 +89,17 @@ class _NewWorkPageState extends State<NewWorkPage> {
   String? _source;
   final Map<String, String> _names = {};
   int _marks = 20;
+
+  /// How long the paper is given; 0 = no time limit. Follows the marks until the teacher picks one; homework starts with none.
+  int? _picked;
+  static const _times = [15, 20, 25, 30, 35, 40, 45, 60, 75, 80, 90, 105, 120, 135, 150, 180];
+  int get _minutes {
+    if (_picked != null) return _picked!;
+    if (_homework) return 0;
+    final want = suggestedMinutes(_marks);
+    return _times.reduce((a, b) => (b - want).abs() < (a - want).abs() ? b : a);
+  }
+
   bool _gaps = true;
   bool _unreviewed = false;
   final _title = TextEditingController();
@@ -173,15 +185,15 @@ class _NewWorkPageState extends State<NewWorkPage> {
   }
 
   /// The name follows the chosen topic (or lesson) until the teacher types their own; clearing the
-  /// field hands it back. A topic or lesson this class was already assessed on gets its redo number:
-  /// "Fractions", then "Fractions · Redo 1", "Fractions · Redo 2" …
+  /// field hands it back. It ends with a Roman number, as the same topic or lesson can be
+  /// done many times: "Fractions I", then "Fractions II" …
   void _suggestTitle() {
     if (_titleEdited || _class == null) return;
     final s = School.of(context);
     final a = bytesOf(_class!.allocation);
     if (_homework) {
-      final n = 1 + s.db.count('SELECT count(*) FROM homeworks WHERE allocation = ?', [a]);
-      _title.text = '${shortSubject(_class!.subjectName)} homework $n · $_focusName';
+      final used = {for (final r in s.db.select('SELECT title FROM homeworks WHERE allocation = ?', [a])) '${r['title']}'};
+      _title.text = _hwTopics.isEmpty ? '' : workName('${shortSubject(_class!.subjectName)} homework · $_focusName', 0, used);
       return;
     }
     final item = _lesson ?? _topic;
@@ -189,7 +201,8 @@ class _NewWorkPageState extends State<NewWorkPage> {
       _title.text = '';
       return;
     }
-    _title.text = assessmentName(_focusName, s.db.count('SELECT count(*) FROM assessments WHERE allocation = ? AND item = ?', [a, bytesOf(item)]));
+    final used = {for (final r in s.db.select('SELECT title FROM assessments WHERE allocation = ?', [a])) '${r['title']}'};
+    _title.text = workName(_focusName, s.db.count('SELECT count(*) FROM assessments WHERE allocation = ? AND item = ?', [a, bytesOf(item)]), used);
   }
 
   bool get _ready => _class != null && (_homework ? _hwTopics.isNotEmpty : _topic != null);
@@ -238,10 +251,10 @@ class _NewWorkPageState extends State<NewWorkPage> {
       s.sync.act(
         'homeworks',
         'set',
-        HomeworksSet(id: id, allocation: bytesOf(c.allocation), title: title, marks: Int64(_marks), due: Int64(_due), items: items),
+        HomeworksSet(id: id, allocation: bytesOf(c.allocation), title: title, marks: Int64(_marks), due: Int64(_due), items: items, minutes: _minutes == 0 ? null : Int64(_minutes)),
         what: 'Set $title for ${c.streamName}',
         local: (l) {
-          l.put('homeworks', {'id': id, 'allocation': bytesOf(c.allocation), 'title': title, 'marks': _marks, 'due': _due, 'created': now, 'updated': now});
+          l.put('homeworks', {'id': id, 'allocation': bytesOf(c.allocation), 'title': title, 'marks': _marks, 'due': _due, 'minutes': _minutes == 0 ? null : _minutes, 'created': now, 'updated': now});
           for (final t in _hwTopics) {
             l.put('coverage', {'homework': id, 'item': bytesOf(t), 'kind': 0});
           }
@@ -253,7 +266,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       s.sync.act(
         'assessments',
         'create',
-        AssessmentsCreate(id: id, allocation: bytesOf(c.allocation), item: item, kind: Int64(kind), title: title, marks: Int64(_marks), due: Int64(_due)),
+        AssessmentsCreate(id: id, allocation: bytesOf(c.allocation), item: item, kind: Int64(kind), title: title, marks: Int64(_marks), due: Int64(_due), minutes: _minutes == 0 ? null : Int64(_minutes)),
         what: 'Created $title for ${c.streamName}',
         local: (l) {
           l.put('assessments', {
@@ -263,6 +276,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
             'kind': kind,
             'title': title,
             'marks': _marks,
+            'minutes': _minutes == 0 ? null : _minutes,
             'due': _due,
             'created': now,
             'updated': now,
@@ -285,6 +299,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       topics: _homework ? _hwTopics.toList() : [_topic!],
       lesson: _homework ? null : _lesson,
       marks: _marks,
+      minutes: _minutes == 0 ? null : _minutes,
       gaps: _gaps,
       due: longDay(_due),
       unreviewed: _unreviewed && s.access.test,
@@ -498,6 +513,16 @@ class _NewWorkPageState extends State<NewWorkPage> {
             onChanged: (v) => setState(() => _marks = v ?? 20),
           ),
         ),
+        Field(
+          label: 'Duration',
+          hint: _homework ? 'Printed at the top of each paper' : 'Printed at the top of each paper. Suggested from the marks; change it if you like.',
+          child: _drop<int>(
+            key: 'minutes',
+            value: _minutes,
+            items: [(0, 'No time limit'), for (final n in _times) (n, paperTime(n))],
+            onChanged: (v) => setState(() => _picked = v ?? 0),
+          ),
+        ),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
@@ -640,6 +665,25 @@ class _Steps extends StatelessWidget {
   );
 }
 
-/// An assessment's name from its topic or lesson and how many times this class was already
-/// assessed on it: "Fractions", then "Fractions · Redo 1", "Fractions · Redo 2" …
-String assessmentName(String focus, int before) => before == 0 ? focus : '$focus · Redo $before';
+/// The name of new work: what it is on and a Roman number after the [before] times this class already did it: "Fractions I",
+/// "Fractions II" … A name in [used] is never given again, also when earlier work was deleted or renamed.
+String workName(String focus, int before, [Set<String> used = const {}]) {
+  var n = before + 1;
+  while (used.contains('$focus ${roman(n)}')) {
+    n++;
+  }
+  return '$focus ${roman(n)}';
+}
+
+/// 1 -> I, 4 -> IV, 19 -> XIX.
+String roman(int n) {
+  const parts = [(1000, 'M'), (900, 'CM'), (500, 'D'), (400, 'CD'), (100, 'C'), (90, 'XC'), (50, 'L'), (40, 'XL'), (10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I')];
+  final out = StringBuffer();
+  for (final (value, letters) in parts) {
+    while (n >= value) {
+      out.write(letters);
+      n -= value;
+    }
+  }
+  return '$out';
+}

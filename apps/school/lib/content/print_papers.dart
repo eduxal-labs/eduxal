@@ -28,13 +28,14 @@ Future<void> printPapers(
   required List<String> topics,
   String? lesson,
   required int marks,
+  int? minutes,
   bool gaps = true,
   String? due,
   bool unreviewed = false,
   bool space = true,
 }) => printWork(
   s,
-  WorkSpec(item: item, title: title, homework: false, subject: subject, subjectName: subjectName, stream: stream, streamName: streamName, topics: topics, lesson: lesson, marks: marks),
+  WorkSpec(item: item, title: title, homework: false, subject: subject, subjectName: subjectName, stream: stream, streamName: streamName, topics: topics, lesson: lesson, marks: marks, minutes: minutes),
   gaps: gaps,
   due: due,
   unreviewed: unreviewed,
@@ -56,7 +57,7 @@ Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, bool gaps = 
       toast('No published questions for this yet. The papers can be printed once the curriculum has some.', bad: true);
       return;
     }
-    final info = PaperInfo(school: s.name, title: w.title, subject: w.subjectName, item: w.item, due: due ?? (w.due == null ? null : longDay(w.due!)));
+    final info = PaperInfo(school: s.name, title: w.title, subject: w.subjectName, item: w.item, minutes: w.minutes, due: due ?? (w.due == null ? null : longDay(w.due!)));
     final pdf = await buildPapers(info, papers, store, space: space);
     final one = papers.length == 1 ? papers.first.name : w.streamName;
     final name = '${w.title} $one${space ? '' : ' compact'}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');

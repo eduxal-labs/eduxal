@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:eduxal_school/content/fit.dart';
+import 'package:eduxal_school/content/paper_pdf.dart';
 
 void main() {
   int total(List<int> xs) => xs.fold(0, (t, x) => t + x);
@@ -21,6 +22,11 @@ void main() {
     expect(fitMarks([12], 10, (m) => m), isEmpty);
     expect(fitMarks([3, 2], 20, (m) => m), [3, 2]);
     expect(fitMarks(<int>[], 20, (m) => m), isEmpty);
+  });
+
+  test('the time of a paper, said in words, and the one suggested from its marks', () {
+    expect([for (final m in [1, 40, 60, 90, 120, 150]) paperTime(m)], ['1 minute', '40 minutes', '1 hour', '1 hour 30 minutes', '2 hours', '2 hours 30 minutes']);
+    expect([for (final m in [10, 20, 30, 100]) suggestedMinutes(m)], [15, 30, 45, 150]);
   });
 
   test('a question whose marks are not known is left out', () {

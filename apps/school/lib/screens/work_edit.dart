@@ -44,7 +44,7 @@ bool canDeleteWork(SchoolCtx s, String id) {
   return w != null && s.access.can(w.homework ? 'homeworks' : 'assessments', 'delete', w.chain);
 }
 
-/// Title, marks and due date.
+/// Title, marks, duration and due date.
 Future<bool> editWork(BuildContext context, String id) async {
   final s = School.of(context);
   final w = _work(s, id);
@@ -60,21 +60,24 @@ Future<bool> editWork(BuildContext context, String id) async {
     fields: [
       FieldSpec('title', 'Title', required: true, value: (r['title'] as String?) ?? '', max: 120),
       FieldSpec('marks', 'Out of', type: FieldType.number, required: true, value: '${r['marks'] ?? ''}'),
+      FieldSpec('minutes', 'Duration in minutes (optional)', type: FieldType.number, value: '${r['minutes'] ?? ''}'),
       FieldSpec('due', 'Due (optional)', type: FieldType.date, value: r['due'] as int?),
     ],
     onSubmit: (v) async {
       final title = (v.text('title') ?? '').trim();
       final marks = int.tryParse(v.text('marks') ?? '') ?? 0;
       final due = v.ms('due');
+      final time = (v.text('minutes') ?? '').trim(), minutes = int.tryParse(time);
+      if (time.isNotEmpty && (minutes == null || minutes < 1 || minutes > 600)) throw ApiError(0, 'bad_args', 'Duration must be between 1 and 600 minutes.');
       if (title.isEmpty) throw ApiError(0, 'bad_args', 'Give it a title.');
       if (marks < 1 || marks > 1000) throw ApiError(0, 'bad_args', 'Marks must be between 1 and 1000.');
-      final dueOff = due == null && r['due'] != null;
-      final changes = {'title': title, 'marks': marks, 'due': due, 'updated': DateTime.now().millisecondsSinceEpoch};
+      final dueOff = due == null && r['due'] != null, timeOff = minutes == null && r['minutes'] != null;
+      final changes = {'title': title, 'marks': marks, 'due': due, 'minutes': minutes, 'updated': DateTime.now().millisecondsSinceEpoch};
       if (w.homework) {
         s.sync.act(
           'homeworks',
           'edit',
-          HomeworksEdit(id: r['id'] as List<int>, title: title, marks: Int64(marks), due: due == null ? null : Int64(due), clear_6: dueOff ? [Int64(4)] : null),
+          HomeworksEdit(id: r['id'] as List<int>, title: title, marks: Int64(marks), due: due == null ? null : Int64(due), minutes: minutes == null ? null : Int64(minutes), clear_6: dueOff || timeOff ? [if (dueOff) Int64(4), if (timeOff) Int64(7)] : null),
           what: 'Edit the assignment $title',
           local: (l) => patch(l, s.db, 'homeworks', {'id': r['id']}, changes),
         );
@@ -82,7 +85,7 @@ Future<bool> editWork(BuildContext context, String id) async {
         s.sync.act(
           'assessments',
           'edit',
-          AssessmentsEdit(id: r['id'] as List<int>, title: title, marks: Int64(marks), due: due == null ? null : Int64(due), clear_5: dueOff ? [Int64(4)] : null),
+          AssessmentsEdit(id: r['id'] as List<int>, title: title, marks: Int64(marks), due: due == null ? null : Int64(due), minutes: minutes == null ? null : Int64(minutes), clear_5: dueOff || timeOff ? [if (dueOff) Int64(4), if (timeOff) Int64(6)] : null),
           what: 'Edit the assessment $title',
           local: (l) => patch(l, s.db, 'assessments', {'id': r['id']}, changes),
         );
