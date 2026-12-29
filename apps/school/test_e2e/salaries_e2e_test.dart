@@ -115,12 +115,16 @@ void main() {
 
     // ---- an advance: Tom asks, Hannah approves, Ben pays it out ----
     final adv = hexOf(newId());
-    expect(await send(tom, 'advances', 'request', AdvancesRequest(id: b(adv), amount: n(99999999), months: n(3), reason: 'A lot')), isNotNull, reason: 'over one month\'s basic pay');
-    final over = tom.sync.db.first('SELECT code, error FROM changes ORDER BY rowid DESC LIMIT 1')!;
-    expect(over['code'], 'over_limit');
-    expect(over['error'], allOf(contains('KES 80,000'), contains('one month')));
+    // the limit is soft: more can be asked for; approving it needs a reason, and the school says the numbers
+    final huge = hexOf(newId());
+    expect(await send(tom, 'advances', 'request', AdvancesRequest(id: b(huge), amount: n(99999999), months: n(3), reason: 'A lot')), isNull, reason: 'asking above the limit is allowed');
+    await everyoneSees(() => hannah.count('advances') == 1, 'finance sees the request');
+    final over = await send(hannah, 'advances', 'approve', AdvancesApprove(id: b(huge)));
+    expect(over?.$1, 'over_limit');
+    expect(over?.$2, allOf(contains('KES 80,000'), contains('one month'), contains('Over the limit'), contains('Give a reason')));
+    await ok(tom, 'advances', 'withdraw', AdvancesWithdraw(id: b(huge)));
     expect(await send(tom, 'advances', 'request', AdvancesRequest(id: b(adv), amount: n(1000000), months: n(4), reason: 'School fees')), isNull);
-    await everyoneSees(() => hannah.count('advances') == 1 && ben.count('advances') == 1, 'finance sees the request');
+    await everyoneSees(() => hannah.count('advances') == 2 && ben.count('advances') == 2, 'finance sees the request');
     expect(tina.count('advances'), 0, reason: 'Tina never receives Tom\'s advance');
     expect((await send(tom, 'advances', 'approve', AdvancesApprove(id: b(adv))))?.$1, 'forbidden');
     expect((await send(ben, 'advances', 'pay', AdvancesPay(id: b(adv), expense: b(hexOf(newId())), method: n(1))))?.$1, 'wrong_state', reason: 'not approved yet');

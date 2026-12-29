@@ -33,6 +33,8 @@ Finance has Overview, Fees, Expenses, Requests and Salaries. Salaries has Staff 
 Every staff member and teacher has their own **Pay** page (payslips, advances) whatever else they may do. A refusal by the school is said at once where the person is
 (`SchoolSync.onRefused`), as well as listed on Home. Widget tests: `test/salaries_test.dart` (set `SHOTS=/some/folder` to write pictures of each page at phone and wide size in the app's fonts; they are not kept in the repository).
 
+Loans and payouts: Salaries has Staff, Runs, Advances, Loans and Payouts. The advance limit is soft (the form says it is above the limit; finance sees the numbers and gives a reason, marked "Over limit"); a loan above its limit cannot be approved until an owner raises it or agrees to more for that person (Finance settings). The loan arithmetic is `lib/data/loan_math.dart` (the school's, tested). Every loan has the whole month-by-month schedule on the form, the approval page and the person's accept page, and a PDF of the agreement. Pay is "M-Pesa" (prepare, then someone else approves, then a third sends with a one-time code: two HTTP calls, never queued, needs the connection) or "By hand" (the old dialogs). A payout account (provider 3 channel) is set up in Payment details under "Staff payouts" and never shown to guardians. Tests: `test/loan_math_test.dart`, `test/loans_test.dart` (fixture in `test/support/pay_fixture.dart`), `test_e2e/loans_e2e_test.dart`. The app has no dark theme, so "dark" pictures equal the light ones.
+
 ## Run and check
     flutter build linux --debug --dart-define=DEMO=true --dart-define=START=sunrise/classes
     tool/shot.sh /tmp/x.png 390x844      # phone size; 1280x800 for desktop

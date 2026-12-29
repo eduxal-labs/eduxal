@@ -8,11 +8,14 @@ Start the engine with `wrangler dev` on port 8790 (DEV=1 in system/.dev.vars, mi
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/online_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/finance_settings_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/salaries_e2e_test.dart
+    flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/loans_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 --dart-define=API=http://localhost:8790 test_e2e/practice_e2e_test.dart
 
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/release_e2e_test.dart
 
 The salaries test follows pay through a bursar, a head teacher and two teachers: pay set, an advance asked, approved and paid out, a run with a charge, approved, paid, and each payslip reaching only its owner (and the refusals said in plain words on the way).
+
+The loans test makes a Test school (so M-Pesa payouts are Simulated and nothing reaches Safaricom) and follows a loan: asked, agreed, accepted, paid out by simulated M-Pesa (prepared by one person, approved by another, sent by the owner with a code), taken from the pay by a run, and what the person sees. The live school's clock is the real one, so only the current month can take an instalment; later months are covered with a clock by services `school/test/loans.mjs`.
 
 The release test sends the office screens' actions (finance, records, welfare, Test schools) through the app's sync code.
 
