@@ -16,7 +16,7 @@ import 'scope.dart';
 Future<void> openMake(BuildContext context, Make make) {
   final s = School.of(context);
   final svc = MakeService.of(s.id);
-  return openSheet<void>(context, title: 'Generate ${svc.noun(make.kind)}', builder: (c) => MakeSheet(make: make));
+  return openSheet<void>(context, title: 'Generate ${svc.noun(make.kind)}', builder: (c) => MakeSheet(make: make), scrolls: false);
 }
 
 /// "30 students: 12 girls, 18 boys" from what the school said it would make.
@@ -185,6 +185,7 @@ class _MakeSheetState extends State<MakeSheet> {
     final noun = svc.noun(widget.make.kind);
     final run = svc.running.value;
     final children = <Widget>[];
+    _pinned = null;
     if (!_online) {
       children.add(const Note('Generating needs a connection. Connect to the internet and open this again.', tint: Tint.amber, icon: LucideIcons.wifiOff));
     } else if (run != null) {
@@ -202,8 +203,18 @@ class _MakeSheetState extends State<MakeSheet> {
     } else {
       children.addAll(_form(noun));
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    // the Generate button stays in view under the part that scrolls
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))),
+        if (_pinned != null) ...[const SizedBox(height: 12), _pinned!],
+      ],
+    );
   }
+
+  Widget? _pinned;
 
   List<Widget> _progress(MakeRun run) {
     final label = run.label.isEmpty ? svc.noun(run.kind) : run.label.toLowerCase();
@@ -244,19 +255,18 @@ class _MakeSheetState extends State<MakeSheet> {
     final m = maker!;
     final p = preview;
     final s = School.maybeOf(context);
+    _pinned = FilledButton(
+      key: const Key('makeGo'),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      onPressed: previewing || preview == null ? null : _start,
+      child: const Text('Generate'),
+    );
     return [
       MakeForm(fields: m.fields, values: options, onChanged: _changed, cash: s?.cash),
       const SizedBox(height: 16),
       MakePreviewCard(headline: p == null ? null : previewHeadline(m.label.toLowerCase(), p), sample: p?.sample ?? const [], busy: previewing),
       if (error != null) ...[const SizedBox(height: 12), Note(error!, tint: Tint.red, icon: Icons.error_outline)],
       if (runError != null) ...[const SizedBox(height: 12), Note(runError!, tint: Tint.red, icon: Icons.error_outline)],
-      const SizedBox(height: 16),
-      FilledButton(
-        key: const Key('makeGo'),
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-        onPressed: previewing || preview == null ? null : _start,
-        child: const Text('Generate'),
-      ),
     ];
   }
 }
