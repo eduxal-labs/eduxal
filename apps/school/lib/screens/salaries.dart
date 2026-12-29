@@ -400,19 +400,28 @@ class _PayEditorPageState extends State<PayEditorPage> {
         Text('Allowances (added) and deductions (taken off)', style: Ex.text(size: 13, weight: FontWeight.w600, color: kMuted)),
         const SizedBox(height: 6),
         for (final (i, l) in _lines.indexed)
-          Padding(
+          Container(
             key: ObjectKey(l),
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                width: 96,
-                child: DropdownButtonFormField<int>(initialValue: l.kind, isExpanded: true, decoration: field, items: const [DropdownMenuItem(value: 0, child: Text('Adds')), DropdownMenuItem(value: 1, child: Text('Takes off'))], onChanged: (v) => setState(() => l.kind = v ?? 0)),
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kCardBorder)),
+            child: Column(children: [
+              Row(children: [
+                Expanded(child: TextField(key: Key('line-name-$i'), controller: l.name, decoration: box(hint: 'Name, for example: Housing'))),
+                Tip(icon: Icons.close, label: 'Remove line', size: 18, onPressed: () => setState(() => _lines.remove(l))),
+              ]),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(children: [
+                  SizedBox(
+                    width: 140,
+                    child: DropdownButtonFormField<int>(initialValue: l.kind, isExpanded: true, decoration: field, items: const [DropdownMenuItem(value: 0, child: Text('Adds')), DropdownMenuItem(value: 1, child: Text('Takes off'))], onChanged: (v) => setState(() => l.kind = v ?? 0)),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: TextField(key: Key('line-amount-$i'), controller: l.amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Amount', prefix: s.currency))),
+                ]),
               ),
-              const SizedBox(width: 8),
-              Expanded(flex: 3, child: TextField(key: Key('line-name-$i'), controller: l.name, decoration: box(hint: 'For example: Housing'))),
-              const SizedBox(width: 8),
-              Expanded(flex: 2, child: TextField(key: Key('line-amount-$i'), controller: l.amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Amount'))),
-              Tip(icon: Icons.close, label: 'Remove line', size: 18, onPressed: () => setState(() => _lines.remove(l))),
             ]),
           ),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('add-line'), onPressed: () => setState(() => _lines.add(_Line(0, '', ''))), icon: const Icon(Icons.add), label: const Text('Add a line'))),

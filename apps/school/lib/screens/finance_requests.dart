@@ -14,7 +14,7 @@ import 'office_b_common.dart';
 import 'purchases.dart';
 
 /// Finished: closed, or turned down. Everything else is still going.
-const _finished = '(3, 7)';
+const _doneStates = '(3, 7)';
 
 /// One department's requests that are still going, as the school's rows say (a department of null is the requests with no department).
 class DepartmentRequests {
@@ -32,7 +32,7 @@ List<DepartmentRequests> departmentRequests(dynamic db) {
   final rows = db.select('''SELECT p.department AS dep, d.name AS dname, count(*) AS active,
         sum(CASE WHEN p.status = 1 THEN 1 ELSE 0 END) AS pending, sum(CASE WHEN p.status = 1 THEN p.total ELSE 0 END) AS pending_amount,
         sum(CASE WHEN p.status = 2 THEN 1 ELSE 0 END) AS approved, sum(CASE WHEN p.status = 2 THEN p.total ELSE 0 END) AS approved_amount
-      FROM purchases p LEFT JOIN departments d ON d.id = p.department WHERE p.status NOT IN $_finished GROUP BY p.department''') as List<Map<String, Object?>>;
+      FROM purchases p LEFT JOIN departments d ON d.id = p.department WHERE p.status NOT IN $_doneStates GROUP BY p.department''') as List<Map<String, Object?>>;
   final out = [
     for (final r in rows)
       DepartmentRequests(
@@ -64,7 +64,7 @@ class RequestsTab extends StatelessWidget {
     final s = School.of(context);
     return SchoolWatch<({List<DepartmentRequests> deps, int finished})>(
       tables: const {'purchases', 'departments'},
-      query: (db, s) => (deps: departmentRequests(db), finished: (db.value('SELECT count(*) FROM purchases WHERE status IN $_finished') as int?) ?? 0),
+      query: (db, s) => (deps: departmentRequests(db), finished: (db.value('SELECT count(*) FROM purchases WHERE status IN $_doneStates') as int?) ?? 0),
       builder: (context, d) {
         if (d.deps.isEmpty && d.finished == 0) {
           final can = s.access.anywhere('purchases', 'create');
@@ -124,7 +124,7 @@ class _DepartmentRequestsPageState extends State<DepartmentRequestsPage> {
     final args = widget.all || widget.department == null ? const <Object?>[] : [widget.department];
     return SchoolWatch<List<Map<String, Object?>>>(
       tables: const {'purchases', 'needs', 'users', 'departments'},
-      query: (db, s) => db.select('SELECT p.*, u.name AS rname, d.name AS dname FROM purchases p LEFT JOIN users u ON u.id = p.requester LEFT JOIN departments d ON d.id = p.department WHERE $where AND p.status ${_finished ? '' : 'NOT '}IN $_finished ORDER BY p.number DESC', args),
+      query: (db, s) => db.select('SELECT p.*, u.name AS rname, d.name AS dname FROM purchases p LEFT JOIN users u ON u.id = p.requester LEFT JOIN departments d ON d.id = p.department WHERE $where AND p.status ${_finished ? '' : 'NOT '}IN $_doneStates ORDER BY p.number DESC', args),
       builder: (context, rows) {
         // The steps in the order work moves: waiting to be approved first, then waiting to be paid, then on their way.
         const order = [1, 2, 4, 5, 6, 0, 3, 7];

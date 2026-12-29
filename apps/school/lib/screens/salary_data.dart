@@ -98,3 +98,6 @@ List<({int kind, String name, int amount})> payslipLines(Object? json) {
     return const [];
   }
 }
+
+/// A sum as people say it: "KES 45,000", and with cents only when there are some ("KES 45,000.50").
+String plainCash(String s) => s.endsWith('.00') ? s.substring(0, s.length - 3) : s;

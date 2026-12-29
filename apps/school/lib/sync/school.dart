@@ -250,6 +250,10 @@ class SchoolSync extends ChangeNotifier {
 
   // ---------- incoming ----------
 
+  /// Hands a frame from the school to this engine as if it had just arrived (tests answer an action this way).
+  @visibleForTesting
+  void handleFrame(Uint8List b) => _onFrame(b);
+
   void _onFrame(Uint8List b) {
     final f = DownFrame.parse(b);
     if (f == null) return;

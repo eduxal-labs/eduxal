@@ -15,6 +15,7 @@ import '../online/practice.dart' show Task, TaskStatus, tasksOf;
 import '../online/online_data.dart' show Lesson, lessonsOf, offersFor, studentLessons, whenWords;
 import 'kit.dart';
 import '../screens/classes_data.dart' show reportSet, isClassTeacher;
+import '../screens/salary_data.dart' show plainCash;
 import '../session.dart';
 
 enum Go {
@@ -794,7 +795,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
       [bytesOf(a.me), now - 45 * 86400000],
     )) {
       final month = const ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][(r['month'] as int) % 100];
-      updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Your $month pay of ${money(r['net'] as int)} was paid', meta: 'Open your payslip', tag: 'Pay', go: Go.payslip, target: hexOf(r['run']), when: r['paid'] as int));
+      updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Your $month pay of ${plainCash(money(r['net'] as int))} was paid', meta: 'Open your payslip', tag: 'Pay', go: Go.payslip, target: hexOf(r['run']), when: r['paid'] as int));
     }
   }
   // An advance you asked for: approved, refused or paid out.
@@ -804,7 +805,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
       updates.add(TodayItem(
         icon: st == 3 ? Icons.block : Icons.request_quote_outlined,
         tint: st == 3 ? Tint.amber : Tint.teal,
-        title: st == 1 ? 'Your advance of ${money(r['amount'] as int)} was approved' : st == 2 ? 'Your advance of ${money(r['amount'] as int)} was paid out' : 'Your advance request was not approved',
+        title: st == 1 ? 'Your advance of ${plainCash(money(r['amount'] as int))} was approved' : st == 2 ? 'Your advance of ${plainCash(money(r['amount'] as int))} was paid out' : 'Your advance request was not approved',
         meta: st == 3 && r['note'] != null ? '${r['note']}' : 'Open your pay',
         tag: 'Pay',
         go: Go.advance,

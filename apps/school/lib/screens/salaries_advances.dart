@@ -65,8 +65,6 @@ class AdvancesTab extends StatelessWidget {
                     tint: g == 'Refused' ? Tint.muted : Tint.ink,
                     title: '${a['name'] ?? 'Staff'} · ${s.cash(a['amount'] as int?)}',
                     meta: '${a['reason']} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left' : ''}',
-                    right: g == 'Waiting' ? 'Waiting' : null,
-                    rightTint: Tint.amber,
                     onTap: () => go(context, AdvancePage(id: hexOf(a['id']))),
                   ),
               ]),

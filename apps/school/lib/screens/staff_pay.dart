@@ -48,7 +48,7 @@ class StaffPayPage extends StatelessWidget {
                   key: const Key('latest-pay'),
                   icon: Icons.check_circle_outline,
                   tint: Tint.teal,
-                  title: 'Your ${monthName(last['month'] as int).split(' ').first} pay of ${s.cash(last['net'] as int?)} was paid',
+                  title: 'Your ${monthName(last['month'] as int).split(' ').first} pay of ${plainCash(s.cash(last['net'] as int?))} was paid',
                   meta: '${when(last['paid'] as int?)} · ${payMethod(last['method'])}${last['reference'] != null ? ' · ${last['reference']}' : ''}',
                   onTap: () => _open(context, last, s.me),
                 ),
