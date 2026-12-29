@@ -24,6 +24,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/switch_row.dart';
 import 'office_a_common.dart';
 import 'office_a_grant.dart';
 import 'office_a_where.dart';
@@ -265,8 +266,6 @@ class RolePage extends StatelessWidget {
               ),
             if (a.anywhere('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(context, r)),
             if (a.anywhere('roles', 'clone')) Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _clone(context, name, d.perms)),
-            if (a.anywhere('roles', 'enable'))
-              Tip(icon: on ? Icons.toggle_off_outlined : Icons.toggle_on_outlined, label: on ? 'Turn off' : 'Turn on', onPressed: () => _toggle(context, name, on)),
             if (a.anywhere('roles', 'delete'))
               Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders.length)),
           ],
@@ -277,7 +276,24 @@ class RolePage extends StatelessWidget {
             ('State', on ? 'On' : 'Off'),
             if (r['created'] != null) ('Created', date(r['created'] as int?)),
           ],
-          children: [allows, holders],
+          children: [
+            if (a.anywhere('roles', 'enable'))
+              Group(
+                title: 'State',
+                top: 0,
+                children: [
+                  SwitchRow(
+                    icon: Icons.key_outlined,
+                    title: 'Role is on',
+                    meta: on ? 'Holders get what it allows.' : 'Off. Holders keep it, but it allows nothing.',
+                    value: on,
+                    onChanged: (v) => _toggle(context, name, !v),
+                  ),
+                ],
+              ),
+            allows,
+            holders,
+          ],
         );
       },
     );
@@ -399,14 +415,8 @@ class RolePage extends StatelessWidget {
   Future<void> _toggle(BuildContext context, String name, bool on) async {
     final s = School.of(context);
     if (on && refuseLockout(s, role: id, gone: true)) return;
-    final ok = await confirm(
-      context,
-      title: on ? 'Turn $name off?' : 'Turn $name on?',
-      body: on ? 'Everyone holding it loses what it allows at once, until you turn it on again. Who holds it is kept.' : 'Everyone holding it gets what it allows at once.',
-      yes: on ? 'Disable' : 'Enable',
-      danger: on,
-    );
-    if (!ok) return;
+    // only turning it off asks: that is what takes things away
+    if (on && !await confirm(context, title: 'Turn $name off?', body: 'Everyone holding it loses what it allows at once, until you turn it on again. Who holds it is kept.', yes: 'Disable', danger: true)) return;
     s.sync.act(
       'roles',
       'enable',
@@ -414,6 +424,7 @@ class RolePage extends StatelessWidget {
       what: '${on ? 'Turn off' : 'Turn on'} the role $name',
       local: (l) => l.put('roles', {'id': bytesOf(id), 'enabled': on ? 0 : 1}),
     );
+    tellIfRefused(s.sync, 'The school did not allow that. $name is ${on ? 'on' : 'off'} again.');
     done('$name is ${on ? 'off' : 'on'}.', offline: !s.sync.online);
   }
 

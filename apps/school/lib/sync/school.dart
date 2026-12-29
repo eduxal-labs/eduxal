@@ -389,6 +389,13 @@ class SchoolSync extends ChangeNotifier {
     }
   }
 
+  /// For tests: the school's answer to a change, as if the frame had arrived.
+  @visibleForTesting
+  void answerForTest(pb.Result r, {required bool ok}) {
+    _answer(r, ok: ok);
+    notifyListeners();
+  }
+
   void _rollback(Map<String, Object?> change) {
     final v = jsonDecode((change['values'] as String?) ?? '{}') as Map;
     final undo = (v['undo'] as List?) ?? const [];

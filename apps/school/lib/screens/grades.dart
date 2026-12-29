@@ -20,10 +20,11 @@ import '../content/pages.dart' show LessonPage;
 import '../content/store.dart' show ContentStore;
 import 'academics.dart' show scopedTerm;
 import 'classes.dart' as classes;
-import 'classes_data.dart' show streamName, streamSize, Taught;
+import 'classes_data.dart' show streamName, streamSize, Taught, classTables;
 import 'classes_work.dart' show NewWorkPage;
 import 'office.dart' show openStudent;
 import 'office_a_common.dart' show PlusButton;
+import 'class_board.dart';
 import 'grades_class.dart';
 import 'grades_stats.dart';
 import 'work_edit.dart' show WorkMenu;
@@ -200,6 +201,15 @@ class _GradePageState extends State<GradePage> {
   late String _inner = widget.inner;
 
   @override
+  void initState() {
+    super.initState();
+    // a link that asks for a tab opens on it; otherwise the class opens on the tab it was left on
+    if (widget.stream != null && widget.inner != 'students') classTabMemory[widget.stream!] = widget.inner;
+  }
+
+  String _innerFor(String stream) => classTabMemory[stream] ?? _inner;
+
+  @override
   Widget build(BuildContext context) {
     final s = School.of(context);
     final g = bytesOf(widget.grade);
@@ -227,6 +237,7 @@ class _GradePageState extends State<GradePage> {
         final canPlace = tab != 'all' && (a.can('placements', 'place', chain) || a.anywhere('students', 'admit'));
         final canCloseGrade = d.streams.isNotEmpty && d.streams.every((st) => canCloseStream(a, st.$1, widget.grade));
         final canClose = tab != 'all' && canCloseStream(a, tab, widget.grade);
+        final inner = _innerFor(tab);
         final tabs = Segments<String>(items: [('all', 'All'), for (final st in d.streams) (st.$1, st.$2)], value: tab, onChanged: (v) => setState(() => _tab = v));
         final addStreamButton = MakeAnchor(
           make: Make('streams', context: {'grade': widget.grade}),
@@ -236,31 +247,53 @@ class _GradePageState extends State<GradePage> {
         );
         void addStudents() => go(context, AddStudentsPage(stream: tab));
         void addSub() => addSubject(context, stream: tab, grade: widget.grade);
-        final body = tab == 'all'
-            ? GradeStatsView(
-                grade: widget.grade,
-                streams: d.streams,
-                onOpen: (st) => setState(() => _tab = st),
-                onAddClass: canAddStream ? () => addStream(context, widget.grade, widget.year) : null,
+        final header = Row(
+          children: [
+            Expanded(
+              child: Align(alignment: Alignment.centerLeft, child: tabs),
+            ),
+            if (canAddStream) Padding(padding: const EdgeInsets.only(left: 8), child: addStreamButton),
+          ],
+        );
+        // one round + for the tab that adds, and only once its list has something (an empty list
+        // carries its own + button)
+        final fab = isWide(context) || tab == 'all'
+            ? null
+            : inner == 'students' && canPlace && d.students > 0
+            ? AddFab(tooltip: 'Add students', onPressed: addStudents, make: Make('students', context: {'stream': tab}))
+            : inner == 'subjects' && canAllocate && d.subjects > 0
+            ? AddFab(tooltip: 'Add a subject', onPressed: addSub, make: Make('subjects_teachers', context: {'stream': tab}))
+            : null;
+        final Widget content = tab == 'all'
+            ? SectionPage(
+                children: [
+                  header,
+                  const SizedBox(height: 6),
+                  TabBody(
+                    id: tab,
+                    child: GradeStatsView(
+                      grade: widget.grade,
+                      streams: d.streams,
+                      onOpen: (st) => setState(() => _tab = st),
+                      onAddClass: canAddStream ? () => addStream(context, widget.grade, widget.year) : null,
+                    ),
+                  ),
+                ],
               )
             : _StreamTab(
                 key: ValueKey(tab),
                 grade: widget.grade,
                 stream: tab,
-                tab: _inner,
-                onTab: (v) => setState(() => _inner = v),
+                tab: inner,
+                header: header,
+                fab: fab,
+                onTab: (v) {
+                  classTabMemory[tab] = v;
+                  setState(() => _inner = v);
+                },
                 onAddStudents: canPlace ? addStudents : null,
                 onAddSubject: canAllocate ? addSub : null,
               );
-        // one round + for the tab that adds, and only once its list has something (an empty list
-        // carries its own + button)
-        final fab = isWide(context) || tab == 'all'
-            ? null
-            : _inner == 'students' && canPlace && d.students > 0
-            ? AddFab(tooltip: 'Add students', onPressed: addStudents, make: Make('students', context: {'stream': tab}))
-            : _inner == 'subjects' && canAllocate && d.subjects > 0
-            ? AddFab(tooltip: 'Add a subject', onPressed: addSub, make: Make('subjects_teachers', context: {'stream': tab}))
-            : null;
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 4,
@@ -304,21 +337,7 @@ class _GradePageState extends State<GradePage> {
               const SizedBox(width: 6),
             ],
           ),
-          body: SectionPage(
-            fab: fab,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Align(alignment: Alignment.centerLeft, child: tabs),
-                  ),
-                  if (canAddStream) Padding(padding: const EdgeInsets.only(left: 8), child: addStreamButton),
-                ],
-              ),
-              const SizedBox(height: 6),
-              TabBody(id: tab, child: body),
-            ],
-          ),
+          body: content,
         );
       },
     );
@@ -326,11 +345,15 @@ class _GradePageState extends State<GradePage> {
 }
 
 class _StreamTab extends StatelessWidget {
-  const _StreamTab({super.key, required this.grade, required this.stream, required this.tab, required this.onTab, this.onAddStudents, this.onAddSubject});
+  const _StreamTab({super.key, required this.grade, required this.stream, required this.tab, required this.onTab, required this.header, this.fab, this.onAddStudents, this.onAddSubject});
   final String grade;
   final String stream;
   final String tab;
   final ValueChanged<String> onTab;
+
+  /// The grade's class tabs, above the board.
+  final Widget header;
+  final Widget? fab;
   final VoidCallback? onAddStudents;
   final VoidCallback? onAddSubject;
 
@@ -338,8 +361,8 @@ class _StreamTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final st = bytesOf(stream);
-    return SchoolWatch<({List<Map<String, Object?>> students, List<Map<String, Object?>> subjects})>(
-      tables: const {'placements', 'students', 'subjects', 'allocations', 'users', 'streams'},
+    return SchoolWatch<({List<Map<String, Object?>> students, List<Map<String, Object?>> subjects, ClassBoardData board})>(
+      tables: {...classTables, 'placements', 'students', 'subjects', 'allocations', 'users', 'streams'},
       query: (db, s) => (
         students: db.select('SELECT st.id, st.name, st.number FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [
           st,
@@ -350,6 +373,7 @@ class _StreamTab extends StatelessWidget {
           'JOIN subjects sub ON sub.id = a.subject LEFT JOIN users u ON u.id = a.teacher WHERE a.stream = ? ORDER BY sub.position',
           [st],
         ),
+        board: ClassBoardData.load(s, stream),
       ),
       builder: (context, v) {
         final a = s.access;
@@ -427,23 +451,26 @@ class _StreamTab extends StatelessWidget {
           'attendance' => AttendanceTab(stream: stream),
           _ => students,
         };
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Segments<String>(
-                  items: [('students', 'Students · ${v.students.length}'), ('subjects', 'Subjects · ${v.subjects.length}'), ('attendance', 'Attendance')],
-                  value: tab,
-                  onChanged: onTab,
-                ),
+        return ClassScroll(
+          fab: fab,
+          top: [
+            header,
+            const SizedBox(height: 12),
+            ClassBoard(
+              data: v.board,
+              extra: const BoardExtra(),
+              go: BoardGo(
+                students: () => onTab('students'),
+                attendance: () => onTab('attendance'),
+                mastery: () => onTab('subjects'),
+                compare: () => onTab('students'),
+                average: a.officeAreas.any((x) => x.key == 'exams') ? () => s.openSection('exams') : null,
               ),
             ),
-            TabBody(id: tab, child: inner),
+            const SizedBox(height: 6),
           ],
+          tabs: ClassTabs(tabs: const [('students', 'Students'), ('subjects', 'Subjects'), ('attendance', 'Attendance')], value: tab, onChanged: onTab),
+          body: TabBody(id: tab, child: inner),
         );
       },
     );

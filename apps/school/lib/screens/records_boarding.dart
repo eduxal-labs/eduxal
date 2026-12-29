@@ -1,4 +1,4 @@
-// Records > Boarding: houses and their staff, cubes, who sleeps where this term, roll call and leave-outs.
+// Boarding: houses, each with its cubes and who sleeps where this term; roll call and leave-outs.
 // Only shown while the school's boarding setting is on. Turning it off hides all of this and deletes nothing.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -11,12 +11,43 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
+import 'home_board.dart' show Mini;
+import 'records.dart';
 import 'records_data.dart';
+import 'records_stock.dart' show addItem, stockGroups;
 import 'records_kit.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
-List<Widget> boardingChildren(BuildContext context, SchoolCtx s) {
+class BoardingPage extends StatelessWidget {
+  const BoardingPage({super.key});
+  @override
+  Widget build(BuildContext context) => RecordsFrame(
+    title: 'Boarding',
+    tabs: (c, s) => [
+      RTab('houses', 'Houses', add: s.access.anywhere('houses', 'add') && s.db.count('SELECT count(*) FROM houses') > 0 ? 'Add a house' : null, onAdd: s.access.anywhere('houses', 'add') ? (c) => addHouse(c) : null, make: const Make('boarding')),
+      RTab('roll', 'Roll', add: s.access.anywhere('rolls', 'mark') ? 'Call the roll' : null, onAdd: s.access.anywhere('rolls', 'mark') ? (c) => rollCall(c) : null, make: const Make('rolls')),
+      RTab('leave', 'Leave', add: s.access.anywhere('leaves', 'out') ? 'Send a student out' : null, onAdd: s.access.anywhere('leaves', 'out') ? (c) => sendOut(c) : null),
+      if (storesOf(s.db, const [kindBoarding]).isNotEmpty) RTab('stock', 'Stock', add: s.access.anywhere('stock', 'add') ? 'Add an item' : null, onAdd: s.access.anywhere('stock', 'add') ? (c) => addItem(c, kinds: const [kindBoarding]) : null, make: const Make('stock')),
+    ],
+    numbers: (c, s, open) {
+      final beds = bedCount(s.db), out = s.db.count('SELECT count(*) FROM leaves WHERE back IS NULL'), roll = rollToday(s.db, DateTime.now().millisecondsSinceEpoch);
+      return [
+        Mini(RIcons.bed, Tint.ink, beds.beds == 0 ? 'None yet' : '${beds.taken} of ${beds.beds}', 'Beds taken', () => open('houses')),
+        Mini(RIcons.out, out > 0 ? Tint.amber : Tint.muted, out == 0 ? 'None' : '$out', 'Out of school', () => open('leave')),
+        Mini(RIcons.list, roll != null && roll.missing > 0 ? Tint.red : Tint.ink, roll == null ? 'Not called' : (roll.missing == 0 ? 'All here' : '${roll.missing} missing'), 'Roll today', () => open('roll')),
+      ];
+    },
+    body: (c, s, tab) => switch (tab) {
+      'roll' => rollList(c, s),
+      'leave' => leaveList(c, s),
+      'stock' => stockGroups(c, s, const [kindBoarding]),
+      _ => housesList(c, s),
+    },
+  );
+}
+
+List<Widget> housesList(BuildContext context, SchoolCtx s) {
   final houses = s.db.select('SELECT * FROM houses ORDER BY name');
   if (houses.isEmpty) {
     return [
@@ -26,12 +57,63 @@ List<Widget> boardingChildren(BuildContext context, SchoolCtx s) {
         body: 'Add a house, then its cubes. A house can be for boys, for girls or mixed.',
         addIcon: Icons.add,
         addLabel: 'Add a house',
-        onAdd: s.access.anywhere('houses', 'add') ? () => addHouse(context) : null,
         make: const Make('boarding'),
+        onAdd: s.access.anywhere('houses', 'add') ? () => addHouse(context) : null,
       ),
     ];
   }
+  return [
+    Group(
+      title: 'Houses',
+      count: houses.length,
+      children: [
+        for (final h in houses)
+          Item(
+            icon: RIcons.house,
+            title: h['name'] as String,
+            meta: '${houseGenders[(h['gender'] as int).clamp(0, 2)]} · ${_beds(s, h)}',
+            onTap: () => go(context, HousePage(house: hexOf(h['id']))),
+          ),
+      ],
+    ),
+    if (s.access.anywhere('beds', 'place'))
+      Group(title: 'Places', children: [Item(icon: RIcons.bed, title: 'Place a student', meta: 'In a cube for this term', onTap: () => place(context))]),
+  ];
+}
+
+String _beds(SchoolCtx s, Map<String, Object?> house) {
+  final cubes = s.db.count('SELECT count(*) FROM cubes WHERE house = ?', [house['id']]);
+  final cap = (s.db.value('SELECT coalesce(sum(capacity), 0) FROM cubes WHERE house = ?', [house['id']]) as int?) ?? 0;
+  final taken = s.db.count('SELECT count(*) FROM beds b JOIN cubes c ON c.id = b.cube WHERE c.house = ? AND b."left" IS NULL', [house['id']]);
+  return cubes == 0 ? 'No cubes yet' : '${plural(cubes, 'cube')} · $taken of $cap beds';
+}
+
+/// The roll calls: today's rounds, and the days before.
+List<Widget> rollList(BuildContext context, SchoolCtx s) {
+  final rows = s.db.select('SELECT day, round, sum(present) AS here, count(*) AS total FROM rolls GROUP BY day, round ORDER BY day DESC, round DESC LIMIT 21');
+  const rounds = ['Evening', 'Morning', 'Night'];
+  final today = dayStart(DateTime.now().millisecondsSinceEpoch);
+  return [
+    Group(
+      title: 'Roll call',
+      empty: 'No roll has been called yet.',
+      children: [
+        for (final r in rows)
+          Item(
+            icon: RIcons.list,
+            tint: (r['here'] as int) < (r['total'] as int) ? Tint.amber : Tint.teal,
+            title: '${rounds[(r['round'] as int).clamp(0, 2)]} · ${r['day'] == today ? 'today' : dayLabel(r['day'] as int)}',
+            meta: (r['here'] as int) == (r['total'] as int) ? 'Everyone was here' : '${(r['total'] as int) - (r['here'] as int)} missing of ${r['total']}',
+          ),
+      ],
+    ),
+  ];
+}
+
+/// Students out of school now, and who came back lately.
+List<Widget> leaveList(BuildContext context, SchoolCtx s) {
   final out = s.db.select('SELECT l.*, st.name FROM leaves l JOIN students st ON st.id = l.student WHERE l.back IS NULL ORDER BY l.out');
+  final back = s.db.select('SELECT l.*, st.name FROM leaves l JOIN students st ON st.id = l.student WHERE l.back IS NOT NULL ORDER BY l.back DESC LIMIT 10');
   return [
     Group(
       title: 'Out of school',
@@ -47,33 +129,59 @@ List<Widget> boardingChildren(BuildContext context, SchoolCtx s) {
           ),
       ],
     ),
-    for (final h in houses)
+    if (back.isNotEmpty)
       Group(
-        title: '${h['name']} · ${houseGenders[(h['gender'] as int).clamp(0, 2)]}',
-        empty: 'No cubes yet.',
-        trailing: s.access.anywhere('cubes', 'add') ? TextButton(onPressed: () => addCube(context, h), child: const Text('Cube')) : null,
-        children: [
-          for (final c in s.db.select('SELECT * FROM cubes WHERE house = ? ORDER BY name', [h['id']]))
-            Item(
-              icon: RIcons.bed,
-              title: c['name'] as String,
-              meta: _sleepers(s, c),
-              right: '${occupants(s.db, c['id'])} of ${c['capacity']}',
-              rightTint: occupants(s.db, c['id']) >= (c['capacity'] as int) ? Tint.red : Tint.muted,
-              onTap: () => cubeActions(context, c, h),
-            ),
-        ],
+        title: 'Back lately',
+        children: [for (final l in back) Item(icon: RIcons.out, tint: Tint.muted, title: l['name'] as String, meta: '${l['reason']} · back ${when(l['back'] as int?)}')],
       ),
-    Group(
-      title: 'Roll call',
-      children: [
-        if (s.access.anywhere('rolls', 'mark')) Item(icon: RIcons.list, title: 'Call the roll', meta: 'Evening, morning or night', onTap: () => rollCall(context)),
-        if (s.access.anywhere('leaves', 'out')) Item(icon: RIcons.out, title: 'Send a student out', meta: 'Who allowed it, and when they come back', onTap: () => sendOut(context)),
-        if (s.access.anywhere('beds', 'place')) Item(icon: RIcons.bed, title: 'Place a student', meta: 'In a cube for this term', onTap: () => place(context)),
-        if (s.access.anywhere('houses', 'add')) Item(icon: Icons.add, title: 'Add a house', onTap: () => addHouse(context)),
-      ],
-    ),
   ];
+}
+
+/// One house: its cubes and who sleeps in each.
+class HousePage extends StatelessWidget {
+  const HousePage({super.key, required this.house});
+  final String house;
+
+  @override
+  Widget build(BuildContext context) => SchoolWatch<Map<String, Object?>?>(
+    tables: const {'houses'},
+    query: (db, s) => db.first('SELECT * FROM houses WHERE id = ?', [bytesOf(house)]),
+    builder: (context, h) {
+      if (h == null) return const DrillPage(title: 'House', children: [Note('This house is not on this device.', tint: Tint.muted)]);
+      return RecordsFrame(
+        title: '${h['name']}',
+        tabs: (c, s) => [RTab('cubes', 'Cubes', add: s.access.anywhere('cubes', 'add') ? 'Add a cube' : null, onAdd: s.access.anywhere('cubes', 'add') ? (c) => addCube(c, h) : null)],
+        numbers: (c, s, open) {
+          final cubes = s.db.count('SELECT count(*) FROM cubes WHERE house = ?', [h['id']]);
+          final cap = (s.db.value('SELECT coalesce(sum(capacity), 0) FROM cubes WHERE house = ?', [h['id']]) as int?) ?? 0;
+          final taken = s.db.count('SELECT count(*) FROM beds b JOIN cubes c ON c.id = b.cube WHERE c.house = ? AND b."left" IS NULL', [h['id']]);
+          return [
+            Mini(RIcons.bed, Tint.ink, '$cubes', cubes == 1 ? 'Cube' : 'Cubes', null),
+            Mini(RIcons.bed, Tint.ink, cap == 0 ? 'None yet' : '$taken of $cap', 'Beds taken', null),
+            Mini(RIcons.house, Tint.muted, houseGenders[(h['gender'] as int).clamp(0, 2)], 'For', null),
+          ];
+        },
+        body: (c, s, tab) => [
+          Group(
+            title: 'Cubes',
+            empty: 'No cubes yet.',
+            children: [
+              for (final cube in s.db.select('SELECT * FROM cubes WHERE house = ? ORDER BY name', [h['id']]))
+                Item(
+                  icon: RIcons.bed,
+                  title: cube['name'] as String,
+                  meta: _sleepers(s, cube),
+                  right: '${occupants(s.db, cube['id'])} of ${cube['capacity']}',
+                  rightTint: occupants(s.db, cube['id']) >= (cube['capacity'] as int) ? Tint.red : Tint.muted,
+                  onTap: () => cubeActions(c, cube, h),
+                ),
+            ],
+          ),
+          if (s.access.anywhere('beds', 'place')) Group(title: 'Places', children: [Item(icon: RIcons.bed, title: 'Place a student', meta: 'In a cube for this term', onTap: () => place(c))]),
+        ],
+      );
+    },
+  );
 }
 
 String _sleepers(SchoolCtx s, Map<String, Object?> cube) =>
