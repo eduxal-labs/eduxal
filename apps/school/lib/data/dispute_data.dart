@@ -295,3 +295,7 @@ List<Map<String, Object?>> receiptsOf(Db db, List<int> user) {
       LEFT JOIN staffloans l ON l.id = r.ref AND r.kind = 2 LEFT JOIN disputes d ON d.id = r.dispute
     WHERE r.user = ? ORDER BY r.paid DESC, r.created DESC''', [user]);
 }
+
+/// The open dispute about one advance or loan (its id), if any: the one that puts it on hold.
+Map<String, Object?>? holdOf(Db db, Object? ref) =>
+    db.hasTable('disputes') ? db.first('SELECT id, number, status, kind FROM disputes WHERE ref = ? AND kind IN (1, 2) AND status IN (0, 1, 2) LIMIT 1', [ref]) : null;

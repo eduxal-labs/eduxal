@@ -1067,4 +1067,34 @@ void seedPay(Seed s, Uint8List me) {
     'hint': '+254••••456', 'flag': 0, 'preparer': head, 'checks': 0, 'created': s.ms - day, 'updated': s.ms - day,
   });
   s.ins('payset', {'id': bytesOf(demoSunrise), 'enabled': 0, 'paused': 0, 'per': 0, 'day': 0, 'updated': s.ms});
+  seedReceipts(s, me, run: run, loan: loan, ruth: ruth, peter: peter, james: james, head: head);
+}
+
+/// A few payments marked paid, and one dispute that needs the viewer: an advance paid by hand with no reference, which they say never came; finance answered.
+void seedReceipts(Seed s, Uint8List me, {required Uint8List run, required Uint8List loan, required Uint8List ruth, required Uint8List peter, required Uint8List james, required Uint8List head}) {
+  const day = 86400000;
+  String h(Uint8List u) => hexOf(u);
+  void receipt(Uint8List id, Uint8List user, int kind, Uint8List ref, int amount, int provider, int paid, {String? reference, String? hint, int? method, required List<Uint8List> by, int? confirmed, Uint8List? dispute}) {
+    s.ins('payreceipts', {
+      'id': id, 'key': '$kind:${h(ref)}:${h(user)}', 'user': user, 'kind': kind, 'ref': ref, 'amount': amount, 'provider': provider, 'method': method, 'paid': paid, 'reference': reference, 'hint': hint,
+      'handlers': by.map(h).join(','), 'state': 0, 'confirmed': confirmed, 'dispute': dispute, 'created': paid, 'updated': s.ms,
+    });
+  }
+
+  // this month's school pay, sent by simulated M-Pesa
+  receipt(s.id(), me, 0, run, 9000000, 2, s.ms - 20 * day, reference: 'SIMA1B2C3D', hint: '+254••••123', by: [james, head, peter], confirmed: s.ms - 19 * day);
+  receipt(s.id(), ruth, 0, run, 7000000, 2, s.ms - 20 * day, reference: 'SIME4F5G6H', hint: '+254••••123', by: [james, head, peter]);
+  receipt(s.id(), ruth, 2, loan, 5000000, 2, s.ms - 38 * day, reference: 'SIMLOAN01', hint: '+254••••123', by: [head, peter]);
+  // an advance paid to the viewer in cash, with nothing written down: they say it never came, and finance answered
+  final adv = s.id(), rec = s.id(), dispute = s.id();
+  s.ins('advances', {'id': adv, 'user': me, 'asked': 2000000, 'amount': 2000000, 'months': 2, 'reason': 'Medical', 'status': 2, 'left': 2000000, 'approver': peter, 'approved': s.ms - 14 * day, 'payer': head, 'paid': s.ms - 12 * day, 'method': 0, 'created': s.ms - 15 * day, 'updated': s.ms - 12 * day});
+  receipt(rec, me, 1, adv, 2000000, 0, s.ms - 12 * day, method: 0, by: [head, peter], dispute: dispute);
+  s.ins('disputes', {
+    'id': dispute, 'number': 1, 'user': me, 'receipt': rec, 'kind': 1, 'ref': adv, 'amount': 2000000, 'claim': 0, 'status': 1, 'slot': 'p:${h(rec)}', 'opener': me, 'opened': s.ms - 5 * day, 'since': s.ms - 4 * day, 'answered': s.ms - 4 * day,
+    'disagreed': 0, 'reopens': 0, 'credit': 0, 'refunded': 0, 'planned': 0, 'recover': 0, 'ask': 0, 'updated': s.ms - 4 * day,
+  });
+  void step(int kind, Uint8List? who, int at, {String? text, String? reference, int? amount}) =>
+      s.ins('disputesteps', {'id': s.id(), 'dispute': dispute, 'user': me, 'kind': kind, 'who': who, 'at': at, 'text': text, 'reference': reference, 'amount': amount, 'picture': 0});
+  step(0, me, s.ms - 5 * day, text: 'It never arrived. I was not there that day.');
+  step(3, ruth, s.ms - 4 * day, text: 'The cash was counted out on the 12th in the bursar\'s office and the book was signed. Please check the page again.', reference: 'Cash book p. 14', amount: 2000000);
 }

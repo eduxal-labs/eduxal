@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
+import '../data/dispute_data.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../sync/school.dart' show Local;
@@ -116,6 +117,15 @@ Future<void> newRun(BuildContext context, {VoidCallback? onStaff}) async {
 
 // ---------- one run ----------
 
+/// May this person send an approved run back: they hold the right, nobody has started to pay it, and they are not paid in it (unless the school's small-school rule is on).
+bool canSendBack(SchoolCtx s, List<Map<String, Object?>> slips, Map<String, Map<String, Object?>> pays) {
+  if (!s.access.anywhere('runs', 'back')) return false;
+  if (pays.values.any((p) => !const [5, 7, 8].contains(p['state']))) return false;
+  if (slips.any((p) => p['expense'] != null)) return false;
+  if (!relaxedOf(s.db) && slips.any((p) => hexOf(p['user']) == s.me)) return false;
+  return true;
+}
+
 class RunPage extends StatelessWidget {
   const RunPage({super.key, required this.id});
   final String id;
@@ -123,9 +133,16 @@ class RunPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({Map<String, Object?>? r, List<Map<String, Object?>> slips, List<StaffPay> left, Map<String, Map<String, Object?>> pays})>(
-      tables: const {'runs', 'payslips', 'users', 'pay', 'staff', 'disbursements'},
+    return SchoolWatch<({Map<String, Object?>? r, List<Map<String, Object?>> slips, List<StaffPay> left, Map<String, Map<String, Object?>> pays, List<Map<String, Object?>> warnings})>(
+      tables: const {'runs', 'payslips', 'users', 'pay', 'staff', 'disbursements', 'disputes', 'disputesteps'},
       query: (db, s) => (
+        // Disputes about an advance or a loan that this approved run still takes money for: the school wrote a warning step for each.
+        warnings: db.hasTable('disputesteps')
+            ? [
+                for (final w in db.select("SELECT st.*, d.number AS number, d.kind AS dkind, d.status AS dstatus, u.name AS name FROM disputesteps st JOIN disputes d ON d.id = st.dispute LEFT JOIN users u ON u.id = d.user WHERE st.kind = 21 AND d.status IN (0, 1, 2) ORDER BY st.at"))
+                  if (warnedMonth(w) == (db.value('SELECT month FROM runs WHERE id = ?', [bytesOf(id)]) as int?)) w,
+              ]
+            : const [],
         pays: db.hasTable('disbursements') ? {for (final p in db.select('SELECT * FROM disbursements WHERE purpose = 0 AND run = ? ORDER BY attempt, created', [bytesOf(id)])) hexOf(p['user']): p} : const {},
         r: db.first('SELECT * FROM runs WHERE id = ?', [bytesOf(id)]),
         slips: db.select('SELECT p.*, u.name AS name FROM payslips p LEFT JOIN users u ON u.id = p.user WHERE p.run = ? ORDER BY u.name', [bytesOf(id)]),
@@ -156,9 +173,21 @@ class RunPage extends StatelessWidget {
             if (status == 0 && s.access.anywhere('runs', 'approve')) Tip(icon: Icons.check, label: 'Approve', primary: true, onPressed: () => _approve(context, rid)),
             if (status == 1 && s.access.anywhere('runs', 'pay')) Tip(icon: Icons.payments_outlined, label: 'Pay', primary: true, onPressed: () => _payWay(context, rid)),
             if (status == 0 && s.access.anywhere('runs', 'refresh')) Tip(icon: Icons.refresh, label: 'Refresh', onPressed: () => _refresh(context, rid)),
+            if (status == 1 && canSendBack(s, d.slips, d.pays)) Tip(icon: Icons.undo, label: 'Send back', onPressed: () => _sendBack(context, rid)),
             if (status < 2 && s.access.anywhere('runs', 'discard')) Tip(icon: Icons.delete_outline, label: 'Discard', onPressed: () => _discard(context, rid)),
           ],
           children: [
+            if (status == 1)
+              for (final w in d.warnings)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Note(
+                    key: ValueKey('run-warn-${hexOf(w['id'])}'),
+                    'This pay still takes ${s.cash(w['amount'] as int?)} for ${w['name'] ?? 'someone'}\'s ${paidKind(w['dkind'])}, and dispute ${numberOf(w['number'])} about it is open. ${canSendBack(s, d.slips, d.pays) ? 'Send this pay back to make it again without it, or go on: if the person was right, what was taken is given back.' : d.pays.values.any((p) => !const [5, 7, 8].contains(p['state'])) ? 'Payments for this pay have started, so it cannot be sent back. If the person was right, what was taken is given back.' : 'Someone who approves pay can send it back.'}',
+                    tint: Tint.amber,
+                    icon: Icons.warning_amber_rounded,
+                  ),
+                ),
             if (d.left.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 14),
@@ -201,6 +230,15 @@ class RunPage extends StatelessWidget {
     final s = School.of(context);
     s.sync.act('runs', 'approve', RunsApprove(id: rid), what: 'Approved the run', local: (l) => upd(l, s.db, 'runs', {'id': rid, 'status': 1, 'updated': _now()}));
     done('Approved. Nothing in it can change now.', offline: !s.sync.online);
+  }
+
+  /// An approved run that nobody has started to pay goes back to a draft, and is made again from the rows as they are now (a dispute opened, a deduction put on hold).
+  Future<void> _sendBack(BuildContext context, List<int> rid) async {
+    final s = School.of(context);
+    final ok = await openForm(context, title: 'Send this pay back?', intro: 'It becomes a draft again and is made again from what is true now: nothing is taken for a dispute that is open. It has to be approved again.', submit: 'Send back', fields: const [FieldSpec('reason', 'Why (not needed)', max: 300)], onSubmit: (v) async {
+      s.sync.act('runs', 'back', RunsBack(id: rid, reason: v.text('reason')), what: 'Sent the run back', local: (l) => upd(l, s.db, 'runs', {'id': rid, 'status': 0, 'approver': null, 'approved': null, 'updated': _now()}));
+    });
+    if (ok) done('Sent back. Make it again and approve it.', offline: !s.sync.online);
   }
 
   Future<void> _refresh(BuildContext context, List<int> rid) async {
@@ -255,9 +293,10 @@ class PayslipPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({Map<String, Object?>? slip, Map<String, Object?>? r, List<Map<String, Object?>> recs, List<Map<String, Object?>> charges, List<Map<String, Object?>> loanRows, Map<String, Object?>? payout})>(
-      tables: const {'payslips', 'runs', 'recoveries', 'advances', 'charges', 'users', 'loanevents', 'staffloans', 'disbursements'},
+    return SchoolWatch<({Map<String, Object?>? slip, Map<String, Object?>? r, List<Map<String, Object?>> recs, List<Map<String, Object?>> charges, List<Map<String, Object?>> loanRows, List<Map<String, Object?>> holds, Map<String, Object?>? payout})>(
+      tables: const {'payslips', 'runs', 'recoveries', 'advances', 'charges', 'users', 'loanevents', 'staffloans', 'disbursements', 'disputes'},
       query: (db, s) => (
+        holds: db.hasTable('disputes') ? db.select('SELECT d.number AS number, d.kind AS kind, a.reason AS areason, l.reason AS lreason FROM disputes d LEFT JOIN advances a ON a.id = d.ref AND d.kind = 1 LEFT JOIN staffloans l ON l.id = d.ref AND d.kind = 2 WHERE d.user = ? AND d.kind IN (1, 2) AND d.status IN (0, 1, 2)', [user]) : const [],
         loanRows: db.hasTable('loanevents') ? db.select('SELECT e.*, l.reason AS reason FROM loanevents e JOIN staffloans l ON l.id = e.loan WHERE e.run = ? AND l.user = ? AND e.kind = 1 ORDER BY e.created', [run, user]) : const [],
         payout: payoutOfSlip(db, run, user),
         slip: db.first('SELECT * FROM payslips WHERE run = ? AND user = ?', [run, user]),
@@ -272,7 +311,7 @@ class PayslipPage extends StatelessWidget {
         final mine = hexOf(user) == s.me;
         final lines = payslipLines(p['lines']);
         Widget group(String title, int kind, IconData icon, Tint tint, {bool? loan}) {
-          final rows = lines.where((l) => l.kind == kind && (loan == null || l.name.startsWith('Loan instalment') == loan)).toList();
+          final rows = lines.where((l) => l.kind == kind && (loan == null || l.name.startsWith('Loan instalment') == loan) && !isReturnedLine(l.name)).toList();
           if (rows.isEmpty) return const SizedBox.shrink();
           return Group(title: title, top: 18, children: [
             for (final l in rows)
@@ -294,6 +333,21 @@ class PayslipPage extends StatelessWidget {
               Item(icon: Icons.payments_outlined, title: 'Basic pay', right: s.cash(p['basic'] as int?)),
             ]),
             group('Allowances', 0, Icons.add, Tint.teal),
+            // Money taken from pay for a payment that never arrived, given back: one line of its own, "Returned: …"
+            if (lines.any((l) => isReturnedLine(l.name)))
+              Group(title: 'Returned to ${mine ? 'you' : name}', top: 18, children: [
+                for (final l in lines.where((l) => isReturnedLine(l.name)))
+                  Builder(builder: (_) {
+                    final x = returnedLine(l.name);
+                    return Item(key: const Key('returned-line'), icon: Icons.undo, tint: Tint.teal, title: x.title, meta: x.dispute == null ? null : 'Dispute #${x.dispute}', right: '+ ${s.cash(l.amount)}', rightTint: Tint.teal);
+                  }),
+              ]),
+            if (r['status'] != 2)
+              for (final h in d.holds)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Note(key: ValueKey('slip-hold-${h['number']}'), '$onHoldWords: ${h['kind'] == 1 ? h['areason'] ?? 'an advance' : h['lreason'] ?? 'a loan'}. ${mine ? onHoldPerson : onHoldSchool}', tint: Tint.amber, icon: Icons.pause_circle_outline),
+                ),
             group('Deductions', 1, Icons.remove_circle_outline, Tint.amber),
             group('One-off charges', 2, Icons.rule_outlined, Tint.amber),
             group('Advances taken back', 3, Icons.request_quote_outlined, Tint.amber, loan: false),

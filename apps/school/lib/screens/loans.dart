@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/dispute_data.dart';
 import '../data/ids.dart';
 import '../data/loan_math.dart';
 import '../proto/actions.pb.dart';
@@ -15,6 +16,7 @@ import '../sync/school.dart' show Local;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
+import 'disputes.dart' show HoldNote;
 import 'finance.dart' show monthName;
 import 'finance_data.dart';
 import 'loan_data.dart';
@@ -96,9 +98,10 @@ class LoansTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({List<Map<String, Object?>> rows, Map<String, Map<String, Object?>> overs})>(
-      tables: const {'staffloans', 'users', 'overs'},
+    return SchoolWatch<({List<Map<String, Object?>> rows, Map<String, Map<String, Object?>> overs, Map<String, Map<String, Object?>> holds})>(
+      tables: const {'staffloans', 'users', 'overs', 'disputes'},
       query: (db, s) => (
+        holds: onHold(db),
         rows: db.hasTable('staffloans') ? db.select('SELECT l.*, u.name AS name FROM staffloans l LEFT JOIN users u ON u.id = l.user ORDER BY l.created DESC') : const [],
         overs: oversByRef(db),
       ),
@@ -127,7 +130,7 @@ class LoansTab extends StatelessWidget {
                     icon: Icons.account_balance_outlined,
                     tint: g == 'Closed' ? Tint.muted : Tint.ink,
                     title: '${l['name'] ?? 'Staff'} · ${_c(s, l['amount'] as int?)}',
-                    tag: d.overs.containsKey(hexOf(l['id'])) ? 'Over limit' : null,
+                    tag: d.holds.containsKey(hexOf(l['id'])) ? onHoldWords : (d.overs.containsKey(hexOf(l['id'])) ? 'Over limit' : null),
                     tagTint: Tint.amber,
                     meta: '${g == 'Closed' ? '${loanState(l)} · ' : ''}${l['reason']} · ${_c(s, l['monthly'] as int?)} a month for ${l['months']} ${l['months'] == 1 ? 'month' : 'months'}${l['status'] == 3 ? ' · ${_c(s, l['left'] as int?)} left' : ''}',
                     onTap: () => go(context, LoanPage(id: hexOf(l['id']))),
@@ -303,9 +306,10 @@ class LoanPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({Map<String, Object?>? l, List<Map<String, Object?>> events, Map<String, Object?>? over})>(
-      tables: const {'staffloans', 'loanevents', 'runs', 'users', 'staff', 'overs'},
+    return SchoolWatch<({Map<String, Object?>? l, List<Map<String, Object?>> events, Map<String, Object?>? over, Map<String, Object?>? hold})>(
+      tables: const {'staffloans', 'loanevents', 'runs', 'users', 'staff', 'overs', 'disputes'},
       query: (db, s) => (
+        hold: holdOf(db, bytesOf(id)),
         l: db.hasTable('staffloans')
             ? db.first('''SELECT l.*, u.name AS name, st.status AS sstatus, ap.name AS approver_name, py.name AS payer_name FROM staffloans l LEFT JOIN users u ON u.id = l.user LEFT JOIN staff st ON st.user = l.user
                 LEFT JOIN users ap ON ap.id = l.approver LEFT JOIN users py ON py.id = l.payer WHERE l.id = ?''', [bytesOf(id)])
@@ -351,6 +355,7 @@ class LoanPage extends StatelessWidget {
             if (canWithdraw) Tip(icon: Icons.undo, label: 'Withdraw', onPressed: () => withdrawLoan(context, l)),
           ],
           children: [
+            if (d.hold != null) HoldNote(hold: d.hold!, mine: mine),
             if (status == 1 && mine) const Padding(padding: EdgeInsets.only(top: 14), child: Note('The terms are agreed. Read them below, then accept. Nothing is paid out until you accept.', icon: Icons.fact_check_outlined)),
             if (status == 1 && !mine) Padding(padding: const EdgeInsets.only(top: 14), child: Note('Waiting for $name to read and accept the terms. Nothing is paid out until they do.', tint: Tint.muted)),
             if (status == 2 && !mine) Padding(padding: const EdgeInsets.only(top: 14), child: Note('$name accepted the terms. It can be paid out now.')),

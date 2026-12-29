@@ -12,6 +12,8 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
+import '../data/dispute_data.dart';
+import 'disputes.dart' show HoldNote;
 import 'finance.dart' show monthName;
 import 'finance_data.dart';
 import 'office_b_common.dart';
@@ -31,9 +33,10 @@ class AdvancesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({List<Map<String, Object?>> rows, PayRules rules, Map<String, Map<String, Object?>> overs})>(
-      tables: const {'advances', 'users', 'staff', 'payrules', 'overs'},
+    return SchoolWatch<({List<Map<String, Object?>> rows, PayRules rules, Map<String, Map<String, Object?>> overs, Map<String, Map<String, Object?>> holds})>(
+      tables: const {'advances', 'users', 'staff', 'payrules', 'overs', 'disputes'},
       query: (db, s) => (
+        holds: onHold(db),
         overs: oversByRef(db),
         rows: db.select('''SELECT a.*, u.name AS name, st.status AS sstatus FROM advances a LEFT JOIN users u ON u.id = a.user LEFT JOIN staff st ON st.user = a.user ORDER BY a.created DESC'''),
         rules: PayRules.of(db),
@@ -82,7 +85,7 @@ class AdvancesTab extends StatelessWidget {
                     icon: Icons.request_quote_outlined,
                     tint: g == 'Refused' ? Tint.muted : Tint.ink,
                     title: '${a['name'] ?? 'Staff'} · ${s.cash(a['amount'] as int?)}',
-                    tag: d.overs.containsKey(hexOf(a['id'])) ? 'Over limit' : null,
+                    tag: d.holds.containsKey(hexOf(a['id'])) ? onHoldWords : (d.overs.containsKey(hexOf(a['id'])) ? 'Over limit' : null),
                     tagTint: Tint.amber,
                     meta: '${a['reason']} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left' : ''}',
                     onTap: () => go(context, AdvancePage(id: hexOf(a['id']))),
@@ -132,9 +135,10 @@ class AdvancePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({Map<String, Object?>? a, List<Map<String, Object?>> recs, Map<String, Object?>? over})>(
-      tables: const {'advances', 'recoveries', 'runs', 'users', 'staff', 'overs'},
+    return SchoolWatch<({Map<String, Object?>? a, List<Map<String, Object?>> recs, Map<String, Object?>? over, Map<String, Object?>? hold})>(
+      tables: const {'advances', 'recoveries', 'runs', 'users', 'staff', 'overs', 'disputes'},
       query: (db, s) => (
+        hold: holdOf(db, bytesOf(id)),
         over: overOf(db, bytesOf(id)),
         a: db.first('''SELECT a.*, u.name AS name, st.status AS sstatus, ap.name AS approver_name, py.name AS payer_name FROM advances a LEFT JOIN users u ON u.id = a.user LEFT JOIN staff st ON st.user = a.user
             LEFT JOIN users ap ON ap.id = a.approver LEFT JOIN users py ON py.id = a.payer WHERE a.id = ?''', [bytesOf(id)]),
@@ -159,6 +163,7 @@ class AdvancePage extends StatelessWidget {
             if (canRefuse) Tip(icon: Icons.block, label: 'Refuse', onPressed: () => refuseAdvance(context, a)),
           ],
           children: [
+            if (d.hold != null) HoldNote(hold: d.hold!, mine: listEq(a['user'] as List<int>, s.meBytes)),
             if (left && status == 2 && (a['left'] as int) > 0)
               Padding(padding: const EdgeInsets.only(top: 14), child: Note('$name left the school with ${s.cash(a['left'] as int?)} of this advance still to be recovered. Salary runs no longer include them.', tint: Tint.red, icon: Icons.warning_amber_rounded)),
             if (d.over != null) overGroup(s, AdvanceRoom.of(s.db, a['user'] as List<int>).check(a['amount'] as int), PayRules.of(s.db).capWords, record: d.over, title: 'Approved over the limit'),

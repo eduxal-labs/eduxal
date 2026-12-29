@@ -311,7 +311,7 @@ class DisputePage extends StatelessWidget {
           for (final h in handlersOf(rec))
             (
               name: (db.value('SELECT name FROM users WHERE id = ?', [bytesOf(h)]) as String?) ?? 'Someone',
-              owner: db.hasTable('memberships') && db.count('SELECT count(*) FROM memberships WHERE user = ? AND owner = 1 AND status = 1', [bytesOf(h)]) > 0,
+              owner: h == s.me ? s.access.owner : db.hasTable('memberships') && db.count('SELECT count(*) FROM memberships WHERE user = ? AND owner = 1 AND status = 1', [bytesOf(h)]) > 0,
             ),
         ];
         final months = {for (final x in steps) ?warnedMonth(x)};
@@ -402,7 +402,7 @@ class DisputePage extends StatelessWidget {
       final reopen = status == dReceived && d['how'] == 1 && (d['reopens'] as int? ?? 0) == 0;
       if (open || reopen) {
         out.add(Group(title: reopen ? 'You may open it once more' : (status == dAnswered ? 'Your turn' : 'What you can do'), top: 18, children: [
-          if (status == dAnswered) Item(key: const Key('act-answered'), icon: Icons.chat_bubble_outline, tint: Tint.amber, title: 'Finance answered', meta: 'Read the answer below, then say if you got it.'),
+          if (status == dAnswered) Item(key: const Key('act-answered'), icon: Icons.chat_bubble_outline, tint: Tint.amber, title: 'Finance has answered', meta: 'Read the answer below, then say if you got it.'),
           if (open) Item(key: const Key('act-got'), icon: Icons.check_circle_outline, tint: Tint.teal, title: 'I got it', meta: 'The money reached me. This closes the dispute.', action: 'I got it', primary: status == dAnswered, onAction: () => gotIt(context, d)),
           if (status == dAnswered) Item(key: const Key('act-still'), icon: Icons.sms_failed_outlined, title: 'Still not received', meta: 'An owner looks at it next.', action: 'Still not', onAction: () => stillNot(context, d)),
           if (reopen) Item(key: const Key('act-reopen'), icon: Icons.replay_outlined, title: 'Open it again', meta: 'Once, with new information.', action: 'Open again', primary: true, onAction: () => openAgain(context, d)),
@@ -674,4 +674,21 @@ class PersonPaymentsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "On hold" on an advance or a loan whose payment is in dispute: nothing is taken from pay for it, and a link to the dispute.
+class HoldNote extends StatelessWidget {
+  const HoldNote({super.key, required this.hold, this.mine = false});
+  final Map<String, Object?> hold;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: InkWell(
+      onTap: () => go(context, DisputePage(id: hexOf(hold['id']))),
+      borderRadius: BorderRadius.circular(12),
+      child: Note(key: const Key('hold-note'), '$onHoldWords: ${mine ? onHoldPerson : onHoldSchool} Dispute ${numberOf(hold['number'])}: tap to open it.', tint: Tint.amber, icon: Icons.pause_circle_outline),
+    ),
+  );
 }
