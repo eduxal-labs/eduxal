@@ -243,11 +243,23 @@ class _Pal {
       b = d.secondary,
       c = d.tertiary,
       deep = _deepen(d.primary),
+      ta = _tone(d.primary),
+      tb = _tone(d.secondary),
+      tc = _tone(d.tertiary),
       paper = Color.alphaBlend(
         d.primary.withValues(alpha: .05),
         const Color(0xFFFCFBF8),
       );
-  final Color a, b, c, deep, paper;
+  final Color a, b, c, deep, paper, ta, tb, tc;
+}
+
+/// A colour for fine lines: dark enough to show on paper even when the school's colour is pale.
+Color _tone(Color c) {
+  final h = HSLColor.fromColor(c);
+  return h
+      .withLightness(math.min(h.lightness, .42))
+      .withSaturation(math.max(h.saturation, .35))
+      .toColor();
 }
 
 Color _deepen(Color c) {
@@ -345,7 +357,7 @@ class _Panel extends StatelessWidget {
     required this.pal,
     required this.child,
     this.pad = const EdgeInsets.all(14),
-    this.alpha = .80,
+    this.alpha = .62,
   });
   final _Pal pal;
   final Widget child;
@@ -566,7 +578,7 @@ List<Widget> _frontChildren(NationalIdData d, _Pal p) {
       _Panel(
         pal: p,
         pad: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-        alpha: .74,
+        alpha: .45,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -581,12 +593,13 @@ List<Widget> _frontChildren(NationalIdData d, _Pal p) {
       ),
     ),
     // details
-    _at(
-      236,
-      178,
-      420,
-      298,
-      _Panel(
+    Positioned(
+      left: 236,
+      top: 178,
+      width: 420,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 298),
+        child: _Panel(
         pal: p,
         pad: const EdgeInsets.all(16),
         child: FittedBox(
@@ -601,6 +614,7 @@ List<Widget> _frontChildren(NationalIdData d, _Pal p) {
           ),
         ),
       ),
+    ),
     ),
     // second small faded portrait
     if (d.photo != null)
@@ -662,7 +676,7 @@ Widget _numberLine(NationalIdData d, _Pal p) {
   return _Panel(
     pal: p,
     pad: const EdgeInsets.symmetric(horizontal: 14),
-    alpha: .8,
+    alpha: .66,
     child: Center(
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -690,7 +704,6 @@ Widget _numberLine(NationalIdData d, _Pal p) {
 List<Widget> _backChildren(NationalIdData d, _Pal p) {
   final rows = <(String, String)>[
     ('FULL NAMES', d.studentName.trim().toUpperCase()),
-    ('ADMISSION NO.', d.admissionNo.trim()),
     if (_has(d.className)) ('CLASS', d.className!.trim()),
     if (_has(d.dateOfBirth)) ('DATE OF BIRTH', d.dateOfBirth!.trim()),
     if (_has(d.sex)) ('SEX', d.sex!.trim()),
@@ -707,6 +720,28 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
     final r = rows[i];
     final isName = i == 0;
     if (i > 0) rowW.add(_line(p.deep.withValues(alpha: .13)));
+    if (isName) {
+      rowW.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 1, bottom: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(r.$1, style: _label()),
+              const SizedBox(height: 3),
+              _fit(
+                r.$2,
+                _value(20, w: FontWeight.w800),
+                rowsInner,
+                maxLines: 2,
+                min: 12,
+              ),
+            ],
+          ),
+        ),
+      );
+      continue;
+    }
     rowW.add(
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 4.2),
@@ -740,7 +775,7 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
       d.schoolName.trim(),
       _value(16, color: p.deep, w: FontWeight.w800),
       foundW - 28,
-      maxLines: 2,
+      maxLines: 3,
       min: 10,
     ),
     if (_has(d.address)) ...[
@@ -774,7 +809,7 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
   final barcode = _has(d.admissionNo)
       ? SizedBox(
           width: 268,
-          height: 56,
+          height: 50,
           child: CustomPaint(
             painter: _BarsPainter(Barcode.code128(), d.admissionNo.trim()),
           ),
@@ -796,12 +831,13 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
     _at(40, 26, 56, 56, _logo(d, p, 56)),
     _at(764, 26, 56, 56, _rosetteSlot(p, 56)),
     // details in rows
-    _at(
-      36,
-      100,
-      456,
-      246,
-      _Panel(
+    Positioned(
+      left: 36,
+      top: 98,
+      width: 456,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 258),
+        child: _Panel(
         pal: p,
         pad: const EdgeInsets.all(16),
         child: FittedBox(
@@ -817,13 +853,15 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
         ),
       ),
     ),
+    ),
     // if found
-    _at(
-      508,
-      100,
-      foundW,
-      128,
-      _Panel(
+    Positioned(
+      left: 508,
+      top: 100,
+      width: foundW,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 128),
+        child: _Panel(
         pal: p,
         pad: const EdgeInsets.all(14),
         child: FittedBox(
@@ -838,6 +876,7 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
           ),
         ),
       ),
+    ),
     ),
     if (hasQr)
       _at(
@@ -896,9 +935,9 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
     if (barcode != null)
       _at(
         36,
-        358,
+        366,
         300,
-        100,
+        92,
         _Panel(
           pal: p,
           pad: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -918,13 +957,13 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
     // principal's signature
     _at(
       508,
-      358,
+      366,
       312,
-      100,
+      92,
       _Panel(
         pal: p,
         pad: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-        alpha: .74,
+        alpha: .45,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -948,7 +987,8 @@ Widget _backHeader(NationalIdData d, _Pal p, double w) => Column(
       d.schoolName.trim().toUpperCase(),
       _value(20, color: p.deep, w: FontWeight.w800).copyWith(letterSpacing: 1),
       w,
-      min: 11,
+      maxLines: 2,
+      min: 10,
       align: TextAlign.center,
     ),
     const SizedBox(height: 5),
@@ -965,7 +1005,7 @@ class _GuillochePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cols = [p.a, p.b, p.c];
+    final cols = [p.ta, p.tb, p.tc];
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = .55
@@ -986,25 +1026,25 @@ class _GuillochePainter extends CustomPainter {
           x == -4 ? path.moveTo(x, y) : path.lineTo(x, y);
         }
         stroke.color = cols[(i + fam) % 3].withValues(
-          alpha: fam == 0 ? .26 : .18,
+          alpha: fam == 0 ? .40 : .28,
         );
         canvas.drawPath(path, stroke);
       }
     }
     // rosettes
     final spots = back
-        ? [
-            const Offset(120, 420),
-            const Offset(430, 250),
-            const Offset(780, 440),
+        ? const [
+            (Offset(110, 395), 78.0),
+            (Offset(430, 235), 112.0),
+            (Offset(790, 400), 80.0),
           ]
-        : [
-            const Offset(130, 340),
-            const Offset(750, 330),
-            const Offset(450, 470),
+        : const [
+            (Offset(125, 340), 100.0),
+            (Offset(752, 330), 96.0),
+            (Offset(450, 330), 120.0),
           ];
     for (var k = 0; k < spots.length; k++) {
-      _rosette(canvas, spots[k], k == 1 && !back ? 96 : 110, cols, k);
+      _rosette(canvas, spots[k].$1, spots[k].$2, cols, k);
     }
   }
 
@@ -1029,7 +1069,7 @@ class _GuillochePainter extends CustomPainter {
         }
         path.close();
         paint.color = cols[(j + set + k) % 3].withValues(
-          alpha: set == 0 ? .30 : .20,
+          alpha: set == 0 ? .50 : .34,
         );
         canvas.drawPath(path, paint);
       }
@@ -1056,7 +1096,7 @@ class _RosettePainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = .6;
-    final cols = [p.a, p.b, p.c];
+    final cols = [p.ta, p.tb, p.tc];
     for (var j = 0; j < 22; j++) {
       final base = R * (.1 + .88 * j / 22);
       final amp = R * .07 * (.4 + j / 22);
@@ -1067,7 +1107,7 @@ class _RosettePainter extends CustomPainter {
         final pt = c + Offset(rr * math.cos(t), rr * math.sin(t));
         k == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
       }
-      paint.color = cols[j % 3].withValues(alpha: .62);
+      paint.color = cols[j % 3].withValues(alpha: .8);
       canvas.drawPath(path, paint);
     }
     canvas.drawCircle(
@@ -1125,7 +1165,7 @@ class _BandPainter extends CustomPainter {
     const gap = 2.0;
     final sh = (size.height - 2 * gap) / 3;
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    final cols = [p.a, p.b, p.c];
+    final cols = [p.ta, p.tb, p.tc];
     for (var i = 0; i < 3; i++) {
       canvas.drawRect(
         Rect.fromLTWH(0, i * (sh + gap), size.width, sh),
