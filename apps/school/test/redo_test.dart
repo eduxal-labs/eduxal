@@ -11,7 +11,7 @@ String id(int n) => n.toRadixString(16).padLeft(24, '0');
 class _Bank extends ContentStore {
   _Bank() : super('school');
   @override
-  Future<TopicContent> topic(String topic) async => TopicContent([], [for (var i = 0; i < 12; i++) Published(id: id(100 + i), version: id(200 + i), lesson: id(9), difficulty: 1)]);
+  Future<TopicContent> topic(String topic) async => TopicContent([], [for (var i = 0; i < 12; i++) Published(id: id(100 + i), version: id(200 + i), lesson: id(9), marks: 1, difficulty: 1)]);
   @override
   Future<Question> question(String id, String version) async => Question.of({
     'stem': 'Question $id',
@@ -51,7 +51,7 @@ void main() {
       answer(q, 3, 100 - q ~/ 10);
     }
     Future<List<String>> paper(int count) async => (await composePapers(
-      db: db, store: _Bank(), item: id(5), subject: id(6), topics: [id(7)], students: [Pick(student, 'Amina', '1', 'Blue')], count: count,
+      db: db, store: _Bank(), item: id(5), subject: id(6), topics: [id(7)], students: [Pick(student, 'Amina', '1', 'Blue')], marks: count,
     )).single.questions.map((q) => q.id).toList();
     final five = await paper(5);
     expect(five.length, 5);

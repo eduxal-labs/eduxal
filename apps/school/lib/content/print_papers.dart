@@ -27,15 +27,14 @@ Future<void> printPapers(
   required String streamName,
   required List<String> topics,
   String? lesson,
-  required int count,
+  required int marks,
   bool gaps = true,
   String? due,
   bool unreviewed = false,
   bool space = true,
 }) => printWork(
   s,
-  WorkSpec(item: item, title: title, homework: false, subject: subject, subjectName: subjectName, stream: stream, streamName: streamName, topics: topics, lesson: lesson, marks: count * 2),
-  count: count,
+  WorkSpec(item: item, title: title, homework: false, subject: subject, subjectName: subjectName, stream: stream, streamName: streamName, topics: topics, lesson: lesson, marks: marks),
   gaps: gaps,
   due: due,
   unreviewed: unreviewed,
@@ -43,7 +42,7 @@ Future<void> printPapers(
 );
 
 /// Papers of a piece of work as a PDF to save: for [only] these students or the whole class. The marking scheme comes with the whole class's.
-Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, int? count, bool gaps = true, String? due, bool unreviewed = false, bool space = true}) async {
+Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, bool gaps = true, String? due, bool unreviewed = false, bool space = true}) async {
   final store = contentStoreFor(s.id);
   try {
     if (classPicks(s.db, w.stream, w.streamName).isEmpty) {
@@ -51,7 +50,7 @@ Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, int? count, 
       return;
     }
     toast('Making the papers…');
-    final papers = await papersFor(s, w, only: only, count: count, gaps: gaps, unreviewed: unreviewed, strict: false);
+    final papers = await papersFor(s, w, only: only, gaps: gaps, unreviewed: unreviewed, strict: false);
     if (unreviewed) await pinUnreviewed(s, papers);
     if (papers.every((p) => p.questions.isEmpty)) {
       toast('No published questions for this yet. The papers can be printed once the curriculum has some.', bad: true);

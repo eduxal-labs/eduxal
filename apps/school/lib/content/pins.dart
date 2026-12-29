@@ -29,9 +29,6 @@ class WorkSpec {
   final String? lesson;
   final int marks;
   final int? due;
-
-  /// Questions per paper when none was said: a new work's marks are two for each question.
-  int get count => (marks / 2).round().clamp(3, 40);
 }
 
 /// The work as its class sees it, or null when this user does not teach it (or it is not on this device).
@@ -102,7 +99,7 @@ void pinPapers(SchoolCtx s, String item, String stream, Iterable<StudentPaper> p
 
 /// The papers of a piece of work for these students (all of the class when [only] is null): pinned ones as they were, new ones chosen
 /// now and pinned. Throws [ContentMissing] when a question is not on this device and cannot be fetched.
-Future<List<StudentPaper>> papersFor(SchoolCtx s, WorkSpec w, {Set<String>? only, int? count, bool gaps = true, bool unreviewed = false, bool strict = true}) async {
+Future<List<StudentPaper>> papersFor(SchoolCtx s, WorkSpec w, {Set<String>? only, bool gaps = true, bool unreviewed = false, bool strict = true}) async {
   final all = classPicks(s.db, w.stream, w.streamName);
   final students = [for (final p in all) if (only == null || only.contains(p.student)) p];
   final incomplete = <String>{};
@@ -114,7 +111,7 @@ Future<List<StudentPaper>> papersFor(SchoolCtx s, WorkSpec w, {Set<String>? only
     topics: w.topics,
     lesson: w.lesson,
     students: students,
-    count: count ?? w.count,
+    marks: w.marks,
     gaps: gaps,
     unreviewed: unreviewed ? (topic) => unreviewedOf(s, topic) : null,
     pins: pinsOf(s.db, w.item),

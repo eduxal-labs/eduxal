@@ -13,6 +13,7 @@ import '../data/answers.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import 'package:eduxal_core/content.dart';
+import 'fit.dart';
 import 'paper_pdf.dart';
 import 'store.dart';
 
@@ -34,7 +35,8 @@ class ContentMissing implements Exception {
 typedef Pinned = ({String question, String version, String? lesson});
 
 /// [topics] are the topics the paper covers (one for an assessment, several for homework);
-/// [lesson] narrows an assessment to one lesson. [count] questions per student.
+/// [lesson] narrows an assessment to one lesson. Each paper is out of [marks]: the questions are chosen to add up to it
+/// (or to the nearest total below, when the published questions cannot).
 Future<List<StudentPaper>> composePapers({
   required Db db,
   required ContentStore store,
@@ -43,7 +45,7 @@ Future<List<StudentPaper>> composePapers({
   required List<String> topics,
   String? lesson,
   required List<Pick> students,
-  required int count,
+  required int marks,
   bool gaps = true,
   Future<List<Published>> Function(String topic)? unreviewed,
   Map<String, List<Pinned>>? pins,
@@ -98,7 +100,7 @@ Future<List<StudentPaper>> composePapers({
       return [for (final k in keyed) k.$1];
     }
 
-    var gapCount = 0;
+    var gapMarks = 0;
     var gapPool = <Published>[];
     if (gaps && topics.length == 1) {
       final weak = db.first(
@@ -109,14 +111,20 @@ Future<List<StudentPaper>> composePapers({
         try {
           gapPool = await pool(hexOf(weak['item']));
         } catch (_) {}
-        if (gapPool.isNotEmpty) gapCount = math.min(gapPool.length, (count * 0.4).floor());
+        if (gapPool.isNotEmpty) gapMarks = (marks * 0.4).floor();
       }
     }
     // Something to do again, when there is room for new questions beside it.
     final known = {for (final p in [...gapPool, ...main]) p.id: p};
-    final again = count < 3 ? const <Published>[] : [for (final q in toRedo(db, st.student)) ?known[q]].take(1).toList();
-    final fresh = order(main.where((p) => !again.contains(p)).toList()).take(count - gapCount - again.length);
-    final chosen = [...fresh, ...order(gapPool.where((p) => !again.contains(p)).toList()).take(gapCount), ...again];
+    final again = [for (final q in toRedo(db, st.student)) ?known[q]].where((p) => p.marks > 0 && p.marks * 3 <= marks).take(1).toList();
+    int sum(Iterable<Published> xs) => xs.fold(0, (t, p) => t + p.marks);
+    List<Published> pick(List<Published> from, int target) => fitMarks(order(from.where((p) => !again.contains(p)).toList()), target, (p) => p.marks);
+    var gap = pick(gapPool, gapMarks);
+    final fresh = pick(main, marks - sum(again) - sum(gap));
+    // The topic's own questions cannot make up the rest exactly: let the gap questions fill what is left.
+    final short = marks - sum(again) - sum(fresh);
+    if (gap.isNotEmpty && sum(gap) < short) gap = pick(gapPool, short);
+    final chosen = [...fresh, ...gap, ...again];
     final qs = <PaperQuestion>[];
     for (final p in chosen) {
       try {

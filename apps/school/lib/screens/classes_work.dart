@@ -87,7 +87,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
   List<(String, String, String)> _sources = [];
   String? _source;
   final Map<String, String> _names = {};
-  int _questions = 10;
+  int _marks = 20;
   bool _gaps = true;
   bool _unreviewed = false;
   final _title = TextEditingController();
@@ -165,7 +165,6 @@ class _NewWorkPageState extends State<NewWorkPage> {
   }
 
   _Topic? get _topicRow => _topics.where((t) => t.id == _topic).firstOrNull;
-  int get _marks => _questions * 2;
 
   String get _focusName {
     if (_homework) return [for (final id in _hwTopics) ?_names[id]].join(', ');
@@ -285,7 +284,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       streamName: c.streamName,
       topics: _homework ? _hwTopics.toList() : [_topic!],
       lesson: _homework ? null : _lesson,
-      count: _questions,
+      marks: _marks,
       gaps: _gaps,
       due: longDay(_due),
       unreviewed: _unreviewed && s.access.test,
@@ -488,20 +487,16 @@ class _NewWorkPageState extends State<NewWorkPage> {
     FormCard(
       children: [
         Field(
-          label: 'Questions for each student',
-          child: _drop<int>(
-            key: 'q',
-            value: _questions,
-            items: [
-              for (final n in [5, 10, 15, 20]) (n, '$n'),
-            ],
-            onChanged: (v) => setState(() => _questions = v ?? 10),
-          ),
-        ),
-        Field(
           label: 'Total marks',
-          hint: '2 marks a question',
-          child: Text('$_marks', style: Ex.text(size: 15, weight: FontWeight.w600)),
+          hint: 'Each student gets questions that add up to this. If the topic has too few questions, a paper can come out lower.',
+          child: _drop<int>(
+            key: 'marks',
+            value: _marks,
+            items: [
+              for (final n in [10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 100]) (n, '$n marks'),
+            ],
+            onChanged: (v) => setState(() => _marks = v ?? 20),
+          ),
         ),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
@@ -539,12 +534,12 @@ class _NewWorkPageState extends State<NewWorkPage> {
         final gap = weakestTopic(s.db, c.subject, p.id, except: _topic);
         String paper;
         if (m >= 75) {
-          paper = '${(_questions * 0.7).round()} on $focus, harder · ${_questions - (_questions * 0.7).round()} word problems';
+          paper = '$_marks marks on $focus, harder';
         } else if (_gaps && gap != null) {
-          final main = (_questions * 0.6).round();
-          paper = '$main on $focus${m < 50 ? ', easier' : ''} · ${_questions - main} on $gap (a gap)';
+          final onGap = (_marks * 0.4).floor();
+          paper = 'About ${_marks - onGap} marks on $focus${m < 50 ? ', easier' : ''} · $onGap on $gap (a gap)';
         } else {
-          paper = '$_questions on $focus';
+          paper = '$_marks marks on $focus';
         }
         rows.add([p.name, paper]);
       }
