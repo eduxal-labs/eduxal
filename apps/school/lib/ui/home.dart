@@ -64,8 +64,8 @@ class _HomePageState extends State<HomePage> {
     _open(row);
   }
 
-  void _open(Rec s) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SchoolShell(schoolId: s['id'] as String)));
+  void _open(Rec s, {bool needs = false}) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SchoolShell(schoolId: s['id'] as String, showNeeds: needs)));
   }
 
   @override
@@ -159,7 +159,7 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 14),
                         for (final i in invites) _Invite(row: i),
                         if (active.isEmpty && invites.isEmpty) const _NoSchools(),
-                        if (active.isNotEmpty) CardList([for (final s in active) _SchoolRow(row: s, onOpen: () => _open(s))]),
+                        if (active.isNotEmpty) CardList([for (final s in active) _SchoolRow(row: s, onOpen: () => _open(s), onNeeds: () => _open(s, needs: true))]),
                         OnlineSchoolCard(mine: {for (final s in schools) s['id'] as String}),
                         PastGroup(kids: pastKids(session.user)),
                       ],
@@ -338,9 +338,12 @@ class _Live extends StatelessWidget {
 }
 
 class _SchoolRow extends StatelessWidget {
-  const _SchoolRow({required this.row, required this.onOpen});
+  const _SchoolRow({required this.row, required this.onOpen, this.onNeeds});
   final Rec row;
   final VoidCallback onOpen;
+
+  /// The red number: the school on Today, led to what needs the person.
+  final VoidCallback? onNeeds;
   @override
   Widget build(BuildContext context) {
     final name = row['name'] as String;
@@ -387,17 +390,33 @@ class _SchoolRow extends StatelessWidget {
                 ),
               ),
               if (sum.needs > 0 && !sync.downloading) ...[
-                const SizedBox(width: 10),
+                const SizedBox(width: 2),
                 Tooltip(
                   message: '${sum.needs} need you',
-                  child: Container(
-                    constraints: const BoxConstraints(minWidth: 22),
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(999)),
-                    child: Text(
-                      '${sum.needs}',
-                      textAlign: TextAlign.center,
-                      style: Ex.text(size: 12, weight: FontWeight.w600, color: Colors.white),
+                  child: Semantics(
+                    button: true,
+                    excludeSemantics: true,
+                    label: sum.needs == 1 ? '1 thing needs you. Open $name on it' : '${sum.needs} things need you. Open $name on them',
+                    onTap: onNeeds,
+                    child: InkResponse(
+                      key: const Key('schoolNeeds'),
+                      onTap: onNeeds,
+                      radius: 24,
+                      containedInkWell: false,
+                      child: Padding(
+                        // a bigger tap area than the small red number
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 22),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            '${sum.needs}',
+                            textAlign: TextAlign.center,
+                            style: Ex.text(size: 12, weight: FontWeight.w600, color: Colors.white),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
