@@ -42,6 +42,13 @@ class AdvancesTab extends StatelessWidget {
         // Someone who left with an advance still outstanding.
         final owing = [for (final a in d.rows) if (a['status'] == 2 && (a['left'] as int) > 0 && a['sstatus'] == 2) a];
         final canRules = s.access.anywhere('payrules', 'set');
+        var paidOut = 0, owed = 0;
+        for (final a in d.rows) {
+          if (a['status'] == 2 || a['status'] == 5) {
+            paidOut += a['amount'] as int;
+            owed += a['left'] as int;
+          }
+        }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (owing.isNotEmpty)
             Group(title: 'Left with an advance outstanding', top: 18, children: [
@@ -54,6 +61,12 @@ class AdvancesTab extends StatelessWidget {
                   meta: '${s.cash(a['left'] as int?)} of ${s.cash(a['amount'] as int?)} is still to be recovered. Runs no longer include them.',
                   onTap: () => go(context, AdvancePage(id: hexOf(a['id']))),
                 ),
+            ]),
+          if (d.rows.any((a) => a['status'] == 2 || a['status'] == 5))
+            Group(title: 'The books', top: 18, children: [
+              Item(key: const Key('advances-out'), icon: Icons.payments_outlined, title: 'Paid out as advances', meta: 'Under Advances in Expenses', right: s.cash(paidOut)),
+              Item(key: const Key('advances-back'), icon: Icons.undo, title: 'Taken back from pay', meta: 'Not an expense: it makes the next salaries smaller', right: s.cash(paidOut - owed)),
+              Item(key: const Key('advances-left'), icon: Icons.hourglass_empty, tint: owed > 0 ? Tint.amber : Tint.teal, title: 'Still to be taken back', right: s.cash(owed)),
             ]),
           for (final g in advanceGroups)
             if (groups[g]!.isNotEmpty)

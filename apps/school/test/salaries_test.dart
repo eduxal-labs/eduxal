@@ -473,6 +473,10 @@ void main() {
       expect(find.text('LEFT WITH AN ADVANCE OUTSTANDING'), findsOneWidget);
       expect(find.textContaining('Grace Atieno left the school'), findsOneWidget);
       expect(find.byKey(const Key('advance-limits')), findsOneWidget);
+      // the books: paid out 20,000 + 9,000 + 7,000 + 4,000 = 40,000; still to recover 20,000 + 6,000 + 7,000 = 33,000
+      expect(find.descendant(of: find.byKey(const Key('advances-out')), matching: find.text('KES 40,000.00')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('advances-left')), matching: find.text('KES 33,000.00')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('advances-back')), matching: find.text('KES 7,000.00')), findsOneWidget);
     });
 
     testWidgets('approving for less needs a note, then asks the school; refusing needs a reason', (t) async {

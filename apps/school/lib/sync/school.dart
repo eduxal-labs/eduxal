@@ -364,6 +364,7 @@ class SchoolSync extends ChangeNotifier {
 
   void _answer(pb.Result r, {required bool ok}) {
     final change = r.change.toInt();
+    final refused = <(String, String)>[];
     for (final c in db.select('SELECT id, "values" FROM changes WHERE status IN (0, 1)')) {
       if (changeNo(c['id']) != change) continue;
       if (ok) {
@@ -372,13 +373,20 @@ class SchoolSync extends ChangeNotifier {
         _rollback(c);
         final why = _withSwitchHint(r.error, r.message, plainReason(r.error, r.message));
         db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [r.error, why, c['id']]);
-        final said = ((jsonDecode((c['values'] as String?) ?? '{}') as Map)['what'] as String?) ?? 'A change';
-        onRefused(said, why);
+        refused.add((((jsonDecode((c['values'] as String?) ?? '{}') as Map)['what'] as String?) ?? 'A change', why));
       }
       db.touch({'changes'});
     }
     // applied rows are history; keep the last day for "waiting to sync" tags to settle
     db.execute('DELETE FROM changes WHERE status = 2 AND created < ?', [DateTime.now().millisecondsSinceEpoch - 86400000]);
+    // Said last, once everything is stored: telling the person must never stop the screen from catching up.
+    for (final (what, why) in refused) {
+      try {
+        onRefused(what, why);
+      } catch (e) {
+        debugPrint('could not tell the person about a refusal: $e');
+      }
+    }
   }
 
   void _rollback(Map<String, Object?> change) {
