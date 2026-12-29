@@ -6,6 +6,7 @@ import 'package:fixnum/fixnum.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../sync/school.dart' show SchoolSync;
 import '../ui/scope.dart';
 import 'bell_plan.dart';
 
@@ -64,14 +65,14 @@ bool bellCan(SchoolCtx s) =>
     s.access.anywhere('schedules', 'create') && s.access.anywhere('periods', 'create') && s.access.anywhere('periods', 'edit') && s.access.anywhere('streams', 'schedule');
 
 /// Sends the actions in order, each with its effect on this device. Returns false when they wait for a connection.
-bool sendBells(SchoolCtx s, List<BAct> acts, {required String what}) {
+bool sendBells(SchoolSync sync, List<BAct> acts, {required String what}) {
   var online = true;
   final now = DateTime.now().millisecondsSinceEpoch;
   for (final a in acts) {
     final bool sent;
     switch (a) {
       case ScheduleCreate():
-        sent = s.sync.act(
+        sent = sync.act(
           'schedules',
           'create',
           SchedulesCreate(id: bytesOf(a.id), name: a.name, base: a.base == null ? null : bytesOf(a.base!), days: a.days == null ? null : Int64(a.days!)),
@@ -79,7 +80,7 @@ bool sendBells(SchoolCtx s, List<BAct> acts, {required String what}) {
           local: (l) => l.put('schedules', {'id': bytesOf(a.id), 'name': a.name, 'base': a.base == null ? null : bytesOf(a.base!), 'days': a.days, 'created': now}),
         );
       case ScheduleRename():
-        sent = s.sync.act(
+        sent = sync.act(
           'schedules',
           'edit',
           SchedulesEdit(id: bytesOf(a.id), name: a.name),
@@ -87,7 +88,7 @@ bool sendBells(SchoolCtx s, List<BAct> acts, {required String what}) {
           local: (l) => l.put('schedules', {'id': bytesOf(a.id), 'name': a.name}),
         );
       case ScheduleDays():
-        sent = s.sync.act(
+        sent = sync.act(
           'schedules',
           'days',
           SchedulesDays(id: bytesOf(a.id), days: Int64(a.days)),
@@ -95,20 +96,20 @@ bool sendBells(SchoolCtx s, List<BAct> acts, {required String what}) {
           local: (l) => l.put('schedules', {'id': bytesOf(a.id), 'days': a.days}),
         );
       case ScheduleDelete():
-        sent = s.sync.act(
+        sent = sync.act(
           'schedules',
           'delete',
           SchedulesDelete(id: bytesOf(a.id)),
           what: '$what: remove bell times nobody follows',
           local: (l) {
-            for (final r in s.db.select('SELECT id FROM periods WHERE schedule = ?', [bytesOf(a.id)])) {
+            for (final r in sync.db.select('SELECT id FROM periods WHERE schedule = ?', [bytesOf(a.id)])) {
               l.remove('periods', {'id': r['id']});
             }
             l.remove('schedules', {'id': bytesOf(a.id)});
           },
         );
       case PeriodCreate():
-        sent = s.sync.act(
+        sent = sync.act(
           'periods',
           'create',
           PeriodsCreate(id: bytesOf(a.id), schedule: bytesOf(a.schedule), name: a.name, starts: Int64(a.starts), ends: Int64(a.ends), kind: Int64(a.kind), position: Int64(a.position)),
@@ -116,7 +117,7 @@ bool sendBells(SchoolCtx s, List<BAct> acts, {required String what}) {
           local: (l) => l.put('periods', {'id': bytesOf(a.id), 'schedule': bytesOf(a.schedule), 'name': a.name, 'starts': a.starts, 'ends': a.ends, 'kind': a.kind, 'position': a.position}),
         );
       case PeriodEdit():
-        sent = s.sync.act(
+        sent = sync.act(
           'periods',
           'edit',
           PeriodsEdit(
@@ -136,7 +137,7 @@ bool sendBells(SchoolCtx s, List<BAct> acts, {required String what}) {
           }),
         );
       case PeriodDelete():
-        sent = s.sync.act(
+        sent = sync.act(
           'periods',
           'delete',
           PeriodsDelete(id: bytesOf(a.id)),
@@ -144,7 +145,7 @@ bool sendBells(SchoolCtx s, List<BAct> acts, {required String what}) {
           local: (l) => l.remove('periods', {'id': bytesOf(a.id)}),
         );
       case ClassSchedule():
-        sent = s.sync.act(
+        sent = sync.act(
           'streams',
           'schedule',
           StreamsSchedule(id: bytesOf(a.stream), schedule: bytesOf(a.schedule)),

@@ -8,7 +8,7 @@ import 'package:eduxal_school/screens/fees_optional.dart';
 import 'package:eduxal_school/screens/finance.dart';
 import 'package:eduxal_core/eduxal_core.dart' show readTimes;
 import 'package:eduxal_school/screens/office_a_students.dart' show OptionalFeesCard;
-import 'package:eduxal_school/screens/office_a_terms.dart' show SchedulePage;
+import 'package:eduxal_school/timetable/setup_page.dart' show SetupPage;
 import 'package:eduxal_school/screens/office_b_common.dart' show StudentHit;
 import 'package:eduxal_school/screens/office_b_fees.dart';
 import 'package:eduxal_school/screens/office_fees.dart';
@@ -199,42 +199,47 @@ void main() {
   });
 
   for (final (label, size, text) in [('phone', const Size(320, 640), 1.6), ('wide', const Size(1280, 900), 1.0)]) {
-    testWidgets('a period gets its start and end on wheels ($label)', (t) async {
+    testWidgets('the start of a school day is set on wheels, and every later time moves with it ($label)', (t) async {
       final s = await school();
-      insertRow(s.db, 'schedules', {'id': idOf(90), 'name': 'Bells'});
-      insertRow(s.db, 'periods', {'id': idOf(91), 'schedule': idOf(90), 'name': 'Period 1', 'starts': 480, 'ends': 520, 'kind': 0, 'position': 1});
-      await pumpPage(t, s, SchedulePage(id: hexOf(idOf(90))), size: size, text: text);
-      await t.tap(find.text('Add').first);
-      await t.pumpAndSettle();
+      await pumpPage(t, s, const SetupPage(), size: size, text: text);
+      Future<void> tapOn(Finder f) async {
+        await t.ensureVisible(f);
+        await t.pumpAndSettle();
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      // a lesson of 40 minutes from the start of the day, then another of 45
+      await tapOn(find.byKey(const ValueKey('bell-add-lesson')));
+      await tapOn(find.byKey(const ValueKey('length-done')));
+      await tapOn(find.byKey(const ValueKey('bell-add-lesson')));
+      await tapOn(find.byKey(const ValueKey('length-45')));
+      await tapOn(find.byKey(const ValueKey('length-done')));
       expect(t.takeException(), isNull);
-      expect(find.text('08:40 to 09:20 · 40 minutes'), findsOneWidget, reason: 'after the last one');
-      // one hour later (the first 20 pixels only start the drag): the length stays
+      expect(find.text('08:00 to 08:40'), findsOneWidget);
+      expect(find.text('08:40 to 09:25'), findsOneWidget);
+      // one hour later (the first 20 pixels only start the drag): the lengths stay
+      await tapOn(find.byKey(const ValueKey('bell-starts')));
       await t.ensureVisible(find.byKey(const ValueKey('Start-hour')));
+      await t.pumpAndSettle();
       await t.drag(find.byKey(const ValueKey('Start-hour')), const Offset(0, -56), kind: label == 'wide' ? PointerDeviceKind.mouse : PointerDeviceKind.touch);
       await t.pumpAndSettle();
-      expect(find.text('09:40 to 10:20 · 40 minutes'), findsOneWidget);
-      await t.ensureVisible(find.byKey(const ValueKey('length-60')));
-      await t.tap(find.byKey(const ValueKey('length-60')));
+      expect(find.text('09:00 to 09:40'), findsOneWidget);
+      expect(find.text('09:40 to 10:25'), findsOneWidget);
+      // a tap on a number goes to it
+      await t.ensureVisible(find.byKey(const ValueKey('Start-minute')));
       await t.pumpAndSettle();
-      expect(find.text('09:40 to 10:40 · 60 minutes'), findsOneWidget);
-      // the end before the start is not saved
-      await t.ensureVisible(find.byKey(const ValueKey('End-hour')));
-      await t.drag(find.byKey(const ValueKey('End-hour')), const Offset(0, 92));
+      await t.tap(find.descendant(of: find.byKey(const ValueKey('Start-minute')), matching: find.text('01')).first);
       await t.pumpAndSettle();
-      expect(find.text('It must end after it starts.'), findsOneWidget);
-      await t.ensureVisible(find.text('Save'));
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
-      expect(s.db.count('SELECT count(*) FROM periods'), 1);
-      await t.ensureVisible(find.byKey(const ValueKey('length-45')));
-      await t.tap(find.byKey(const ValueKey('length-45')));
-      await t.pumpAndSettle();
-      await t.ensureVisible(find.text('Save'));
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
-      final p = s.db.select('SELECT * FROM periods ORDER BY starts').last;
-      expect((p['starts'], p['ends']), (580, 625));
+      expect(find.text('09:01 to 09:41'), findsOneWidget);
       expect(t.takeException(), isNull);
+      // saved on Continue: the periods hold the times
+      await t.ensureVisible(find.byTooltip('Continue'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Continue'));
+      await t.pumpAndSettle();
+      final p = s.db.select('SELECT starts, ends FROM periods ORDER BY position');
+      expect([for (final r in p) (r['starts'], r['ends'])], [(541, 581), (581, 626)]);
       await rest(t);
     });
   }

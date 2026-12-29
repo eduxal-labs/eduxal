@@ -257,7 +257,7 @@ class BellController extends ChangeNotifier {
     }
     drafts.remove(g.id);
     if (plan.actions.isNotEmpty) {
-      final online = sendBells(s, plan.actions, what: 'Bell times for ${g.name}');
+      final online = sendBells(s.sync, plan.actions, what: 'Bell times for ${g.name}');
       if (!online) lastOffline = true;
     }
     load();

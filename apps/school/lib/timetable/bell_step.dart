@@ -88,7 +88,7 @@ class BellStep extends StatelessWidget {
           const SizedBox(height: 14),
           Segments<int>(key: const ValueKey('bell-days'), items: [for (final d in c.days) (d, dayShort[d - 1])], value: c.weekday, onChanged: c.pickDay),
           const SizedBox(height: 12),
-          _StartsAt(c: c, day: day),
+          _StartsAt(key: ValueKey('starts-${c.at}'), c: c, day: day),
           const SizedBox(height: 18),
           _Slots(c: c, day: day),
         ],
@@ -159,7 +159,7 @@ class _Heading extends StatelessWidget {
 
 /// "Starts at 08:00": a tap opens the wheels.
 class _StartsAt extends StatefulWidget {
-  const _StartsAt({required this.c, required this.day});
+  const _StartsAt({super.key, required this.c, required this.day});
   final BellController c;
   final BDay day;
   @override
