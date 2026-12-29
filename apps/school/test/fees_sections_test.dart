@@ -207,9 +207,9 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expect(find.text('08:40 to 09:20 · 40 minutes'), findsOneWidget, reason: 'after the last one');
-      // one hour later: the length stays
+      // one hour later (the first 20 pixels only start the drag): the length stays
       await t.ensureVisible(find.byKey(const ValueKey('Start-hour')));
-      await t.drag(find.byKey(const ValueKey('Start-hour')), const Offset(0, -36), kind: label == 'wide' ? PointerDeviceKind.mouse : PointerDeviceKind.touch);
+      await t.drag(find.byKey(const ValueKey('Start-hour')), const Offset(0, -56), kind: label == 'wide' ? PointerDeviceKind.mouse : PointerDeviceKind.touch);
       await t.pumpAndSettle();
       expect(find.text('09:40 to 10:20 · 40 minutes'), findsOneWidget);
       await t.ensureVisible(find.byKey(const ValueKey('length-60')));
@@ -218,7 +218,7 @@ void main() {
       expect(find.text('09:40 to 10:40 · 60 minutes'), findsOneWidget);
       // the end before the start is not saved
       await t.ensureVisible(find.byKey(const ValueKey('End-hour')));
-      await t.drag(find.byKey(const ValueKey('End-hour')), const Offset(0, 72));
+      await t.drag(find.byKey(const ValueKey('End-hour')), const Offset(0, 92));
       await t.pumpAndSettle();
       expect(find.text('It must end after it starts.'), findsOneWidget);
       await t.ensureVisible(find.text('Save'));
