@@ -14,7 +14,7 @@ import 'basics.dart';
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 /// The toast shown now, drawn by [toastHost] above every route (dialogs and side sheets included).
-final _toast = ValueNotifier<({String text, bool bad, int id})?>(null);
+final _toast = ValueNotifier<({String text, bool bad, int id, String? action, VoidCallback? onAction})?>(null);
 int _toastIds = 0;
 bool _hostMounted = false;
 
@@ -22,11 +22,12 @@ bool _hostMounted = false;
 /// (a ScaffoldMessenger snackbar sits under them on wide screens).
 Widget toastHost(BuildContext context, Widget? child) => Stack(children: [child ?? const SizedBox.shrink(), const _ToastLayer()]);
 
-void toast(String text, {bool bad = false}) {
+/// A short message. With [action] (one word, e.g. Undo) it carries a button that runs [onAction] and stays a little longer.
+void toast(String text, {bool bad = false, String? action, VoidCallback? onAction}) {
   if (_hostMounted) {
     final id = ++_toastIds;
-    _toast.value = (text: text, bad: bad, id: id);
-    Future.delayed(Duration(milliseconds: bad ? 6000 : 3500), () {
+    _toast.value = (text: text, bad: bad, id: id, action: action, onAction: onAction);
+    Future.delayed(Duration(milliseconds: bad ? 6000 : (action != null ? 9000 : 3500)), () {
       if (_toast.value?.id == id) _toast.value = null;
     });
     return;
@@ -38,7 +39,8 @@ void toast(String text, {bool bad = false}) {
     SnackBar(
       content: Text(text),
       backgroundColor: bad ? Ex.redInk : Ex.ink,
-      duration: Duration(milliseconds: bad ? 6000 : 3500),
+      duration: Duration(milliseconds: bad ? 6000 : (action != null ? 9000 : 3500)),
+      action: action == null ? null : SnackBarAction(label: action, textColor: Colors.white, onPressed: onAction ?? () {}),
     ),
   );
 }
@@ -105,6 +107,15 @@ class _ToastLayerState extends State<_ToastLayer> {
                             Expanded(
                               child: Text(t.text, style: Ex.text(size: 14, color: Colors.white)),
                             ),
+                            if (t.action != null)
+                              TextButton(
+                                style: TextButton.styleFrom(foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                                onPressed: () {
+                                  _toast.value = null;
+                                  t.onAction?.call();
+                                },
+                                child: Text(t.action!, style: Ex.text(size: 14, weight: FontWeight.w700, color: Colors.white)),
+                              ),
                           ],
                         ),
                       ),

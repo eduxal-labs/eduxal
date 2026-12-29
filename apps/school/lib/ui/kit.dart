@@ -10,7 +10,13 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart' show storageFull;
 
+import '../testing/make.dart' show Make;
+import 'make_kit.dart';
 import 'scope.dart';
+
+// pages say which maker they belong to (Make) and the kit does the rest
+export '../testing/make.dart' show Make;
+export 'make_kit.dart' show MakeAnchor, MakeTool, MakeGate;
 
 /// Tints from the mockups: background, foreground.
 enum Tint {
@@ -535,9 +541,13 @@ class DrillPage extends StatelessWidget {
     this.actions = const [],
     this.fab,
     this.nav,
+    this.make,
   });
   final String title;
   final String? subtitle;
+
+  /// The maker the page belongs to: in a Test school its owner gets Generate next to the main action.
+  final Make? make;
 
   /// Phone only, as [SectionPage.fab].
   final Widget? fab;
@@ -571,7 +581,7 @@ class DrillPage extends StatelessWidget {
               if (subtitle != null) Text(subtitle!, style: Ex.text(size: 12.5, color: kMuted)),
             ],
           ),
-          actions: actions,
+          actions: [...actions, if (make != null) MakeTool(make: make!)],
         ),
         body: SectionPage(
           bottom:
@@ -602,7 +612,12 @@ class DrillPage extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ...actions,
-                if (action != null) ...[const SizedBox(width: 8), FilledButton(onPressed: onAction, child: Text(action!))],
+                if (action != null) ...[
+                  const SizedBox(width: 8),
+                  make == null
+                      ? FilledButton(onPressed: onAction, child: Text(action!))
+                      : MakeAnchor(make: make, onManual: onAction, manualTip: action, builder: (c, press) => FilledButton(onPressed: press, child: Text(action!))),
+                ] else if (make != null) ...[const SizedBox(width: 8), MakeTool(make: make!)],
               ],
             ),
           ),
@@ -977,23 +992,29 @@ ThemeData schoolTheme() {
   );
 }
 
-/// The round add button at the bottom right of a phone page.
+/// The round add button at the bottom right of a phone page. With a [make] (the maker the page belongs to), in a Test school
+/// the owner's + opens into two small round buttons, Manual (what + does) and Generate; everywhere else it is just the +.
 class AddFab extends StatelessWidget {
-  const AddFab({super.key, required this.tooltip, required this.onPressed, this.icon = Icons.add});
+  const AddFab({super.key, required this.tooltip, required this.onPressed, this.icon = Icons.add, this.make});
   final String tooltip;
   final VoidCallback? onPressed;
   final IconData icon;
+  final Make? make;
   @override
-  Widget build(BuildContext context) => FloatingActionButton(
-    heroTag: null,
-    tooltip: tooltip,
-    onPressed: onPressed,
-    backgroundColor: Ex.ink,
-    foregroundColor: Ex.white,
-    elevation: 3,
-    shape: const CircleBorder(),
-    child: Icon(icon, size: 24),
-  );
+  Widget build(BuildContext context) {
+    final plain = FloatingActionButton(
+      heroTag: null,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      backgroundColor: Ex.ink,
+      foregroundColor: Ex.white,
+      elevation: 3,
+      shape: const CircleBorder(),
+      child: Icon(icon, size: 24),
+    );
+    if (make == null) return plain;
+    return MakeGate(make: make, builder: (c, can) => can ? MakeFab(make: make!, tooltip: tooltip, onManual: onPressed, icon: icon) : plain);
+  }
 }
 
 /// Tabs as a button group (a light track with the chosen option as a raised white button), in
@@ -1373,7 +1394,10 @@ class _ToBarState extends State<_ToBar> {
 /// Console's add-user button, e.g. LucideIcons.calendarPlus for a term). Never leave a page blank.
 /// While this shows, the page leaves its FAB out: the button here is the way to add.
 class EmptyPage extends StatelessWidget {
-  const EmptyPage({super.key, required this.icon, required this.title, this.body, this.addIcon, this.addLabel, this.onAdd});
+  const EmptyPage({super.key, required this.icon, required this.title, this.body, this.addIcon, this.addLabel, this.onAdd, this.make});
+
+  /// The maker the page belongs to: in a Test school the owner's add button is a small menu of Manual and Generate.
+  final Make? make;
   final IconData icon;
   final String title;
   final String? body;
@@ -1388,6 +1412,17 @@ class EmptyPage extends StatelessWidget {
     icon: icon,
     title: title,
     body: body,
-    action: onAdd == null || addIcon == null ? null : Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: onAdd),
+    action: make == null
+        ? (onAdd == null || addIcon == null ? null : Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: onAdd))
+        : MakeAnchor(
+            make: make,
+            onManual: onAdd == null || addIcon == null ? null : onAdd,
+            manualTip: addLabel,
+            builder: (c, press) {
+              if (press != null && addIcon != null) return Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: press);
+              // nothing to add by hand here, but a Test school's owner can still generate
+              return MakeTool(make: make!);
+            },
+          ),
   );
 }
