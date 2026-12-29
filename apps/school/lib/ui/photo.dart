@@ -289,3 +289,48 @@ class ScanView extends StatelessWidget {
     );
   }
 }
+
+// Another person's photo (a colleague on a list): the System serves GET /users/{id}/photo; `users.photo` is its upload time, so it is
+// cached on disk as photos/people/<user>-<stamp> and fetched again only when the stamp changes. Offline with none cached: their initials.
+
+final _people = <String, Future<Uint8List?>>{};
+
+Future<Uint8List?> _person(String user, int stamp) => _people.putIfAbsent('$user-$stamp', () async {
+  final dir = Directory('${session.dir}/photos/people');
+  final file = File('${dir.path}/$user-$stamp');
+  if (await file.exists()) return file.readAsBytes();
+  if (demoMode) return null;
+  try {
+    final bytes = await api.photo(user);
+    await dir.create(recursive: true);
+    await for (final old in dir.list()) {
+      if (old.path.split('/').last.startsWith('$user-')) await old.delete();
+    }
+    await file.writeAsBytes(bytes);
+    return bytes;
+  } catch (_) {
+    _people.remove('$user-$stamp');
+    return null;
+  }
+});
+
+/// A colleague's photo, or their initials until there is one.
+class UserPhoto extends StatelessWidget {
+  const UserPhoto({super.key, required this.user, required this.name, this.stamp, this.size = 36});
+  final String user;
+  final String name;
+  final int? stamp;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final face = Face(name, size: size);
+    if (stamp == null) return face;
+    return FutureBuilder<Uint8List?>(
+      future: _person(user, stamp!),
+      builder: (context, snap) => snap.data == null
+          ? face
+          : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => face)),
+    );
+  }
+}

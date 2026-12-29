@@ -41,6 +41,8 @@ enum Go {
   lessons,
   live,
   task,
+  payslip,
+  advance,
   none,
 }
 
@@ -109,6 +111,9 @@ const todayTables = {
   'transfers',
   'offers',
   'meetings',
+  'payslips',
+  'runs',
+  'advances',
 };
 
 int dayStart([DateTime? d]) {
@@ -782,6 +787,32 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
   }
 
   needs.sort((x, y) => x.when.compareTo(y.when));
+  // Your pay, once it is paid: each month's payslip arrives only to the person it is for, and only after the school has paid it.
+  if (a.anywhere('payslips', 'mine') && db.hasTable('payslips')) {
+    for (final r in db.select(
+      'SELECT p.net AS net, p.run AS run, r.month AS month, r.paid AS paid FROM payslips p JOIN runs r ON r.id = p.run WHERE p.user = ? AND r.status = 2 AND p.expense IS NOT NULL AND r.paid > ? ORDER BY r.paid DESC LIMIT 3',
+      [bytesOf(a.me), now - 45 * 86400000],
+    )) {
+      final month = const ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][(r['month'] as int) % 100];
+      updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Your $month pay of ${money(r['net'] as int)} was paid', meta: 'Open your payslip', tag: 'Pay', go: Go.payslip, target: hexOf(r['run']), when: r['paid'] as int));
+    }
+  }
+  // An advance you asked for: approved, refused or paid out.
+  if (a.anywhere('advances', 'request') && db.hasTable('advances')) {
+    for (final r in db.select('SELECT id, amount, status, note, updated FROM advances WHERE user = ? AND status IN (1, 2, 3) AND updated > ? ORDER BY updated DESC LIMIT 3', [bytesOf(a.me), now - 14 * 86400000])) {
+      final st = r['status'] as int;
+      updates.add(TodayItem(
+        icon: st == 3 ? Icons.block : Icons.request_quote_outlined,
+        tint: st == 3 ? Tint.amber : Tint.teal,
+        title: st == 1 ? 'Your advance of ${money(r['amount'] as int)} was approved' : st == 2 ? 'Your advance of ${money(r['amount'] as int)} was paid out' : 'Your advance request was not approved',
+        meta: st == 3 && r['note'] != null ? '${r['note']}' : 'Open your pay',
+        tag: 'Pay',
+        go: Go.advance,
+        target: hexOf(r['id']),
+        when: r['updated'] as int,
+      ));
+    }
+  }
   updates.sort((x, y) => y.when.compareTo(x.when));
   return TodayData(rejected, needs, updates);
 }

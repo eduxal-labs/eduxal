@@ -424,7 +424,7 @@ void main() {
     expect([for (final t in termSectionsFor(accessOf(d, 'cara'))) t.key], isEmpty, reason: 'nothing of money sits inside a term any more');
     expect(hasFinance(accessOf(d, 'cara')), isTrue);
     // Staff (held by everyone employed) adds their own purchase requests and payslips
-    expect(financeTabs(accessOf(d, 'cara')), ['overview', 'fees', 'purchases', 'salaries']);
+    expect(financeTabs(accessOf(d, 'cara')), ['overview', 'fees', 'requests', 'salaries']);
     final bad = await disagreements(d, 'cara');
     expect(bad, isEmpty, reason: bad.join('\n'));
     expect(accessOf(d, 'cara').can('payments', 'cash', studentChain(d, amina)), isTrue);
