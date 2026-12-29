@@ -20,7 +20,8 @@ void main() {
   test('QR payloads follow the agreed layout', () {
     final page = pageCode('6763a1f0a1b2c3d4e5f60001', '6763a1f0a1b2c3d4e5f60002', 3, pages: 4, questions: 9, marks: 300);
     expect(page.length, 30);
-    expect(page.first, 2);
+    expect(page.first, 3);
+    expect(pageCode('6763a1f0a1b2c3d4e5f60001', '6763a1f0a1b2c3d4e5f60002', 1, pages: 1, questions: 1, marks: 1, layout: layoutCompact).first, 4);
     expect(page.sublist(25), [3, 4, 9, 1, 44]);
     final q = questionCode('6763a1f0a1b2c3d4e5f60003', '6763a1f0a1b2c3d4e5f60004');
     expect(q.length, 25);

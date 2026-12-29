@@ -22,6 +22,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../api.dart';
+import '../content/compose.dart' show Pinned;
+import '../content/paper_state.dart';
+import '../content/pins.dart';
+import '../content/print_papers.dart';
 import '../data/answers.dart';
 import '../data/db.dart' show Rec, Watch;
 import '../data/ids.dart';
@@ -34,6 +38,7 @@ import '../ui/photo.dart' show ScanView;
 import '../ui/scope.dart';
 import 'classes.dart' show openReview, openScores;
 import 'classes_data.dart';
+import 'classes_papers.dart';
 import 'classes_ui.dart';
 
 /// Where a sheet is on its way to the school.
@@ -404,7 +409,7 @@ class _ScanPageState extends State<ScanPage> {
           if (canPlace) OptionTile(title: 'Say whose it is', meta: 'Its answers are then marked', on: false, onTap: () => Navigator.of(c).pop('place')),
           if (code == SheetProblem.markingFailed) OptionTile(title: 'Mark it again', on: false, onTap: () => Navigator.of(c).pop('again')),
           if (code == SheetProblem.questionMissing) OptionTile(title: 'Enter the score by hand', meta: 'Out of ${w.marks}', on: false, onTap: () => Navigator.of(c).pop('score')),
-          if (code != SheetProblem.markingFailed && code != SheetProblem.notYours)
+          if (!const {SheetProblem.markingFailed, SheetProblem.notYours, SheetProblem.duplicate, SheetProblem.otherWork, SheetProblem.compact}.contains(code))
             OptionTile(
               title: 'Scan it again',
               meta: code == SheetProblem.questionMissing ? 'The new scan replaces this page' : 'Throws this one away',
@@ -770,39 +775,113 @@ class _ScanPageState extends State<ScanPage> {
         ),
         Group(
           title: 'Papers',
-          empty: 'No papers scanned yet.',
           children: [
             if (reading > 0)
               Item(icon: Icons.document_scanner_outlined, tint: Tint.muted, title: 'Reading ${plural(reading, 'scan')}', meta: 'They move to their students by themselves'),
-            for (final p in papers.entries) _paper(p.key, p.value, unsure[p.key] ?? 0),
+            if (w != null) ..._students(w, papers, unsure),
+            if (w == null) for (final p in papers.entries) _paper(p.key, p.value, unsure[p.key] ?? 0, null, null),
           ],
         ),
       ],
     );
   }
 
-  /// One student's paper: how many of its pages are here, and how far its marking is.
-  Item _paper(String student, List<Rec> pages, int unsure) {
-    final of = [for (final h in pages) (h['pages'] as int?) ?? 0].fold(0, (a, b) => a > b ? a : b);
-    final missing = of > pages.length;
-    final marked = pages.every((h) => h['status'] == SheetIs.marked) && !missing;
+  /// Every student of the class, with where their paper is: not scanned, pages missing (and a way to scan them), being marked, marked.
+  List<Widget> _students(Work w, Map<String, List<Rec>> papers, Map<String, int> unsure) {
+    final s = School.of(context);
+    final kids = pupils(s.db, s.access, w.stream);
+    final pins = pinsOf(s.db, widget.item);
+    final ids = {for (final k in kids) k.id};
+    return [
+      if (mayOpenPapers(s, widget.item))
+        Item(
+          key: const Key('classPdf'),
+          icon: Icons.print_outlined,
+          title: 'Papers as PDF',
+          meta: 'For the whole class',
+          action: 'PDF',
+          onAction: () => _classPdf(w),
+        ),
+      if (papers.isNotEmpty)
+        Item(
+          key: const Key('markPapers'),
+          icon: Icons.fact_check_outlined,
+          title: 'Mark the papers',
+          meta: 'Complete papers are marked. A paper with a page missing waits.',
+          action: 'Mark',
+          primary: true,
+          onAction: () => _mark(w, papers),
+        ),
+      for (final k in kids) _paper(k.id, papers[k.id] ?? const [], unsure[k.id] ?? 0, k.name, pins[k.id]),
+      for (final e in papers.entries)
+        if (!ids.contains(e.key)) _paper(e.key, e.value, unsure[e.key] ?? 0, null, pins[e.key]),
+    ];
+  }
+
+  Future<void> _classPdf(Work w) async {
+    final s = School.of(context);
+    final spec = workSpec(s, widget.item);
+    if (spec == null) return;
+    final space = await askSpace(context, title: 'PDF of the papers');
+    if (space == null) return;
+    await printWork(s, spec, space: space);
+  }
+
+  /// Marks every paper that is complete, now. The others wait, and their rows say what is missing.
+  void _mark(Work w, Map<String, List<Rec>> papers) {
+    final s = School.of(context);
+    final pins = pinsOf(s.db, widget.item);
+    var going = 0, waiting = 0;
+    for (final e in papers.entries) {
+      final st = paperState([for (final h in e.value) {...h}], pin: pins[e.key]);
+      if (st.complete) {
+        going++;
+      } else {
+        waiting++;
+      }
+    }
+    s.sync.act('results', 'mark', ResultsMark(item: bytesOf(widget.item)), what: 'Marked the papers of ${w.title}');
+    toast(
+      [
+        if (going > 0) '${plural(going, 'paper')} going to be marked.',
+        if (waiting > 0) '${plural(waiting, 'paper')} ${waiting == 1 ? 'is' : 'are'} waiting for pages.',
+        if (going == 0 && waiting == 0) 'No papers are scanned yet.',
+      ].join(' '),
+    );
+  }
+
+  /// One student's paper: whether it is here, what is missing, and how far its marking is.
+  Item _paper(String student, List<Rec> pages, int unsure, String? name, List<Pinned>? pin) {
+    final state = paperState([for (final h in pages) {...h}], pin: pin);
+    final message = state.message;
+    final marked = pages.isNotEmpty && pages.every((h) => h['status'] == SheetIs.marked) && message == null;
     final (right, tint) = unsure > 0
         ? ('$unsure to review', Tint.amber)
         : marked
         ? ('Marked', Tint.teal)
-        : missing
-        ? ('${of - pages.length} missing', Tint.amber)
+        : message != null
+        ? ('Waiting', Tint.amber)
         : pages.any((h) => h['status'] == SheetIs.problem)
         ? ('Needs you', Tint.amber)
+        : pages.isEmpty
+        ? ('', Tint.muted)
         : ('Marking', Tint.muted);
+    final of = state.of;
+    final meta = message ?? (pages.isEmpty ? 'Not scanned yet' : of > 0 ? 'Page${pages.length == 1 ? '' : 's'} ${[for (final h in pages) h['page']].join(', ')} of $of' : plural(pages.length, 'page'));
     return Item(
+      key: Key('student-$student'),
       icon: Icons.description_outlined,
       tint: tint,
-      title: (pages.first['name'] as String?) ?? 'A student who left the class',
-      meta: of > 0 ? 'Page${pages.length == 1 ? '' : 's'} ${[for (final h in pages) h['page']].join(', ')} of $of' : plural(pages.length, 'page'),
-      right: right,
+      title: name ?? (pages.isEmpty ? 'A student' : (pages.first['name'] as String?) ?? 'A student who left the class'),
+      meta: meta,
+      right: right.isEmpty ? null : right,
       rightTint: tint,
-      onTap: () => openReview(context, widget.item, student: student),
+      action: name == null ? null : 'Questions',
+      onAction: name == null ? null : () => openQuestions(context, widget.item, student),
+      trailing: message == null
+          ? null
+          : IconButton(key: Key('scan-missing-$student'), tooltip: 'Scan the missing page', onPressed: _busy ? null : (_hasScanner ? _scan : _pick), icon: const Icon(Icons.photo_camera_outlined, size: 20)),
+      onTap: pages.isEmpty ? null : () => openReview(context, widget.item, student: student),
     );
   }
 

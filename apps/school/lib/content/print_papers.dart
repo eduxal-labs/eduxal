@@ -1,5 +1,6 @@
-// "Create and print": chooses every student's questions (compose.dart), builds their papers and
-// the marking scheme as PDFs (paper_pdf.dart) and asks where to save them, ready to print.
+// "Create and print": chooses every student's questions (compose.dart, pinned by pins.dart), builds their papers and
+// the marking scheme as PDFs (paper_pdf.dart) and asks where to save them, ready to print. [space] false makes the
+// compact kind: only the questions, close together, for an exercise book.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -7,13 +8,14 @@ import 'dart:typed_data';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:file_picker/file_picker.dart';
 
-import '../data/ids.dart';
+import '../screens/classes_data.dart' show longDay;
 import '../ui/kit.dart' show done;
 import '../ui/scope.dart';
 import 'compose.dart';
 import 'paper_pdf.dart';
-import 'unreviewed.dart';
+import 'pins.dart';
 import 'store.dart';
+import 'unreviewed.dart';
 
 Future<void> printPapers(
   SchoolCtx s, {
@@ -29,34 +31,44 @@ Future<void> printPapers(
   bool gaps = true,
   String? due,
   bool unreviewed = false,
-}) async {
-  final store = ContentStore(s.id);
+  bool space = true,
+}) => printWork(
+  s,
+  WorkSpec(item: item, title: title, homework: false, subject: subject, subjectName: subjectName, stream: stream, streamName: streamName, topics: topics, lesson: lesson, marks: count * 2),
+  count: count,
+  gaps: gaps,
+  due: due,
+  unreviewed: unreviewed,
+  space: space,
+);
+
+/// Papers of a piece of work as a PDF to save: for [only] these students or the whole class. The marking scheme comes with the whole class's.
+Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, int? count, bool gaps = true, String? due, bool unreviewed = false, bool space = true}) async {
+  final store = contentStoreFor(s.id);
   try {
-    final students = [
-      for (final r in s.db.select(
-        'SELECT st.id, st.name, st.number FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name',
-        [bytesOf(stream)],
-      ))
-        Pick(hexOf(r['id']), (r['name'] as String?) ?? '', '${r['number'] ?? ''}', streamName),
-    ];
-    if (students.isEmpty) {
-      toast('There are no students in $streamName yet.', bad: true);
+    if (classPicks(s.db, w.stream, w.streamName).isEmpty) {
+      toast('There are no students in ${w.streamName} yet.', bad: true);
       return;
     }
-    toast('Making ${students.length} papers…');
-    final papers = await composePapers(db: s.db, store: store, item: item, subject: subject, topics: topics, lesson: lesson, students: students, count: count, gaps: gaps, unreviewed: unreviewed ? (topic) => unreviewedOf(s, topic) : null);
+    toast('Making the papers…');
+    final papers = await papersFor(s, w, only: only, count: count, gaps: gaps, unreviewed: unreviewed, strict: false);
     if (unreviewed) await pinUnreviewed(s, papers);
     if (papers.every((p) => p.questions.isEmpty)) {
       toast('No published questions for this yet. The papers can be printed once the curriculum has some.', bad: true);
       return;
     }
-    final info = PaperInfo(school: s.name, title: title, subject: subjectName, item: item, due: due);
-    final pdf = await buildPapers(info, papers, store);
-    final name = '$title $streamName'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-    if (!await _save('Save the papers for $streamName', '$name.pdf', pdf)) return;
-    final scheme = await buildScheme(info, papers, store);
-    await _save('Save the marking scheme', '$name-marking-scheme.pdf', scheme);
-    done('Papers saved. Print them on A4 at 100% (actual size) so the answer spaces and QR codes come out right.');
+    final info = PaperInfo(school: s.name, title: w.title, subject: w.subjectName, item: w.item, due: due ?? (w.due == null ? null : longDay(w.due!)));
+    final pdf = await buildPapers(info, papers, store, space: space);
+    final one = papers.length == 1 ? papers.first.name : w.streamName;
+    final name = '${w.title} $one${space ? '' : ' compact'}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+    if (!await _save('Save the papers for $one', '$name.pdf', pdf)) return;
+    if (only == null) {
+      final scheme = await buildScheme(info, papers, store);
+      await _save('Save the marking scheme', '$name-marking-scheme.pdf', scheme);
+    }
+    done(space ? 'Papers saved. Print them on A4 at 100% (actual size) so the answer spaces and QR codes come out right.' : 'Papers saved. They have no answer spaces: the answers go in an exercise book.');
+  } on ContentMissing {
+    toast(notOnDevice, bad: true);
   } catch (e) {
     toast('Could not make the papers: $e', bad: true);
   }

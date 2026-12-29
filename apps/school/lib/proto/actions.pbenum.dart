@@ -251,6 +251,8 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(142, _omitEnumNames ? '' : 'RESOURCE_SHARES');
   static const Resource RESOURCE_REVERSALS =
       Resource._(143, _omitEnumNames ? '' : 'RESOURCE_REVERSALS');
+  static const Resource RESOURCE_PICKS =
+      Resource._(144, _omitEnumNames ? '' : 'RESOURCE_PICKS');
   static const Resource RESOURCE_IDCARD =
       Resource._(147, _omitEnumNames ? '' : 'RESOURCE_IDCARD');
 
@@ -373,6 +375,7 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_DAMAGES,
     RESOURCE_SHARES,
     RESOURCE_REVERSALS,
+    RESOURCE_PICKS,
     RESOURCE_IDCARD,
   ];
 
@@ -1387,6 +1390,10 @@ class ResultsAction extends $pb.ProtobufEnum {
       ResultsAction._(8, _omitEnumNames ? '' : 'RESULTS_DISCARD');
   static const ResultsAction RESULTS_REMARK =
       ResultsAction._(9, _omitEnumNames ? '' : 'RESULTS_REMARK');
+  static const ResultsAction RESULTS_PIN =
+      ResultsAction._(10, _omitEnumNames ? '' : 'RESULTS_PIN');
+  static const ResultsAction RESULTS_MARK =
+      ResultsAction._(11, _omitEnumNames ? '' : 'RESULTS_MARK');
 
   static const $core.List<ResultsAction> values = <ResultsAction>[
     RESULTS_VIEW,
@@ -1399,10 +1406,12 @@ class ResultsAction extends $pb.ProtobufEnum {
     RESULTS_PLACE,
     RESULTS_DISCARD,
     RESULTS_REMARK,
+    RESULTS_PIN,
+    RESULTS_MARK,
   ];
 
   static final $core.List<ResultsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 11);
   static ResultsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

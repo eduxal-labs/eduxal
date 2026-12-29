@@ -125,6 +125,7 @@ enum Resource {
   RESOURCE_DAMAGES = 141;
   RESOURCE_SHARES = 142;
   RESOURCE_REVERSALS = 143;
+  RESOURCE_PICKS = 144;
   RESOURCE_IDCARD = 147;
 }
 
@@ -1004,6 +1005,8 @@ enum ResultsAction {
   RESULTS_PLACE = 7; // Say whose page it is
   RESULTS_DISCARD = 8; // Throw a page away
   RESULTS_REMARK = 9; // Read and mark again
+  RESULTS_PIN = 10; // Keep the questions of papers
+  RESULTS_MARK = 11; // Mark the papers
 }
 message ResultsScan {
   bytes student = 1; // 12-byte id
@@ -1038,6 +1041,17 @@ message ResultsDiscard {
 }
 message ResultsRemark {
   bytes sheet = 1; // 12-byte id
+}
+message ResultsPin {
+  bytes item = 1; // 12-byte id
+  message PicksItem {
+    bytes student = 1; // 12-byte id
+    string list = 2;
+  }
+  repeated PicksItem picks = 2;
+}
+message ResultsMark {
+  bytes item = 1; // 12-byte id
 }
 
 // ---- answers (38) ----

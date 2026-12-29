@@ -9923,6 +9923,201 @@ class ResultsRemark extends $pb.GeneratedMessage {
   void clearSheet() => $_clearField(1);
 }
 
+class ResultsPin_PicksItem extends $pb.GeneratedMessage {
+  factory ResultsPin_PicksItem({
+    $core.List<$core.int>? student,
+    $core.String? list,
+  }) {
+    final result = ResultsPin_PicksItem._();
+    if (student != null) result.student = student;
+    if (list != null) result.list = list;
+    return result;
+  }
+
+  ResultsPin_PicksItem._();
+
+  factory ResultsPin_PicksItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResultsPin_PicksItem()..mergeFromBuffer(data, registry);
+  factory ResultsPin_PicksItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResultsPin_PicksItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResultsPin.PicksItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ResultsPin_PicksItem.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'student', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'list')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResultsPin_PicksItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResultsPin_PicksItem copyWith(void Function(ResultsPin_PicksItem) updates) =>
+      super.copyWith((message) => updates(message as ResultsPin_PicksItem))
+          as ResultsPin_PicksItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ResultsPin_PicksItem() / ResultsPin_PicksItem.new instead')
+  static ResultsPin_PicksItem create() => ResultsPin_PicksItem._();
+  static $pb.GeneratedMessage $_createMessage() => ResultsPin_PicksItem._();
+  @$core.override
+  ResultsPin_PicksItem createEmptyInstance() => ResultsPin_PicksItem._();
+  @$core.pragma('dart2js:noInline')
+  static ResultsPin_PicksItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResultsPin_PicksItem>(
+          ResultsPin_PicksItem.$_createMessage);
+  static ResultsPin_PicksItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get student => $_getN(0);
+  @$pb.TagNumber(1)
+  set student($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStudent() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStudent() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get list => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set list($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasList() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearList() => $_clearField(2);
+}
+
+class ResultsPin extends $pb.GeneratedMessage {
+  factory ResultsPin({
+    $core.List<$core.int>? item,
+    $core.Iterable<ResultsPin_PicksItem>? picks,
+  }) {
+    final result = ResultsPin._();
+    if (item != null) result.item = item;
+    if (picks != null) result.picks.addAll(picks);
+    return result;
+  }
+
+  ResultsPin._();
+
+  factory ResultsPin.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResultsPin()..mergeFromBuffer(data, registry);
+  factory ResultsPin.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResultsPin()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResultsPin',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ResultsPin.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'item', $pb.PbFieldType.OY)
+    ..pPM<ResultsPin_PicksItem>(2, _omitFieldNames ? '' : 'picks',
+        subBuilder: ResultsPin_PicksItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResultsPin clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResultsPin copyWith(void Function(ResultsPin) updates) =>
+      super.copyWith((message) => updates(message as ResultsPin)) as ResultsPin;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ResultsPin() / ResultsPin.new instead')
+  static ResultsPin create() => ResultsPin._();
+  static $pb.GeneratedMessage $_createMessage() => ResultsPin._();
+  @$core.override
+  ResultsPin createEmptyInstance() => ResultsPin._();
+  @$core.pragma('dart2js:noInline')
+  static ResultsPin getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResultsPin>(ResultsPin.$_createMessage);
+  static ResultsPin? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get item => $_getN(0);
+  @$pb.TagNumber(1)
+  set item($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasItem() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearItem() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<ResultsPin_PicksItem> get picks => $_getList(1);
+}
+
+class ResultsMark extends $pb.GeneratedMessage {
+  factory ResultsMark({
+    $core.List<$core.int>? item,
+  }) {
+    final result = ResultsMark._();
+    if (item != null) result.item = item;
+    return result;
+  }
+
+  ResultsMark._();
+
+  factory ResultsMark.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResultsMark()..mergeFromBuffer(data, registry);
+  factory ResultsMark.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResultsMark()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResultsMark',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ResultsMark.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'item', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResultsMark clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResultsMark copyWith(void Function(ResultsMark) updates) =>
+      super.copyWith((message) => updates(message as ResultsMark))
+          as ResultsMark;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ResultsMark() / ResultsMark.new instead')
+  static ResultsMark create() => ResultsMark._();
+  static $pb.GeneratedMessage $_createMessage() => ResultsMark._();
+  @$core.override
+  ResultsMark createEmptyInstance() => ResultsMark._();
+  @$core.pragma('dart2js:noInline')
+  static ResultsMark getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ResultsMark>(
+          ResultsMark.$_createMessage);
+  static ResultsMark? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get item => $_getN(0);
+  @$pb.TagNumber(1)
+  set item($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasItem() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearItem() => $_clearField(1);
+}
+
 class AnswersMark extends $pb.GeneratedMessage {
   factory AnswersMark({
     $core.List<$core.int>? student,

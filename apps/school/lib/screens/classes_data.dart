@@ -12,7 +12,7 @@ import '../ui/today_items.dart' show dayStart;
 /// Tables the Classes screens read, so they refresh when any of them change.
 const classTables = {
   'streams', 'grades', 'placements', 'students', 'allocations', 'subjects', 'registers', 'attendance', 'assessments', 'homeworks',
-  'results', 'answers', 'sheets', 'reports', 'lines', 'progress', 'topics', 'lessons', 'terms', 'bands', 'guardians', 'users', 'conditions', 'changes', 'papers', 'exams',
+  'results', 'answers', 'sheets', 'picks', 'coverage', 'reports', 'lines', 'progress', 'topics', 'lessons', 'terms', 'bands', 'guardians', 'users', 'conditions', 'changes', 'papers', 'exams',
 };
 
 /// Attendance statuses (attendance stores only exceptions; no row means present).

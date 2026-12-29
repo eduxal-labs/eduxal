@@ -137,6 +137,7 @@ const Resource$json = {
     {'1': 'RESOURCE_DAMAGES', '2': 141},
     {'1': 'RESOURCE_SHARES', '2': 142},
     {'1': 'RESOURCE_REVERSALS', '2': 143},
+    {'1': 'RESOURCE_PICKS', '2': 144},
     {'1': 'RESOURCE_IDCARD', '2': 147},
   ],
 };
@@ -190,8 +191,8 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'Cg5SRVNPVVJDRV9ET1NFUxCHARIWChFSRVNPVVJDRV9SRVNUT0NLUxCIARITCg5SRVNPVVJDRV'
     '9DQVNFUxCJARIYChNSRVNPVVJDRV9TVEFURU1FTlRTEIoBEhQKD1JFU09VUkNFX0xFVkVMUxCL'
     'ARIWChFSRVNPVVJDRV9DT05UQUNUUxCMARIVChBSRVNPVVJDRV9EQU1BR0VTEI0BEhQKD1JFU0'
-    '9VUkNFX1NIQVJFUxCOARIXChJSRVNPVVJDRV9SRVZFUlNBTFMQjwESFAoPUkVTT1VSQ0VfSURD'
-    'QVJEEJMB');
+    '9VUkNFX1NIQVJFUxCOARIXChJSRVNPVVJDRV9SRVZFUlNBTFMQjwESEwoOUkVTT1VSQ0VfUElD'
+    'S1MQkAESFAoPUkVTT1VSQ0VfSURDQVJEEJMB');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -813,6 +814,8 @@ const ResultsAction$json = {
     {'1': 'RESULTS_PLACE', '2': 7},
     {'1': 'RESULTS_DISCARD', '2': 8},
     {'1': 'RESULTS_REMARK', '2': 9},
+    {'1': 'RESULTS_PIN', '2': 10},
+    {'1': 'RESULTS_MARK', '2': 11},
   ],
 };
 
@@ -821,7 +824,8 @@ final $typed_data.Uint8List resultsActionDescriptor = $convert.base64Decode(
     'Cg1SZXN1bHRzQWN0aW9uEhAKDFJFU1VMVFNfVklFVxAAEhAKDFJFU1VMVFNfU0NBThABEhEKDV'
     'JFU1VMVFNfU0NPUkUQAhIUChBSRVNVTFRTX09WRVJSSURFEAMSEgoOUkVTVUxUU19SRVZJRVcQ'
     'BBISCg5SRVNVTFRTX0VYUE9SVBAFEhMKD1JFU1VMVFNfUkVMRUFTRRAGEhEKDVJFU1VMVFNfUE'
-    'xBQ0UQBxITCg9SRVNVTFRTX0RJU0NBUkQQCBISCg5SRVNVTFRTX1JFTUFSSxAJ');
+    'xBQ0UQBxITCg9SRVNVTFRTX0RJU0NBUkQQCBISCg5SRVNVTFRTX1JFTUFSSxAJEg8KC1JFU1VM'
+    'VFNfUElOEAoSEAoMUkVTVUxUU19NQVJLEAs=');
 
 @$core.Deprecated('Use answersActionDescriptor instead')
 const AnswersAction$json = {
@@ -4325,6 +4329,50 @@ const ResultsRemark$json = {
 /// Descriptor for `ResultsRemark`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List resultsRemarkDescriptor = $convert
     .base64Decode('Cg1SZXN1bHRzUmVtYXJrEhQKBXNoZWV0GAEgASgMUgVzaGVldA==');
+
+@$core.Deprecated('Use resultsPinDescriptor instead')
+const ResultsPin$json = {
+  '1': 'ResultsPin',
+  '2': [
+    {'1': 'item', '3': 1, '4': 1, '5': 12, '10': 'item'},
+    {
+      '1': 'picks',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.ResultsPin.PicksItem',
+      '10': 'picks'
+    },
+  ],
+  '3': [ResultsPin_PicksItem$json],
+};
+
+@$core.Deprecated('Use resultsPinDescriptor instead')
+const ResultsPin_PicksItem$json = {
+  '1': 'PicksItem',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'list', '3': 2, '4': 1, '5': 9, '10': 'list'},
+  ],
+};
+
+/// Descriptor for `ResultsPin`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsPinDescriptor = $convert.base64Decode(
+    'CgpSZXN1bHRzUGluEhIKBGl0ZW0YASABKAxSBGl0ZW0SPAoFcGlja3MYAiADKAsyJi5lZHV4YW'
+    'wuc2Nob29sLnYxLlJlc3VsdHNQaW4uUGlja3NJdGVtUgVwaWNrcxo5CglQaWNrc0l0ZW0SGAoH'
+    'c3R1ZGVudBgBIAEoDFIHc3R1ZGVudBISCgRsaXN0GAIgASgJUgRsaXN0');
+
+@$core.Deprecated('Use resultsMarkDescriptor instead')
+const ResultsMark$json = {
+  '1': 'ResultsMark',
+  '2': [
+    {'1': 'item', '3': 1, '4': 1, '5': 12, '10': 'item'},
+  ],
+};
+
+/// Descriptor for `ResultsMark`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsMarkDescriptor =
+    $convert.base64Decode('CgtSZXN1bHRzTWFyaxISCgRpdGVtGAEgASgMUgRpdGVt');
 
 @$core.Deprecated('Use answersMarkDescriptor instead')
 const AnswersMark$json = {
