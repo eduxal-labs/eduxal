@@ -521,6 +521,13 @@
    "of": 129,
    "of_name": "bookings",
    "label": "I am author of a booking"
+  },
+  {
+   "key": "idcard.staff.id",
+   "name": "author",
+   "of": 147,
+   "of_name": "idcard",
+   "label": "I am author of an idcard"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -12146,6 +12153,78 @@
     ]
    },
    "actions": []
+  },
+  {
+   "n": 147,
+   "name": "idcard",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "design",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "colors",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "staff",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "contact",
+      "type": "text",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "set",
+     "label": "Set student ID",
+     "kind": "write",
+     "message": "IdcardSet"
+    },
+    {
+     "n": 2,
+     "key": "reset",
+     "label": "Use the standard card",
+     "kind": "write",
+     "message": "IdcardReset"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -12366,6 +12445,7 @@
   "CREATE INDEX IF NOT EXISTS \"shares_student\" ON \"shares\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"reversals\" (\"id\" BLOB NOT NULL, \"damage\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"reason\" TEXT NOT NULL, \"staff\" BLOB NOT NULL, \"item\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"reversals_damage\" ON \"reversals\" (\"damage\")",
+  "CREATE TABLE IF NOT EXISTS \"idcard\" (\"id\" BLOB NOT NULL, \"design\" INTEGER NOT NULL, \"colors\" TEXT, \"updated\" INTEGER NOT NULL, \"staff\" BLOB, \"contact\" TEXT, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"gen_runs\" (\"id\" BLOB NOT NULL, \"seed\" INTEGER NOT NULL, \"plan\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"step\" INTEGER NOT NULL, \"made\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"gen_rows\" (\"tbl\" INTEGER NOT NULL, \"key\" TEXT NOT NULL, \"run\" BLOB NOT NULL, PRIMARY KEY (\"tbl\", \"key\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"gen_rows_run\" ON \"gen_rows\" (\"run\")",

@@ -251,6 +251,8 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(142, _omitEnumNames ? '' : 'RESOURCE_SHARES');
   static const Resource RESOURCE_REVERSALS =
       Resource._(143, _omitEnumNames ? '' : 'RESOURCE_REVERSALS');
+  static const Resource RESOURCE_IDCARD =
+      Resource._(147, _omitEnumNames ? '' : 'RESOURCE_IDCARD');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -371,10 +373,11 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_DAMAGES,
     RESOURCE_SHARES,
     RESOURCE_REVERSALS,
+    RESOURCE_IDCARD,
   ];
 
   static final $core.List<Resource?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 143);
+      $pb.ProtobufEnum.$_initByValueList(values, 147);
   static Resource? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -3362,6 +3365,29 @@ class DamagesAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const DamagesAction._(super.value, super.name);
+}
+
+/// ---- idcard (147) ----
+class IdcardAction extends $pb.ProtobufEnum {
+  static const IdcardAction IDCARD_VIEW =
+      IdcardAction._(0, _omitEnumNames ? '' : 'IDCARD_VIEW');
+  static const IdcardAction IDCARD_SET =
+      IdcardAction._(1, _omitEnumNames ? '' : 'IDCARD_SET');
+  static const IdcardAction IDCARD_RESET =
+      IdcardAction._(2, _omitEnumNames ? '' : 'IDCARD_RESET');
+
+  static const $core.List<IdcardAction> values = <IdcardAction>[
+    IDCARD_VIEW,
+    IDCARD_SET,
+    IDCARD_RESET,
+  ];
+
+  static final $core.List<IdcardAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static IdcardAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const IdcardAction._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

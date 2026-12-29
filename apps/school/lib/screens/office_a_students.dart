@@ -19,6 +19,7 @@ import '../proto/actions.pb.dart';
 import '../ui/find_person.dart';
 import '../ui/kit.dart';
 import '../ui/photo.dart';
+import '../idcard/idcard_view.dart' show StudentIdPage, mayShowIdCard;
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'office_a_common.dart';
@@ -395,6 +396,7 @@ class StudentPage extends StatelessWidget {
                   if (o.isNotEmpty) sendOne(context, o.first);
                 },
               ),
+            if (mayShowIdCard(s, student, chain)) Tip(icon: LucideIcons.idCard, label: 'ID', onPressed: () => go(context, StudentIdPage(student: student))),
             if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(context, st)),
             if (canPhoto)
               Tip(

@@ -35,6 +35,20 @@ Future<Uint8List?> _logo(String id, int stamp) => _logos.putIfAbsent('$id-$stamp
 
 const _bgs = [Color(0xFF1F4E8C), Color(0xFF2E6B4F), Color(0xFF8A3B12), Color(0xFF5E4F8A), Color(0xFF00695C), Color(0xFF7A4D00), Color(0xFF141A4A)];
 
+/// The colour a school's mark has until it has a logo: the same on every device, from its name alone.
+Color schoolMarkColor(String name) => _bgs[hashIndex(name, _bgs.length)];
+
+/// The bytes of a school's logo, or null when it has none or it cannot be had offline.
+Future<Uint8List?> schoolLogoBytes(String id) async {
+  try {
+    final stamp = session.user.school(id)?['logo'] as int?;
+    if (stamp == null || stamp == 0) return null;
+    return await _logo(id, stamp);
+  } catch (_) {
+    return null;
+  }
+}
+
 String shortName(String name) {
   final words = name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty && w[0].toUpperCase() == w[0] && RegExp(r'[A-Za-z]').hasMatch(w[0])).toList();
   if (words.isEmpty) return name.isEmpty ? '?' : name[0].toUpperCase();

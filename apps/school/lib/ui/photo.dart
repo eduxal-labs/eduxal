@@ -40,6 +40,9 @@ Future<Uint8List?> _photo(String school, String student, int stamp) => _cache.pu
   }
 });
 
+/// The bytes of a student's photo (from this device, or fetched once and kept), or null when there is none or it cannot be had offline.
+Future<Uint8List?> studentPhotoBytes(String school, String student, int stamp) => _photo(school, student, stamp);
+
 /// A student's photo, or their initials until there is one (or while offline with none cached).
 class StudentPhoto extends StatelessWidget {
   const StudentPhoto({super.key, required this.student, required this.name, this.size = 40, this.stamp});

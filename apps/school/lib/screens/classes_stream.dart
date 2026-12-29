@@ -10,10 +10,12 @@ import '../data/days.dart';
 import '../content/pages.dart';
 
 import '../data/db.dart' show Rec;
+import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/photo.dart' show StudentPhoto;
 import '../ui/scope.dart';
+import '../idcard/idcard_view.dart' show mayShowIdCard, printClassIdCards;
 import 'class_board.dart';
 import 'classes.dart';
 import 'grades_class.dart' show AttendanceTab;
@@ -192,6 +194,7 @@ class _StreamPageState extends State<StreamPage> {
           if (scans.isNotEmpty) Tip(icon: Icons.document_scanner_outlined, label: 'Upload scans', onPressed: () => openScan(context, scans.first.id)),
           if (d.subjects.isNotEmpty && d.work.isNotEmpty) Tip(icon: Icons.edit_outlined, label: 'Enter scores', onPressed: () => _pickScores(context, d.work)),
           if (showReports) Tip(icon: Icons.edit_note, label: 'Report comments', onPressed: () => openComments(context, stream)),
+          if (d.size > 0 && mayShowIdCard(School.of(context), '', [(scope: Scope.stream, object: stream)])) Tip(icon: LucideIcons.idCard, label: 'ID cards', onPressed: () => printClassIdCards(context, stream, d.name)),
           if (d.subject != null) Tip(icon: LucideIcons.bookOpen, label: 'Lessons and questions', onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName))),
         ];
         final subName = d.subject == null ? null : shortSubject(d.subject!.subjectName);

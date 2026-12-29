@@ -137,6 +137,7 @@ const Resource$json = {
     {'1': 'RESOURCE_DAMAGES', '2': 141},
     {'1': 'RESOURCE_SHARES', '2': 142},
     {'1': 'RESOURCE_REVERSALS', '2': 143},
+    {'1': 'RESOURCE_IDCARD', '2': 147},
   ],
 };
 
@@ -189,7 +190,8 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'Cg5SRVNPVVJDRV9ET1NFUxCHARIWChFSRVNPVVJDRV9SRVNUT0NLUxCIARITCg5SRVNPVVJDRV'
     '9DQVNFUxCJARIYChNSRVNPVVJDRV9TVEFURU1FTlRTEIoBEhQKD1JFU09VUkNFX0xFVkVMUxCL'
     'ARIWChFSRVNPVVJDRV9DT05UQUNUUxCMARIVChBSRVNPVVJDRV9EQU1BR0VTEI0BEhQKD1JFU0'
-    '9VUkNFX1NIQVJFUxCOARIXChJSRVNPVVJDRV9SRVZFUlNBTFMQjwE=');
+    '9VUkNFX1NIQVJFUxCOARIXChJSRVNPVVJDRV9SRVZFUlNBTFMQjwESFAoPUkVTT1VSQ0VfSURD'
+    'QVJEEJMB');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -2026,6 +2028,21 @@ final $typed_data.Uint8List damagesActionDescriptor = $convert.base64Decode(
     'RBTUFHRVNfTUlORRACEhIKDkRBTUFHRVNfUkVQT1JUEAMSEwoPREFNQUdFU19BUFBST1ZFEAQS'
     'EQoNREFNQUdFU19XQUlWRRAFEhIKDkRBTUFHRVNfUkVEVUNFEAYSEgoOREFNQUdFU19DQU5DRU'
     'wQBxIRCg1EQU1BR0VTX0ZJWEVEEAgSEwoPREFNQUdFU19SRVBMQUNFEAk=');
+
+@$core.Deprecated('Use idcardActionDescriptor instead')
+const IdcardAction$json = {
+  '1': 'IdcardAction',
+  '2': [
+    {'1': 'IDCARD_VIEW', '2': 0},
+    {'1': 'IDCARD_SET', '2': 1},
+    {'1': 'IDCARD_RESET', '2': 2},
+  ],
+};
+
+/// Descriptor for `IdcardAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List idcardActionDescriptor = $convert.base64Decode(
+    'CgxJZGNhcmRBY3Rpb24SDwoLSURDQVJEX1ZJRVcQABIOCgpJRENBUkRfU0VUEAESEAoMSURDQV'
+    'JEX1JFU0VUEAI=');
 
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {
@@ -8777,3 +8794,38 @@ const DamagesReplace$json = {
 final $typed_data.Uint8List damagesReplaceDescriptor = $convert.base64Decode(
     'Cg5EYW1hZ2VzUmVwbGFjZRIOCgJpZBgBIAEoDFICaWQSEAoDcXR5GAIgASgSUgNxdHkSFAoFcH'
     'JpY2UYAyABKBJSBXByaWNl');
+
+@$core.Deprecated('Use idcardSetDescriptor instead')
+const IdcardSet$json = {
+  '1': 'IdcardSet',
+  '2': [
+    {'1': 'design', '3': 1, '4': 1, '5': 18, '10': 'design'},
+    {'1': 'colors', '3': 2, '4': 1, '5': 9, '10': 'colors'},
+    {
+      '1': 'contact',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '9': 0,
+      '10': 'contact',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_contact'},
+  ],
+};
+
+/// Descriptor for `IdcardSet`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List idcardSetDescriptor = $convert.base64Decode(
+    'CglJZGNhcmRTZXQSFgoGZGVzaWduGAEgASgSUgZkZXNpZ24SFgoGY29sb3JzGAIgASgJUgZjb2'
+    'xvcnMSHQoHY29udGFjdBgDIAEoCUgAUgdjb250YWN0iAEBQgoKCF9jb250YWN0');
+
+@$core.Deprecated('Use idcardResetDescriptor instead')
+const IdcardReset$json = {
+  '1': 'IdcardReset',
+};
+
+/// Descriptor for `IdcardReset`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List idcardResetDescriptor =
+    $convert.base64Decode('CgtJZGNhcmRSZXNldA==');

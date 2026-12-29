@@ -21,6 +21,7 @@ import '../ui/shell.dart' show destsFor;
 import 'audit_page.dart' show AuditPage;
 import 'office_terms.dart' show TermsArea;
 import 'records_settings.dart' show BoardingSwitch;
+import '../idcard/idcard_settings.dart' show IdCardSettingsPage, mayChangeIdCard;
 import 'school_directory.dart';
 import 'school_timetable.dart';
 
@@ -50,7 +51,7 @@ List<_Tab> schoolTabsFor(Access a, {bool published = false}) {
     _notices,
     if (a.anywhere('students', 'list') || a.anywhere('staff', 'list') || keys.contains('people') || keys.contains('roles')) _people,
     if (keys.contains('terms') || published) _timetable,
-    if (a.anywhere('keeping', 'boarding') || (a.owner && a.test)) _settings,
+    if (a.anywhere('keeping', 'boarding') || a.anywhere('idcard', 'set') || (a.owner && a.test)) _settings,
     if (keys.contains('history')) _history,
   ];
 }
@@ -114,6 +115,12 @@ class _SchoolTabState extends State<SchoolTab> {
         children: [
           const Heading('Settings'),
           BoardingSwitch(top: wide ? 18 : 12),
+          if (mayChangeIdCard(s))
+            Group(
+              title: 'Student ID',
+              top: 22,
+              children: [Item(icon: LucideIcons.idCard, title: 'Student ID card', meta: 'The design and colours of the card', chevron: true, onTap: () => go(context, const IdCardSettingsPage()))],
+            ),
           // Test schools, owners only: what Generate made, with Undo and Clear all
           if (s.access.owner && s.access.test)
             Group(

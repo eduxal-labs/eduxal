@@ -28891,6 +28891,129 @@ class DamagesReplace extends $pb.GeneratedMessage {
   void clearPrice() => $_clearField(3);
 }
 
+class IdcardSet extends $pb.GeneratedMessage {
+  factory IdcardSet({
+    $fixnum.Int64? design,
+    $core.String? colors,
+    $core.String? contact,
+  }) {
+    final result = IdcardSet._();
+    if (design != null) result.design = design;
+    if (colors != null) result.colors = colors;
+    if (contact != null) result.contact = contact;
+    return result;
+  }
+
+  IdcardSet._();
+
+  factory IdcardSet.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IdcardSet()..mergeFromBuffer(data, registry);
+  factory IdcardSet.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IdcardSet()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'IdcardSet',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: IdcardSet.$_createMessage)
+    ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'design', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(2, _omitFieldNames ? '' : 'colors')
+    ..aOS(3, _omitFieldNames ? '' : 'contact')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IdcardSet clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IdcardSet copyWith(void Function(IdcardSet) updates) =>
+      super.copyWith((message) => updates(message as IdcardSet)) as IdcardSet;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use IdcardSet() / IdcardSet.new instead')
+  static IdcardSet create() => IdcardSet._();
+  static $pb.GeneratedMessage $_createMessage() => IdcardSet._();
+  @$core.override
+  IdcardSet createEmptyInstance() => IdcardSet._();
+  @$core.pragma('dart2js:noInline')
+  static IdcardSet getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<IdcardSet>(IdcardSet.$_createMessage);
+  static IdcardSet? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get design => $_getI64(0);
+  @$pb.TagNumber(1)
+  set design($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDesign() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDesign() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get colors => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set colors($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasColors() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearColors() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get contact => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set contact($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasContact() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearContact() => $_clearField(3);
+}
+
+class IdcardReset extends $pb.GeneratedMessage {
+  factory IdcardReset() => IdcardReset._();
+
+  IdcardReset._();
+
+  factory IdcardReset.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IdcardReset()..mergeFromBuffer(data, registry);
+  factory IdcardReset.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IdcardReset()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'IdcardReset',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: IdcardReset.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IdcardReset clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IdcardReset copyWith(void Function(IdcardReset) updates) =>
+      super.copyWith((message) => updates(message as IdcardReset))
+          as IdcardReset;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use IdcardReset() / IdcardReset.new instead')
+  static IdcardReset create() => IdcardReset._();
+  static $pb.GeneratedMessage $_createMessage() => IdcardReset._();
+  @$core.override
+  IdcardReset createEmptyInstance() => IdcardReset._();
+  @$core.pragma('dart2js:noInline')
+  static IdcardReset getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<IdcardReset>(
+          IdcardReset.$_createMessage);
+  static IdcardReset? _defaultInstance;
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

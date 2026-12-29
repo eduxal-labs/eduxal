@@ -125,6 +125,7 @@ enum Resource {
   RESOURCE_DAMAGES = 141;
   RESOURCE_SHARES = 142;
   RESOURCE_REVERSALS = 143;
+  RESOURCE_IDCARD = 147;
 }
 
 // ---- users (0) ----
@@ -2797,4 +2798,18 @@ message DamagesReplace {
   bytes id = 1; // 12-byte id
   sint64 qty = 2;
   sint64 price = 3; // cents
+}
+
+// ---- idcard (147) ----
+enum IdcardAction {
+  IDCARD_VIEW = 0; // View (read)
+  IDCARD_SET = 1; // Set student ID
+  IDCARD_RESET = 2; // Use the standard card
+}
+message IdcardSet {
+  sint64 design = 1;
+  string colors = 2;
+  optional string contact = 3;
+}
+message IdcardReset {
 }
