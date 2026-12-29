@@ -553,9 +553,9 @@ Future<List<ActionDef>?> pickActions(
             ),
           ),
           for (final a in actions)
-            CheckboxListTile(
+            SwitchListTile(
               value: chosen.contains(a.id),
-              onChanged: (v) => set(() => v == true ? chosen.add(a.id) : chosen.remove(a.id)),
+              onChanged: (v) => set(() => v ? chosen.add(a.id) : chosen.remove(a.id)),
               secondary: ActionBadge(action: actionKey(a), resource: res.table, on: chosen.contains(a.id), tooltip: a.label, size: 32),
               title: Text(a.label, style: Ex.text(size: 14.5)),
               subtitle: a.read ? Text('See only', style: Ex.text(size: 12.5, color: kMuted)) : null,

@@ -261,7 +261,7 @@ class TransferCode extends StatelessWidget {
   );
 }
 
-/// Two checkboxes: health records, discipline records (school records always go).
+/// Two switches: health records, discipline records (school records always go).
 class RecordsChoice extends StatelessWidget {
   const RecordsChoice({super.key, required this.first, required this.health, required this.incidents, required this.onHealth, required this.onIncidents, this.top = 22});
   final String first;
@@ -276,9 +276,7 @@ class RecordsChoice extends StatelessWidget {
       icon: Icons.folder_outlined,
       title: title,
       meta: meta,
-      leading: Checkbox(value: value, onChanged: onChanged == null ? null : (v) => onChanged(v ?? false)),
-      right: value ? 'Goes' : 'Stays',
-      rightTint: value ? Tint.teal : Tint.muted,
+      trailing: Switch(value: value, onChanged: onChanged),
       onTap: onChanged == null ? null : () => onChanged(!value),
     );
     return Group(

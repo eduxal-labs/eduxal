@@ -1,4 +1,5 @@
 // Finance: a main tab for people who handle the school's money. Overview, Fees, Expenses, Requests, Salaries (Staff, Runs, Advances).
+// Its settings (payment details, currency, time zone, small school) are in School > Settings > Finance.
 // The server holds every rule (whole cents, no edits after posting, closed months, who may approve); this screen asks
 // and shows what the school answers. Nothing is posted twice: each new row gets its id here and the same id is resent.
 
@@ -15,11 +16,10 @@ import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, newStructure;
 import 'finance_data.dart';
 import 'office_b_common.dart';
-import 'office_fees.dart' show FeesArea;
+import 'office_fees.dart' show FeesIndex;
 import 'expense_page.dart';
 import 'finance_more.dart';
 import 'finance_requests.dart';
-import 'finance_settings.dart';
 import 'purchases.dart';
 import 'salaries.dart';
 import 'salaries_runs.dart' show newRun;
@@ -43,7 +43,6 @@ List<(String, String)> financeTabsOf(Access a) => [
   if (a.anywhere('expenses', 'list')) ('expenses', 'Expenses'),
   if (a.anywhere('purchases', 'list')) ('requests', 'Requests'),
   if (a.anywhere('runs', 'list') || a.anywhere('payslips', 'mine')) ('salaries', 'Salaries'),
-  if (a.owner || a.anywhere('settings', 'currency') || a.anywhere('settings', 'zone')) ('settings', 'Settings'),
 ];
 
 /// The tab keys of [financeTabsOf].
@@ -93,11 +92,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
             TabBody(
               id: tab,
               child: switch (tab) {
-                'fees' => _feesTab(context),
+                'fees' => const FeesIndex(),
                 'expenses' => ExpensesTab(n: n),
                 'requests' => const RequestsTab(),
                 'salaries' => SalariesTab(sub: _sal, onSub: (v) => setState(() => _sal = v)),
-                'settings' => const FinanceSettingsTab(),
                 _ => FinanceOverview(n: n, cash: s.cash),
               },
             ),
@@ -107,9 +105,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
     );
   }
 
-  Widget _feesTab(BuildContext context) => Group(title: 'Fees', top: 18, children: [
-    Item(icon: Icons.account_balance_wallet_outlined, title: 'Fees and payments', meta: 'Structures, payments and who owes', chevron: true, onTap: () => go(context, const FeesArea())),
-  ]);
 }
 
 /// Money in, money out, the balance, what is overdue and what waits for someone, for the term and the year.

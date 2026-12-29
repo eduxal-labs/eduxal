@@ -13,6 +13,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'academics.dart' show scopedTerm;
 import 'exam_marks.dart';
+import 'area_requests.dart' show RequestsRow;
 import 'office.dart';
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
@@ -136,6 +137,7 @@ class ExamsArea extends StatelessWidget {
           asFab: false,
           rail: [if (showGrades) note],
           children: [
+            if (showExams) const RequestsRow(area: 'exams'),
             if (showExams)
               Group(
                 title: 'Exams',

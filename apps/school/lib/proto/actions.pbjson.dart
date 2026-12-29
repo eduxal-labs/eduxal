@@ -4594,12 +4594,14 @@ const StructuresPublish$json = {
   '1': 'StructuresPublish',
   '2': [
     {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'students', '3': 2, '4': 3, '5': 12, '10': 'students'},
   ],
 };
 
 /// Descriptor for `StructuresPublish`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List structuresPublishDescriptor =
-    $convert.base64Decode('ChFTdHJ1Y3R1cmVzUHVibGlzaBIOCgJpZBgBIAEoDFICaWQ=');
+final $typed_data.Uint8List structuresPublishDescriptor = $convert.base64Decode(
+    'ChFTdHJ1Y3R1cmVzUHVibGlzaBIOCgJpZBgBIAEoDFICaWQSGgoIc3R1ZGVudHMYAiADKAxSCH'
+    'N0dWRlbnRz');
 
 @$core.Deprecated('Use structuresCloseDescriptor instead')
 const StructuresClose$json = {
@@ -4664,11 +4666,33 @@ const StructuresPlan$json = {
     },
     {'1': 'due', '3': 8, '4': 1, '5': 18, '10': 'due'},
     {'1': 'grades', '3': 9, '4': 3, '5': 12, '10': 'grades'},
+    {
+      '1': 'amount',
+      '3': 10,
+      '4': 1,
+      '5': 18,
+      '9': 3,
+      '10': 'amount',
+      '17': true
+    },
+    {
+      '1': 'required',
+      '3': 11,
+      '4': 1,
+      '5': 8,
+      '9': 4,
+      '10': 'required',
+      '17': true
+    },
+    {'1': 'fee', '3': 12, '4': 1, '5': 12, '9': 5, '10': 'fee', '17': true},
   ],
   '8': [
     {'1': '_term'},
     {'1': '_year'},
     {'1': '_object'},
+    {'1': '_amount'},
+    {'1': '_required'},
+    {'1': '_fee'},
   ],
 };
 
@@ -4677,8 +4701,10 @@ final $typed_data.Uint8List structuresPlanDescriptor = $convert.base64Decode(
     'Cg5TdHJ1Y3R1cmVzUGxhbhIOCgJpZBgBIAEoDFICaWQSEgoEbmFtZRgCIAEoCVIEbmFtZRISCg'
     'RraW5kGAMgASgSUgRraW5kEhcKBHRlcm0YBCABKAxIAFIEdGVybYgBARIXCgR5ZWFyGAUgASgS'
     'SAFSBHllYXKIAQESFAoFc2NvcGUYBiABKBJSBXNjb3BlEhsKBm9iamVjdBgHIAEoDEgCUgZvYm'
-    'plY3SIAQESEAoDZHVlGAggASgSUgNkdWUSFgoGZ3JhZGVzGAkgAygMUgZncmFkZXNCBwoFX3Rl'
-    'cm1CBwoFX3llYXJCCQoHX29iamVjdA==');
+    'plY3SIAQESEAoDZHVlGAggASgSUgNkdWUSFgoGZ3JhZGVzGAkgAygMUgZncmFkZXMSGwoGYW1v'
+    'dW50GAogASgSSANSBmFtb3VudIgBARIfCghyZXF1aXJlZBgLIAEoCEgEUghyZXF1aXJlZIgBAR'
+    'IVCgNmZWUYDCABKAxIBVIDZmVliAEBQgcKBV90ZXJtQgcKBV95ZWFyQgkKB19vYmplY3RCCQoH'
+    'X2Ftb3VudEILCglfcmVxdWlyZWRCBgoEX2ZlZQ==');
 
 @$core.Deprecated('Use structuresAssignDescriptor instead')
 const StructuresAssign$json = {
@@ -4881,7 +4907,16 @@ const WaiversCreate$json = {
     },
     {'1': 'starts', '3': 8, '4': 1, '5': 12, '10': 'starts'},
     {'1': 'ends', '3': 9, '4': 1, '5': 12, '9': 4, '10': 'ends', '17': true},
-    {'1': 'reason', '3': 10, '4': 1, '5': 9, '10': 'reason'},
+    {
+      '1': 'reason',
+      '3': 10,
+      '4': 1,
+      '5': 9,
+      '9': 5,
+      '10': 'reason',
+      '17': true
+    },
+    {'1': 'last', '3': 11, '4': 1, '5': 18, '9': 6, '10': 'last', '17': true},
   ],
   '8': [
     {'1': '_percent'},
@@ -4889,6 +4924,8 @@ const WaiversCreate$json = {
     {'1': '_line'},
     {'1': '_sponsor'},
     {'1': '_ends'},
+    {'1': '_reason'},
+    {'1': '_last'},
   ],
 };
 
@@ -4898,8 +4935,9 @@ final $typed_data.Uint8List waiversCreateDescriptor = $convert.base64Decode(
     '50EhIKBGtpbmQYAyABKBJSBGtpbmQSHQoHcGVyY2VudBgEIAEoEkgAUgdwZXJjZW50iAEBEhsK'
     'BmFtb3VudBgFIAEoEkgBUgZhbW91bnSIAQESFwoEbGluZRgGIAEoCUgCUgRsaW5liAEBEh0KB3'
     'Nwb25zb3IYByABKAlIA1IHc3BvbnNvcogBARIWCgZzdGFydHMYCCABKAxSBnN0YXJ0cxIXCgRl'
-    'bmRzGAkgASgMSARSBGVuZHOIAQESFgoGcmVhc29uGAogASgJUgZyZWFzb25CCgoIX3BlcmNlbn'
-    'RCCQoHX2Ftb3VudEIHCgVfbGluZUIKCghfc3BvbnNvckIHCgVfZW5kcw==');
+    'bmRzGAkgASgMSARSBGVuZHOIAQESGwoGcmVhc29uGAogASgJSAVSBnJlYXNvbogBARIXCgRsYX'
+    'N0GAsgASgSSAZSBGxhc3SIAQFCCgoIX3BlcmNlbnRCCQoHX2Ftb3VudEIHCgVfbGluZUIKCghf'
+    'c3BvbnNvckIHCgVfZW5kc0IJCgdfcmVhc29uQgcKBV9sYXN0');
 
 @$core.Deprecated('Use waiversApproveDescriptor instead')
 const WaiversApprove$json = {
@@ -6584,11 +6622,13 @@ const PurchasesCreate$json = {
       '17': true
     },
     {'1': 'payee', '3': 5, '4': 1, '5': 9, '9': 2, '10': 'payee', '17': true},
+    {'1': 'area', '3': 6, '4': 1, '5': 9, '9': 3, '10': 'area', '17': true},
   ],
   '8': [
     {'1': '_department'},
     {'1': '_category'},
     {'1': '_payee'},
+    {'1': '_area'},
   ],
 };
 
@@ -6596,8 +6636,9 @@ const PurchasesCreate$json = {
 final $typed_data.Uint8List purchasesCreateDescriptor = $convert.base64Decode(
     'Cg9QdXJjaGFzZXNDcmVhdGUSDgoCaWQYASABKAxSAmlkEhQKBXRpdGxlGAIgASgJUgV0aXRsZR'
     'IjCgpkZXBhcnRtZW50GAMgASgMSABSCmRlcGFydG1lbnSIAQESHwoIY2F0ZWdvcnkYBCABKAxI'
-    'AVIIY2F0ZWdvcnmIAQESGQoFcGF5ZWUYBSABKAlIAlIFcGF5ZWWIAQFCDQoLX2RlcGFydG1lbn'
-    'RCCwoJX2NhdGVnb3J5QggKBl9wYXllZQ==');
+    'AVIIY2F0ZWdvcnmIAQESGQoFcGF5ZWUYBSABKAlIAlIFcGF5ZWWIAQESFwoEYXJlYRgGIAEoCU'
+    'gDUgRhcmVhiAEBQg0KC19kZXBhcnRtZW50QgsKCV9jYXRlZ29yeUIICgZfcGF5ZWVCBwoFX2Fy'
+    'ZWE=');
 
 @$core.Deprecated('Use purchasesEditDescriptor instead')
 const PurchasesEdit$json = {

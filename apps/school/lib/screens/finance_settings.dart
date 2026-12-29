@@ -2,16 +2,18 @@
 // Same pattern as records_settings.dart: the change shows at once and is put back if the school refuses it.
 // Each action changes only its own column, so one setting never clears another.
 
-import 'package:eduxal_core/eduxal_core.dart' show toast;
+import 'package:eduxal_core/eduxal_core.dart' show LucideIcons, toast;
 import 'package:eduxal_school/ui/icons.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../data/access.dart' show Access;
 import '../data/days.dart' show readDays;
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'mpesa.dart' show openChannels;
 import 'records_kit.dart';
 
 /// The three finance settings as the school holds them.
@@ -37,7 +39,7 @@ const africanZones = [
   ('Africa/Casablanca', 'Morocco'),
 ];
 
-bool canSetFinanceSettings(SchoolCtx s) => s.access.owner || s.access.anywhere('settings', 'currency') || s.access.anywhere('settings', 'zone');
+bool canSetFinanceSettings(Access a) => a.owner || a.anywhere('settings', 'currency') || a.anywhere('settings', 'zone') || a.anywhere('channels', 'manage');
 
 Map<String, Object?> _row(SchoolCtx s, Map<String, Object?> more) => {'id': bytesOf(s.id), 'days': readDays(s.db), ...more, 'updated': DateTime.now().millisecondsSinceEpoch};
 
@@ -80,22 +82,32 @@ Future<void> editZone(BuildContext context, String? now) async {
   done('Time zone saved.', offline: !s.sync.online);
 }
 
-/// The Settings place in Finance.
+/// The Finance section of the school's settings.
 class FinanceSettingsTab extends StatelessWidget {
   const FinanceSettingsTab({super.key});
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<FinanceSettings>(
-      tables: const {'settings'},
-      query: (db, s) => financeSettings(db),
-      builder: (context, v) {
+    return SchoolWatch<(FinanceSettings, Map<String, Object?>?)>(
+      tables: const {'settings', 'channels'},
+      query: (db, s) => (financeSettings(db), db.first('SELECT kind, number FROM channels WHERE provider = 0 AND status = 2 ORDER BY "primary" DESC LIMIT 1')),
+      builder: (context, d) {
+        final (v, ch) = d;
         final canCur = s.access.owner || s.access.anywhere('settings', 'currency');
         final canZone = s.access.owner || s.access.anywhere('settings', 'zone');
         final zoneName = v.zone == null ? "From the school's country" : (africanZones.where((z) => z.$1 == v.zone).map((z) => z.$1).firstOrNull ?? v.zone!);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (s.access.owner)
-            Group(title: 'Small school', top: 18, children: [
+          Group(title: 'Finance', top: 22, children: [
+            if (s.access.anywhere('channels', 'manage'))
+              Item(
+                icon: LucideIcons.creditCard,
+                tint: ch == null ? Tint.amber : Tint.teal,
+                title: 'M-Pesa',
+                meta: ch == null ? 'Add the paybill or till guardians pay into' : '${ch['kind'] == 1 ? 'Till' : 'Paybill'} ${ch['number']}',
+                chevron: true,
+                onTap: () => openChannels(context),
+              ),
+            if (s.access.owner)
               Item(
                 icon: Icons.person_outline,
                 tint: v.relaxed ? Tint.amber : Tint.muted,
@@ -103,8 +115,6 @@ class FinanceSettingsTab extends StatelessWidget {
                 meta: 'For a small school. Normally the person who asks, the person who approves and the person who pays must be different.',
                 trailing: Switch(value: v.relaxed, onChanged: (on) => switchRelax(context, on)),
               ),
-            ]),
-          Group(title: 'Money and time', top: 18, children: [
             Item(icon: Icons.payments_outlined, title: 'Currency', meta: v.currency ?? s.currency, chevron: canCur, onTap: canCur ? () => editCurrency(context, v.currency) : null),
             Item(icon: Icons.schedule, title: 'Time zone', meta: zoneName, chevron: canZone, onTap: canZone ? () => editZone(context, v.zone) : null),
           ]),

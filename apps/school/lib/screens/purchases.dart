@@ -14,6 +14,7 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
+import 'area_requests.dart' show requestAreas;
 import 'finance_data.dart';
 import 'classes_ui.dart' show OptionTile;
 import 'office_b_common.dart';
@@ -56,11 +57,14 @@ List<(String, String)> linkChoices(Db db, int kind) => switch (kind) {
 // ---------- a new request ----------
 
 /// A new request: what for, the department and the first line. It opens next so more lines can be added.
-Future<void> newPurchase(BuildContext context, {List<int>? department}) async {
+/// From a part of the school ([area]) it starts with that part's usual kind and category, and remembers it.
+Future<void> newPurchase(BuildContext context, {List<int>? department, String? area}) async {
   final s = School.of(context);
   final id = newId(), line = newId();
   final deps = s.db.select('SELECT id, name FROM departments ORDER BY name');
   final cats = s.db.select('SELECT id, name FROM categories ORDER BY builtin DESC, name');
+  final from = requestAreas[area];
+  final usual = from == null ? null : cats.where((c) => c['name'] == from.category).firstOrNull;
   final ok = await openForm(
     context,
     title: 'New request',
@@ -69,9 +73,9 @@ Future<void> newPurchase(BuildContext context, {List<int>? department}) async {
     fields: [
       const FieldSpec('title', 'For', required: true, max: 120, placeholder: 'For example: Lab chemicals'),
       if (deps.isNotEmpty) FieldSpec('department', 'Department', type: FieldType.select, value: department == null ? null : hexOf(department), options: [('', 'None'), for (final d in deps) (hexOf(d['id']), d['name'] as String)]),
-      if (cats.isNotEmpty) FieldSpec('category', 'Category', type: FieldType.select, options: [('', 'Other'), for (final c in cats) (hexOf(c['id']), c['name'] as String)]),
+      if (cats.isNotEmpty) FieldSpec('category', 'Category', type: FieldType.select, value: usual == null ? null : hexOf(usual['id']), options: [('', 'Other'), for (final c in cats) (hexOf(c['id']), c['name'] as String)]),
       const FieldSpec('item', 'First item', required: true, max: 80),
-      FieldSpec('kind', 'It is', type: FieldType.select, value: '0', options: [for (final k in needKinds) ('${k.$1}', k.$2)]),
+      FieldSpec('kind', 'It is', type: FieldType.select, value: '${from?.kind ?? 0}', options: [for (final k in needKinds) ('${k.$1}', k.$2)]),
       const FieldSpec('quantity', 'How many', type: FieldType.number, required: true, value: '1'),
       const FieldSpec('unit', 'Unit', required: true, value: 'each', max: 20),
       const FieldSpec('price', 'Price each', type: FieldType.money, required: true),
@@ -83,8 +87,8 @@ Future<void> newPurchase(BuildContext context, {List<int>? department}) async {
       final dep = v.text('department'), cat = v.text('category');
       final milli = (q * 1000).round();
       final kind = int.parse(v.text('kind') ?? '0');
-      s.sync.act('purchases', 'create', PurchasesCreate(id: id, title: v.text('title')!, department: dep == null ? null : bytesOf(dep), category: cat == null ? null : bytesOf(cat)), what: 'Started the request ${v.text('title')}',
-          local: (l) => l.put('purchases', {'id': id, 'number': 0, 'title': v.text('title'), 'department': dep == null ? null : bytesOf(dep), 'category': cat == null ? null : bytesOf(cat), 'status': 0, 'requester': s.meBytes, 'total': (milli * price / 1000).round(), 'actual': 0, 'created': _now(), 'updated': _now()}));
+      s.sync.act('purchases', 'create', PurchasesCreate(id: id, title: v.text('title')!, department: dep == null ? null : bytesOf(dep), category: cat == null ? null : bytesOf(cat), area: area), what: 'Started the request ${v.text('title')}',
+          local: (l) => l.put('purchases', {'id': id, 'number': 0, 'title': v.text('title'), 'department': dep == null ? null : bytesOf(dep), 'category': cat == null ? null : bytesOf(cat), 'status': 0, 'requester': s.meBytes, 'area': area, 'total': (milli * price / 1000).round(), 'actual': 0, 'created': _now(), 'updated': _now()}));
       s.sync.act('needs', 'add', NeedsAdd(id: line, purchase: id, name: v.text('item')!, quantity: Int64(milli), unit: v.text('unit')!, price: Int64(price), kind: kind == 0 ? null : Int64(kind), position: Int64(1)), what: 'Added ${v.text('item')}',
           local: (l) => l.put('needs', {'id': line, 'purchase': id, 'name': v.text('item'), 'quantity': milli, 'unit': v.text('unit'), 'price': price, 'position': 1, 'got': 0, 'kind': kind == 0 ? null : kind}));
     },

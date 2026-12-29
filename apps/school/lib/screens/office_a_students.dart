@@ -24,6 +24,7 @@ import '../ui/photo.dart';
 import '../idcard/idcard_view.dart' show StudentIdPage, mayShowIdCard;
 import '../ui/scope.dart';
 import '../ui/summary.dart';
+import 'fees_optional.dart';
 import 'file_queue.dart' show queuePhoto;
 import 'office_a_common.dart';
 import 'invoices_send.dart' show owing, sendOne;
@@ -168,6 +169,43 @@ class PhotoChoice extends StatelessWidget {
     );
 }
 
+/// The fees a new student may take: a switch for each, and a discount for the ones that are on.
+class OptionalFeesCard extends StatelessWidget {
+  const OptionalFeesCard({super.key, required this.fees, required this.on, required this.off, required this.discounts, required this.onSwitch, required this.onDiscount});
+  final List<OptionalFee> fees;
+  final Set<String> on;
+  final Map<String, String> off;
+  final bool discounts;
+  final void Function(String fee, bool on) onSwitch;
+  final void Function(String fee, String percent) onDiscount;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return FormCard(
+      title: 'Fees that are not required',
+      top: 22,
+      children: [
+        for (final f in fees) ...[
+          FieldInput(
+            key: ValueKey('take-${f.id}'),
+            spec: FieldSpec('take', f.name, type: FieldType.checkbox, hint: '${s.cash(f.amount)} · ${f.termName}'),
+            value: on.contains(f.id),
+            onChanged: (v) => onSwitch(f.id, v == true),
+          ),
+          if (discounts && on.contains(f.id))
+            FieldInput(
+              key: ValueKey('off-${f.id}'),
+              spec: const FieldSpec('off', 'Discount in percent', type: FieldType.number, placeholder: 'None', hint: 'For this term or year. It counts once approved.'),
+              value: off[f.id] ?? '',
+              onChanged: (v) => onDiscount(f.id, '${v ?? ''}'),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
 class AdmitPage extends StatefulWidget {
   const AdmitPage({super.key, this.stream});
 
@@ -184,6 +222,10 @@ class _AdmitPageState extends State<AdmitPage> {
   Found? _g;
   Found? _own; // the student's own phone, to sign in (optional)
   Uint8List? _photo;
+
+  /// The fees that are not required and were switched on, and the discount typed for each.
+  final _takes = <String>{};
+  final _off = <String, String>{};
 
   Future<void> _pickPhoto() async {
     final p = await pickPortrait();
@@ -248,6 +290,20 @@ class _AdmitPageState extends State<AdmitPage> {
         ],
       ],
     );
+    final fees = !s.access.anywhere('choices', 'in') ? const <OptionalFee>[] : optionalFees(s.db, _v['stream'] as String?);
+    final optional = fees.isEmpty
+        ? null
+        : OptionalFeesCard(
+            fees: fees,
+            on: _takes,
+            off: _off,
+            discounts: s.access.anywhere('waivers', 'create'),
+            onSwitch: (id, v) => setState(() {
+              v ? _takes.add(id) : _takes.remove(id);
+              _dirty = true;
+            }),
+            onDiscount: (id, v) => _off[id] = v,
+          );
     return FormGuard(
       form: _form,
       dirty: _dirty,
@@ -260,7 +316,7 @@ class _AdmitPageState extends State<AdmitPage> {
           ),
         ],
         rail: wide ? narrow([guardian]) : const [],
-        children: [student, if (!wide) guardian],
+        children: [student, ?optional, if (!wide) guardian],
       ),
     );
   }
@@ -280,7 +336,24 @@ class _AdmitPageState extends State<AdmitPage> {
     if (cn != null && learner.isNotEmpty && s.db.count('SELECT count(*) FROM identifiers WHERE scheme = ? AND value = ?', [cn.scheme, learner]) > 0) {
       return toast('Another student already has ${cn.label.toLowerCase()} $learner.', bad: true);
     }
+    // Only what this class may take: the class can change after a fee was switched on.
+    final takes = [
+      if (s.access.anywhere('choices', 'in'))
+        for (final f in optionalFees(s.db, stream)) if (_takes.contains(f.id)) f,
+    ];
+    final off = <String, int>{};
+    for (final f in takes) {
+      final typed = (_off[f.id] ?? '').trim();
+      if (typed.isEmpty || !s.access.anywhere('waivers', 'create')) continue;
+      final p = int.tryParse(typed);
+      if (p == null || p < 1 || p > 100) return toast('The discount on ${f.name} is a whole number from 1 to 100.', bad: true);
+      off[f.id] = p;
+    }
     final id = admitStudent(s, name: name, number: number, gender: gender, born: born, stream: stream, phone: _own?.phone, learner: learner, cn: cn);
+    for (final f in takes) {
+      takeFee(s, student: id, fee: f.fee, on: true, what: 'Added ${f.name} for $name');
+      if (off[f.id] case final p?) discountFee(s, student: id, fee: f, percent: p, who: name);
+    }
     // Kept on this device and sent after the admission, also when that is later.
     if (_photo case final photo?) unawaited(queuePhoto(s.sync, 'students/${hexOf(id)}/photo', photo));
     if (canLink) {

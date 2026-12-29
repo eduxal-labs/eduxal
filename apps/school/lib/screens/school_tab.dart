@@ -12,7 +12,10 @@ import '../data/people.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'finance_settings.dart' show FinanceSettingsTab, canSetFinanceSettings;
 import 'office_b_common.dart';
+import 'office_departments.dart' show departmentIcon;
+import 'office_people.dart' show PeopleArea, notGuardian;
 import '../testing/generated_page.dart';
 import 'office_b_notices.dart' show saveNoticeFile;
 import '../data/access.dart' show Access;
@@ -51,7 +54,7 @@ List<_Tab> schoolTabsFor(Access a, {bool published = false}) {
     _notices,
     if (a.anywhere('students', 'list') || a.anywhere('staff', 'list') || keys.contains('people') || keys.contains('roles')) _people,
     if (keys.contains('terms') || published) _timetable,
-    if (a.anywhere('keeping', 'boarding') || a.anywhere('idcard', 'set') || (a.owner && a.test)) _settings,
+    if (a.anywhere('keeping', 'boarding') || a.anywhere('idcard', 'set') || canSetFinanceSettings(a) || (a.owner && a.test)) _settings,
     if (keys.contains('history')) _history,
   ];
 }
@@ -115,6 +118,7 @@ class _SchoolTabState extends State<SchoolTab> {
         children: [
           const Heading('Settings'),
           BoardingSwitch(top: wide ? 18 : 12),
+          if (canSetFinanceSettings(s.access)) const FinanceSettingsTab(),
           if (mayChangeIdCard(s))
             Group(
               title: 'Student ID',
@@ -176,7 +180,8 @@ class _TimetablesTab extends StatelessWidget {
   );
 }
 
-/// The directories of students and staff, and the pages that keep staff and roles.
+/// People: every section on one page, each opening straight on its list. Who may keep the staff gets the lists that add and change
+/// them; anyone else gets the directory.
 class _PeopleTab extends StatelessWidget {
   const _PeopleTab();
   @override
@@ -185,19 +190,24 @@ class _PeopleTab extends StatelessWidget {
     final students = s.access.anywhere('students', 'list');
     final staff = s.access.anywhere('staff', 'list');
     final keys = {for (final d in destsFor(s.access)) d.key};
-    return SchoolWatch<(int, int, int)>(
-      tables: const {'students', 'staff', 'streams'},
+    final keep = keys.contains('people');
+    return SchoolWatch<(int, int, int, int, int, int)>(
+      tables: const {'students', 'staff', 'streams', 'teachers', 'departments', 'memberships', 'guardians'},
       query: (db, s) => (
         db.count('SELECT count(*) FROM students WHERE status = 0'),
         db.count('SELECT count(*) FROM streams WHERE closed IS NULL'),
         db.count('SELECT count(*) FROM staff WHERE status != 2') + db.count(ownersWithoutStaffCount),
+        db.count('SELECT count(*) FROM teachers'),
+        db.count('SELECT count(*) FROM departments'),
+        db.count('SELECT count(*) FROM memberships m WHERE m.status = 0 AND $notGuardian'),
       ),
       builder: (context, v) {
-        final (nStudents, nClasses, nStaff) = v;
+        final (nStudents, nClasses, nStaff, nTeachers, nDepartments, nInvites) = v;
+        void open(String tab) => go(context, PeopleArea(tab: tab, only: true));
         return SectionPage(
           children: [
             const Heading('People'),
-            if (students || staff)
+            if (students || staff || keep)
               Group(
                 title: 'Directory',
                 top: 18,
@@ -209,16 +219,22 @@ class _PeopleTab extends StatelessWidget {
                       meta: '${plural(nStudents, 'student')} · ${plural(nClasses, 'class', 'classes')}',
                       onTap: () => go(context, const DirectoryPage(staff: false)),
                     ),
-                  if (staff) Item(icon: Icons.badge_outlined, title: 'Staff', meta: '$nStaff people', onTap: () => go(context, const DirectoryPage(staff: true))),
+                  if (staff || keep)
+                    Item(icon: Icons.badge_outlined, title: 'Staff', meta: '$nStaff people', onTap: () => keep ? open('staff') : go(context, const DirectoryPage(staff: true))),
+                  if (keep) ...[
+                    Item(icon: LucideIcons.graduationCap, title: 'Teachers', meta: plural(nTeachers, 'teacher'), onTap: () => open('teachers')),
+                    if (nDepartments > 0 || s.access.anywhere('departments', 'create'))
+                      Item(icon: departmentIcon, title: 'Departments', meta: plural(nDepartments, 'department'), onTap: () => open('departments')),
+                    if (nInvites > 0) Item(icon: Icons.person_add_alt, tint: Tint.amber, title: 'Invites', meta: '$nInvites waiting', onTap: () => open('invites')),
+                  ],
                 ],
               ),
-            if (keys.contains('people') || keys.contains('roles'))
+            if (keys.contains('roles'))
               Group(
-                title: 'Keep',
-                top: students || staff ? 22 : 18,
+                title: 'Access',
+                top: 22,
                 children: [
-                  if (keys.contains('people')) Item(icon: Icons.badge_outlined, title: 'Staff accounts', meta: 'Invite, change and remove staff', chevron: true, onTap: () => s.openSection('people')),
-                  if (keys.contains('roles')) Item(icon: Icons.key_outlined, title: 'Roles and access', meta: 'Who may do what', chevron: true, onTap: () => s.openSection('roles')),
+                  Item(icon: Icons.key_outlined, title: 'Roles and access', meta: 'Who may do what', chevron: true, onTap: () => s.openSection('roles')),
                 ],
               ),
           ],

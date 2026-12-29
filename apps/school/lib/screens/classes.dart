@@ -16,6 +16,7 @@ import '../data/access.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'area_requests.dart' show RequestsRow;
 import 'classes_comments.dart';
 import 'classes_data.dart';
 import 'classes_register.dart';
@@ -107,6 +108,7 @@ class ClassesScreen extends StatelessWidget {
               const Heading('Classes'),
               streams,
               if (!wide) ...[marking, exams, comments],
+              const RequestsRow(area: 'classes'),
             ],
           );
         },

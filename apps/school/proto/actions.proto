@@ -1153,6 +1153,7 @@ message StructuresEdit {
 }
 message StructuresPublish {
   bytes id = 1; // 12-byte id
+  repeated bytes students = 2; // 12-byte id
 }
 message StructuresClose {
   bytes id = 1; // 12-byte id
@@ -1177,6 +1178,9 @@ message StructuresPlan {
   optional bytes object = 7; // 12-byte id
   sint64 due = 8; // ms since 1970
   repeated bytes grades = 9; // 12-byte id
+  optional sint64 amount = 10; // cents
+  optional bool required = 11;
+  optional bytes fee = 12; // 12-byte id
 }
 message StructuresAssign {
   bytes id = 1; // 12-byte id
@@ -1267,7 +1271,8 @@ message WaiversCreate {
   optional string sponsor = 7;
   bytes starts = 8; // 12-byte id
   optional bytes ends = 9; // 12-byte id
-  string reason = 10;
+  optional string reason = 10;
+  optional sint64 last = 11;
 }
 message WaiversApprove {
   bytes id = 1; // 12-byte id
@@ -1897,6 +1902,7 @@ message PurchasesCreate {
   optional bytes department = 3; // 12-byte id
   optional bytes category = 4; // 12-byte id
   optional string payee = 5;
+  optional string area = 6;
 }
 message PurchasesEdit {
   bytes id = 1; // 12-byte id

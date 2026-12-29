@@ -389,7 +389,7 @@ class Choice extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// Shows a tick box instead of a radio (several can be chosen).
+  /// Shows a switch instead of a radio (several can be chosen).
   final bool check;
 
   @override
@@ -408,12 +408,10 @@ class Choice extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Icon(
-                check ? (selected ? Icons.check_box : Icons.check_box_outline_blank) : (selected ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-                color: selected ? Ex.tealInk : Ex.faint,
-                size: 22,
-              ),
-              const SizedBox(width: 12),
+              if (!check) ...[
+                Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: selected ? Ex.tealInk : Ex.faint, size: 22),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,6 +421,7 @@ class Choice extends StatelessWidget {
                   ],
                 ),
               ),
+              if (check) ...[const SizedBox(width: 12), Switch(value: selected, onChanged: (_) => onTap())],
             ],
           ),
         ),

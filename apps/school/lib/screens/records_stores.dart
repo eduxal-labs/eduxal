@@ -30,6 +30,7 @@ class _StoresPageState extends State<StoresPage> {
   @override
   Widget build(BuildContext context) => RecordsFrame(
     title: 'Stores',
+    area: 'stores',
     tabs: (c, s) => [
       RTab('items', 'Items', add: s.access.anywhere('stock', 'add') && s.db.count('SELECT count(*) FROM stores') > 0 ? 'Add an item' : null, onAdd: s.access.anywhere('stock', 'add') ? (c) => addItem(c, kinds: readable(s)) : null, make: const Make('stock')),
       RTab('stores', 'Stores', add: s.access.anywhere('stores', 'add') && s.db.count('SELECT count(*) FROM stores') > 0 ? 'Add a store' : null, onAdd: s.access.anywhere('stores', 'add') ? (c) => addStore(c) : null),

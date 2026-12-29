@@ -4977,6 +4977,12 @@
       "name": "ended",
       "type": "time",
       "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "last",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -8073,6 +8079,12 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 25,
+      "name": "area",
+      "type": "text",
+      "nullable": true
      }
     ]
    },
@@ -12379,7 +12391,7 @@
   "CREATE INDEX IF NOT EXISTS \"invoices_structure\" ON \"invoices\" (\"structure\")",
   "CREATE TABLE IF NOT EXISTS \"items\" (\"id\" BLOB NOT NULL, \"invoice\" BLOB NOT NULL, \"fee\" BLOB, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"subject\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"items_invoice\" ON \"items\" (\"invoice\")",
-  "CREATE TABLE IF NOT EXISTS \"waivers\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"percent\" INTEGER, \"amount\" INTEGER, \"line\" TEXT, \"sponsor\" TEXT, \"starts\" BLOB NOT NULL, \"ends\" BLOB, \"reason\" TEXT NOT NULL, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"ended\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"waivers\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"percent\" INTEGER, \"amount\" INTEGER, \"line\" TEXT, \"sponsor\" TEXT, \"starts\" BLOB NOT NULL, \"ends\" BLOB, \"reason\" TEXT NOT NULL, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"ended\" INTEGER, \"last\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"waivers_student\" ON \"waivers\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"payments\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"channel\" BLOB, \"amount\" INTEGER NOT NULL, \"method\" INTEGER NOT NULL, \"reference\" TEXT, \"payer\" TEXT, \"paid\" INTEGER NOT NULL, \"staff\" BLOB, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"booked\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"method\", \"reference\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"payments_student\" ON \"payments\" (\"student\")",
@@ -12437,7 +12449,7 @@
   "CREATE INDEX IF NOT EXISTS \"expenses_day\" ON \"expenses\" (\"day\")",
   "CREATE INDEX IF NOT EXISTS \"expenses_purchase\" ON \"expenses\" (\"purchase\")",
   "CREATE INDEX IF NOT EXISTS \"expenses_salary\" ON \"expenses\" (\"salary\")",
-  "CREATE TABLE IF NOT EXISTS \"purchases\" (\"id\" BLOB NOT NULL, \"number\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"department\" BLOB, \"category\" BLOB, \"payee\" TEXT, \"status\" INTEGER NOT NULL, \"reason\" TEXT, \"requester\" BLOB NOT NULL, \"requested\" INTEGER, \"approver\" BLOB, \"approved\" INTEGER, \"releaser\" BLOB, \"released\" INTEGER, \"receiver\" BLOB, \"received\" INTEGER, \"closer\" BLOB, \"closed\" INTEGER, \"total\" INTEGER NOT NULL, \"funds\" INTEGER, \"expense\" BLOB, \"actual\" INTEGER NOT NULL, \"note\" TEXT, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"purchases\" (\"id\" BLOB NOT NULL, \"number\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"department\" BLOB, \"category\" BLOB, \"payee\" TEXT, \"status\" INTEGER NOT NULL, \"reason\" TEXT, \"requester\" BLOB NOT NULL, \"requested\" INTEGER, \"approver\" BLOB, \"approved\" INTEGER, \"releaser\" BLOB, \"released\" INTEGER, \"receiver\" BLOB, \"received\" INTEGER, \"closer\" BLOB, \"closed\" INTEGER, \"total\" INTEGER NOT NULL, \"funds\" INTEGER, \"expense\" BLOB, \"actual\" INTEGER NOT NULL, \"note\" TEXT, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"area\" TEXT, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"purchases_requester\" ON \"purchases\" (\"requester\")",
   "CREATE INDEX IF NOT EXISTS \"purchases_status\" ON \"purchases\" (\"status\")",
   "CREATE TABLE IF NOT EXISTS \"needs\" (\"id\" BLOB NOT NULL, \"purchase\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"quantity\" INTEGER NOT NULL, \"unit\" TEXT NOT NULL, \"price\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"got\" INTEGER NOT NULL, \"kind\" INTEGER, \"stock\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",

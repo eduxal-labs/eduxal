@@ -56,7 +56,7 @@ void openItem(BuildContext context, TodayItem item) {
     case Go.transfers || Go.students:
       s.openSection('students');
     case Go.payments:
-      // Fees: credit to apply, prompts that failed and waivers wait on To do; drafts under Structures; takings under Payments
+      // Fees: credit to apply, prompts that failed and waivers wait on Pending; drafts under Structures; takings under Payments
       s.openSection('fees/${t ?? 'todo'}');
     case Go.waivers:
       s.openSection('fees/todo');

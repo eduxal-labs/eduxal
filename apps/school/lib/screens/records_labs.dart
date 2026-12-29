@@ -25,6 +25,7 @@ class LabsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RecordsFrame(
     title: 'Laboratories',
+    area: 'labs',
     tabs: (c, s) => [
       RTab('labs', 'Labs', add: s.access.anywhere('labs', 'add') && s.db.count('SELECT count(*) FROM labs') > 0 ? 'Add a lab' : null, onAdd: s.access.anywhere('labs', 'add') ? (c) => addLab(c) : null, make: const Make('labs')),
       RTab('booked', 'Booked', add: s.access.anywhere('bookings', 'book') && s.db.count('SELECT count(*) FROM labs') > 0 ? 'Book a lab' : null, onAdd: s.access.anywhere('bookings', 'book') ? (c) => bookLab(c) : null),

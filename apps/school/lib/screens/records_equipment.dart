@@ -24,6 +24,7 @@ class EquipmentPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RecordsFrame(
     title: 'Equipment',
+    area: 'equipment',
     tabs: (c, s) => [
       RTab('items', 'Items', add: s.access.anywhere('assets', 'add') && s.db.count('SELECT count(*) FROM assets') > 0 ? 'Add equipment' : null, onAdd: s.access.anywhere('assets', 'add') ? (c) => addAsset(c) : null, make: const Make('assets')),
       const RTab('repairs', 'Repairs'),

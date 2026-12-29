@@ -46,6 +46,7 @@ import '../screens/requests.dart';
 import '../screens/staff_pay.dart';
 import '../screens/file_queue.dart';
 import '../screens/office.dart';
+import '../screens/mpesa.dart' show ChannelsPage;
 import '../screens/office_fees.dart' show FeesArea;
 import '../screens/records.dart' show recordKeys, recordPage, recordsLink;
 import '../screens/school_tab.dart';
@@ -170,9 +171,10 @@ Widget destPage(String key) => switch (key) {
   'history' => const AuditPage(),
   'academics' => const AcademicsScreen(),
   'finance' => const FinanceScreen(),
-  'fees/todo' => const FeesArea(tab: 'todo'),
-  'fees/structures' => const FeesArea(tab: 'structures'),
-  'fees/payments' => const FeesArea(tab: 'payments'),
+  'fees/todo' => const FeesArea(tab: 'todo', only: true),
+  'fees/structures' => const FeesArea(tab: 'structures', only: true),
+  'fees/payments' => const FeesArea(tab: 'payments', only: true),
+  'school/mpesa' => const ChannelsPage(),
   'requests' => const RequestsPage(),
   'pay' => const StaffPayPage(),
   _ => recordKeys.contains(key) ? recordPage(key) : areaPage(key),
@@ -501,18 +503,7 @@ class _SchoolShellState extends State<SchoolShell> {
                   const SizedBox(height: 8),
                   if (!single)
                     Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        children: [
-                          _NavItem(icon: _section == 'today' ? Icons.home : Icons.home_outlined, label: 'Home', selected: _section == 'today', onTap: () => _tab('today')),
-                          for (final g in moreGroups)
-                            if (destsFor(ctx.access).any((d) => d.group == g)) ...[
-                              Padding(padding: const EdgeInsets.fromLTRB(22, 16, 16, 6), child: GroupTitle(g)),
-                              for (final d in destsFor(ctx.access).where((d) => d.group == g))
-                                _NavItem(icon: d.icon, label: d.label, selected: _section == d.key, onTap: () => _tab(d.key)),
-                            ],
-                        ],
-                      ),
+                      child: SideNav(dests: destsFor(ctx.access), section: _section, onOpen: _tab),
                     )
                   else
                     const Spacer(),
@@ -591,8 +582,74 @@ String _currency(String? country) => switch (country) {
   _ => 'KSh',
 };
 
+const _groupIcons = {
+  'Family': Icons.family_restroom_outlined,
+  'Teaching': Icons.menu_book_outlined,
+  'People': Icons.groups_outlined,
+  'Money': Icons.account_balance_wallet_outlined,
+  'Facilities': LucideIcons.library,
+  'Stock': LucideIcons.package,
+  'School': Icons.account_balance_outlined,
+};
+
+/// The desktop sidebar: Home and the main sections; a section's places show when it is opened, one section at a time. The one
+/// holding the open page starts open. A section with a single place is that place.
+class SideNav extends StatefulWidget {
+  const SideNav({super.key, required this.dests, required this.section, required this.onOpen});
+  final List<Dest> dests;
+  final String section;
+  final void Function(String key) onOpen;
+  @override
+  State<SideNav> createState() => _SideNavState();
+}
+
+class _SideNavState extends State<SideNav> {
+  late String? _open = _holding;
+  String? get _holding => widget.dests.where((d) => d.key == widget.section).firstOrNull?.group;
+
+  @override
+  void didUpdateWidget(covariant SideNav old) {
+    super.didUpdateWidget(old);
+    if (old.section != widget.section) _open = _holding ?? _open;
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.only(bottom: 12),
+    children: [
+      _NavItem(icon: widget.section == 'today' ? Icons.home : Icons.home_outlined, label: 'Home', selected: widget.section == 'today', onTap: () => widget.onOpen('today')),
+      for (final g in moreGroups)
+        if ([for (final d in widget.dests) if (d.group == g) d] case final inside when inside.isNotEmpty)
+          if (inside.length == 1)
+            _NavItem(icon: inside.single.icon, label: inside.single.label, selected: widget.section == inside.single.key, onTap: () => widget.onOpen(inside.single.key))
+          else ...[
+            _NavItem(
+              key: ValueKey('nav-$g'),
+              icon: _groupIcons[g] ?? Icons.grid_view_outlined,
+              label: g,
+              selected: false,
+              open: _open == g,
+              // the section of the open page stays marked when it is closed
+              strong: _holding == g,
+              onTap: () => setState(() => _open = _open == g ? null : g),
+            ),
+            if (_open == g)
+              for (final d in inside)
+                Padding(
+                  padding: const EdgeInsets.only(left: 18),
+                  child: _NavItem(icon: d.icon, label: d.label, selected: widget.section == d.key, onTap: () => widget.onOpen(d.key)),
+                ),
+          ],
+    ],
+  );
+}
+
 class _NavItem extends StatelessWidget {
-  const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap});
+  const _NavItem({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.open, this.strong = false});
+
+  /// A section that opens and closes: whether it is open (null: a place, with no arrow).
+  final bool? open;
+  final bool strong;
   final IconData icon;
   final String label;
   final bool selected;
@@ -610,11 +667,12 @@ class _NavItem extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: selected ? Ex.ink : kMuted),
+              Icon(icon, size: 20, color: selected || strong ? Ex.ink : kMuted),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(label, style: Ex.text(size: 14.5, weight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? Ex.ink : kBody)),
+                child: Text(label, style: Ex.text(size: 14.5, weight: selected || strong ? FontWeight.w700 : FontWeight.w500, color: selected || strong ? Ex.ink : kBody)),
               ),
+              if (open != null) Icon(open! ? Icons.expand_less : Icons.expand_more, size: 18, color: kMuted),
             ],
           ),
         ),

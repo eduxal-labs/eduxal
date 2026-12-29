@@ -152,13 +152,17 @@ const notGuardian = '(m.user IN (SELECT user FROM staff) OR m.user NOT IN (SELEC
 const peopleTables = {'staff', 'users', 'memberships', 'relations', 'roles', 'assignments', 'allocations', 'guardians', 'teachers', 'departments', 'changes'};
 
 class PeopleArea extends StatefulWidget {
-  const PeopleArea({super.key});
+  const PeopleArea({super.key, this.tab = 'staff', this.only = false});
+
+  /// The list to open on; [only] shows it by itself, as a section of School > People.
+  final String tab;
+  final bool only;
   @override
   State<PeopleArea> createState() => _PeopleAreaState();
 }
 
 class _PeopleAreaState extends State<PeopleArea> {
-  String _tab = 'staff';
+  late String _tab = widget.tab;
   StreamSubscription<Set<String>>? _sub;
   Db? _db;
 
@@ -232,12 +236,8 @@ class _PeopleAreaState extends State<PeopleArea> {
                 ],
               );
         // nobody yet (a new school, or only invites from before): say so, never a blank page
-        final none = d.staff.isEmpty && d.invites.isEmpty;
-        if (none) {
-          return SectionPage(
-            children: [
-              AreaHead('People'),
-              EmptyPage(
+        final none = d.staff.isEmpty && (d.invites.isEmpty || widget.only);
+        final nobody = EmptyPage(
                 icon: Icons.badge_outlined,
                 title: 'No staff yet',
                 body: canInvite
@@ -247,10 +247,8 @@ class _PeopleAreaState extends State<PeopleArea> {
                 addLabel: 'Add a teacher or staff',
                 onAdd: canInvite ? invite : null,
                 make: const Make('staff'),
-              ),
-            ],
-          );
-        }
+              );
+        if (none && !widget.only) return SectionPage(children: [AreaHead('People'), nobody]);
         final rawTab = _tab;
         final showDepts = d.departments.isNotEmpty || s.access.anywhere('departments', 'create');
         final tabs = <(String, String)>[
@@ -259,7 +257,7 @@ class _PeopleAreaState extends State<PeopleArea> {
           if (showDepts) ('departments', 'Departments'),
           if (d.invites.isNotEmpty) ('invites', 'Invites · ${d.invites.length}'),
         ];
-        final tab = tabs.any((t) => t.$1 == rawTab) ? rawTab : 'staff';
+        final tab = widget.only || tabs.any((t) => t.$1 == rawTab) ? rawTab : 'staff';
         final teachers = d.teacherRows.isEmpty
             ? EmptyPage(
                 icon: LucideIcons.graduationCap,
@@ -316,20 +314,41 @@ class _PeopleAreaState extends State<PeopleArea> {
           'departments' => const Make('departments'),
           _ => const Make('staff'),
         };
+        final tools = [
+          if (wide && add != null)
+            MakeAnchor(
+              make: addMake,
+              onManual: add,
+              manualTip: addLabel,
+              builder: (c, press) => Tip(icon: addIcon, label: addLabel!, primary: true, onPressed: press),
+            ),
+        ];
+        final body = switch (tab) {
+          'invites' => invites,
+          'teachers' => teachers,
+          'departments' => DepartmentsTab(rows: d.departments),
+          _ => none ? nobody : staff,
+        };
+        if (widget.only) {
+          final empty = none && tab == 'staff'; // its own button adds the first one
+          return DrillPage(
+            title: switch (tab) {
+              'invites' => 'Invites',
+              'teachers' => 'Teachers',
+              'departments' => 'Departments',
+              _ => 'Staff',
+            },
+            fab: add == null || empty ? null : areaFab(context, addLabel, add, make: addMake),
+            actions: empty ? const [] : tools,
+            children: [body],
+          );
+        }
         return SectionPage(
           fab: add == null ? null : areaFab(context, addLabel, add, make: addMake),
           children: [
             AreaHead(
               'People',
-              more: [
-                if (wide && add != null)
-                  MakeAnchor(
-                    make: addMake,
-                    onManual: add,
-                    manualTip: addLabel,
-                    builder: (c, press) => Tip(icon: addIcon, label: addLabel!, primary: true, onPressed: press),
-                  ),
-              ],
+              more: tools,
             ),
             const SizedBox(height: 8),
             Align(
@@ -341,12 +360,7 @@ class _PeopleAreaState extends State<PeopleArea> {
             ),
             TabBody(
               id: tab,
-              child: switch (tab) {
-                'invites' => invites,
-                'teachers' => teachers,
-                'departments' => DepartmentsTab(rows: d.departments),
-                _ => staff,
-              },
+              child: body,
             ),
           ],
         );

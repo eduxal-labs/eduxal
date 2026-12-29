@@ -28,6 +28,7 @@ class KitchenPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RecordsFrame(
     title: 'Kitchen',
+    area: 'kitchen',
     tabs: (c, s) => [
       RTab('menu', 'Menu', add: s.access.anywhere('menus', 'set') ? 'Set a menu' : null, onAdd: s.access.anywhere('menus', 'set') ? (c) => setMenu(c) : null),
       RTab('meals', 'Meals', add: s.access.anywhere('meals', 'serve') ? 'Record a meal' : null, onAdd: s.access.anywhere('meals', 'serve') ? (c) => serveMeal(c) : null, make: const Make('meals')),

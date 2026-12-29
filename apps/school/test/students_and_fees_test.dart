@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/table_file.dart';
 import 'package:eduxal_school/screens/fees_edit.dart';
+import 'package:eduxal_school/screens/fees_optional.dart';
 import 'package:eduxal_school/screens/grades_class.dart';
 import 'package:eduxal_school/screens/import_students.dart';
 import 'package:eduxal_school/screens/office_a_students.dart';
@@ -46,6 +47,13 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Whole school'), findsOneWidget);
       await t.enterText(find.byType(TextFormField).first, 'Lower primary');
+      await t.enterText(find.byType(TextFormField).at(1), '4500');
+      expect(find.byType(Checkbox), findsNothing, reason: 'switches, not tick boxes');
+      expect(t.widget<Switch>(find.byType(Switch).first).value, isTrue, reason: 'required unless switched off');
+      if (label == 'wide') {
+        await t.tap(find.byType(Switch).first);
+        await t.pumpAndSettle();
+      }
       await t.ensureVisible(find.byKey(const Key('multi_to')));
       await t.tap(find.byKey(const Key('multi_to')));
       await t.pumpAndSettle();
@@ -64,6 +72,10 @@ void main() {
       final st = s.db.first('SELECT * FROM structures')!;
       expect((st['resource'], st['grades']), (1, '${hexOf(idOf(10))},${hexOf(idOf(12))}'));
       expect(appliesTo(s.db, st), 'Grade 1 and Grade 3');
+      final line = s.db.select('SELECT * FROM fees').single;
+      expect((line['name'], line['amount'], line['optional']), ('Lower primary', 450000, label == 'wide' ? 1 : 0));
+      expect((perStudent(s.db, st['id']), chosenOnly(s.db, st['id'])), (450000, label == 'wide'));
+      expect(find.text('LINES'), findsNothing);
       expect(t.takeException(), isNull);
       await rest(t);
     });

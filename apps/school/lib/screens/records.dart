@@ -11,6 +11,7 @@ import '../data/access.dart';
 import '../data/records_tables.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'area_requests.dart';
 import 'home_board.dart' show Mini, MiniRow;
 import 'office.dart' show AreaSummary;
 import 'office_b_common.dart';
@@ -87,8 +88,11 @@ class RTab {
 /// The frame of a page of records: the numbers, the tabs (when there is more than one), the list of the open tab and the + of
 /// that tab. It reads again when any table of the records changes. The open tab is kept while the page is open.
 class RecordsFrame extends StatefulWidget {
-  const RecordsFrame({super.key, required this.title, required this.tabs, required this.numbers, required this.body, this.tools = const [], this.initial});
+  const RecordsFrame({super.key, required this.title, required this.tabs, required this.numbers, required this.body, this.tools = const [], this.initial, this.area});
   final String title;
+
+  /// The part of the school this is: it gets a Requests tab for asking finance (see area_requests.dart).
+  final String? area;
   final List<RTab> Function(BuildContext context, SchoolCtx s) tabs;
   final List<Mini> Function(BuildContext context, SchoolCtx s, void Function(String tab) open) numbers;
   final List<Widget> Function(BuildContext context, SchoolCtx s, String tab) body;
@@ -109,7 +113,8 @@ class _RecordsFrameState extends State<RecordsFrame> {
     query: (db, s) => 0,
     builder: (context, _) {
       final s = School.of(context);
-      final tabs = widget.tabs(context, s);
+      final asks = widget.area != null && canRequest(s);
+      final tabs = [...widget.tabs(context, s), if (asks) const RTab('requests', 'Requests')];
       final now = tabs.firstWhere((t) => t.key == tab, orElse: () => tabs.first);
       final minis = widget.numbers(context, s, (t) => setState(() => tab = t));
       return AreaPage(
@@ -128,7 +133,7 @@ class _RecordsFrameState extends State<RecordsFrame> {
                 child: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, onChanged: (v) => setState(() => tab = v)),
               ),
             ),
-          ...widget.body(context, s, now.key),
+          if (asks && now.key == 'requests') AreaRequests(area: widget.area!) else ...widget.body(context, s, now.key),
           const SizedBox(height: 24),
         ],
       );

@@ -483,26 +483,26 @@ class _ChannelFormState extends State<_ChannelForm> {
         TextField(controller: _name, decoration: dec('Name on M-Pesa', 'What guardians see when they pay')),
         if (_kind == 0) ...[const SizedBox(height: 12), TextField(controller: _account, decoration: dec('Account hint (optional)', 'For example: invoice or admission number'))],
         const SizedBox(height: 6),
-        CheckboxListTile(
+        SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: _primary,
-          onChanged: (v) => setState(() => _primary = v ?? false),
+          onChanged: (v) => setState(() => _primary = v),
           title: const Text('Main way to pay'),
           subtitle: const Text('Prompts and the pay sheet use it'),
         ),
         if (ch != null)
-          CheckboxListTile(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _active,
-            onChanged: (v) => setState(() => _active = v ?? true),
+            onChanged: (v) => setState(() => _active = v),
             title: const Text('Turned on'),
             subtitle: const Text('Turn off to stop payments into it for now'),
           ),
         if (ch != null)
-          CheckboxListTile(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _newKeys,
-            onChanged: (v) => setState(() => _newKeys = v ?? false),
+            onChanged: (v) => setState(() => _newKeys = v),
             title: const Text('Replace the keys'),
             subtitle: const Text('The saved keys are never shown'),
           ),
@@ -512,10 +512,10 @@ class _ChannelFormState extends State<_ChannelForm> {
           secret(_secret, 'Consumer secret'),
           secret(_passkey, 'Lipa na M-Pesa Online passkey'),
           if (ch == null)
-            CheckboxListTile(
+            SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _sandbox,
-              onChanged: (v) => setState(() => _sandbox = v ?? false),
+              onChanged: (v) => setState(() => _sandbox = v),
               title: const Text('Test keys (sandbox)'),
               subtitle: const Text('Only for trying it out; no real money moves'),
             ),

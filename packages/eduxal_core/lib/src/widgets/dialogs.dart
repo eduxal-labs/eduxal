@@ -132,6 +132,7 @@ void toastError(Object? e) => toast(errorText(e), bad: true);
 
 // ---------- form dialogs ----------
 
+/// [checkbox] is an on/off value, shown as a switch.
 enum FieldType { text, tel, email, textarea, select, multi, number, date, dateTime, checkbox, money }
 
 class FieldSpec {
@@ -420,7 +421,7 @@ class FieldInput extends StatelessWidget {
     final deco = InputDecoration(hintText: f.placeholder, counterText: '');
     switch (f.type) {
       case FieldType.checkbox:
-        // As the web's .check: the box flush with the fields' left edge, the label and its hint beside it.
+        // The label and its hint, with the switch at the right edge.
         return InkWell(
           borderRadius: BorderRadius.circular(8),
           hoverColor: Colors.transparent,
@@ -428,22 +429,7 @@ class FieldInput extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: Checkbox(
-                      value: value == true,
-                      onChanged: (v) => onChanged(v ?? false),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,6 +439,8 @@ class FieldInput extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 10),
+                Switch(value: value == true, onChanged: onChanged),
               ],
             ),
           ),
@@ -819,11 +807,11 @@ class _MultiSelect extends StatelessWidget {
           ),
           menuChildren: [
             for (final o in spec.options)
-              CheckboxMenuButton(
+              MenuItemButton(
                 key: Key('multi_${spec.name}_${o.$1}'),
-                value: picked.contains(o.$1),
                 closeOnActivate: false,
-                onChanged: (_) => tick(o.$1, field),
+                onPressed: () => tick(o.$1, field),
+                trailingIcon: IgnorePointer(child: Switch(value: picked.contains(o.$1), onChanged: (_) {})),
                 child: Text(o.$2, style: Ex.text(size: 15)),
               ),
           ],

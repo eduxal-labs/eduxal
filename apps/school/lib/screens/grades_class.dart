@@ -254,7 +254,7 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
                     leading: Face(f.$2),
                     title: f.$2,
                     meta: f.$3 == null ? null : 'Admission ${f.$3}',
-                    trailing: Checkbox(value: _picked.contains(f.$1), onChanged: (v) => setState(() => v == true ? _picked.add(f.$1) : _picked.remove(f.$1))),
+                    trailing: Switch(value: _picked.contains(f.$1), onChanged: (v) => setState(() => v ? _picked.add(f.$1) : _picked.remove(f.$1))),
                     onTap: () => setState(() => _picked.contains(f.$1) ? _picked.remove(f.$1) : _picked.add(f.$1)),
                   ),
               ],

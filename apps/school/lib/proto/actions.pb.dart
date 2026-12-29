@@ -11023,9 +11023,11 @@ class StructuresEdit extends $pb.GeneratedMessage {
 class StructuresPublish extends $pb.GeneratedMessage {
   factory StructuresPublish({
     $core.List<$core.int>? id,
+    $core.Iterable<$core.List<$core.int>>? students,
   }) {
     final result = StructuresPublish._();
     if (id != null) result.id = id;
+    if (students != null) result.students.addAll(students);
     return result;
   }
 
@@ -11045,6 +11047,8 @@ class StructuresPublish extends $pb.GeneratedMessage {
       createEmptyInstance: StructuresPublish.$_createMessage)
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..p<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'students', $pb.PbFieldType.PY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11077,6 +11081,9 @@ class StructuresPublish extends $pb.GeneratedMessage {
   $core.bool hasId() => $_has(0);
   @$pb.TagNumber(1)
   void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.List<$core.int>> get students => $_getList(1);
 }
 
 class StructuresClose extends $pb.GeneratedMessage {
@@ -11313,6 +11320,9 @@ class StructuresPlan extends $pb.GeneratedMessage {
     $core.List<$core.int>? object,
     $fixnum.Int64? due,
     $core.Iterable<$core.List<$core.int>>? grades,
+    $fixnum.Int64? amount,
+    $core.bool? required,
+    $core.List<$core.int>? fee,
   }) {
     final result = StructuresPlan._();
     if (id != null) result.id = id;
@@ -11324,6 +11334,9 @@ class StructuresPlan extends $pb.GeneratedMessage {
     if (object != null) result.object = object;
     if (due != null) result.due = due;
     if (grades != null) result.grades.addAll(grades);
+    if (amount != null) result.amount = amount;
+    if (required != null) result.required = required;
+    if (fee != null) result.fee = fee;
     return result;
   }
 
@@ -11358,6 +11371,11 @@ class StructuresPlan extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..p<$core.List<$core.int>>(
         9, _omitFieldNames ? '' : 'grades', $pb.PbFieldType.PY)
+    ..a<$fixnum.Int64>(10, _omitFieldNames ? '' : 'amount', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(11, _omitFieldNames ? '' : 'required')
+    ..a<$core.List<$core.int>>(
+        12, _omitFieldNames ? '' : 'fee', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11456,6 +11474,33 @@ class StructuresPlan extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(9)
   $pb.PbList<$core.List<$core.int>> get grades => $_getList(8);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get amount => $_getI64(9);
+  @$pb.TagNumber(10)
+  set amount($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAmount() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAmount() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.bool get required => $_getBF(10);
+  @$pb.TagNumber(11)
+  set required($core.bool value) => $_setBool(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasRequired() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearRequired() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.List<$core.int> get fee => $_getN(11);
+  @$pb.TagNumber(12)
+  set fee($core.List<$core.int> value) => $_setBytes(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasFee() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearFee() => $_clearField(12);
 }
 
 class StructuresAssign extends $pb.GeneratedMessage {
@@ -12202,6 +12247,7 @@ class WaiversCreate extends $pb.GeneratedMessage {
     $core.List<$core.int>? starts,
     $core.List<$core.int>? ends,
     $core.String? reason,
+    $fixnum.Int64? last,
   }) {
     final result = WaiversCreate._();
     if (id != null) result.id = id;
@@ -12214,6 +12260,7 @@ class WaiversCreate extends $pb.GeneratedMessage {
     if (starts != null) result.starts = starts;
     if (ends != null) result.ends = ends;
     if (reason != null) result.reason = reason;
+    if (last != null) result.last = last;
     return result;
   }
 
@@ -12248,6 +12295,8 @@ class WaiversCreate extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         9, _omitFieldNames ? '' : 'ends', $pb.PbFieldType.OY)
     ..aOS(10, _omitFieldNames ? '' : 'reason')
+    ..a<$fixnum.Int64>(11, _omitFieldNames ? '' : 'last', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12361,6 +12410,15 @@ class WaiversCreate extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(9);
   @$pb.TagNumber(10)
   void clearReason() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get last => $_getI64(10);
+  @$pb.TagNumber(11)
+  set last($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasLast() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearLast() => $_clearField(11);
 }
 
 class WaiversApprove extends $pb.GeneratedMessage {
@@ -19150,6 +19208,7 @@ class PurchasesCreate extends $pb.GeneratedMessage {
     $core.List<$core.int>? department,
     $core.List<$core.int>? category,
     $core.String? payee,
+    $core.String? area,
   }) {
     final result = PurchasesCreate._();
     if (id != null) result.id = id;
@@ -19157,6 +19216,7 @@ class PurchasesCreate extends $pb.GeneratedMessage {
     if (department != null) result.department = department;
     if (category != null) result.category = category;
     if (payee != null) result.payee = payee;
+    if (area != null) result.area = area;
     return result;
   }
 
@@ -19182,6 +19242,7 @@ class PurchasesCreate extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         4, _omitFieldNames ? '' : 'category', $pb.PbFieldType.OY)
     ..aOS(5, _omitFieldNames ? '' : 'payee')
+    ..aOS(6, _omitFieldNames ? '' : 'area')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19250,6 +19311,15 @@ class PurchasesCreate extends $pb.GeneratedMessage {
   $core.bool hasPayee() => $_has(4);
   @$pb.TagNumber(5)
   void clearPayee() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get area => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set area($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasArea() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearArea() => $_clearField(6);
 }
 
 class PurchasesEdit extends $pb.GeneratedMessage {

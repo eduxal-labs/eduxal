@@ -9,6 +9,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'area_requests.dart' show requestArea;
 import 'finance_data.dart';
 import 'office_b_common.dart';
 import 'purchases.dart';
@@ -149,7 +150,7 @@ class _DepartmentRequestsPageState extends State<DepartmentRequestsPage> {
                       icon: Icons.assignment_outlined,
                       tint: p['status'] == 3 ? Tint.red : p['status'] == 1 ? Tint.amber : Tint.ink,
                       title: '${p['number'] == 0 ? 'New' : p['number']} · ${p['title']}',
-                      meta: '${p['rname'] ?? ''}${widget.all ? ' · ${p['dname'] ?? 'No department'}' : ''}${p['status'] == 3 ? ' · ${p['reason'] ?? ''}' : ''}',
+                      meta: '${p['rname'] ?? ''}${requestArea(p['area']) == null ? '' : ' · ${requestArea(p['area'])}'}${widget.all ? ' · ${p['dname'] ?? 'No department'}' : ''}${p['status'] == 3 ? ' · ${p['reason'] ?? ''}' : ''}',
                       right: s.cash(p['total'] as int?),
                       onTap: () => go(context, PurchasePage(id: hexOf(p['id']))),
                     ),

@@ -13,6 +13,7 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import 'academics.dart' show scopedTerm;
 import '../ui/scope.dart';
+import 'area_requests.dart' show RequestsRow;
 import 'office.dart';
 import 'office_b_common.dart';
 import 'care_cases.dart';
@@ -101,6 +102,7 @@ class DisciplineArea extends StatelessWidget {
           ],
           children: [
             if (s.access.anywhere('cases', 'list') || s.access.anywhere('cases', 'view')) Group(title: 'Cases', top: 8, children: [Item(icon: Icons.gavel_outlined, tint: Tint.teal, title: 'Cases, statements and levels', meta: 'Hearing, decision, punishment, repeated offences', chevron: true, onTap: () => go(context, const CasesPage()))]),
+            const RequestsRow(area: 'discipline'),
             Group(
               title: 'Waiting for a decision',
               empty: 'Nothing is waiting.',

@@ -348,10 +348,9 @@ class _SignInPageState extends State<SignInPage> {
       decoration: const InputDecoration(labelText: 'Email (optional)'),
     ),
     const SizedBox(height: 8),
-    CheckboxListTile(
+    SwitchListTile(
       value: _terms,
-      onChanged: (v) => setState(() => _terms = v ?? false),
-      controlAffinity: ListTileControlAffinity.leading,
+      onChanged: (v) => setState(() => _terms = v),
       contentPadding: EdgeInsets.zero,
       title: Text('I accept the Eduxal terms and privacy policy', style: Ex.text(size: 14)),
     ),

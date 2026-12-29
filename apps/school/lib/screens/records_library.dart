@@ -23,6 +23,7 @@ class LibraryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RecordsFrame(
     title: 'Library',
+    area: 'library',
     tabs: (c, s) => [
       // an empty list carries its own + button, so the page keeps none then
       RTab('books', 'Books', add: s.access.anywhere('books', 'add') && s.db.count('SELECT count(*) FROM books') > 0 ? 'Add a book' : null, onAdd: s.access.anywhere('books', 'add') ? (c) => addBook(c) : null, make: const Make('books')),

@@ -15,6 +15,7 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import 'academics.dart' show scopedTerm;
 import '../ui/scope.dart';
+import 'area_requests.dart' show RequestsRow;
 import 'office.dart';
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
@@ -73,7 +74,7 @@ class HealthArea extends StatelessWidget {
           make: const Make('visits'),
           rail: [criticalGroup],
           children: [
-            const SizedBox(height: 10),
+            const RequestsRow(area: 'health'),
             Group(
               title: 'In the sick bay now',
               empty: 'Nobody is in the sick bay.',

@@ -24,6 +24,7 @@ class BoardingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RecordsFrame(
     title: 'Boarding',
+    area: 'boarding',
     tabs: (c, s) => [
       RTab('houses', 'Houses', add: s.access.anywhere('houses', 'add') && s.db.count('SELECT count(*) FROM houses') > 0 ? 'Add a house' : null, onAdd: s.access.anywhere('houses', 'add') ? (c) => addHouse(c) : null, make: const Make('boarding')),
       RTab('roll', 'Roll', add: s.access.anywhere('rolls', 'mark') ? 'Call the roll' : null, onAdd: s.access.anywhere('rolls', 'mark') ? (c) => rollCall(c) : null, make: const Make('rolls')),

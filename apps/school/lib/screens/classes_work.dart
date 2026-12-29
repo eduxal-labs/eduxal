@@ -523,11 +523,10 @@ class _NewWorkPageState extends State<NewWorkPage> {
             onChanged: (v) => setState(() => _picked = v ?? 0),
           ),
         ),
-        CheckboxListTile(
+        SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
           value: _gaps,
-          onChanged: (v) => setState(() => _gaps = v ?? true),
+          onChanged: (v) => setState(() => _gaps = v),
           title: Text('Give each student questions on their own gaps', style: Ex.text(size: 15, weight: FontWeight.w600)),
           subtitle: Text('Weaker topics from earlier work are mixed in', style: Ex.text(size: 13, color: kMuted)),
         ),

@@ -2,7 +2,7 @@
 // approve, credit to apply, M-Pesa prompts that did not go through), Payments (latest, each can be
 // reversed), Owing (send invoices to guardians: one, a class or everyone; invoices_send.dart), Structures (published ones are locked; copy to next term); credit held is listed under Payments. Payment
 // details (M-Pesa channels, channels.manage) is an icon button beside the tabs. The sheets and the
-// structure page are in office_b_fees.dart; prompts and payment details in mpesa.dart.
+// structure page are in office_b_fees.dart; prompts in mpesa.dart; payment details are in School > Settings > Finance.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -20,6 +20,7 @@ import 'academics.dart' show scopedTerm;
 import 'mpesa.dart';
 import 'invoices_send.dart';
 import 'fees_edit.dart';
+import 'waiver_new.dart' show waiverLasts;
 import '../ui/summary.dart' show streamName;
 
 class FeesData {
@@ -41,11 +42,11 @@ class FeesData {
       FROM payments p JOIN students st ON st.id = p.student WHERE p.status = 1
       AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.student = p.student AND i.status IN (0, 1)) ORDER BY p.paid DESC''');
   late final failed = db.select(failedRequestsSql, [DateTime.now().millisecondsSinceEpoch - 7 * 86400000]);
-  late final channel = db.first('SELECT kind, number, name FROM channels WHERE provider = 0 AND status = 2 ORDER BY "primary" DESC LIMIT 1');
   late final structures = scope == null
       ? db.select('SELECT st.*, t.name AS tname FROM structures st LEFT JOIN terms t ON t.id = st.term ORDER BY t.starts DESC, st.status, st.name')
       : db.select('SELECT st.*, t.name AS tname FROM structures st LEFT JOIN terms t ON t.id = st.term WHERE st.term = ? ORDER BY st.status, st.name', [scope!.id]);
   late final waivers = db.select(pendingWaiversSql);
+  late final allWaivers = db.select('SELECT w.*, st.name AS sname FROM waivers w JOIN students st ON st.id = w.student ORDER BY w.ended IS NOT NULL, w.kind, st.name');
   late final owed = owing(db);
   late final recent = scope == null
       ? db.select('''SELECT p.*, st.name AS sname FROM payments p LEFT JOIN students st ON st.id = p.student
@@ -57,8 +58,57 @@ class FeesData {
         );
 }
 
+const feesTables = {'invoices', 'payments', 'settlements', 'structures', 'fees', 'waivers', 'requests', 'students', 'terms', 'placements', 'streams'};
+
+/// The sections of Fees this person has, with their names and what each holds.
+List<({String key, String label, IconData icon, String meta, int count})> feesSections(FeesData d, SchoolCtx s) {
+  final pending = d.waivers.length + d.toApply.length + d.failed.length;
+  final canCharge = s.access.anywhere('invoices', 'charge'), canWaive = s.access.anywhere('waivers', 'create');
+  final active = d.allWaivers.where((w) => w['ended'] == null && w['staff'] != null).length;
+  return [
+    (key: 'todo', label: 'Pending', icon: Icons.pending_actions_outlined, meta: pending == 0 ? 'Nothing waiting' : '$pending waiting', count: pending),
+    (key: 'payments', label: 'Payments', icon: Icons.payments_outlined, meta: 'Money received', count: 0),
+    if (d.owed.isNotEmpty || canCharge || canWaive)
+      (key: 'owing', label: 'Invoices', icon: Icons.receipt_long_outlined, meta: d.owed.isEmpty ? 'Nobody owes' : '${plural(d.owed.length, 'student')} owing ${cash(s, d.outstanding)}', count: 0),
+    if (d.allWaivers.isNotEmpty || canWaive) (key: 'waivers', label: 'Waivers', icon: LucideIcons.badgePercent, meta: active == 0 ? 'None now' : '$active in force', count: 0),
+    (key: 'structures', label: 'Structures', icon: Icons.account_balance_wallet_outlined, meta: d.structures.isEmpty ? 'What students pay' : plural(d.structures.length, 'fee structure'), count: 0),
+  ];
+}
+
+/// The sections of Fees as a list, each opening on its own (the Fees tab of Finance).
+class FeesIndex extends StatelessWidget {
+  const FeesIndex({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final scope = scopedTerm(context);
+    return SchoolWatch<FeesData>(
+      tables: feesTables,
+      query: (db, s) => FeesData(db, scope),
+      builder: (context, d) => Group(
+        title: 'Fees',
+        top: 18,
+        children: [
+          for (final x in feesSections(d, School.of(context)))
+            Item(
+              key: ValueKey('fees-${x.key}'),
+              icon: x.icon,
+              tint: x.count > 0 ? Tint.amber : Tint.ink,
+              title: x.label,
+              meta: x.meta,
+              chevron: true,
+              onTap: () => go(context, FeesArea(tab: x.key, only: true)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class FeesArea extends StatefulWidget {
-  const FeesArea({super.key, this.tab});
+  const FeesArea({super.key, this.tab, this.only = false});
+
+  /// Shows [tab] by itself, as opened from the list in Finance.
+  final bool only;
 
   /// The tab to open on (development START screens).
   final String? tab;
@@ -67,7 +117,7 @@ class FeesArea extends StatefulWidget {
 }
 
 /// Fees is content and actions only (the numbers are on Home): tabs for what needs doing, the
-/// payments, the fee structures and credit held; payment details is an icon button at the edge.
+/// payments, invoices, waivers, the fee structures and credit held.
 class _FeesAreaState extends State<FeesArea> {
   late String? _tab = widget.tab;
 
@@ -76,7 +126,7 @@ class _FeesAreaState extends State<FeesArea> {
     final s = School.of(context);
     final scope = scopedTerm(context);
     return SchoolWatch<FeesData>(
-      tables: const {'invoices', 'payments', 'settlements', 'structures', 'fees', 'waivers', 'requests', 'students', 'terms', 'channels'},
+      tables: feesTables,
       query: (db, s) => FeesData(db, scope),
       builder: (context, d) {
         final canRecord = s.access.anywhere('payments', 'cash') || s.access.anywhere('payments', 'bank');
@@ -84,14 +134,9 @@ class _FeesAreaState extends State<FeesArea> {
         final canCreate = s.access.anywhere('structures', 'create');
         final canCharge = s.access.anywhere('invoices', 'charge');
         final canWaive = s.access.anywhere('waivers', 'create');
-        final ch = d.channel;
         final todo = d.waivers.length + d.toApply.length + d.failed.length;
-        final tabs = <(String, String)>[
-          ('todo', todo > 0 ? 'To do · $todo' : 'To do'),
-          ('payments', 'Payments'),
-          if (d.owed.isNotEmpty || canCharge || canWaive) ('owing', 'Owing'),
-          ('structures', 'Structures'),
-        ];
+        final sections = feesSections(d, s);
+        final tabs = [for (final x in sections) (x.key, x.count > 0 ? '${x.label} · ${x.count}' : x.label)];
         final tab = _tab != null && tabs.any((t) => t.$1 == _tab) ? _tab! : (todo > 0 ? 'todo' : 'payments');
 
         final todoBody = Column(
@@ -177,7 +222,7 @@ class _FeesAreaState extends State<FeesArea> {
             ? EmptyPage(
                 icon: Icons.receipt_long_outlined,
                 title: 'No fee structures yet',
-                body: 'A fee structure lists what students pay for a term. Publish it to invoice every student it applies to.',
+                body: 'A fee structure is what students pay for a term. Publish it to invoice every student it applies to.',
                 addIcon: canCreate ? LucideIcons.filePlus : null,
                 addLabel: canCreate ? 'New fee structure' : null,
                 onAdd: canCreate ? () => newStructure(context) : null,
@@ -235,7 +280,7 @@ class _FeesAreaState extends State<FeesArea> {
                 make: const Make('invoices'),
               )
             : TableGroup(
-                title: 'Owing',
+                title: 'Unpaid',
                 top: 18,
                 cols: const [Col('Student', 3), Col('Class', 2), Col('Owes', 2), Col('Invoice', 2)],
                 empty: 'Nobody owes.',
@@ -253,15 +298,15 @@ class _FeesAreaState extends State<FeesArea> {
                     ),
                 ],
               );
-        final canChannels = s.access.anywhere('channels', 'manage');
         return AreaPage(
-          title: 'Fees',
+          title: widget.only ? sections.firstWhere((x) => x.key == tab).label : 'Fees',
           subtitle: scope == null ? d.term?.name : null,
           // the + adds to what the tab lists (hidden while the tab is empty: its empty state has the button)
           action: switch (tab) {
             'payments' when canRecord => 'Record a payment',
             'structures' when canCreate && d.structures.isNotEmpty => 'New fee structure',
             'owing' when canCharge && d.owed.isNotEmpty => 'Add a one-off charge',
+            'waivers' when canWaive && d.allWaivers.isNotEmpty => 'Add a waiver',
             _ => null,
           },
           icon: switch (tab) {
@@ -271,26 +316,22 @@ class _FeesAreaState extends State<FeesArea> {
           onAction: switch (tab) {
             'structures' => () => newStructure(context),
             'owing' => () => chargeStudent(context),
+            'waivers' => () => newWaiver(context),
             _ => () => openRecord(context),
           },
           make: switch (tab) {
             'payments' => const Make('payments'),
             'structures' => const Make('structures'),
             'owing' => const Make('invoices'),
+            'waivers' => const Make('waivers'),
             _ => null,
           },
           tools: [
             if (canWaive && tab == 'owing') IconButton.outlined(tooltip: 'Add a waiver', onPressed: () => newWaiver(context), icon: const Icon(LucideIcons.badgePercent, size: 20)),
             if (canSend && tab == 'owing' && d.owed.isNotEmpty)
               IconButton.outlined(tooltip: 'Send invoices to guardians', onPressed: () => sendMany(context, d.owed), icon: const Icon(LucideIcons.send, size: 20)),
-            if (canChannels)
-              IconButton.outlined(
-                tooltip: ch == null ? 'Add your M-Pesa paybill or till' : 'Payment details · ${ch['kind'] == 1 ? 'Till' : 'Paybill'} ${ch['number']}',
-                onPressed: () => openChannels(context),
-                icon: Badge(isLabelVisible: ch == null, smallSize: 8, backgroundColor: Tint.amber.fg, child: const Icon(LucideIcons.creditCard, size: 20)),
-              ),
           ],
-          tabs: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
+          tabs: widget.only ? null : Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
           children: [
             TabBody(
               id: tab,
@@ -298,6 +339,7 @@ class _FeesAreaState extends State<FeesArea> {
                 'todo' => todoBody,
                 'structures' => structuresBody,
                 'owing' => owingBody,
+                'waivers' => waiversSection(context, d, canWaive),
                 // credit held is money already paid, so it sits under the payments
                 _ => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [paymentsBody, if (d.credit.isNotEmpty) creditBody]),
               },
@@ -307,6 +349,62 @@ class _FeesAreaState extends State<FeesArea> {
       },
     );
   }
+}
+
+/// Everyone who has a waiver, by its kind, with how much it is and how long it lasts; the ended ones last.
+Widget waiversSection(BuildContext context, FeesData d, bool canWaive) {
+  final s = School.of(context);
+  if (d.allWaivers.isEmpty) {
+    return EmptyPage(
+      icon: LucideIcons.badgePercent,
+      title: 'No waivers yet',
+      body: 'Discounts, bursaries and sponsorships show here, with the students who have them.',
+      addIcon: canWaive ? LucideIcons.badgePercent : null,
+      addLabel: canWaive ? 'Add a waiver' : null,
+      onAdd: canWaive ? () => newWaiver(context) : null,
+      make: const Make('waivers'),
+    );
+  }
+  Row4 row(Map<String, Object?> w) {
+    final (state, tint) = w['ended'] != null
+        ? ('Ended', Tint.muted)
+        : w['staff'] == null
+        ? ('Pending', Tint.amber)
+        : ('In force', Tint.teal);
+    final what = waiverLine(s, w, kind: w['ended'] != null), lasts = waiverLasts(d.db, w), name = (w['sname'] as String?) ?? '';
+    return Row4(
+      [name, what, lasts, state],
+      title: name,
+      meta: '$what · $lasts',
+      right: state,
+      rightTint: tint,
+      icon: Icons.volunteer_activism_outlined,
+      tint: tint,
+      onTap: () => openStudentFees(context, hexOf(w['student'])),
+    );
+  }
+
+  Widget table(String title, List<Map<String, Object?>> rows, double top) => TableGroup(
+    title: '$title · ${rows.length}',
+    top: top,
+    cols: const [Col('Student', 3), Col('Waiver', 3), Col('Lasts', 2), Col('State', 2)],
+    rows: [for (final w in rows) row(w)],
+    empty: 'None.',
+  );
+  final open = [for (final w in d.allWaivers) if (w['ended'] == null) w], ended = [for (final w in d.allWaivers) if (w['ended'] != null) w];
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (open.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(top: 18),
+          child: Note('No waiver is in force now.', tint: Tint.muted),
+        ),
+      for (var k = 0; k < waiverKinds.length; k++)
+        if ([for (final w in open) if (((w['kind'] as int?) ?? 0).clamp(0, 3) == k) w] case final rows when rows.isNotEmpty) table(waiverKinds[k], rows, 18),
+      if (ended.isNotEmpty) table('Ended', ended, 22),
+    ],
+  );
 }
 
 AreaSummary feesSummary(SchoolCtx s) {

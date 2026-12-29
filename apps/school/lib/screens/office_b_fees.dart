@@ -16,6 +16,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'fees_edit.dart';
+import 'fees_optional.dart';
 
 const methods = ['Cash', 'M-Pesa', 'Bank transfer', 'Cheque', 'Sponsor'];
 String methodName(Object? m) => methods[((m as int?) ?? 0).clamp(0, 4)];
@@ -378,13 +379,13 @@ Future<bool> reversePayment(BuildContext context, Map<String, Object?> p) async 
 const pendingWaiversSql = '''SELECT w.*, st.name AS sname FROM waivers w JOIN students st ON st.id = w.student
   WHERE w.staff IS NULL AND w.ended IS NULL ORDER BY w.created''';
 
-String waiverLine(SchoolCtx s, Map<String, Object?> w) {
+String waiverLine(SchoolCtx s, Map<String, Object?> w, {bool kind = true}) {
   final what = w['percent'] != null
       ? '${w['percent']}% of ${(w['line'] as String?)?.toLowerCase() ?? 'the invoice'}'
       : '${cash(s, w['amount'] as int?)} off ${(w['line'] as String?)?.toLowerCase() ?? 'the invoice'}';
   return [
     what,
-    waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 3)],
+    if (kind) waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 3)],
     if ((w['sponsor'] as String?)?.isNotEmpty == true) 'sponsor: ${w['sponsor']}',
     if ((w['reason'] as String?)?.isNotEmpty == true && w['reason'] != waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 3)]) '${w['reason']}',
   ].join(' · ');
@@ -506,6 +507,7 @@ String _together(List<String> names) => names.length < 2 ? names.join() : '${nam
 /// Active students a published structure applies to who have no invoice from it yet: those who
 /// joined after it was published (the engine's `targeted`, less those already invoiced).
 int uninvoiced(Db db, Map<String, Object?> st) {
+  if (chosenOnly(db, st['id'])) return 0; // they are chosen one by one
   const open = 'NOT EXISTS (SELECT 1 FROM invoices i WHERE i.student = t.id AND i.structure = ?)';
   final on = st['resource'] == 1 ? structureGrades(st) : [st['object']];
   return switch (st['resource']) {
@@ -518,7 +520,9 @@ int uninvoiced(Db db, Map<String, Object?> st) {
   };
 }
 
-int perStudent(Db db, Object? structure) => (db.value('SELECT sum(amount) FROM fees WHERE structure = ? AND optional = 0', [structure]) as int?) ?? 0;
+/// What each student pays: the required lines, or all of it when nothing is required (each student chosen for it pays that).
+int perStudent(Db db, Object? structure) =>
+    (db.value('SELECT coalesce(sum(CASE WHEN optional = 0 THEN amount END), sum(amount)) FROM fees WHERE structure = ?', [structure]) as int?) ?? 0;
 
 class StructurePage extends StatelessWidget {
   const StructurePage({super.key, required this.id});
@@ -528,7 +532,7 @@ class StructurePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<Map<String, Object?>?>(
-      tables: const {'structures', 'fees', 'invoices', 'terms', 'students', 'placements'},
+      tables: const {'structures', 'fees', 'invoices', 'terms', 'students', 'placements', 'choices'},
       query: (db, s) {
         final st = db.first('SELECT st.*, t.name AS tname, t.starts AS tstarts FROM structures st LEFT JOIN terms t ON t.id = st.term WHERE st.id = ?', [bytesOf(id)]);
         if (st == null) return null;
@@ -540,6 +544,7 @@ class StructurePage extends StatelessWidget {
           'next': db.first('SELECT id, name, starts FROM terms WHERE starts > ? ORDER BY starts LIMIT 1', [st['tstarts'] ?? 0]),
           'applies': appliesTo(db, st),
           'per': perStudent(db, bytesOf(id)),
+          'chosen': chosenOnly(db, bytesOf(id)) ? takers(db, bytesOf(id)).length : null,
           'missing': st['status'] == 1 ? uninvoiced(db, st) : 0,
         };
       },
@@ -551,6 +556,7 @@ class StructurePage extends StatelessWidget {
         final next = st['next'] as Map<String, Object?>?;
         final invoices = st['invoices'] as int;
         final missing = st['missing'] as int;
+        final chosen = st['chosen'] as int?;
         final canRefresh = missing > 0 && s.access.anywhere('structures', 'refresh');
         final canAdd = status == 0 && s.access.anywhere('fees', 'add');
         final canEditLine = status == 0 && s.access.anywhere('fees', 'edit');
@@ -573,6 +579,8 @@ class StructurePage extends StatelessWidget {
             if (st['needs'] == 1 && s.access.anywhere('structures', 'assign')) Tip(icon: Icons.event_outlined, label: 'Term', primary: true, onPressed: () => chooseTerm(context, st)),
             if (status == 0 && s.access.anywhere('structures', 'publish')) Tip(icon: LucideIcons.send, label: 'Publish', primary: true, onPressed: () => _publish(context, st)),
             if (status == 0 && s.access.anywhere('structures', 'edit')) Tip(icon: LucideIcons.pencil, label: 'Edit', onPressed: () => editStructure(context, st)),
+            if (status == 1 && chosen != null && s.access.anywhere('choices', 'in') && s.access.anywhere('choices', 'out'))
+              Tip(icon: LucideIcons.userPlus, label: 'Students', primary: true, onPressed: () => _students(context, st)),
             if (canRefresh) Tip(icon: Icons.receipt_long_outlined, label: 'Invoice', primary: true, onPressed: () => _refresh(context, st)),
             if (status == 1 && s.access.anywhere('structures', 'copy')) Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _copy(context, st, next)),
             if (status < 2 && s.access.anywhere('structures', 'close'))
@@ -587,7 +595,9 @@ class StructurePage extends StatelessWidget {
           details: [
             ('Applies to', st['applies'] as String),
             if (st['tname'] != null) ('Term', st['tname'] as String),
-            ('Required lines total', cash(s, required)),
+            ('Required', chosen == null ? 'Yes' : 'No, only for students chosen for it'),
+            if (chosen != null) ('Chosen', plural(chosen, 'student')),
+            if (lines.length > 1) ('Required lines total', cash(s, required)),
             if ((waived?['n'] as int? ?? 0) > 0) ('Waived in total', cash(s, waived!['total'] as int)),
             ('Status', structureState(status)),
           ],
@@ -595,12 +605,14 @@ class StructurePage extends StatelessWidget {
             if (editable && lines.isEmpty)
               EmptyPage(
                 icon: Icons.receipt_long_outlined,
-                title: 'No fee lines yet',
-                body: 'Add what each student pays, like tuition or lunch. Optional lines are paid only by those who choose them.',
-                addIcon: canAdd ? LucideIcons.listPlus : null,
-                addLabel: canAdd ? 'Add a fee line' : null,
-                onAdd: canAdd ? () => openLine(context, st) : null,
+                title: 'No amount yet',
+                body: 'Set what each student pays, then publish it.',
+                addIcon: canAdd ? LucideIcons.pencil : null,
+                addLabel: canAdd ? 'Set the amount' : null,
+                onAdd: canAdd ? () => editStructure(context, st) : null,
               )
+            else if (lines.length < 2)
+              const SizedBox.shrink()
             else if (editable)
               Group(
                 title: 'Lines',
@@ -612,7 +624,7 @@ class StructurePage extends StatelessWidget {
                       icon: Icons.receipt_long_outlined,
                       tint: f['optional'] == 1 ? Tint.muted : Tint.ink,
                       title: (f['name'] as String?) ?? '',
-                      meta: f['optional'] == 1 ? 'Optional · guardians choose' : 'Required',
+                      meta: f['optional'] == 1 ? 'Not required · by choice' : 'Required',
                       right: cash(s, f['amount'] as int?),
                       rightTint: Tint.ink,
                       onTap: canEditLine ? () => openLine(context, st, line: f) : null,
@@ -642,9 +654,9 @@ class StructurePage extends StatelessWidget {
                 rows: [
                   for (final f in lines)
                     Row4(
-                      [(f['name'] as String?) ?? '', cash(s, f['amount'] as int?), f['optional'] == 1 ? 'Optional' : 'Yes'],
+                      [(f['name'] as String?) ?? '', cash(s, f['amount'] as int?), f['optional'] == 1 ? 'No' : 'Yes'],
                       title: (f['name'] as String?) ?? '',
-                      meta: f['optional'] == 1 ? 'Optional · guardians choose' : 'Required',
+                      meta: f['optional'] == 1 ? 'Not required · by choice' : 'Required',
                       right: cash(s, f['amount'] as int?),
                       rightTint: Tint.ink,
                       icon: Icons.receipt_long_outlined,
@@ -657,7 +669,7 @@ class StructurePage extends StatelessWidget {
               padding: const EdgeInsets.only(top: 16),
               child: Note(
                 status == 0
-                    ? 'A draft makes no invoices. Publishing makes one for every student it applies to, and then it cannot be edited.'
+                    ? 'A draft makes no invoices. Publishing makes them, and then it cannot be edited.'
                     : 'A published structure cannot be edited, so old invoices never change. Close it, or copy it to next term and edit the copy.',
                 tint: Tint.muted,
               ),
@@ -671,24 +683,68 @@ class StructurePage extends StatelessWidget {
   Future<void> _publish(BuildContext context, Map<String, Object?> st) async {
     final s = School.of(context);
     if ((st['lines'] as List).isEmpty) {
-      await inform(context, title: 'Add a fee line first', body: 'A structure with no lines would make empty invoices. Add what each student pays, then publish.');
+      await inform(context, title: 'Set the amount first', body: 'Edit it and type what each student pays, then publish.');
       return;
     }
+    // One that is not required goes to the students chosen here; a copy starts with last term's.
+    Set<String>? who;
+    if (st['chosen'] != null) {
+      who = await go<Set<String>>(context, ChooseStudentsPage(title: 'Who gets it?', subtitle: '${st['name']}', action: 'Next', students: structureStudents(s.db, st), initial: takers(s.db, st['id'])));
+      if (who == null || !context.mounted) return;
+    }
+    final to = who ?? const <String>{};
     final ok = await confirm(
       context,
       title: 'Publish ${st['name']}?',
-      body: 'An invoice is made for every student in ${st['applies']} and their guardians see it. After this the structure cannot be edited.',
+      body: 'An invoice is made for ${who == null ? 'every student in ${st['applies']}' : plural(who.length, 'student')} and their guardians see it. After this the structure cannot be edited.',
       yes: 'Publish',
     );
     if (!ok) return;
     s.sync.act(
       'structures',
       'publish',
-      StructuresPublish(id: st['id'] as List<int>),
+      StructuresPublish(id: st['id'] as List<int>, students: [for (final x in to) bytesOf(x)]),
       what: 'Published ${st['name']}',
-      local: (l) => upd(l, s.db, 'structures', {'id': st['id'], 'status': 1, 'updated': DateTime.now().millisecondsSinceEpoch}),
+      local: (l) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final left = to.isEmpty ? const <String>{} : takers(s.db, st['id']).difference(to);
+        upd(l, s.db, 'structures', {'id': st['id'], 'status': 1, 'updated': now});
+        for (final f in to.isEmpty ? const <Map<String, Object?>>[] : st['lines'] as List<Map<String, Object?>>) {
+          for (final x in to) {
+            l.put('choices', {'student': bytesOf(x), 'fee': f['id'], 'created': now});
+          }
+          for (final x in left) {
+            l.remove('choices', {'student': bytesOf(x), 'fee': f['id']});
+          }
+        }
+      },
     );
     done('Published. Invoices are being made.', offline: !s.sync.online);
+  }
+
+  /// Who takes a published structure that is not required: switched on they are invoiced, switched off it comes off.
+  Future<void> _students(BuildContext context, Map<String, Object?> st) async {
+    final s = School.of(context);
+    final before = takers(s.db, st['id']), all = structureStudents(s.db, st);
+    final next = await go<Set<String>>(context, ChooseStudentsPage(title: 'Students', subtitle: '${st['name']}', action: 'Save', students: all, initial: before, needOne: false));
+    if (next == null) return;
+    // Someone who left the grade is not on the list, so they are not touched.
+    final names = {for (final h in all) h.id: h.name}, add = next.difference(before), drop = before.intersection(names.keys.toSet()).difference(next);
+    if (add.isEmpty && drop.isEmpty) return;
+    if (drop.isNotEmpty) {
+      if (!context.mounted) return;
+      final ok = await confirm(context, title: 'Take it off ${plural(drop.length, 'student')}?', body: '${st['name']} comes off their unpaid invoice.', yes: 'Save');
+      if (!ok) return;
+    }
+    for (final f in st['lines'] as List<Map<String, Object?>>) {
+      for (final x in add) {
+        takeFee(s, student: bytesOf(x), fee: f['id'] as List<int>, on: true, what: 'Added ${st['name']} for ${names[x]}');
+      }
+      for (final x in drop) {
+        takeFee(s, student: bytesOf(x), fee: f['id'] as List<int>, on: false, what: 'Took ${st['name']} off ${names[x]}');
+      }
+    }
+    done('Saved. Invoices are being updated.', offline: !s.sync.online);
   }
 
   void _refresh(BuildContext context, Map<String, Object?> st) {
