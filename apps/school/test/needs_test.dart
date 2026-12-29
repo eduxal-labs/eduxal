@@ -1,12 +1,12 @@
 // "Needs you": the pill on Today and the red number on a school lead to what needs the person, every kind of item Today makes
 // opens the place where it can be dealt with, and the number shown is the number listed.
 import 'package:eduxal_core/eduxal_core.dart' show LucideIcons;
-import 'package:eduxal_school/screens/academics.dart' show termSectionsFor;
 import 'package:eduxal_school/screens/home_board.dart' show NeedsPill;
 import 'package:eduxal_school/screens/routes.dart';
 import 'package:eduxal_school/ui/home.dart' show NeedsBadge;
 import 'package:eduxal_school/ui/kit.dart' show Item, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
+import 'package:eduxal_school/screens/places.dart' show resolveKey;
 import 'package:eduxal_school/ui/shell.dart' show destsFor;
 import 'package:eduxal_school/ui/today_items.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,7 +126,7 @@ void main() {
       ]) {
         expect(titles, contains(want), reason: 'the school should have made "$want"; got $titles');
       }
-      final keys = {for (final d in destsFor(s.access)) d.key, ...termSectionsFor(s.access).map((x) => x.key), if (s.access.officeAreas.any((a) => a.key == 'fees')) 'fees'};
+      final dests = {'today', 'more', for (final d in destsFor(s.access)) d.key};
       final seen = _Seen();
       late BuildContext at;
       await pumpPage(
@@ -149,8 +149,10 @@ void main() {
         final opened = find.byType(BottomSheet).evaluate().isNotEmpty || find.byType(Dialog).evaluate().isNotEmpty || Navigator.of(at).canPop();
         expect(lands.isNotEmpty || opened || it.go == Go.home, isTrue, reason: '$where leads nowhere');
         for (final k in lands) {
+          // an old key is still a link: it must lead to a menu this person has (a page inside one, 'fees/todo', needs Fees)
           final base = k.contains('/') ? k.split('/').first : k;
-          expect(keys, contains(base), reason: '$where goes to "$k", which this person cannot open');
+          final ok = base == 'fees' ? s.access.officeAreas.any((a) => a.key == 'fees') : resolveKey(k, s.access, dests) != null;
+          expect(ok, isTrue, reason: '$where goes to "$k", which this person cannot open');
         }
         // each item goes where it is dealt with
         final expected = switch (it.go) {
@@ -166,6 +168,19 @@ void main() {
           _ => null,
         };
         if (expected != null) expect(lands, expected, reason: where);
+        // and the key leads to the menu and tab where it is dealt with now
+        final link = lands.isEmpty || lands.first.contains('/') ? null : resolveKey(lands.first, s.access, dests);
+        final menu = switch (it.go) {
+          Go.invites => ('people', 'staff'),
+          Go.incident => ('admin', 'discipline'),
+          Go.visit => ('admin', 'health'),
+          Go.transfers || Go.students => ('people', 'students'),
+          Go.term => ('academics', null),
+          _ => null,
+        };
+        if (menu != null) expect((link?.dest, link?.tab), menu, reason: where);
+        if (it.go == Go.reports) expect(link?.section, 'exams', reason: where);
+        if (it.go == Go.timetable) expect(link?.section, 'timetable', reason: where);
         // close whatever opened before the next
         Navigator.of(at).popUntil((r) => r.isFirst);
         await t.pumpAndSettle();
@@ -182,17 +197,17 @@ void main() {
         Go.scan => 'the scans of the work',
         Go.comments => 'the report comments',
         Go.transfer => 'the transfer of a child',
-        Go.transfers => 'Students',
-        Go.students => 'Students',
-        Go.visit => 'Health',
+        Go.transfers => 'People > Students',
+        Go.students => 'People > Students',
+        Go.visit => 'Administration > Health',
         Go.payments => 'Fees: To do, Structures or Payments',
         Go.waivers => 'Fees: To do',
-        Go.incident => 'Discipline',
-        Go.reports => 'Exams and reports',
+        Go.incident => 'Administration > Discipline',
+        Go.reports => 'Academics > Exams',
         Go.notice => 'the notice',
-        Go.invites => 'Staff',
+        Go.invites => 'People > Staff, with the invites',
         Go.term => 'Academics, where terms are made',
-        Go.timetable => 'Timetable',
+        Go.timetable => 'Academics > Timetable',
         Go.rejected => 'the refused change, with Retry and Discard',
         Go.child => 'the child',
         Go.stream => 'the class',

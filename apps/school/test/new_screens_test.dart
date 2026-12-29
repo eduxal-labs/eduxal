@@ -38,7 +38,11 @@ import 'package:eduxal_school/screens/records_stores.dart';
 import 'package:eduxal_school/screens/requests.dart';
 import 'package:eduxal_school/screens/salaries.dart';
 import 'package:eduxal_school/screens/salaries_runs.dart';
-import 'package:eduxal_school/screens/school_tab.dart';
+import 'package:eduxal_school/screens/academics.dart' show PublishedTimetables;
+import 'package:eduxal_school/screens/admin_tab.dart';
+import 'package:eduxal_school/screens/notices_tab.dart';
+import 'package:eduxal_school/screens/people_tabs.dart';
+import 'package:eduxal_school/screens/places.dart' show PlaceAt;
 import 'package:eduxal_school/screens/fees_edit.dart' show centsOf;
 import 'package:eduxal_school/screens/finance_data.dart';
 import 'package:eduxal_school/sync/school.dart';
@@ -260,7 +264,10 @@ void main() {
         await shot(t, s, 'kitchen-$label', const KitchenPage(), size: size, text: text);
         await shot(t, s, 'stores-$label', const StoresPage(), size: size, text: text);
         await shot(t, s, 'equipment-$label', const EquipmentPage(), size: size, text: text);
-        await shot(t, s, 'school-$label', const SchoolTab(), size: size, text: text);
+        await shot(t, s, 'admin-$label', Scaffold(body: AdminPlace(at: PlaceAt(tab: 'settings'))), size: size, text: text);
+        await shot(t, s, 'notices-$label', Scaffold(body: const NoticesPlace()), size: size, text: text);
+        await shot(t, s, 'timetables-$label', Scaffold(body: const PublishedTimetables()), size: size, text: text);
+        await shot(t, s, 'people-$label', Scaffold(body: PeoplePlace(at: PlaceAt(tab: 'staff'))), size: size, text: text);
       });
 
       testWidgets('Health, Discipline, Charges, Cases, Generated, Children', (t) async {

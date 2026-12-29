@@ -14,7 +14,9 @@ import 'package:eduxal_school/screens/office_b_fees.dart';
 import 'package:eduxal_school/screens/office_fees.dart';
 import 'package:eduxal_school/screens/office_people.dart' show rolesOf, teachesOf;
 import 'package:eduxal_school/screens/records_library.dart';
-import 'package:eduxal_school/screens/school_tab.dart';
+import 'package:eduxal_school/screens/admin_tab.dart';
+import 'package:eduxal_school/screens/people_tabs.dart';
+import 'package:eduxal_school/screens/places.dart';
 import 'package:eduxal_school/screens/waiver_new.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/shell.dart';
@@ -153,21 +155,23 @@ void main() {
       await rest(t);
     });
 
-    testWidgets('the settings of the school have Finance, and People has its sections ($label)', (t) async {
+    testWidgets('the settings of the school have Finance, and People has its tabs ($label)', (t) async {
       final s = await school();
-      await pumpPage(t, s, const SchoolTab(tab: 'settings'), size: size);
+      await pumpPage(t, s, AdminPlace(at: PlaceAt(tab: 'settings')), size: size);
       for (final x in ['M-Pesa', 'Currency', 'Time zone']) {
         expect(find.text(x), findsOneWidget, reason: x);
       }
       await rest(t);
-      await pumpPage(t, s, const SchoolTab(key: Key('people'), tab: 'people'), size: size);
+      await pumpPage(t, s, PeoplePlace(key: const Key('people'), at: PlaceAt(tab: 'staff', sub: 'teachers')), size: size);
       expect(find.text('Staff accounts'), findsNothing);
-      for (final x in ['Students', 'Staff', 'Teachers', 'Departments', 'Roles and access']) {
+      expect(find.text('Roles and access'), findsNothing);
+      // the tabs: one bar or row, each name once; Staff shows twice on a wide screen (its tab and its heading)
+      for (final x in ['Students', 'Guardians', 'Departments', 'Roles']) {
         expect(find.text(x), findsOneWidget, reason: x);
       }
-      await t.tap(find.text('Teachers'));
-      await t.pumpAndSettle();
+      expect(find.text('Staff'), findsWidgets);
       expect(find.text('No teachers yet'), findsOneWidget);
+      expect(find.text('Teachers'), findsOneWidget, reason: 'the sub-tab of Staff');
       expect(t.takeException(), isNull);
       await rest(t);
     });
@@ -273,6 +277,16 @@ void main() {
       ),
       size: const Size(1280, 900),
     );
+    // People, Academics, Finance, Notices and Administration are plain rows that open directly; only the groups open and close
+    for (final x in ['People', 'Finance', 'Notices', 'Administration']) {
+      expect(find.text(x), findsOneWidget, reason: x);
+    }
+    for (final k in ['people', 'finance', 'notices', 'admin']) {
+      expect(find.byKey(ValueKey('nav-$k')), findsOneWidget, reason: k);
+    }
+    await t.tap(find.text('People'));
+    expect(opened, ['people'], reason: 'opens straight away, no accordion');
+    opened.clear();
     expect(find.text('Library'), findsNothing);
     expect(find.text('Stores'), findsNothing);
     await t.tap(find.byKey(const ValueKey('nav-Facilities')));

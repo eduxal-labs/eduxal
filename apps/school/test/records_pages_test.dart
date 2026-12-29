@@ -592,7 +592,7 @@ void main() {
     }
 
     rtest('the boarding switch is no longer in Records: it is a setting of the school', (t) async {
-      // the switch itself lives under School (see the School tests); here Records has no Settings button and no switch row
+      // the switch itself lives under Administration (see the Administration tests); here Records has no Settings button and no switch row
       final s = await school(roles['owner']!(), boarding: false);
       await pump(t, s, const LibraryPage());
       expect(find.byTooltip('Settings'), findsNothing);

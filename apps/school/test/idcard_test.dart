@@ -15,7 +15,7 @@ import 'package:eduxal_school/idcard/idcard_pdf.dart';
 import 'package:eduxal_school/idcard/idcard_settings.dart';
 import 'package:eduxal_school/idcard/idcard_view.dart';
 import 'package:eduxal_school/screens/office_a_students.dart' show StudentPage;
-import 'package:eduxal_school/screens/school_tab.dart' show schoolTabKeys;
+import 'package:eduxal_school/screens/places.dart' show adminTabKeys;
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
@@ -904,14 +904,14 @@ void main() {
       (t) async {
         for (final owner in [true]) {
           final s = await as(const {}, owner: owner);
-          expect(schoolTabKeys(s.access), contains('settings'));
+          expect(adminTabKeys(s.access), contains('settings'));
         }
         expect(
-          schoolTabKeys((await as(officeMay)).access),
+          adminTabKeys((await as(officeMay)).access),
           contains('settings'),
         );
         expect(
-          schoolTabKeys((await as(staffMay)).access),
+          adminTabKeys((await as(staffMay)).access),
           isNot(contains('settings')),
         );
         expect(mayChangeIdCard(await as(staffMay)), isFalse);
