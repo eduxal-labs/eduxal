@@ -91,6 +91,9 @@ enum Resource {
   RESOURCE_PAYSLIPS = 81;
   RESOURCE_CLOSINGS = 82;
   RESOURCE_TALLIES = 83;
+  RESOURCE_OWN_QUESTIONS = 90;
+  RESOURCE_OWN_VERSIONS = 91;
+  RESOURCE_COMMENTS = 92;
   RESOURCE_STORES = 110;
   RESOURCE_STOCK = 111;
   RESOURCE_BATCHES = 112;
@@ -2052,6 +2055,63 @@ message ClosingsReopen {
 // ---- tallies (83) ----
 enum TalliesAction {
   TALLIES_VIEW = 0; // View (read)
+}
+
+// ---- own_questions (90) ----
+enum OwnQuestionsAction {
+  OWN_QUESTIONS_LIST = 0; // List (read)
+  OWN_QUESTIONS_VIEW = 1; // View (read)
+  OWN_QUESTIONS_ADD = 2; // Add
+  OWN_QUESTIONS_EDIT = 3; // Edit
+  OWN_QUESTIONS_ARCHIVE = 4; // Archive
+  OWN_QUESTIONS_RESTORE = 5; // Restore
+  OWN_QUESTIONS_DELETE = 6; // Delete
+  OWN_QUESTIONS_USE = 7; // Put on work
+}
+message OwnQuestionsAdd {
+  bytes id = 1; // 12-byte id
+  bytes lesson = 2; // 12-byte id
+  sint64 kind = 3;
+  sint64 difficulty = 4;
+  bytes version = 5; // 12-byte id
+  string body = 6;
+}
+message OwnQuestionsEdit {
+  bytes id = 1; // 12-byte id
+  bytes version = 2; // 12-byte id
+  string body = 3;
+  optional sint64 kind = 4;
+  optional sint64 difficulty = 5;
+}
+message OwnQuestionsArchive {
+  bytes id = 1; // 12-byte id
+}
+message OwnQuestionsRestore {
+  bytes id = 1; // 12-byte id
+}
+message OwnQuestionsDelete {
+  bytes id = 1; // 12-byte id
+}
+message OwnQuestionsUse {
+  bytes id = 1; // 12-byte id
+  bytes version = 2; // 12-byte id
+}
+
+// ---- comments (92) ----
+enum CommentsAction {
+  COMMENTS_LIST = 0; // List (read)
+  COMMENTS_VIEW = 1; // View (read)
+  COMMENTS_SEND = 2; // Send
+}
+message CommentsSend {
+  bytes id = 1; // 12-byte id
+  sint64 kind = 2;
+  bytes lesson = 3; // 12-byte id
+  bytes item = 4; // 12-byte id
+  bytes version = 5; // 12-byte id
+  optional string part = 6;
+  sint64 reason = 7;
+  string body = 8;
 }
 
 // ---- stores (110) ----

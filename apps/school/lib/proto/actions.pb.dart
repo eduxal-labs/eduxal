@@ -20972,6 +20972,640 @@ class ClosingsReopen extends $pb.GeneratedMessage {
   void clearReason() => $_clearField(2);
 }
 
+class OwnQuestionsAdd extends $pb.GeneratedMessage {
+  factory OwnQuestionsAdd({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? lesson,
+    $fixnum.Int64? kind,
+    $fixnum.Int64? difficulty,
+    $core.List<$core.int>? version,
+    $core.String? body,
+  }) {
+    final result = OwnQuestionsAdd._();
+    if (id != null) result.id = id;
+    if (lesson != null) result.lesson = lesson;
+    if (kind != null) result.kind = kind;
+    if (difficulty != null) result.difficulty = difficulty;
+    if (version != null) result.version = version;
+    if (body != null) result.body = body;
+    return result;
+  }
+
+  OwnQuestionsAdd._();
+
+  factory OwnQuestionsAdd.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsAdd()..mergeFromBuffer(data, registry);
+  factory OwnQuestionsAdd.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsAdd()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OwnQuestionsAdd',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: OwnQuestionsAdd.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'lesson', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        4, _omitFieldNames ? '' : 'difficulty', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OY)
+    ..aOS(6, _omitFieldNames ? '' : 'body')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsAdd clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsAdd copyWith(void Function(OwnQuestionsAdd) updates) =>
+      super.copyWith((message) => updates(message as OwnQuestionsAdd))
+          as OwnQuestionsAdd;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use OwnQuestionsAdd() / OwnQuestionsAdd.new instead')
+  static OwnQuestionsAdd create() => OwnQuestionsAdd._();
+  static $pb.GeneratedMessage $_createMessage() => OwnQuestionsAdd._();
+  @$core.override
+  OwnQuestionsAdd createEmptyInstance() => OwnQuestionsAdd._();
+  @$core.pragma('dart2js:noInline')
+  static OwnQuestionsAdd getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<OwnQuestionsAdd>(
+          OwnQuestionsAdd.$_createMessage);
+  static OwnQuestionsAdd? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get lesson => $_getN(1);
+  @$pb.TagNumber(2)
+  set lesson($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLesson() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLesson() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get kind => $_getI64(2);
+  @$pb.TagNumber(3)
+  set kind($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasKind() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearKind() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get difficulty => $_getI64(3);
+  @$pb.TagNumber(4)
+  set difficulty($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDifficulty() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDifficulty() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get version => $_getN(4);
+  @$pb.TagNumber(5)
+  set version($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasVersion() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearVersion() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get body => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set body($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBody() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBody() => $_clearField(6);
+}
+
+class OwnQuestionsEdit extends $pb.GeneratedMessage {
+  factory OwnQuestionsEdit({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? version,
+    $core.String? body,
+    $fixnum.Int64? kind,
+    $fixnum.Int64? difficulty,
+  }) {
+    final result = OwnQuestionsEdit._();
+    if (id != null) result.id = id;
+    if (version != null) result.version = version;
+    if (body != null) result.body = body;
+    if (kind != null) result.kind = kind;
+    if (difficulty != null) result.difficulty = difficulty;
+    return result;
+  }
+
+  OwnQuestionsEdit._();
+
+  factory OwnQuestionsEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsEdit()..mergeFromBuffer(data, registry);
+  factory OwnQuestionsEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OwnQuestionsEdit',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: OwnQuestionsEdit.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OY)
+    ..aOS(3, _omitFieldNames ? '' : 'body')
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'difficulty', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsEdit copyWith(void Function(OwnQuestionsEdit) updates) =>
+      super.copyWith((message) => updates(message as OwnQuestionsEdit))
+          as OwnQuestionsEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use OwnQuestionsEdit() / OwnQuestionsEdit.new instead')
+  static OwnQuestionsEdit create() => OwnQuestionsEdit._();
+  static $pb.GeneratedMessage $_createMessage() => OwnQuestionsEdit._();
+  @$core.override
+  OwnQuestionsEdit createEmptyInstance() => OwnQuestionsEdit._();
+  @$core.pragma('dart2js:noInline')
+  static OwnQuestionsEdit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<OwnQuestionsEdit>(
+          OwnQuestionsEdit.$_createMessage);
+  static OwnQuestionsEdit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get version => $_getN(1);
+  @$pb.TagNumber(2)
+  set version($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get body => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set body($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBody() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBody() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get kind => $_getI64(3);
+  @$pb.TagNumber(4)
+  set kind($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasKind() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearKind() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get difficulty => $_getI64(4);
+  @$pb.TagNumber(5)
+  set difficulty($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDifficulty() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDifficulty() => $_clearField(5);
+}
+
+class OwnQuestionsArchive extends $pb.GeneratedMessage {
+  factory OwnQuestionsArchive({
+    $core.List<$core.int>? id,
+  }) {
+    final result = OwnQuestionsArchive._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  OwnQuestionsArchive._();
+
+  factory OwnQuestionsArchive.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsArchive()..mergeFromBuffer(data, registry);
+  factory OwnQuestionsArchive.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsArchive()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OwnQuestionsArchive',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: OwnQuestionsArchive.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsArchive clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsArchive copyWith(void Function(OwnQuestionsArchive) updates) =>
+      super.copyWith((message) => updates(message as OwnQuestionsArchive))
+          as OwnQuestionsArchive;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use OwnQuestionsArchive() / OwnQuestionsArchive.new instead')
+  static OwnQuestionsArchive create() => OwnQuestionsArchive._();
+  static $pb.GeneratedMessage $_createMessage() => OwnQuestionsArchive._();
+  @$core.override
+  OwnQuestionsArchive createEmptyInstance() => OwnQuestionsArchive._();
+  @$core.pragma('dart2js:noInline')
+  static OwnQuestionsArchive getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<OwnQuestionsArchive>(
+          OwnQuestionsArchive.$_createMessage);
+  static OwnQuestionsArchive? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class OwnQuestionsRestore extends $pb.GeneratedMessage {
+  factory OwnQuestionsRestore({
+    $core.List<$core.int>? id,
+  }) {
+    final result = OwnQuestionsRestore._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  OwnQuestionsRestore._();
+
+  factory OwnQuestionsRestore.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsRestore()..mergeFromBuffer(data, registry);
+  factory OwnQuestionsRestore.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsRestore()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OwnQuestionsRestore',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: OwnQuestionsRestore.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsRestore clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsRestore copyWith(void Function(OwnQuestionsRestore) updates) =>
+      super.copyWith((message) => updates(message as OwnQuestionsRestore))
+          as OwnQuestionsRestore;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use OwnQuestionsRestore() / OwnQuestionsRestore.new instead')
+  static OwnQuestionsRestore create() => OwnQuestionsRestore._();
+  static $pb.GeneratedMessage $_createMessage() => OwnQuestionsRestore._();
+  @$core.override
+  OwnQuestionsRestore createEmptyInstance() => OwnQuestionsRestore._();
+  @$core.pragma('dart2js:noInline')
+  static OwnQuestionsRestore getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<OwnQuestionsRestore>(
+          OwnQuestionsRestore.$_createMessage);
+  static OwnQuestionsRestore? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class OwnQuestionsDelete extends $pb.GeneratedMessage {
+  factory OwnQuestionsDelete({
+    $core.List<$core.int>? id,
+  }) {
+    final result = OwnQuestionsDelete._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  OwnQuestionsDelete._();
+
+  factory OwnQuestionsDelete.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsDelete()..mergeFromBuffer(data, registry);
+  factory OwnQuestionsDelete.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsDelete()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OwnQuestionsDelete',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: OwnQuestionsDelete.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsDelete clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsDelete copyWith(void Function(OwnQuestionsDelete) updates) =>
+      super.copyWith((message) => updates(message as OwnQuestionsDelete))
+          as OwnQuestionsDelete;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use OwnQuestionsDelete() / OwnQuestionsDelete.new instead')
+  static OwnQuestionsDelete create() => OwnQuestionsDelete._();
+  static $pb.GeneratedMessage $_createMessage() => OwnQuestionsDelete._();
+  @$core.override
+  OwnQuestionsDelete createEmptyInstance() => OwnQuestionsDelete._();
+  @$core.pragma('dart2js:noInline')
+  static OwnQuestionsDelete getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<OwnQuestionsDelete>(
+          OwnQuestionsDelete.$_createMessage);
+  static OwnQuestionsDelete? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class OwnQuestionsUse extends $pb.GeneratedMessage {
+  factory OwnQuestionsUse({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? version,
+  }) {
+    final result = OwnQuestionsUse._();
+    if (id != null) result.id = id;
+    if (version != null) result.version = version;
+    return result;
+  }
+
+  OwnQuestionsUse._();
+
+  factory OwnQuestionsUse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsUse()..mergeFromBuffer(data, registry);
+  factory OwnQuestionsUse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OwnQuestionsUse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OwnQuestionsUse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: OwnQuestionsUse.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsUse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OwnQuestionsUse copyWith(void Function(OwnQuestionsUse) updates) =>
+      super.copyWith((message) => updates(message as OwnQuestionsUse))
+          as OwnQuestionsUse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use OwnQuestionsUse() / OwnQuestionsUse.new instead')
+  static OwnQuestionsUse create() => OwnQuestionsUse._();
+  static $pb.GeneratedMessage $_createMessage() => OwnQuestionsUse._();
+  @$core.override
+  OwnQuestionsUse createEmptyInstance() => OwnQuestionsUse._();
+  @$core.pragma('dart2js:noInline')
+  static OwnQuestionsUse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<OwnQuestionsUse>(
+          OwnQuestionsUse.$_createMessage);
+  static OwnQuestionsUse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get version => $_getN(1);
+  @$pb.TagNumber(2)
+  set version($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVersion() => $_clearField(2);
+}
+
+class CommentsSend extends $pb.GeneratedMessage {
+  factory CommentsSend({
+    $core.List<$core.int>? id,
+    $fixnum.Int64? kind,
+    $core.List<$core.int>? lesson,
+    $core.List<$core.int>? item,
+    $core.List<$core.int>? version,
+    $core.String? part,
+    $fixnum.Int64? reason,
+    $core.String? body,
+  }) {
+    final result = CommentsSend._();
+    if (id != null) result.id = id;
+    if (kind != null) result.kind = kind;
+    if (lesson != null) result.lesson = lesson;
+    if (item != null) result.item = item;
+    if (version != null) result.version = version;
+    if (part != null) result.part = part;
+    if (reason != null) result.reason = reason;
+    if (body != null) result.body = body;
+    return result;
+  }
+
+  CommentsSend._();
+
+  factory CommentsSend.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommentsSend()..mergeFromBuffer(data, registry);
+  factory CommentsSend.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommentsSend()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CommentsSend',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: CommentsSend.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'lesson', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'item', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OY)
+    ..aOS(6, _omitFieldNames ? '' : 'part')
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'reason', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(8, _omitFieldNames ? '' : 'body')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommentsSend clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommentsSend copyWith(void Function(CommentsSend) updates) =>
+      super.copyWith((message) => updates(message as CommentsSend))
+          as CommentsSend;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CommentsSend() / CommentsSend.new instead')
+  static CommentsSend create() => CommentsSend._();
+  static $pb.GeneratedMessage $_createMessage() => CommentsSend._();
+  @$core.override
+  CommentsSend createEmptyInstance() => CommentsSend._();
+  @$core.pragma('dart2js:noInline')
+  static CommentsSend getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CommentsSend>(
+          CommentsSend.$_createMessage);
+  static CommentsSend? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get kind => $_getI64(1);
+  @$pb.TagNumber(2)
+  set kind($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get lesson => $_getN(2);
+  @$pb.TagNumber(3)
+  set lesson($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLesson() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLesson() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get item => $_getN(3);
+  @$pb.TagNumber(4)
+  set item($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasItem() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearItem() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get version => $_getN(4);
+  @$pb.TagNumber(5)
+  set version($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasVersion() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearVersion() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get part => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set part($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPart() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPart() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get reason => $_getI64(6);
+  @$pb.TagNumber(7)
+  set reason($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasReason() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearReason() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get body => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set body($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasBody() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearBody() => $_clearField(8);
+}
+
 class StoresAdd extends $pb.GeneratedMessage {
   factory StoresAdd({
     $core.List<$core.int>? id,

@@ -183,6 +183,12 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(82, _omitEnumNames ? '' : 'RESOURCE_CLOSINGS');
   static const Resource RESOURCE_TALLIES =
       Resource._(83, _omitEnumNames ? '' : 'RESOURCE_TALLIES');
+  static const Resource RESOURCE_OWN_QUESTIONS =
+      Resource._(90, _omitEnumNames ? '' : 'RESOURCE_OWN_QUESTIONS');
+  static const Resource RESOURCE_OWN_VERSIONS =
+      Resource._(91, _omitEnumNames ? '' : 'RESOURCE_OWN_VERSIONS');
+  static const Resource RESOURCE_COMMENTS =
+      Resource._(92, _omitEnumNames ? '' : 'RESOURCE_COMMENTS');
   static const Resource RESOURCE_STORES =
       Resource._(110, _omitEnumNames ? '' : 'RESOURCE_STORES');
   static const Resource RESOURCE_STOCK =
@@ -329,6 +335,9 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_PAYSLIPS,
     RESOURCE_CLOSINGS,
     RESOURCE_TALLIES,
+    RESOURCE_OWN_QUESTIONS,
+    RESOURCE_OWN_VERSIONS,
+    RESOURCE_COMMENTS,
     RESOURCE_STORES,
     RESOURCE_STOCK,
     RESOURCE_BATCHES,
@@ -2548,6 +2557,67 @@ class TalliesAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const TalliesAction._(super.value, super.name);
+}
+
+/// ---- own_questions (90) ----
+class OwnQuestionsAction extends $pb.ProtobufEnum {
+  static const OwnQuestionsAction OWN_QUESTIONS_LIST =
+      OwnQuestionsAction._(0, _omitEnumNames ? '' : 'OWN_QUESTIONS_LIST');
+  static const OwnQuestionsAction OWN_QUESTIONS_VIEW =
+      OwnQuestionsAction._(1, _omitEnumNames ? '' : 'OWN_QUESTIONS_VIEW');
+  static const OwnQuestionsAction OWN_QUESTIONS_ADD =
+      OwnQuestionsAction._(2, _omitEnumNames ? '' : 'OWN_QUESTIONS_ADD');
+  static const OwnQuestionsAction OWN_QUESTIONS_EDIT =
+      OwnQuestionsAction._(3, _omitEnumNames ? '' : 'OWN_QUESTIONS_EDIT');
+  static const OwnQuestionsAction OWN_QUESTIONS_ARCHIVE =
+      OwnQuestionsAction._(4, _omitEnumNames ? '' : 'OWN_QUESTIONS_ARCHIVE');
+  static const OwnQuestionsAction OWN_QUESTIONS_RESTORE =
+      OwnQuestionsAction._(5, _omitEnumNames ? '' : 'OWN_QUESTIONS_RESTORE');
+  static const OwnQuestionsAction OWN_QUESTIONS_DELETE =
+      OwnQuestionsAction._(6, _omitEnumNames ? '' : 'OWN_QUESTIONS_DELETE');
+  static const OwnQuestionsAction OWN_QUESTIONS_USE =
+      OwnQuestionsAction._(7, _omitEnumNames ? '' : 'OWN_QUESTIONS_USE');
+
+  static const $core.List<OwnQuestionsAction> values = <OwnQuestionsAction>[
+    OWN_QUESTIONS_LIST,
+    OWN_QUESTIONS_VIEW,
+    OWN_QUESTIONS_ADD,
+    OWN_QUESTIONS_EDIT,
+    OWN_QUESTIONS_ARCHIVE,
+    OWN_QUESTIONS_RESTORE,
+    OWN_QUESTIONS_DELETE,
+    OWN_QUESTIONS_USE,
+  ];
+
+  static final $core.List<OwnQuestionsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
+  static OwnQuestionsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const OwnQuestionsAction._(super.value, super.name);
+}
+
+/// ---- comments (92) ----
+class CommentsAction extends $pb.ProtobufEnum {
+  static const CommentsAction COMMENTS_LIST =
+      CommentsAction._(0, _omitEnumNames ? '' : 'COMMENTS_LIST');
+  static const CommentsAction COMMENTS_VIEW =
+      CommentsAction._(1, _omitEnumNames ? '' : 'COMMENTS_VIEW');
+  static const CommentsAction COMMENTS_SEND =
+      CommentsAction._(2, _omitEnumNames ? '' : 'COMMENTS_SEND');
+
+  static const $core.List<CommentsAction> values = <CommentsAction>[
+    COMMENTS_LIST,
+    COMMENTS_VIEW,
+    COMMENTS_SEND,
+  ];
+
+  static final $core.List<CommentsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static CommentsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CommentsAction._(super.value, super.name);
 }
 
 /// ---- stores (110) ----

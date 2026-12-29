@@ -103,6 +103,9 @@ const Resource$json = {
     {'1': 'RESOURCE_PAYSLIPS', '2': 81},
     {'1': 'RESOURCE_CLOSINGS', '2': 82},
     {'1': 'RESOURCE_TALLIES', '2': 83},
+    {'1': 'RESOURCE_OWN_QUESTIONS', '2': 90},
+    {'1': 'RESOURCE_OWN_VERSIONS', '2': 91},
+    {'1': 'RESOURCE_COMMENTS', '2': 92},
     {'1': 'RESOURCE_STORES', '2': 110},
     {'1': 'RESOURCE_STOCK', '2': 111},
     {'1': 'RESOURCE_BATCHES', '2': 112},
@@ -172,19 +175,20 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'JDSEFTRVMQSxISCg5SRVNPVVJDRV9ORUVEUxBMEhcKE1JFU09VUkNFX0RFTElWRVJJRVMQTRIQ'
     'CgxSRVNPVVJDRV9QQVkQThIUChBSRVNPVVJDRV9BREpVU1RTEE8SEQoNUkVTT1VSQ0VfUlVOUx'
     'BQEhUKEVJFU09VUkNFX1BBWVNMSVBTEFESFQoRUkVTT1VSQ0VfQ0xPU0lOR1MQUhIUChBSRVNP'
-    'VVJDRV9UQUxMSUVTEFMSEwoPUkVTT1VSQ0VfU1RPUkVTEG4SEgoOUkVTT1VSQ0VfU1RPQ0sQbx'
-    'IUChBSRVNPVVJDRV9CQVRDSEVTEHASFgoSUkVTT1VSQ0VfTU9WRU1FTlRTEHESEwoPUkVTT1VS'
-    'Q0VfQ09VTlRTEHISEwoPUkVTT1VSQ0VfQVNTRVRTEHMSFQoRUkVTT1VSQ0VfU0VSVklDRVMQdB'
-    'ISCg5SRVNPVVJDRV9CT09LUxB1EhMKD1JFU09VUkNFX0NPUElFUxB2EhIKDlJFU09VUkNFX0xP'
-    'QU5TEHcSEwoPUkVTT1VSQ0VfSE9VU0VTEHgSFwoTUkVTT1VSQ0VfSE9VU0VTVEFGRhB5EhIKDl'
-    'JFU09VUkNFX0NVQkVTEHoSEQoNUkVTT1VSQ0VfQkVEUxB7EhIKDlJFU09VUkNFX1JPTExTEHwS'
-    'EwoPUkVTT1VSQ0VfTEVBVkVTEH0SEgoOUkVTT1VSQ0VfTUVOVVMQfhISCg5SRVNPVVJDRV9NRU'
-    'FMUxB/EhIKDVJFU09VUkNFX0xBQlMQgAESFgoRUkVTT1VSQ0VfQk9PS0lOR1MQgQESFQoQUkVT'
-    'T1VSQ0VfS0VFUElORxCCARITCg5SRVNPVVJDRV9ET1NFUxCHARIWChFSRVNPVVJDRV9SRVNUT0'
-    'NLUxCIARITCg5SRVNPVVJDRV9DQVNFUxCJARIYChNSRVNPVVJDRV9TVEFURU1FTlRTEIoBEhQK'
-    'D1JFU09VUkNFX0xFVkVMUxCLARIWChFSRVNPVVJDRV9DT05UQUNUUxCMARIVChBSRVNPVVJDRV'
-    '9EQU1BR0VTEI0BEhQKD1JFU09VUkNFX1NIQVJFUxCOARIXChJSRVNPVVJDRV9SRVZFUlNBTFMQ'
-    'jwE=');
+    'VVJDRV9UQUxMSUVTEFMSGgoWUkVTT1VSQ0VfT1dOX1FVRVNUSU9OUxBaEhkKFVJFU09VUkNFX0'
+    '9XTl9WRVJTSU9OUxBbEhUKEVJFU09VUkNFX0NPTU1FTlRTEFwSEwoPUkVTT1VSQ0VfU1RPUkVT'
+    'EG4SEgoOUkVTT1VSQ0VfU1RPQ0sQbxIUChBSRVNPVVJDRV9CQVRDSEVTEHASFgoSUkVTT1VSQ0'
+    'VfTU9WRU1FTlRTEHESEwoPUkVTT1VSQ0VfQ09VTlRTEHISEwoPUkVTT1VSQ0VfQVNTRVRTEHMS'
+    'FQoRUkVTT1VSQ0VfU0VSVklDRVMQdBISCg5SRVNPVVJDRV9CT09LUxB1EhMKD1JFU09VUkNFX0'
+    'NPUElFUxB2EhIKDlJFU09VUkNFX0xPQU5TEHcSEwoPUkVTT1VSQ0VfSE9VU0VTEHgSFwoTUkVT'
+    'T1VSQ0VfSE9VU0VTVEFGRhB5EhIKDlJFU09VUkNFX0NVQkVTEHoSEQoNUkVTT1VSQ0VfQkVEUx'
+    'B7EhIKDlJFU09VUkNFX1JPTExTEHwSEwoPUkVTT1VSQ0VfTEVBVkVTEH0SEgoOUkVTT1VSQ0Vf'
+    'TUVOVVMQfhISCg5SRVNPVVJDRV9NRUFMUxB/EhIKDVJFU09VUkNFX0xBQlMQgAESFgoRUkVTT1'
+    'VSQ0VfQk9PS0lOR1MQgQESFQoQUkVTT1VSQ0VfS0VFUElORxCCARITCg5SRVNPVVJDRV9ET1NF'
+    'UxCHARIWChFSRVNPVVJDRV9SRVNUT0NLUxCIARITCg5SRVNPVVJDRV9DQVNFUxCJARIYChNSRV'
+    'NPVVJDRV9TVEFURU1FTlRTEIoBEhQKD1JFU09VUkNFX0xFVkVMUxCLARIWChFSRVNPVVJDRV9D'
+    'T05UQUNUUxCMARIVChBSRVNPVVJDRV9EQU1BR0VTEI0BEhQKD1JFU09VUkNFX1NIQVJFUxCOAR'
+    'IXChJSRVNPVVJDRV9SRVZFUlNBTFMQjwE=');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -1519,6 +1523,43 @@ const TalliesAction$json = {
 /// Descriptor for `TalliesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List talliesActionDescriptor =
     $convert.base64Decode('Cg1UYWxsaWVzQWN0aW9uEhAKDFRBTExJRVNfVklFVxAA');
+
+@$core.Deprecated('Use ownQuestionsActionDescriptor instead')
+const OwnQuestionsAction$json = {
+  '1': 'OwnQuestionsAction',
+  '2': [
+    {'1': 'OWN_QUESTIONS_LIST', '2': 0},
+    {'1': 'OWN_QUESTIONS_VIEW', '2': 1},
+    {'1': 'OWN_QUESTIONS_ADD', '2': 2},
+    {'1': 'OWN_QUESTIONS_EDIT', '2': 3},
+    {'1': 'OWN_QUESTIONS_ARCHIVE', '2': 4},
+    {'1': 'OWN_QUESTIONS_RESTORE', '2': 5},
+    {'1': 'OWN_QUESTIONS_DELETE', '2': 6},
+    {'1': 'OWN_QUESTIONS_USE', '2': 7},
+  ],
+};
+
+/// Descriptor for `OwnQuestionsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List ownQuestionsActionDescriptor = $convert.base64Decode(
+    'ChJPd25RdWVzdGlvbnNBY3Rpb24SFgoST1dOX1FVRVNUSU9OU19MSVNUEAASFgoST1dOX1FVRV'
+    'NUSU9OU19WSUVXEAESFQoRT1dOX1FVRVNUSU9OU19BREQQAhIWChJPV05fUVVFU1RJT05TX0VE'
+    'SVQQAxIZChVPV05fUVVFU1RJT05TX0FSQ0hJVkUQBBIZChVPV05fUVVFU1RJT05TX1JFU1RPUk'
+    'UQBRIYChRPV05fUVVFU1RJT05TX0RFTEVURRAGEhUKEU9XTl9RVUVTVElPTlNfVVNFEAc=');
+
+@$core.Deprecated('Use commentsActionDescriptor instead')
+const CommentsAction$json = {
+  '1': 'CommentsAction',
+  '2': [
+    {'1': 'COMMENTS_LIST', '2': 0},
+    {'1': 'COMMENTS_VIEW', '2': 1},
+    {'1': 'COMMENTS_SEND', '2': 2},
+  ],
+};
+
+/// Descriptor for `CommentsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List commentsActionDescriptor = $convert.base64Decode(
+    'Cg5Db21tZW50c0FjdGlvbhIRCg1DT01NRU5UU19MSVNUEAASEQoNQ09NTUVOVFNfVklFVxABEh'
+    'EKDUNPTU1FTlRTX1NFTkQQAg==');
 
 @$core.Deprecated('Use storesActionDescriptor instead')
 const StoresAction$json = {
@@ -6863,6 +6904,131 @@ const ClosingsReopen$json = {
 final $typed_data.Uint8List closingsReopenDescriptor = $convert.base64Decode(
     'Cg5DbG9zaW5nc1Jlb3BlbhIOCgJpZBgBIAEoDFICaWQSFgoGcmVhc29uGAIgASgJUgZyZWFzb2'
     '4=');
+
+@$core.Deprecated('Use ownQuestionsAddDescriptor instead')
+const OwnQuestionsAdd$json = {
+  '1': 'OwnQuestionsAdd',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'lesson', '3': 2, '4': 1, '5': 12, '10': 'lesson'},
+    {'1': 'kind', '3': 3, '4': 1, '5': 18, '10': 'kind'},
+    {'1': 'difficulty', '3': 4, '4': 1, '5': 18, '10': 'difficulty'},
+    {'1': 'version', '3': 5, '4': 1, '5': 12, '10': 'version'},
+    {'1': 'body', '3': 6, '4': 1, '5': 9, '10': 'body'},
+  ],
+};
+
+/// Descriptor for `OwnQuestionsAdd`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ownQuestionsAddDescriptor = $convert.base64Decode(
+    'Cg9Pd25RdWVzdGlvbnNBZGQSDgoCaWQYASABKAxSAmlkEhYKBmxlc3NvbhgCIAEoDFIGbGVzc2'
+    '9uEhIKBGtpbmQYAyABKBJSBGtpbmQSHgoKZGlmZmljdWx0eRgEIAEoElIKZGlmZmljdWx0eRIY'
+    'Cgd2ZXJzaW9uGAUgASgMUgd2ZXJzaW9uEhIKBGJvZHkYBiABKAlSBGJvZHk=');
+
+@$core.Deprecated('Use ownQuestionsEditDescriptor instead')
+const OwnQuestionsEdit$json = {
+  '1': 'OwnQuestionsEdit',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'version', '3': 2, '4': 1, '5': 12, '10': 'version'},
+    {'1': 'body', '3': 3, '4': 1, '5': 9, '10': 'body'},
+    {'1': 'kind', '3': 4, '4': 1, '5': 18, '9': 0, '10': 'kind', '17': true},
+    {
+      '1': 'difficulty',
+      '3': 5,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'difficulty',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_kind'},
+    {'1': '_difficulty'},
+  ],
+};
+
+/// Descriptor for `OwnQuestionsEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ownQuestionsEditDescriptor = $convert.base64Decode(
+    'ChBPd25RdWVzdGlvbnNFZGl0Eg4KAmlkGAEgASgMUgJpZBIYCgd2ZXJzaW9uGAIgASgMUgd2ZX'
+    'JzaW9uEhIKBGJvZHkYAyABKAlSBGJvZHkSFwoEa2luZBgEIAEoEkgAUgRraW5kiAEBEiMKCmRp'
+    'ZmZpY3VsdHkYBSABKBJIAVIKZGlmZmljdWx0eYgBAUIHCgVfa2luZEINCgtfZGlmZmljdWx0eQ'
+    '==');
+
+@$core.Deprecated('Use ownQuestionsArchiveDescriptor instead')
+const OwnQuestionsArchive$json = {
+  '1': 'OwnQuestionsArchive',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `OwnQuestionsArchive`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ownQuestionsArchiveDescriptor = $convert
+    .base64Decode('ChNPd25RdWVzdGlvbnNBcmNoaXZlEg4KAmlkGAEgASgMUgJpZA==');
+
+@$core.Deprecated('Use ownQuestionsRestoreDescriptor instead')
+const OwnQuestionsRestore$json = {
+  '1': 'OwnQuestionsRestore',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `OwnQuestionsRestore`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ownQuestionsRestoreDescriptor = $convert
+    .base64Decode('ChNPd25RdWVzdGlvbnNSZXN0b3JlEg4KAmlkGAEgASgMUgJpZA==');
+
+@$core.Deprecated('Use ownQuestionsDeleteDescriptor instead')
+const OwnQuestionsDelete$json = {
+  '1': 'OwnQuestionsDelete',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `OwnQuestionsDelete`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ownQuestionsDeleteDescriptor =
+    $convert.base64Decode('ChJPd25RdWVzdGlvbnNEZWxldGUSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use ownQuestionsUseDescriptor instead')
+const OwnQuestionsUse$json = {
+  '1': 'OwnQuestionsUse',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'version', '3': 2, '4': 1, '5': 12, '10': 'version'},
+  ],
+};
+
+/// Descriptor for `OwnQuestionsUse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ownQuestionsUseDescriptor = $convert.base64Decode(
+    'Cg9Pd25RdWVzdGlvbnNVc2USDgoCaWQYASABKAxSAmlkEhgKB3ZlcnNpb24YAiABKAxSB3Zlcn'
+    'Npb24=');
+
+@$core.Deprecated('Use commentsSendDescriptor instead')
+const CommentsSend$json = {
+  '1': 'CommentsSend',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'kind', '3': 2, '4': 1, '5': 18, '10': 'kind'},
+    {'1': 'lesson', '3': 3, '4': 1, '5': 12, '10': 'lesson'},
+    {'1': 'item', '3': 4, '4': 1, '5': 12, '10': 'item'},
+    {'1': 'version', '3': 5, '4': 1, '5': 12, '10': 'version'},
+    {'1': 'part', '3': 6, '4': 1, '5': 9, '9': 0, '10': 'part', '17': true},
+    {'1': 'reason', '3': 7, '4': 1, '5': 18, '10': 'reason'},
+    {'1': 'body', '3': 8, '4': 1, '5': 9, '10': 'body'},
+  ],
+  '8': [
+    {'1': '_part'},
+  ],
+};
+
+/// Descriptor for `CommentsSend`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List commentsSendDescriptor = $convert.base64Decode(
+    'CgxDb21tZW50c1NlbmQSDgoCaWQYASABKAxSAmlkEhIKBGtpbmQYAiABKBJSBGtpbmQSFgoGbG'
+    'Vzc29uGAMgASgMUgZsZXNzb24SEgoEaXRlbRgEIAEoDFIEaXRlbRIYCgd2ZXJzaW9uGAUgASgM'
+    'Ugd2ZXJzaW9uEhcKBHBhcnQYBiABKAlIAFIEcGFydIgBARIWCgZyZWFzb24YByABKBJSBnJlYX'
+    'NvbhISCgRib2R5GAggASgJUgRib2R5QgcKBV9wYXJ0');
 
 @$core.Deprecated('Use storesAddDescriptor instead')
 const StoresAdd$json = {
