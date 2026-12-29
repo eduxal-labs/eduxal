@@ -153,8 +153,9 @@ const recordAreas = [
   RecordArea('equipment', 'Equipment', ['assets']),
 ];
 
-/// Store kinds (stores.kind) that have no area of their own: General, Dispensary and Boarding stock is listed in Stores.
-const storesOwnKinds = [0, 4, 5];
+/// Store kinds (stores.kind) that have no area of their own: General and Dispensary stock is listed in Stores (Boarding stock too
+/// while Boarding is switched off, so it stays reachable).
+const storesOwnKinds = [0, 4];
 
 /// One grant from the school's Ready frame: may do `action` on `resource` at `scope` (on
 /// `object`), only where the user has the relationship `rule` (the line's "only where" condition,
@@ -408,7 +409,7 @@ class Access {
     'boarding' => _readsAll('houses') || _readsAll('beds'),
     'kitchen' => _readsAll('meals') || _readsAll('menus'),
     // Stores: stock no other area shows. A cook who may read only kitchen stock has Kitchen, not Stores.
-    'stores' => storesOwnKinds.any((k) => can('stock', 'list', const [], k)),
+    'stores' => [...storesOwnKinds, if (!boarding) 5].any((k) => can('stock', 'list', const [], k)),
     'equipment' => _readsAll('assets'),
     _ => false,
   };

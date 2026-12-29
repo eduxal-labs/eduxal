@@ -61,7 +61,7 @@ AreaSummary recordSummary(SchoolCtx s, String key) {
       final low = lowIn(db, const [kindKitchen]);
       return AreaSummary(low > 0 ? '$low low on stock' : 'Menu, meals and food stock', low);
     case 'stores':
-      final low = lowIn(db, storesOwnKinds);
+      final low = lowIn(db, [for (var k = 0; k < storeKinds.length; k++) if (s.access.can('stock', 'list', const [], k)) k]);
       return AreaSummary(low > 0 ? '$low low on stock' : 'Everything in stock', low);
     case 'equipment':
       final n = db.count('SELECT count(*) FROM assets WHERE status < 4'), bad = db.count('SELECT count(*) FROM assets WHERE status IN (1, 2)');

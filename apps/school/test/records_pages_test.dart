@@ -27,11 +27,11 @@ import 'package:eduxal_school/ui/make_kit.dart' show MakeFab;
 
 import 'support/fake_make.dart';
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:eduxal_school/ui/shell.dart' show destsFor, moreDestsFor, moreGroups, sectionsFor;
+import 'package:eduxal_school/ui/shell.dart' show DestPage, destsFor, moreDestsFor, moreGroups, sectionsFor;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
+import 'package:material_ui/material_ui.dart' show MaterialApp, MaterialPageRoute, Scaffold, TextButton;
 import 'package:shared_preferences/shared_preferences.dart';
 
 String hid(int n) => n.toRadixString(16).padLeft(24, '0');
@@ -214,6 +214,18 @@ void main() {
       expect(cook.access.recordsHeld.map((r) => r.key), ['kitchen']);
       final keeper = await school({'owner': false, 'can': all(['stores', 'stock', 'movements'], kinds: [0])});
       expect(keeper.access.recordsHeld.map((r) => r.key), ['stores']);
+    });
+
+    rtest('boarding stock stays reachable: in Boarding while it is on, in Stores while it is off', (t) async {
+      final ready = {'owner': false, 'can': all(['stores', 'stock', 'movements', 'counts'], kinds: [5]) + all(['houses', 'beds'])};
+      final on = await school(ready);
+      expect(on.access.recordsHeld.map((r) => r.key), ['boarding']);
+      final off = await school(ready, boarding: false);
+      expect(off.access.recordsHeld.map((r) => r.key), ['stores']);
+      fill(off);
+      await pump(t, off, const StoresPage());
+      expect(find.text('Mattress'), findsOneWidget);
+      expect(find.text('Chalk'), findsNothing);
     });
 
     test('More groups them: Facilities and Stock, not one Records entry', () async {
@@ -594,6 +606,37 @@ void main() {
       expect(find.text('LIBRARY BOOKS'), findsOneWidget);
       expect(find.text('Kilimanjaro · Cube A'), findsOneWidget);
     });
+  });
+
+  group('every destination opens from More and the system Back button returns', () {
+    for (final r in recordAreas) {
+      for (final (label, size) in [('phone', const Size(390, 844)), ('wide', const Size(1280, 800))]) {
+        rtest('${r.title} on $label', (t) async {
+          final s = await school(roles['owner']!());
+          fill(s);
+          await pump(
+            t,
+            s,
+            Builder(
+              builder: (c) => Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => School(ctx: s, child: DestPage(dest: r.key)))),
+                  child: Text('Open ${r.key}'),
+                ),
+              ),
+            ),
+            size: size,
+          );
+          await t.tap(find.text('Open ${r.key}'));
+          await settle(t);
+          expect(find.text(r.title), findsWidgets, reason: 'the page names itself');
+          expect(t.takeException(), isNull);
+          await t.binding.handlePopRoute();
+          await settle(t);
+          expect(find.text('Open ${r.key}'), findsOneWidget, reason: 'back where it started');
+        });
+      }
+    }
   });
 
   group('More and search', () {

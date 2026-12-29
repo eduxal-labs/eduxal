@@ -323,9 +323,9 @@ void main() {
   // report a damage; Requests is for those who ask for purchases or read their payslips but have no Finance.
   final expected = <String, ({List<String> bar, List<String> more, List<String> office, List<String> term, bool single})>{
     // the owner can do everything: Fees is inside Finance now, so it is not a term section
-    'owner': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['people', 'terms', 'roles', 'history', 'records', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges', 'records'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
+    'owner': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['library', 'labs', 'kitchen', 'stores', 'equipment', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
     // Principal has every table: the same as an owner
-    'pia': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['people', 'terms', 'roles', 'history', 'records', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges', 'records'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
+    'pia': (bar: ['today', 'students', 'academics', 'finance', 'more'], more: ['library', 'labs', 'kitchen', 'stores', 'equipment', 'school'], office: ['people', 'roles', 'students', 'terms', 'exams', 'fees', 'notices', 'health', 'discipline', 'charges'], term: ['grades', 'exams', 'health', 'discipline', 'notices'], single: false),
     // class teacher and subject teacher: report incidents and damage; Requests for purchases and payslips
     'tom': (bar: ['today', 'classes', 'academics', 'requests', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['grades', 'discipline'], single: false),
     // teacher
@@ -335,19 +335,19 @@ void main() {
     // bursar: Finance (Fees inside it), damages charges; guardian of Brian
     'ben': (bar: ['today', 'children', 'finance', 'school'], more: <String>[], office: ['fees', 'charges'], term: <String>[], single: false),
     // nurse: health, reports damage, dispensary stock (Records)
-    'nina': (bar: ['today', 'academics', 'requests', 'records', 'school'], more: <String>[], office: ['health', 'charges', 'records'], term: ['health'], single: false),
+    'nina': (bar: ['today', 'academics', 'requests', 'stores', 'school'], more: <String>[], office: ['health', 'charges'], term: ['health'], single: false),
     // discipline master: incidents and damage charges
     'dan': (bar: ['today', 'academics', 'requests', 'school'], more: <String>[], office: ['discipline', 'charges'], term: ['discipline'], single: false),
     // storekeeper: purchases and deliveries (Finance), stock and equipment (Records)
-    'sam': (bar: ['today', 'finance', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'sam': (bar: ['today', 'finance', 'stores', 'equipment', 'school'], more: <String>[], office: <String>[], term: <String>[], single: false),
     // cook: menus and meals (Records) and the kitchen store
-    'cora': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'cora': (bar: ['today', 'requests', 'kitchen', 'school'], more: <String>[], office: <String>[], term: <String>[], single: false),
     // librarian: books and loans (Records)
-    'lia': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'lia': (bar: ['today', 'requests', 'library', 'school'], more: <String>[], office: <String>[], term: <String>[], single: false),
     // lab technician: labs and apparatus (Records)
-    'lex': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'lex': (bar: ['today', 'requests', 'labs', 'equipment', 'school'], more: <String>[], office: <String>[], term: <String>[], single: false),
     // boarding master: houses and beds (Records)
-    'bo': (bar: ['today', 'requests', 'records', 'school'], more: <String>[], office: ['records'], term: <String>[], single: false),
+    'bo': (bar: ['today', 'requests', 'stores', 'school'], more: <String>[], office: <String>[], term: <String>[], single: false),
     // guardian: nothing of finance, records or other children
     'pat': (bar: ['today', 'children', 'school'], more: <String>[], office: <String>[], term: <String>[], single: true),
     // staff with no role
@@ -516,7 +516,7 @@ void main() {
 
   test('role disabled while online: the nurse loses Health, and gets it back when enabled', () async {
     final d = await join('nina');
-    expect(view(d, 'nina').office, ['health', 'charges', 'records']);
+    expect(view(d, 'nina').office, ['health', 'charges']);
     final nurse = roleId('Nurse');
     await ok(ownerDev, 'roles', 'enable', RolesEnable(id: b(nurse), enabled: false));
     await changed(d, () => view(d, 'nina').office.isEmpty, 'Health gone');
@@ -590,9 +590,9 @@ void main() {
     final v = view(d, 'gary');
     // ignore: avoid_print
     print('gary (all)  $v');
-    expect(v.office, ['fees', 'health', 'discipline', 'charges', 'records']);
+    expect(v.office, ['fees', 'health', 'discipline', 'charges']);
     expect(v.bar, ['today', 'children', 'classes', 'academics', 'more']);
-    expect(v.more, ['finance', 'records', 'school']);
+    expect(v.more, ['finance', 'stores', 'school']);
     final asks = needsTheyCannotDo(d, 'gary');
     expect(asks, isEmpty, reason: asks.join('\n'));
     final bad = await disagreements(d, 'gary');
