@@ -33,7 +33,8 @@ void main() {
   setUpAll(fonts);
 
   for (final (label, size) in [('phone', const Size(390, 1700)), ('wide', const Size(1280, 1300))]) {
-    for (final (mode, brightness) in [('light', Brightness.light), ('dark', Brightness.dark)]) {
+    // The app has no dark theme (one light ThemeData, fixed colours), so there is nothing dark to draw: pictures are light only.
+    for (final (mode, brightness) in [('light', Brightness.light)]) {
       testWidgets('dispute pages, $label $mode', (t) async {
         Future<void> page(String name, SchoolCtx s, Widget w, {Future<void> Function()? then}) async {
           final key = GlobalKey();
