@@ -521,6 +521,41 @@
    "of": 129,
    "of_name": "bookings",
    "label": "I am author of a booking"
+  },
+  {
+   "key": "disbursements.user.id",
+   "name": "author",
+   "of": 100,
+   "of_name": "disbursements",
+   "label": "I am author of a disbursement"
+  },
+  {
+   "key": "payset.staff.id",
+   "name": "author",
+   "of": 102,
+   "of_name": "payset",
+   "label": "I am author of a payset"
+  },
+  {
+   "key": "staffloans.user.id",
+   "name": "author",
+   "of": 105,
+   "of_name": "staffloans",
+   "label": "I am author of a staffloan"
+  },
+  {
+   "key": "loanlimits.user.id",
+   "name": "author",
+   "of": 107,
+   "of_name": "loanlimits",
+   "label": "I am author of a loanlimit"
+  },
+  {
+   "key": "loanlimits.staff.id",
+   "name": "author",
+   "of": 107,
+   "of_name": "loanlimits",
+   "label": "I am author of a loanlimit"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -9307,6 +9342,1127 @@
    ]
   },
   {
+   "n": 100,
+   "name": "disbursements",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "slot"
+     ]
+    ],
+    "index": [
+     [
+      "user",
+      "state"
+     ],
+     [
+      "state"
+     ],
+     [
+      "run"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "purpose",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "run",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "ref",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "slot",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "provider",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "method",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "channel",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "entitlement",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "carry",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "fee",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "state",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 14,
+      "name": "attempt",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 15,
+      "name": "previous",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 16,
+      "name": "hint",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 17,
+      "name": "receipt",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 18,
+      "name": "reason",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 19,
+      "name": "flag",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 20,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 21,
+      "name": "preparer",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 22,
+      "name": "approver",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 23,
+      "name": "approved",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 24,
+      "name": "sender",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 25,
+      "name": "sent",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 26,
+      "name": "settled",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 27,
+      "name": "expense",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 28,
+      "name": "feeexp",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 29,
+      "name": "carried",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 30,
+      "name": "checks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 31,
+      "name": "next",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 32,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 33,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "prepare",
+     "label": "Prepare",
+     "kind": "write",
+     "message": "DisbursementsPrepare"
+    },
+    {
+     "n": 2,
+     "key": "approve",
+     "label": "Approve",
+     "kind": "write",
+     "message": "DisbursementsApprove"
+    },
+    {
+     "n": 3,
+     "key": "cancel",
+     "label": "Cancel",
+     "kind": "write",
+     "message": "DisbursementsCancel"
+    },
+    {
+     "n": 4,
+     "key": "retry",
+     "label": "Try again",
+     "kind": "write",
+     "message": "DisbursementsRetry"
+    },
+    {
+     "n": 5,
+     "key": "record",
+     "label": "Record paid by hand",
+     "kind": "write",
+     "message": "DisbursementsRecord"
+    },
+    {
+     "n": 6,
+     "key": "confirm",
+     "label": "Confirm a new number",
+     "kind": "local",
+     "http": "payouts/confirm"
+    },
+    {
+     "n": 7,
+     "key": "settle",
+     "label": "Settle by hand",
+     "kind": "write",
+     "message": "DisbursementsSettle"
+    },
+    {
+     "n": 8,
+     "key": "recheck",
+     "label": "Check now",
+     "kind": "write",
+     "message": "DisbursementsRecheck"
+    },
+    {
+     "n": 9,
+     "key": "reverse",
+     "label": "Reverse",
+     "kind": "write",
+     "message": "DisbursementsReverse",
+     "owner": true
+    },
+    {
+     "n": 10,
+     "key": "send",
+     "label": "Send",
+     "kind": "local",
+     "http": "payouts/send"
+    }
+   ]
+  },
+  {
+   "n": 101,
+   "name": "dsteps",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "disbursement"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "disbursement",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "what",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "from",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "state",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "who",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "detail",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "at",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 102,
+   "name": "payset",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "enabled",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "paused",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "channel",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "per",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "day",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "balance",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "balance_at",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "reason",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "staff",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "limits",
+     "label": "Set payout limits",
+     "kind": "write",
+     "message": "PaysetLimits"
+    },
+    {
+     "n": 2,
+     "key": "channel",
+     "label": "Choose the payout account",
+     "kind": "write",
+     "message": "PaysetChannel"
+    },
+    {
+     "n": 3,
+     "key": "enable",
+     "label": "Switch M-Pesa payouts on or off",
+     "kind": "write",
+     "message": "PaysetEnable",
+     "owner": true
+    },
+    {
+     "n": 4,
+     "key": "pause",
+     "label": "Pause or resume sending",
+     "kind": "write",
+     "message": "PaysetPause"
+    }
+   ]
+  },
+  {
+   "n": 103,
+   "name": "recon",
+   "table": {
+    "synced": true,
+    "pk": [
+     "key"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "status"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "key",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "disbursement",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "detail",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "resolved",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "resolver",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "resolve",
+     "label": "Resolve",
+     "kind": "write",
+     "message": "ReconResolve"
+    }
+   ]
+  },
+  {
+   "n": 105,
+   "name": "staffloans",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user",
+      "status"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "by",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "asked",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "monthly",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "months",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "first",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "reason",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "approver",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "approved",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "accepted",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 14,
+      "name": "payer",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 15,
+      "name": "paid",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 16,
+      "name": "method",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 17,
+      "name": "reference",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 18,
+      "name": "expense",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 19,
+      "name": "fee",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 20,
+      "name": "rate",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 21,
+      "name": "left",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 22,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 23,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "request",
+     "label": "Ask for a loan",
+     "kind": "write",
+     "message": "StaffloansRequest"
+    },
+    {
+     "n": 2,
+     "key": "enter",
+     "label": "Enter a loan",
+     "kind": "write",
+     "message": "StaffloansEnter"
+    },
+    {
+     "n": 3,
+     "key": "withdraw",
+     "label": "Withdraw",
+     "kind": "write",
+     "message": "StaffloansWithdraw"
+    },
+    {
+     "n": 4,
+     "key": "approve",
+     "label": "Approve",
+     "kind": "write",
+     "message": "StaffloansApprove"
+    },
+    {
+     "n": 5,
+     "key": "refuse",
+     "label": "Refuse",
+     "kind": "write",
+     "message": "StaffloansRefuse"
+    },
+    {
+     "n": 6,
+     "key": "accept",
+     "label": "Accept the terms",
+     "kind": "write",
+     "message": "StaffloansAccept"
+    },
+    {
+     "n": 7,
+     "key": "pay",
+     "label": "Pay out",
+     "kind": "write",
+     "message": "StaffloansPay"
+    },
+    {
+     "n": 8,
+     "key": "change",
+     "label": "Change the monthly amount",
+     "kind": "write",
+     "message": "StaffloansChange"
+    },
+    {
+     "n": 9,
+     "key": "skip",
+     "label": "Skip a month",
+     "kind": "write",
+     "message": "StaffloansSkip"
+    },
+    {
+     "n": 10,
+     "key": "repay",
+     "label": "Record a repayment",
+     "kind": "write",
+     "message": "StaffloansRepay"
+    },
+    {
+     "n": 11,
+     "key": "takeall",
+     "label": "Take the rest from the next pay",
+     "kind": "write",
+     "message": "StaffloansTakeall"
+    },
+    {
+     "n": 12,
+     "key": "writeoff",
+     "label": "Write off",
+     "kind": "write",
+     "message": "StaffloansWriteoff",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "n": 106,
+   "name": "loanevents",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "loan"
+     ],
+     [
+      "run"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "loan",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "month",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "who",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "reason",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "run",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "due",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 107,
+   "name": "loanlimits",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 2,
+      "name": "months",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "reason",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "staff",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read",
+     "columns": [
+      "id",
+      "user",
+      "months",
+      "amount"
+     ]
+    },
+    {
+     "n": 1,
+     "key": "detail",
+     "label": "View reasons",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "set",
+     "label": "Set the loan limit",
+     "kind": "write",
+     "message": "LoanlimitsSet",
+     "owner": true
+    },
+    {
+     "n": 3,
+     "key": "except",
+     "label": "Allow more for one person",
+     "kind": "write",
+     "message": "LoanlimitsExcept",
+     "owner": true
+    },
+    {
+     "n": 4,
+     "key": "unexcept",
+     "label": "Take an exception away",
+     "kind": "write",
+     "message": "LoanlimitsUnexcept",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "n": 108,
+   "name": "overs",
+   "table": {
+    "synced": true,
+    "pk": [
+     "ref"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "ref",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "limit",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "before",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "after",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "over",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "reason",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
+  },
+  {
    "n": 110,
    "name": "stores",
    "table": {
@@ -12308,6 +13464,24 @@
   "CREATE INDEX IF NOT EXISTS \"charges_month\" ON \"charges\" (\"month\")",
   "CREATE INDEX IF NOT EXISTS \"charges_run\" ON \"charges\" (\"run\")",
   "CREATE TABLE IF NOT EXISTS \"payrules\" (\"id\" BLOB NOT NULL, \"cap\" INTEGER NOT NULL, \"open\" INTEGER NOT NULL, \"months\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"disbursements\" (\"id\" BLOB NOT NULL, \"purpose\" INTEGER NOT NULL, \"run\" BLOB, \"ref\" BLOB, \"slot\" TEXT, \"user\" BLOB NOT NULL, \"provider\" INTEGER NOT NULL, \"method\" INTEGER, \"channel\" BLOB, \"entitlement\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"carry\" INTEGER NOT NULL, \"fee\" INTEGER, \"state\" INTEGER NOT NULL, \"attempt\" INTEGER NOT NULL, \"previous\" BLOB, \"hint\" TEXT, \"receipt\" TEXT, \"reason\" TEXT, \"flag\" INTEGER NOT NULL, \"note\" TEXT, \"preparer\" BLOB NOT NULL, \"approver\" BLOB, \"approved\" INTEGER, \"sender\" BLOB, \"sent\" INTEGER, \"settled\" INTEGER, \"expense\" BLOB, \"feeexp\" BLOB, \"carried\" BLOB, \"checks\" INTEGER NOT NULL, \"next\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"slot\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"disbursements_user_state\" ON \"disbursements\" (\"user\", \"state\")",
+  "CREATE INDEX IF NOT EXISTS \"disbursements_state\" ON \"disbursements\" (\"state\")",
+  "CREATE INDEX IF NOT EXISTS \"disbursements_run\" ON \"disbursements\" (\"run\")",
+  "CREATE TABLE IF NOT EXISTS \"dsteps\" (\"id\" BLOB NOT NULL, \"disbursement\" BLOB NOT NULL, \"what\" TEXT NOT NULL, \"from\" INTEGER NOT NULL, \"state\" INTEGER NOT NULL, \"who\" BLOB, \"detail\" TEXT, \"at\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"dsteps_disbursement\" ON \"dsteps\" (\"disbursement\")",
+  "CREATE TABLE IF NOT EXISTS \"payset\" (\"id\" BLOB NOT NULL, \"enabled\" INTEGER NOT NULL, \"paused\" INTEGER NOT NULL, \"channel\" BLOB, \"per\" INTEGER NOT NULL, \"day\" INTEGER NOT NULL, \"balance\" INTEGER, \"balance_at\" INTEGER, \"reason\" TEXT, \"staff\" BLOB, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"recon\" (\"key\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"disbursement\" BLOB, \"detail\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"resolved\" INTEGER, \"resolver\" BLOB, \"note\" TEXT, PRIMARY KEY (\"key\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"recon_status\" ON \"recon\" (\"status\")",
+  "CREATE TABLE IF NOT EXISTS \"dsend\" (\"id\" BLOB NOT NULL, \"orig\" TEXT NOT NULL, \"phone\" TEXT, \"conversation\" TEXT, \"query\" TEXT, \"plan\" TEXT, \"feeq\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"orig\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"staffloans\" (\"id\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"by\" BLOB NOT NULL, \"asked\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"monthly\" INTEGER NOT NULL, \"months\" INTEGER NOT NULL, \"first\" INTEGER NOT NULL, \"reason\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"note\" TEXT, \"approver\" BLOB, \"approved\" INTEGER, \"accepted\" INTEGER, \"payer\" BLOB, \"paid\" INTEGER, \"method\" INTEGER, \"reference\" TEXT, \"expense\" BLOB, \"fee\" INTEGER, \"rate\" INTEGER, \"left\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"staffloans_user_status\" ON \"staffloans\" (\"user\", \"status\")",
+  "CREATE TABLE IF NOT EXISTS \"loanevents\" (\"id\" BLOB NOT NULL, \"loan\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"month\" INTEGER, \"who\" BLOB, \"reason\" TEXT, \"run\" BLOB, \"due\" INTEGER, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"loanevents_loan\" ON \"loanevents\" (\"loan\")",
+  "CREATE INDEX IF NOT EXISTS \"loanevents_run\" ON \"loanevents\" (\"run\")",
+  "CREATE TABLE IF NOT EXISTS \"loanlimits\" (\"id\" BLOB NOT NULL, \"user\" BLOB, \"months\" INTEGER, \"amount\" INTEGER, \"reason\" TEXT, \"staff\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"loanlimits_user\" ON \"loanlimits\" (\"user\")",
+  "CREATE TABLE IF NOT EXISTS \"overs\" (\"ref\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"limit\" INTEGER NOT NULL, \"before\" INTEGER NOT NULL, \"after\" INTEGER NOT NULL, \"over\" INTEGER NOT NULL, \"reason\" TEXT NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"ref\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"stores\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"stock\" (\"id\" BLOB NOT NULL, \"store\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"unit\" TEXT NOT NULL, \"low\" INTEGER NOT NULL, \"balance\" INTEGER NOT NULL, \"unitcost\" INTEGER, \"hazard\" TEXT, \"note\" TEXT, \"archived\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"store\", \"name\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"stock_store\" ON \"stock\" (\"store\")",
