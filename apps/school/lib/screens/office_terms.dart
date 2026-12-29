@@ -68,7 +68,7 @@ class TermsArea extends StatelessWidget {
         final terms = Group(title: 'School week', children: [teachingDaysItem(context, d.days)]);
         final tts = Group(
           title: 'Timetables',
-          trailing: a.anywhere('timetables', 'create') ? PlusButton(tooltip: 'Start an empty draft', onPressed: () => newDraft(context)) : null,
+          trailing: a.anywhere('timetables', 'create') ? PlusButton(tooltip: 'Start an empty draft', onPressed: () => newDraft(context), make: const Make('timetable')) : null,
           empty: 'No timetable yet.',
           children: [
             for (final t in d.tts)
@@ -97,7 +97,7 @@ class TermsArea extends StatelessWidget {
           title: 'Classes',
           top: wide ? 0 : 22,
           empty: 'No classes yet.',
-          trailing: a.anywhere('streams', 'create') ? PlusButton(tooltip: 'Add a class', onPressed: () => addClass(context)) : null,
+          trailing: a.anywhere('streams', 'create') ? PlusButton(tooltip: 'Add a class', onPressed: () => addClass(context), make: const Make('streams')) : null,
           children: [
             for (final c in d.streams)
               Item(
@@ -114,7 +114,7 @@ class TermsArea extends StatelessWidget {
         final bells = Group(
           title: 'Bell schedules',
           empty: 'No bell schedule yet.',
-          trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add a bell schedule', onPressed: () => addSchedule(context)) : null,
+          trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add a bell schedule', onPressed: () => addSchedule(context), make: const Make('bells')) : null,
           children: [
             for (final b in d.schedules)
               Item(

@@ -26,6 +26,7 @@ List<Widget> libraryChildren(BuildContext context, SchoolCtx s) {
         addIcon: Icons.add,
         addLabel: 'Add a book',
         onAdd: s.access.anywhere('books', 'add') ? () => addBook(context) : null,
+        make: const Make('books'),
       ),
     ];
   }

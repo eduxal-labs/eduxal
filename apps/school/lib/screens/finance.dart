@@ -87,6 +87,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
             'fees' => () => newStructure(context),
             _ => null,
           },
+          make: switch (tab) { 'expenses' => const Make('expenses'), 'requests' => const Make('purchases'), 'salaries' => const Make('payroll'), 'fees' => const Make('structures'), _ => null },
           tabs: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
           children: [
             TabBody(
@@ -157,6 +158,7 @@ class ExpensesTab extends StatelessWidget {
         addIcon: s.access.anywhere('expenses', 'post') ? Icons.add : null,
         addLabel: s.access.anywhere('expenses', 'post') ? 'Add expense' : null,
         onAdd: s.access.anywhere('expenses', 'post') ? () => addExpense(context) : null,
+        make: const Make('expenses'),
       );
     }
     final reversed = {for (final r in rows) if (r['reverses'] != null) hexOf(r['reverses'])};

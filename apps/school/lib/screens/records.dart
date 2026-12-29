@@ -19,21 +19,22 @@ import 'records_stock.dart';
 
 /// One tab: its key, label, the table that says the user may read it, and what + does there.
 class _Tab {
-  const _Tab(this.key, this.label, this.table, this.add, this.addAction);
+  const _Tab(this.key, this.label, this.table, this.add, this.addAction, this.make);
   final String key;
   final String label;
   final String table;
   final String add;
   final String addAction;
+  final String make;
 }
 
 const _tabs = [
-  _Tab('stock', 'Stock', 'stock', 'Item', 'add'),
-  _Tab('equipment', 'Equipment', 'assets', 'Equipment', 'add'),
-  _Tab('library', 'Library', 'books', 'Book', 'add'),
-  _Tab('boarding', 'Boarding', 'houses', 'House', 'add'),
-  _Tab('kitchen', 'Kitchen', 'meals', 'Meal', 'serve'),
-  _Tab('labs', 'Labs', 'labs', 'Lab', 'add'),
+  _Tab('stock', 'Stock', 'stock', 'Item', 'add', 'stock'),
+  _Tab('equipment', 'Equipment', 'assets', 'Equipment', 'add', 'assets'),
+  _Tab('library', 'Library', 'books', 'Book', 'add', 'books'),
+  _Tab('boarding', 'Boarding', 'houses', 'House', 'add', 'boarding'),
+  _Tab('kitchen', 'Kitchen', 'meals', 'Meal', 'serve', 'meals'),
+  _Tab('labs', 'Labs', 'labs', 'Lab', 'add', 'labs'),
 ];
 
 AreaSummary recordsSummary(SchoolCtx s) {
@@ -72,7 +73,11 @@ class _RecordsAreaState extends State<RecordsArea> {
           title: 'Records',
           action: canAdd ? now.add : null,
           onAction: () => _add(context, now.key),
-          tools: [if (s.access.anywhere('keeping', 'boarding') || s.access.anywhere('keeping', 'library')) IconButton(tooltip: 'Settings', onPressed: () => openRecordsSettings(context), icon: const Icon(RIcons.settings, size: 20))],
+          make: Make(now.make),
+          tools: [
+            if (now.key == 'library') const MakeTool(make: Make('loans')),
+            if (now.key == 'boarding') const MakeTool(make: Make('rolls')),
+            if (s.access.anywhere('keeping', 'boarding') || s.access.anywhere('keeping', 'library')) IconButton(tooltip: 'Settings', onPressed: () => openRecordsSettings(context), icon: const Icon(RIcons.settings, size: 20))],
           tabs: mine.length > 1 ? Segments<String>(items: [for (final t in mine) (t.key, t.label)], value: now.key, expand: false, onChanged: (v) => setState(() => tab = v)) : null,
           children: [
             if (!boarding && s.access.anywhere('keeping', 'boarding')) const BoardingSwitch(top: 0),

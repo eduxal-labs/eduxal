@@ -118,12 +118,19 @@ class _Learner extends StatelessWidget {
           ],
         );
         return SectionPage(
-          fab: can ? AddFab(tooltip: 'Take a subject', onPressed: add) : null,
+          fab: can ? AddFab(tooltip: 'Take a subject', onPressed: add, make: Make('enrolments', context: {'student': student})) : null,
           rail: [if (v.subjects.isNotEmpty && v.free.isNotEmpty) times],
           children: [
             Heading(
               'Lessons',
-              trailing: can && isWide(context) ? FilledButton.icon(onPressed: add, icon: const Icon(Icons.add, size: 18), label: const Text('Enrol')) : null,
+              trailing: can && isWide(context)
+                  ? MakeAnchor(
+                      make: Make('enrolments', context: {'student': student}),
+                      onManual: add,
+                      manualTip: 'Take a subject',
+                      builder: (c, press) => FilledButton.icon(onPressed: press, icon: const Icon(Icons.add, size: 18), label: const Text('Enrol')),
+                    )
+                  : null,
             ),
             ?top,
             if (!s.access.studentOnly)

@@ -89,6 +89,7 @@ class DisciplineArea extends StatelessWidget {
           title: 'Discipline',
           action: s.access.anywhere('incidents', 'report') ? 'Report' : null,
           onAction: () => go(context, const IncidentPage()),
+          make: const Make('incidents'),
           rail: [
             Padding(
               padding: EdgeInsets.only(top: isWide(context) ? 0 : 22),

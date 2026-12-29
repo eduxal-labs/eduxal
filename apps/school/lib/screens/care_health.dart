@@ -429,6 +429,7 @@ class _DispensaryPageState extends State<DispensaryPage> {
           title: 'Dispensary',
           action: canAsk && (tab == 'stock' || tab == 'requests') ? 'Restock' : null,
           onAction: () => openRestock(context),
+          make: switch (tab) { 'stock' || 'requests' => const Make('restocks'), 'reports' => null, _ => const Make('doses') },
           tabs: Segments<String>(items: dispensaryTabs, value: tab, onChanged: (t) => setState(() => tab = t)),
           children: [
             TabBody(

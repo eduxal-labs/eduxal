@@ -46,9 +46,10 @@ class ChargesArea extends StatelessWidget {
           title: 'Charges',
           action: s.access.anywhere('damages', 'report') ? 'Report' : null,
           onAction: () => go(context, const DamageFormPage()),
+          make: const Make('damages'),
           children: [
             const SizedBox(height: 10),
-            Group(title: 'Waiting for approval', empty: 'Nothing waiting. Tap + to report damage.', trailing: s.access.anywhere('damages', 'report') ? PlusButton(tooltip: 'Report damage', onPressed: () => go(context, const DamageFormPage())) : null, children: [for (final d in rows.where((d) => d['state'] == 0)) row(d)]),
+            Group(title: 'Waiting for approval', empty: 'Nothing waiting. Tap + to report damage.', trailing: s.access.anywhere('damages', 'report') ? PlusButton(tooltip: 'Report damage', make: const Make('damages'), onPressed: () => go(context, const DamageFormPage())) : null, children: [for (final d in rows.where((d) => d['state'] == 0)) row(d)]),
             Group(title: 'Approved', empty: 'None yet.', children: [for (final d in rows.where((d) => d['state'] == 1)) row(d)]),
             Group(title: 'Cancelled', children: [for (final d in rows.where((d) => d['state'] == 2)) row(d)]),
           ],

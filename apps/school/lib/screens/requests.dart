@@ -30,6 +30,7 @@ class RequestsPage extends StatelessWidget {
         subtitle: 'Ask for what the school should buy',
         action: can ? 'New request' : null,
         onAction: () => newPurchase(context),
+        make: const Make('purchases'),
         children: [
           if (d.mine.isEmpty)
             EmptyPage(
@@ -39,6 +40,7 @@ class RequestsPage extends StatelessWidget {
               addIcon: can ? Icons.add : null,
               addLabel: can ? 'New request' : null,
               onAdd: can ? () => newPurchase(context) : null,
+              make: const Make('purchases'),
             ),
           if (d.mine.isNotEmpty)
             Group(title: 'My requests', top: 18, children: [

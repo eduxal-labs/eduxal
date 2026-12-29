@@ -498,7 +498,7 @@ class _SetupPageState extends State<SetupPage> {
     return [
       Group(
         title: 'Term',
-        trailing: s.access.anywhere('terms', 'create') ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context)) : null,
+        trailing: s.access.anywhere('terms', 'create') ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms')) : null,
         empty: 'No term ahead yet.',
         children: [
           for (final x in d.terms)
@@ -568,7 +568,7 @@ class _SetupPageState extends State<SetupPage> {
       Group(
         title: 'Bell schedules',
         empty: 'No bell schedule yet.',
-        trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add a bell schedule', onPressed: () => addSchedule(context)) : null,
+        trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add a bell schedule', onPressed: () => addSchedule(context), make: const Make('bells')) : null,
         children: [
           for (final e in d.schedules.entries)
             Item(
@@ -618,6 +618,7 @@ class _SetupPageState extends State<SetupPage> {
                   ? PlusButton(
                       tooltip: 'Add a subject',
                       onPressed: () => addSubject(context, stream: c.id, grade: c.grade!),
+                      make: Make('subjects_teachers', context: {'stream': c.id}),
                     )
                   : null,
             ),
@@ -805,11 +806,12 @@ class _SetupPageState extends State<SetupPage> {
           addIcon: LucideIcons.calendarPlus,
           addLabel: 'Add a rule',
           onAdd: () => _newRule(context, d),
+          make: const Make('timetable'),
         )
       else
         Group(
           title: 'Rules',
-          trailing: PlusButton(tooltip: 'Add a rule', onPressed: () => _newRule(context, d)),
+          trailing: PlusButton(tooltip: 'Add a rule', onPressed: () => _newRule(context, d), make: const Make('timetable')),
           children: [
             for (final l in rules)
               Item(

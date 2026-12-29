@@ -27,6 +27,7 @@ enum Go {
   comments,
   transfer,
   transfers,
+  students,
   visit,
   payments,
   waivers,
@@ -124,9 +125,20 @@ int dayStart([DateTime? d]) {
 
 String firstName(String? n) => (n ?? '').split(' ').first;
 
-int needsCount(Db db, Access a) => computeToday(db, a, invites: pendingInvites()).needs.length;
+/// What the red number on a school and the pill on Today show: the changes the school refused plus everything under
+/// Needs you, so it is the number of things Today lists to deal with.
+int needsCount(Db db, Access a) {
+  final d = computeToday(db, a, invites: pendingInvites());
+  return d.rejected.length + d.needs.length;
+}
 
-List<Map<String, Object?>> pendingInvites() => session.user.schools().where((x) => x['membership'] == 0).toList();
+List<Map<String, Object?>> pendingInvites() {
+  try {
+    return session.user.schools().where((x) => x['membership'] == 0).toList();
+  } catch (_) {
+    return const []; // no signed-in user (a screen test)
+  }
+}
 
 /// [cash] formats cents in the school's currency (SchoolCtx.cash); without it, plain numbers.
 /// [invites]: the user's invitations to other schools (from the user file), shown as Needs you.
@@ -576,6 +588,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
           tag: 'Fees',
           action: 'Open',
           go: Go.payments,
+          target: 'structures',
           when: now + 86400000,
         ),
       );
@@ -615,7 +628,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
     final last = (db.value('SELECT max(paid) FROM payments WHERE status != 2 AND paid >= ?', [today]) as int?) ?? today;
     if (cnt > 0)
       updates.add(
-        TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: '${money(sum)} collected today', meta: plural(cnt, 'payment'), tag: 'Fees', go: Go.payments, when: last),
+        TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: '${money(sum)} collected today', meta: plural(cnt, 'payment'), tag: 'Fees', go: Go.payments, target: 'payments', when: last),
       );
   }
   if (areaKeys.contains('people')) {
@@ -750,7 +763,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
     final adm = db.count('SELECT count(*) FROM students WHERE created > ?', [week]);
     final newest = (db.value('SELECT max(created) FROM students WHERE created > ?', [week]) as int?) ?? week;
     if (adm > 0)
-      updates.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.ink, title: '${plural(adm, 'new admission')}', meta: 'In the last 7 days', tag: 'Students', when: newest));
+      updates.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.ink, title: '${plural(adm, 'new admission')}', meta: 'In the last 7 days', tag: 'Students', go: Go.students, when: newest));
   }
 
   // Everyone: invitations to other schools (answered on the schools list)

@@ -71,6 +71,7 @@ class DepartmentsTab extends StatelessWidget {
         addIcon: departmentAddIcon,
         addLabel: 'Create a department',
         onAdd: canCreate ? () => createDepartment(context) : null,
+        make: const Make('departments'),
       );
     }
     return Group(
@@ -188,6 +189,7 @@ class DepartmentPage extends StatelessWidget {
                         tooltip: 'Create a department under $name',
                         icon: departmentAddIcon,
                         onPressed: () => createDepartment(context, parent: id),
+                        make: const Make('departments'),
                       )
                     : null,
                 children: [

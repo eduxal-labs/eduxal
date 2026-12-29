@@ -11,6 +11,7 @@ import '../online/online_data.dart' show lessonsOf;
 import '../online/class_page.dart' show ClassPage;
 import '../online/practice.dart' show TaskPage, TasksPage;
 import '../ui/account.dart';
+import '../ui/kit.dart' show CardList, Item, openSheet;
 import '../ui/notifications.dart';
 import '../ui/scope.dart';
 import '../ui/search.dart';
@@ -52,12 +53,13 @@ void openItem(BuildContext context, TodayItem item) {
       if (t != null) school.openNotice(context, t);
     case Go.rejected:
       if (t != null) openRejected(context, t);
-    case Go.transfers:
+    case Go.transfers || Go.students:
       s.openSection('students');
     case Go.payments:
-      s.openSection('fees');
+      // Fees: credit to apply, prompts that failed and waivers wait on To do; drafts under Structures; takings under Payments
+      s.openSection('fees/${t ?? 'todo'}');
     case Go.waivers:
-      s.openSection('fees');
+      s.openSection('fees/todo');
     case Go.invites:
       s.openSection('people');
     case Go.incident:
@@ -65,6 +67,8 @@ void openItem(BuildContext context, TodayItem item) {
     case Go.reports:
       s.openSection('exams');
     case Go.term:
+      // terms are made in Academics; the Timetable page only keeps timetables and bell times
+      s.openSection('academics');
     case Go.timetable:
       s.openSection('terms');
     case Go.visit:
@@ -84,6 +88,40 @@ void openItem(BuildContext context, TodayItem item) {
     case Go.none:
       break;
   }
+}
+
+/// Everything on Today to deal with: the changes the school refused, then Needs you.
+List<TodayItem> needsOf(SchoolCtx s, {List<Map<String, Object?>>? invites}) {
+  final d = computeToday(s.db, s.access, cash: s.cash, invites: invites ?? pendingInvites());
+  return [...d.rejected, ...d.needs];
+}
+
+/// What the "needs you" pill and the red number on a school do: one thing opens that very thing, as tapping it on
+/// Today would; several open a list of them, each opening its own thing.
+void openNeeds(BuildContext context, {List<Map<String, Object?>>? invites}) {
+  final items = needsOf(School.of(context), invites: invites);
+  if (items.isEmpty) return;
+  if (items.length == 1) return openItem(context, items.first);
+  openSheet<void>(
+    context,
+    title: 'Needs you',
+    builder: (c) => CardList([
+        for (final it in items)
+          Item(
+            icon: it.icon,
+            tint: it.tint,
+            title: it.title,
+            meta: it.meta,
+            tag: it.tag,
+            action: it.action,
+            primary: it.primary,
+            onTap: () {
+              Navigator.of(c).pop();
+              openItem(context, it);
+            },
+          ),
+    ]),
+  );
 }
 
 /// Development (START=school/section/screen): opens a screen by key so it can be checked

@@ -501,10 +501,11 @@ class StudentFeesPage extends StatelessWidget {
         final tools = <Widget>[
           if (canSend && owed != null) IconButton(tooltip: 'Send the invoice to guardians', onPressed: () => sendOne(context, owed), icon: const Icon(LucideIcons.send, size: 20)),
           if (canWaive)
-            IconButton(
-              tooltip: 'Add a waiver',
-              onPressed: () => newWaiver(context, student: hit),
-              icon: const Icon(LucideIcons.badgePercent, size: 20),
+            MakeAnchor(
+              make: Make('waivers', context: {'student': student}),
+              onManual: () => newWaiver(context, student: hit),
+              manualTip: 'Add a waiver',
+              builder: (c, press) => IconButton(tooltip: 'Add a waiver', onPressed: press, icon: const Icon(LucideIcons.badgePercent, size: 20)),
             ),
         ];
         return DrillPage(
@@ -516,6 +517,7 @@ class StudentFeesPage extends StatelessWidget {
                   tooltip: 'Add a one-off charge',
                   icon: LucideIcons.filePlus,
                   onPressed: () => chargeStudent(context, student: hit),
+                  make: Make('invoices', context: {'student': student}),
                 )
               : null,
           children: [
@@ -527,6 +529,7 @@ class StudentFeesPage extends StatelessWidget {
                 addIcon: canCharge ? LucideIcons.filePlus : null,
                 addLabel: canCharge ? 'Add a one-off charge' : null,
                 onAdd: canCharge ? () => chargeStudent(context, student: hit) : null,
+                make: Make('invoices', context: {'student': student}),
               )
             else
               Group(

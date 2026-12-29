@@ -318,7 +318,7 @@ List<SetupStep> _steps(Db db, SchoolCtx s, Set<String> areas, void Function(Stri
   final a = s.access;
   final out = <SetupStep>[
     if (a.anywhere('terms', 'create'))
-      SetupStep('Create the current term', 'Dates for registers, fees and reports', db.count('SELECT count(*) FROM terms') > 0, LucideIcons.calendarDays, () => open('terms')),
+      SetupStep('Create the current term', 'Dates for registers, fees and reports', db.count('SELECT count(*) FROM terms') > 0, LucideIcons.calendarDays, () => open('academics')),
     if (a.anywhere('streams', 'create'))
       SetupStep('Add your classes', 'Grades and their streams', db.count('SELECT count(*) FROM streams') > 0, LucideIcons.school, () => open('terms')),
     if (a.anywhere('students', 'admit'))
@@ -326,9 +326,9 @@ List<SetupStep> _steps(Db db, SchoolCtx s, Set<String> areas, void Function(Stri
     if (a.anywhere('staff', 'add'))
       SetupStep('Invite your staff', 'Teachers, bursar, nurse and others', db.count('SELECT count(*) FROM memberships') > 1, LucideIcons.idCard, () => open('people')),
     if (a.anywhere('structures', 'publish'))
-      SetupStep('Publish fees', 'Students are billed by themselves', db.count('SELECT count(*) FROM structures WHERE status >= 1') > 0, LucideIcons.wallet, () => open('fees')),
+      SetupStep('Publish fees', 'Students are billed by themselves', db.count('SELECT count(*) FROM structures WHERE status >= 1') > 0, LucideIcons.wallet, () => open('fees/structures')),
     if (a.anywhere('channels', 'manage'))
-      SetupStep('Add your paybill or till', 'Parents pay by M-Pesa and it is matched', db.count('SELECT count(*) FROM channels') > 0, LucideIcons.smartphone, () => open('fees')),
+      SetupStep('Add your paybill or till', 'Parents pay by M-Pesa and it is matched', db.count('SELECT count(*) FROM channels') > 0, LucideIcons.smartphone, () => open('fees/todo')),
     if (a.anywhere('timetables', 'publish'))
       SetupStep(
         'Publish a timetable',
@@ -393,32 +393,47 @@ Widget _legend(List<Slice> slices, [String Function(num)? fmt]) =>
 // ---------- widgets ----------
 
 /// "2 things need you" / "All clear today", with a slow pulse.
+///
+/// With something waiting it is a button (an arrow, a ripple, a label for screen readers): [onTap] opens the one thing,
+/// or the list of them. "All clear today" stays plain.
 class NeedsPill extends StatelessWidget {
-  const NeedsPill({super.key, required this.count, this.urgent = 0});
+  const NeedsPill({super.key, required this.count, this.urgent = 0, this.onTap});
   final int count;
   final int urgent;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final tone = count == 0 ? Tint.teal : (urgent > 0 ? Tint.red : Tint.amber);
+    final words = count == 0 ? 'All clear today' : '${plural(count, 'thing')} need${count == 1 ? 's' : ''} you${urgent > 0 ? ' · $urgent urgent' : ''}';
+    final live = count > 0 && onTap != null;
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Pulse(color: tone.fg),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(words, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 13.5, weight: FontWeight.w600, color: tone.fg)),
+        ),
+        if (live) ...[const SizedBox(width: 6), Icon(LucideIcons.arrowRight, size: 15, color: tone.fg)],
+      ],
+    );
     return Align(
       alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
-        decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(999)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _Pulse(color: tone.fg),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                count == 0 ? 'All clear today' : '${plural(count, 'thing')} need${count == 1 ? 's' : ''} you${urgent > 0 ? ' · $urgent urgent' : ''}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Ex.text(size: 13.5, weight: FontWeight.w600, color: tone.fg),
-              ),
-            ),
-          ],
+      child: Semantics(
+        container: true,
+        button: live,
+        excludeSemantics: live,
+        label: live ? (count == 1 ? '$words. Open it' : '$words. Show the list') : null,
+        onTap: live ? onTap : null,
+        child: Material(
+          color: tone.bg,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('needsPill'),
+            onTap: live ? onTap : null,
+            child: Padding(padding: EdgeInsets.fromLTRB(10, 7, live ? 11 : 14, 7), child: row),
+          ),
         ),
       ),
     );
