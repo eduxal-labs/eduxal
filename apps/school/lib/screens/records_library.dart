@@ -10,12 +10,58 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
+import 'home_board.dart' show Mini;
+import 'records.dart';
 import 'records_data.dart';
+import 'records_stock.dart' show addItem, stockGroups;
 import 'records_kit.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
-List<Widget> libraryChildren(BuildContext context, SchoolCtx s) {
+class LibraryPage extends StatelessWidget {
+  const LibraryPage({super.key});
+  @override
+  Widget build(BuildContext context) => RecordsFrame(
+    title: 'Library',
+    tabs: (c, s) => [
+      // an empty list carries its own + button, so the page keeps none then
+      RTab('books', 'Books', add: s.access.anywhere('books', 'add') && s.db.count('SELECT count(*) FROM books') > 0 ? 'Add a book' : null, onAdd: s.access.anywhere('books', 'add') ? (c) => addBook(c) : null, make: const Make('books')),
+      RTab('loans', 'Loans', add: s.access.anywhere('loans', 'lend') ? 'Lend a book' : null, onAdd: s.access.anywhere('loans', 'lend') ? (c) => lendABook(c) : null, make: const Make('loans')),
+      const RTab('overdue', 'Overdue'),
+      if (s.access.anywhere('keeping', 'view') || s.access.anywhere('keeping', 'library')) const RTab('limits', 'Limits'),
+      if (storesOf(s.db, const [kindLibrary]).isNotEmpty) RTab('stock', 'Stock', add: s.access.anywhere('stock', 'add') ? 'Add an item' : null, onAdd: s.access.anywhere('stock', 'add') ? (c) => addItem(c, kinds: const [kindLibrary]) : null, make: const Make('stock')),
+    ],
+    numbers: (c, s, open) {
+      final now = DateTime.now().millisecondsSinceEpoch, books = s.db.count('SELECT count(*) FROM books');
+      final out = s.db.count('SELECT count(*) FROM loans WHERE state = 0'), late = overdueLoans(s.db, now).length;
+      return [
+        Mini(RIcons.book, Tint.ink, books == 0 ? 'None yet' : '$books', books == 1 ? 'Book' : 'Books', () => open('books')),
+        Mini(RIcons.lend, Tint.ink, '$out', 'Out now', () => open('loans')),
+        Mini(Icons.schedule, late > 0 ? Tint.red : Tint.muted, late == 0 ? 'None' : '$late', 'Overdue', () => open('overdue')),
+      ];
+    },
+    body: (c, s, tab) => switch (tab) {
+      'loans' => loansList(c, s),
+      'overdue' => overdueList(c, s),
+      'limits' => limitsList(c, s),
+      'stock' => stockGroups(c, s, const [kindLibrary]),
+      _ => booksList(c, s),
+    },
+  );
+}
+
+Widget _loan(BuildContext context, SchoolCtx s, Map<String, Object?> l, {bool isLate = false}) => Item(
+  icon: RIcons.book,
+  tint: isLate ? Tint.red : Tint.ink,
+  title: '${l['title']} · ${l['who'] ?? 'Someone'}',
+  meta: '${l['code'] ?? ''} · due ${dayLabel(l['due'] as int)}${(l['renewals'] as int) > 0 ? ' · renewed ${l['renewals']}' : ''}',
+  tag: isLate ? 'Overdue' : null,
+  tagTint: Tint.red,
+  onTap: s.access.anywhere('loans', 'return') ? () => loanActions(context, l) : null,
+);
+
+/// The books, with how many copies are on the shelf.
+List<Widget> booksList(BuildContext context, SchoolCtx s) {
   final books = s.db.select('SELECT b.*, (SELECT count(*) FROM copies c WHERE c.book = b.id) AS copies, (SELECT count(*) FROM copies c WHERE c.book = b.id AND c.status = 0) AS onshelf FROM books b ORDER BY b.title');
   if (books.isEmpty) {
     return [
@@ -25,23 +71,12 @@ List<Widget> libraryChildren(BuildContext context, SchoolCtx s) {
         body: 'Add a book, then its copies. Each copy has its own code and can be lent once at a time.',
         addIcon: Icons.add,
         addLabel: 'Add a book',
+        make: const Make('books'),
         onAdd: s.access.anywhere('books', 'add') ? () => addBook(context) : null,
       ),
     ];
   }
-  final now = _now(), late = overdueLoans(s.db, now), out = openLoans(s.db).where((l) => (l['due'] as int) >= now).toList();
-  Widget loan(Map<String, Object?> l, {bool isLate = false}) => Item(
-    icon: RIcons.book,
-    tint: isLate ? Tint.red : Tint.ink,
-    title: '${l['title']} · ${l['who'] ?? 'Someone'}',
-    meta: '${l['code'] ?? ''} · due ${dayLabel(l['due'] as int)}${(l['renewals'] as int) > 0 ? ' · renewed ${l['renewals']}' : ''}',
-    tag: isLate ? 'Overdue' : null,
-    tagTint: Tint.red,
-    onTap: s.access.anywhere('loans', 'return') ? () => loanActions(context, l) : null,
-  );
   return [
-    Group(title: 'Overdue', count: late.isEmpty ? null : late.length, empty: 'Nothing is overdue.', children: [for (final l in late) loan(l, isLate: true)]),
-    Group(title: 'Out now', count: out.isEmpty ? null : out.length, empty: 'Nothing is out.', children: [for (final l in out) loan(l)]),
     Group(
       title: 'Books',
       count: books.length,
@@ -57,6 +92,75 @@ List<Widget> libraryChildren(BuildContext context, SchoolCtx s) {
       ],
     ),
   ];
+}
+
+/// Books out now, soonest due first, and the last ones that came back.
+List<Widget> loansList(BuildContext context, SchoolCtx s) {
+  final now = DateTime.now().millisecondsSinceEpoch, out = openLoans(s.db);
+  final back = s.db.select(
+    'SELECT l.*, b.title, CASE l.kind WHEN 0 THEN st.name ELSE u.name END AS who, c.code FROM loans l JOIN books b ON b.id = l.book LEFT JOIN copies c ON c.id = l.copy '
+    'LEFT JOIN students st ON st.id = l.borrower AND l.kind = 0 LEFT JOIN users u ON u.id = l.borrower AND l.kind = 1 WHERE l.state != 0 ORDER BY l.returned DESC LIMIT 15',
+  );
+  return [
+    Group(title: 'Out now', count: out.isEmpty ? null : out.length, empty: 'Nothing is out.', children: [for (final l in out) _loan(context, s, l, isLate: (l['due'] as int) < now)]),
+    Group(
+      title: 'Back lately',
+      empty: 'Nothing has come back yet.',
+      children: [
+        for (final l in back)
+          Item(
+            icon: RIcons.book,
+            tint: l['state'] == 1 ? Tint.muted : Tint.amber,
+            title: '${l['title']} · ${l['who'] ?? 'Someone'}',
+            meta: '${loanStates[(l['state'] as int).clamp(0, 3)]} ${dayLabel((l['returned'] as int?) ?? (l['lent'] as int))}',
+          ),
+      ],
+    ),
+  ];
+}
+
+List<Widget> overdueList(BuildContext context, SchoolCtx s) {
+  final late = overdueLoans(s.db, DateTime.now().millisecondsSinceEpoch);
+  return [Group(title: 'Overdue', count: late.isEmpty ? null : late.length, empty: 'Nothing is overdue.', children: [for (final l in late) _loan(context, s, l, isLate: true)])];
+}
+
+/// How many books a person may hold and for how long: the school's rule for lending.
+List<Widget> limitsList(BuildContext context, SchoolCtx s) {
+  final lim = loanLimits(s.db), may = s.access.anywhere('keeping', 'library');
+  return [
+    Group(
+      title: 'Borrowing limits',
+      children: [
+        Item(icon: RIcons.book, title: 'Books at a time', meta: 'Most one person may hold', right: '${lim.max}', onTap: may ? () => editBookLimits(context) : null),
+        Item(icon: Icons.schedule, title: 'Days to keep a book', meta: 'Before it is due back', right: '${lim.days}', onTap: may ? () => editBookLimits(context) : null),
+        if (may) Item(icon: Icons.edit_outlined, title: 'Change the limits', onTap: () => editBookLimits(context)),
+      ],
+    ),
+  ];
+}
+
+/// How many books a person may hold at once and for how many days (the school's rule for lending).
+Future<void> editBookLimits(BuildContext context) async {
+  final s = School.of(context);
+  final lim = loanLimits(s.db), on = boardingOn(s.db);
+  final r = await askSheet(context, title: 'Book limits', fields: [Ask('max', 'Books at a time', number: true, initial: '${lim.max}'), Ask('days', 'Days to keep a book', number: true, initial: '${lim.days}')], action: 'Save');
+  if (r == null) return;
+  final max = int.parse(r['max']!), days = int.parse(r['days']!);
+  s.sync.act('keeping', 'library', KeepingLibrary(max: Int64(max), days: Int64(days)), what: 'Set the book limits', local: (l) => l.put('keeping', {'id': bytesOf(s.id), 'boarding': on ? 1 : 0, 'loanmax': max, 'loandays': days, 'updated': DateTime.now().millisecondsSinceEpoch}));
+  done('Saved.', offline: !s.sync.online);
+}
+
+/// Lends a book: choose one with a copy on the shelf, then who has it.
+Future<void> lendABook(BuildContext context) async {
+  final s = School.of(context);
+  final rows = s.db.select('SELECT b.id, b.title, b.author, (SELECT count(*) FROM copies c WHERE c.book = b.id AND c.status = 0) AS free FROM books b ORDER BY b.title');
+  final free = [for (final b in rows) if ((b['free'] as int) > 0) b];
+  if (free.isEmpty) return toast(rows.isEmpty ? 'Add a book first.' : 'No copy is on the shelf to lend.');
+  final pick = await pickFrom(context, title: 'Which book', items: [for (final b in free) (hexOf(b['id']), b['title'] as String, [if (b['author'] != null) b['author'], '${b['free']} in'].join(' · '))]);
+  if (pick == null || !context.mounted) return;
+  final copy = s.db.first('SELECT * FROM copies WHERE book = ? AND status = 0 ORDER BY code LIMIT 1', [bytesOf(pick)]);
+  if (copy == null) return;
+  return lend(context, copy);
 }
 
 Future<void> addBook(BuildContext context) async {

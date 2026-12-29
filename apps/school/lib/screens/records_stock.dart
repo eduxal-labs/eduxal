@@ -27,107 +27,49 @@ int? cents(String? v) => v == null || v.isEmpty ? null : (int.tryParse(v) ?? 0) 
 
 DateTime? parseDate(String? v) => v == null || v.isEmpty ? null : DateTime.tryParse(v);
 
-List<Widget> stockChildren(BuildContext context, SchoolCtx s) {
-  final stores = s.db.select('SELECT * FROM stores ORDER BY name');
-  if (stores.isEmpty) {
-    return [
-      EmptyPage(
-        icon: RIcons.stock,
-        title: 'No stores yet',
-        body: 'A store is a place that holds stock: the kitchen, the lab, the library, the general store.',
-        addIcon: Icons.add,
-        addLabel: 'Add a store',
-        onAdd: s.access.anywhere('stores', 'add') ? () => addStore(context) : null,
-      ),
-    ];
-  }
-  final low = lowCount(s.db);
-  return [
-    if (low > 0) Note('$low ${low == 1 ? 'item is' : 'items are'} running low.', tint: Tint.amber),
-    for (final st in stores)
-      Group(
-        title: '${st['name']} · ${storeKinds[(st['kind'] as int).clamp(0, 5)]}',
-        empty: 'No items yet.',
-        trailing: s.access.can('counts', 'count', const [], st['kind'] as int?) ? TextButton(onPressed: () => countStore(context, st), child: const Text('Count')) : null,
-        children: [
-          for (final i in s.db.select('SELECT * FROM stock WHERE store = ? AND archived = 0 ORDER BY name', [st['id']]))
-            Item(
-              icon: RIcons.stock,
-              title: i['name'] as String,
-              meta: [if ((i['hazard'] as String?) != null) 'Hazard', if (_expiring(s, i['id']) != null) 'Expires ${dayLabel(_expiring(s, i['id'])!)}'].join(' · '),
-              right: qtyText(i['balance'] as int, i['unit'] as String),
-              rightTint: (i['low'] as int) > 0 && (i['balance'] as int) <= (i['low'] as int) ? Tint.red : Tint.muted,
-              tag: (i['low'] as int) > 0 && (i['balance'] as int) <= (i['low'] as int) ? 'Low' : null,
-              tagTint: Tint.red,
-              onTap: () => go(context, ItemPage(item: hexOf(i['id']))),
-            ),
-        ],
-      ),
-    if (s.access.anywhere('stores', 'add')) Group(title: 'Stores', children: [Item(icon: Icons.add, title: 'Add a store', onTap: () => addStore(context))]),
-    _Totals(s),
-  ];
-}
+int? expiringOf(SchoolCtx s, Object? item) => s.db.value('SELECT min(expiry) FROM batches WHERE item = ? AND qty > 0 AND expiry IS NOT NULL', [item]) as int?;
 
-int? _expiring(SchoolCtx s, Object? item) => s.db.value('SELECT min(expiry) FROM batches WHERE item = ? AND qty > 0 AND expiry IS NOT NULL', [item]) as int?;
-
-class _Totals extends StatefulWidget {
-  const _Totals(this.s);
-  final SchoolCtx s;
-  @override
-  State<_Totals> createState() => _TotalsState();
-}
-
-class _TotalsState extends State<_Totals> {
-  String by = 'month';
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.s;
-    final moves = s.db.select('SELECT m.* FROM movements m');
-    final rows = totals(moves, by, s.db.select('SELECT * FROM terms'));
-    return Group(
-      title: 'Use and cost',
-      empty: 'Nothing used yet.',
-      trailing: null,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Segments<String>(
-            items: const [('day', 'Day'), ('week', 'Week'), ('month', 'Month'), ('term', 'Term'), ('year', 'Year')],
-            value: by,
-            onChanged: (v) => setState(() => by = v),
-          ),
-        ),
-        for (final t in rows.reversed.take(12)) Item(icon: RIcons.chart, title: t.key, meta: '${t.qty} used', right: s.cash(t.cost)),
-      ],
-    );
-  }
-}
-
-Future<void> addStore(BuildContext context) async {
+/// Adds a store. With a [kind] the store is of that kind (the Kitchen page makes kitchen stores); without, the person says.
+Future<void> addStore(BuildContext context, {int? kind, String? hint}) async {
   final s = School.of(context);
   final r = await askSheet(
     context,
-    title: 'New store',
+    title: kind == null ? 'New store' : 'New ${storeKinds[kind].toLowerCase()} store',
     fields: [
-      const Ask('name', 'Name', hint: 'For example: Main kitchen'),
-      Ask('kind', 'Kind', options: [for (var i = 0; i < storeKinds.length; i++) ('$i', storeKinds[i])]),
+      Ask('name', 'Name', hint: hint ?? 'For example: Main kitchen'),
+      if (kind == null) Ask('kind', 'Kind', options: [for (var i = 0; i < storeKinds.length; i++) ('$i', storeKinds[i])]),
     ],
     action: 'Add',
   );
   if (r == null) return;
-  final id = newId(), kind = int.parse(r['kind']!);
-  s.sync.act('stores', 'add', StoresAdd(id: id, name: r['name'], kind: Int64(kind)), what: 'Added the store ${r['name']}', local: (l) => l.put('stores', {'id': id, 'name': r['name'], 'kind': kind, 'created': _now()}));
+  await makeStore(s, r['name']!, kind ?? int.parse(r['kind']!));
   done('Store added.', offline: !s.sync.online);
+}
+
+/// Makes a store at once on this device and sends it; returns its id.
+Future<List<int>> makeStore(SchoolCtx s, String name, int kind) async {
+  final id = newId();
+  s.sync.act('stores', 'add', StoresAdd(id: id, name: name, kind: Int64(kind)), what: 'Added the store $name', local: (l) => l.put('stores', {'id': id, 'name': name, 'kind': kind, 'created': _now()}));
+  return id;
 }
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
-Future<void> addItem(BuildContext context) async {
+/// Adds an item to a store. [kinds] narrows the stores to choose from (the Kitchen page offers kitchen stores only); [store] is the store
+/// already chosen (a lab's own store).
+Future<void> addItem(BuildContext context, {List<int>? kinds, Object? store}) async {
   final s = School.of(context);
-  final stores = s.db.select('SELECT id, name, kind FROM stores ORDER BY name');
-  if (stores.isEmpty) return addStore(context);
-  final store = stores.length == 1 ? hexOf(stores.first['id']) : await pickFrom(context, title: 'Which store', items: [for (final x in stores) (hexOf(x['id']), x['name'] as String, storeKinds[(x['kind'] as int).clamp(0, 5)])]);
-  if (store == null || !context.mounted) return;
+  final stores = [for (final x in s.db.select('SELECT id, name, kind FROM stores ORDER BY name')) if (kinds == null || kinds.contains(x['kind'])) x];
+  if (stores.isEmpty && store == null) {
+    if (kinds != null && kinds.length == 1 && s.access.anywhere('stores', 'add')) return addStore(context, kind: kinds.first);
+    return toast('Add a store first.');
+  }
+  final chosen = store != null
+      ? (store is String ? store : hexOf(store))
+      : stores.length == 1
+      ? hexOf(stores.first['id'])
+      : await pickFrom(context, title: 'Which store', items: [for (final x in stores) (hexOf(x['id']), x['name'] as String, storeKinds[(x['kind'] as int).clamp(0, 5)])]);
+  if (chosen == null || !context.mounted) return;
   final r = await askSheet(
     context,
     title: 'New item',
@@ -144,14 +86,75 @@ Future<void> addItem(BuildContext context) async {
   s.sync.act(
     'stock',
     'add',
-    StockAdd(id: id, store: bytesOf(store), name: r['name'], unit: r['unit'], low: Int64(int.parse(r['low']!)), hazard: r['hazard']!.isEmpty ? null : r['hazard']),
+    StockAdd(id: id, store: bytesOf(chosen), name: r['name'], unit: r['unit'], low: Int64(int.parse(r['low']!)), hazard: r['hazard']!.isEmpty ? null : r['hazard']),
     what: 'Added ${r['name']} to the stock',
     local: (l) => l.put('stock', {
-      'id': id, 'store': bytesOf(store), 'name': r['name'], 'unit': r['unit'], 'low': int.parse(r['low']!), 'balance': 0,
+      'id': id, 'store': bytesOf(chosen), 'name': r['name'], 'unit': r['unit'], 'low': int.parse(r['low']!), 'balance': 0,
       'hazard': r['hazard']!.isEmpty ? null : r['hazard'], 'archived': 0, 'created': now, 'updated': now,
     }),
   );
   done('Item added.', offline: !s.sync.online);
+}
+
+/// The items of stores of these kinds (or of one store), each store its own group with its Count button; the same list in Stores,
+/// Kitchen, Laboratories, Library and Boarding, each with only its own kinds.
+List<Widget> stockGroups(BuildContext context, SchoolCtx s, List<int> kinds, {Object? store, String empty = 'No items yet.'}) {
+  final stores = store == null ? storesOf(s.db, kinds) : s.db.select('SELECT * FROM stores WHERE id = ?', [store]);
+  return [
+    for (final st in stores)
+      Group(
+        title: '${st['name']} · ${storeKinds[(st['kind'] as int).clamp(0, 5)]}',
+        empty: empty,
+        trailing: s.access.can('counts', 'count', const [], st['kind'] as int?) && s.db.count('SELECT count(*) FROM stock WHERE store = ? AND archived = 0', [st['id']]) > 0
+            ? TextButton(onPressed: () => countStore(context, st), child: const Text('Count'))
+            : null,
+        children: [
+          for (final i in s.db.select('SELECT * FROM stock WHERE store = ? AND archived = 0 ORDER BY name', [st['id']]))
+            Item(
+              icon: RIcons.stock,
+              title: i['name'] as String,
+              meta: [if ((i['hazard'] as String?) != null) 'Hazard', if (expiringOf(s, i['id']) != null) 'Expires ${dayLabel(expiringOf(s, i['id'])!)}'].join(' · '),
+              right: qtyText(i['balance'] as int, i['unit'] as String),
+              rightTint: (i['low'] as int) > 0 && (i['balance'] as int) <= (i['low'] as int) ? Tint.red : Tint.muted,
+              tag: (i['low'] as int) > 0 && (i['balance'] as int) <= (i['low'] as int) ? 'Low' : null,
+              tagTint: Tint.red,
+              onTap: () => go(context, ItemPage(item: hexOf(i['id']))),
+            ),
+        ],
+      ),
+  ];
+}
+
+/// How much went out, and what it cost, by day, week, month, term or year, for stores of these kinds.
+class UseAndCost extends StatefulWidget {
+  const UseAndCost(this.s, {super.key, required this.kinds, this.title = 'Use and cost', this.initial = 'month'});
+  final SchoolCtx s;
+  final List<int> kinds;
+  final String title;
+  final String initial;
+  @override
+  State<UseAndCost> createState() => _UseAndCostState();
+}
+
+class _UseAndCostState extends State<UseAndCost> {
+  late String by = widget.initial;
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final moves = s.db.select('SELECT m.* FROM movements m JOIN stock i ON i.id = m.item JOIN stores st ON st.id = i.store WHERE st.kind IN (${widget.kinds.join(', ')})');
+    final rows = totals(moves, by, s.db.select('SELECT * FROM terms'));
+    return Group(
+      title: widget.title,
+      empty: 'Nothing used yet.',
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(10),
+          child: Segments<String>(items: const [('day', 'Day'), ('week', 'Week'), ('month', 'Month'), ('term', 'Term'), ('year', 'Year')], value: by, onChanged: (v) => setState(() => by = v)),
+        ),
+        for (final t in rows.reversed.take(12)) Item(icon: RIcons.chart, title: t.key, meta: '${t.qty} used', right: s.cash(t.cost)),
+      ],
+    );
+  }
 }
 
 Future<void> countStore(BuildContext context, Map<String, Object?> store) async {
@@ -355,174 +358,6 @@ Future<void> fixStock(BuildContext context, Map<String, Object?> item) async {
     MovementsFix(id: id, item: item['id'] as List<int>, delta: Int64(delta), reason: r['reason']),
     what: 'Corrected ${item['name']} by $delta',
     local: (l) => _local(l, s, item, id, 8, delta, reason: r['reason']),
-  );
-  done('Saved.', offline: !s.sync.online);
-}
-
-// ---- equipment ----
-
-List<Widget> equipmentChildren(BuildContext context, SchoolCtx s) {
-  final rows = s.db.select('SELECT * FROM assets ORDER BY name');
-  if (rows.isEmpty) {
-    return [
-      EmptyPage(
-        icon: RIcons.tool,
-        title: 'No equipment yet',
-        body: 'Keep each single thing here: its tag, where it is, what shape it is in and when it was serviced.',
-        addIcon: Icons.add,
-        addLabel: 'Add equipment',
-        onAdd: s.access.anywhere('assets', 'add') ? () => addAsset(context) : null,
-      ),
-    ];
-  }
-  return [
-    for (var st = 0; st < assetStates.length; st++)
-      if (rows.any((a) => a['status'] == st))
-        Group(
-          title: assetStates[st],
-          children: [
-            for (final a in rows.where((a) => a['status'] == st))
-              Item(
-                icon: RIcons.tool,
-                tint: st == 0 ? Tint.ink : st == 1 ? Tint.amber : Tint.red,
-                title: '${a['name']} · ${a['tag']}',
-                meta: [a['category'], if (a['place'] != null) a['place'], conditions[(a['condition'] as int).clamp(0, 3)]].join(' · '),
-                onTap: () => go(context, AssetPage(asset: hexOf(a['id']))),
-              ),
-          ],
-        ),
-  ];
-}
-
-Future<void> addAsset(BuildContext context) async {
-  final s = School.of(context);
-  final r = await askSheet(
-    context,
-    title: 'New equipment',
-    fields: [
-      const Ask('name', 'Name'),
-      const Ask('tag', 'Tag', hint: 'The number on the label'),
-      const Ask('category', 'Kind', hint: 'Furniture, lab, sports, computers'),
-      const Ask('place', 'Where', optional: true),
-      Ask('condition', 'Condition', options: [for (var i = 0; i < conditions.length; i++) ('$i', conditions[i])], initial: '1'),
-      const Ask('cost', 'Cost', number: true, optional: true),
-    ],
-    action: 'Add',
-  );
-  if (r == null) return;
-  final id = newId(), now = _now(), cost = cents(r['cost']);
-  s.sync.act(
-    'assets',
-    'add',
-    AssetsAdd(id: id, name: r['name'], tag: r['tag'], category: r['category'], place: r['place']!.isEmpty ? null : r['place'], condition: Int64(int.parse(r['condition']!)), cost: cost == null ? null : Int64(cost)),
-    what: 'Added ${r['name']} to the equipment',
-    local: (l) => l.put('assets', {
-      'id': id, 'name': r['name'], 'tag': r['tag'], 'category': r['category'], 'place': r['place']!.isEmpty ? null : r['place'], 'condition': int.parse(r['condition']!), 'status': 0, 'cost': cost, 'created': now, 'updated': now,
-    }),
-  );
-  done('Added.', offline: !s.sync.online);
-}
-
-class AssetPage extends StatelessWidget {
-  const AssetPage({super.key, required this.asset});
-  final String asset;
-  @override
-  Widget build(BuildContext context) => SchoolWatch<Map<String, Object?>?>(
-    tables: const {'assets', 'services'},
-    query: (db, s) => db.first('SELECT * FROM assets WHERE id = ?', [bytesOf(asset)]),
-    builder: (context, a) {
-      final s = School.of(context);
-      if (a == null) return const DrillPage(title: 'Equipment', children: [Note('Not on this device.', tint: Tint.muted)]);
-      final history = s.db.select('SELECT v.*, u.name AS who FROM services v LEFT JOIN users u ON u.id = v.user WHERE v.asset = ? ORDER BY v.time DESC', [a['id']]);
-      final off = a['status'] == 4;
-      return DrillPage(
-        title: a['name'] as String,
-        subtitle: '${a['tag']} · ${assetStates[(a['status'] as int).clamp(0, 4)]}',
-        children: [
-          if (off) const Note('This equipment is written off. Nothing more can be changed.', tint: Tint.muted),
-          if (!off)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (s.access.anywhere('services', 'log')) FilledButton(onPressed: () => logService(context, a), child: const Text('Service')),
-                if (s.access.anywhere('assets', 'status')) OutlinedButton(onPressed: () => setAssetStatus(context, a), child: const Text('Status')),
-              ],
-            ),
-          Group(
-            title: 'Details',
-            children: [
-              Item(icon: RIcons.pin, title: (a['place'] as String?) ?? 'No place set', meta: 'Where it is'),
-              Item(icon: RIcons.tool, title: conditions[(a['condition'] as int).clamp(0, 3)], meta: 'Condition'),
-              if (a['cost'] != null) Item(icon: Icons.account_balance_wallet_outlined, title: s.cash(a['cost'] as int?), meta: 'Cost'),
-              if (a['purchase'] != null) const Item(icon: Icons.description_outlined, title: 'Bought through a purchase', meta: 'Linked'),
-            ],
-          ),
-          Group(
-            title: 'Servicing and repairs',
-            empty: 'Nothing recorded yet.',
-            children: [
-              for (final v in history)
-                Item(
-                  icon: RIcons.tool,
-                  title: '${v['kind'] == 1 ? 'Repair' : 'Service'} · ${v['note']}',
-                  meta: '${(v['who'] as String?) ?? 'Someone'} · ${when(v['time'] as int?)}',
-                  right: v['cost'] == null ? null : s.cash(v['cost'] as int?),
-                ),
-            ],
-          ),
-        ],
-      );
-    },
-  );
-}
-
-Future<void> logService(BuildContext context, Map<String, Object?> a) async {
-  final s = School.of(context);
-  final r = await askSheet(
-    context,
-    title: 'Service',
-    fields: const [
-      Ask('kind', 'Kind', options: [('0', 'Servicing'), ('1', 'Repair')]),
-      Ask('note', 'What was done', lines: 2),
-      Ask('cost', 'Cost', number: true, optional: true),
-      Ask('done', 'Finished', options: [('1', 'Yes'), ('0', 'No, still in repair')]),
-    ],
-    action: 'Save',
-  );
-  if (r == null) return;
-  final id = newId(), kind = int.parse(r['kind']!), fin = r['done'] == '1', cost = cents(r['cost']), now = _now();
-  s.sync.act(
-    'services',
-    'log',
-    ServicesLog(id: id, asset: a['id'] as List<int>, kind: Int64(kind), note: r['note'], cost: cost == null ? null : Int64(cost), done: fin),
-    what: 'Logged a ${kind == 1 ? 'repair' : 'service'} of ${a['name']}',
-    local: (l) {
-      l.put('services', {'id': id, 'asset': a['id'], 'kind': kind, 'note': r['note'], 'cost': cost, 'time': now, 'user': s.meBytes});
-      if (kind == 1 && a['status'] != 3) l.put('assets', {'id': a['id'], 'status': fin ? 0 : 1, 'updated': now});
-    },
-  );
-  done('Saved.', offline: !s.sync.online);
-}
-
-Future<void> setAssetStatus(BuildContext context, Map<String, Object?> a) async {
-  final s = School.of(context);
-  final r = await askSheet(
-    context,
-    title: 'Status',
-    note: 'Damaged, lost and written off need a note. Written off cannot be undone.',
-    fields: [Ask('status', 'Now', options: [for (var i = 0; i < assetStates.length; i++) ('$i', assetStates[i])], initial: '${a['status']}'), const Ask('note', 'Note', optional: true, lines: 2)],
-    action: 'Save',
-  );
-  if (r == null) return;
-  final st = int.parse(r['status']!);
-  if (st >= 2 && r['note']!.isEmpty) return toast('Write a note first.');
-  s.sync.act(
-    'assets',
-    'status',
-    AssetsStatus(id: a['id'] as List<int>, status: Int64(st), note: r['note']!.isEmpty ? null : r['note']),
-    what: '${a['name']} is now ${assetStates[st].toLowerCase()}',
-    local: (l) => l.put('assets', {'id': a['id'], 'status': st, 'updated': _now()}),
   );
   done('Saved.', offline: !s.sync.online);
 }

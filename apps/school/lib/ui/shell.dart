@@ -18,6 +18,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/days.dart';
 import '../data/access.dart';
 import '../data/catalogue.dart';
+import '../data/records_tables.dart' show recordTables;
 import '../data/db.dart';
 import '../session.dart';
 import '../sync/school.dart';
@@ -45,6 +46,7 @@ import '../screens/requests.dart';
 import '../screens/file_queue.dart';
 import '../screens/office.dart';
 import '../screens/office_fees.dart' show FeesArea;
+import '../screens/records.dart' show recordKeys, recordPage, recordsLink;
 import '../screens/school_tab.dart';
 
 class Section {
@@ -55,7 +57,7 @@ class Section {
   final IconData selectedIcon;
 }
 
-const _accessTables = {'_ready', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers', 'streams'};
+const _accessTables = {'_ready', 'keeping', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers', 'streams'};
 
 const _areaIcons = {
   'people': Icons.badge_outlined,
@@ -67,7 +69,6 @@ const _areaIcons = {
   'notices': Icons.campaign_outlined,
   'health': Icons.medical_services_outlined,
   'discipline': Icons.flag_outlined,
-  'records': LucideIcons.package,
   'charges': Icons.rule_outlined,
 };
 IconData areaIcon(String key) => _areaIcons[key] ?? Icons.grid_view_outlined;
@@ -97,7 +98,13 @@ const _destInfo = {
   'finance': Dest('finance', 'Finance', Icons.account_balance_wallet_outlined, 'Money'),
   'requests': Dest('requests', 'Requests', Icons.assignment_outlined, 'Money'),
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
-  'records': Dest('records', 'Records', LucideIcons.package, 'School'),
+  // what the old Records page held, one page each (see recordAreas in access.dart)
+  'library': Dest('library', 'Library', LucideIcons.library, 'Facilities'),
+  'labs': Dest('labs', 'Laboratories', LucideIcons.flaskConical, 'Facilities'),
+  'boarding': Dest('boarding', 'Boarding', LucideIcons.bedDouble, 'Facilities'),
+  'kitchen': Dest('kitchen', 'Kitchen', LucideIcons.utensils, 'Facilities'),
+  'stores': Dest('stores', 'Stores', LucideIcons.package, 'Stock'),
+  'equipment': Dest('equipment', 'Equipment', LucideIcons.wrench, 'Stock'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
 };
 
@@ -108,13 +115,13 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'people', 'terms', 'roles', 'history', 'records', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'people', 'terms', 'roles', 'history', 'library', 'labs', 'boarding', 'kitchen', 'stores', 'equipment', 'school'];
 
-const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
+const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'Facilities', 'Stock', 'School'];
 
 /// Every destination this person may open, in priority order (Home not included).
 List<Dest> destsFor(Access a) {
-  final areaKeys = {for (final x in a.officeAreas) x.key};
+  final areaKeys = {for (final x in a.officeAreas) x.key, for (final r in a.recordsHeld) r.key};
   return [
     for (final k in _priority)
       if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
@@ -160,7 +167,7 @@ Widget destPage(String key) => switch (key) {
   'fees/structures' => const FeesArea(tab: 'structures'),
   'fees/payments' => const FeesArea(tab: 'payments'),
   'requests' => const RequestsPage(),
-  _ => areaPage(key),
+  _ => recordKeys.contains(key) ? recordPage(key) : areaPage(key),
 };
 
 class SchoolShell extends StatefulWidget {
@@ -249,6 +256,8 @@ class _SchoolShellState extends State<SchoolShell> {
   /// switches tab (Back returns), anything else opens as a full page with a back button.
   /// Desktop: switches the content (Back returns).
   void _select(String key) {
+    // an old link, notification or saved place that pointed into Records opens the page that holds it now
+    if (key == 'records' || key.startsWith('records/')) key = recordsLink(key.length > 8 ? key.substring(8) : null, _ctx?.access);
     // a place inside a destination ('fees/structures': the fee structures): its page on top
     final slash = key.indexOf('/');
     if (slash > 0) {
@@ -343,7 +352,7 @@ class _SchoolShellState extends State<SchoolShell> {
         // a role or cover that ends while the app is open: say so once, by name
         // (only between downloads: during a fresh download the rows are still arriving)
         final settled = _sync.ready != null && !_sync.downloading && !_sync.resetting;
-        final lost = _known == null || !settled ? const <String>{} : _known!.difference(valid);
+        final lost = _known == null || !settled ? const <String>{} : _known!.difference(valid).where((k) => !(k == 'boarding' && access.mayRead('boarding'))).toSet();
         if (settled) _known = valid;
         if (lost.isNotEmpty) {
           final names = [for (final k in lost) destLabel(k)].join(', ');
@@ -803,7 +812,7 @@ class MorePage extends StatelessWidget {
     final s = School.of(context);
     final dests = moreDestsFor(s.access);
     return SchoolWatch<Map<String, AreaSummary>>(
-      tables: const {'students', 'invoices', 'payments', 'visits', 'incidents', 'notices', 'memberships', 'roles', 'terms', 'exams'},
+      tables: const {'students', 'invoices', 'payments', 'visits', 'incidents', 'notices', 'memberships', 'roles', 'terms', 'exams', ...recordTables},
       query: (db, s) => {for (final d in dests) d.key: areaSummary(s, d.key)},
       builder: (context, sums) => SectionPage(
         children: [

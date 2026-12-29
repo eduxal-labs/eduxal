@@ -13,6 +13,7 @@ import '../ui/scope.dart';
 import '../ui/shell.dart';
 import 'care_charges.dart';
 import 'office_discipline.dart';
+import 'records.dart' show recordKeys, recordSummary;
 import 'office_exams.dart';
 import 'office_fees.dart';
 import 'office_health.dart';
@@ -21,7 +22,6 @@ import 'office_people.dart';
 import 'office_roles.dart';
 import 'office_students.dart';
 import 'office_terms.dart';
-import 'records.dart';
 
 /// Each area's page and its one-line summary for the overview (count = things needing action).
 class AreaSummary {
@@ -40,7 +40,6 @@ Widget areaPage(String key) => switch (key) {
   'notices' => const NoticesArea(),
   'health' => const HealthArea(),
   'discipline' => const DisciplineArea(),
-  'records' => recordsPage(),
   'charges' => const ChargesArea(),
   _ => const SizedBox.shrink(),
 };
@@ -55,9 +54,8 @@ AreaSummary areaSummary(SchoolCtx s, String key) => switch (key) {
   'notices' => noticesSummary(s),
   'health' => healthSummary(s),
   'discipline' => disciplineSummary(s),
-  'records' => recordsSummary(s),
   'charges' => chargesSummary(s),
-  _ => const AreaSummary(''),
+  _ => recordKeys.contains(key) ? recordSummary(s, key) : const AreaSummary(''),
 };
 
 class OfficeScreen extends StatelessWidget {

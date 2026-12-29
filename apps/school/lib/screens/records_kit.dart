@@ -21,6 +21,10 @@ abstract final class RIcons {
   static const IconData out = LucideIcons.logOut;
   static const IconData list = LucideIcons.clipboardList;
   static const IconData settings = LucideIcons.settings;
+  static const IconData low = LucideIcons.trendingDown;
+  static const IconData booked = LucideIcons.calendarCheck;
+  static const IconData lend = LucideIcons.bookUp;
+  static const IconData expiry = LucideIcons.hourglass;
 }
 
 /// One thing to ask. [options] makes it a choice (value, label); [number] a whole number.
