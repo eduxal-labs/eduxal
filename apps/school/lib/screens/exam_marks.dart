@@ -14,6 +14,7 @@ import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../testing/answer_tools.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'classes_data.dart' show patch, streamName;
@@ -187,6 +188,7 @@ class ExamPage extends StatelessWidget {
           ],
           details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('Status', examStates[status])],
           children: [
+            AnswerTools(items: {exam, for (final p in papers) hexOf(p['id'])}),
             Group(
               title: 'Papers',
               count: papers.isEmpty ? null : papers.length,
