@@ -29,8 +29,15 @@ import 'package:eduxal_school/screens/office_b_fees.dart';
 import 'package:eduxal_school/screens/office_discipline.dart';
 import 'package:eduxal_school/screens/office_health.dart';
 import 'package:eduxal_school/screens/purchases.dart';
-import 'package:eduxal_school/screens/records.dart';
+import 'package:eduxal_school/screens/records_boarding.dart';
+import 'package:eduxal_school/screens/records_equipment.dart';
+import 'package:eduxal_school/screens/records_kitchen.dart';
+import 'package:eduxal_school/screens/records_labs.dart';
+import 'package:eduxal_school/screens/records_library.dart';
+import 'package:eduxal_school/screens/records_stores.dart';
 import 'package:eduxal_school/screens/requests.dart';
+import 'package:eduxal_school/screens/salaries.dart';
+import 'package:eduxal_school/screens/salaries_runs.dart';
 import 'package:eduxal_school/screens/school_tab.dart';
 import 'package:eduxal_school/screens/fees_edit.dart' show centsOf;
 import 'package:eduxal_school/screens/finance_data.dart';
@@ -129,6 +136,9 @@ Future<void> shot(WidgetTester t, SchoolCtx s, String name, Widget page, {Size s
     child: School(ctx: s, child: MaterialApp(debugShowCheckedModeBanner: false, builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(text)), child: w!), home: page)),
   ));
   await t.pumpAndSettle();
+  // the numbers on a page reveal themselves after a short delay: let them, so none is left waiting
+  await t.pump(const Duration(seconds: 1));
+  await t.pumpAndSettle();
   expect(t.takeException(), isNull, reason: name);
   if (outDir != null) {
     await t.runAsync(() async {
@@ -202,7 +212,7 @@ void main() {
     group('$label', () {
       testWidgets('Finance tabs', (t) async {
         final s = await school();
-        for (final tab in ['overview', 'expenses', 'purchases', 'salaries']) {
+        for (final tab in ['overview', 'expenses', 'requests', 'salaries']) {
           await shot(t, s, 'finance-$tab-$label', FinanceScreen(tab: tab), size: size, text: text);
         }
       });
@@ -217,6 +227,7 @@ void main() {
         await shot(t, s, 'pay-$label', PayPage(user: bytesOf(me), name: longName), size: size, text: text);
         await shot(t, s, 'closings-$label', const ClosingsPage(), size: size, text: text);
         await shot(t, s, 'run-$label', RunPage(id: hexOf(id(62))), size: size, text: text);
+        await shot(t, s, 'payslip-$label', PayslipPage(run: id(62), user: bytesOf(me), name: longName), size: size, text: text);
       });
 
       testWidgets('Requests for a plain staff member', (t) async {
@@ -224,7 +235,6 @@ void main() {
           'purchases': ['list', 'view', 'create', 'edit', 'submit', 'revise', 'discard'],
           'needs': ['list', 'add', 'edit', 'remove', 'link'],
           'categories': ['list'],
-          'payslips': ['mine'],
         });
         expect(hasFinance(s.access), isFalse);
         expect(hasRequests(s.access), isTrue);
@@ -242,10 +252,14 @@ void main() {
         expect(find.text('No requests yet'), findsOneWidget);
       });
 
-      testWidgets('Records, with boarding off then on', (t) async {
+      testWidgets('Library, Laboratories, Boarding, Kitchen, Stores and Equipment', (t) async {
         final s = await school();
-        await shot(t, s, 'records-$label', const RecordsArea(), size: size, text: text);
-        expect(find.text('Boarding school'), findsOneWidget, reason: 'the switch is on the page');
+        await shot(t, s, 'library-$label', const LibraryPage(), size: size, text: text);
+        await shot(t, s, 'labs-$label', const LabsPage(), size: size, text: text);
+        await shot(t, s, 'boarding-$label', const BoardingPage(), size: size, text: text);
+        await shot(t, s, 'kitchen-$label', const KitchenPage(), size: size, text: text);
+        await shot(t, s, 'stores-$label', const StoresPage(), size: size, text: text);
+        await shot(t, s, 'equipment-$label', const EquipmentPage(), size: size, text: text);
         await shot(t, s, 'school-$label', const SchoolTab(), size: size, text: text);
       });
 

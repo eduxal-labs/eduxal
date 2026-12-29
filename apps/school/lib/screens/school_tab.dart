@@ -15,69 +15,105 @@ import '../ui/scope.dart';
 import 'office_b_common.dart';
 import '../testing/generated_page.dart';
 import 'office_b_notices.dart' show saveNoticeFile;
+import '../data/access.dart' show Access;
+import '../data/db.dart' show Db;
+import '../ui/shell.dart' show destsFor;
+import 'audit_page.dart' show AuditPage;
+import 'office_terms.dart' show TermsArea;
 import 'records_settings.dart' show BoardingSwitch;
 import 'school_directory.dart';
 import 'school_timetable.dart';
 
-class SchoolTab extends StatelessWidget {
-  const SchoolTab({super.key});
+/// One tab of School: its key, one-word name and icon.
+class _Tab {
+  const _Tab(this.key, this.label, this.icon);
+  final String key;
+  final String label;
+  final IconData icon;
+}
+
+const _notices = _Tab('notices', 'Notices', Icons.campaign_outlined);
+const _people = _Tab('people', 'People', Icons.badge_outlined);
+const _timetable = _Tab('timetable', 'Timetable', Icons.event_outlined);
+const _settings = _Tab('settings', 'Settings', LucideIcons.settings);
+const _history = _Tab('history', 'History', Icons.history);
+
+/// The tab chosen last, kept while the app is open.
+String _lastTab = 'notices';
+
+/// What is shown in the School tabs for this person, in order: Notices for everyone; People (the directories, staff and
+/// roles); Timetable (the published ones, or all of them for those who keep them); Settings (the school's on/off
+/// settings); History (changes). Fewer than two and the page has no bar of its own.
+List<_Tab> schoolTabsFor(Access a, {bool published = false}) {
+  final keys = {for (final d in destsFor(a)) d.key};
+  return [
+    _notices,
+    if (a.anywhere('students', 'list') || a.anywhere('staff', 'list') || keys.contains('people') || keys.contains('roles')) _people,
+    if (keys.contains('terms') || published) _timetable,
+    if (a.anywhere('keeping', 'boarding') || (a.owner && a.test)) _settings,
+    if (keys.contains('history')) _history,
+  ];
+}
+
+/// The keys of the tabs School would show this person, for tests and links.
+List<String> schoolTabKeys(Access a, {bool published = false}) => [for (final t in schoolTabsFor(a, published: published)) t.key];
+
+class SchoolTab extends StatefulWidget {
+  const SchoolTab({super.key, this.tab});
+
+  /// Open on this tab (otherwise the one chosen last).
+  final String? tab;
+
+  @override
+  State<SchoolTab> createState() => _SchoolTabState();
+}
+
+class _SchoolTabState extends State<SchoolTab> {
+  late String _tab = widget.tab ?? _lastTab;
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final wide = isWide(context);
-    final students = s.access.anywhere('students', 'list');
-    final staff = s.access.anywhere('staff', 'list');
-    return SchoolWatch<(List<Map<String, Object?>>, int, int, int)>(
-      tables: const {'timetables', 'slots', 'students', 'staff', 'streams'},
-      query: (db, s) => (
-        db.select('''SELECT t.id, t.name, t.updated, tm.name AS term,
-                    (SELECT count(DISTINCT a.stream) FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = t.id) AS classes
-             FROM timetables t LEFT JOIN terms tm ON tm.id = t.term WHERE t.status = 1 ORDER BY tm.starts DESC'''),
-        db.count('SELECT count(*) FROM students WHERE status = 0'),
-        db.count('SELECT count(*) FROM streams WHERE closed IS NULL'),
-        db.count('SELECT count(*) FROM staff WHERE status != 2') + db.count(ownersWithoutStaffCount),
-      ),
-      builder: (context, v) {
-        final (all, nStudents, nClasses, nStaff) = v;
-        // Published timetables reach every member, but their lessons only reach those who may see
-        // classes: a timetable with no lessons here would open empty, so it is left out.
-        final tts = [for (final t in all) if (((t['classes'] as int?) ?? 0) > 0) t];
-        final timetables = all.isEmpty || tts.isNotEmpty;
-        final side = <Widget>[
-          if (timetables) Group(
-            title: 'Timetables',
-            count: tts.length,
-            top: wide ? 0 : 22,
-            empty: 'No timetable has been published yet.',
+    return SchoolWatch<bool>(
+      tables: const {'timetables', 'slots', 'allocations'},
+      query: (db, s) => _published(db).isNotEmpty,
+      builder: (context, published) {
+        final tabs = schoolTabsFor(s.access, published: published);
+        final now = tabs.firstWhere((t) => t.key == _tab, orElse: () => tabs.first);
+        void pick(String k) => setState(() => _lastTab = _tab = k);
+        final body = KeyedSubtree(key: ValueKey(now.key), child: _content(context, now.key));
+        if (isWide(context)) {
+          if (tabs.length < 2) return body;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final t in tts)
-                Item(
-                  icon: Icons.calendar_view_week_outlined,
-                  tint: Tint.teal,
-                  title: (t['name'] as String?) ?? 'Timetable',
-                  meta: 'Published · ${plural((t['classes'] as int?) ?? 0, 'class', 'classes')}',
-                  action: 'View',
-                  onTap: () => go(context, TimetablePage(id: hexOf(t['id']))),
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
+                child: Align(alignment: Alignment.centerLeft, child: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: false, onChanged: pick)),
+              ),
+              Expanded(child: body),
             ],
-          ),
-          if (students || staff)
-            Group(
-              title: 'People',
-              top: wide && !timetables ? 0 : 22,
-              children: [
-                if (students)
-                  Item(
-                    icon: Icons.groups_outlined,
-                    title: 'Students',
-                    meta: '${plural(nStudents, 'student')} · ${plural(nClasses, 'class', 'classes')}',
-                    onTap: () => go(context, const DirectoryPage(staff: false)),
-                  ),
-                if (staff) Item(icon: Icons.badge_outlined, title: 'Staff', meta: '$nStaff people', onTap: () => go(context, const DirectoryPage(staff: true))),
-              ],
-            ),
-          BoardingSwitch(top: wide && !timetables && !(students || staff) ? 0 : 22),
+          );
+        }
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          body: body,
+          bottomNavigationBar: tabs.length < 2 ? null : CurveBar(items: [for (final t in tabs) (t.icon, t.label)], selected: tabs.indexOf(now), onSelected: (i) => pick(tabs[i].key)),
+        );
+      },
+    );
+  }
+
+  Widget _content(BuildContext context, String key) {
+    final s = School.of(context);
+    final wide = isWide(context);
+    return switch (key) {
+      'people' => const _PeopleTab(),
+      'timetable' => destsFor(s.access).any((d) => d.key == 'terms') ? const TermsArea() : const _TimetablesTab(),
+      'settings' => SectionPage(
+        children: [
+          const Heading('Settings'),
+          BoardingSwitch(top: wide ? 18 : 12),
           // Test schools, owners only: what Generate made, with Undo and Clear all
           if (s.access.owner && s.access.test)
             Group(
@@ -85,19 +121,99 @@ class SchoolTab extends StatelessWidget {
               top: 22,
               children: [Item(icon: LucideIcons.wandSparkles, title: 'Generated', meta: 'What was made, with Undo', chevron: true, onTap: () => go(context, const GeneratedPage()))],
             ),
-        ];
-        return SectionPage(
-          rail: wide
-              ? [
-                  Narrow(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: side),
-                  ),
-                ]
-              : const [],
+        ],
+      ),
+      'history' => const AuditPage(),
+      _ => SectionPage(children: [const Heading('Notices'), const NoticesGroup(top: 18, all: true)]),
+    };
+  }
+}
+
+/// Timetables that are published and have lessons this person may see: a timetable with no lessons here would open empty.
+List<Map<String, Object?>> _published(Db db) => [
+  for (final t in db.select('''SELECT t.id, t.name, t.updated, tm.name AS term,
+                    (SELECT count(DISTINCT a.stream) FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = t.id) AS classes
+             FROM timetables t LEFT JOIN terms tm ON tm.id = t.term WHERE t.status = 1 ORDER BY tm.starts DESC'''))
+    if (((t['classes'] as int?) ?? 0) > 0) t,
+];
+
+/// Published timetables, for everyone who is not allowed to keep them.
+class _TimetablesTab extends StatelessWidget {
+  const _TimetablesTab();
+  @override
+  Widget build(BuildContext context) => SchoolWatch<List<Map<String, Object?>>>(
+    tables: const {'timetables', 'slots', 'streams', 'allocations'},
+    query: (db, s) => _published(db),
+    builder: (context, tts) => SectionPage(
+      children: [
+        const Heading('Timetable'),
+        Group(
+          title: 'Published',
+          count: tts.length,
+          top: 18,
+          empty: 'No timetable has been published yet.',
           children: [
-            const Heading('School'),
-            const NoticesGroup(top: 18, all: true),
-            if (!wide) ...side,
+            for (final t in tts)
+              Item(
+                icon: Icons.calendar_view_week_outlined,
+                tint: Tint.teal,
+                title: (t['name'] as String?) ?? 'Timetable',
+                meta: 'Published · ${plural((t['classes'] as int?) ?? 0, 'class', 'classes')}',
+                action: 'View',
+                onTap: () => go(context, TimetablePage(id: hexOf(t['id']))),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// The directories of students and staff, and the pages that keep staff and roles.
+class _PeopleTab extends StatelessWidget {
+  const _PeopleTab();
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final students = s.access.anywhere('students', 'list');
+    final staff = s.access.anywhere('staff', 'list');
+    final keys = {for (final d in destsFor(s.access)) d.key};
+    return SchoolWatch<(int, int, int)>(
+      tables: const {'students', 'staff', 'streams'},
+      query: (db, s) => (
+        db.count('SELECT count(*) FROM students WHERE status = 0'),
+        db.count('SELECT count(*) FROM streams WHERE closed IS NULL'),
+        db.count('SELECT count(*) FROM staff WHERE status != 2') + db.count(ownersWithoutStaffCount),
+      ),
+      builder: (context, v) {
+        final (nStudents, nClasses, nStaff) = v;
+        return SectionPage(
+          children: [
+            const Heading('People'),
+            if (students || staff)
+              Group(
+                title: 'Directory',
+                top: 18,
+                children: [
+                  if (students)
+                    Item(
+                      icon: Icons.groups_outlined,
+                      title: 'Students',
+                      meta: '${plural(nStudents, 'student')} · ${plural(nClasses, 'class', 'classes')}',
+                      onTap: () => go(context, const DirectoryPage(staff: false)),
+                    ),
+                  if (staff) Item(icon: Icons.badge_outlined, title: 'Staff', meta: '$nStaff people', onTap: () => go(context, const DirectoryPage(staff: true))),
+                ],
+              ),
+            if (keys.contains('people') || keys.contains('roles'))
+              Group(
+                title: 'Keep',
+                top: students || staff ? 22 : 18,
+                children: [
+                  if (keys.contains('people')) Item(icon: Icons.badge_outlined, title: 'Staff accounts', meta: 'Invite, change and remove staff', chevron: true, onTap: () => s.openSection('people')),
+                  if (keys.contains('roles')) Item(icon: Icons.key_outlined, title: 'Roles and access', meta: 'Who may do what', chevron: true, onTap: () => s.openSection('roles')),
+                ],
+              ),
           ],
         );
       },

@@ -21,7 +21,6 @@
 import 'catalogue.dart';
 import 'db.dart';
 import 'ids.dart';
-import 'records_tables.dart';
 
 /// Scopes a role can be held at (relations.resource).
 abstract final class Scope {
@@ -134,8 +133,29 @@ const areas = [
   Area('health', 'Health', ['conditions', 'visits']),
   Area('discipline', 'Discipline', ['incidents', 'cases']),
   Area('charges', 'Charges', ['damages']),
-  Area('records', 'Records', recordTables),
 ];
+
+/// A kind of records with a page of its own (the old Records page was split into these): its key, name, and the
+/// tables whose list a person must be allowed to read for it to show.
+class RecordArea {
+  const RecordArea(this.key, this.title, this.reads);
+  final String key;
+  final String title;
+  final List<String> reads;
+}
+
+const recordAreas = [
+  RecordArea('library', 'Library', ['books', 'loans']),
+  RecordArea('labs', 'Laboratories', ['labs', 'bookings']),
+  RecordArea('boarding', 'Boarding', ['houses', 'beds']),
+  RecordArea('kitchen', 'Kitchen', ['meals', 'menus']),
+  RecordArea('stores', 'Stores', ['stores', 'stock']),
+  RecordArea('equipment', 'Equipment', ['assets']),
+];
+
+/// Store kinds (stores.kind) that have no area of their own: General and Dispensary stock is listed in Stores (Boarding stock too
+/// while Boarding is switched off, so it stays reachable).
+const storesOwnKinds = [0, 4];
 
 /// One grant from the school's Ready frame: may do `action` on `resource` at `scope` (on
 /// `object`), only where the user has the relationship `rule` (the line's "only where" condition,
@@ -173,7 +193,7 @@ class Grant {
 const storeGuard = 11;
 
 class Access {
-  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.shut = const {}, this.self, this.online = false, this.offline = true, this.test = false, this.teacher = false});
+  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.shut = const {}, this.self, this.online = false, this.offline = true, this.test = false, this.teacher = false, this.staff = false, this.boarding = false});
 
   /// This is the online school (lib/online/), and whether I am one of its teachers.
   final bool online;
@@ -181,6 +201,12 @@ class Access {
   /// The school has the ordinary school features (terms, classes and fees run by the school): Offline, not Online.
   final bool offline;
   final bool teacher;
+
+  /// I am on the school's staff (a staff row that is not marked left): teachers are staff too. Staff have their own Pay page.
+  final bool staff;
+
+  /// The school's boarding setting is on (keeping.boarding): Boarding shows only then.
+  final bool boarding;
 
   /// A Test school (either type): shows the Test tools. It shows exactly its own type's screens.
   final bool test;
@@ -367,8 +393,35 @@ class Access {
       }
     }
     final shut = {for (final r in db.select('SELECT id FROM streams WHERE closed IS NOT NULL')) hexOf(r['id'])};
-    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, shut: shut, self: self, online: online, offline: offline, test: test, teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0);
+    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, shut: shut, self: self, online: online, offline: offline, test: test, boarding: _boardingSetting(db), teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0, staff: db.count('SELECT count(*) FROM staff WHERE user = ? AND status <> 2', [me]) > 0);
   }
+
+  static bool _boardingSetting(Db db) {
+    try {
+      return (db.value('SELECT boarding FROM keeping LIMIT 1') as int?) == 1;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// May read the list of this kind of records over the whole school (not just their own child's loans or one class), whatever the
+  /// boarding setting says.
+  bool mayRead(String key) => switch (key) {
+    'library' => _readsAll('books') || _readsAll('loans'),
+    'labs' => _readsAll('labs') || _readsAll('bookings'),
+    'boarding' => _readsAll('houses') || _readsAll('beds'),
+    'kitchen' => _readsAll('meals') || _readsAll('menus'),
+    // Stores: stock no other area shows. A cook who may read only kitchen stock has Kitchen, not Stores.
+    'stores' => [...storesOwnKinds, if (!boarding) 5].any((k) => can('stock', 'list', const [], k)),
+    'equipment' => _readsAll('assets'),
+    _ => false,
+  };
+
+  /// A grant to list `table` over the whole school with no condition and no row guard (not only one's own rows or one's own child's).
+  bool _readsAll(String table) => owner || _for(table, 'list').any((g) => g.scope == Scope.school && g.guard == null && !g.conditioned);
+
+  /// The pages of records this user may open now (Boarding only while the school's boarding setting is on), in a fixed order.
+  List<RecordArea> get recordsHeld => [for (final r in recordAreas) if (mayRead(r.key) && (r.key != 'boarding' || boarding)) r];
 
   /// What relationship `id` covers for this user (empty when no grant uses it).
   RelFacts relation(int id) => _rel[id] ?? RelFacts();
@@ -443,7 +496,7 @@ class Access {
 
   bool get hasChildren => children.isNotEmpty;
   bool get hasClasses => streams.isNotEmpty;
-  bool get hasOffice => officeAreas.isNotEmpty;
+  bool get hasOffice => officeAreas.isNotEmpty || recordsHeld.isNotEmpty;
 
   /// Streams on the Classes page: taught or held, each once.
   Set<String> get streams => {...liveTeaching.map((t) => t.stream), ...classStreams.keys.where((k) => !shut.contains(k))};

@@ -7,6 +7,7 @@ Start the engine with `wrangler dev` on port 8790 (DEV=1 in system/.dev.vars, mi
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/sync_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/online_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/finance_settings_e2e_test.dart
+    flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/salaries_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 --dart-define=API=http://localhost:8790 test_e2e/practice_e2e_test.dart
 
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/release_e2e_test.dart
@@ -14,6 +15,7 @@ Start the engine with `wrangler dev` on port 8790 (DEV=1 in system/.dev.vars, mi
     flutter test --dart-define=SYNC=ws://localhost:8790 --dart-define=API=http://localhost:8790 test_e2e/content_e2e_test.dart
 
 The content test covers comments and the school's own questions (it stands in for Gemini on 8797 too).
+The salaries test follows pay through a bursar, a head teacher and two teachers: pay set, an advance asked, approved and paid out, a run with a charge, approved, paid, and each payslip reaching only its owner (and the refusals said in plain words on the way).
 
 The release test sends the office screens' actions (finance, records, welfare, Test schools) through the app's sync code.
 

@@ -425,6 +425,34 @@
    "label": "I am user of a run"
   },
   {
+   "key": "advances.user.id",
+   "name": "author",
+   "of": 84,
+   "of_name": "advances",
+   "label": "I am author of an advance"
+  },
+  {
+   "key": "charges.user.id",
+   "name": "author",
+   "of": 86,
+   "of_name": "charges",
+   "label": "I am author of a charge"
+  },
+  {
+   "key": "charges.staff.id",
+   "name": "author",
+   "of": 86,
+   "of_name": "charges",
+   "label": "I am author of a charge"
+  },
+  {
+   "key": "payrules.staff.id",
+   "name": "author",
+   "of": 87,
+   "of_name": "payrules",
+   "label": "I am author of a payrule"
+  },
+  {
    "key": "movements.user.id",
    "name": "author",
    "of": 113,
@@ -8359,6 +8387,20 @@
      "label": "Set pay",
      "kind": "write",
      "message": "PaySet"
+    },
+    {
+     "n": 3,
+     "key": "save",
+     "label": "Save pay",
+     "kind": "write",
+     "message": "PaySave"
+    },
+    {
+     "n": 4,
+     "key": "many",
+     "label": "Set pay for several",
+     "kind": "write",
+     "message": "PayMany"
     }
    ]
   },
@@ -8600,6 +8642,13 @@
      "label": "Discard",
      "kind": "write",
      "message": "RunsDiscard"
+    },
+    {
+     "n": 9,
+     "key": "recover",
+     "label": "Recover",
+     "kind": "write",
+     "message": "RunsRecover"
     }
    ]
   },
@@ -8851,6 +8900,415 @@
      "key": "view",
      "label": "View",
      "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 84,
+   "name": "advances",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user"
+     ],
+     [
+      "status"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "asked",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "months",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "reason",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "approver",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "approved",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "payer",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "paid",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "method",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "reference",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 14,
+      "name": "expense",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 15,
+      "name": "left",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 16,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 17,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "request",
+     "label": "Ask for an advance",
+     "kind": "write",
+     "message": "AdvancesRequest"
+    },
+    {
+     "n": 2,
+     "key": "withdraw",
+     "label": "Withdraw",
+     "kind": "write",
+     "message": "AdvancesWithdraw"
+    },
+    {
+     "n": 3,
+     "key": "approve",
+     "label": "Approve",
+     "kind": "write",
+     "message": "AdvancesApprove"
+    },
+    {
+     "n": 4,
+     "key": "refuse",
+     "label": "Refuse",
+     "kind": "write",
+     "message": "AdvancesRefuse"
+    },
+    {
+     "n": 5,
+     "key": "pay",
+     "label": "Pay out",
+     "kind": "write",
+     "message": "AdvancesPay"
+    }
+   ]
+  },
+  {
+   "n": 85,
+   "name": "recoveries",
+   "table": {
+    "synced": true,
+    "pk": [
+     "advance",
+     "run"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "run"
+     ],
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "advance",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "run",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "due",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "manual",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 86,
+   "name": "charges",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user"
+     ],
+     [
+      "month"
+     ],
+     [
+      "run"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "month",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "reason",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "amount",
+      "type": "money",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "run",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add charge",
+     "kind": "write",
+     "message": "ChargesAdd"
+    },
+    {
+     "n": 2,
+     "key": "remove",
+     "label": "Remove charge",
+     "kind": "write",
+     "message": "ChargesRemove"
+    }
+   ]
+  },
+  {
+   "n": 87,
+   "name": "payrules",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "cap",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "open",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "months",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "set",
+     "label": "Set limits",
+     "kind": "write",
+     "message": "PayrulesSet"
     }
    ]
   },
@@ -12170,6 +12628,17 @@
   "CREATE INDEX IF NOT EXISTS \"payslips_user\" ON \"payslips\" (\"user\")",
   "CREATE TABLE IF NOT EXISTS \"closings\" (\"id\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"term\" BLOB, \"month\" INTEGER, \"closed\" INTEGER NOT NULL, \"closer\" BLOB NOT NULL, \"reopened\" INTEGER, \"reopener\" BLOB, \"reason\" TEXT, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"tallies\" (\"kind\" INTEGER NOT NULL, \"period\" TEXT NOT NULL, \"category\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"count\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"kind\", \"period\", \"category\", \"department\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"advances\" (\"id\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"asked\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"months\" INTEGER NOT NULL, \"reason\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"note\" TEXT, \"approver\" BLOB, \"approved\" INTEGER, \"payer\" BLOB, \"paid\" INTEGER, \"method\" INTEGER, \"reference\" TEXT, \"expense\" BLOB, \"left\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"advances_user\" ON \"advances\" (\"user\")",
+  "CREATE INDEX IF NOT EXISTS \"advances_status\" ON \"advances\" (\"status\")",
+  "CREATE TABLE IF NOT EXISTS \"recoveries\" (\"advance\" BLOB NOT NULL, \"run\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"amount\" INTEGER NOT NULL, \"due\" INTEGER NOT NULL, \"manual\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"advance\", \"run\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"recoveries_run\" ON \"recoveries\" (\"run\")",
+  "CREATE INDEX IF NOT EXISTS \"recoveries_user\" ON \"recoveries\" (\"user\")",
+  "CREATE TABLE IF NOT EXISTS \"charges\" (\"id\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"month\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"reason\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"run\" BLOB, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"charges_user\" ON \"charges\" (\"user\")",
+  "CREATE INDEX IF NOT EXISTS \"charges_month\" ON \"charges\" (\"month\")",
+  "CREATE INDEX IF NOT EXISTS \"charges_run\" ON \"charges\" (\"run\")",
+  "CREATE TABLE IF NOT EXISTS \"payrules\" (\"id\" BLOB NOT NULL, \"cap\" INTEGER NOT NULL, \"open\" INTEGER NOT NULL, \"months\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"own_questions\" (\"id\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"difficulty\" INTEGER NOT NULL, \"version\" BLOB NOT NULL, \"status\" INTEGER NOT NULL, \"author\" BLOB NOT NULL, \"stem\" TEXT NOT NULL, \"used\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"own_questions_lesson\" ON \"own_questions\" (\"lesson\")",
   "CREATE TABLE IF NOT EXISTS \"own_versions\" (\"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"body\" TEXT NOT NULL, \"author\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"question\", \"version\")) WITHOUT ROWID",

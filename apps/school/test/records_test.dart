@@ -2,21 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:eduxal_core/eduxal_core.dart' show TokenStore;
-import 'package:eduxal_school/ui/icons.dart';
 import 'package:eduxal_school/data/access.dart';
 import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/db.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/schema.dart';
 import 'package:eduxal_school/data/user_store.dart';
-import 'package:eduxal_school/proto/actions.pb.dart';
-import 'package:eduxal_school/screens/office.dart';
 import 'package:eduxal_school/screens/records.dart';
 import 'package:eduxal_school/screens/records_data.dart';
 import 'package:eduxal_school/sync/school.dart';
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme;
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -122,66 +118,7 @@ void main() {
       await t.pump();
     }
 
-    const phone = Size(390, 844), desktop = Size(1280, 800);
-
-    testWidgets('an empty school shows an empty state with a + on phone and desktop; boarding is hidden', (t) async {
-      await build();
-      for (final size in [phone, desktop]) {
-        await show(t, const RecordsArea(), size);
-        expect(find.text('No stores yet'), findsOneWidget);
-        expect(find.text('Boarding'), findsNothing, reason: 'boarding is off');
-        expect(find.byIcon(Icons.add), findsWidgets);
-      }
-    });
-
-    testWidgets('boarding shows only while it is on, and switching it off hides it without deleting', (t) async {
-      await build();
-      final db = ctx.db, now = DateTime.now().millisecondsSinceEpoch;
-      await show(t, const RecordsArea(), phone);
-      expect(find.text('Boarding'), findsNothing);
-      db.execute('INSERT INTO keeping (id, boarding, loanmax, loandays, updated) VALUES (?, 1, 3, 14, ?)', [bytesOf(id(900)), now]);
-      db.touch({'keeping'});
-      await t.pump();
-      expect(find.text('Boarding'), findsOneWidget);
-      db.execute('INSERT INTO houses (id, name, gender, created) VALUES (?, ?, 1, ?)', [bytesOf(id(5)), 'Kilimanjaro', now]);
-      db.execute('UPDATE keeping SET boarding = 0');
-      db.touch({'keeping'});
-      await t.pump();
-      expect(find.text('Boarding'), findsNothing);
-      expect(db.count('SELECT count(*) FROM houses'), 1, reason: 'hidden, never deleted');
-    });
-
-    testWidgets('a change shows at once, is queued with what undoes it, and survives going offline', (t) async {
-      await build();
-      await show(t, const RecordsArea(), phone);
-      final sent = ctx.sync.act('stores', 'add', StoresAdd(id: bytesOf(id(7)), name: 'Kitchen store', kind: Int64(1)), what: 'Added the store Kitchen store', local: (l) => l.put('stores', {'id': bytesOf(id(7)), 'name': 'Kitchen store', 'kind': 1, 'created': 1}));
-      await t.pump();
-      expect(sent, isFalse, reason: 'offline: it waits for the connection');
-      expect(find.text('KITCHEN STORE · KITCHEN'), findsOneWidget);
-      final queued = ctx.db.select('SELECT "values" FROM changes WHERE status = 0');
-      expect(queued.length, 1);
-      final undo = (jsonDecode(queued.single['values'] as String) as Map)['undo'] as List;
-      expect(undo.length, 1, reason: 'the row can be taken back if the school refuses');
-    });
-
-    testWidgets('stock shows low items, and the library lists overdue books', (t) async {
-      await build();
-      final db = ctx.db, now = DateTime.now().millisecondsSinceEpoch;
-      db.execute('INSERT INTO stores (id, name, kind, created) VALUES (?, ?, 1, ?)', [bytesOf(id(1)), 'Kitchen', now]);
-      db.execute('INSERT INTO stock (id, store, name, unit, low, balance, archived, created, updated) VALUES (?, ?, ?, ?, 20, 8, 0, ?, ?)', [bytesOf(id(2)), bytesOf(id(1)), 'Rice', 'kg', now, now]);
-      await show(t, const RecordsArea(), phone);
-      expect(find.text('Rice'), findsOneWidget);
-      expect(find.text('Low'), findsOneWidget);
-      expect(find.textContaining('running low'), findsOneWidget);
-      db.execute('INSERT INTO books (id, title, created) VALUES (?, ?, ?)', [bytesOf(id(10)), 'Atlas', now]);
-      db.execute('INSERT INTO copies (id, book, code, status, created, updated) VALUES (?, ?, ?, 1, ?, ?)', [bytesOf(id(11)), bytesOf(id(10)), 'AT-1', now, now]);
-      db.execute('INSERT INTO students (id, name, number, gender, status, created, updated) VALUES (?, ?, 1, 0, 0, ?, ?)', [bytesOf(id(20)), 'Brian Bett', now, now]);
-      db.execute('INSERT INTO loans (id, copy, book, kind, borrower, lent, due, renewals, state, user) VALUES (?, ?, ?, 0, ?, ?, ?, 0, 0, ?)', [bytesOf(id(30)), bytesOf(id(11)), bytesOf(id(10)), bytesOf(id(20)), now - 20 * day, now - 6 * day, bytesOf(id(2))]);
-      await t.tap(find.text('Library'));
-      await t.pump();
-      expect(find.text('Overdue'), findsWidgets);
-      expect(find.textContaining('Atlas · Brian Bett'), findsOneWidget);
-    });
+    const phone = Size(390, 844);
 
     testWidgets("a student's page shows their loans and cube, only for those who may read them", (t) async {
       await build();
@@ -204,14 +141,5 @@ void main() {
       expect(find.text('BOARDING'), findsNothing);
     });
 
-    testWidgets('someone who holds nothing in Records gets no Records area', (t) async {
-      await build(ready: {'owner': false, 'can': []});
-      expect(ctx.access.officeAreas.where((a) => a.key == 'records'), isEmpty);
-      await show(t, const RecordsArea(), phone);
-      expect(find.textContaining('Nothing here is shared'), findsOneWidget);
-      await build();
-      expect(ctx.access.officeAreas.where((a) => a.key == 'records'), isNotEmpty);
-      expect(areaSummary(ctx, 'records').meta, isNotEmpty);
-    });
   });
 }

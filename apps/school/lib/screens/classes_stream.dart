@@ -14,7 +14,9 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/photo.dart' show StudentPhoto;
 import '../ui/scope.dart';
+import 'class_board.dart';
 import 'classes.dart';
+import 'grades_class.dart' show AttendanceTab;
 import 'classes_data.dart';
 import 'classes_ui.dart';
 import 'work_edit.dart' show WorkMenu;
@@ -41,6 +43,7 @@ class _StreamData {
     required this.rows,
     required this.reports,
     required this.classMastery,
+    required this.board,
   });
   final String name;
   final int size;
@@ -54,14 +57,22 @@ class _StreamData {
   final List<_Row> rows;
   final ReportSet? reports;
   final double? classMastery;
+  final ClassBoardData board;
 
   int get unsure => work.fold(0, (a, w) => a + w.unsure);
   Taught? get subject => subjects.firstOrNull;
 }
 
-class StreamPage extends StatelessWidget {
+class StreamPage extends StatefulWidget {
   const StreamPage({super.key, required this.stream});
   final String stream;
+  @override
+  State<StreamPage> createState() => _StreamPageState();
+}
+
+class _StreamPageState extends State<StreamPage> {
+  String get stream => widget.stream;
+  late String _tab = classTabMemory[stream] ?? 'students';
 
   static _StreamData _load(SchoolCtx s, String stream) {
     final db = s.db;
@@ -100,7 +111,13 @@ class StreamPage extends StatelessWidget {
       rows: rows,
       reports: reportSet(db, a, stream),
       classMastery: sub == null ? null : mastery(db, sub.subject, stream: stream),
+      board: ClassBoardData.load(s, stream, subject: sub?.subject),
     );
+  }
+
+  void _pick(String v) {
+    classTabMemory[stream] = v;
+    setState(() => _tab = v);
   }
 
   @override
@@ -118,88 +135,71 @@ class StreamPage extends StatelessWidget {
         ].join(' · ');
         final reg = d.register;
         final weekend = !isSchoolDay(DateTime.now());
-        final absent = reg == null ? 0 : reg.absent;
         final due = d.held && reg == null && !weekend;
         final problems = d.work.fold(0, (a, w) => a + w.problems);
         final scans = d.work.where((w) => w.scansDue).toList();
-        final facts = [
-          KeyFact('Students', '${d.size}'),
-          reg != null
-              ? KeyFact('Present today', '${d.size - absent}', tone: Tone.ok, onTap: () => openRegister(context, stream))
-              : KeyFact('Present today', 'Not taken', tone: due ? Tone.bad : null, onTap: d.held ? () => openRegister(context, stream) : null),
-          if (d.subject != null) ...[
-            KeyFact('${shortSubject(d.subject!.subjectName)} mastery', pct(d.classMastery == null ? null : d.classMastery! / 100)),
-            KeyFact('To mark', '${d.unsure}', tone: d.unsure == 0 ? Tone.ok : Tone.wait),
-          ],
+        final reviewing = d.work.where((w) => w.unsure > 0).toList();
+        final showReports = d.reports != null && (d.classTeacher || d.subject != null);
+
+        // the tabs this person may see
+        final tabs = <(String, String)>[
+          ('students', 'Students'),
+          if (d.subjects.isNotEmpty || d.work.isNotEmpty) ('work', 'Work'),
+          if (d.held || reg != null || d.board.days.isNotEmpty) ('attendance', 'Attendance'),
+          if (d.subject != null) ('lessons', 'Lessons'),
+          if (showReports) ('reports', 'Reports'),
         ];
-        final attention = <Attention>[
-          if (due) (text: 'Today\'s register is not taken yet', tone: Tone.bad),
-          if (d.unsure > 0) (text: '${plural(d.unsure, 'AI mark')} to review', tone: Tone.wait),
-          if (problems > 0) (text: '${plural(problems, 'scanned page')} to sort out', tone: Tone.wait),
+        final tab = tabs.any((t) => t.$1 == _tab) ? _tab : 'students';
+        void toTab(String k) => tabs.any((t) => t.$1 == k) ? _pick(k) : null;
+
+        final extra = BoardExtra(
+          teaches: d.subjects.isNotEmpty,
+          subject: d.subject == null ? null : shortSubject(d.subject!.subjectName),
+          unsure: d.unsure,
+          problems: problems,
+          scans: scans.length,
+          registerDue: due,
+          weekend: weekend,
+          held: d.held,
+          classTeacher: d.classTeacher ? 'You' : null,
+          coverUntil: d.cover == null ? null : longDay(d.cover!),
+          reportsWritten: showReports ? (d.classTeacher ? d.reports!.classWritten : d.reports!.lineWritten) : null,
+          reportsTotal: showReports ? (d.classTeacher ? d.reports!.total : d.reports!.lineTotal) : null,
+        );
+        final board = ClassBoard(
+          data: d.board,
+          extra: extra,
+          go: BoardGo(
+            students: () => toTab('students'),
+            attendance: d.held && reg == null ? () => openRegister(context, stream) : () => toTab('attendance'),
+            average: showReports ? () => toTab('reports') : () => toTab('students'),
+            mastery: d.subject != null ? () => toTab('lessons') : () => toTab('students'),
+            compare: () => toTab('students'),
+            mark: () => toTab('work'),
+          ),
+        );
+
+        final now = <NowItem>[
+          if (due) (text: 'Take today\'s register', tone: Tone.bad, onTap: () => openRegister(context, stream)),
+          if (d.unsure > 0) (text: '${plural(d.unsure, 'AI mark')} to review', tone: Tone.wait, onTap: () => openReview(context, reviewing.first.id)),
+          if (problems > 0) (text: '${plural(problems, 'scanned page')} to sort out', tone: Tone.wait, onTap: () => openScan(context, d.work.firstWhere((w) => w.problems > 0).id)),
+          if (scans.isNotEmpty) (text: 'Upload scans for ${scans.first.title}', tone: Tone.wait, onTap: () => openScan(context, scans.first.id)),
         ];
         final actions = <Tip>[
           if (d.held) Tip(icon: Icons.fact_check_outlined, label: reg == null ? 'Take register' : 'Register', primary: due, onPressed: () => openRegister(context, stream)),
           if (d.subjects.isNotEmpty)
-            Tip(
-              icon: Icons.add,
-              label: 'Set new work',
-              primary: !due,
-              onPressed: () => openNewWork(context, allocation: d.subject!.allocation),
-            ),
+            Tip(icon: Icons.add, label: 'Set new work', primary: !due, onPressed: () => openNewWork(context, allocation: d.subject!.allocation)),
           if (scans.isNotEmpty) Tip(icon: Icons.document_scanner_outlined, label: 'Upload scans', onPressed: () => openScan(context, scans.first.id)),
           if (d.subjects.isNotEmpty && d.work.isNotEmpty) Tip(icon: Icons.edit_outlined, label: 'Enter scores', onPressed: () => _pickScores(context, d.work)),
-          if (d.reports != null && (d.classTeacher || d.subject != null)) Tip(icon: Icons.edit_note, label: 'Report comments', onPressed: () => openComments(context, stream)),
-          if (d.subject != null)
-            Tip(
-              icon: LucideIcons.bookOpen,
-              label: 'Lessons and questions',
-              onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName)),
-            ),
+          if (showReports) Tip(icon: Icons.edit_note, label: 'Report comments', onPressed: () => openComments(context, stream)),
+          if (d.subject != null) Tip(icon: LucideIcons.bookOpen, label: 'Lessons and questions', onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName))),
         ];
-        // per-piece-of-work jobs (the page-wide ones are the actions above)
-        final todo = Group(
-          title: 'To do',
-          children: [
-            if (reg != null)
-              Item(
-                icon: Icons.fact_check_outlined,
-                tint: Tint.teal,
-                title: 'Today\'s register',
-                meta: 'Taken at ${time(reg.created)} · ${reg.absent} absent · ${reg.late} late',
-                onTap: () => openRegister(context, stream),
-              ),
-            for (final w in d.work.where((w) => w.unsure > 0))
-              Item(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${plural(w.unsure, 'AI mark')}', meta: w.title, onTap: () => openReview(context, w.id)),
-            for (final w in d.work.where((w) => w.problems > 0))
-              Item(
-                icon: Icons.document_scanner_outlined,
-                tint: Tint.amber,
-                title: 'Sort out ${plural(w.problems, 'scanned page')}',
-                meta: w.title,
-                onTap: () => openScan(context, w.id),
-              ),
-            for (final w in scans)
-              Item(
-                icon: Icons.document_scanner_outlined,
-                tint: Tint.ink,
-                title: 'Upload scans',
-                meta: '${w.title} · due ${dueWords(w.due!)}',
-                onTap: () => openScan(context, w.id),
-              ),
-            if (d.reports != null && (d.classTeacher || d.subject != null))
-              Item(
-                icon: Icons.edit_note,
-                tint: Tint.ink,
-                title: 'Report comments',
-                meta: d.classTeacher ? '${d.reports!.classWritten} of ${d.reports!.total} written' : '${d.reports!.lineWritten} of ${d.reports!.lineTotal} written',
-                onTap: () => openComments(context, stream),
-              ),
-          ],
-        );
         final subName = d.subject == null ? null : shortSubject(d.subject!.subjectName);
+
         final students = wide
             ? TableCard(
-                title: 'Students',
+                title: '',
+                top: 8,
                 cols: [
                   const Col('Student', flex: 16),
                   const Col('Adm', flex: 6),
@@ -228,8 +228,8 @@ class StreamPage extends StatelessWidget {
                 onTap: (i) => openStudent(context, d.rows[i].p.id, stream: stream),
               )
             : Group(
-                title: 'Students',
-                count: d.rows.isEmpty ? null : d.rows.length,
+                title: '',
+                top: 6,
                 empty: 'No students are placed here yet.',
                 children: [
                   for (final r in d.rows)
@@ -244,6 +244,18 @@ class StreamPage extends StatelessWidget {
                     ),
                 ],
               );
+
+        final todo = Group(
+          title: 'To do',
+          top: 6,
+          children: [
+            for (final w in reviewing) Item(icon: Icons.rate_review_outlined, tint: Tint.amber, title: 'Review ${plural(w.unsure, 'AI mark')}', meta: w.title, onTap: () => openReview(context, w.id)),
+            for (final w in d.work.where((w) => w.problems > 0))
+              Item(icon: Icons.document_scanner_outlined, tint: Tint.amber, title: 'Sort out ${plural(w.problems, 'scanned page')}', meta: w.title, onTap: () => openScan(context, w.id)),
+            for (final w in scans)
+              Item(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w.title} · due ${dueWords(w.due!)}', onTap: () => openScan(context, w.id)),
+          ],
+        );
         final workGroup = Group(
           title: 'Work this term',
           count: d.work.isEmpty ? null : d.work.length,
@@ -268,28 +280,90 @@ class StreamPage extends StatelessWidget {
               ),
           ],
         );
-        return DetailPage(
-          kind: 'Class',
-          hero: DetailHero(leading: const HeroIcon(Icons.groups_outlined), title: d.name, subtitle: sub, closeRoom: false),
-          attention: attention,
-          actions: actions,
-          facts: facts,
-          details: [
-            ('Girls', '${d.girls}'),
-            ('Boys', '${d.size - d.girls}'),
-            ('Class teacher', d.classTeacher ? 'You' : 'Someone else'),
-            if (d.cover != null) ('Register cover until', longDay(d.cover!)),
-            if (reg == null)
-              (
-                'Register',
-                !d.held
-                    ? 'Taken by the class teacher'
-                    : weekend
-                    ? 'No register due today'
-                    : 'Due today',
+        final workTab = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (reviewing.isNotEmpty || problems > 0 || scans.isNotEmpty) todo, workGroup]);
+
+        final attendanceTab = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (reg != null)
+              Group(
+                title: '',
+                top: 6,
+                children: [
+                  Item(
+                    icon: Icons.fact_check_outlined,
+                    tint: Tint.teal,
+                    title: 'Today\'s register',
+                    meta: 'Taken at ${time(reg.created)} · ${reg.absent} absent · ${reg.late} late',
+                    onTap: () => openRegister(context, stream),
+                  ),
+                ],
+              ),
+            AttendanceTab(stream: stream),
+          ],
+        );
+
+        final lessonsTab = Group(
+          title: '',
+          top: 6,
+          children: [
+            for (final t in d.subjects)
+              Item(
+                icon: LucideIcons.bookOpen,
+                title: '${t.subjectName} lessons and questions',
+                meta: 'The syllabus, lessons and question banks',
+                onTap: () => go(context, SyllabusPage(subject: t.subject, name: t.subjectName)),
+              ),
+            if (d.subjects.isNotEmpty) Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework', onTap: () => openNewWork(context, allocation: d.subject!.allocation)),
+          ],
+        );
+
+        final reportsTab = Group(
+          title: '',
+          top: 6,
+          children: [
+            if (d.reports != null)
+              Item(
+                icon: Icons.edit_note,
+                tint: Tint.ink,
+                title: 'Report comments',
+                meta: '${d.reports!.title} · ${d.classTeacher ? '${d.reports!.classWritten} of ${d.reports!.total} written' : '${d.reports!.lineWritten} of ${d.reports!.lineTotal} written'}',
+                onTap: () => openComments(context, stream),
               ),
           ],
-          children: [todo, if (wide) const SizedBox(height: 22), students, workGroup],
+        );
+
+        final body = switch (tab) {
+          'work' => workTab,
+          'attendance' => attendanceTab,
+          'lessons' => lessonsTab,
+          'reports' => reportsTab,
+          _ => students,
+        };
+        final top = <Widget>[
+          if (wide) ...[
+            const Align(alignment: Alignment.centerLeft, child: BackSquare()),
+            const SizedBox(height: 14),
+            DetailHero(leading: const HeroIcon(Icons.groups_outlined), title: d.name, subtitle: sub, closeRoom: false),
+          ] else
+            _Head(title: d.name, subtitle: sub),
+          if (wide) ...[NowStrip(now), DetailActions(actions)] else ClassQuick(now: now, actions: actions),
+          board,
+          const SizedBox(height: 6),
+        ];
+        final content = ClassScroll(
+          top: top,
+          tabs: tabs.length > 1 ? ClassTabs(tabs: tabs, value: tab, onChanged: _pick) : null,
+          body: TabBody(id: tab, child: body),
+        );
+        if (wide) return Scaffold(body: content);
+        return Scaffold(
+          appBar: AppBar(
+            leadingWidth: 68,
+            leading: Navigator.of(context).canPop() ? const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())) : null,
+            title: Text('Class', style: Ex.heading(size: 17)),
+          ),
+          body: content,
         );
       },
     );
@@ -310,6 +384,7 @@ class StreamPage extends StatelessWidget {
     if (id != null && context.mounted) openScores(context, id);
   }
 }
+
 
 // ---------- one student ----------
 
@@ -505,4 +580,22 @@ class StudentPage extends StatelessWidget {
     final ok = await confirm(context, title: 'Call $name?', body: '$phone\n\nThis opens your phone app. Calls are not made through Eduxal.', yes: 'Call');
     if (ok) await launchUrl(Uri.parse('tel:${phone.replaceAll(' ', '')}'));
   }
+}
+
+/// The title block on a phone: the class and who you are to it, small so the board stays in view.
+class _Head extends StatelessWidget {
+  const _Head({required this.title, required this.subtitle});
+  final String title;
+  final String subtitle;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(header: true, child: Text(title, textAlign: TextAlign.center, style: Ex.heading(size: 22))),
+        if (subtitle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(subtitle, textAlign: TextAlign.center, style: Ex.text(size: 13.5, color: Ex.muted))),
+      ],
+    ),
+  );
 }

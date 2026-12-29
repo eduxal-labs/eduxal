@@ -199,6 +199,8 @@ void main() {
         Go.lessons => 'Lessons',
         Go.live => 'the lesson',
         Go.task => 'the practice task',
+        Go.payslip => 'the payslip that was paid',
+        Go.advance => 'the Pay page, with its advances',
         Go.none => 'nowhere',
       };
       for (final g in Go.values) {
