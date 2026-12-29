@@ -101,3 +101,11 @@ List<({int kind, String name, int amount})> payslipLines(Object? json) {
 
 /// A sum as people say it: "KES 45,000", and with cents only when there are some ("KES 45,000.50").
 String plainCash(String s) => s.endsWith('.00') ? s.substring(0, s.length - 3) : s;
+
+/// A loan instalment line is written by the school as "Loan instalment: <reason> (left after: 47000.00)": the words without the bracket, and what is left after it in cents.
+String loanLineTitle(String name) => name.replaceAll(RegExp(r' \(left after: [^)]*\)'), '');
+int? loanLineLeft(String name) {
+  final m = RegExp(r'left after: ([0-9]+(?:\.[0-9]+)?)').firstMatch(name);
+  return m == null ? null : (double.parse(m[1]!) * 100).round();
+}
+bool isLoanLine(String name) => name.startsWith('Loan instalment');

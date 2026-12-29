@@ -259,7 +259,7 @@ class PayoutsTab extends StatelessWidget {
 /// The send button: disabled, with the reason said on the page, when there is no connection.
 Widget _sendButton(Key key, bool online, VoidCallback onSend, String label) => Tooltip(
   message: online ? label : 'Sending needs a connection',
-  child: SizedBox(height: 36, child: FilledButton(key: key, onPressed: online ? onSend : null, child: Text(label))),
+  child: Padding(padding: const EdgeInsets.only(right: 10), child: SizedBox(height: 36, child: FilledButton(key: key, onPressed: online ? onSend : null, child: Text(label)))),
 );
 
 // ---------- one payout ----------

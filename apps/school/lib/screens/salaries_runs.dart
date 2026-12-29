@@ -135,11 +135,17 @@ class RunPage extends StatelessWidget {
         if (r == null) return const AreaPage(title: 'Salary run', children: [Note('This run is not here any more.')]);
         final status = r['status'] as int;
         final rid = r['id'] as List<int>;
-        var charged = 0, recovered = 0;
+        var charged = 0, recovered = 0, loans = 0;
         for (final p in d.slips) {
           for (final l in payslipLines(p['lines'])) {
             if (l.kind == 2) charged += l.amount;
-            if (l.kind == 3) recovered += l.amount;
+            if (l.kind == 3) {
+              if (isLoanLine(l.name)) {
+                loans += l.amount;
+              } else {
+                recovered += l.amount;
+              }
+            }
           }
         }
         return AreaPage(
@@ -165,6 +171,7 @@ class RunPage extends StatelessWidget {
               Item(icon: Icons.groups_outlined, title: 'People paid', right: '${d.slips.length}'),
               if (charged > 0) Item(icon: Icons.rule_outlined, tint: Tint.amber, title: 'One-off charges taken', right: s.cash(charged)),
               if (recovered > 0) Item(icon: Icons.request_quote_outlined, tint: Tint.amber, title: 'Advances taken back', right: s.cash(recovered)),
+              if (loans > 0) Item(key: const Key('run-loans'), icon: Icons.account_balance_outlined, tint: Tint.amber, title: 'Loan instalments taken', right: s.cash(loans)),
               Item(icon: Icons.account_balance_wallet_outlined, tint: Tint.teal, title: 'Total to pay', right: s.cash(r['total'] as int?)),
             ]),
             Group(title: 'Payslips', top: 18, children: [
@@ -264,7 +271,10 @@ class PayslipPage extends StatelessWidget {
         Widget group(String title, int kind, IconData icon, Tint tint, {bool? loan}) {
           final rows = lines.where((l) => l.kind == kind && (loan == null || l.name.startsWith('Loan instalment') == loan)).toList();
           if (rows.isEmpty) return const SizedBox.shrink();
-          return Group(title: title, top: 18, children: [for (final l in rows) Item(icon: icon, tint: tint, title: l.name, right: kind == 0 ? s.cash(l.amount) : '− ${s.cash(l.amount)}')]);
+          return Group(title: title, top: 18, children: [
+            for (final l in rows)
+              Item(icon: icon, tint: tint, title: loan == true ? loanLineTitle(l.name) : l.name, meta: loan == true && loanLineLeft(l.name) != null ? '${plainCash(s.cash(loanLineLeft(l.name)))} still owed after this' : null, right: kind == 0 ? s.cash(l.amount) : '− ${s.cash(l.amount)}'),
+          ]);
         }
 
         final canCharge = draft && s.access.anywhere('charges', 'add');
