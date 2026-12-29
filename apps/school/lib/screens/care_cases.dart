@@ -48,13 +48,14 @@ class _CasesPageState extends State<CasesPage> {
           title: 'Cases',
           action: s.access.anywhere('cases', 'open') ? 'Open' : null,
           onAction: () => go(context, const CaseFormPage()),
+          make: const Make('incidents'),
           children: [
             const SizedBox(height: 10),
             Wrap(spacing: 8, children: [Toggle('Open', on: open, onTap: () => setState(() => open = true)), Toggle('Closed', on: !open, onTap: () => setState(() => open = false))]),
             Group(
               title: open ? 'Open cases' : 'Closed cases',
               empty: open ? 'No open cases. Tap + to open one.' : 'No closed cases.',
-              trailing: s.access.anywhere('cases', 'open') ? PlusButton(tooltip: 'Open a case', onPressed: () => go(context, const CaseFormPage())) : null,
+              trailing: s.access.anywhere('cases', 'open') ? PlusButton(tooltip: 'Open a case', make: const Make('incidents'), onPressed: () => go(context, const CaseFormPage())) : null,
               children: [
                 for (final c in cases)
                   Item(
@@ -332,7 +333,7 @@ class CasePage extends StatelessWidget {
             Group(
               title: 'Damage and loss',
               empty: 'None reported.',
-              trailing: s.access.anywhere('damages', 'report') ? PlusButton(tooltip: 'Report damage', onPressed: () => go(context, DamageFormPage(event: id, students: [for (final p in people) if (p['part'] == 0) StudentHit(hexOf(p['student']), '${p['sname']}', 0, '')]))) : null,
+              trailing: s.access.anywhere('damages', 'report') ? PlusButton(tooltip: 'Report damage', make: const Make('damages'), onPressed: () => go(context, DamageFormPage(event: id, students: [for (final p in people) if (p['part'] == 0) StudentHit(hexOf(p['student']), '${p['sname']}', 0, '')]))) : null,
               children: [for (final d in damages) Item(icon: Icons.rule_outlined, tint: d['state'] == 1 ? Tint.red : Tint.amber, title: '${d['label']}', meta: d['state'] == 0 ? 'Waiting for approval' : d['state'] == 1 ? 'Approved' : 'Cancelled', right: s.cash((d['cost'] as int?) ?? 0))],
             ),
           ],

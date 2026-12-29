@@ -21,7 +21,11 @@ import 'routes.dart';
 import 'school_tab.dart' as school;
 
 class TodayScreen extends StatelessWidget {
-  const TodayScreen({super.key, this.single = false});
+  const TodayScreen({super.key, this.single = false, this.showNeeds = false, this.onNeedsShown});
+
+  /// Opened from the red number on the schools list: lead to what needs the person, as the pill does, once.
+  final bool showNeeds;
+  final VoidCallback? onNeedsShown;
 
   /// Guardian-only or no-role staff: one page with everything.
   final bool single;
@@ -29,6 +33,11 @@ class TodayScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
+    final page = _page(context, s);
+    return showNeeds ? _NeedsOnce(onShown: onNeedsShown, child: page) : page;
+  }
+
+  Widget _page(BuildContext context, SchoolCtx s) {
     return Ticker(
       builder: (context) => SchoolWatch<(TodayData, Lesson?, Lesson?, List<Lesson>, Glance?, Board?)>(
         tables: {...todayTables, ...glanceTables, if (!single) ...boardTables, 'slots', 'periods', 'timetables'},
@@ -124,7 +133,7 @@ class TodayScreen extends StatelessWidget {
     return [
       Heading('Today', subtitle: _greeting(s)),
       const SizedBox(height: 6),
-      NeedsPill(count: needs.length, urgent: urgent),
+      NeedsPill(count: needs.length, urgent: urgent, onTap: needs.isEmpty ? null : () => openNeeds(context)),
       const FirstRunTips(),
       if (cur != null || next != null) ...[const SizedBox(height: 16), NowCard(current: cur, next: next)],
       if (!kids.isEmpty) ...[const SizedBox(height: 16), GlanceView(glance: kids)],
@@ -332,4 +341,28 @@ class _FirstRunTipsState extends State<FirstRunTips> {
       ),
     );
   }
+}
+
+/// Leads to what needs the person once, after the first frame of the page it sits in.
+class _NeedsOnce extends StatefulWidget {
+  const _NeedsOnce({required this.child, this.onShown});
+  final Widget child;
+  final VoidCallback? onShown;
+  @override
+  State<_NeedsOnce> createState() => _NeedsOnceState();
+}
+
+class _NeedsOnceState extends State<_NeedsOnce> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.onShown?.call();
+      openNeeds(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

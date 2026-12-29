@@ -35,7 +35,7 @@ import 'package:eduxal_school/screens/school_tab.dart';
 import 'package:eduxal_school/screens/fees_edit.dart' show centsOf;
 import 'package:eduxal_school/screens/finance_data.dart';
 import 'package:eduxal_school/sync/school.dart';
-import 'package:eduxal_school/testing/test_hub.dart';
+import 'package:eduxal_school/testing/generated_page.dart';
 import 'package:eduxal_school/ui/scope.dart';
 
 late Map<String, dynamic> raw;
@@ -249,14 +249,14 @@ void main() {
         await shot(t, s, 'school-$label', const SchoolTab(), size: size, text: text);
       });
 
-      testWidgets('Health, Discipline, Charges, Cases, Test tools, Children', (t) async {
+      testWidgets('Health, Discipline, Charges, Cases, Generated, Children', (t) async {
         final s = await school();
         await shot(t, s, 'health-$label', const HealthArea(), size: size, text: text);
         await shot(t, s, 'discipline-$label', const DisciplineArea(), size: size, text: text);
         await shot(t, s, 'charges-$label', const ChargesArea(), size: size, text: text);
         await shot(t, s, 'cases-$label', const CasesPage(), size: size, text: text);
         await shot(t, s, 'case-$label', CasePage(id: id(71)), size: size, text: text);
-        await shot(t, s, 'testtools-$label', const TestHubPage(), size: size, text: text);
+        await shot(t, s, 'generated-$label', const GeneratedPage(), size: size, text: text);
         await shot(t, s, 'structure-$label', StructurePage(id: hexOf(id(64))), size: size, text: text);
       });
 

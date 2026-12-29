@@ -424,6 +424,7 @@ class TasksPage extends StatelessWidget {
       return DrillPage(
         title: 'Practice',
         subtitle: v.$1,
+        make: Make('practice', context: {'student': student}),
         children: [
           Group(
             title: '',

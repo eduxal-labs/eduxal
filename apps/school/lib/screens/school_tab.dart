@@ -13,6 +13,7 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
+import '../testing/generated_page.dart';
 import 'office_b_notices.dart' show saveNoticeFile;
 import 'records_settings.dart' show BoardingSwitch;
 import 'school_directory.dart';
@@ -77,6 +78,13 @@ class SchoolTab extends StatelessWidget {
               ],
             ),
           BoardingSwitch(top: wide && !timetables && !(students || staff) ? 0 : 22),
+          // Test schools, owners only: what Generate made, with Undo and Clear all
+          if (s.access.owner && s.access.test)
+            Group(
+              title: 'Test school',
+              top: 22,
+              children: [Item(icon: LucideIcons.wandSparkles, title: 'Generated', meta: 'What was made, with Undo', chevron: true, onTap: () => go(context, const GeneratedPage()))],
+            ),
         ];
         return SectionPage(
           rail: wide

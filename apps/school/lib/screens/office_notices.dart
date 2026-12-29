@@ -66,6 +66,7 @@ class NoticesArea extends StatelessWidget {
           title: 'Notices',
           action: canWrite ? 'Write' : null,
           onAction: () => go(context, const WriteNoticePage()),
+          make: canWrite ? const Make('notices') : null,
           rail: [draftGroup],
           children: [
             Group(

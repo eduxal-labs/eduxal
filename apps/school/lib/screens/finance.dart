@@ -67,6 +67,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           subtitle: n.termName,
           action: switch (tab) { 'expenses' when canPost => 'Add expense', 'purchases' when canBuy => 'New request', 'salaries' when canRun => 'New run', 'fees' when a.anywhere('structures', 'plan') => 'New fee structure', _ => null },
           onAction: switch (tab) { 'expenses' => () => addExpense(context), 'purchases' => () => newPurchase(context), 'salaries' => () => newRun(context), 'fees' => () => newStructure(context), _ => null },
+          make: switch (tab) { 'expenses' => const Make('expenses'), 'purchases' => const Make('purchases'), 'salaries' => const Make('payroll'), 'fees' => const Make('structures'), _ => null },
           tabs: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
           children: [
             TabBody(
@@ -137,6 +138,7 @@ class ExpensesTab extends StatelessWidget {
         addIcon: s.access.anywhere('expenses', 'post') ? Icons.add : null,
         addLabel: s.access.anywhere('expenses', 'post') ? 'Add expense' : null,
         onAdd: s.access.anywhere('expenses', 'post') ? () => addExpense(context) : null,
+        make: const Make('expenses'),
       );
     }
     final reversed = {for (final r in rows) if (r['reverses'] != null) hexOf(r['reverses'])};
@@ -243,6 +245,7 @@ class PurchasesTab extends StatelessWidget {
             addIcon: can ? Icons.add : null,
             addLabel: can ? 'New request' : null,
             onAdd: can ? () => newPurchase(context) : null,
+            make: const Make('purchases'),
           );
         }
         return Group(title: 'Purchases', top: 18, children: [
@@ -286,6 +289,7 @@ class SalariesTab extends StatelessWidget {
             addIcon: canRun ? Icons.add : null,
             addLabel: canRun ? 'New run' : null,
             onAdd: canRun ? () => newRun(context) : null,
+            make: const Make('payroll'),
           );
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

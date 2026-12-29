@@ -28,6 +28,7 @@ import '../data/ids.dart';
 import '../env.dart';
 import '../proto/actions.pb.dart';
 import '../sync/school.dart';
+import '../testing/answer_tools.dart';
 import '../ui/kit.dart';
 import '../ui/photo.dart' show ScanView;
 import '../ui/scope.dart';
@@ -538,8 +539,9 @@ class _ScanPageState extends State<ScanPage> {
               onAction: () => _finish(list),
               rail: wide ? [Narrow(lists), note] : const [],
               children: wide
-                  ? [const SizedBox(height: 16), _drop()]
+                  ? [const SizedBox(height: 16), _drop(), AnswerTools(items: {widget.item})]
                   : [
+                      AnswerTools(items: {widget.item}),
                       _camera(kids, size),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(

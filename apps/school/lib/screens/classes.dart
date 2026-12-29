@@ -101,7 +101,7 @@ class ClassesScreen extends StatelessWidget {
             ],
           );
           return SectionPage(
-            fab: v.canSetWork && !wide ? AddFab(tooltip: 'Set new work', onPressed: () => openNewWork(context)) : null,
+            fab: v.canSetWork && !wide ? AddFab(tooltip: 'Set new work', onPressed: () => openNewWork(context), make: const Make('assessments')) : null,
             rail: wide ? [Narrow(marking), Narrow(exams), Narrow(comments)] : const [],
             children: [
               const Heading('Classes'),

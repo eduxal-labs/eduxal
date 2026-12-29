@@ -17,7 +17,7 @@ import 'package:eduxal_school/data/user_store.dart';
 import 'package:eduxal_school/env.dart';
 import 'package:eduxal_school/online/online_data.dart' show isTestSchool, schoolKind, schoolKindOf;
 import 'package:eduxal_school/sync/school.dart';
-import 'package:eduxal_school/testing/test_school.dart';
+import 'legacy_generate.dart';
 import 'package:eduxal_school/ui/shell.dart' show destsFor;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -118,14 +118,14 @@ void main() {
     final m = await makeSchool(0);
     var v = view(m);
     expect((m.ready['kind'], m.ready['test']), (0, 0));
-    expect(v.sections, isNot(contains('test')), reason: 'not a Test school yet');
+    expect(v.sections, isNot(contains('test')));
     await setTest(m, true);
     await waitFlag(m, kind: 0, test: 1);
     v = view(m);
     expect((v.kind, v.test, v.online), (0, true, false));
     expect(v.access.test, isTrue);
     expect(v.access.owner, isTrue);
-    expect(v.sections, contains('test'), reason: 'the owner sees the Test tools');
+    expect(v.sections, isNot(contains('test')), reason: 'there is no Test tools page any more: Generate is on each page');
     expect(v.sections.intersection({'lessons', 'online'}), isEmpty, reason: 'no online sections');
     expect(schoolKindOf(m.id, m.ready), (kind: 0, test: true));
     expect(schoolKind(m.id, m.ready), 0);
@@ -199,7 +199,7 @@ void main() {
     await waitFlag(m, kind: 1, test: 1);
     var v = view(m);
     expect((v.kind, v.test, v.online), (1, true, true));
-    expect(v.sections, containsAll(['online', 'test']), reason: 'online sections and the Test tools for the owner');
+    expect(v.sections, contains('online'));
     final preview = await fill(m);
     int p(String k) => (preview[k] as num?)?.toInt() ?? 0;
     expect(p('enrolments'), greaterThan(0));
@@ -260,7 +260,7 @@ void main() {
       var v = view(old);
       // Old data says only kind 2: it is a Test school for certain; its type was not saved, so it reads as Offline until the school answers.
       expect((v.kind, v.test, v.online), (0, true, false), reason: 'opened from saved data, before any server answer');
-      expect(v.sections, contains('test'));
+      expect(v.access.test, isTrue);
       expect(v.sections, isNot(contains('online')));
       expect(d.store.school(m.id)!['test'], 1);
       // the list from System corrects the saved row
@@ -274,7 +274,7 @@ void main() {
       v = view(old);
       expect((v.kind, v.test, v.online), (type, true, type == 1), reason: 'corrected by the school');
       expect(v.sections.contains('online'), type == 1);
-      expect(v.sections, contains('test'));
+      expect(v.access.test, isTrue);
       await d.sync.close();
     });
   }

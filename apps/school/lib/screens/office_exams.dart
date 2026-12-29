@@ -144,6 +144,7 @@ class ExamsArea extends StatelessWidget {
                     ? PlusButton(
                         tooltip: 'New exam',
                         onPressed: () => newExam(context, term: termId, termName: term),
+                        make: Make('exams', context: {if (termId != null) 'term': termId.toString()}),
                       )
                     : null,
                 children: [
