@@ -22,6 +22,7 @@ import 'finance_requests.dart';
 import 'finance_settings.dart';
 import 'purchases.dart';
 import 'salaries.dart';
+import 'loans.dart' show enterLoan;
 import 'salaries_runs.dart' show newRun;
 
 const _day = 86400000;
@@ -43,7 +44,7 @@ List<(String, String)> financeTabsOf(Access a) => [
   if (a.anywhere('expenses', 'list')) ('expenses', 'Expenses'),
   if (a.anywhere('purchases', 'list')) ('requests', 'Requests'),
   if (a.anywhere('runs', 'list') || a.anywhere('payslips', 'mine')) ('salaries', 'Salaries'),
-  if (a.owner || a.anywhere('settings', 'currency') || a.anywhere('settings', 'zone')) ('settings', 'Settings'),
+  if (a.owner || a.anywhere('settings', 'currency') || a.anywhere('settings', 'zone') || a.anywhere('payset', 'view') || a.anywhere('payrules', 'set')) ('settings', 'Settings'),
 ];
 
 /// The tab keys of [financeTabsOf].
@@ -73,6 +74,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           'requests' when canBuy => 'New request',
           'salaries' when salaryTab == 'staff' && a.anywhere('pay', 'set') => 'Set pay',
           'salaries' when salaryTab == 'runs' && canRun => 'New run',
+          'salaries' when salaryTab == 'loans' && a.anywhere('staffloans', 'enter') => 'Enter a loan',
           'fees' when a.anywhere('structures', 'plan') => 'New fee structure',
           _ => null,
         };
@@ -83,7 +85,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           onAction: switch (tab) {
             'expenses' => () => addExpense(context),
             'requests' => () => newPurchase(context),
-            'salaries' => salaryTab == 'runs' ? () => newRun(context, onStaff: () => setState(() => _sal = 'staff')) : () => pickStaff(context),
+            'salaries' => salaryTab == 'runs' ? () => newRun(context, onStaff: () => setState(() => _sal = 'staff')) : salaryTab == 'loans' ? () => enterLoan(context) : () => pickStaff(context),
             'fees' => () => newStructure(context),
             _ => null,
           },

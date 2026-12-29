@@ -95,6 +95,14 @@ enum Resource {
   RESOURCE_RECOVERIES = 85;
   RESOURCE_CHARGES = 86;
   RESOURCE_PAYRULES = 87;
+  RESOURCE_DISBURSEMENTS = 100;
+  RESOURCE_DSTEPS = 101;
+  RESOURCE_PAYSET = 102;
+  RESOURCE_RECON = 103;
+  RESOURCE_STAFFLOANS = 105;
+  RESOURCE_LOANEVENTS = 106;
+  RESOURCE_LOANLIMITS = 107;
+  RESOURCE_OVERS = 108;
   RESOURCE_STORES = 110;
   RESOURCE_STOCK = 111;
   RESOURCE_BATCHES = 112;
@@ -2106,6 +2114,7 @@ message AdvancesApprove {
   optional sint64 amount = 2; // cents
   optional sint64 months = 3;
   optional string note = 4;
+  optional string over = 5;
 }
 message AdvancesRefuse {
   bytes id = 1; // 12-byte id
@@ -2151,6 +2160,214 @@ message PayrulesSet {
   sint64 cap = 1;
   sint64 open = 2;
   sint64 months = 3;
+}
+
+// ---- disbursements (100) ----
+enum DisbursementsAction {
+  DISBURSEMENTS_LIST = 0; // List (read)
+  DISBURSEMENTS_PREPARE = 1; // Prepare
+  DISBURSEMENTS_APPROVE = 2; // Approve
+  DISBURSEMENTS_CANCEL = 3; // Cancel
+  DISBURSEMENTS_RETRY = 4; // Try again
+  DISBURSEMENTS_RECORD = 5; // Record paid by hand
+  DISBURSEMENTS_CONFIRM = 6; // Confirm a new number (local)
+  DISBURSEMENTS_SETTLE = 7; // Settle by hand
+  DISBURSEMENTS_RECHECK = 8; // Check now
+  DISBURSEMENTS_REVERSE = 9; // Reverse
+  DISBURSEMENTS_SEND = 10; // Send (local)
+}
+message DisbursementsPrepare {
+  bytes id = 1; // 12-byte id
+  sint64 purpose = 2;
+  bytes user = 3; // 12-byte id
+  optional bytes run = 4; // 12-byte id
+  optional bytes ref = 5; // 12-byte id
+  optional sint64 amount = 6; // cents
+  sint64 provider = 7;
+  optional sint64 method = 8;
+  optional string note = 9;
+}
+message DisbursementsApprove {
+  bytes id = 1; // 12-byte id
+}
+message DisbursementsCancel {
+  bytes id = 1; // 12-byte id
+  optional string reason = 2;
+}
+message DisbursementsRetry {
+  bytes id = 1; // 12-byte id
+  bytes previous = 2; // 12-byte id
+}
+message DisbursementsRecord {
+  bytes id = 1; // 12-byte id
+  optional string receipt = 2;
+}
+message DisbursementsSettle {
+  bytes id = 1; // 12-byte id
+  bool paid = 2;
+  optional string receipt = 3;
+  string reason = 4;
+}
+message DisbursementsRecheck {
+  bytes id = 1; // 12-byte id
+}
+message DisbursementsReverse {
+  bytes id = 1; // 12-byte id
+  string reason = 2;
+}
+
+// ---- dsteps (101) ----
+enum DstepsAction {
+  DSTEPS_LIST = 0; // List (read)
+}
+
+// ---- payset (102) ----
+enum PaysetAction {
+  PAYSET_VIEW = 0; // View (read)
+  PAYSET_LIMITS = 1; // Set payout limits
+  PAYSET_CHANNEL = 2; // Choose the payout account
+  PAYSET_ENABLE = 3; // Switch M-Pesa payouts on or off
+  PAYSET_PAUSE = 4; // Pause or resume sending
+}
+message PaysetLimits {
+  sint64 per = 1; // cents
+  sint64 day = 2; // cents
+}
+message PaysetChannel {
+  optional bytes channel = 1; // 12-byte id
+}
+message PaysetEnable {
+  bool enabled = 1;
+  optional string reason = 2;
+}
+message PaysetPause {
+  bool paused = 1;
+  optional string reason = 2;
+}
+
+// ---- recon (103) ----
+enum ReconAction {
+  RECON_LIST = 0; // List (read)
+  RECON_RESOLVE = 1; // Resolve
+}
+message ReconResolve {
+  string key = 1;
+  string note = 2;
+}
+
+// ---- staffloans (105) ----
+enum StaffloansAction {
+  STAFFLOANS_LIST = 0; // List (read)
+  STAFFLOANS_REQUEST = 1; // Ask for a loan
+  STAFFLOANS_ENTER = 2; // Enter a loan
+  STAFFLOANS_WITHDRAW = 3; // Withdraw
+  STAFFLOANS_APPROVE = 4; // Approve
+  STAFFLOANS_REFUSE = 5; // Refuse
+  STAFFLOANS_ACCEPT = 6; // Accept the terms
+  STAFFLOANS_PAY = 7; // Pay out
+  STAFFLOANS_CHANGE = 8; // Change the monthly amount
+  STAFFLOANS_SKIP = 9; // Skip a month
+  STAFFLOANS_REPAY = 10; // Record a repayment
+  STAFFLOANS_TAKEALL = 11; // Take the rest from the next pay
+  STAFFLOANS_WRITEOFF = 12; // Write off
+}
+message StaffloansRequest {
+  bytes id = 1; // 12-byte id
+  sint64 amount = 2; // cents
+  optional sint64 monthly = 3; // cents
+  optional sint64 months = 4;
+  sint64 first = 5;
+  string reason = 6;
+}
+message StaffloansEnter {
+  bytes id = 1; // 12-byte id
+  bytes user = 2; // 12-byte id
+  sint64 amount = 3; // cents
+  optional sint64 monthly = 4; // cents
+  optional sint64 months = 5;
+  sint64 first = 6;
+  string reason = 7;
+}
+message StaffloansWithdraw {
+  bytes id = 1; // 12-byte id
+}
+message StaffloansApprove {
+  bytes id = 1; // 12-byte id
+  optional sint64 amount = 2; // cents
+  optional sint64 monthly = 3; // cents
+  optional sint64 months = 4;
+  optional sint64 first = 5;
+  optional string note = 6;
+}
+message StaffloansRefuse {
+  bytes id = 1; // 12-byte id
+  string reason = 2;
+}
+message StaffloansAccept {
+  bytes id = 1; // 12-byte id
+}
+message StaffloansPay {
+  bytes id = 1; // 12-byte id
+  bytes expense = 2; // 12-byte id
+  sint64 method = 3;
+  optional string reference = 4;
+}
+message StaffloansChange {
+  bytes id = 1; // 12-byte id
+  sint64 monthly = 2; // cents
+  sint64 from = 3;
+  string reason = 4;
+}
+message StaffloansSkip {
+  bytes id = 1; // 12-byte id
+  sint64 month = 2;
+  string reason = 3;
+}
+message StaffloansRepay {
+  bytes id = 1; // 12-byte id
+  sint64 amount = 2; // cents
+  sint64 how = 3;
+  optional string reference = 4;
+}
+message StaffloansTakeall {
+  bytes id = 1; // 12-byte id
+  sint64 from = 2;
+  string reason = 3;
+}
+message StaffloansWriteoff {
+  bytes id = 1; // 12-byte id
+  string reason = 2;
+}
+
+// ---- loanevents (106) ----
+enum LoaneventsAction {
+  LOANEVENTS_LIST = 0; // List (read)
+}
+
+// ---- loanlimits (107) ----
+enum LoanlimitsAction {
+  LOANLIMITS_VIEW = 0; // View (read)
+  LOANLIMITS_DETAIL = 1; // View reasons (read)
+  LOANLIMITS_SET = 2; // Set the loan limit
+  LOANLIMITS_EXCEPT = 3; // Allow more for one person
+  LOANLIMITS_UNEXCEPT = 4; // Take an exception away
+}
+message LoanlimitsSet {
+  sint64 months = 1;
+}
+message LoanlimitsExcept {
+  bytes id = 1; // 12-byte id
+  bytes user = 2; // 12-byte id
+  sint64 amount = 3; // cents
+  string reason = 4;
+}
+message LoanlimitsUnexcept {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- overs (108) ----
+enum OversAction {
+  OVERS_LIST = 0; // List (read)
 }
 
 // ---- stores (110) ----

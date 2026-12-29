@@ -15,6 +15,9 @@ import 'fees_edit.dart' show centsOf, typedCash;
 import 'finance.dart' show monthName;
 import 'finance_data.dart';
 import 'office_b_common.dart';
+import 'loan_data.dart';
+import 'loans.dart' show overGroup;
+import 'payouts.dart' show payAdvance;
 import 'salary_data.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -27,9 +30,10 @@ class AdvancesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({List<Map<String, Object?>> rows, PayRules rules})>(
-      tables: const {'advances', 'users', 'staff', 'payrules'},
+    return SchoolWatch<({List<Map<String, Object?>> rows, PayRules rules, Map<String, Map<String, Object?>> overs})>(
+      tables: const {'advances', 'users', 'staff', 'payrules', 'overs'},
       query: (db, s) => (
+        overs: oversByRef(db),
         rows: db.select('''SELECT a.*, u.name AS name, st.status AS sstatus FROM advances a LEFT JOIN users u ON u.id = a.user LEFT JOIN staff st ON st.user = a.user ORDER BY a.created DESC'''),
         rules: PayRules.of(db),
       ),
@@ -77,6 +81,8 @@ class AdvancesTab extends StatelessWidget {
                     icon: Icons.request_quote_outlined,
                     tint: g == 'Refused' ? Tint.muted : Tint.ink,
                     title: '${a['name'] ?? 'Staff'} · ${s.cash(a['amount'] as int?)}',
+                    tag: d.overs.containsKey(hexOf(a['id'])) ? 'Over limit' : null,
+                    tagTint: Tint.amber,
                     meta: '${a['reason']} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left' : ''}',
                     onTap: () => go(context, AdvancePage(id: hexOf(a['id']))),
                   ),
@@ -87,8 +93,8 @@ class AdvancesTab extends StatelessWidget {
             Item(
               key: const Key('advance-limits'),
               icon: Icons.tune,
-              title: 'Up to ${d.rules.capWords} outstanding',
-              meta: '${d.rules.open == 1 ? 'One open request' : '${d.rules.open} open requests'} each · repaid over up to ${d.rules.months} months',
+              title: 'Limit: ${d.rules.capWords} outstanding',
+              meta: 'A soft limit: more can be asked for, and finance must give a reason to approve it. ${d.rules.open == 1 ? 'One open request' : '${d.rules.open} open requests'} each · repaid over up to ${d.rules.months} months',
               chevron: canRules,
               onTap: canRules ? () => editRules(context, d.rules) : null,
             ),
@@ -125,9 +131,10 @@ class AdvancePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({Map<String, Object?>? a, List<Map<String, Object?>> recs})>(
-      tables: const {'advances', 'recoveries', 'runs', 'users', 'staff'},
+    return SchoolWatch<({Map<String, Object?>? a, List<Map<String, Object?>> recs, Map<String, Object?>? over})>(
+      tables: const {'advances', 'recoveries', 'runs', 'users', 'staff', 'overs'},
       query: (db, s) => (
+        over: overOf(db, bytesOf(id)),
         a: db.first('''SELECT a.*, u.name AS name, st.status AS sstatus, ap.name AS approver_name, py.name AS payer_name FROM advances a LEFT JOIN users u ON u.id = a.user LEFT JOIN staff st ON st.user = a.user
             LEFT JOIN users ap ON ap.id = a.approver LEFT JOIN users py ON py.id = a.payer WHERE a.id = ?''', [bytesOf(id)]),
         recs: db.select('SELECT rc.*, r.month AS month, r.status AS rstatus FROM recoveries rc JOIN runs r ON r.id = rc.run WHERE rc.advance = ? ORDER BY r.month', [bytesOf(id)]),
@@ -144,15 +151,16 @@ class AdvancePage extends StatelessWidget {
         final left = a['sstatus'] == 2;
         return AreaPage(
           title: name,
-          subtitle: '${advanceState(a)} · ${s.cash(a['amount'] as int?)}',
+          subtitle: '${advanceState(a)} · ${s.cash(a['amount'] as int?)}${d.over != null ? ' · Over limit' : ''}',
           tools: [
-            if (canApprove) Tip(icon: Icons.check, label: 'Approve', primary: true, onPressed: () => approveAdvance(context, a)),
-            if (canPay) Tip(icon: Icons.payments_outlined, label: 'Pay out', primary: true, onPressed: () => payAdvance(context, a)),
+            if (canApprove) Tip(icon: Icons.check, label: 'Approve', primary: true, onPressed: () => go(context, AdvanceApprovePage(id: id))),
+            if (canPay) Tip(icon: Icons.payments_outlined, label: 'Pay', primary: true, onPressed: () => payAdvance(context, a)),
             if (canRefuse) Tip(icon: Icons.block, label: 'Refuse', onPressed: () => refuseAdvance(context, a)),
           ],
           children: [
             if (left && status == 2 && (a['left'] as int) > 0)
               Padding(padding: const EdgeInsets.only(top: 14), child: Note('$name left the school with ${s.cash(a['left'] as int?)} of this advance still to be recovered. Salary runs no longer include them.', tint: Tint.red, icon: Icons.warning_amber_rounded)),
+            if (d.over != null) overGroup(s, AdvanceRoom.of(s.db, a['user'] as List<int>).check(a['amount'] as int), PayRules.of(s.db).capWords, record: d.over, title: 'Approved over the limit'),
             Group(title: 'The request', top: 18, children: [
               Item(icon: Icons.request_quote_outlined, title: 'Asked for', right: s.cash(a['asked'] as int?)),
               if (a['asked'] != a['amount']) Item(icon: Icons.edit_outlined, tint: Tint.amber, title: 'Agreed', right: s.cash(a['amount'] as int?), meta: 'Finance changed the amount or the months'),
@@ -187,36 +195,104 @@ class AdvancePage extends StatelessWidget {
 
 bool listEq(List<int> a, List<int> b) => a.length == b.length && Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
 
-Future<void> approveAdvance(BuildContext context, Map<String, Object?> a) async {
-  final s = School.of(context);
-  final rules = PayRules.of(s.db);
-  final ok = await openForm(
-    context,
-    title: 'Approve the advance',
-    intro: 'You may lower the amount or change the months. If you do, say why.',
-    submit: 'Approve',
-    fields: [
-      FieldSpec('amount', 'Amount', type: FieldType.money, required: true, value: typedCash(a['amount'] as int?)),
-      FieldSpec('months', 'Months to take it back', type: FieldType.number, required: true, value: '${a['months']}'),
-      const FieldSpec('note', 'Note', max: 300, placeholder: 'Needed when the amount or months change'),
-    ],
-    onSubmit: (v) async {
-      final amount = centsOf(v.text('amount')), months = int.tryParse(v.text('months') ?? '');
-      if (amount == null || amount < 1) throw ApiError(0, 'bad_args', 'Type an amount above zero.');
-      if (amount > (a['asked'] as int)) throw ApiError(0, 'amount_too_high', 'The amount can be lowered, not raised. They asked for ${s.cash(a['asked'] as int?)}.');
-      if (months == null || months < 1 || months > rules.months) throw ApiError(0, 'months_invalid', 'Months are from 1 to ${rules.months}.');
-      final changed = amount != a['amount'] || months != a['months'];
-      if (changed && v.text('note') == null) throw ApiError(0, 'note_required', 'Say why the amount or the months were changed.');
-      s.sync.act(
-        'advances',
-        'approve',
-        AdvancesApprove(id: a['id'] as List<int>, amount: Int64(amount), months: Int64(months), note: v.text('note')),
-        what: 'Approved the advance for ${a['name']}',
-        local: (l) => upd(l, s.db, 'advances', {'id': a['id'], 'status': 1, 'amount': amount, 'months': months, 'note': v.text('note'), 'approver': s.meBytes, 'approved': _now(), 'updated': _now()}),
-      );
-    },
-  );
-  if (ok) done('Approved. Now it can be paid out.', offline: !s.sync.online);
+/// Approving: the amount and months may be lowered (and then a note is needed). When the new total would be over the limit, the numbers are shown first and a reason is needed.
+class AdvanceApprovePage extends StatefulWidget {
+  const AdvanceApprovePage({super.key, required this.id});
+  final String id;
+  @override
+  State<AdvanceApprovePage> createState() => _AdvanceApproveState();
+}
+
+class _AdvanceApproveState extends State<AdvanceApprovePage> {
+  final _amount = TextEditingController();
+  final _months = TextEditingController();
+  final _note = TextEditingController();
+  final _over = TextEditingController();
+  Map<String, Object?> _a = const {};
+  bool _ready = false;
+  String? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    _ready = true;
+    final s = School.of(context);
+    _a = s.db.first('SELECT a.*, u.name AS name FROM advances a LEFT JOIN users u ON u.id = a.user WHERE a.id = ?', [bytesOf(widget.id)]) ?? {};
+    if (_a.isEmpty) return;
+    _amount.text = typedCash(_a['amount'] as int?);
+    _months.text = '${_a['months']}';
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _months.dispose();
+    _note.dispose();
+    _over.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    if (_a.isEmpty) return const AreaPage(title: 'Advance', children: [Note('This advance is not here any more.')]);
+    final room = AdvanceRoom.of(s.db, _a['user'] as List<int>);
+    final amount = centsOf(_amount.text.trim());
+    final check = amount == null || amount < 1 || room.basic == null ? null : room.check(amount);
+    return AreaPage(
+      title: 'Approve the advance',
+      subtitle: '${_a['name'] ?? 'Staff'} · asked for ${s.cash(_a['asked'] as int?)}',
+      action: 'Approve',
+      asFab: false,
+      onAction: _send,
+      children: [
+        const SizedBox(height: 14),
+        const Note('You may lower the amount or change the months. If you do, say why.', icon: Icons.fact_check_outlined),
+        const SizedBox(height: 16),
+        Field(label: 'Amount', child: TextField(key: const Key('approve-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Amount', prefix: s.currency), onChanged: (_) => setState(() => _error = null))),
+        Field(label: 'Months to take it back', child: TextField(key: const Key('approve-months'), controller: _months, keyboardType: TextInputType.number, decoration: box(hint: 'Months'), onChanged: (_) => setState(() => _error = null))),
+        Field(label: 'Note', hint: 'Needed when the amount or months change', child: TextField(key: const Key('approve-note'), controller: _note, maxLength: 300, decoration: box(hint: 'Note'), onChanged: (_) => setState(() => _error = null))),
+        if (check != null && check.isOver) ...[
+          overGroup(s, check, room.rules.capWords),
+          const SizedBox(height: 10),
+          const Note('This is over the limit. You can still approve it, but you must say why. The reason is kept with the advance and shows as "Over limit".', tint: Tint.amber, icon: Icons.warning_amber_rounded),
+          const SizedBox(height: 12),
+          Field(label: 'Why it is approved over the limit', child: TextField(key: const Key('approve-over'), controller: _over, maxLength: 300, decoration: box(hint: 'Reason'), onChanged: (_) => setState(() => _error = null))),
+        ] else if (check != null)
+          Group(title: 'The limit', top: 0, children: [Item(key: const Key('within-limit'), icon: Icons.check_circle_outline, tint: Tint.teal, title: 'Within the limit', meta: '${s.cash(check.after)} of ${s.cash(check.limit)} (${room.rules.capWords}) would be outstanding.')]),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Note(_error!, tint: Tint.red, icon: Icons.error_outline)),
+      ],
+    );
+  }
+
+  void _send() {
+    final s = School.of(context);
+    final rules = PayRules.of(s.db);
+    final room = AdvanceRoom.of(s.db, _a['user'] as List<int>);
+    final amount = centsOf(_amount.text.trim()), months = int.tryParse(_months.text.trim());
+    if (amount == null || amount < 1) return setState(() => _error = 'Type an amount above zero.');
+    if (amount > (_a['asked'] as int)) return setState(() => _error = 'The amount can be lowered, not raised. They asked for ${s.cash(_a['asked'] as int?)}.');
+    if (months == null || months < 1 || months > rules.months) return setState(() => _error = 'Months are from 1 to ${rules.months}.');
+    final note = _note.text.trim();
+    if ((amount != _a['amount'] || months != _a['months']) && note.isEmpty) return setState(() => _error = 'Say why the amount or the months were changed.');
+    final check = room.basic == null ? null : room.check(amount);
+    final why = _over.text.trim();
+    if (check != null && check.isOver && why.isEmpty) return setState(() => _error = 'This is over the limit. Say why it is approved anyway.');
+    final id = _a['id'] as List<int>;
+    s.sync.act(
+      'advances',
+      'approve',
+      AdvancesApprove(id: id, amount: Int64(amount), months: Int64(months), note: note.isEmpty ? null : note, over: check != null && check.isOver ? why : null),
+      what: 'Approved the advance for ${_a['name']}',
+      local: (l) {
+        upd(l, s.db, 'advances', {'id': id, 'status': 1, 'amount': amount, 'months': months, 'note': note.isEmpty ? null : note, 'approver': s.meBytes, 'approved': _now(), 'updated': _now()});
+        if (check != null && check.isOver) l.put('overs', {'ref': id, 'kind': 0, 'limit': check.limit, 'before': check.before, 'after': check.after, 'over': check.over, 'reason': why, 'staff': s.meBytes, 'created': _now()});
+      },
+    );
+    done('Approved. Now it can be paid out.', offline: !s.sync.online);
+    Navigator.of(context).maybePop();
+  }
 }
 
 Future<void> refuseAdvance(BuildContext context, Map<String, Object?> a) async {
@@ -228,7 +304,7 @@ Future<void> refuseAdvance(BuildContext context, Map<String, Object?> a) async {
   if (ok) done('Refused.', offline: !s.sync.online);
 }
 
-Future<void> payAdvance(BuildContext context, Map<String, Object?> a) async {
+Future<void> payAdvanceByHand(BuildContext context, Map<String, Object?> a) async {
   final s = School.of(context);
   final expense = newId();
   final ok = await openForm(
@@ -256,7 +332,7 @@ Future<void> payAdvance(BuildContext context, Map<String, Object?> a) async {
 
 // ---------- a staff member's own advance ----------
 
-/// Ask for an advance on your own pay. Says first, before asking the school, when pay is not set, a request is already open, or the amount is over the limit.
+/// Ask for an advance on your own pay. Says first, before the form, when pay is not set or a request is already open. More than the limit may be asked for: the form says so, plainly.
 Future<void> requestAdvance(BuildContext context) async {
   final s = School.of(context);
   final room = AdvanceRoom.of(s.db, s.meBytes);
@@ -268,37 +344,80 @@ Future<void> requestAdvance(BuildContext context) async {
     await inform(context, title: 'You have a request open', body: room.rules.open == 1 ? 'You can have one request open at a time. Wait until it is paid out, or withdraw it, then ask again.' : 'You can have ${room.rules.open} requests open at a time.');
     return;
   }
-  if (room.free <= 0) {
-    await inform(context, title: 'Nothing more to ask for', body: 'The school allows ${s.cash(room.limit)} outstanding at a time (${room.rules.capWords}), and you owe ${s.cash(room.owed)} already.');
-    return;
-  }
   if (!context.mounted) return;
-  final id = newId();
-  final ok = await openForm(
-    context,
-    title: 'Ask for an advance',
-    intro: 'You can ask for up to ${s.cash(room.free)} now. It is taken back from your pay over the months you choose.',
-    submit: 'Ask',
-    fields: [
-      const FieldSpec('amount', 'Amount', type: FieldType.money, required: true),
-      FieldSpec('months', 'Pay it back over', type: FieldType.select, required: true, value: '${room.rules.months < 3 ? room.rules.months : 3}', options: [for (var m = 1; m <= room.rules.months; m++) ('$m', m == 1 ? '1 month' : '$m months')]),
-      const FieldSpec('reason', 'Why', required: true, max: 300),
-    ],
-    onSubmit: (v) async {
-      final amount = centsOf(v.text('amount'));
-      if (amount == null || amount < 1) throw ApiError(0, 'bad_args', 'Type an amount above zero.');
-      if (amount > room.free) throw ApiError(0, 'over_limit', 'The most you can ask for now is ${s.cash(room.free)}. The school allows ${s.cash(room.limit)} outstanding at a time (${room.rules.capWords}).');
-      final months = int.parse(v.text('months') ?? '1');
-      s.sync.act(
-        'advances',
-        'request',
-        AdvancesRequest(id: id, amount: Int64(amount), months: Int64(months), reason: v.text('reason')!),
-        what: 'Asked for an advance of ${s.cash(amount)}',
-        local: (l) => l.put('advances', {'id': id, 'user': s.meBytes, 'asked': amount, 'amount': amount, 'months': months, 'reason': v.text('reason'), 'status': 0, 'left': 0, 'created': _now(), 'updated': _now()}),
-      );
-    },
-  );
-  if (ok) done('Asked. You are told when it is approved or refused.', offline: !s.sync.online);
+  await go(context, const AdvanceRequestPage());
+}
+
+class AdvanceRequestPage extends StatefulWidget {
+  const AdvanceRequestPage({super.key});
+  @override
+  State<AdvanceRequestPage> createState() => _AdvanceRequestState();
+}
+
+class _AdvanceRequestState extends State<AdvanceRequestPage> {
+  final _amount = TextEditingController();
+  final _reason = TextEditingController();
+  int _months = 3;
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final room = AdvanceRoom.of(s.db, s.meBytes);
+    final amount = centsOf(_amount.text.trim());
+    final check = amount == null || amount < 1 ? null : room.check(amount);
+    final most = room.rules.months;
+    return AreaPage(
+      title: 'Ask for an advance',
+      subtitle: room.free > 0 ? 'Up to ${s.cash(room.free)} now' : 'Over the limit already',
+      action: 'Ask',
+      asFab: false,
+      onAction: _send,
+      children: [
+        const SizedBox(height: 14),
+        Note(room.free > 0 ? 'You can ask for up to ${s.cash(room.free)} now. It is taken back from your pay over the months you choose.' : 'The school allows ${s.cash(room.limit)} outstanding at a time (${room.rules.capWords}) and you owe ${s.cash(room.owed)} already. You can still ask: finance decides, and says why if it is over the limit.', tint: room.free > 0 ? Tint.teal : Tint.amber),
+        const SizedBox(height: 16),
+        Field(label: 'Amount', child: TextField(key: const Key('advance-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Amount', prefix: s.currency), onChanged: (_) => setState(() => _error = null))),
+        if (check == null || !check.isOver) const SizedBox.shrink(key: Key('no-over-limit')) else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Note(key: const Key('over-limit-note'), 'This is above the limit. The limit is ${s.cash(check.limit)} (${room.rules.capWords}). ${s.cash(check.before)} is outstanding now, so with this one it would be ${s.cash(check.after)}: ${s.cash(check.over)} over. You can still ask. Finance sees this and must give a reason to approve it.', tint: Tint.amber, icon: Icons.warning_amber_rounded),
+          ),
+        Field(
+          label: 'Pay it back over',
+          child: DropdownButtonFormField<int>(key: const Key('advance-months'), initialValue: _months > most ? most : _months, isExpanded: true, decoration: box(hint: ''), items: [for (var m = 1; m <= most; m++) DropdownMenuItem(value: m, child: Text(m == 1 ? '1 month' : '$m months'))], onChanged: (v) => setState(() => _months = v ?? _months)),
+        ),
+        Field(label: 'Why', child: TextField(key: const Key('advance-reason'), controller: _reason, maxLength: 300, decoration: box(hint: 'For example: School fees'), onChanged: (_) => setState(() => _error = null))),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Note(_error!, tint: Tint.red, icon: Icons.error_outline)),
+      ],
+    );
+  }
+
+  void _send() {
+    final s = School.of(context);
+    final amount = centsOf(_amount.text.trim());
+    final reason = _reason.text.trim();
+    if (amount == null || amount < 1) return setState(() => _error = 'Type an amount above zero.');
+    if (reason.isEmpty) return setState(() => _error = 'Say what the advance is for.');
+    final id = newId();
+    final months = _months;
+    s.sync.act(
+      'advances',
+      'request',
+      AdvancesRequest(id: id, amount: Int64(amount), months: Int64(months), reason: reason),
+      what: 'Asked for an advance of ${s.cash(amount)}',
+      local: (l) => l.put('advances', {'id': id, 'user': s.meBytes, 'asked': amount, 'amount': amount, 'months': months, 'reason': reason, 'status': 0, 'left': 0, 'created': _now(), 'updated': _now()}),
+    );
+    done('Asked. You are told when it is approved or refused.', offline: !s.sync.online);
+    Navigator.of(context).maybePop();
+  }
 }
 
 Future<void> withdrawAdvance(BuildContext context, Map<String, Object?> a) async {

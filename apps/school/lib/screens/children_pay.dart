@@ -409,7 +409,7 @@ class _TransferPageState extends State<TransferPage> {
 /// How to pay without a request, from the school's active channels (synced from System): the primary
 /// M-Pesa paybill or till first, then a bank. The invoice number is the account for a paybill.
 String payHow(Db db, Object? invoice) {
-  final c = db.first('SELECT provider, kind, number, name, account FROM channels WHERE status = 2 ORDER BY "primary" DESC, provider, kind LIMIT 1');
+  final c = db.first('SELECT provider, kind, number, name, account FROM channels WHERE status = 2 AND provider <> 3 ORDER BY "primary" DESC, provider, kind LIMIT 1');
   if (c == null) return 'M-Pesa › Lipa na M-Pesa › Paybill › the school\'s business number · Account $invoice';
   final number = c['number'] as String;
   final name = c['name'] as String;

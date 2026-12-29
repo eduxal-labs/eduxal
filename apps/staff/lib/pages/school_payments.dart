@@ -90,6 +90,55 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     },
   );
 
+  /// A payout account (provider 3, M-Pesa B2C): the school pays its staff from it. Nothing typed here is shown again.
+  static const _payoutFields = [
+    FieldSpec('key', 'Consumer key', required: true, hint: 'From the Daraja app on the Safaricom developer portal.'),
+    FieldSpec('secret', 'Consumer secret', required: true),
+    FieldSpec('initiator', 'Initiator name', required: true, max: 100, hint: 'The M-Pesa API operator.'),
+    FieldSpec('password', 'Initiator password', required: true),
+    FieldSpec('cert', 'Safaricom certificate', required: true, type: FieldType.textarea, hint: 'The public certificate for sandbox or production, from the Daraja portal.'),
+  ];
+
+  Future<void> _addPayout() => openForm(
+    context,
+    title: 'Add a payout account',
+    intro: 'The M-Pesa B2C short code the school pays staff from. Paying through M-Pesa stays off until the school\'s owner switches it on in the app. Nothing here is shown again after saving.',
+    submit: 'Add',
+    fields: [
+      const FieldSpec('number', 'Short code', required: true, placeholder: '600000'),
+      const FieldSpec('name', 'Name', required: true, max: 80, placeholder: 'Staff payouts'),
+      ..._payoutFields,
+      const FieldSpec('sandbox', 'Test keys (Daraja sandbox)', type: FieldType.checkbox, value: false),
+    ],
+    onSubmit: (v) async {
+      final r = await api.addChannel(widget.school, {
+        'payout': true,
+        'number': v.text('number'),
+        'name': v.text('name'),
+        'key': v.text('key'),
+        'secret': v.text('secret'),
+        'initiator': v.text('initiator'),
+        'password': v.text('password'),
+        'cert': v.text('cert'),
+        if (v.flag('sandbox')) 'sandbox': true,
+      });
+      _take(r);
+      toast('${v.text('name')} added');
+    },
+  );
+
+  Future<void> _rotatePayout(Json c) => openForm(
+    context,
+    title: 'New details for ${c.str('name')}',
+    intro: 'The old details stop being used as soon as these are saved.',
+    submit: 'Save',
+    fields: _payoutFields,
+    onSubmit: (v) async {
+      _take(await api.updateChannel(widget.school, c.str('id'), {'key': v.text('key'), 'secret': v.text('secret'), 'initiator': v.text('initiator'), 'password': v.text('password'), 'cert': v.text('cert')}));
+      toast('Details replaced');
+    },
+  );
+
   Future<void> _edit(Json c) => openForm(
     context,
     title: 'Edit ${c.str('name')}',
@@ -132,7 +181,7 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
   Future<void> _disable(Json c) => confirmAction(
     context,
     title: 'Disable ${c.str('name')}?',
-    body: 'Parents can no longer pay into it through Eduxal. It can be turned back on.',
+    body: c.i('provider') == 3 ? 'The school can no longer pay staff through it. It can be turned back on.' : 'Parents can no longer pay into it through Eduxal. It can be turned back on.',
     action: 'Disable',
     run: () async {
       _take(await api.updateChannel(widget.school, c.str('id'), {'status': 3}));
@@ -158,7 +207,9 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     return DetailBlock(
       title: 'Payments',
       count: items?.length,
-      trailing: may('add') ? Tip(icon: LucideIcons.creditCardPlus, label: 'Add', size: 18, onPressed: _add) : null,
+      trailing: may('add')
+          ? Row(mainAxisSize: MainAxisSize.min, children: [Tip(icon: LucideIcons.send, label: 'Add a payout account', size: 18, onPressed: _addPayout), Tip(icon: LucideIcons.creditCardPlus, label: 'Add', size: 18, onPressed: _add)])
+          : null,
       children: [
         if (_error != null && items == null)
           ErrorState(error: _error, retry: _load)
@@ -176,11 +227,11 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
     final status = c.i('status');
     final tips = <Tip>[
       if (may('edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(c)),
-      if (may('set primary') && c.i('primary') != 1 && status != 3)
+      if (may('set primary') && c.i('primary') != 1 && status != 3 && c.i('provider') != 3)
         Tip(icon: LucideIcons.star, label: 'Main', onPressed: () => _patch(c, {'primary': true}, '${c.str('name')} is the main one')),
       if (may('activate') && status != 2) Tip(icon: LucideIcons.circleCheck, label: 'Activate', onPressed: () => _patch(c, {'status': 2}, 'Active')),
       if (may('disable') && status != 3) Tip(icon: LucideIcons.circleOff, label: 'Disable', onPressed: () => _disable(c)),
-      if (may('rotate credentials')) Tip(icon: LucideIcons.keyRound, label: 'Keys', onPressed: () => _rotate(c)),
+      if (may('rotate credentials')) Tip(icon: LucideIcons.keyRound, label: 'Keys', onPressed: () => c.i('provider') == 3 ? _rotatePayout(c) : _rotate(c)),
       if (may('remove')) Tip(icon: LucideIcons.trash2, label: 'Remove', danger: true, onPressed: () => _remove(c)),
     ];
     return ItemLine(
@@ -198,9 +249,9 @@ class _SchoolPaymentsState extends State<SchoolPayments> {
       ),
       sub: Text(
         [
-          'M-Pesa ${channelKind[c.i('kind')] ?? ''} ${c.str('number')}'.replaceAll('  ', ' '),
+          if (c.i('provider') == 3) 'M-Pesa payouts · Short code ${c.str('number')}' else 'M-Pesa ${channelKind[c.i('kind')] ?? ''} ${c.str('number')}'.replaceAll('  ', ' '),
           if ((c.s('account') ?? '').isNotEmpty) 'Account: ${c.s('account')}',
-          'Keys set',
+          if (c.i('provider') == 3) 'Details set' else 'Keys set',
         ].join(' · '),
       ),
       trailing: [

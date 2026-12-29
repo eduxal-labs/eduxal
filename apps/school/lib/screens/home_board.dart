@@ -328,7 +328,7 @@ List<SetupStep> _steps(Db db, SchoolCtx s, Set<String> areas, void Function(Stri
     if (a.anywhere('structures', 'publish'))
       SetupStep('Publish fees', 'Students are billed by themselves', db.count('SELECT count(*) FROM structures WHERE status >= 1') > 0, LucideIcons.wallet, () => open('fees/structures')),
     if (a.anywhere('channels', 'manage'))
-      SetupStep('Add your paybill or till', 'Parents pay by M-Pesa and it is matched', db.count('SELECT count(*) FROM channels') > 0, LucideIcons.smartphone, () => open('fees/todo')),
+      SetupStep('Add your paybill or till', 'Parents pay by M-Pesa and it is matched', db.count('SELECT count(*) FROM channels WHERE provider <> 3') > 0, LucideIcons.smartphone, () => open('fees/todo')),
     if (a.anywhere('timetables', 'publish'))
       SetupStep(
         'Publish a timetable',

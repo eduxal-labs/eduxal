@@ -49,13 +49,13 @@ void main() {
       expect(find.textContaining('Normally the person who asks'), findsOneWidget);
       expect(find.text('Currency'), findsOneWidget);
       expect(find.text('Time zone'), findsOneWidget);
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byKey(const Key("relax-switch")));
       await t.pumpAndSettle();
       expect(find.text('Let one person do every step?'), findsOneWidget, reason: 'asks first');
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
       expect(financeSettings(ctx.db).relaxed, isFalse);
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byKey(const Key("relax-switch")));
       await t.pumpAndSettle();
       await t.tap(find.text('Switch on'));
       await t.pumpAndSettle();
@@ -70,7 +70,7 @@ void main() {
     for (final size in [phone, desktop]) {
       await show(t, size, owner: false);
       expect(find.text(label), findsNothing);
-      expect(find.byType(Switch), findsNothing);
+      expect(find.byKey(const Key("relax-switch")), findsNothing);
     }
   });
 

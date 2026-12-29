@@ -281,13 +281,13 @@ class _ChannelsPageState extends State<ChannelsPage> {
     return false;
   }
 
-  Future<void> _edit([Json? ch]) async {
+  Future<void> _edit([Json? ch, bool payout = false]) async {
     // the demo opens the form (to see it) and stops at Save
     if (!demoMode && _offline()) return;
     final items = await openSheet<List<Json>>(
       context,
-      title: ch == null ? 'Add a paybill or till' : 'Edit ${_kinds[ch['kind']] ?? 'channel'} ${ch['number']}',
-      builder: (c) => _ChannelForm(school: s, channel: ch),
+      title: ch == null ? (payout ? 'Add a payout account' : 'Add a paybill or till') : (ch['provider'] == 3 ? 'Edit payout account ${ch['number']}' : 'Edit ${_kinds[ch['kind']] ?? 'channel'} ${ch['number']}'),
+      builder: (c) => (payout || ch?['provider'] == 3) ? _PayoutForm(school: s, channel: ch) : _ChannelForm(school: s, channel: ch),
     );
     if (items != null && mounted) setState(() => _items = channelItems(items));
   }
@@ -296,8 +296,8 @@ class _ChannelsPageState extends State<ChannelsPage> {
     if (_offline()) return;
     final ok = await confirm(
       context,
-      title: 'Remove ${_kinds[ch['kind']] ?? 'channel'} ${ch['number']}?',
-      body: 'Guardians can no longer pay into it from the app or the M-Pesa menu. Payments already received stay.',
+      title: ch['provider'] == 3 ? 'Remove payout account ${ch['number']}?' : 'Remove ${_kinds[ch['kind']] ?? 'channel'} ${ch['number']}?',
+      body: ch['provider'] == 3 ? 'Staff can no longer be paid through it. Payouts already sent stay.' : 'Guardians can no longer pay into it from the app or the M-Pesa menu. Payments already received stay.',
       yes: 'Remove',
       danger: true,
     );
@@ -345,7 +345,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
           title: 'Where guardians pay',
           empty: 'No paybill or till yet. Add one so guardians get M-Pesa prompts in the app.',
           children: [
-            for (final ch in items)
+            for (final ch in items.where((c) => c['provider'] != 3))
               Item(
                 icon: ch['kind'] == 1 ? Icons.storefront_outlined : Icons.account_balance_outlined,
                 tint: ch['status'] == 3 ? Tint.muted : Tint.teal,
@@ -361,6 +361,26 @@ class _ChannelsPageState extends State<ChannelsPage> {
                 action: 'Remove',
                 onAction: () => _remove(ch),
               ),
+          ],
+        ),
+        // The payout account pays staff; it is never where guardians pay, and is shown only here, to those who manage payment details.
+        Group(
+          title: 'Staff payouts',
+          empty: 'No payout account yet. Add one to pay salaries, advances and loans by M-Pesa. It stays off until an owner switches M-Pesa payouts on in Finance settings.',
+          children: [
+            for (final ch in items.where((c) => c['provider'] == 3))
+              Item(
+                key: ValueKey('payout-account-${ch['id']}'),
+                icon: Icons.send_outlined,
+                tint: ch['status'] == 3 ? Tint.muted : Tint.teal,
+                title: 'Payout account ${ch['number']}',
+                tag: 'Not for fees',
+                meta: ['${ch['name']}', channelStatus[ch['status']] ?? 'Not active yet', 'The keys are never shown again'].join(' · '),
+                onTap: () => _edit(ch),
+                action: 'Remove',
+                onAction: () => _remove(ch),
+              ),
+            Item(key: const Key('add-payout-account'), icon: Icons.add, title: 'Add a payout account', meta: 'The short code and keys of the school\'s Safaricom payout (B2C) app', onTap: () => _edit(null, true)),
           ],
         ),
       ],
@@ -529,6 +549,93 @@ class _ChannelFormState extends State<_ChannelForm> {
         ),
       ],
     );
+  }
+}
+
+/// The payout account: the school's Safaricom payout (B2C) short code and keys. The keys go to the school once, are checked, sealed and never read back.
+class _PayoutForm extends StatefulWidget {
+  const _PayoutForm({required this.school, this.channel});
+  final SchoolCtx school;
+  final Json? channel;
+  @override
+  State<_PayoutForm> createState() => _PayoutFormState();
+}
+
+class _PayoutFormState extends State<_PayoutForm> {
+  late final Json? ch = widget.channel;
+  late final _number = TextEditingController(text: ch?['number'] as String? ?? '');
+  late final _name = TextEditingController(text: ch?['name'] as String? ?? widget.school.name);
+  final _key = TextEditingController();
+  final _secret = TextEditingController();
+  final _initiator = TextEditingController();
+  final _password = TextEditingController();
+  final _cert = TextEditingController();
+  late bool _newKeys = ch == null;
+  late bool _active = ch == null || ch?['status'] != 3;
+  bool _sandbox = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [_number, _name, _key, _secret, _initiator, _password, _cert]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final s = widget.school;
+    if (demoMode) return toast('Saving payment details works when connected. This demo has no server.');
+    final number = _number.text.replaceAll(RegExp(r'\s'), '');
+    if (ch == null && !RegExp(r'^\d{5,7}$').hasMatch(number)) return setState(() => _error = 'Type the short code of the payout account: 5 to 7 digits.');
+    if (_name.text.trim().isEmpty) return setState(() => _error = 'Give the account a name.');
+    if (_newKeys && [_key, _secret, _initiator, _password, _cert].any((c) => c.text.trim().isEmpty)) return setState(() => _error = 'Fill in the consumer key, consumer secret, initiator name, initiator password and the certificate.');
+    setState(() => (_busy = true, _error = null));
+    try {
+      final keys = _newKeys ? {'key': _key.text.trim(), 'secret': _secret.text.trim(), 'initiator': _initiator.text.trim(), 'password': _password.text, 'cert': _cert.text.trim()} : const <String, Object?>{};
+      final Json r;
+      if (ch == null) {
+        r = await api.addChannel(s.id, {'payout': true, 'number': number, 'name': _name.text.trim(), ...keys, if (_sandbox) 'sandbox': true});
+      } else {
+        r = await api.updateChannel(s.id, ch!['id'] as String, {
+          if (_name.text.trim() != ch!['name']) 'name': _name.text.trim(),
+          if (_active != (ch!['status'] != 3)) 'status': _active ? 2 : 3,
+          ...keys,
+        });
+      }
+      if (!mounted) return;
+      done(ch == null ? 'Saved. Safaricom accepted the details.' : 'Saved.');
+      Navigator.of(context).pop(listOf(r['items']));
+    } catch (e) {
+      if (mounted) setState(() => (_busy = false, _error = channelError(e)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    InputDecoration dec(String label, [String? help]) => InputDecoration(labelText: label, helperText: help);
+    Widget secret(TextEditingController c, String label) => Padding(padding: const EdgeInsets.only(top: 12), child: TextField(controller: c, obscureText: true, autocorrect: false, enableSuggestions: false, decoration: dec(label)));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Note('This account pays staff. It is never shown to guardians and never collects fees. It does nothing until an owner switches M-Pesa payouts on in Finance settings.', tint: Tint.muted, icon: Icons.lock_outline),
+      const SizedBox(height: 12),
+      if (ch == null) ...[TextField(key: const Key('payout-number'), controller: _number, keyboardType: TextInputType.number, decoration: dec('Short code of the payout account')), const SizedBox(height: 12)],
+      TextField(controller: _name, decoration: dec('Name', 'Only staff who manage payment details see it')),
+      if (ch != null) CheckboxListTile(contentPadding: EdgeInsets.zero, value: _active, onChanged: (v) => setState(() => _active = v ?? true), title: const Text('Turned on'), subtitle: const Text('Turn off to stop sending through it')),
+      if (ch != null) CheckboxListTile(contentPadding: EdgeInsets.zero, value: _newKeys, onChanged: (v) => setState(() => _newKeys = v ?? false), title: const Text('Replace the keys'), subtitle: const Text('The saved keys are never shown, on any device')),
+      if (_newKeys) ...[
+        Text('From the school\'s payout app on the Safaricom Daraja portal. They are checked when you save, then sealed. They are never read back or shown again.', style: Ex.mutedSmall),
+        secret(_key, 'Consumer key'),
+        secret(_secret, 'Consumer secret'),
+        Padding(padding: const EdgeInsets.only(top: 12), child: TextField(key: const Key('payout-initiator'), controller: _initiator, autocorrect: false, decoration: dec('Initiator name'))),
+        secret(_password, 'Initiator password'),
+        Padding(padding: const EdgeInsets.only(top: 12), child: TextField(key: const Key('payout-cert'), controller: _cert, minLines: 4, maxLines: 8, autocorrect: false, enableSuggestions: false, decoration: dec('Safaricom certificate', 'Paste the whole certificate, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----'))),
+        if (ch == null) CheckboxListTile(contentPadding: EdgeInsets.zero, value: _sandbox, onChanged: (v) => setState(() => _sandbox = v ?? false), title: const Text('Test keys (sandbox)'), subtitle: const Text('Only for trying it out; no real money moves')),
+      ],
+      if (_error != null) ...[const SizedBox(height: 12), Note(_error!, tint: Tint.red, icon: Icons.error_outline)],
+      const SizedBox(height: 16),
+      FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : _save, child: Text(_busy ? 'Checking…' : 'Save')),
+    ]);
   }
 }
 
