@@ -16,6 +16,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../api.dart';
 import '../data/db.dart' show Watch;
+import '../data/ids.dart' show bytesOf;
 import '../env.dart';
 import '../session.dart';
 import '../sync/school.dart';
@@ -23,6 +24,7 @@ import '../ui/kit.dart';
 import '../ui/photo.dart' show shrinkPhoto;
 import '../ui/scope.dart';
 import 'classes_ui.dart' show OptionTile;
+import 'office_a_common.dart' show waitingIds;
 
 enum FileUp { waiting, uploading, failed }
 
@@ -116,10 +118,29 @@ class FileUploads {
   bool _busy = false;
   Timer? _retry;
 
-  bool _due(Queued x) => x.up != FileUp.failed || !x.final_;
+  bool _due(Queued x) => (x.up != FileUp.failed || !x.final_) && !_early(x);
+
+  /// A new student's photo waits until the school has the student: the admission goes first.
+  bool _early(Queued x) {
+    final student = RegExp(r'^students/([0-9a-f]{24})/photo$').firstMatch(x.path)?[1];
+    return student != null && waitingIds(sync.store.db, 'students').contains(student);
+  }
+
+  /// An admission the school refused takes its photo with it.
+  void _dropLost() {
+    for (final x in queuedFor(sync)) {
+      final student = RegExp(r'^students/([0-9a-f]{24})/photo$').firstMatch(x.path)?[1];
+      if (student == null || _early(x) || sync.db.count('SELECT count(*) FROM students WHERE id = ?', [bytesOf(student)]) > 0) continue;
+      _saveAll(sync, queuedFor(sync)..removeWhere((y) => y.path == x.path));
+      try {
+        File(x.file).deleteSync();
+      } catch (_) {}
+    }
+  }
 
   void kick() {
     if (_busy || demoMode || !sync.online) return;
+    _dropLost();
     if (queuedFor(sync).any(_due)) _run();
   }
 
@@ -170,7 +191,7 @@ class FileUploads {
     } finally {
       _busy = false;
       // a photo queued while this run was sending the others waits here, not for the next sync event
-      if (sync.online && queuedFor(sync).any((x) => x.up == FileUp.waiting)) scheduleMicrotask(kick);
+      if (sync.online && queuedFor(sync).any((x) => x.up == FileUp.waiting && !_early(x))) scheduleMicrotask(kick);
       if (again) {
         _retry?.cancel();
         _retry = Timer(const Duration(minutes: 1), kick);

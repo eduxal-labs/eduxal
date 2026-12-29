@@ -85,6 +85,25 @@ Future<Uint8List> shrinkPhoto(Uint8List bytes, {int max = 720}) async {
   return out!.buffer.asUint8List();
 }
 
+/// Picks a picture and shrinks it, for someone who is not at the school yet; null when none was chosen.
+Future<Uint8List?> pickPortrait() async {
+  final FilePickerResult? r;
+  try {
+    r = await FilePicker.platform.pickFiles(dialogTitle: 'Photo of the student', type: FileType.image, withData: true);
+  } catch (_) {
+    toast('The file picker could not open on this device.', bad: true);
+    return null;
+  }
+  final f = r?.files.firstOrNull;
+  if (f == null) return null;
+  try {
+    return await shrinkPhoto(f.bytes ?? await File(f.path!).readAsBytes());
+  } catch (_) {
+    toast('That file could not be used as a photo. Try a JPEG or PNG.', bad: true);
+    return null;
+  }
+}
+
 /// Picks a picture, shrinks it and uploads it as the student's photo. Online only.
 Future<void> changeStudentPhoto(BuildContext context, {required String student, required String name}) async {
   final s = School.of(context);

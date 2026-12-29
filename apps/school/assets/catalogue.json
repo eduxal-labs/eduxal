@@ -4468,6 +4468,12 @@
       "name": "needs",
       "type": "bool",
       "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "grades",
+      "type": "text",
+      "nullable": true
      }
     ]
    },
@@ -12363,7 +12369,7 @@
   "CREATE INDEX IF NOT EXISTS \"reports_exam\" ON \"reports\" (\"exam\")",
   "CREATE INDEX IF NOT EXISTS \"reports_stream\" ON \"reports\" (\"stream\")",
   "CREATE TABLE IF NOT EXISTS \"lines\" (\"report\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"score\" INTEGER, \"band\" BLOB, \"comment\" TEXT, \"teacher\" BLOB, PRIMARY KEY (\"report\", \"subject\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"structures\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"year\" INTEGER, \"whole\" INTEGER, \"needs\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"structures\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB, \"due\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"year\" INTEGER, \"whole\" INTEGER, \"needs\" INTEGER, \"grades\" TEXT, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"fees\" (\"id\" BLOB NOT NULL, \"structure\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"optional\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"fees_structure\" ON \"fees\" (\"structure\")",
   "CREATE TABLE IF NOT EXISTS \"choices\" (\"student\" BLOB NOT NULL, \"fee\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"fee\")) WITHOUT ROWID",

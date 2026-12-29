@@ -34,7 +34,7 @@ class EquipmentPage extends StatelessWidget {
       return [
         Mini(RIcons.tool, Tint.ink, '$n', n == 1 ? 'Item' : 'Items', () => open('items')),
         Mini(RIcons.tool, care > 0 ? Tint.amber : Tint.muted, care == 0 ? 'None' : '$care', 'In repair or damaged', () => open('items')),
-        Mini(Icons.account_balance_wallet_outlined, Tint.ink, cost == 0 ? 'None yet' : s.cash(cost), 'Cost of it all', null),
+        Mini(Icons.account_balance_wallet_outlined, Tint.ink, s.cash(cost), 'Cost of it all', null),
       ];
     },
     body: (c, s, tab) => tab == 'repairs' ? repairsList(c, s) : equipmentList(c, s),

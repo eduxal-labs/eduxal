@@ -132,7 +132,7 @@ void toastError(Object? e) => toast(errorText(e), bad: true);
 
 // ---------- form dialogs ----------
 
-enum FieldType { text, tel, email, textarea, select, number, date, dateTime, checkbox, money }
+enum FieldType { text, tel, email, textarea, select, multi, number, date, dateTime, checkbox, money }
 
 class FieldSpec {
   const FieldSpec(
@@ -145,6 +145,7 @@ class FieldSpec {
     this.hint,
     this.placeholder,
     this.max,
+    this.alone,
   });
   final String name;
   final String label;
@@ -159,9 +160,12 @@ class FieldSpec {
   final String? hint;
   final String? placeholder;
   final int? max;
+
+  /// For [FieldType.multi]: the option that stands for everything, so it is never chosen together with others.
+  final String? alone;
 }
 
-/// The values of a submitted form: String, bool (checkbox) or int? (date, Unix ms).
+/// The values of a submitted form: String (for multi, the chosen values with commas between them), bool (checkbox) or int? (date, Unix ms).
 typedef Values = Map<String, Object?>;
 
 extension ValuesRead on Values {
@@ -172,6 +176,9 @@ extension ValuesRead on Values {
     final t = v.trim();
     return t.isEmpty ? null : t;
   }
+
+  /// What was ticked in a multi field.
+  List<String> many(String k) => [for (final x in '${this[k] ?? ''}'.split(',')) if (x.isNotEmpty) x];
 
   bool flag(String k) => this[k] == true;
   int? ms(String k) => this[k] is int ? this[k] as int : null;
@@ -472,6 +479,8 @@ class FieldInput extends StatelessWidget {
           ],
           onChanged: (x) => onChanged(x ?? ''),
         );
+      case FieldType.multi:
+        return _MultiSelect(spec: f, value: value is String ? value as String : '', onChanged: onChanged);
       case FieldType.date:
       case FieldType.dateTime:
         final ms = value is int ? value as int : null;
@@ -770,5 +779,66 @@ Future<T?> loadFirst<T>(BuildContext context, Future<T> Function() load) async {
   } finally {
     if (open) nav.pop();
     _loadingFirst = false;
+  }
+}
+
+/// A dropdown that stays open while options are ticked; closed, it names what was chosen.
+class _MultiSelect extends StatelessWidget {
+  const _MultiSelect({required this.spec, required this.value, required this.onChanged});
+  final FieldSpec spec;
+  final String value;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = {for (final x in value.split(',')) if (x.isNotEmpty) x};
+    final words = [for (final o in spec.options) if (picked.contains(o.$1)) o.$2].join(', ');
+    void tick(String id, FormFieldState<String> field) {
+      final next = id == spec.alone
+          ? {if (!picked.contains(id)) id}
+          : picked.contains(id)
+          ? picked.difference({id})
+          : {...picked.difference({spec.alone}), id};
+      // In the order they are listed, so ticking and unticking again changes nothing.
+      final v = [for (final o in spec.options) if (next.contains(o.$1)) o.$1].join(',');
+      field.didChange(v);
+      onChanged(v);
+    }
+
+    return FormField<String>(
+      initialValue: value,
+      validator: (_) => spec.required && value.isEmpty ? 'Choose ${spec.label.toLowerCase()}.' : null,
+      builder: (field) => LayoutBuilder(
+        builder: (context, box) => MenuAnchor(
+          crossAxisUnconstrained: false,
+          style: MenuStyle(
+            backgroundColor: const WidgetStatePropertyAll(Ex.white),
+            shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            minimumSize: WidgetStatePropertyAll(Size(box.maxWidth, 0)),
+            maximumSize: WidgetStatePropertyAll(Size(box.maxWidth, 320)),
+          ),
+          menuChildren: [
+            for (final o in spec.options)
+              CheckboxMenuButton(
+                key: Key('multi_${spec.name}_${o.$1}'),
+                value: picked.contains(o.$1),
+                closeOnActivate: false,
+                onChanged: (_) => tick(o.$1, field),
+                child: Text(o.$2, style: Ex.text(size: 15)),
+              ),
+          ],
+          builder: (context, menu, _) => InkWell(
+            key: Key('multi_${spec.name}'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => menu.isOpen ? menu.close() : menu.open(),
+            child: InputDecorator(
+              decoration: InputDecoration(hintText: spec.placeholder, errorText: field.errorText, suffixIcon: const Icon(Icons.expand_more, size: 18, color: Ex.muted)),
+              isEmpty: words.isEmpty,
+              child: Text(words, maxLines: 3, overflow: TextOverflow.ellipsis, style: Ex.text(size: 15)),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

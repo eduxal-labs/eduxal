@@ -11312,6 +11312,7 @@ class StructuresPlan extends $pb.GeneratedMessage {
     $fixnum.Int64? scope,
     $core.List<$core.int>? object,
     $fixnum.Int64? due,
+    $core.Iterable<$core.List<$core.int>>? grades,
   }) {
     final result = StructuresPlan._();
     if (id != null) result.id = id;
@@ -11322,6 +11323,7 @@ class StructuresPlan extends $pb.GeneratedMessage {
     if (scope != null) result.scope = scope;
     if (object != null) result.object = object;
     if (due != null) result.due = due;
+    if (grades != null) result.grades.addAll(grades);
     return result;
   }
 
@@ -11354,6 +11356,8 @@ class StructuresPlan extends $pb.GeneratedMessage {
         7, _omitFieldNames ? '' : 'object', $pb.PbFieldType.OY)
     ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'due', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..p<$core.List<$core.int>>(
+        9, _omitFieldNames ? '' : 'grades', $pb.PbFieldType.PY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11449,6 +11453,9 @@ class StructuresPlan extends $pb.GeneratedMessage {
   $core.bool hasDue() => $_has(7);
   @$pb.TagNumber(8)
   void clearDue() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $pb.PbList<$core.List<$core.int>> get grades => $_getList(8);
 }
 
 class StructuresAssign extends $pb.GeneratedMessage {

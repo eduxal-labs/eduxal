@@ -1176,6 +1176,7 @@ message StructuresPlan {
   sint64 scope = 6;
   optional bytes object = 7; // 12-byte id
   sint64 due = 8; // ms since 1970
+  repeated bytes grades = 9; // 12-byte id
 }
 message StructuresAssign {
   bytes id = 1; // 12-byte id

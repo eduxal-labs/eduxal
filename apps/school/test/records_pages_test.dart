@@ -260,7 +260,7 @@ void main() {
           final s = await school(roles['owner']!());
           await pump(t, s, e.value, size: size, text: text);
           expect(t.takeException(), isNull);
-          expect(find.textContaining('None'), findsWidgets, reason: 'no data says None or None yet, not a made-up number');
+          expect(find.textContaining(RegExp('None|0')), findsWidgets, reason: 'no data says None or 0');
         });
         rtest('${e.key}: full, $label', (t) async {
           final s = await school(roles['owner']!());
@@ -376,7 +376,7 @@ void main() {
       expect(find.textContaining('not on this device'), findsOneWidget);
       await pump(t, s, LabPage(lab: hid(81)));
       expect(find.text('No store'), findsOneWidget);
-      expect(find.text('None yet'), findsWidgets);
+      expect(find.text('0'), findsWidgets);
     });
 
     rtest('Boarding: Houses, Roll, Leave; a house opens its cubes and back returns', (t) async {

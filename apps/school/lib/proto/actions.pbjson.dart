@@ -4663,6 +4663,7 @@ const StructuresPlan$json = {
       '17': true
     },
     {'1': 'due', '3': 8, '4': 1, '5': 18, '10': 'due'},
+    {'1': 'grades', '3': 9, '4': 3, '5': 12, '10': 'grades'},
   ],
   '8': [
     {'1': '_term'},
@@ -4676,7 +4677,8 @@ final $typed_data.Uint8List structuresPlanDescriptor = $convert.base64Decode(
     'Cg5TdHJ1Y3R1cmVzUGxhbhIOCgJpZBgBIAEoDFICaWQSEgoEbmFtZRgCIAEoCVIEbmFtZRISCg'
     'RraW5kGAMgASgSUgRraW5kEhcKBHRlcm0YBCABKAxIAFIEdGVybYgBARIXCgR5ZWFyGAUgASgS'
     'SAFSBHllYXKIAQESFAoFc2NvcGUYBiABKBJSBXNjb3BlEhsKBm9iamVjdBgHIAEoDEgCUgZvYm'
-    'plY3SIAQESEAoDZHVlGAggASgSUgNkdWVCBwoFX3Rlcm1CBwoFX3llYXJCCQoHX29iamVjdA==');
+    'plY3SIAQESEAoDZHVlGAggASgSUgNkdWUSFgoGZ3JhZGVzGAkgAygMUgZncmFkZXNCBwoFX3Rl'
+    'cm1CBwoFX3llYXJCCQoHX29iamVjdA==');
 
 @$core.Deprecated('Use structuresAssignDescriptor instead')
 const StructuresAssign$json = {

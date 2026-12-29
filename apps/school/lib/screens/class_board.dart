@@ -1,7 +1,7 @@
 // The board at the top of a class page, in the style of Home (picture tiles with a number, a ring and a trend),
 // and the tabs under it. Shared by the teacher's class page (classes_stream.dart) and the class tab of a grade
 // (grades.dart) so the two look alike. Every number comes from this device's tables; where there is nothing yet
-// the tile says "None yet", and small classes show counts instead of percentages.
+// the tile says 0, and small classes show counts instead of percentages.
 
 import 'dart:math' as math;
 
@@ -198,7 +198,7 @@ class BoardExtra {
 
 double? _subjectMastery(Db db, String subject, String stream) => mastery(db, subject, stream: stream);
 
-String _pct(double? v) => v == null ? 'None yet' : '${v.round()}%';
+String _pct(double? v) => '${(v ?? 0).round()}%';
 
 /// The board: picture tiles (a carousel on phones, a grid on wide screens) and the small numbers.
 class ClassBoard extends StatelessWidget {
@@ -219,7 +219,7 @@ class ClassBoard extends StatelessWidget {
       icon: LucideIcons.users,
       tint: Tint.teal,
       label: 'Students',
-      value: n == 0 ? 'None yet' : '$n',
+      value: '$n',
       sub: n == 0 ? 'Add students to this class' : '${d.girls} girls · ${d.boys} boys${d.other > 0 ? ' · ${d.other} other' : ''}',
       side: n == 0
           ? null
@@ -241,9 +241,9 @@ class ClassBoard extends StatelessWidget {
       tint: (away ?? 0) > 0 || x.registerDue ? Tint.amber : Tint.ink,
       label: 'Attendance today',
       value: n == 0
-          ? 'None yet'
+          ? '0%'
           : !registered
-              ? (x.registerDue ? 'Not taken' : 'None yet')
+              ? (x.registerDue ? 'Not taken' : '0%')
               : d.small
                   ? '$present of ${present + away}'
                   : '$pctToday%',
@@ -302,7 +302,7 @@ class ClassBoard extends StatelessWidget {
       icon: LucideIcons.chartNoAxesColumn,
       tint: Tint.ink,
       label: 'Girls and boys',
-      value: gap == null ? 'None yet' : gap.abs().round() == 0 ? 'Level' : '${gap > 0 ? 'Girls' : 'Boys'} +${gap.abs().round()}',
+      value: gap == null ? '0' : gap.abs().round() == 0 ? 'Level' : '${gap > 0 ? 'Girls' : 'Boys'} +${gap.abs().round()}',
       sub: gap == null
           ? (n == 0 ? 'Needs students with marks' : 'Needs $_fewToCompare girls and $_fewToCompare boys with marks')
           : (what == 'average' ? 'Average in the latest exam' : 'Topic mastery'),

@@ -20,6 +20,7 @@ import 'children_data.dart' show Term;
 import 'classes.dart' show streamChain;
 import 'classes_data.dart' show Att, streamName, registerToday;
 import 'classes_register.dart' show RegisterPage;
+import 'import_students.dart' show ImportStudentsPage;
 import 'office_a_students.dart' show AdmitPage;
 import 'office_b_common.dart' show inform;
 import 'audit_page.dart' show longDayWord;
@@ -216,6 +217,16 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
                 onTap: () async {
                   await go(context, AdmitPage(stream: widget.stream));
                   if (context.mounted) Navigator.of(context).maybePop();
+                },
+              ),
+              Item(
+                icon: LucideIcons.fileUp,
+                tint: Tint.teal,
+                title: 'Add from a file',
+                meta: 'Excel, Word, CSV or JSON',
+                onTap: () async {
+                  final added = await go<bool>(context, ImportStudentsPage(stream: widget.stream));
+                  if (added == true && context.mounted) Navigator.of(context).maybePop();
                 },
               ),
             ]),

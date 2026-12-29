@@ -1,5 +1,5 @@
 // The class page: a board like Home's at the top (numbers, rings, trends), then one-word tabs. Nothing shows a made-up
-// number: no data says "None yet", and a small class shows counts, not percentages.
+// number: no data says 0, and a small class shows counts, not percentages.
 import 'package:eduxal_school/screens/class_board.dart';
 import 'package:eduxal_school/screens/classes_register.dart' show RegisterPage;
 import 'package:eduxal_school/screens/classes_stream.dart';
@@ -89,11 +89,12 @@ void main() {
       expect(t.getTopLeft(find.byType(Segments<String>)).dy, lessThan(120));
     });
 
-    testWidgets('a class with nothing in it says None yet and shows no percentage', (t) async {
+    testWidgets('a class with nothing in it shows zeros', (t) async {
       final s = await classSchool(girls: 0, boys: 0, register: false, history: false, exams: false, mastery: false, work: false);
       await open(t, s, StreamPage(stream: stream));
-      expect(find.text('None yet'), findsWidgets);
-      expect(find.textContaining('%'), findsNothing);
+      expect(find.text('None yet'), findsNothing);
+      expect(find.text('0'), findsWidgets);
+      expect(find.text('0%'), findsWidgets);
       expect(find.textContaining('NaN'), findsNothing);
       expect(t.takeException(), isNull);
     });

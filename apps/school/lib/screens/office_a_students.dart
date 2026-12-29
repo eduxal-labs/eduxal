@@ -5,7 +5,9 @@
 // (guardians.link by phone). The school gives the guardian their id, so until it answers the
 // guardian shows from the outbox as "invite waiting to sync".
 
+import 'dart:async' show unawaited;
 import 'dart:convert';
+import 'dart:typed_data' show Uint8List;
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
@@ -22,6 +24,7 @@ import '../ui/photo.dart';
 import '../idcard/idcard_view.dart' show StudentIdPage, mayShowIdCard;
 import '../ui/scope.dart';
 import '../ui/summary.dart';
+import 'file_queue.dart' show queuePhoto;
 import 'office_a_common.dart';
 import 'invoices_send.dart' show owing, sendOne;
 import 'student_signin.dart';
@@ -80,6 +83,44 @@ void linkGuardian(
   );
 }
 
+/// students.admit into a class, shown on this device at once. Returns the new student's id.
+Uint8List admitStudent(
+  SchoolCtx s, {
+  required String name,
+  required int number,
+  required int gender,
+  required String stream,
+  int? born,
+  String? phone,
+  String learner = '',
+  CurriculumNumber? cn,
+}) {
+  final id = newId();
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final own = cn == null ? '' : learner;
+  s.sync.act(
+    'students',
+    'admit',
+    StudentsAdmit(
+      id: id,
+      name: name,
+      number: Int64(number),
+      gender: Int64(gender),
+      born: born == null ? null : Int64(born),
+      stream: bytesOf(stream),
+      phone: phone,
+      identifier: own.isEmpty ? null : own,
+    ),
+    what: 'Admit $name',
+    local: (l) {
+      l.put('students', {'id': id, 'name': name, 'number': number, 'gender': gender, 'born': born, 'status': 0, 'created': now, 'updated': now});
+      l.put('placements', {'stream': bytesOf(stream), 'student': id, 'joined': now});
+      if (own.isNotEmpty) l.put('identifiers', {'student': id, 'scheme': cn!.scheme, 'value': own, 'created': now});
+    },
+  );
+  return id;
+}
+
 class AdmitPage extends StatefulWidget {
   const AdmitPage({super.key, this.stream});
 
@@ -95,6 +136,16 @@ class _AdmitPageState extends State<AdmitPage> {
   bool _dirty = false;
   Found? _g;
   Found? _own; // the student's own phone, to sign in (optional)
+  Uint8List? _photo;
+
+  Future<void> _pickPhoto() async {
+    final p = await pickPortrait();
+    if (p == null || !mounted) return;
+    setState(() {
+      _photo = p;
+      _dirty = true;
+    });
+  }
 
   void _set(String k, Object? v) => setState(() {
     _v[k] = v;
@@ -114,6 +165,44 @@ class _AdmitPageState extends State<AdmitPage> {
       title: 'Student',
       top: wide ? 18 : 0,
       children: [
+        if (s.access.anywhere('students', 'photo'))
+          Row(
+            children: [
+              InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _pickPhoto,
+                child: _photo == null
+                    ? Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(color: Tint.teal.bg, shape: BoxShape.circle),
+                        child: Icon(LucideIcons.userPlus, size: 26, color: Tint.teal.fg),
+                      )
+                    : ClipOval(child: Image.memory(_photo!, width: 72, height: 72, fit: BoxFit.cover)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(text: 'Photo', children: [TextSpan(text: ' (optional)', style: Ex.text(size: 14, color: Ex.muted))]),
+                      style: Ex.text(size: 14, weight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(onPressed: _pickPhoto, child: Text(_photo == null ? 'Choose' : 'Change')),
+                        if (_photo != null) TextButton(onPressed: () => setState(() => _photo = null), child: const Text('Remove')),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         f(const FieldSpec('name', 'Full name', required: true)),
         f(FieldSpec('gender', 'Gender', type: FieldType.select, required: true, options: [for (final e in genders.entries) ('${e.key}', e.value)])),
         f(const FieldSpec('born', 'Date of birth', type: FieldType.date)),
@@ -180,28 +269,9 @@ class _AdmitPageState extends State<AdmitPage> {
     if (cn != null && learner.isNotEmpty && s.db.count('SELECT count(*) FROM identifiers WHERE scheme = ? AND value = ?', [cn.scheme, learner]) > 0) {
       return toast('Another student already has ${cn.label.toLowerCase()} $learner.', bad: true);
     }
-    final id = newId();
-    final now = DateTime.now().millisecondsSinceEpoch;
-    s.sync.act(
-      'students',
-      'admit',
-      StudentsAdmit(
-        id: id,
-        name: name,
-        number: Int64(number),
-        gender: Int64(gender),
-        born: born == null ? null : Int64(born),
-        stream: bytesOf(stream),
-        phone: _own?.phone,
-        identifier: learner.isEmpty ? null : learner,
-      ),
-      what: 'Admit $name',
-      local: (l) {
-        l.put('students', {'id': id, 'name': name, 'number': number, 'gender': gender, 'born': born, 'status': 0, 'created': now, 'updated': now});
-        l.put('placements', {'stream': bytesOf(stream), 'student': id, 'joined': now});
-        if (cn != null && learner.isNotEmpty) l.put('identifiers', {'student': id, 'scheme': cn.scheme, 'value': learner, 'created': now});
-      },
-    );
+    final id = admitStudent(s, name: name, number: number, gender: gender, born: born, stream: stream, phone: _own?.phone, learner: learner, cn: cn);
+    // Kept on this device and sent after the admission, also when that is later.
+    if (_photo case final photo?) unawaited(queuePhoto(s.sync, 'students/${hexOf(id)}/photo', photo));
     if (canLink) {
       linkGuardian(
         s,

@@ -14,7 +14,6 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
-import '../ui/summary.dart' show streamName;
 import 'academics.dart' show scopedTerm;
 import 'invoices_send.dart';
 import 'office_b_common.dart';
@@ -37,13 +36,20 @@ String typedCash(int? cents) => cents == null ? '' : (cents % 100 == 0 ? '${cent
 
 // ---------- structures ----------
 
-/// Where a structure can apply: the whole school, a grade or one class (open classes only).
-List<(String, String)> _targets(Db db) => [
-  ('school', 'Whole school'),
-  for (final g in db.select('SELECT id, name FROM grades ORDER BY position')) ('g:${hexOf(g['id'])}', g['name'] as String),
-  for (final r in db.select('SELECT s.id FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE s.closed IS NULL ORDER BY g.position, s.name'))
-    ('s:${hexOf(r['id'])}', streamName(db, hexOf(r['id']))),
-];
+/// Where a structure can apply: the whole school, or any of the grades the school has classes in. Grades of the curriculum it
+/// does not teach are not offered; two of the same name say their curriculum.
+List<(String, String)> structureTargets(Db db) {
+  final grades = db.select('''SELECT g.id, g.name, c.name AS cname FROM grades g LEFT JOIN curriculums c ON c.id = g.curriculum
+    WHERE EXISTS (SELECT 1 FROM streams st WHERE st.grade = g.id AND st.closed IS NULL) ORDER BY c.name, g.position''');
+  final names = <String, int>{};
+  for (final g in grades) {
+    names['${g['name']}'] = (names['${g['name']}'] ?? 0) + 1;
+  }
+  return [
+    ('school', 'Whole school'),
+    for (final g in grades) (hexOf(g['id']), names['${g['name']}']! > 1 && g['cname'] != null ? '${g['name']} · ${g['cname']}' : '${g['name']}'),
+  ];
+}
 
 /// A new draft fee structure for the term it is opened on (or the current term); it opens next so
 /// its lines can be added.
@@ -63,18 +69,18 @@ Future<void> newStructure(BuildContext context) async {
     intro: 'It starts as a draft: add its lines, then publish it to invoice every student it applies to. A whole year bills each student once.',
     submit: 'Create',
     fields: [
-      const FieldSpec('name', 'Name', required: true, placeholder: 'For example: Grade 4 fees', max: 80),
+      const FieldSpec('name', 'Name', required: true, placeholder: 'For example: Lower primary fees', max: 80),
       FieldSpec('where', 'For', type: FieldType.select, required: true, value: term == null ? where.first.$1 : 't:${hexOf(term.id)}', options: where),
-      FieldSpec('to', 'Applies to', type: FieldType.select, required: true, value: 'school', options: _targets(s.db)),
+      FieldSpec('to', 'Grades', type: FieldType.multi, required: true, value: 'school', alone: 'school', placeholder: 'Choose', hint: 'Tick one or more grades', options: structureTargets(s.db)),
       FieldSpec('due', 'Due', type: FieldType.date, required: true, value: (term?.starts ?? DateTime.now().millisecondsSinceEpoch) + 14 * _day),
     ],
     onSubmit: (v) async {
       name = v.text('name')!;
       final at = parseStructureWhere(v.text('where'));
       if (at == null) throw ApiError(0, 'bad_args', 'Choose a term or a year.');
-      final to = v.text('to') ?? 'school';
-      final scope = to.startsWith('g:') ? 1 : (to.startsWith('s:') ? 2 : 0);
-      final object = scope == 0 ? null : bytesOf(to.substring(2));
+      final to = v.many('to')..remove('school');
+      final scope = to.isEmpty ? 0 : 1;
+      final object = to.isEmpty ? null : bytesOf(to.first);
       final due = v.ms('due')!;
       final now = DateTime.now().millisecondsSinceEpoch;
       // A whole year sits on the first term of its year, as the school does it.
@@ -84,7 +90,7 @@ Future<void> newStructure(BuildContext context) async {
       s.sync.act(
         'structures',
         'plan',
-        StructuresPlan(id: id, name: name, kind: Int64(at.whole ? 1 : 0), term: at.whole ? null : at.term, year: at.whole ? Int64(at.year!) : null, scope: Int64(scope), object: object, due: Int64(due)),
+        StructuresPlan(id: id, name: name, kind: Int64(at.whole ? 1 : 0), term: at.whole ? null : at.term, year: at.whole ? Int64(at.year!) : null, scope: Int64(scope), object: object, due: Int64(due), grades: [for (final g in to) bytesOf(g)]),
         what: 'Created the fee structure $name',
         local: (l) => l.put('structures', {
           'id': id,
@@ -100,6 +106,7 @@ Future<void> newStructure(BuildContext context) async {
           'year': year,
           'whole': at.whole ? 1 : 0,
           'needs': 0,
+          'grades': to.length > 1 ? to.join(',') : null,
         }),
       );
     },

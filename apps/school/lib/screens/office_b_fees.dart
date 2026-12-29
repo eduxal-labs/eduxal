@@ -489,22 +489,31 @@ class _WaiversSheetState extends State<_WaiversSheet> {
 const _structureStates = ['Draft', 'Published', 'Closed'];
 String structureState(Object? s) => _structureStates[((s as int?) ?? 0).clamp(0, 2)];
 
+/// The grades a structure is for: the ones it lists, or its single one.
+List<List<int>> structureGrades(Map<String, Object?> st) => switch (st['grades']) {
+  final String many when many.isNotEmpty => [for (final g in many.split(',')) bytesOf(g)],
+  _ => [st['object'] as List<int>],
+};
+
 String appliesTo(Db db, Map<String, Object?> st) => switch (st['resource']) {
-  1 => (db.value('SELECT name FROM grades WHERE id = ?', [st['object']]) as String?) ?? 'A grade',
+  1 => _together([for (final g in structureGrades(st)) (db.value('SELECT name FROM grades WHERE id = ?', [g]) as String?) ?? 'A grade']),
   2 => streamLabel(db, st['object']),
   _ => 'Whole school',
 };
+
+String _together(List<String> names) => names.length < 2 ? names.join() : '${names.take(names.length - 1).join(', ')} and ${names.last}';
 
 /// Active students a published structure applies to who have no invoice from it yet: those who
 /// joined after it was published (the engine's `targeted`, less those already invoiced).
 int uninvoiced(Db db, Map<String, Object?> st) {
   const open = 'NOT EXISTS (SELECT 1 FROM invoices i WHERE i.student = t.id AND i.structure = ?)';
+  final on = st['resource'] == 1 ? structureGrades(st) : [st['object']];
   return switch (st['resource']) {
     0 || null => db.count('SELECT count(*) FROM students t WHERE t.status = 0 AND $open', [st['id']]),
     _ => db.count(
       '''SELECT count(DISTINCT t.id) FROM placements p JOIN streams s ON s.id = p.stream JOIN students t ON t.id = p.student
-         WHERE p."left" IS NULL AND t.status = 0 AND ${st['resource'] == 1 ? 's.grade' : 's.id'} = ? AND $open''',
-      [st['object'], st['id']],
+         WHERE p."left" IS NULL AND t.status = 0 AND ${st['resource'] == 1 ? 's.grade' : 's.id'} IN (${on.map((_) => '?').join(', ')}) AND $open''',
+      [...on, st['id']],
     ),
   };
 }
@@ -571,7 +580,7 @@ class StructurePage extends StatelessWidget {
           ],
           facts: [
             KeyFact('Per student', cash(s, st['per'] as int)),
-            KeyFact('Invoices made', status == 0 ? 'None yet' : '$invoices'),
+            KeyFact('Invoices made', '$invoices'),
             KeyFact('Due', longDate(st['due'] as int?)),
             KeyFact('Waivers', (waived?['n'] as int? ?? 0) == 0 ? 'None' : '${waived!['n']}'),
           ],
@@ -739,6 +748,7 @@ class StructurePage extends StatelessWidget {
           'term': next['id'],
           'resource': st['resource'],
           'object': st['object'],
+          'grades': st['grades'],
           'due': due,
           'status': 0,
           'staff': s.meBytes,

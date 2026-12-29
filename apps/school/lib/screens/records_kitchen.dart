@@ -41,8 +41,8 @@ class KitchenPage extends StatelessWidget {
       final week = foodCost(s, 'week').where((t) => t.key == _weekKey(today)).fold<int>(0, (a, t) => a + t.cost);
       final low = lowIn(s.db, const [kindKitchen]);
       return [
-        Mini(RIcons.meal, Tint.ink, n == null ? 'None yet' : '$n', 'Served today', () => open('meals')),
-        Mini(Icons.account_balance_wallet_outlined, Tint.ink, week == 0 ? 'None yet' : s.cash(week), 'Food this week', () => open('cost')),
+        Mini(RIcons.meal, Tint.ink, '${n ?? 0}', 'Served today', () => open('meals')),
+        Mini(Icons.account_balance_wallet_outlined, Tint.ink, s.cash(week), 'Food this week', () => open('cost')),
         Mini(RIcons.low, low > 0 ? Tint.red : Tint.muted, low == 0 ? 'None' : '$low', 'Running low', () => open('stock')),
       ];
     },

@@ -33,7 +33,7 @@ class BoardingPage extends StatelessWidget {
     numbers: (c, s, open) {
       final beds = bedCount(s.db), out = s.db.count('SELECT count(*) FROM leaves WHERE back IS NULL'), roll = rollToday(s.db, DateTime.now().millisecondsSinceEpoch);
       return [
-        Mini(RIcons.bed, Tint.ink, beds.beds == 0 ? 'None yet' : '${beds.taken} of ${beds.beds}', 'Beds taken', () => open('houses')),
+        Mini(RIcons.bed, Tint.ink, beds.beds == 0 ? '0' : '${beds.taken} of ${beds.beds}', 'Beds taken', () => open('houses')),
         Mini(RIcons.out, out > 0 ? Tint.amber : Tint.muted, out == 0 ? 'None' : '$out', 'Out of school', () => open('leave')),
         Mini(RIcons.list, roll != null && roll.missing > 0 ? Tint.red : Tint.ink, roll == null ? 'Not called' : (roll.missing == 0 ? 'All here' : '${roll.missing} missing'), 'Roll today', () => open('roll')),
       ];
@@ -157,7 +157,7 @@ class HousePage extends StatelessWidget {
           final taken = s.db.count('SELECT count(*) FROM beds b JOIN cubes c ON c.id = b.cube WHERE c.house = ? AND b."left" IS NULL', [h['id']]);
           return [
             Mini(RIcons.bed, Tint.ink, '$cubes', cubes == 1 ? 'Cube' : 'Cubes', null),
-            Mini(RIcons.bed, Tint.ink, cap == 0 ? 'None yet' : '$taken of $cap', 'Beds taken', null),
+            Mini(RIcons.bed, Tint.ink, cap == 0 ? '0' : '$taken of $cap', 'Beds taken', null),
             Mini(RIcons.house, Tint.muted, houseGenders[(h['gender'] as int).clamp(0, 2)], 'For', null),
           ];
         },

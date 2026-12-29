@@ -35,7 +35,7 @@ class LibraryPage extends StatelessWidget {
       final now = DateTime.now().millisecondsSinceEpoch, books = s.db.count('SELECT count(*) FROM books');
       final out = s.db.count('SELECT count(*) FROM loans WHERE state = 0'), late = overdueLoans(s.db, now).length;
       return [
-        Mini(RIcons.book, Tint.ink, books == 0 ? 'None yet' : '$books', books == 1 ? 'Book' : 'Books', () => open('books')),
+        Mini(RIcons.book, Tint.ink, '$books', books == 1 ? 'Book' : 'Books', () => open('books')),
         Mini(RIcons.lend, Tint.ink, '$out', 'Out now', () => open('loans')),
         Mini(Icons.schedule, late > 0 ? Tint.red : Tint.muted, late == 0 ? 'None' : '$late', 'Overdue', () => open('overdue')),
       ];

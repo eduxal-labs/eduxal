@@ -184,7 +184,7 @@ class ExamPage extends StatelessWidget {
           ],
           facts: [
             KeyFact('Papers', '${papers.length}'),
-            KeyFact('Marks in', status >= 2 ? '$got of $want' : 'Not yet', tone: status >= 2 && want > 0 && got >= want ? Tone.ok : null),
+            KeyFact('Marks in', '$got of $want', tone: status >= 2 && want > 0 && got >= want ? Tone.ok : null),
           ],
           details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('Status', examStates[status])],
           children: [

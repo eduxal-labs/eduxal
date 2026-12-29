@@ -34,7 +34,7 @@ class LabsPage extends StatelessWidget {
       final labs = s.db.count('SELECT count(*) FROM labs'), soon = s.db.count('SELECT count(*) FROM bookings WHERE status = 0 AND ends > ?', [_now()]);
       final low = lowIn(s.db, const [kindLab]);
       return [
-        Mini(RIcons.lab, Tint.ink, labs == 0 ? 'None yet' : '$labs', labs == 1 ? 'Lab' : 'Labs', () => open('labs')),
+        Mini(RIcons.lab, Tint.ink, '$labs', labs == 1 ? 'Lab' : 'Labs', () => open('labs')),
         Mini(RIcons.booked, Tint.ink, soon == 0 ? 'None' : '$soon', 'Lessons booked', () => open('booked')),
         Mini(RIcons.low, low > 0 ? Tint.red : Tint.muted, low == 0 ? 'None' : '$low', 'Running low', () => open('stock')),
       ];
@@ -168,8 +168,8 @@ class LabPage extends StatelessWidget {
           final eq = _equipment(s, l).length;
           return [
             Mini(RIcons.booked, Tint.ink, soon == 0 ? 'None' : '$soon', 'Lessons booked', () => open('bookings')),
-            Mini(RIcons.stock, low > 0 ? Tint.red : Tint.ink, l['store'] == null ? 'None yet' : (low > 0 ? '$low low' : '$items'), l['store'] == null ? 'No store' : 'Items in stock', () => open(l['store'] == null ? 'details' : 'stock')),
-            Mini(RIcons.tool, Tint.ink, eq == 0 ? 'None yet' : '$eq', 'Equipment', () => open('equipment')),
+            Mini(RIcons.stock, low > 0 ? Tint.red : Tint.ink, l['store'] == null ? '0' : (low > 0 ? '$low low' : '$items'), l['store'] == null ? 'No store' : 'Items in stock', () => open(l['store'] == null ? 'details' : 'stock')),
+            Mini(RIcons.tool, Tint.ink, '$eq', 'Equipment', () => open('equipment')),
           ];
         },
         body: (c, s, tab) => switch (tab) {
