@@ -126,6 +126,35 @@ class _TimeRangeInputState extends State<TimeRangeInput> {
   }
 }
 
+/// One time on wheels (the start of a school day): hours and minutes turn, a tap on a number goes to it. [label] names the wheels
+/// for screen readers and keys them ('Start-hour', 'Start-minute'); the time is shown under them as 08:00. Minutes from midnight.
+class TimeInput extends StatefulWidget {
+  const TimeInput({super.key, required this.value, required this.onChanged, this.label = 'Start'});
+  final int value;
+  final ValueChanged<int> onChanged;
+  final String label;
+  @override
+  State<TimeInput> createState() => _TimeInputState();
+}
+
+class _TimeInputState extends State<TimeInput> {
+  final _key = GlobalKey<_ClockState>();
+
+  @override
+  void didUpdateWidget(TimeInput old) {
+    super.didUpdateWidget(old);
+    // another day, or the time set elsewhere: the wheels turn to it without reporting a change
+    if (old.value != widget.value) _key.currentState?.show(widget.value);
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+    decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Ex.line)),
+    child: _Clock(key: _key, label: widget.label, value: widget.value, onChanged: widget.onChanged),
+  );
+}
+
 /// One time: an hour wheel and a minute wheel.
 class _Clock extends StatefulWidget {
   const _Clock({super.key, required this.label, required this.value, required this.onChanged});

@@ -1,6 +1,6 @@
 // Terms and timetable: create and edit a term, timetable drafts (new, publish; generating one
 // automatically is in lib/timetable/generate_page.dart), one timetable (a week grid on desktop, one
-// day at a time on phones), classes (add, rename, bell times) and one bell schedule with its periods.
+// day at a time on phones) and classes (add, rename). Bell times are made in the first step of making a timetable.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
@@ -11,12 +11,12 @@ import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../timetable/bell_store.dart' show bellsForNewClass, scheduleOfLessons;
 import '../timetable/setup_page.dart' show startGenerate;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'office_a_common.dart';
-import 'office_b_common.dart' show Toggle;
 import 'office_terms.dart';
 
 const _day = 86400000;
@@ -226,37 +226,6 @@ Future<void> archiveTimetable(BuildContext context, String id, String name) asyn
   done('$name archived.', offline: !s.sync.online);
 }
 
-/// Deletes a bell schedule no class follows, with its periods. Returns true when deleted.
-Future<bool> deleteSchedule(BuildContext context, String id, String name) async {
-  final s = School.of(context);
-  final used = s.db.count('SELECT count(*) FROM streams WHERE schedule = ?', [bytesOf(id)]);
-  if (used > 0) {
-    toast('${plural(used, 'class', 'classes')} follow $name. Give them other bell times first.', bad: true);
-    return false;
-  }
-  final shorts = s.db.count('SELECT count(*) FROM schedules WHERE base = ?', [bytesOf(id)]);
-  if (shorts > 0) {
-    toast('$name has ${plural(shorts, 'short-day version')}. Delete ${shorts == 1 ? 'it' : 'them'} first.', bad: true);
-    return false;
-  }
-  final ok = await confirm(context, title: 'Delete $name?', body: 'The bell schedule and its periods are deleted.', yes: 'Delete', danger: true);
-  if (!ok) return false;
-  s.sync.act(
-    'schedules',
-    'delete',
-    SchedulesDelete(id: bytesOf(id)),
-    what: 'Delete the bell schedule $name',
-    local: (l) {
-      for (final r in s.db.select('SELECT id FROM periods WHERE schedule = ?', [bytesOf(id)])) {
-        l.remove('periods', {'id': r['id']});
-      }
-      l.remove('schedules', {'id': bytesOf(id)});
-    },
-  );
-  done('$name deleted.', offline: !s.sync.online);
-  return true;
-}
-
 /// Makes a draft automatically on this device (solver in lib/timetable), then reviews and saves it.
 Future<void> generateTimetable(BuildContext context) => startGenerate(context);
 
@@ -265,7 +234,6 @@ Future<void> generateTimetable(BuildContext context) => startGenerate(context);
 Future<void> addClass(BuildContext context) async {
   final s = School.of(context);
   final grades = [for (final g in s.db.select('SELECT id, name FROM grades ORDER BY position')) (hexOf(g['id']), g['name'] as String)];
-  final bells = [for (final b in s.db.select('SELECT id, name FROM schedules WHERE base IS NULL ORDER BY name')) (hexOf(b['id']), b['name'] as String)];
   var name = '';
   final ok = await openForm(
     context,
@@ -274,14 +242,14 @@ Future<void> addClass(BuildContext context) async {
     fields: [
       FieldSpec('grade', 'Grade', type: FieldType.select, required: true, options: grades),
       const FieldSpec('name', 'Name', required: true, placeholder: 'Blue, Red, A …', max: 30),
-      FieldSpec('schedule', 'Bell times', type: FieldType.select, options: bells, value: bells.isEmpty ? null : bells.first.$1),
     ],
     onSubmit: (v) async {
       final id = newId();
       final now = DateTime.now().millisecondsSinceEpoch;
       final year = DateTime.now().year;
       name = v.text('name')!;
-      final sch = v.text('schedule');
+      // a new class takes the bell times of its grade, or of the first grade that has some
+      final sch = bellsForNewClass(s.db, v.text('grade')!);
       s.sync.act(
         'streams',
         'create',
@@ -302,89 +270,32 @@ Future<void> addClass(BuildContext context) async {
   if (ok) done('Class $name added.', offline: !s.sync.online);
 }
 
-Future<void> editClass(BuildContext context, String id, String? schedule) async {
+/// Renames a class. (Its bell times are set in the first step of making a timetable.)
+Future<void> editClass(BuildContext context, String id) async {
   final s = School.of(context);
-  final a = s.access;
   final label = streamName(s.db, id);
-  final what = await pickOne<String>(
-    context,
-    title: label,
-    options: [
-      if (a.anywhere('streams', 'rename')) ('rename', 'Rename', null),
-      if (a.anywhere('streams', 'schedule')) ('bells', 'Change bell times', 'Which bell schedule this class follows'),
-    ],
-  );
-  if (what == null || !context.mounted) return;
-  if (what == 'rename') {
-    await openForm(
-      context,
-      title: 'Rename $label',
-      submit: 'Save',
-      fields: [
-        FieldSpec('name', 'Name', required: true, value: (s.db.value('SELECT name FROM streams WHERE id = ?', [bytesOf(id)]) as String?) ?? '', max: 30),
-      ],
-      onSubmit: (v) async {
-        s.sync.act(
-          'streams',
-          'rename',
-          StreamsRename(id: bytesOf(id), name: v.text('name')),
-          what: 'Rename $label',
-          local: (l) => l.put('streams', {'id': bytesOf(id), 'name': v.text('name')}),
-        );
-        done('Class renamed.', offline: !s.sync.online);
-      },
-    );
-    return;
-  }
-  final pick = await pickOne<String>(
-    context,
-    title: 'Bell times for $label',
-    options: [
-      for (final b in s.db.select('SELECT id, name FROM schedules WHERE base IS NULL ORDER BY name'))
-        if (hexOf(b['id']) != schedule) (hexOf(b['id']), b['name'] as String, null),
-    ],
-  );
-  if (pick == null) return;
-  s.sync.act(
-    'streams',
-    'schedule',
-    StreamsSchedule(id: bytesOf(id), schedule: bytesOf(pick)),
-    what: 'Change the bell times of $label',
-    local: (l) => l.put('streams', {'id': bytesOf(id), 'schedule': bytesOf(pick)}),
-  );
-  done('$label follows new bell times.', offline: !s.sync.online);
-}
-
-// ---------- bell schedules ----------
-
-Future<void> addSchedule(BuildContext context) async {
-  final s = School.of(context);
-  String? made;
   await openForm(
     context,
-    title: 'New bell schedule',
-    intro: 'Then add its periods: lessons, breaks and lunch.',
-    submit: 'Create',
-    fields: const [FieldSpec('name', 'Name', required: true, placeholder: 'Upper primary', max: 40)],
+    title: 'Rename $label',
+    submit: 'Save',
+    fields: [
+      FieldSpec('name', 'Name', required: true, value: (s.db.value('SELECT name FROM streams WHERE id = ?', [bytesOf(id)]) as String?) ?? '', max: 30),
+    ],
     onSubmit: (v) async {
-      final id = newId();
       s.sync.act(
-        'schedules',
-        'create',
-        SchedulesCreate(id: id, name: v.text('name')),
-        what: 'Create the bell schedule ${v.text('name')}',
-        local: (l) => l.put('schedules', {'id': id, 'name': v.text('name'), 'created': DateTime.now().millisecondsSinceEpoch}),
+        'streams',
+        'rename',
+        StreamsRename(id: bytesOf(id), name: v.text('name')),
+        what: 'Rename $label',
+        local: (l) => l.put('streams', {'id': bytesOf(id), 'name': v.text('name')}),
       );
-      made = hexOf(id);
+      done('Class renamed.', offline: !s.sync.online);
     },
   );
-  if (made != null && context.mounted) {
-    done('Bell schedule created.', offline: !s.sync.online);
-    openSchedule(context, made!);
-  }
 }
 
-void openSchedule(BuildContext context, String id) => go(context, SchedulePage(id: id));
+// ---------- bell times ----------
+// Made and changed in the first step of making a timetable (lib/timetable/bell_step.dart).
 
 /// The row of the full bell times `schedule` a lesson shows in: its own period, or on a short day
 /// the full schedule's period in the same place (position). Hex id.
@@ -395,313 +306,7 @@ String rowPeriod(Db db, Object? period, Object? schedule) {
   return row == null ? hexOf(period) : hexOf(row);
 }
 
-/// Picks weekdays (a bitmask, Monday = 1); null when cancelled or none picked.
-Future<int?> pickDays(BuildContext context, {required String title, String? intro, int initial = 0, int? only}) async {
-  var pick = initial;
-  int? out;
-  final allowed = only ?? schoolDays;
-  await openSheet<void>(
-    context,
-    title: title,
-    action: 'Save',
-    builder: (c) => StatefulBuilder(
-      builder: (c, set) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (intro != null) ...[Text(intro, style: Ex.text(size: 14, color: kMuted)), const SizedBox(height: 14)],
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (var d = 1; d <= 7; d++)
-                if (teachesOn(d, allowed)) Toggle(dayNames[d - 1].substring(0, 3), on: teachesOn(d, pick), onTap: () => set(() => pick ^= 1 << (d - 1))),
-            ],
-          ),
-        ],
-      ),
-    ),
-    onAction: (c) async {
-      if (pick == 0) {
-        toast('Pick at least one day.', bad: true);
-        return null;
-      }
-      out = pick;
-      return null;
-    },
-  );
-  return out;
-}
-
-/// A short-day version of bell schedule `base` (like a short Friday): it stands in on the days
-/// picked, starting as a copy of the full periods so only the changes need making.
-Future<void> addShortDay(BuildContext context, String base) async {
-  final s = School.of(context);
-  final b = s.db.first('SELECT name FROM schedules WHERE id = ?', [bytesOf(base)]);
-  if (b == null) return;
-  final taken = s.db.select('SELECT days FROM schedules WHERE base = ?', [bytesOf(base)]).fold<int>(0, (m, r) => m | ((r['days'] as int?) ?? 0));
-  final free = schoolDays & ~taken;
-  if (free == 0) return toast('Every teaching day already has its own version of ${b['name']}.', bad: true);
-  final days = await pickDays(context, title: 'Short days', intro: 'On these days classes on ${b['name']} follow the short bell times.', only: free);
-  if (days == null || !context.mounted) return;
-  final id = newId();
-  final name = '${b['name']} · ${daysWords(days)}';
-  final now = DateTime.now().millisecondsSinceEpoch;
-  s.sync.act(
-    'schedules',
-    'create',
-    SchedulesCreate(id: id, name: name, base: bytesOf(base), days: Int64(days)),
-    what: 'Add short bell times $name',
-    local: (l) => l.put('schedules', {'id': id, 'name': name, 'base': bytesOf(base), 'days': days, 'created': now}),
-  );
-  for (final p in s.db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY position', [bytesOf(base)])) {
-    final pid = newId();
-    s.sync.act(
-      'periods',
-      'create',
-      PeriodsCreate(
-        id: pid,
-        schedule: id,
-        name: p['name'] as String,
-        starts: Int64(p['starts'] as int),
-        ends: Int64(p['ends'] as int),
-        kind: Int64((p['kind'] as int?) ?? 0),
-        position: Int64((p['position'] as int?) ?? 0),
-      ),
-      what: 'Copy the period ${p['name']} to $name',
-      local: (l) => l.put('periods', {...p, 'id': pid, 'schedule': id}),
-    );
-  }
-  done('Short bell times added. Remove or change the periods that differ.', offline: !s.sync.online);
-  if (context.mounted) openSchedule(context, hexOf(id));
-}
-
-/// Changes the days a short-day version stands in on.
-Future<void> editShortDays(BuildContext context, String id) async {
-  final s = School.of(context);
-  final v = s.db.first('SELECT name, base, days FROM schedules WHERE id = ?', [bytesOf(id)]);
-  if (v == null || v['base'] == null) return;
-  final others = s.db.select('SELECT days FROM schedules WHERE base = ? AND id != ?', [v['base'], bytesOf(id)]).fold<int>(0, (m, r) => m | ((r['days'] as int?) ?? 0));
-  final days = await pickDays(context, title: 'Short days', initial: (v['days'] as int?) ?? 0, only: schoolDays & ~others);
-  if (days == null || days == v['days']) return;
-  s.sync.act(
-    'schedules',
-    'days',
-    SchedulesDays(id: bytesOf(id), days: Int64(days)),
-    what: 'Short bell times ${v['name']} on ${daysWords(days)}',
-    local: (l) => l.put('schedules', {'id': bytesOf(id), 'days': days}),
-  );
-  done('Now on ${daysWords(days)}.', offline: !s.sync.online);
-}
-
 const periodKinds = {0: 'Lesson', 1: 'Break', 2: 'Lunch', 3: 'Other'};
-
-class SchedulePage extends StatelessWidget {
-  const SchedulePage({super.key, required this.id});
-  final String id;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = School.of(context);
-    final sid = bytesOf(id);
-    return SchoolWatch(
-      tables: termTables,
-      query: (db, s) => (
-        sc: db.first('SELECT sc.*, b.name AS base_name FROM schedules sc LEFT JOIN schedules b ON b.id = sc.base WHERE sc.id = ?', [sid]),
-        shorts: db.select('SELECT id, name, days FROM schedules WHERE base = ? ORDER BY name', [sid]),
-        periods: db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY starts, position', [sid]),
-        classes: [
-          for (final r in db.select('SELECT id FROM streams WHERE schedule = ? AND closed IS NULL', [sid])) streamName(db, hexOf(r['id'])),
-        ],
-        waiting: waitingIds(db, 'periods'),
-      ),
-      builder: (context, d) {
-        final sc = d.sc;
-        if (sc == null)
-          return const DrillPage(
-            title: 'Bell schedule',
-            children: [Note('This bell schedule was deleted.', tint: Tint.muted)],
-          );
-        final a = s.access;
-        final wide = isWide(context);
-        final canAdd = a.anywhere('periods', 'create');
-        final variant = sc['base'] != null;
-        final used = variant
-            ? Group(
-                title: 'Stands in for',
-                top: wide ? 0 : 22,
-                children: [
-                  Item(
-                    icon: Icons.notifications_active_outlined,
-                    title: (sc['base_name'] as String?) ?? 'Full bell times',
-                    meta: 'On ${daysWords((sc['days'] as int?) ?? 0)}',
-                    onTap: () => openSchedule(context, hexOf(sc['base'])),
-                  ),
-                ],
-              )
-            : Group(
-                title: 'Classes on these bell times',
-                top: wide ? 0 : 22,
-                empty: 'No class follows it yet. Pick it from a class under Timetable.',
-                children: [for (final c in d.classes) Item(icon: Icons.groups_outlined, title: c)],
-              );
-        final shorts = variant
-            ? null
-            : Group(
-                title: 'Short days',
-                top: 22,
-                empty: 'Same bell times every day.',
-                trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add short bell times for some days', onPressed: () => addShortDay(context, id), make: const Make('bells')) : null,
-                children: [
-                  for (final v in d.shorts)
-                    Item(
-                      icon: LucideIcons.clock3,
-                      title: v['name'] as String,
-                      meta: 'On ${daysWords((v['days'] as int?) ?? 0)}',
-                      onTap: () => openSchedule(context, hexOf(v['id'])),
-                    ),
-                ],
-              );
-        return DrillPage(
-          title: sc['name'] as String,
-          subtitle: '${plural(d.periods.where((p) => p['kind'] == 0).length, 'lesson')} a day${variant ? ' · on ${daysWords((sc['days'] as int?) ?? 0)}' : ''}',
-          action: canAdd ? 'Add' : null,
-          make: const Make('bells'),
-          onAction: () => _period(context, null, d.periods.isEmpty ? null : d.periods.last),
-          actions: [
-            if (a.anywhere('schedules', 'edit')) IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, sc['name'] as String)),
-            if (variant && a.anywhere('schedules', 'days')) IconButton(tooltip: 'Days', icon: const Icon(LucideIcons.calendarDays), onPressed: () => editShortDays(context, id)),
-            if (a.anywhere('schedules', 'delete'))
-              IconButton(
-                tooltip: 'Delete',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
-                  if (await deleteSchedule(context, id, sc['name'] as String) && context.mounted) Navigator.of(context).maybePop();
-                },
-              ),
-          ],
-          rail: wide ? narrow([used, ?shorts]) : const [],
-          children: [
-            Group(
-              title: 'Periods',
-              top: 18,
-              empty: 'No periods yet. Add the first lesson.',
-              children: [
-                for (final p in d.periods)
-                  Item(
-                    icon: switch (p['kind']) {
-                      1 => Icons.free_breakfast_outlined,
-                      2 => Icons.restaurant_outlined,
-                      3 => Icons.event_note_outlined,
-                      _ => Icons.menu_book_outlined,
-                    },
-                    tint: p['kind'] == 0 ? Tint.ink : Tint.muted,
-                    title: p['name'] as String,
-                    waiting: d.waiting.contains(hexOf(p['id'])),
-                    meta: '${hm(p['starts'] as int?)} to ${hm(p['ends'] as int?)} · ${periodKinds[p['kind']] ?? 'Lesson'}',
-                    onTap: a.anywhere('periods', 'edit') || a.anywhere('periods', 'delete') ? () => _period(context, p, null) : null,
-                  ),
-              ],
-            ),
-            if (!wide) used,
-            if (!wide && shorts != null) shorts,
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _rename(BuildContext context, String name) async {
-    final s = School.of(context);
-    await openForm(
-      context,
-      title: 'Rename $name',
-      submit: 'Save',
-      fields: [FieldSpec('name', 'Name', required: true, value: name, max: 40)],
-      onSubmit: (v) async {
-        s.sync.act(
-          'schedules',
-          'edit',
-          SchedulesEdit(id: bytesOf(id), name: v.text('name')),
-          what: 'Rename the bell schedule $name',
-          local: (l) => l.put('schedules', {'id': bytesOf(id), 'name': v.text('name')}),
-        );
-        done('Bell schedule renamed.', offline: !s.sync.online);
-      },
-    );
-  }
-
-  /// Adds a period (after `last`) or edits `p`; editing also offers delete.
-  Future<void> _period(BuildContext context, Map<String, Object?>? p, Map<String, Object?>? last) async {
-    final s = School.of(context);
-    final a = s.access;
-    if (p != null && a.anywhere('periods', 'delete')) {
-      final what = await pickOne<String>(
-        context,
-        title: p['name'] as String,
-        options: [if (a.anywhere('periods', 'edit')) ('edit', 'Change name or times', null), ('delete', 'Delete this period', 'Lessons in it leave the timetable drafts')],
-      );
-      if (what == null || !context.mounted) return;
-      if (what == 'delete') {
-        final ok = await confirm(
-          context,
-          title: 'Delete ${p['name']}?',
-          body: 'Draft timetables lose the lessons placed in it. Published timetables keep theirs until the next one.',
-          yes: 'Delete',
-          danger: true,
-        );
-        if (!ok) return;
-        s.sync.act(
-          'periods',
-          'delete',
-          PeriodsDelete(id: p['id'] as List<int>),
-          what: 'Delete the period ${p['name']}',
-          local: (l) => l.remove('periods', {'id': p['id']}),
-        );
-        done('${p['name']} deleted.', offline: !s.sync.online);
-        return;
-      }
-    }
-    if (!context.mounted) return;
-    final start = p?['starts'] as int? ?? (last?['ends'] as int?) ?? 480;
-    final end = p?['ends'] as int? ?? start + 40;
-    final lessons = s.db.count('SELECT count(*) FROM periods WHERE schedule = ? AND kind = 0', [bytesOf(id)]);
-    await openForm(
-      context,
-      title: p == null ? 'Add a period' : 'Edit ${p['name']}',
-      submit: 'Save',
-      fields: [
-        FieldSpec('name', 'Name', required: true, value: p?['name'] as String? ?? 'Period ${lessons + 1}', max: 30),
-        FieldSpec('kind', 'Kind', type: FieldType.select, required: true, value: '${p?['kind'] ?? 0}', options: [for (final e in periodKinds.entries) ('${e.key}', e.value)]),
-        FieldSpec('times', 'Time', type: FieldType.times, required: true, value: writeTimes(start, end)),
-      ],
-      onSubmit: (v) async {
-        final (start: st, end: en) = readTimes(v.text('times'))!;
-        final kind = int.parse(v.text('kind') ?? '0');
-        if (p == null) {
-          final pid = newId();
-          // positions start at 1 (the school's timetable rules name lessons by position 1..30)
-          final pos = ((s.db.value('SELECT max(position) FROM periods WHERE schedule = ?', [bytesOf(id)]) as int?) ?? 0) + 1;
-          s.sync.act(
-            'periods',
-            'create',
-            PeriodsCreate(id: pid, schedule: bytesOf(id), name: v.text('name'), starts: Int64(st), ends: Int64(en), kind: Int64(kind), position: Int64(pos)),
-            what: 'Add the period ${v.text('name')}',
-            local: (l) => l.put('periods', {'id': pid, 'schedule': bytesOf(id), 'name': v.text('name'), 'starts': st, 'ends': en, 'kind': kind, 'position': pos}),
-          );
-        } else {
-          s.sync.act(
-            'periods',
-            'edit',
-            PeriodsEdit(id: p['id'] as List<int>, name: v.text('name'), starts: Int64(st), ends: Int64(en), kind: Int64(kind)),
-            what: 'Change the period ${p['name']}',
-            local: (l) => l.put('periods', {'id': p['id'], 'name': v.text('name'), 'starts': st, 'ends': en, 'kind': kind}),
-          );
-        }
-        done('${v.text('name')} saved.', offline: !s.sync.online);
-      },
-    );
-  }
-}
 
 // ---------- one timetable ----------
 
@@ -734,18 +339,22 @@ class _TimetablePageState extends State<TimetablePage> {
         ];
         final stream = _stream ?? (streams.isEmpty ? null : streams.first.$1);
         final sched = streams.where((x) => x.$1 == stream).firstOrNull?.$3;
+        final slots = stream == null
+            ? const <Map<String, Object?>>[]
+            : db.select(
+                'SELECT sl.day, sl.period, sl.span, sl.room, su.name AS subject, u.name AS teacher FROM slots sl JOIN allocations a ON a.id = sl.allocation '
+                'LEFT JOIN subjects su ON su.id = a.subject LEFT JOIN users u ON u.id = a.teacher WHERE sl.timetable = ? AND a.stream = ?',
+                [tid, bytesOf(stream)],
+              );
+        // the grid is the bell times the lessons themselves sit in: a class whose bell times changed since still has
+        // its lessons in the old ones until the next timetable is made
+        final full = scheduleOfLessons(db, [for (final sl in slots) sl['period']]) ?? sched;
         return (
           tt: db.first('SELECT t.*, te.name AS term_name FROM timetables t LEFT JOIN terms te ON te.id = t.term WHERE t.id = ?', [tid]),
           streams: streams,
           stream: stream,
-          periods: sched == null ? const <Map<String, Object?>>[] : db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY starts', [bytesOf(sched)]),
-          slots: stream == null
-              ? const <Map<String, Object?>>[]
-              : db.select(
-                  'SELECT sl.day, sl.period, sl.span, sl.room, su.name AS subject, u.name AS teacher FROM slots sl JOIN allocations a ON a.id = sl.allocation '
-                  'LEFT JOIN subjects su ON su.id = a.subject LEFT JOIN users u ON u.id = a.teacher WHERE sl.timetable = ? AND a.stream = ?',
-                  [tid, bytesOf(stream)],
-                ),
+          periods: full == null ? const <Map<String, Object?>>[] : db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY starts', [bytesOf(full)]),
+          slots: slots,
         );
       },
       builder: (context, d) {
@@ -795,7 +404,7 @@ class _TimetablePageState extends State<TimetablePage> {
               );
         final Widget body;
         if (d.periods.isEmpty) {
-          body = const Note('This class has no bell times yet. Pick a bell schedule for it under Timetable.', tint: Tint.amber);
+          body = const Note('This class has no bell times yet. Set them in the first step of making a timetable.', tint: Tint.amber);
         } else if (wide) {
           body = CardList([
             Table(

@@ -59,7 +59,7 @@ class BSlot {
   BSlot copyWith({int? kind, int? minutes, String? name, bool clearName = false, int? gap}) =>
       BSlot(kind ?? this.kind, minutes ?? this.minutes, name: clearName ? null : (name ?? this.name), gap: gap ?? this.gap);
   @override
-  bool operator ==(Object o) => o is BSlot && o.kind == kind && o.minutes == minutes && o.name == name && o.gap == gap;
+  bool operator ==(Object other) => other is BSlot && other.kind == kind && other.minutes == minutes && other.name == name && other.gap == gap;
   @override
   int get hashCode => Object.hash(kind, minutes, name, gap);
 }
@@ -125,7 +125,7 @@ class BDay {
   }
 
   @override
-  bool operator ==(Object o) => o is BDay && _same(times, o.times);
+  bool operator ==(Object other) => other is BDay && _same(times, other.times);
   @override
   int get hashCode => Object.hashAll(times);
 }
@@ -143,10 +143,10 @@ class BWeek {
   int get lessons => days.fold(0, (n, d) => max(n, d.lessons));
 
   @override
-  bool operator ==(Object o) {
-    if (o is! BWeek) return false;
+  bool operator ==(Object other) {
+    if (other is! BWeek) return false;
     for (var i = 0; i < 7; i++) {
-      if (days[i] != o.days[i]) return false;
+      if (days[i] != other.days[i]) return false;
     }
     return true;
   }
@@ -493,12 +493,16 @@ class _Unsafe implements Exception {}
 
 /// The actions that give every class in [wants] its week. [start] is not changed. Throws [BellProblem] for a
 /// week that cannot be saved.
-BellPlan planBells(BTables start, List<ClassWant> wants, {required int teaching, required String Function() newId}) {
+///
+/// [may] says what the person may do besides making things and moving classes: 'delete' (periods and schedules),
+/// 'days' (the days of a stand-in), 'rename' (a stand-in whose days changed). Null: everything. What is not allowed is
+/// done another way (a new schedule) or left out (a name that is no longer right).
+BellPlan planBells(BTables start, List<ClassWant> wants, {required int teaching, required String Function() newId, Set<String>? may}) {
   for (final w in wants) {
     final p = weekProblem(w.week, teaching);
     if (p != null) throw BellProblem(p);
   }
-  final pl = _Planner(start.clone(), teaching, newId);
+  final pl = _Planner(start.clone(), teaching, newId, may);
   final ids = {for (final w in wants) w.stream};
   final byId = {for (final w in wants) w.stream: w};
   for (final id in start.streams.keys) {
@@ -509,13 +513,17 @@ BellPlan planBells(BTables start, List<ClassWant> wants, {required int teaching,
 }
 
 class _Planner {
-  _Planner(this.t, this.teaching, this.newId);
+  _Planner(this.t, this.teaching, this.newId, this.may);
   BTables t;
   final int teaching;
   final String Function() newId;
+  final Set<String>? may;
   final acts = <BAct>[];
 
+  bool allowed(String what) => may == null || may!.contains(what);
+
   void emit(BAct a) {
+    if (((a is PeriodDelete || a is ScheduleDelete) && !allowed('delete')) || (a is ScheduleDays && !allowed('days'))) throw _Unsafe();
     t.apply(a);
     acts.add(a);
   }
@@ -615,7 +623,7 @@ class _Planner {
 
   /// Changes [sid] to the week when no timetable can come to harm; false (nothing changed) when not.
   bool _tryInPlace(String sid, BWeek week) {
-    final sub = _Planner(t.clone(), teaching, newId);
+    final sub = _Planner(t.clone(), teaching, newId, may);
     final fitBefore = [for (final l in t.live) t.slotFits(l)];
     try {
       sub._inPlace(sid, week);
@@ -673,7 +681,7 @@ class _Planner {
       emit(ScheduleDays(v.id, d.stands[e.value].mask));
       if (v.name == oldWords) {
         final now = '${base.name} · ${shortDays(d.stands[e.value].mask)}';
-        if (now != v.name) emit(ScheduleRename(v.id, uniqueName(now)));
+        if (now != v.name && allowed('rename')) emit(ScheduleRename(v.id, uniqueName(now)));
       }
     }
     for (var n = 0; n < d.stands.length; n++) {
@@ -687,7 +695,7 @@ class _Planner {
 
   /// A schedule no class follows any more goes, with its stand-ins, unless a lesson sits in one of its periods.
   void _tidy(String? sid) {
-    if (sid == null) return;
+    if (sid == null || !allowed('delete')) return;
     final s = t.schedules[sid];
     if (s == null || s.base != null) return;
     if (t.streams.values.any((x) => x.schedule == sid)) return;

@@ -5,7 +5,9 @@
 //     their times overlap),
 //   * a class has one lesson per period,
 //   * an allocation never gets more than its weekly lessons,
-//   * double lessons take two lesson periods in a row, with no break or lunch between them,
+//   * double lessons take two lesson periods in a row (next positions), with no break or lunch between them; the
+//     time between the two (a gap in the bell times) is theirs too, as the school checks a double from its first
+//     start to its last end,
 //   * a teacher gets no lesson at a time they are away (TtAway: a day, or part of one, by clock time),
 //   * rules that must hold (TtLimit strong): a teacher's or subject's lessons never at some times, or
 //     only at some times (several "only" rules for the same lesson add up: any of their times will do).
@@ -246,6 +248,10 @@ class _Solver {
   final gStarts = <int>[];
   final gEnds = <int>[];
   late final List<List<int>> conflicts;
+
+  /// A double over a gap in the bell times (or over periods that overlap): first global period * G + second -> the other
+  /// global periods that fall between their first start and last end. The teacher is busy in those too.
+  final gapOf = <int, List<int>>{};
   // teachers
   final teacherIndex = <String, int>{};
   final teacherAt = <Int32List>[]; // teacher: day * G + global -> unit
@@ -287,7 +293,7 @@ class _Solver {
         ]);
         s2.add([
           for (var i = 0; i + 1 < ps.length; i++)
-            if (ps[i].kind == 0 && ps[i + 1].kind == 0) i,
+            if (ps[i].kind == 0 && ps[i + 1].kind == 0 && ps[i + 1].position == ps[i].position + 1) i,
         ]);
         last.add(s1.last.isEmpty ? -1 : s1.last.last);
       }
@@ -310,6 +316,20 @@ class _Solver {
                   if (b == a || (gEnds[b] > gStarts[b] && gStarts[a] < gEnds[b] && gStarts[b] < gEnds[a])) b,
               ],
     ];
+    for (var si = 0; si < streamIds.length; si++) {
+      for (var d = 0; d < nDays; d++) {
+        for (final i in starts2[si][d]) {
+          final a = gp[si][d][i], b = gp[si][d][i + 1], key = a * nG + b;
+          if (gapOf.containsKey(key)) continue;
+          final from = min(gStarts[a], gStarts[b]), to = max(gEnds[a], gEnds[b]);
+          final extra = [
+            for (var q = 0; q < nG; q++)
+              if (q != a && q != b && gEnds[q] > gStarts[q] && gStarts[q] < to && from < gEnds[q] && !conflicts[a].contains(q) && !conflicts[b].contains(q)) q,
+          ];
+          gapOf[key] = extra;
+        }
+      }
+    }
     allocDay = Int32List(input.allocations.length * nDays);
     for (var ai = 0; ai < input.allocations.length; ai++) {
       final a = input.allocations[ai];
@@ -436,8 +456,15 @@ class _Solver {
         if (o2 == _away || (o2 >= 0 && o2 != u)) return false;
       }
     }
+    for (final q in _between(x, g, li)) {
+      final o2 = t[d * nG + q];
+      if (o2 == _away || (o2 >= 0 && o2 != u)) return false;
+    }
     return true;
   }
+
+  /// The other global periods a double at `li` covers between its two lessons (none for a single or a double with no gap).
+  List<int> _between(_Unit x, Int32List g, int li) => x.span == 2 && gapOf.isNotEmpty ? (gapOf[g[li] * nG + g[li + 1]] ?? const []) : const [];
 
   /// Lessons in the way of placing `u` at (d, li).
   List<int> _blockers(int u, int d, int li) {
@@ -454,6 +481,11 @@ class _Solver {
         if (o2 >= 0 && o2 != u && !out.contains(o2)) out.add(o2);
       }
     }
+    for (final q in _between(x, g, li)) {
+      final o2 = t[d * nG + q];
+      if (o2 == _away) return _cannot;
+      if (o2 >= 0 && o2 != u && !out.contains(o2)) out.add(o2);
+    }
     return out;
   }
 
@@ -463,6 +495,9 @@ class _Solver {
     for (var k = 0; k < x.span; k++) {
       c[d * L + li + k] = u;
       t[d * nG + g[li + k]] = u;
+    }
+    for (final q in _between(x, g, li)) {
+      t[d * nG + q] = u;
     }
     x.day = d;
     x.start = li;
@@ -480,6 +515,9 @@ class _Solver {
     for (var k = 0; k < x.span; k++) {
       c[d * L + li + k] = -1;
       t[d * nG + g[li + k]] = -1;
+    }
+    for (final q in _between(x, g, li)) {
+      if (t[d * nG + q] == u) t[d * nG + q] = -1;
     }
     teacherLessons[x.teacher * nDays + d] -= x.span;
     streamLessons[x.stream * nDays + d] -= x.span;

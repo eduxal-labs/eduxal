@@ -11,6 +11,7 @@ import '../data/db.dart';
 import '../data/identifiers.dart';
 import '../data/answers.dart';
 import '../data/ids.dart';
+import '../timetable/bell_store.dart' show scheduleOfLessons;
 import '../ui/scope.dart';
 
 const day = 86400000;
@@ -557,7 +558,9 @@ Week weekOf(Db db, Kid k) {
     ORDER BY sl.day, p.starts''',
     [bytesOf(k.stream!)],
   );
-  final schedule = k.schedule != null ? bytesOf(k.schedule!) : rows.firstOrNull?['schedule'];
+  // the bell times the lessons sit in (a class whose bell times changed since still has its lessons in the old ones)
+  final own = scheduleOfLessons(db, [for (final r in rows) r['period']]);
+  final schedule = own != null ? bytesOf(own) : (k.schedule != null ? bytesOf(k.schedule!) : null);
   final periods = schedule == null
       ? <Period>[]
       : [

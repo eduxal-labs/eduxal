@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../timetable/bell_store.dart' show scheduleOfLessons;
 import 'office_a_terms.dart' show rowPeriod;
 import 'office_b_common.dart';
 import 'today.dart' show hm;
@@ -46,17 +47,21 @@ _Grid _load(Db db, String timetable, String? stream) {
   ];
   final st = stream ?? (streams.isEmpty ? null : streams.first.$1);
   if (st == null) return _Grid((t?['name'] as String?) ?? 'Timetable', streams, const [], const {});
-  final schedule = db.value('SELECT schedule FROM streams WHERE id = ?', [bytesOf(st)]);
-  final periods = schedule == null
-      ? db.select('SELECT DISTINCT p.* FROM periods p JOIN slots sl ON sl.period = p.id WHERE sl.timetable = ? ORDER BY p.starts', [bytesOf(timetable)])
-      : db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY position', [schedule]);
-  final cells = <int, Map<String, _Cell>>{};
-  for (final r in db.select(
+  final lessons = db.select(
     '''SELECT sl.day, sl.period, sl.span, sl.room, sub.name AS subject, u.name AS teacher
        FROM slots sl JOIN allocations a ON a.id = sl.allocation LEFT JOIN subjects sub ON sub.id = a.subject LEFT JOIN users u ON u.id = a.teacher
        WHERE sl.timetable = ? AND a.stream = ? AND sl.week = 0''',
     [bytesOf(timetable), bytesOf(st)],
-  )) {
+  );
+  // the grid is made from the bell times the lessons sit in (a class whose bell times changed since still has its lessons in
+  // the old ones); a class with no lessons in this timetable shows the bell times it follows now
+  final own = scheduleOfLessons(db, [for (final r in lessons) r['period']]);
+  final schedule = own != null ? bytesOf(own) : db.value('SELECT schedule FROM streams WHERE id = ?', [bytesOf(st)]);
+  final periods = schedule == null
+      ? db.select('SELECT DISTINCT p.* FROM periods p JOIN slots sl ON sl.period = p.id WHERE sl.timetable = ? ORDER BY p.starts', [bytesOf(timetable)])
+      : db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY position', [schedule]);
+  final cells = <int, Map<String, _Cell>>{};
+  for (final r in lessons) {
     (cells[(r['day'] as int?) ?? 0] ??= {})[rowPeriod(db, r['period'], schedule)] = _Cell(
       (r['subject'] as String?) ?? 'Lesson',
       (r['teacher'] as String?) ?? '',

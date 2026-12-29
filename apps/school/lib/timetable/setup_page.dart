@@ -2,18 +2,19 @@
 // out some steps, use that as a base and improve on it"). The earlier app's wizard had day and slot
 // setup, teacher rules, subject rules, remainder slots (lessons a week worked out from the free
 // periods) and review. Here, on the school's own data:
-//   1 Term and days      the term, the draft's name, the teaching days, keep the published lessons
-//   2 Bell times         every class follows a bell schedule with lesson periods
-//   3 Who teaches what   every class has its subjects with a teacher
-//   4 Lessons a week     worked out from each class's lesson periods (an even split, the extra
+//   1 Days and bell times  the teaching days, then the bell times grade by grade: the first grade by hand, each next
+//                        grade a copy to accept with Continue or to change first (bell_step.dart, bell_plan.dart)
+//   2 Who teaches what   every class has its subjects with a teacher
+//   3 Lessons a week     worked out from each class's lesson periods (an even split, the extra
 //                        periods to demanding subjects first); numbers already set are kept;
 //                        + and − per subject, copy to the other classes of the grade
-//   5 Double lessons     per subject, where the bell times have two lessons in a row
-//   6 Times and rules    the earlier app's teacher and subject rules: a teacher away, or teaching only at
+//   4 Double lessons     per subject, where the bell times have two lessons in a row
+//   5 Times and rules    the earlier app's teacher and subject rules: a teacher away, or teaching only at
 //                        some times; a subject never or only at some days and lessons (in every class of
 //                        its grade or one class); each one Must (always kept) or Try (kept when it can
 //                        be), which replaces the earlier "which takes priority?" question (limits.dart)
-//   7 Review             what is ready and what is missing, then make it
+//   6 Review             what is ready and what is missing, the term (when the page is not opened inside
+//                        one), the draft's name and keeping the published lessons, then make it
 // Every step shows what is set and what is missing, and any step can be opened from the list, so
 // a school that has filled them goes straight to Review. Making it saves changed lessons a week
 // (allocations.load), then generate_page.dart solves on this device, reviews and saves the draft.
@@ -31,20 +32,25 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../screens/grades_class.dart' show addSubject;
 import '../screens/office_a_common.dart' show hm, narrow, PlusButton;
-import '../screens/office_a_terms.dart';
+import '../screens/academics.dart' show scopedTerm;
+import '../screens/office_a_terms.dart' show createTerm;
 import '../screens/office_b_common.dart' show Field, PickField, Toggle;
 import '../screens/office_days.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import '../screens/grades_class.dart' show rowMenu;
+import 'bell_plan.dart';
+import 'bell_state.dart';
+import 'bell_step.dart';
+import 'bell_store.dart';
 import 'generate_page.dart';
 import 'limits.dart';
 import 'solver.dart';
 
 const _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-const _steps = ['Term and days', 'Bell times', 'Who teaches what', 'Lessons a week', 'Double lessons', 'Times and rules', 'Review'];
+const _steps = ['Days and bell times', 'Who teaches what', 'Lessons a week', 'Double lessons', 'Times and rules', 'Review'];
 
 final _heavy = RegExp(r'math|science|physics|chemistry|biology', caseSensitive: false);
 
@@ -90,7 +96,7 @@ class _Class {
   late final int lessonsADay = periods.where((p) => p.kind == 0).length;
   late final bool doubleRoom = [
     for (var i = 0; i + 1 < periods.length; i++)
-      if (periods[i].kind == 0 && periods[i + 1].kind == 0) i,
+      if (periods[i].kind == 0 && periods[i + 1].kind == 0 && periods[i + 1].position == periods[i].position + 1) i,
   ].isNotEmpty;
   final allocs = <_Alloc>[];
 
@@ -99,7 +105,7 @@ class _Class {
 }
 
 class _Data {
-  _Data(this.terms, this.days, this.hasPublished, this.classes, this.schedules, this.load, this.lessons);
+  _Data(this.terms, this.days, this.hasPublished, this.classes, this.schedules, this.load, this.lessons, this.bells);
   final List<(String, String)> terms;
   final int days;
   final bool hasPublished;
@@ -111,6 +117,9 @@ class _Data {
   /// Daily limits (settings.load / settings.lessons): 0 = none.
   final int load;
   final int lessons;
+
+  /// The bell tables for the first step.
+  final BTables bells;
   late final List<int> weekdays = teachingWeekdays(days);
   late final Map<String, _Alloc> allocs = {
     for (final c in classes)
@@ -198,6 +207,7 @@ _Data _read(Db db) {
     schedules,
     (db.value('SELECT load FROM settings LIMIT 1') as int?) ?? 0,
     (db.value('SELECT lessons FROM settings LIMIT 1') as int?) ?? 0,
+    readBells(db),
   );
 }
 
@@ -248,7 +258,7 @@ class SetupPage extends StatefulWidget {
   State<SetupPage> createState() => _SetupPageState();
 }
 
-class _SetupPageState extends State<SetupPage> {
+class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   late int step = widget.start;
   String? term;
   String? name;
@@ -262,11 +272,96 @@ class _SetupPageState extends State<SetupPage> {
 
   SchoolCtx get s => School.of(context);
 
+  /// The bell times of the first step, grade by grade.
+  BellController? _bell;
+  BellController get bell => _bell!;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     store = limitsOf(School.of(context));
     limits ??= store.all();
+    _bell ??= BellController(School.of(context))..sync(readBells(School.of(context).db), readDays(School.of(context).db));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // the app goes to the background: what was changed in the first step is saved, so nothing typed is lost
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) _bell?.saveChanged();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _bell?.saveChanged();
+    _bell?.dispose();
+    super.dispose();
+  }
+
+  /// Opens a step. Leaving the first one saves the grades that were changed.
+  void _go(int i) {
+    if (i == step) return;
+    if (step == 0) _saveBells();
+    setState(() => step = i);
+  }
+
+  /// Saves the changed grades; says so when one cannot be saved.
+  void _saveBells() {
+    final p = bell.saveChanged();
+    if (p != null) toast('Not saved. $p', bad: true);
+    _toastOffline();
+  }
+
+  void _toastOffline() {
+    if (bell.lastOffline) {
+      bell.lastOffline = false;
+      toast('Bell times saved on this device. They are sent when you are online.');
+    }
+  }
+
+  void _previous() {
+    if (step == 0 && !bell.firstGrade) {
+      bell.jump(bell.at - 1);
+      _toTop();
+    } else {
+      _go(step - 1);
+    }
+  }
+
+  void _next() {
+    if (step == 0 && bell.grade != null) {
+      final p = bell.commit(bell.at);
+      if (p != null) return toast(p, bad: true);
+      _toastOffline();
+      if (!bell.lastGrade) {
+        bell.jump(bell.at + 1);
+        return _toTop();
+      }
+    }
+    _go(step + 1);
+  }
+
+  void _toTop() {
+    final c = PrimaryScrollController.maybeOf(context);
+    if (c != null && c.hasClients) c.jumpTo(0);
+  }
+
+  /// The term the draft is for: the one picked on Review, the one the page is opened in, or the first ahead.
+  String? _term(_Data d) {
+    final scoped = scopedTerm(context);
+    return term ?? (scoped == null ? null : hexOf(scoped.id)) ?? d.terms.firstOrNull?.$1;
+  }
+
+  String? _termName(_Data d, String? id) {
+    final scoped = scopedTerm(context);
+    if (scoped != null && id == hexOf(scoped.id)) return scoped.name;
+    return d.terms.where((x) => x.$1 == id).firstOrNull?.$2;
   }
 
   // ---------- lessons a week ----------
@@ -304,20 +399,19 @@ class _SetupPageState extends State<SetupPage> {
   List<String> _missing(_Data d, int i) {
     switch (i) {
       case 0:
-        return [if (d.terms.isEmpty) 'No term to make it for: create the term in Academics.', if (d.days == 0) 'No teaching days.'];
-      case 1:
         final none = d.classes.where((c) => c.lessonsADay == 0).toList();
         return [
+          if (d.days == 0) 'No teaching days.',
           if (none.isNotEmpty)
             '${plural(none.length, 'class', 'classes')} with no bell times with lessons: ${none.take(3).map((c) => c.name).join(', ')}${none.length > 3 ? '…' : ''}.',
         ];
-      case 2:
+      case 1:
         final none = d.classes.where((c) => c.allocs.isEmpty).toList();
         return [
           if (none.isNotEmpty)
             '${plural(none.length, 'class', 'classes')} with no subject and teacher yet: ${none.take(3).map((c) => c.name).join(', ')}${none.length > 3 ? '…' : ''}.',
         ];
-      case 3:
+      case 2:
         final over = [
           for (final c in d.classes)
             if (_loads(d, c).values.fold<int>(0, (n, l) => n + l.$1) > d.capacity(c)) c.name,
@@ -331,7 +425,7 @@ class _SetupPageState extends State<SetupPage> {
           if (over.isNotEmpty) 'More lessons than periods in ${over.take(3).join(', ')}${over.length > 3 ? '…' : ''}.',
           if (zero.isNotEmpty) '${plural(zero.length, 'subject')} with no lessons a week.',
         ];
-      case 5:
+      case 4:
         final loads = _allLoads(d);
         final full = <String>[];
         for (final t in d.teachers.keys) {
@@ -339,8 +433,8 @@ class _SetupPageState extends State<SetupPage> {
           if (need > _teacherRoom(d, t) && !limits!.any((l) => l.strong && l.teacher == t)) full.add(d.teachers[t]!);
         }
         return [if (full.isNotEmpty) 'More lessons than free periods for ${full.take(3).join(', ')}${full.length > 3 ? '…' : ''}.', ..._conflicts(d, loads)];
-      case 6:
-        return [for (var k = 0; k < 6; k++) ..._missing(d, k)];
+      case 5:
+        return [if (_term(d) == null) 'No term to make it for: create the term in Academics.', for (var k = 0; k < 5; k++) ..._missing(d, k)];
     }
     return const [];
   }
@@ -388,11 +482,11 @@ class _SetupPageState extends State<SetupPage> {
   // ---------- making it ----------
 
   Future<void> _make(_Data d) async {
-    final t = term ?? d.terms.firstOrNull?.$1;
+    final t = _term(d);
     if (t == null) return toast('Create the term first, in Academics.', bad: true);
     if (d.days == 0) return toast('Pick the teaching days first.', bad: true);
     if (d.allocs.isEmpty) return toast('Say who teaches what first.', bad: true);
-    final termName = d.terms.firstWhere((x) => x.$1 == t).$2;
+    final termName = _termName(d, t) ?? 'Term';
     final loads = _allLoads(d);
     // lessons a week the school does not have yet are saved, so the school checks the draft against them
     if (s.access.anywhere('allocations', 'load')) {
@@ -422,21 +516,22 @@ class _SetupPageState extends State<SetupPage> {
   @override
   Widget build(BuildContext context) {
     return SchoolWatch(
-      tables: const {'settings', 'terms', 'streams', 'grades', 'schedules', 'periods', 'timetables', 'allocations', 'subjects', 'users', 'teachers', 'limits'},
+      tables: const {'settings', 'terms', 'streams', 'grades', 'schedules', 'periods', 'slots', 'timetables', 'allocations', 'subjects', 'users', 'teachers', 'limits'},
       query: (db, s) => _read(db),
       builder: (context, d) {
         // rules can change on another device too
         limits = store.all();
+        bell.sync(d.bells, d.days);
         final wide = isWide(context);
         final missing = [for (var i = 0; i < _steps.length; i++) _missing(d, i)];
-        final last = step == _steps.length - 1;
+        final lastStep = _steps.length - 1;
+        final last = step == lastStep;
         final body = switch (step) {
-          0 => _termStep(context, d),
-          1 => _bellStep(context, d),
-          2 => _teachStep(context, d),
-          3 => _lessonStep(context, d),
-          4 => _doubleStep(context, d),
-          5 => _rulesStep(context, d),
+          0 => _bellsStep(context, d),
+          1 => _teachStep(context, d),
+          2 => _lessonStep(context, d),
+          3 => _doubleStep(context, d),
+          4 => _rulesStep(context, d),
           _ => _reviewStep(context, d, missing),
         };
         final steps = Group(
@@ -448,25 +543,25 @@ class _SetupPageState extends State<SetupPage> {
                 icon: i == step ? Icons.radio_button_checked : (missing[i].isEmpty ? Icons.check_circle_outline : Icons.warning_amber_rounded),
                 tint: i == step ? Tint.ink : (missing[i].isEmpty ? Tint.teal : Tint.amber),
                 title: '${i + 1}. ${_steps[i]}',
-                meta: missing[i].isEmpty ? (i == 6 ? 'Ready to make' : 'Set') : missing[i].first,
-                onTap: () => setState(() => step = i),
+                meta: missing[i].isEmpty ? (i == lastStep ? 'Ready to make' : 'Set') : missing[i].first,
+                onTap: () => _go(i),
               ),
           ],
         );
         return PopScope(
           canPop: step == 0,
           onPopInvokedWithResult: (popped, _) {
-            if (!popped) setState(() => step--);
+            if (!popped) _go(step - 1);
           },
           child: DrillPage(
             title: 'Make a timetable',
             subtitle: 'Step ${step + 1} of ${_steps.length} · ${_steps[step]}',
-            nav: StepNav(first: step == 0, last: last, onPrevious: () => setState(() => step--), onNext: () => setState(() => step++), onSave: () => _make(d)),
+            nav: StepNav(first: step == 0 && bell.firstGrade, last: last, onPrevious: _previous, onNext: _next, onSave: () => _make(d)),
             rail: wide ? narrow([steps]) : const [],
             children: [
-              if (!wide) _StepDots(step: step, missing: missing, onTap: (i) => setState(() => step = i)),
+              if (!wide) _StepDots(step: step, missing: missing, onTap: _go),
               const SizedBox(height: 14),
-              if (step < 6)
+              if (step < lastStep && step != 0)
                 missing[step].isEmpty
                     ? Note(_setWords(d, step), tint: Tint.teal, icon: Icons.check_circle_outline)
                     : Note(missing[step].join(' '), tint: Tint.amber, icon: Icons.warning_amber_rounded),
@@ -479,57 +574,29 @@ class _SetupPageState extends State<SetupPage> {
   }
 
   String _setWords(_Data d, int i) => switch (i) {
-    0 => 'Set: ${d.terms.where((t) => t.$1 == (term ?? d.terms.first.$1)).first.$2}, ${daysWords(d.days)}.',
-    1 => 'Set: every class has bell times with lessons.',
-    2 => 'Set: every class has its subjects and teachers.',
-    3 =>
+    1 => 'Set: every class has its subjects and teachers.',
+    2 =>
       _suggested(d) == 0 ? 'Set: every subject has its lessons a week.' : '${plural(_suggested(d), 'subject')} use a suggested number. They are saved when you make the timetable.',
-    4 => 'Optional. Doubles go only where the bell times have two lessons in a row.',
-    5 => limits!.isEmpty ? 'Optional. Add a rule when a teacher is away or a subject has its times.' : 'Set: ${plural(limits!.length, 'rule')}, all of them can be kept.',
+    3 => 'Optional. Doubles go only where the bell times have two lessons in a row.',
+    4 => limits!.isEmpty ? 'Optional. Add a rule when a teacher is away or a subject has its times.' : 'Set: ${plural(limits!.length, 'rule')}, all of them can be kept.',
     _ => '',
   };
 
-  // ---------- 1 term and days ----------
+  // ---------- 1 days and bell times ----------
 
-  List<Widget> _termStep(BuildContext context, _Data d) {
-    final t = term ?? d.terms.firstOrNull?.$1;
-    final termName = d.terms.where((x) => x.$1 == t).firstOrNull?.$2;
-    final shown = name ?? (termName == null ? 'Timetable' : '$termName timetable');
+  List<Widget> _bellsStep(BuildContext context, _Data d) {
+    final missing = _missing(d, 0);
     return [
-      Group(
-        title: 'Term',
-        trailing: s.access.anywhere('terms', 'create') ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms')) : null,
-        empty: 'No term ahead yet.',
-        children: [
-          for (final x in d.terms)
-            Item(
-              icon: x.$1 == t ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              tint: x.$1 == t ? Tint.teal : Tint.muted,
-              title: x.$2,
-              onTap: () => setState(() => term = x.$1),
-            ),
-        ],
+      BellStep(
+        c: bell,
+        top: Group(
+          title: 'Teaching days',
+          top: 0,
+          children: [teachingDaysItem(context, d.days)],
+        ),
       ),
-      Group(
-        title: 'The draft',
-        children: [
-          Item(
-            icon: Icons.calendar_view_week_outlined,
-            title: shown,
-            meta: 'Name of the draft',
-            trailing: IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => _rename(context, shown)),
-          ),
-          teachingDaysItem(context, d.days),
-          if (d.hasPublished)
-            Item(
-              icon: keep ? Icons.toggle_on_outlined : Icons.toggle_off_outlined,
-              tint: keep ? Tint.teal : Tint.muted,
-              title: 'Keep the published lessons where they are',
-              meta: keep ? 'Only new lessons are placed' : 'Every lesson is placed afresh',
-              onTap: () => setState(() => keep = !keep),
-            ),
-        ],
-      ),
+      if (missing.isNotEmpty && bell.grade != null && !bell.changed && !bell.can)
+        Padding(padding: const EdgeInsets.only(top: 14), child: Note(missing.join(' '), tint: Tint.amber, icon: Icons.warning_amber_rounded)),
     ];
   }
 
@@ -541,60 +608,6 @@ class _SetupPageState extends State<SetupPage> {
       fields: [FieldSpec('name', 'Name', required: true, value: now, max: 60)],
       onSubmit: (v) async => setState(() => name = v.text('name')),
     );
-  }
-
-  // ---------- 2 bell times ----------
-
-  List<Widget> _bellStep(BuildContext context, _Data d) {
-    final a = s.access;
-    return [
-      Group(
-        title: 'Classes',
-        children: [
-          for (final c in d.classes)
-            Item(
-              icon: Icons.groups_outlined,
-              tint: c.lessonsADay == 0 ? Tint.amber : Tint.ink,
-              title: c.name,
-              meta: c.schedule == null
-                  ? 'No bell times'
-                  : c.lessonsADay == 0
-                  ? '${c.scheduleName} · no lesson periods yet'
-                  : '${c.scheduleName} · ${plural(c.lessonsADay, 'lesson')} a day${_shortWords(d, c)} · ${d.capacity(c)} a week',
-              onTap: a.anywhere('streams', 'schedule') ? () => editClass(context, c.id, c.schedule) : null,
-            ),
-        ],
-      ),
-      Group(
-        title: 'Bell schedules',
-        empty: 'No bell schedule yet.',
-        trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add a bell schedule', onPressed: () => addSchedule(context), make: const Make('bells')) : null,
-        children: [
-          for (final e in d.schedules.entries)
-            Item(
-              icon: Icons.notifications_active_outlined,
-              tint: e.value.$2 == 0 ? Tint.amber : Tint.ink,
-              title: e.value.$1,
-              meta: '${plural(e.value.$2, 'lesson')} a day · ${plural(d.classes.where((c) => c.schedule == e.key).length, 'class', 'classes')}${_scheduleShort(e.key)}',
-              onTap: () => openSchedule(context, e.key),
-            ),
-        ],
-      ),
-    ];
-  }
-
-  /// " · 5 on Friday" when a class has short days.
-  String _shortWords(_Data d, _Class c) {
-    final byCount = <int, List<int>>{};
-    for (final day in d.weekdays) {
-      if (c.byDay.containsKey(day)) (byCount[c.lessonsOn(day)] ??= []).add(day);
-    }
-    return [for (final e in byCount.entries) ' · ${e.key} on ${daysWords(Limit.daysOf(e.value))}'].join();
-  }
-
-  String _scheduleShort(String id) {
-    final days = s.db.select('SELECT days FROM schedules WHERE base = ?', [bytesOf(id)]).fold<int>(0, (m, r) => m | ((r['days'] as int?) ?? 0));
-    return days == 0 ? '' : ' · short on ${daysWords(days)}';
   }
 
   // ---------- 3 who teaches what ----------
@@ -702,7 +715,7 @@ class _SetupPageState extends State<SetupPage> {
       KeyFacts([KeyFact('Lesson periods a week', '$cap'), KeyFact('Lessons set', '$total', tone: total > cap ? Tone.bad : (total == cap ? Tone.ok : null))]),
       Group(
         title: 'Subjects',
-        empty: 'No subjects yet: add them in step 3.',
+        empty: 'No subjects yet: add them in step 2.',
         children: [
           for (final a in c.allocs)
             Item(
@@ -738,7 +751,7 @@ class _SetupPageState extends State<SetupPage> {
       if (!c.doubleRoom) Note('${c.name}’s bell times have no two lessons in a row without a break, so it has no double lessons.', tint: Tint.muted),
       Group(
         title: 'Double lessons a week',
-        empty: 'No subjects yet: add them in step 3.',
+        empty: 'No subjects yet: add them in step 2.',
         children: [
           for (final a in c.allocs)
             Item(
@@ -1152,7 +1165,12 @@ class _SetupPageState extends State<SetupPage> {
     );
   }
 
-  // ---------- 7 review ----------
+  // ---------- 6 review ----------
+
+  Future<void> _pickTerm(BuildContext context, _Data d, String? now) async {
+    final v = await pickOne<String>(context, title: 'Which term?', options: [for (final x in d.terms) (x.$1, x.$2, x.$1 == now ? 'Now' : null)]);
+    if (v != null) setState(() => term = v);
+  }
 
   List<Widget> _reviewStep(BuildContext context, _Data d, List<List<String>> missing) {
     final loads = _allLoads(d);
@@ -1161,11 +1179,14 @@ class _SetupPageState extends State<SetupPage> {
     final doubles = loads.values.fold<int>(0, (n, l) => n + l.$2);
     final clashes = _conflicts(d, loads).toSet();
     final problems = [
-      for (var i = 0; i < 6; i++)
+      for (var i = 0; i < 5; i++)
         for (final m in missing[i])
           if (!clashes.contains(m)) (i, m),
     ];
-    final t = term ?? d.terms.firstOrNull?.$1;
+    final t = _term(d);
+    final scoped = scopedTerm(context);
+    final termName = _termName(d, t);
+    final shown = name ?? (termName == null ? 'Timetable' : '$termName timetable');
     return [
       KeyFacts([
         KeyFact('Classes ready', '$ready of ${d.classes.length}', tone: ready < d.classes.length ? Tone.wait : Tone.ok),
@@ -1191,24 +1212,42 @@ class _SetupPageState extends State<SetupPage> {
           title: 'Missing',
           children: [
             for (final (i, m) in problems)
-              Item(icon: Icons.warning_amber_rounded, tint: Tint.amber, title: m, meta: 'Step ${i + 1}: ${_steps[i]}', onTap: () => setState(() => step = i)),
+              Item(icon: Icons.warning_amber_rounded, tint: Tint.amber, title: m, meta: 'Step ${i + 1}: ${_steps[i]}', onTap: () => _go(i)),
           ],
         ),
       Group(
         title: 'The draft',
+        trailing: scoped == null && s.access.anywhere('terms', 'create') ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms')) : null,
         children: [
           Item(
-            icon: Icons.calendar_view_week_outlined,
-            title: name ?? '${d.terms.where((x) => x.$1 == t).firstOrNull?.$2 ?? 'New'} timetable',
-            meta: '${daysWords(d.days)}${keep ? ' · keeps the published lessons' : ''}',
-            onTap: () => setState(() => step = 0),
+            icon: Icons.event_outlined,
+            title: termName ?? 'No term ahead yet',
+            meta: scoped != null ? 'Term' : (d.terms.length > 1 ? 'Term · tap to choose another' : 'Term'),
+            tint: termName == null ? Tint.amber : Tint.ink,
+            onTap: scoped == null && d.terms.length > 1 ? () => _pickTerm(context, d, t) : null,
           ),
+          Item(
+            icon: Icons.calendar_view_week_outlined,
+            title: shown,
+            meta: 'Name of the draft',
+            onTap: () => _rename(context, shown),
+            trailing: Tip(icon: Icons.edit_outlined, label: 'Rename', onPressed: () => _rename(context, shown)),
+          ),
+          if (d.hasPublished)
+            Item(
+              icon: Icons.calendar_view_week_outlined,
+              title: 'Keep the published lessons',
+              meta: keep ? 'Only new lessons are placed' : 'Every lesson is placed afresh',
+              onTap: () => setState(() => keep = !keep),
+              trailing: Switch(key: const ValueKey('keep-published'), value: keep, onChanged: (v) => setState(() => keep = v)),
+            ),
+          Item(icon: Icons.date_range_outlined, title: 'Teaching days', meta: daysWords(d.days), onTap: () => _go(0)),
           if (_suggested(d) > 0 && s.access.anywhere('allocations', 'load'))
             Item(
               icon: Icons.menu_book_outlined,
               title: '${plural(_suggested(d), 'subject')} get their suggested lessons a week',
               meta: 'Saved when you make the timetable',
-              onTap: () => setState(() => step = 3),
+              onTap: () => _go(2),
             ),
         ],
       ),
@@ -1267,7 +1306,7 @@ class _StepDots extends StatelessWidget {
                   color: i == step ? Ex.ink : (missing[i].isEmpty ? Tint.teal.bg : Tint.amber.bg),
                   border: Border.all(color: i == step ? Ex.ink : (missing[i].isEmpty ? Tint.teal.fg : Tint.amber.fg), width: 1.2),
                 ),
-                child: i != step && missing[i].isEmpty && i < 6
+                child: i != step && missing[i].isEmpty && i < _steps.length - 1
                     ? Icon(Icons.check, size: 16, color: Tint.teal.fg)
                     : Text(
                         '${i + 1}',

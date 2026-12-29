@@ -1,7 +1,7 @@
-// Timetable (More > School): teaching days, timetables
-// (drafts to publish, the published one to view, a new empty draft, or one made automatically on
-// this device), and on the side the classes with their bell times and the bell schedules
-// with their periods. Bell schedules, one timetable and the term dialogs are in office_a_terms.dart.
+// Timetable (More > School): teaching days and bell times (one row that opens the first step of making a
+// timetable), timetables (drafts to publish, the published one to view, a new empty draft, or one made
+// automatically on this device), and on the side the classes. One timetable and the term dialogs are in
+// office_a_terms.dart; the bell times are made in lib/timetable/bell_step.dart.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -17,6 +17,7 @@ import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_terms.dart';
 import 'office_days.dart';
+import '../timetable/bell_store.dart';
 import '../timetable/limits.dart';
 import '../timetable/setup_page.dart' show SetupPage;
 
@@ -53,19 +54,29 @@ class TermsArea extends StatelessWidget {
           'SELECT s.id, s.schedule, sc.name AS bells, (SELECT count(*) FROM placements p WHERE p.stream = s.id AND p."left" IS NULL) AS n FROM streams s '
           'LEFT JOIN grades g ON g.id = s.grade LEFT JOIN schedules sc ON sc.id = s.schedule WHERE s.closed IS NULL ORDER BY g.position, s.name',
         ),
-        schedules: db.select(
-          'SELECT sc.id, sc.name, (SELECT count(*) FROM periods p WHERE p.schedule = sc.id AND p.kind = 0) AS lessons, (SELECT min(starts) FROM periods p WHERE p.schedule = sc.id) AS first, '
-          '(SELECT max(ends) FROM periods p WHERE p.schedule = sc.id) AS last, (SELECT count(*) FROM streams s WHERE s.schedule = sc.id AND s.closed IS NULL) AS classes, (SELECT sum(v.days) FROM schedules v WHERE v.base = sc.id) AS shorts FROM schedules sc WHERE sc.base IS NULL ORDER BY sc.name',
-        ),
+        bells: bellSummary(readBells(db), readDays(db)),
         waitTerms: waitingIds(db, 'terms'),
         waitTts: waitingIds(db, 'timetables'),
         waitStreams: waitingIds(db, 'streams'),
-        waitSchedules: waitingIds(db, 'schedules'),
+        waitBells: waitingIds(db, 'schedules').isNotEmpty || waitingIds(db, 'periods').isNotEmpty,
       ),
       builder: (context, d) {
         final wide = isWide(context);
         // terms themselves are created and changed in Academics
-        final terms = Group(title: 'School week', children: [teachingDaysItem(context, d.days)]);
+        final terms = Group(
+          title: 'School week',
+          children: [
+            teachingDaysItem(context, d.days),
+            Item(
+              icon: Icons.notifications_active_outlined,
+              title: 'Bell times',
+              meta: d.bells,
+              waiting: d.waitBells,
+              chevron: true,
+              onTap: () => go(context, const SetupPage()),
+            ),
+          ],
+        );
         final tts = Group(
           title: 'Timetables',
           trailing: a.anywhere('timetables', 'create') ? PlusButton(tooltip: 'Start an empty draft', onPressed: () => newDraft(context), make: const Make('timetable')) : null,
@@ -87,7 +98,7 @@ class TermsArea extends StatelessWidget {
               Item(
                 icon: Icons.auto_awesome_outlined,
                 title: 'Make a timetable',
-                meta: 'Step by step: term and days, bell times, lessons a week, doubles, times and rules',
+                meta: 'Step by step: days and bell times, lessons a week, doubles, times and rules',
                 onTap: () => generateTimetable(context),
                 trailing: Tip(icon: Icons.arrow_forward, label: 'Make a timetable', primary: true, onPressed: () => generateTimetable(context)),
               ),
@@ -105,36 +116,18 @@ class TermsArea extends StatelessWidget {
                 title: streamName(s.db, hexOf(c['id'])),
                 waiting: d.waitStreams.contains(hexOf(c['id'])),
                 meta: '${plural(c['n'] as int, 'student')} · ${c['bells'] ?? 'no bell times'}',
-                onTap: a.anywhere('streams', 'rename') || a.anywhere('streams', 'schedule')
-                    ? () => editClass(context, hexOf(c['id']), c['schedule'] == null ? null : hexOf(c['schedule']))
-                    : null,
-              ),
-          ],
-        );
-        final bells = Group(
-          title: 'Bell schedules',
-          empty: 'No bell schedule yet.',
-          trailing: a.anywhere('schedules', 'create') ? PlusButton(tooltip: 'Add a bell schedule', onPressed: () => addSchedule(context), make: const Make('bells')) : null,
-          children: [
-            for (final b in d.schedules)
-              Item(
-                icon: Icons.notifications_active_outlined,
-                title: b['name'] as String,
-                waiting: d.waitSchedules.contains(hexOf(b['id'])),
-                meta:
-                    '${plural(b['lessons'] as int, 'lesson')} · ${hm(b['first'] as int?)} to ${hm(b['last'] as int?)} · ${plural(b['classes'] as int, 'class', 'classes')}${b['shorts'] == null ? '' : ' · short on ${daysWords(b['shorts'] as int)}'}',
-                onTap: () => openSchedule(context, hexOf(b['id'])),
+                onTap: a.anywhere('streams', 'rename') ? () => editClass(context, hexOf(c['id'])) : null,
               ),
           ],
         );
         final current = d.terms.where((t) => termWhen(t).contains('now')).firstOrNull;
         return SectionPage(
-          rail: wide ? narrow([classes, bells]) : const [],
+          rail: wide ? narrow([classes]) : const [],
           children: [
             AreaHead('Timetable', subtitle: current == null ? null : '${current['name']} · ${termWhen(current).split(' · ').last}'),
             terms,
             tts,
-            if (!wide) ...[classes, bells],
+            if (!wide) classes,
           ],
         );
       },
@@ -175,26 +168,26 @@ AreaSummary termsSummary(SchoolCtx s) {
   return AreaSummary('${published ? 'Timetable published' : 'No timetable yet'} · ${plural(streams, 'class', 'classes')}', drafts);
 }
 
-/// START screens for this area: term, bells, tt (a timetable), generate (the steps to make one; generate-lessons, -away, -review open a step),
-/// short-day (a short Friday's bell times) and generate-short (the rules step with it and daily limits).
+/// START screens for this area: term, bells (the first step: days and bell times), tt (a timetable), generate (the steps to make one;
+/// generate-lessons, -away, -review open a step), short-day (the first step with a short Friday) and generate-short (the rules step with
+/// it and daily limits).
 void devTerms(BuildContext c, SchoolCtx s, String key) {
   switch (key) {
     case 'term':
       createTerm(c, s);
     case 'bells':
-      final r = s.db.first('SELECT id FROM schedules WHERE base IS NULL ORDER BY name LIMIT 1');
-      if (r != null) devGo(c, s, SchedulePage(id: hexOf(r['id'])));
+      devGo(c, s, const SetupPage());
     case 'tt':
       final r = s.db.first('SELECT id FROM timetables ORDER BY status DESC LIMIT 1');
       if (r != null) devGo(c, s, TimetablePage(id: hexOf(r['id'])));
     case 'generate':
       devGo(c, s, const SetupPage());
     case 'generate-lessons':
-      devGo(c, s, const SetupPage(start: 3));
+      devGo(c, s, const SetupPage(start: 2));
     case 'generate-away':
-      devGo(c, s, const SetupPage(start: 5));
+      devGo(c, s, const SetupPage(start: 4));
     case 'generate-review':
-      devGo(c, s, const SetupPage(start: 6));
+      devGo(c, s, const SetupPage(start: 5));
     case 'short-day' || 'generate-short':
       // a short Friday for screenshots: the main bell times without the afternoon after lunch
       final b = s.db.first('SELECT id, name FROM schedules WHERE base IS NULL ORDER BY name LIMIT 1');
@@ -218,7 +211,7 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
         s.db.touch({'schedules', 'periods', 'settings'});
         v = {'id': id};
       }
-      devGo(c, s, key == 'short-day' ? SchedulePage(id: hexOf(b['id'])) : const SetupPage(start: 5));
+      devGo(c, s, key == 'short-day' ? const SetupPage() : const SetupPage(start: 4));
     case 'generate-rules':
       // sample rules for screenshots: a teacher away on Friday, PE never first, Maths better in the morning
       final store = limitsOf(s);
@@ -231,7 +224,7 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
         if (m != null)
           store.add(Limit(id: hexOf(newId()), subject: hexOf(m['subject']), mode: 1, days: Limit.daysOf([1, 2, 3, 4, 5]), periods: Limit.periodsOf([1, 2, 4, 5]), strong: false));
       }
-      devGo(c, s, const SetupPage(start: 5));
+      devGo(c, s, const SetupPage(start: 4));
     case 'generate-clash':
       // a conflict for screenshots: a teacher may teach only on Mondays
       final store = limitsOf(s);
@@ -239,6 +232,6 @@ void devTerms(BuildContext c, SchoolCtx s, String key) {
         final t = s.db.first('SELECT teacher FROM allocations LIMIT 1');
         if (t != null) store.add(Limit(id: hexOf(newId()), teacher: hexOf(t['teacher']), mode: 1, days: Limit.daysOf([1])));
       }
-      devGo(c, s, const SetupPage(start: 6));
+      devGo(c, s, const SetupPage(start: 5));
   }
 }
