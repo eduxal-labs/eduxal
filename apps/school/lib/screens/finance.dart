@@ -44,7 +44,7 @@ List<(String, String)> financeTabsOf(Access a) => [
   if (a.anywhere('expenses', 'list')) ('expenses', 'Expenses'),
   if (a.anywhere('purchases', 'list')) ('requests', 'Requests'),
   if (a.anywhere('runs', 'list') || a.anywhere('payslips', 'mine')) ('salaries', 'Salaries'),
-  if (a.owner || a.anywhere('settings', 'currency') || a.anywhere('settings', 'zone')) ('settings', 'Settings'),
+  if (a.owner || a.anywhere('settings', 'currency') || a.anywhere('settings', 'zone') || a.anywhere('payset', 'view') || a.anywhere('payrules', 'set')) ('settings', 'Settings'),
 ];
 
 /// The tab keys of [financeTabsOf].

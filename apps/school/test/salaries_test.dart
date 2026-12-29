@@ -500,7 +500,7 @@ void main() {
     testWidgets('an approved advance is paid out as one expense; the person is not the one who approves their own', (t) async {
       final s = await school();
       await show(t, s, AdvancePage(id: hexOf(id(61))));
-      await t.tap(find.byTooltip('Pay out'));
+      await t.tap(find.byTooltip('Pay'));
       await t.pumpAndSettle();
       await t.tap(find.text('Pay out').last);
       await t.pumpAndSettle();
@@ -545,14 +545,15 @@ void main() {
       await t.tap(find.byTooltip('Ask for an advance'));
       await t.pumpAndSettle();
       expect(find.textContaining('It is taken back from your pay over the months you choose'), findsOneWidget);
-      await t.enterText(box(0), '60000');
       await t.enterText(box(1), 'School fees');
+      await t.enterText(box(0), '60000');
       await t.pumpAndSettle();
-      await t.tap(find.text('Ask').last);
-      await t.pumpAndSettle();
-      expect(find.textContaining('The most you can ask for now is KES 50,000.00'), findsOneWidget);
+      // above the limit: said on the form, in numbers, and it can still be asked
+      expect(find.byKey(const Key('over-limit-note')), findsOneWidget);
+      expect(find.textContaining('KES 10,000.00 over'), findsOneWidget);
       await t.enterText(box(0), '20000');
       await t.pumpAndSettle();
+      expect(find.byKey(const Key('over-limit-note')), findsNothing);
       await t.tap(find.text('Ask').last);
       await t.pumpAndSettle();
       expect(queued(s, 'advances.request').length, 1);

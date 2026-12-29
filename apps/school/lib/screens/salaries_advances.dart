@@ -385,7 +385,7 @@ class _AdvanceRequestState extends State<AdvanceRequestPage> {
         Note(room.free > 0 ? 'You can ask for up to ${s.cash(room.free)} now. It is taken back from your pay over the months you choose.' : 'The school allows ${s.cash(room.limit)} outstanding at a time (${room.rules.capWords}) and you owe ${s.cash(room.owed)} already. You can still ask: finance decides, and says why if it is over the limit.', tint: room.free > 0 ? Tint.teal : Tint.amber),
         const SizedBox(height: 16),
         Field(label: 'Amount', child: TextField(key: const Key('advance-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Amount', prefix: s.currency), onChanged: (_) => setState(() => _error = null))),
-        if (check != null && check.isOver)
+        if (check == null || !check.isOver) const SizedBox.shrink(key: Key('no-over-limit')) else
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: Note(key: const Key('over-limit-note'), 'This is above the limit. The limit is ${s.cash(check.limit)} (${room.rules.capWords}). ${s.cash(check.before)} is outstanding now, so with this one it would be ${s.cash(check.after)}: ${s.cash(check.over)} over. You can still ask. Finance sees this and must give a reason to approve it.', tint: Tint.amber, icon: Icons.warning_amber_rounded),

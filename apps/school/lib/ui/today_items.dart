@@ -802,13 +802,45 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
 
   needs.sort((x, y) => x.when.compareTo(y.when));
   // Your pay, once it is paid: each month's payslip arrives only to the person it is for, and only after the school has paid it.
+  // A payment sent by M-Pesa shows as soon as it is paid, with its receipt, even while the rest of the run is still being paid.
   if (a.anywhere('payslips', 'mine') && db.hasTable('payslips')) {
+    final withPayouts = db.hasTable('disbursements');
     for (final r in db.select(
-      'SELECT p.net AS net, p.run AS run, r.month AS month, r.paid AS paid FROM payslips p JOIN runs r ON r.id = p.run WHERE p.user = ? AND r.status = 2 AND p.expense IS NOT NULL AND r.paid > ? ORDER BY r.paid DESC LIMIT 3',
+      withPayouts
+          ? 'SELECT p.net AS net, p.run AS run, r.month AS month, COALESCE(r.paid, d.settled) AS paid, d.receipt AS receipt, d.provider AS provider FROM payslips p JOIN runs r ON r.id = p.run LEFT JOIN disbursements d ON d.run = p.run AND d.user = p.user AND d.purpose = 0 AND d.state = 4 WHERE p.user = ? AND p.expense IS NOT NULL AND COALESCE(r.paid, d.settled) > ? ORDER BY COALESCE(r.paid, d.settled) DESC LIMIT 3'
+          : 'SELECT p.net AS net, p.run AS run, r.month AS month, r.paid AS paid, NULL AS receipt, NULL AS provider FROM payslips p JOIN runs r ON r.id = p.run WHERE p.user = ? AND r.status = 2 AND p.expense IS NOT NULL AND r.paid > ? ORDER BY r.paid DESC LIMIT 3',
       [bytesOf(a.me), now - 45 * 86400000],
     )) {
       final month = const ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][(r['month'] as int) % 100];
-      updates.add(TodayItem(icon: Icons.payments_outlined, tint: Tint.teal, title: 'Your $month pay of ${plainCash(money(r['net'] as int))} was paid', meta: 'Open your payslip', tag: 'Pay', go: Go.payslip, target: hexOf(r['run']), when: r['paid'] as int));
+      final sent = r['receipt'] != null;
+      updates.add(TodayItem(
+        icon: Icons.payments_outlined,
+        tint: Tint.teal,
+        title: 'Your $month pay of ${plainCash(money(r['net'] as int))} was ${sent ? 'sent' : 'paid'}',
+        meta: sent ? '${r['provider'] == 2 ? 'Simulated M-Pesa' : 'M-Pesa'} · Receipt ${r['receipt']} · Open your payslip' : 'Open your payslip',
+        tag: 'Pay',
+        go: Go.payslip,
+        target: hexOf(r['run']),
+        when: r['paid'] as int,
+      ));
+    }
+  }
+  // A loan: the terms to read and accept, then paid out.
+  if (a.anywhere('staffloans', 'request') && db.hasTable('staffloans')) {
+    for (final r in db.select('SELECT id, amount, status, note, updated FROM staffloans WHERE user = ? AND status IN (1, 3, 5) AND updated > ? ORDER BY updated DESC LIMIT 3', [bytesOf(a.me), now - 30 * 86400000])) {
+      final st = r['status'] as int;
+      final item = TodayItem(
+        icon: st == 5 ? Icons.block : Icons.account_balance_outlined,
+        tint: st == 5 ? Tint.amber : Tint.teal,
+        title: st == 1 ? 'Your loan of ${plainCash(money(r['amount'] as int))} is agreed: read the terms and accept' : st == 3 ? 'Your loan of ${plainCash(money(r['amount'] as int))} was paid out' : 'Your loan request was not approved',
+        meta: st == 5 && r['note'] != null ? '${r['note']}' : 'Open your pay',
+        tag: 'Pay',
+        action: st == 1 ? 'Read' : null,
+        go: Go.advance,
+        target: hexOf(r['id']),
+        when: r['updated'] as int,
+      );
+      (st == 1 ? needs : updates).add(item);
     }
   }
   // An advance you asked for: approved, refused or paid out.
