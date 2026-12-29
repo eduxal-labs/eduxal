@@ -380,7 +380,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
                 action: 'Remove',
                 onAction: () => _remove(ch),
               ),
-            Item(key: const Key('add-payout-account'), icon: Icons.add, title: 'Add a payout account', meta: 'The short code and keys of the school\'s Safaricom payout (B2C) app', onTap: () => _edit(null, payout: true)),
+            Item(key: const Key('add-payout-account'), icon: Icons.add, title: 'Add a payout account', meta: 'The short code and keys of the school\'s Safaricom payout (B2C) app', onTap: () => _edit(null, true)),
           ],
         ),
       ],

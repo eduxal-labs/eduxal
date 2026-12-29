@@ -54,7 +54,7 @@ Future<Uint8List> payslipPdf({
           pw.Divider(color: line),
           ...rows,
         ]);
-  List<pw.Widget> of(int kind, {bool minus = false}) => [for (final l in lines.where((l) => l.kind == kind)) row(l.name, '${minus ? '- ' : ''}${cash(l.amount)}')];
+  List<pw.Widget> of(int kind, {bool minus = false, bool? loan}) => [for (final l in lines.where((l) => l.kind == kind && (loan == null || l.name.startsWith('Loan instalment') == loan))) row(l.name, '${minus ? '- ' : ''}${cash(l.amount)}')];
   final doc = pw.Document(theme: theme, title: t('Payslip - $name - ${monthName(month)}'), author: t(school), creator: 'Eduxal');
   doc.addPage(
     pw.Page(
@@ -69,7 +69,8 @@ Future<Uint8List> payslipPdf({
         section('Allowances', of(0)),
         section('Deductions', of(1, minus: true)),
         section('One-off charges', of(2, minus: true)),
-        section('Advances taken back', of(3, minus: true)),
+        section('Advances taken back', of(3, minus: true, loan: false)),
+        section('Loan instalments', of(3, minus: true, loan: true)),
         pw.SizedBox(height: 14),
         pw.Divider(color: ink),
         row('Net pay', cash(slip['net'] as int?), strong: true, color: teal),

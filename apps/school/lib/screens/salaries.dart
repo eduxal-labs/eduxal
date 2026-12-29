@@ -17,6 +17,9 @@ import 'fees_edit.dart' show centsOf, typedCash;
 import 'finance.dart' show monthName;
 import 'finance_data.dart';
 import 'office_b_common.dart';
+import 'loan_data.dart';
+import 'loans.dart';
+import 'payouts.dart';
 import 'salaries_advances.dart';
 import 'salaries_runs.dart';
 import 'salary_data.dart';
@@ -29,6 +32,8 @@ List<(String, String)> salaryTabsOf(Access a) => [
   if (a.anywhere('pay', 'list')) ('staff', 'Staff'),
   if (a.anywhere('runs', 'list')) ('runs', 'Runs'),
   if (a.anywhere('advances', 'approve') || a.anywhere('advances', 'pay')) ('advances', 'Advances'),
+  if (a.anywhere('staffloans', 'approve') || a.anywhere('staffloans', 'pay') || a.anywhere('staffloans', 'enter')) ('loans', 'Loans'),
+  if (a.anywhere('disbursements', 'list') && (a.anywhere('disbursements', 'prepare') || a.anywhere('disbursements', 'approve') || a.anywhere('disbursements', 'send'))) ('payouts', 'Payouts'),
 ];
 
 class SalariesTab extends StatelessWidget {
@@ -55,6 +60,8 @@ class SalariesTab extends StatelessWidget {
         child: switch (at) {
           'runs' => const RunsTab(),
           'advances' => const AdvancesTab(),
+          'loans' => const LoansTab(),
+          'payouts' => const PayoutsTab(),
           _ => StaffTab(onRuns: () => onSub('runs')),
         },
       ),
@@ -263,14 +270,16 @@ class PayPage extends StatelessWidget {
     final s = School.of(context);
     final canSet = s.access.anywhere('pay', 'set') || s.access.anywhere('pay', 'save');
     final canCharge = s.access.anywhere('charges', 'add');
-    return SchoolWatch<({Map<String, Object?>? pay, List<Map<String, Object?>> lines, List<Map<String, Object?>> charges, List<Map<String, Object?>> advances, List<Map<String, Object?>> slips, Map<String, Object?>? staff})>(
-      tables: const {'pay', 'adjusts', 'charges', 'advances', 'payslips', 'runs', 'staff'},
+    final canEnter = s.access.anywhere('staffloans', 'enter') && hexOf(user) != s.me;
+    return SchoolWatch<({Map<String, Object?>? pay, List<Map<String, Object?>> lines, List<Map<String, Object?>> charges, List<Map<String, Object?>> advances, List<Map<String, Object?>> slips, List<Map<String, Object?>> loans, Map<String, Object?>? staff})>(
+      tables: const {'pay', 'adjusts', 'charges', 'advances', 'payslips', 'runs', 'staff', 'staffloans', 'overs'},
       query: (db, s) => (
         pay: db.first('SELECT * FROM pay WHERE user = ?', [user]),
         lines: db.select('SELECT * FROM adjusts WHERE user = ? ORDER BY kind, name', [user]),
         charges: db.select('SELECT c.*, r.status AS rstatus FROM charges c LEFT JOIN runs r ON r.id = c.run WHERE c.user = ? ORDER BY c.month DESC, c.created DESC', [user]),
         advances: db.select('SELECT * FROM advances WHERE user = ? ORDER BY created DESC', [user]),
         slips: db.select('SELECT p.*, r.month AS month, r.status AS rstatus FROM payslips p JOIN runs r ON r.id = p.run WHERE p.user = ? ORDER BY r.month DESC', [user]),
+        loans: db.hasTable('staffloans') ? db.select('SELECT * FROM staffloans WHERE user = ? ORDER BY created DESC', [user]) : const [],
         staff: db.first('SELECT * FROM staff WHERE user = ?', [user]),
       ),
       builder: (context, d) {
@@ -314,6 +323,19 @@ class PayPage extends StatelessWidget {
                     onTap: s.access.anywhere('advances', 'approve') || s.access.anywhere('advances', 'pay') ? () => go(context, AdvancePage(id: hexOf(a['id']))) : null,
                   ),
               ]),
+            if (d.loans.isNotEmpty || (canEnter && !left && basic != null))
+              Group(title: 'Loans', top: 18, children: [
+                for (final l in d.loans)
+                  Item(
+                    key: ValueKey('pay-loan-${hexOf(l['id'])}'),
+                    icon: Icons.account_balance_outlined,
+                    tint: l['status'] == 5 || l['status'] == 6 ? Tint.muted : Tint.ink,
+                    title: '${s.cash(l['amount'] as int?)} · ${l['reason']}',
+                    meta: '${loanState(l)} · ${s.cash(l['monthly'] as int?)} a month${l['status'] == 3 ? ' · ${s.cash(l['left'] as int?)} left' : ''}',
+                    onTap: () => go(context, LoanPage(id: hexOf(l['id']))),
+                  ),
+                if (canEnter && !left && basic != null) Item(key: const Key('enter-loan'), icon: Icons.add, title: 'Enter a loan for $name', onTap: () => go(context, LoanFormPage(user: user, name: name))),
+              ]),
             if (d.slips.isNotEmpty)
               Group(title: 'Payslips', top: 18, children: [
                 for (final p in d.slips)
@@ -325,7 +347,7 @@ class PayPage extends StatelessWidget {
                     onTap: () => go(context, PayslipPage(run: p['run'] as List<int>, user: user, name: name)),
                   ),
               ]),
-            const Note('Eduxal records what was paid. It does not send money, and it works out no tax: allowances and deductions are what the school entered.'),
+            const Note('Eduxal records what was paid, and can send it by M-Pesa when the school has switched that on. It works out no tax: allowances and deductions are what the school entered.'),
           ],
         );
       },

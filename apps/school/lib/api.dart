@@ -96,6 +96,12 @@ class SchoolApi {
   Future<Json> updateChannel(String school, String channel, Json body) => c.patch('/schools/$school/channels/$channel', body);
   Future<Json> removeChannel(String school, String channel) => c.delete('/schools/$school/channels/$channel');
 
+  // Staff payouts: sending is two calls with the person's own sign-in, never queued. The code goes to the sender's own phone.
+  Future<Json> payoutCode(String school, List<String> ids) => c.post('/schools/$school/payouts/code', {'ids': ids});
+  Future<Json> payoutSend(String school, List<String> ids, String code) => c.post('/schools/$school/payouts/send', {'ids': ids, 'code': code});
+  /// Finance agrees to pay a number that was changed in the last 7 days, or that differs from the one shown when the payout was prepared.
+  Future<Json> payoutConfirm(String school, String id) => c.post('/schools/$school/payouts/confirm', {'id': id});
+
   /// Who has this phone number, before adding them (limited: see Lookup).
   Future<Json> lookup(String school, String phone) => c.post('/schools/$school/lookup', {'phone': phone});
 

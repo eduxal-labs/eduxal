@@ -21,6 +21,8 @@ import 'finance_data.dart';
 import 'finance_more.dart' show payAgain;
 import 'office_b_common.dart';
 import 'payslip_pdf.dart';
+import 'loan_data.dart';
+import 'payouts.dart' show chooseWay, prepareRun, payTint;
 import 'salary_data.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -120,9 +122,10 @@ class RunPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({Map<String, Object?>? r, List<Map<String, Object?>> slips, List<StaffPay> left})>(
-      tables: const {'runs', 'payslips', 'users', 'pay', 'staff'},
+    return SchoolWatch<({Map<String, Object?>? r, List<Map<String, Object?>> slips, List<StaffPay> left, Map<String, Map<String, Object?>> pays})>(
+      tables: const {'runs', 'payslips', 'users', 'pay', 'staff', 'disbursements'},
       query: (db, s) => (
+        pays: db.hasTable('disbursements') ? {for (final p in db.select('SELECT * FROM disbursements WHERE purpose = 0 AND run = ? ORDER BY attempt, created', [bytesOf(id)])) hexOf(p['user']): p} : const {},
         r: db.first('SELECT * FROM runs WHERE id = ?', [bytesOf(id)]),
         slips: db.select('SELECT p.*, u.name AS name FROM payslips p LEFT JOIN users u ON u.id = p.user WHERE p.run = ? ORDER BY u.name', [bytesOf(id)]),
         left: withoutPay(db),
@@ -144,7 +147,7 @@ class RunPage extends StatelessWidget {
           subtitle: '${runStep(status)} · ${s.cash(r['total'] as int?)}',
           tools: [
             if (status == 0 && s.access.anywhere('runs', 'approve')) Tip(icon: Icons.check, label: 'Approve', primary: true, onPressed: () => _approve(context, rid)),
-            if (status == 1 && s.access.anywhere('runs', 'pay')) Tip(icon: Icons.payments_outlined, label: 'Pay', primary: true, onPressed: () => _pay(context, rid)),
+            if (status == 1 && s.access.anywhere('runs', 'pay')) Tip(icon: Icons.payments_outlined, label: 'Pay', primary: true, onPressed: () => _payWay(context, rid)),
             if (status == 0 && s.access.anywhere('runs', 'refresh')) Tip(icon: Icons.refresh, label: 'Refresh', onPressed: () => _refresh(context, rid)),
             if (status < 2 && s.access.anywhere('runs', 'discard')) Tip(icon: Icons.delete_outline, label: 'Discard', onPressed: () => _discard(context, rid)),
           ],
@@ -170,9 +173,11 @@ class RunPage extends StatelessWidget {
                   key: ValueKey('slip-${hexOf(p['user'])}'),
                   icon: Icons.receipt_outlined,
                   title: (p['name'] as String?) ?? 'Staff',
-                  meta: 'Basic ${s.cash(p['basic'] as int?)} + ${s.cash(p['allowances'] as int?)} − ${s.cash(p['deductions'] as int?)}${status == 2 && p['expense'] == null ? ' · not paid' : ''}',
+                  meta: 'Basic ${s.cash(p['basic'] as int?)} + ${s.cash(p['allowances'] as int?)} − ${s.cash(p['deductions'] as int?)}${status >= 1 ? ' · ${slipPayState(p, d.pays[hexOf(p['user'])])}' : ''}',
+                  tag: status >= 1 && d.pays[hexOf(p['user'])] != null && isSimulated(d.pays[hexOf(p['user'])]!) ? 'Simulated' : null,
+                  tagTint: Tint.amber,
                   right: s.cash(p['net'] as int?),
-                  action: status == 2 && p['expense'] == null && s.access.anywhere('runs', 'repay') ? 'Pay' : null,
+                  action: status == 2 && p['expense'] == null && s.access.anywhere('runs', 'repay') && (d.pays[hexOf(p['user'])] == null || const [5, 7, 8].contains(d.pays[hexOf(p['user'])]!['state'])) ? 'Pay' : null,
                   onAction: () => payAgain(context, rid, p['user'] as List<int>, (p['name'] as String?) ?? 'Staff'),
                   onTap: () => go(context, PayslipPage(run: rid, user: p['user'] as List<int>, name: (p['name'] as String?) ?? 'Staff')),
                 ),
@@ -207,6 +212,14 @@ class RunPage extends StatelessWidget {
     if (context.mounted) Navigator.of(context).maybePop();
   }
 
+  /// Pay: then the way. By M-Pesa prepares one payout for each payslip with none (someone else approves, a third sends); by hand is the existing record.
+  Future<void> _payWay(BuildContext context, List<int> rid) async {
+    final way = await chooseWay(context, title: 'Pay this run');
+    if (way == null || !context.mounted) return;
+    if (way == 'hand') return _pay(context, rid);
+    return prepareRun(context, rid);
+  }
+
   Future<void> _pay(BuildContext context, List<int> rid) async {
     final s = School.of(context);
     final ok = await openForm(context, title: 'Record payment', intro: 'Say how the school paid. This posts one expense for each payslip.', submit: 'Pay', fields: [
@@ -232,9 +245,11 @@ class PayslipPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({Map<String, Object?>? slip, Map<String, Object?>? r, List<Map<String, Object?>> recs, List<Map<String, Object?>> charges})>(
-      tables: const {'payslips', 'runs', 'recoveries', 'advances', 'charges', 'users'},
+    return SchoolWatch<({Map<String, Object?>? slip, Map<String, Object?>? r, List<Map<String, Object?>> recs, List<Map<String, Object?>> charges, List<Map<String, Object?>> loanRows, Map<String, Object?>? payout})>(
+      tables: const {'payslips', 'runs', 'recoveries', 'advances', 'charges', 'users', 'loanevents', 'staffloans', 'disbursements'},
       query: (db, s) => (
+        loanRows: db.hasTable('loanevents') ? db.select('SELECT e.*, l.reason AS reason FROM loanevents e JOIN staffloans l ON l.id = e.loan WHERE e.run = ? AND l.user = ? AND e.kind = 1 ORDER BY e.created', [run, user]) : const [],
+        payout: payoutOfSlip(db, run, user),
         slip: db.first('SELECT * FROM payslips WHERE run = ? AND user = ?', [run, user]),
         r: db.first('SELECT * FROM runs WHERE id = ?', [run]),
         recs: db.select('SELECT rc.*, a.reason AS reason, a."left" AS "left", a.amount AS total FROM recoveries rc JOIN advances a ON a.id = rc.advance WHERE rc.run = ? AND rc.user = ? ORDER BY rc.created', [run, user]),
@@ -246,8 +261,8 @@ class PayslipPage extends StatelessWidget {
         final draft = r['status'] == 0;
         final mine = hexOf(user) == s.me;
         final lines = payslipLines(p['lines']);
-        Widget group(String title, int kind, IconData icon, Tint tint) {
-          final rows = lines.where((l) => l.kind == kind).toList();
+        Widget group(String title, int kind, IconData icon, Tint tint, {bool? loan}) {
+          final rows = lines.where((l) => l.kind == kind && (loan == null || l.name.startsWith('Loan instalment') == loan)).toList();
           if (rows.isEmpty) return const SizedBox.shrink();
           return Group(title: title, top: 18, children: [for (final l in rows) Item(icon: icon, tint: tint, title: l.name, right: kind == 0 ? s.cash(l.amount) : '− ${s.cash(l.amount)}')]);
         }
@@ -259,7 +274,7 @@ class PayslipPage extends StatelessWidget {
           title: monthName(r['month'] as int),
           subtitle: name,
           tools: [
-            if (r['status'] == 2 && p['expense'] != null) Tip(icon: Icons.print_outlined, label: 'Print or save as PDF', onPressed: () => savePayslipPdf(context, school: s.name, name: name, month: r['month'] as int, slip: p, lines: lines, paid: paidAt, how: payMethod(r['method']), reference: r['reference'] as String?)),
+            if (p['expense'] != null) Tip(icon: Icons.print_outlined, label: 'Print or save as PDF', onPressed: () => savePayslipPdf(context, school: s.name, name: name, month: r['month'] as int, slip: p, lines: lines, paid: paidAt ?? d.payout?['settled'] as int?, how: d.payout != null ? payoutProvider(d.payout!['provider']) : payMethod(r['method']), reference: (d.payout?['receipt'] ?? r['reference']) as String?)),
           ],
           children: [
             Group(title: 'Pay', top: 18, children: [
@@ -268,10 +283,31 @@ class PayslipPage extends StatelessWidget {
             group('Allowances', 0, Icons.add, Tint.teal),
             group('Deductions', 1, Icons.remove_circle_outline, Tint.amber),
             group('One-off charges', 2, Icons.rule_outlined, Tint.amber),
-            group('Advances taken back', 3, Icons.request_quote_outlined, Tint.amber),
+            group('Advances taken back', 3, Icons.request_quote_outlined, Tint.amber, loan: false),
+            group('Loan instalments', 3, Icons.account_balance_outlined, Tint.amber, loan: true),
+            if (d.loanRows.any((e) => (e['due'] as int? ?? e['amount'] as int) > (e['amount'] as int)))
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Note(
+                  [for (final e in d.loanRows) if ((e['due'] as int? ?? e['amount'] as int) > (e['amount'] as int)) '"${e['reason']}": ${plainCash(s.cash(e['due'] as int?))} was due and ${plainCash(s.cash(e['amount'] as int?))} was taken, so ${plainCash(s.cash((e['due'] as int) - (e['amount'] as int)))} less than agreed. At least a third of the pay is always left. The loan runs a little longer: nothing is lost.'].join(' '),
+                  tint: Tint.amber,
+                  icon: Icons.info_outline,
+                ),
+              ),
             Group(title: 'Net pay', top: 18, children: [
               Item(icon: Icons.account_balance_wallet_outlined, tint: Tint.teal, title: 'Paid to ${mine ? 'you' : name}', right: s.cash(p['net'] as int?), rightTint: Tint.teal),
-              if (r['status'] == 2) Item(icon: Icons.event_available_outlined, title: p['expense'] == null ? 'Not paid' : 'Paid ${when(paidAt)}', meta: p['expense'] == null ? 'The payment was reversed' : '${payMethod(r['method'])}${r['reference'] != null ? ' · ${r['reference']}' : ''}'),
+              if (d.payout != null && d.payout!['state'] != 7 && d.payout!['state'] != 8)
+                Item(
+                  key: const Key('slip-payout'),
+                  icon: d.payout!['state'] == 4 ? Icons.check_circle_outline : Icons.send_outlined,
+                  tint: payTint(slipPayState(p, d.payout)),
+                  title: d.payout!['state'] == 4 ? (isSimulated(d.payout!) ? 'Paid by simulated M-Pesa' : 'Paid by M-Pesa') : 'M-Pesa: ${payoutState(d.payout!)}',
+                  tag: isSimulated(d.payout!) ? 'Simulated' : null,
+                  tagTint: Tint.amber,
+                  meta: [if (d.payout!['sent'] != null) 'Sent ${when(d.payout!['sent'] as int?)}', if (d.payout!['hint'] != null) '${d.payout!['hint']}', if (d.payout!['receipt'] != null) 'Receipt ${d.payout!['receipt']}'].join(' · '),
+                )
+              else if (r['status'] == 2) Item(icon: Icons.event_available_outlined, title: p['expense'] == null ? 'Not paid' : 'Paid ${when(paidAt)}', meta: p['expense'] == null ? 'The payment was reversed' : '${payMethod(r['method'])}${r['reference'] != null ? ' · ${r['reference']}' : ''}'),
+              if (p['expense'] != null && d.payout != null && (d.payout!['carry'] as int? ?? 0) > 0) Item(icon: Icons.arrow_forward, title: 'Carried to your next pay', meta: 'The cents that cannot be sent by M-Pesa are added to the next pay.', right: s.cash(d.payout!['carry'] as int?)),
             ]),
             if (canCharge || canRecover)
               Group(title: 'This month, before approval', top: 18, children: [
