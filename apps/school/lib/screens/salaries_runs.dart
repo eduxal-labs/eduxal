@@ -46,6 +46,7 @@ class RunsTab extends StatelessWidget {
             addIcon: canRun ? Icons.add : null,
             addLabel: canRun ? 'New run' : null,
             onAdd: canRun ? () => newRun(context) : null,
+            make: const Make('payroll'),
           );
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

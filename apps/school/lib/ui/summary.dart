@@ -7,6 +7,9 @@ import '../data/catalogue.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../sync/school.dart';
+import 'package:eduxal_core/eduxal_core.dart' show hasOffline;
+
+import '../online/online_data.dart' show isOnline, isTestSchool, schoolKind;
 import 'today_items.dart';
 
 class SchoolSummary {
@@ -19,7 +22,8 @@ class SchoolSummary {
     final db = sync.db;
     if (me.isEmpty || !db.hasTable('roles')) return SchoolSummary('', 0, sync.waiting);
     try {
-      final a = Access.compute(db, me, Catalogue.current!, sync.ready);
+      // the same access the open school gets (its type and Test flag), so the number matches what its Today lists
+      final a = Access.compute(db, me, Catalogue.current!, sync.ready, isOnline(sync.id, sync.ready), hasOffline(schoolKind(sync.id, sync.ready)), isTestSchool(sync.id, sync.ready));
       return SchoolSummary(rolesLine(db, a), needsCount(db, a), sync.waiting);
     } catch (_) {
       return SchoolSummary('', 0, sync.waiting);

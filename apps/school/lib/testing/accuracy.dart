@@ -1,5 +1,5 @@
-// Test tools in the school's menu (owners of a Test school only, see destsFor): Generate, Accuracy and the papers a made-up student
-// "writes". Each page talks to the school through a TestCall; the school decides who may use them.
+// Marking Accuracy and the answer sets of a Test school: reached from the exam or assessment they are about (see
+// AnswerTools). Each page talks to the school through a TestCall; the school decides who may use them.
 
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -8,38 +8,26 @@ import '../content/paper_pdf.dart';
 import '../content/store.dart';
 import '../data/ids.dart';
 import '../ui/scope.dart';
-import 'test_pages.dart';
-import 'test_school.dart' as t;
+import 'test_school.dart';
 
-/// The menu page: where Generate and Accuracy are reached.
-class TestHubPage extends StatelessWidget {
-  const TestHubPage({super.key, this.call, this.grades});
-
-  /// For tests: a stand-in for the school, and the grades to offer.
-  final t.TestCall? call;
-  final List<MapEntry<String, String>>? grades;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = School.maybeOf(context);
-    final c = call ?? (m, p, [b]) => api.testCall(s!.id, m, p, b);
-    final g = grades ?? [for (final r in s!.db.select('SELECT id, name FROM grades ORDER BY name')) MapEntry(hexOf(r['id']), '${r['name']}')];
-    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Test tools')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('This is a Test school. Nothing here reaches anyone outside the app.', key: Key('hubNote'))),
-        Card(child: ListTile(key: const Key('openGenerate'), title: const Text('Generate'), subtitle: const Text('Made-up teachers, classes, students, marks, attendance and fees'), onTap: () => open(GeneratePage(call: c, grades: g)))),
-        Card(child: ListTile(key: const Key('openAccuracy'), title: const Text('Accuracy'), subtitle: const Text('How marking compares with what each made-up student was meant to earn'), onTap: () => open(AnswerSetsPage(call: c, fill: (set) => FillPapersPage(call: c, set: set, school: s))))),
-      ]),
-    );
-  }
+Widget _columns(BuildContext context, List<Widget> children) {
+  final wide = MediaQuery.of(context).size.width >= 720;
+  if (!wide) return ListView(padding: const EdgeInsets.all(16), children: children);
+  final half = (children.length + 1) ~/ 2;
+  return Padding(
+    padding: const EdgeInsets.all(16),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: ListView(children: children.sublist(0, half))),
+      const SizedBox(width: 16),
+      Expanded(child: ListView(children: children.sublist(half))),
+    ]),
+  );
 }
 
 /// The answer sets of this school: each opens its Accuracy page, or the page that fills in the papers.
 class AnswerSetsPage extends StatefulWidget {
   const AnswerSetsPage({super.key, required this.call, this.fill});
-  final t.TestCall call;
+  final TestCall call;
   final Widget Function(String set)? fill;
   @override
   State<AnswerSetsPage> createState() => _AnswerSetsPageState();
@@ -84,7 +72,7 @@ class _AnswerSetsPageState extends State<AnswerSetsPage> {
 /// Fill in a student's papers by hand-writing and hand them in as scans: one student or the whole class.
 class FillPapersPage extends StatefulWidget {
   const FillPapersPage({super.key, required this.call, required this.set, required this.school, this.hand, this.writer});
-  final t.TestCall call;
+  final TestCall call;
   final String set;
   final SchoolCtx? school;
 
@@ -169,7 +157,7 @@ String fillWords(int done, int total) => total == 0 ? '' : done >= total ? '$tot
 
 /// One student's filled-in paper: the paper they would normally get (same questions, versions and QR codes), the answers in
 /// handwriting, sent to the school as a scan of that paper.
-Future<void> handIn(t.TestCall call, SchoolCtx? school, String set, String student, {bool ai = false, Hand? hand}) async {
+Future<void> handIn(TestCall call, SchoolCtx? school, String set, String student, {bool ai = false, Hand? hand}) async {
   final s = school!;
   final sheet = await call('GET', 'sets/$set/sheet/$student${ai ? '?words=ai' : ''}');
   final view = await call('GET', 'sets/$set');
@@ -187,3 +175,71 @@ Future<void> handIn(t.TestCall call, SchoolCtx? school, String set, String stude
   await api.putScan(s.id, hexOf(newId()), bytes, 'application/pdf', item: item);
 }
 
+
+class AccuracyPage extends StatefulWidget {
+  const AccuracyPage({super.key, required this.call, required this.set, this.run});
+  final TestCall call;
+  final String set;
+  final String? run;
+  @override
+  State<AccuracyPage> createState() => _AccuracyPageState();
+}
+
+class _AccuracyPageState extends State<AccuracyPage> {
+  Json? data, limit;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final a = await widget.call('GET', 'sets/${widget.set}/accuracy${widget.run == null ? '' : '?run=${widget.run}'}');
+      final l = await widget.call('GET', 'limit');
+      if (mounted) setState(() => (data = a, limit = l));
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+  }
+
+  Future<void> _wrong(Json q) async {
+    final worst = q['worst'] as Json?;
+    if (worst == null) return;
+    await widget.call('POST', 'flags', {'set': widget.set, 'student': worst['student'], 'question': q['question']});
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = data?['totals'] as Json?, qs = ((data?['questions'] as List?) ?? const []).cast<Json>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Accuracy'), actions: [
+        TextButton(key: const Key('csv'), onPressed: () => widget.call('GET', 'sets/${widget.set}/accuracy.csv'), child: const Text('CSV')),
+      ]),
+      body: data == null
+          ? Center(child: Text(error ?? 'Loading', key: const Key('loading')))
+          : (t?['n'] ?? 0) == 0
+              ? const Center(child: Text('Nothing marked yet. Hand in the papers, then run marking.', key: Key('empty')))
+              : _columns(context, [
+                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('All answers', style: Theme.of(context).textTheme.titleMedium),
+                    Text('Exact: ${percent(t!['exact'] as num)}', key: const Key('exact')),
+                    Text('Average difference: ${t['average_difference']} (${leaning(t['average_difference'] as num)})'),
+                    Text('Too strict: ${t['too_strict']}, too generous: ${t['too_generous']}'),
+                    Text('Unsure: ${percent(t['unsure_rate'] as num)}'),
+                    if (limit != null) Text(runsLeftWords(limit!), key: const Key('left')),
+                  ]))),
+                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Text(tuningNote, key: const Key('note')))),
+                  for (final q in qs)
+                    Card(child: ListTile(
+                      title: Text('Question ${(q['question'] as String).substring(18)}'),
+                      subtitle: Text('Exact ${percent(q['exact'] as num)}, ${leaning(q['average_difference'] as num)}, unsure ${percent(q['unsure_rate'] as num)}'),
+                      trailing: TextButton(onPressed: () => _wrong(q), child: const Text('Wrong')),
+                    )),
+                ]),
+    );
+  }
+}

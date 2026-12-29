@@ -404,7 +404,7 @@ class AreaHead extends StatelessWidget {
 }
 
 /// The phone's round + button (bottom right) for an area's add action.
-Widget? areaFab(BuildContext context, String? action, VoidCallback? onAction) => isWide(context) || action == null ? null : AddFab(tooltip: action, onPressed: onAction);
+Widget? areaFab(BuildContext context, String? action, VoidCallback? onAction, {Make? make}) => isWide(context) || action == null ? null : AddFab(tooltip: action, onPressed: onAction, make: make);
 
 /// A white card holding form fields, with a title above (like a Group).
 class FormCard extends StatelessWidget {
@@ -507,15 +507,18 @@ class PlacePicker extends StatelessWidget {
 }
 
 /// A small round icon button with a tooltip (the + on roles and resources).
+///
+/// With a [make], in a Test school the owner's + is a small menu of Manual and Generate.
 class PlusButton extends StatelessWidget {
-  const PlusButton({super.key, required this.tooltip, required this.onPressed, this.icon = Icons.add});
+  const PlusButton({super.key, required this.tooltip, required this.onPressed, this.icon = Icons.add, this.make});
   final String tooltip;
   final VoidCallback? onPressed;
   final IconData icon;
-  @override
-  Widget build(BuildContext context) => IconButton.outlined(
+  final Make? make;
+
+  Widget _button(VoidCallback? press) => IconButton.outlined(
     tooltip: tooltip,
-    onPressed: onPressed,
+    onPressed: press,
     icon: Icon(icon, size: 18),
     style: IconButton.styleFrom(
       minimumSize: const Size(36, 36),
@@ -523,6 +526,9 @@ class PlusButton extends StatelessWidget {
       side: const BorderSide(color: kCardBorder),
     ),
   );
+
+  @override
+  Widget build(BuildContext context) => make == null ? _button(onPressed) : MakeAnchor(make: make, onManual: onPressed, manualTip: tooltip, builder: (c, press) => _button(press));
 }
 
 /// Opens a page from a START key. The phone shell calls dev keys with a context above the

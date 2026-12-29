@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../testing/answer_tools.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'classes_data.dart';
@@ -406,6 +407,7 @@ class _ScoresPageState extends State<ScoresPage> {
         rail: wide ? [note] : const [],
         children: [
           if (!wide) ...[const SizedBox(height: 4), note],
+          AnswerTools(items: {widget.item}),
           Group(
             title: 'Students · ${_kids.length}',
             top: 16,

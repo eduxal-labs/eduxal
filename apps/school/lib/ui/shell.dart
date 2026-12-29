@@ -36,7 +36,6 @@ import '../online/practice.dart' show AnswerUploads;
 import '../screens/routes.dart';
 import '../screens/today.dart';
 import '../screens/audit_page.dart' show AuditPage;
-import '../testing/test_hub.dart';
 import '../screens/children.dart';
 import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
@@ -46,6 +45,7 @@ import '../screens/requests.dart';
 import '../screens/staff_pay.dart';
 import '../screens/file_queue.dart';
 import '../screens/office.dart';
+import '../screens/office_fees.dart' show FeesArea;
 import '../screens/school_tab.dart';
 
 class Section {
@@ -102,7 +102,6 @@ const _destInfo = {
   'history': Dest('history', 'History of changes', Icons.history, 'School'),
   'records': Dest('records', 'Records', LucideIcons.package, 'School'),
   'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
-  'test': Dest('test', 'Test tools', LucideIcons.flaskConical, 'School'),
 };
 
 /// A student who signs in sees their own records where a guardian sees their children.
@@ -112,7 +111,7 @@ const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'pay', 'people', 'terms', 'roles', 'history', 'records', 'school', 'test'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'pay', 'people', 'terms', 'roles', 'history', 'records', 'school'];
 
 const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
@@ -121,7 +120,7 @@ List<Dest> destsFor(Access a) {
   final areaKeys = {for (final x in a.officeAreas) x.key};
   return [
     for (final k in _priority)
-      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || (k == 'pay' && hasPay(a)) || k == 'school' || (k == 'test' && a.owner && a.test)) k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || (k == 'pay' && hasPay(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -158,17 +157,22 @@ Widget destPage(String key) => switch (key) {
   'more' => const MorePage(),
   'today' => const TodayScreen(),
   'history' => const AuditPage(),
-  'test' => const TestHubPage(),
   'academics' => const AcademicsScreen(),
   'finance' => const FinanceScreen(),
+  'fees/todo' => const FeesArea(tab: 'todo'),
+  'fees/structures' => const FeesArea(tab: 'structures'),
+  'fees/payments' => const FeesArea(tab: 'payments'),
   'requests' => const RequestsPage(),
   'pay' => const StaffPayPage(),
   _ => areaPage(key),
 };
 
 class SchoolShell extends StatefulWidget {
-  const SchoolShell({super.key, required this.schoolId, this.initialSection, this.initialScreen});
+  const SchoolShell({super.key, required this.schoolId, this.initialSection, this.initialScreen, this.showNeeds = false});
   final String schoolId;
+
+  /// Opened from the red number on the schools list: Today, then what needs the person (see openNeeds).
+  final bool showNeeds;
 
   /// Development (START): section or Office area to open, and a screen key from routes.dart.
   final String? initialSection;
@@ -185,6 +189,7 @@ class _SchoolShellState extends State<SchoolShell> {
 
   late SchoolSync _sync = session.school(widget.schoolId);
   bool _started = false;
+  late bool _showNeeds = widget.showNeeds;
 
   /// Set each build: the bar's destinations (phone), and this school's context for pushed pages.
   Set<String> _barKeys = const {};
@@ -248,6 +253,26 @@ class _SchoolShellState extends State<SchoolShell> {
   /// switches tab (Back returns), anything else opens as a full page with a back button.
   /// Desktop: switches the content (Back returns).
   void _select(String key) {
+    // a place inside a destination ('fees/structures': the fee structures): its page on top
+    final slash = key.indexOf('/');
+    if (slash > 0) {
+      final base = key.substring(0, slash);
+      final ac = _ctx?.access;
+      final ctx = _ctx;
+      final has = base == 'fees' ? ac?.officeAreas.any((x) => x.key == 'fees') == true : ac != null && destsFor(ac).any((d) => d.key == base);
+      if (ac == null || ctx == null || !has) {
+        if (_section != 'today') _select('today');
+        return;
+      }
+      final route = MaterialPageRoute<void>(builder: (_) => School(ctx: ctx, child: destPage(key)));
+      if (!isWide(context)) {
+        Navigator.of(context).push(route);
+      } else {
+        if (base != 'fees' && _section != base) _select(base);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _content.currentState?.push(route));
+      }
+      return;
+    }
     // an old link to Fees opens Finance
     if (key == 'fees') key = 'finance';
     final wide = isWide(context);
@@ -381,7 +406,7 @@ class _SchoolShellState extends State<SchoolShell> {
   }
 
   Widget _page(bool single, Access access) {
-    if (single) return const TodayScreen(single: true);
+    if (single || _section == 'today') return TodayScreen(single: single, showNeeds: _showNeeds, onNeedsShown: () => _showNeeds = false);
     return destPage(_section);
   }
 

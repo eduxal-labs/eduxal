@@ -246,6 +246,7 @@ class _PeopleAreaState extends State<PeopleArea> {
                 addIcon: LucideIcons.userPlus,
                 addLabel: 'Add a teacher or staff',
                 onAdd: canInvite ? invite : null,
+                make: const Make('staff'),
               ),
             ],
           );
@@ -267,6 +268,7 @@ class _PeopleAreaState extends State<PeopleArea> {
                 addIcon: LucideIcons.userPlus,
                 addLabel: 'Add a teacher',
                 onAdd: canInvite ? () => go(context, const InvitePage(teacher: true)) : null,
+                make: const Make('teachers'),
               )
             : wide
             ? Padding(
@@ -309,12 +311,25 @@ class _PeopleAreaState extends State<PeopleArea> {
           'staff' || 'invites' when canInvite => ('Add someone', LucideIcons.userPlus, invite),
           _ => (null, LucideIcons.userPlus, null),
         };
+        final addMake = switch (tab) {
+          'teachers' => const Make('teachers'),
+          'departments' => const Make('departments'),
+          _ => const Make('staff'),
+        };
         return SectionPage(
-          fab: add == null ? null : areaFab(context, addLabel, add),
+          fab: add == null ? null : areaFab(context, addLabel, add, make: addMake),
           children: [
             AreaHead(
               'People',
-              more: [if (wide && add != null) Tip(icon: addIcon, label: addLabel!, primary: true, onPressed: add)],
+              more: [
+                if (wide && add != null)
+                  MakeAnchor(
+                    make: addMake,
+                    onManual: add,
+                    manualTip: addLabel,
+                    builder: (c, press) => Tip(icon: addIcon, label: addLabel!, primary: true, onPressed: press),
+                  ),
+              ],
             ),
             const SizedBox(height: 8),
             Align(

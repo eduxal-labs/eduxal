@@ -27,6 +27,7 @@ List<Widget> boardingChildren(BuildContext context, SchoolCtx s) {
         addIcon: Icons.add,
         addLabel: 'Add a house',
         onAdd: s.access.anywhere('houses', 'add') ? () => addHouse(context) : null,
+        make: const Make('boarding'),
       ),
     ];
   }

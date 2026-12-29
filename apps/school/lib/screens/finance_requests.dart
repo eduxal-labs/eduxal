@@ -75,6 +75,7 @@ class RequestsTab extends StatelessWidget {
             addIcon: can ? Icons.add : null,
             addLabel: can ? 'New request' : null,
             onAdd: can ? () => newPurchase(context) : null,
+            make: const Make('purchases'),
           );
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

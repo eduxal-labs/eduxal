@@ -37,7 +37,7 @@ class _ManagePageState extends State<ManagePage> {
     if (!a.anywhere('settings', 'online')) return const SectionPage(children: [Heading('Online classes'), SizedBox(height: 6), TeacherPay()]);
     return SectionPage(
       children: [
-        const Heading('Online classes'),
+        Heading('Online classes', trailing: _tab == _Tab.lessons ? const MakeTool(make: Make('meetings')) : null),
         const SizedBox(height: 6),
         Segments<_Tab>(
           items: [

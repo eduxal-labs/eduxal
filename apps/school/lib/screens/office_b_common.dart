@@ -28,7 +28,12 @@ class AreaPage extends StatelessWidget {
     this.asFab = true,
     this.tools = const [],
     this.tabs,
+    this.make,
   });
+
+  /// The maker the page belongs to. In a Test school its owner's + (or Add button) offers Manual or Generate; a page with no
+  /// + of its own (attendance) gets the Generate button among its tools.
+  final Make? make;
 
   /// The page's tabs (Segments). Phones put them on one line with [tools], so no line holds only
   /// an icon button: the tabs take the room that is left and shrink, then scroll, to fit.
@@ -61,10 +66,13 @@ class AreaPage extends StatelessWidget {
     return loose ? _PushedFrame(title: title, wide: wide, child: body) : body;
   }
 
+  /// The tools, and the Generate button when the page has no + of its own.
+  List<Widget> get allTools => [...tools, if (make != null && action == null) MakeTool(make: make!)];
+
   Widget _body(BuildContext context, {required bool wide, required bool back}) {
     return SectionPage(
       rail: wide ? rail : const [],
-      fab: action == null || !asFab ? null : AddFab(tooltip: action!, onPressed: onAction),
+      fab: action == null || !asFab ? null : AddFab(tooltip: action!, onPressed: onAction, make: make),
       bottom: action == null || asFab
           ? null
           : FilledButton(
@@ -78,20 +86,25 @@ class AreaPage extends StatelessWidget {
           Row(
             children: [
               Expanded(child: tabs!),
-              for (final t in tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+              for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
             ],
           )
         else ...[
           Heading(
             title,
             subtitle: subtitle,
-            trailing: tools.isEmpty && !(wide && action != null)
+            trailing: allTools.isEmpty && !(wide && action != null)
                 ? null
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final t in tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
-                      if (wide && action != null) ...[const SizedBox(width: 8), FilledButton.icon(onPressed: onAction, icon: Icon(icon, size: 18), label: Text(action!))],
+                      for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                      if (wide && action != null) ...[
+                        const SizedBox(width: 8),
+                        make == null
+                            ? FilledButton.icon(onPressed: onAction, icon: Icon(icon, size: 18), label: Text(action!))
+                            : MakeAnchor(make: make, onManual: onAction, manualTip: action, builder: (c, press) => FilledButton.icon(onPressed: press, icon: Icon(icon, size: 18), label: Text(action!))),
+                      ],
                     ],
                   ),
           ),
