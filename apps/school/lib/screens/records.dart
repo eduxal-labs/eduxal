@@ -12,9 +12,8 @@ import 'office_b_common.dart';
 import 'records_boarding.dart';
 import 'records_data.dart';
 import 'records_kitchen.dart';
-import 'records_kit.dart' show RIcons;
 import 'records_library.dart';
-import 'records_settings.dart';
+import 'records_settings.dart' show BoardingSwitch;
 import 'records_stock.dart';
 
 /// One tab: its key, label, the table that says the user may read it, and what + does there.
@@ -72,7 +71,6 @@ class _RecordsAreaState extends State<RecordsArea> {
           title: 'Records',
           action: canAdd ? now.add : null,
           onAction: () => _add(context, now.key),
-          tools: [if (s.access.anywhere('keeping', 'boarding') || s.access.anywhere('keeping', 'library')) IconButton(tooltip: 'Settings', onPressed: () => openRecordsSettings(context), icon: const Icon(RIcons.settings, size: 20))],
           tabs: mine.length > 1 ? Segments<String>(items: [for (final t in mine) (t.key, t.label)], value: now.key, expand: false, onChanged: (v) => setState(() => tab = v)) : null,
           children: [
             if (!boarding && s.access.anywhere('keeping', 'boarding')) const BoardingSwitch(top: 0),

@@ -19,6 +19,7 @@ import '../proto/actions.pb.dart';
 import '../sync/school.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/switch_row.dart';
 import 'office_b_common.dart';
 
 /// Audience bits (notices.audience).
@@ -620,8 +621,6 @@ class ReadsPage extends StatelessWidget {
           ],
           actions: [
             if (canRemind) Tip(icon: Icons.notifications_active_outlined, label: 'Remind', primary: true, onPressed: () => _remind(context, n, waiting)),
-            if (!ended && s.access.anywhere('notices', 'pin'))
-              Tip(icon: pinned ? Icons.push_pin : Icons.push_pin_outlined, label: pinned ? 'Unpin' : 'Pin', onPressed: () => pin(context, n, !pinned)),
             if (!ended && s.access.anywhere('notices', 'withdraw'))
               Tip(
                 icon: actionIcon('withdraw', resource: 'notices'),
@@ -641,6 +640,14 @@ class ReadsPage extends StatelessWidget {
             ('Sent to', '$total'),
           ],
           children: [
+            if (!ended && s.access.anywhere('notices', 'pin'))
+              Group(
+                title: 'Pinned',
+                top: 0,
+                children: [
+                  SwitchRow(icon: pinned ? Icons.push_pin : Icons.push_pin_outlined, title: 'Pinned to the top', meta: pinned ? 'It stays first until people read it.' : 'Off. It is listed by date.', value: pinned, onChanged: (v) => pin(context, n, v)),
+                ],
+              ),
             Group(
               title: 'The notice',
               children: [
@@ -738,6 +745,7 @@ void pin(BuildContext context, Map<String, Object?> n, bool on) {
     what: '${on ? 'Pinned' : 'Unpinned'} the notice "${n['title']}"',
     local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'pinned': on ? 1 : 0}),
   );
+  tellIfRefused(s.sync, 'The school did not allow that. The notice is ${on ? 'unpinned' : 'pinned'} again.');
   done(on ? 'Pinned. It stays first until people read it.' : 'Unpinned.', offline: !s.sync.online);
 }
 

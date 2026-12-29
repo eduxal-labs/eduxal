@@ -110,6 +110,9 @@ const _barLabel = { 'roles': 'Roles', 'history': 'History'};
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
 const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'people', 'terms', 'roles', 'history', 'records', 'school'];
 
+/// Destinations that School shows as its own tabs, so More does not list them a second time.
+const inSchoolTabs = {'people', 'roles', 'terms', 'history'};
+
 const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'School'];
 
 /// Every destination this person may open, in priority order (Home not included).
@@ -139,7 +142,8 @@ List<Section> sectionsFor(Access a) {
 /// Destinations reached through More on phones.
 List<Dest> moreDestsFor(Access a) {
   final bar = {for (final s in sectionsFor(a)) s.key};
-  return [for (final d in destsFor(a)) if (!bar.contains(d.key)) d];
+  // Staff, Roles, Timetable and History are tabs inside School now (they stay open to links and search)
+  return [for (final d in destsFor(a)) if (!bar.contains(d.key) && !inSchoolTabs.contains(d.key)) d];
 }
 
 String destLabel(String key) => key == 'today' ? 'Home' : key == 'more' ? 'More' : (_destInfo[key]?.label ?? key);
@@ -414,11 +418,13 @@ class _SchoolShellState extends State<SchoolShell> {
 
   Widget _phone(SchoolCtx ctx, List<Section> sections, bool single, Widget page) {
     final idx = sections.indexWhere((s) => s.key == _section).clamp(0, sections.length - 1);
+    // School has a bar of its own (its tabs): the main bar is not shown twice, and Back goes home
+    final inSchool = _section == 'school' && !single;
     // system Back and the app bar arrow both return to the screen you jumped from first
     return PopScope(
-      canPop: !_history.canGoBack,
+      canPop: !_history.canGoBack && !inSchool,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+        if (!didPop && !_back()) _tab('today');
       },
       child: BarToolsScope(
       builder: (context, slot) => Scaffold(
@@ -428,8 +434,8 @@ class _SchoolShellState extends State<SchoolShell> {
         leading: Center(
           child: BackSquare(
             size: 40,
-            tooltip: _history.canGoBack ? 'Back' : 'All your schools',
-            onPressed: _history.canGoBack ? _back : () => Navigator.of(context).maybePop(),
+            tooltip: _history.canGoBack ? 'Back' : inSchool ? 'Home' : 'All your schools',
+            onPressed: _history.canGoBack ? _back : inSchool ? () => _tab('today') : () => Navigator.of(context).maybePop(),
           ),
         ),
         title: Row(
@@ -455,7 +461,7 @@ class _SchoolShellState extends State<SchoolShell> {
           Expanded(child: KeyedSubtree(key: _pageKey, child: page)),
         ],
       ),
-      bottomNavigationBar: single || sections.length < 2
+      bottomNavigationBar: single || inSchool || sections.length < 2
           ? null
           : CurveBar(
               items: [for (final s in sections) (s.selectedIcon, s.label)],
