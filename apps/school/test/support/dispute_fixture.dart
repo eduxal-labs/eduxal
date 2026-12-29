@@ -7,7 +7,6 @@
 //              #5 Anne, a loan, an owner decided it was received (she may open it again)
 import 'dart:typed_data';
 
-import 'package:eduxal_school/data/db.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/ui/scope.dart';
 

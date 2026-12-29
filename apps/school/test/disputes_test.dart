@@ -12,11 +12,10 @@ import 'package:eduxal_school/screens/disputes.dart';
 import 'package:eduxal_school/screens/finance.dart';
 import 'package:eduxal_school/screens/loans.dart';
 import 'package:eduxal_school/screens/office_b_common.dart' show AreaPage;
-import 'package:eduxal_school/screens/salaries.dart';
 import 'package:eduxal_school/screens/salaries_advances.dart';
 import 'package:eduxal_school/screens/salaries_runs.dart';
 import 'package:eduxal_school/screens/staff_pay.dart';
-import 'package:eduxal_school/ui/kit.dart' show Item, Note, Tint;
+import 'package:eduxal_school/ui/kit.dart' show Note, Tint;
 import 'package:eduxal_school/screens/salaries_runs.dart' show RunPage;
 import 'package:eduxal_school/ui/today_items.dart';
 
