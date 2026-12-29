@@ -50,7 +50,7 @@ List<_Tab> schoolTabsFor(Access a, {bool published = false}) {
     _notices,
     if (a.anywhere('students', 'list') || a.anywhere('staff', 'list') || keys.contains('people') || keys.contains('roles')) _people,
     if (keys.contains('terms') || published) _timetable,
-    if (a.anywhere('keeping', 'boarding')) _settings,
+    if (a.anywhere('keeping', 'boarding') || (a.owner && a.test)) _settings,
     if (keys.contains('history')) _history,
   ];
 }
@@ -110,7 +110,19 @@ class _SchoolTabState extends State<SchoolTab> {
     return switch (key) {
       'people' => const _PeopleTab(),
       'timetable' => destsFor(s.access).any((d) => d.key == 'terms') ? const TermsArea() : const _TimetablesTab(),
-      'settings' => SectionPage(children: [const Heading('Settings'), BoardingSwitch(top: wide ? 18 : 12)]),
+      'settings' => SectionPage(
+        children: [
+          const Heading('Settings'),
+          BoardingSwitch(top: wide ? 18 : 12),
+          // Test schools, owners only: what Generate made, with Undo and Clear all
+          if (s.access.owner && s.access.test)
+            Group(
+              title: 'Test school',
+              top: 22,
+              children: [Item(icon: LucideIcons.wandSparkles, title: 'Generated', meta: 'What was made, with Undo', chevron: true, onTap: () => go(context, const GeneratedPage()))],
+            ),
+        ],
+      ),
       'history' => const AuditPage(),
       _ => SectionPage(children: [const Heading('Notices'), const NoticesGroup(top: 18, all: true)]),
     };
