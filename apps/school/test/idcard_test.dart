@@ -7,7 +7,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/idcard/idcard_data.dart';
 import 'package:eduxal_school/proto/actions.pb.dart' show IdcardSet;
 import 'package:eduxal_school/idcard/idcard_faces.dart';
@@ -19,12 +18,10 @@ import 'package:eduxal_school/screens/school_tab.dart' show schoolTabKeys;
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:zxing2/qrcode.dart';
 import 'package:image/image.dart' as img;
-import 'dart:io' show Process, Directory, File;
 
 import 'support/class_school.dart' show classSchool, stream;
 import 'support/idcard_kit.dart';
@@ -1190,6 +1187,34 @@ void main() {
         await pump(t, s, StreamPage(stream: stream), size: size);
         await t.pumpAndSettle();
         expect(button('ID cards'), findsNothing);
+      }
+    });
+  });
+
+  group('a class at once', () {
+    testWidgets('the cards of the students in the class that this person may see, and no one else', (t) async {
+      final owner = await cardSchool(owner: true);
+      var cards = await t.runAsync(() => classIdCards(owner, streamHex(), readIdSetting(owner.db, 'Sunrise Academy')));
+      expect(cards!.map((c) => c.name), ['Amina Wanjiru Kamau'], reason: 'only those placed in the class');
+      expect(cards.single.klass, '3 East');
+      final nobody = await cardSchool(may: const {'streams': ['list']});
+      cards = await t.runAsync(() => classIdCards(nobody, streamHex(), readIdSetting(nobody.db, 'x')));
+      expect(cards, isEmpty);
+      final guardian = await cardSchool(may: guardianMay);
+      cards = await t.runAsync(() => classIdCards(guardian, streamHex(), readIdSetting(guardian.db, 'x')));
+      expect(cards, isEmpty, reason: 'a guardian gets no class cards');
+    });
+  });
+
+  group('in dark mode', () {
+    testWidgets('the device set to dark: the card, its page and the settings still draw, and the card is the same card', (t) async {
+      final s = await cardSchool(may: officeMay, setting: {'design': 2, 'colors': '0B6E4F,FACC15'});
+      for (final page in [StudentIdPage(student: studentHex(1)), const IdCardSettingsPage()]) {
+        await pump(t, s, page, dark: true);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.byType(IdFace), findsWidgets);
+        await shot(t, 'dark-${page.runtimeType}');
       }
     });
   });

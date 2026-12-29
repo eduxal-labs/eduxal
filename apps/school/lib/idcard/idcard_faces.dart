@@ -163,7 +163,7 @@ class _Photo extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(shape: shape, borderRadius: br, border: borderWidth > 0 ? Border.all(color: border ?? colors.main, width: borderWidth) : null, color: const Color(0xFFE5E7EB)),
       clipBehavior: Clip.antiAlias,
-      child: inner,
+      child: circle ? ClipOval(child: inner) : inner,
     );
   }
 
@@ -598,6 +598,8 @@ Widget _clean(IdCard card, IdColors c, IdSetting s, IdSide side) {
       const ColoredBox(color: Color(0xFFFFFFFF), child: SizedBox.expand()),
       Positioned(left: 0, right: 0, top: 0, height: 10, child: ColoredBox(color: c.main)),
       Positioned(left: 0, top: 10, width: 120, height: 6, child: ColoredBox(color: c.second)),
+      Positioned(right: 0, bottom: 0, width: 120, height: 8, child: ColoredBox(color: c.second)),
+      Positioned(left: 0, right: 120, bottom: 0, height: 8, child: ColoredBox(color: c.main)),
       Padding(
         padding: const EdgeInsets.fromLTRB(44, 40, 44, 32),
         child: side == IdSide.front
@@ -610,10 +612,11 @@ Widget _clean(IdCard card, IdColors c, IdSetting s, IdSide side) {
                   const SizedBox(height: 20),
                   Expanded(
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
                           child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _Fit(card.name, width: 520, lines: 2, style: _head(50, ink, w: FontWeight.w700), min: 22),

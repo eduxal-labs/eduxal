@@ -5,7 +5,6 @@
 import 'dart:math' as math;
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/access.dart' show Place, Scope;
@@ -280,19 +279,25 @@ class _StudentIdPageState extends State<StudentIdPage> {
   }
 }
 
+/// The cards of the students now in a class that this person may see, by name.
+Future<List<IdCard>> classIdCards(SchoolCtx s, String stream, IdSetting setting) async {
+  final rows = s.db.select('SELECT p.student FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL AND st.status = 0 ORDER BY st.name', [bytesOf(stream)]);
+  final cards = <IdCard>[];
+  for (final r in rows) {
+    final id = hexOf(r['student']);
+    if (!mayShowIdCard(s, id, [(scope: Scope.student, object: id), (scope: Scope.stream, object: stream)])) continue;
+    final c = await loadIdCard(s.db, schoolId: s.id, schoolName: s.name, student: id, contact: setting.contact);
+    if (c != null) cards.add(c);
+  }
+  return cards;
+}
+
 /// The cards of a class as one PDF, for the students this person may see.
 Future<void> printClassIdCards(BuildContext context, String stream, String className) async {
   final s = School.of(context);
   final setting = readIdSetting(s.db, s.name);
-  final rows = s.db.select('SELECT p.student FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL AND st.status = 0 ORDER BY st.name', [bytesOf(stream)]);
   toast('Making the cards…');
-  final cards = <IdCard>[];
-  for (final r in rows) {
-    final id = hexOf(r['student']);
-    if (!s.access.can('students', 'view', [(scope: Scope.student, object: id), (scope: Scope.stream, object: stream)])) continue;
-    final c = await loadIdCard(s.db, schoolId: s.id, schoolName: s.name, student: id, contact: setting.contact);
-    if (c != null) cards.add(c);
-  }
+  final cards = await classIdCards(s, stream, setting);
   if (!context.mounted) return;
   await saveIdCards(context, cards, setting, name: className);
 }

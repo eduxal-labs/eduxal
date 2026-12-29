@@ -39,3 +39,7 @@ Every staff member and teacher has their own **Pay** page (payslips, advances) w
 START = school/section[/screen]: schools `sunrise` (owner, teaches Maths, parent of Amina) and
 `hillside` (parent only). Each section's `dev()` opens its screens by key. Demo rows: `lib/data/demo*.dart`.
 Against servers: `--dart-define=API=http://localhost:8790 --dart-define=SYNC=ws://localhost:8790`.
+
+## Student ID cards
+`lib/idcard/`: `idcard_data.dart` (what a card shows, the school's setting, the colour check, the code on the back), `idcard_faces.dart` (the five designs, front and back, drawn on a 856 x 540 canvas and scaled), `idcard_view.dart` (the card in 3D, the student's page of it, the class PDF button), `idcard_settings.dart` (School, Settings, Student ID: design, colours, contact line) and `idcard_pdf.dart` (true size, 85.6 x 54 mm, front and back side by side, four to an A4 page).
+The school's choice is one synced row (table `idcard`); no row means the first design in the colour of the school's mark. The code on the back is `eduxal://card/<school id>/<student id>` (two opaque ids; `parseIdCardCode` recognises it). Tests: `test/idcard_test.dart` (set `SHOTS=/some/folder` for pictures of every design and screen; they are not kept).
