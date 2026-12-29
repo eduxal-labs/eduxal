@@ -1,4 +1,4 @@
-// Office > Health: who is in the sick bay now (each gets an outcome: back to class, keep resting,
+// Administration > Health: who is in the sick bay now (each gets an outcome: back to class, keep resting,
 // send home), visits this week, and standing conditions (critical ones first). Logging a visit is a
 // form page. Guardians see visits for their own child.
 //
@@ -13,7 +13,8 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
-import 'academics.dart' show scopedTerm;
+import 'term_label.dart';
+import '../ui/paging.dart';
 import '../ui/scope.dart';
 import 'area_requests.dart' show RequestsRow;
 import 'office.dart';
@@ -41,26 +42,37 @@ const _severity = ['Mild', 'Moderate', 'Critical'];
 
 const _visitSql = '''SELECT v.*, st.name AS sname FROM visits v JOIN students st ON st.id = v.student''';
 
-class HealthArea extends StatelessWidget {
+/// Health: who is in the sick bay now, every visit (newest first, in pages, each with its term and an optional filter by term),
+/// and the standing conditions. A visit's date decides its term.
+class HealthArea extends StatefulWidget {
   const HealthArea({super.key});
+  @override
+  State<HealthArea> createState() => _HealthAreaState();
+}
+
+class _HealthAreaState extends State<HealthArea> {
+  int _limit = pageSize;
+  String? _term;
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final scoped = scopedTerm(context);
-    // inside a term: that term's visits; otherwise the last week
-    final week = scoped?.starts ?? DateTime.now().millisecondsSinceEpoch - 7 * 86400000;
-    final until = scoped?.ends ?? DateTime.now().millisecondsSinceEpoch + 86400000;
-    return SchoolWatch<(List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>, int)>(
-      tables: const {'visits', 'conditions', 'students', 'placements'},
-      query: (db, s) => (
-        db.select('$_visitSql WHERE v.outcome = ? ORDER BY v.time', [Outcome.resting]),
-        db.select('$_visitSql WHERE v.outcome != ? AND v.time > ? AND v.time <= ? ORDER BY v.time DESC', [Outcome.resting, week, until]),
-        db.select('SELECT c.*, st.name AS sname FROM conditions c JOIN students st ON st.id = c.student ORDER BY c.severity DESC, st.name'),
-        db.count('SELECT count(*) FROM visits WHERE time > ? AND time <= ?', [week, until]),
-      ),
+    return SchoolWatch<(List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>, List<TermSpan>)>(
+      tables: const {'visits', 'conditions', 'students', 'placements', 'terms'},
+      query: (db, s) {
+        final terms = termSpans(db);
+        final (where, args) = termWhere('v.time', terms.where((t) => t.id == _term).firstOrNull);
+        return (
+          db.select('$_visitSql WHERE v.outcome = ? ORDER BY v.time', [Outcome.resting]),
+          // one more than shown, to know whether there is more
+          db.select('$_visitSql WHERE v.outcome != ? AND $where ORDER BY v.time DESC LIMIT ?', [Outcome.resting, ...args, _limit + 1]),
+          db.select('SELECT c.*, st.name AS sname FROM conditions c JOIN students st ON st.id = c.student ORDER BY c.severity DESC, st.name'),
+          terms,
+        );
+      },
       builder: (context, v) {
-        final (inBay, recent, conditions, weekCount) = v;
+        final (inBay, rows, conditions, terms) = v;
+        final recent = rows.take(_limit).toList();
         final wide = isWide(context);
         final critical = conditions.where((c) => c['severity'] == 2).toList();
         final canLog = s.access.anywhere('visits', 'log') || s.access.anywhere('visits', 'record');
@@ -97,18 +109,26 @@ class HealthArea extends StatelessWidget {
             ),
             if (canDispense(s)) Group(title: 'Dispensary', children: [Item(icon: Icons.healing_outlined, tint: Tint.teal, title: 'Medicine and restocking', meta: 'Given, stock and reports', chevron: true, onTap: () => go(context, const DispensaryPage()))]),
             Group(
-              title: 'Visits this week',
+              title: 'Visits',
+              empty: _term == null ? 'No visits yet.' : 'No visits in this term.',
+              trailing: TermFilter(terms: terms, value: _term, onChanged: (t) => setState(() {
+                _term = t;
+                _limit = pageSize;
+              })),
               children: [
                 for (final x in recent)
                   Item(
                     icon: Icons.medical_services_outlined,
                     tint: x['outcome'] == Outcome.back ? Tint.muted : Tint.amber,
                     title: (x['sname'] as String?) ?? '',
+                    tag: termNameAt(terms, x['time'] as int?),
+                    tagTint: Tint.muted,
                     meta: '${complaintOrStatus(x)} · ${outcomeWord(x['outcome'])}${x['notified'] != null ? ' · guardians told' : ''}',
                     right: shortDate(x['time'] as int?),
                   ),
               ],
             ),
+            if (rows.length > recent.length) ShowMore(shown: recent.length, onPressed: () => setState(() => _limit += pageSize)),
             Group(
               title: 'All conditions',
               empty: critical.isEmpty ? 'No conditions recorded.' : 'None besides the critical ones.',

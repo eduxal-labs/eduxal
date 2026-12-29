@@ -1,0 +1,775 @@
+// Roles (a tab of People), two parts:
+//  - Permissions: pick a role, then switch on or off what it may do. Phones: the list of roles, then the role's page. Wide
+//    screens: the roles on the left, the chosen role on the right. The actions are grouped by area, each with a switch, in the
+//    catalogue's plain words, with search. An action with an "only where" condition shows it in words and the condition is
+//    changed with the picker of office_a_where.dart. New role, rename, copy, turn off and delete stay here.
+//  - Assignments: who holds which role (people, departments or everyone), where and until when; give a role, take it away.
+// The rules are the old role page's: only actions that can be put on a role and that the person may pass on are offered,
+// nobody locks themselves out of role management (refuseLockout).
+
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:eduxal_school/ui/icons.dart';
+
+import '../data/access.dart';
+import '../data/catalogue.dart';
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../ui/kit.dart';
+import '../ui/paging.dart';
+import '../ui/scope.dart';
+import '../ui/switch_row.dart' show tellIfRefused;
+import 'office_a_common.dart';
+import 'office_a_grant.dart';
+import 'office_a_role.dart';
+import 'office_a_where.dart';
+import 'office_b_common.dart' show box;
+import 'office_roles.dart';
+
+/// The areas a role's actions are grouped under, and the resources (tables) in each. A table not named falls under Other.
+const roleAreas = <(String, List<String>)>[
+  ('People', ['users', 'memberships', 'staff', 'teachers', 'departments', 'assignments', 'contacts']),
+  ('Students', ['students', 'identifiers', 'guardians', 'placements', 'records', 'transfers']),
+  ('Roles and settings', ['roles', 'permissions', 'relations', 'audit', 'settings', 'keeping', 'idcard', 'channels']),
+  ('Classes and teaching', ['curriculums', 'grades', 'subjects', 'topics', 'lessons', 'formats', 'bands', 'terms', 'streams', 'allocations', 'schedules', 'periods', 'timetables', 'slots', 'progress', 'registers', 'attendance', 'assessments', 'homeworks', 'coverage']),
+  ('Exams', ['exams', 'papers', 'results', 'answers', 'attempts', 'reports', 'lines', 'sheets']),
+  ('Fees', ['structures', 'fees', 'choices', 'invoices', 'items', 'waivers', 'payments', 'settlements', 'requests', 'charges', 'reversals', 'picks']),
+  ('Spending and pay', ['categories', 'expenses', 'purchases', 'needs', 'deliveries', 'pay', 'adjusts', 'runs', 'payslips', 'closings', 'tallies', 'advances', 'recoveries', 'payrules']),
+  ('Health and discipline', ['incidents', 'cases', 'statements', 'levels', 'conditions', 'visits', 'doses', 'restocks']),
+  ('Notices', ['notices', 'targets', 'reads']),
+  ('Facilities and stock', ['stores', 'stock', 'batches', 'movements', 'counts', 'assets', 'services', 'books', 'copies', 'loans', 'houses', 'housestaff', 'cubes', 'beds', 'rolls', 'leaves', 'menus', 'meals', 'labs', 'bookings', 'damages', 'shares']),
+  ('Online school', ['hours', 'enrolments', 'offers', 'meetings', 'presence', 'prices', 'rates', 'skills', 'payouts', 'tasks', 'replies', 'limits']),
+];
+
+/// The area a table is listed under.
+String roleAreaOf(String table) {
+  for (final (name, tables) in roleAreas) {
+    if (tables.contains(table)) return name;
+  }
+  return 'Other';
+}
+
+String _lastRolesSub = 'permissions';
+
+/// Roles: Permissions and Assignments.
+class RolesPlace extends StatefulWidget {
+  const RolesPlace({super.key, this.sub});
+  final String? sub;
+  @override
+  State<RolesPlace> createState() => _RolesPlaceState();
+}
+
+class _RolesPlaceState extends State<RolesPlace> {
+  late String _sub = widget.sub == 'assignments' || widget.sub == 'permissions' ? widget.sub! : _lastRolesSub;
+
+  @override
+  void didUpdateWidget(covariant RolesPlace old) {
+    super.didUpdateWidget(old);
+    if (widget.sub != old.sub && (widget.sub == 'assignments' || widget.sub == 'permissions')) _sub = widget.sub!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    final seg = Padding(
+      padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 16 : 12, wide ? 32 : 16, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: wide ? 360 : double.infinity),
+          child: Segments<String>(
+            items: const [('permissions', 'Permissions'), ('assignments', 'Assignments')],
+            value: _sub,
+            onChanged: (v) => setState(() => _lastRolesSub = _sub = v),
+          ),
+        ),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        seg,
+        Expanded(child: _sub == 'assignments' ? const AssignmentsTab() : const PermissionsTab()),
+      ],
+    );
+  }
+}
+
+// ---------- permissions ----------
+
+/// The roles, and (wide) the chosen one beside them.
+class PermissionsTab extends StatefulWidget {
+  const PermissionsTab({super.key});
+  @override
+  State<PermissionsTab> createState() => _PermissionsTabState();
+}
+
+class _PermissionsTabState extends State<PermissionsTab> {
+  String? _picked;
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final canCreate = s.access.anywhere('roles', 'create');
+    return SchoolWatch<List<RoleRow>>(
+      tables: roleTables,
+      query: (db, s) => roleRows(db),
+      builder: (context, roles) {
+        final wide = isWide(context);
+        final q = _q.trim().toLowerCase();
+        final shown = [for (final r in roles) if (q.isEmpty || r.name.toLowerCase().contains(q)) r];
+        final picked = roles.any((r) => r.id == _picked) ? _picked : (wide && roles.isNotEmpty ? roles.first.id : null);
+        final newRole = canCreate ? Tip(icon: LucideIcons.squarePlus, label: 'New role', primary: true, onPressed: () => _create(context)) : null;
+        final search = TextField(
+          decoration: box(hint: 'Find a role').copyWith(prefixIcon: const Icon(Icons.search)),
+          onChanged: (v) => setState(() => _q = v),
+        );
+        Widget list({required bool selectable}) => Group(
+          title: plural(shown.length, 'role'),
+          top: 14,
+          empty: 'No role matches.',
+          children: [
+            for (final r in shown)
+              Item(
+                icon: Icons.key_outlined,
+                tint: r.on ? (selectable && r.id == picked ? Tint.teal : Tint.ink) : Tint.muted,
+                title: r.name,
+                tag: r.on ? null : 'Off',
+                tagTint: Tint.red,
+                waiting: r.waiting,
+                meta: '${people(r.held)} · ${plural(r.actions, 'action')}',
+                onTap: () => selectable ? setState(() => _picked = r.id) : go(context, RolePage(id: r.id)),
+              ),
+          ],
+        );
+        if (roles.isEmpty) {
+          return SectionPage(
+            children: [
+              EmptyPage(
+                icon: Icons.key_outlined,
+                title: 'No roles yet',
+                body: canCreate ? 'Owners can do everything. Make a role, such as Bursar or Class teacher, to let others do part of it.' : 'Roles the school makes show here.',
+                addIcon: LucideIcons.shieldPlus,
+                addLabel: 'New role',
+                onAdd: canCreate ? () => _create(context) : null,
+              ),
+            ],
+          );
+        }
+        if (!wide) {
+          return SectionPage(
+            fab: canCreate ? areaFab(context, 'New role', () => _create(context)) : null,
+            children: [
+              const Padding(padding: EdgeInsets.only(top: 4), child: Note('Pick a role, then switch on what it may do. Owners can do everything.', tint: Tint.muted)),
+              const SizedBox(height: 10),
+              search,
+              list(selectable: false),
+            ],
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 320,
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 32),
+                  children: [
+                    Row(children: [Expanded(child: search), if (newRole != null) ...[const SizedBox(width: 8), newRole]]),
+                    list(selectable: true),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: picked == null
+                    ? const SizedBox.shrink()
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 40),
+                        child: RolePanel(key: ValueKey('panel-$picked'), id: picked, onGone: () => setState(() => _picked = null)),
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _create(BuildContext context) async {
+    final db = School.of(context).db;
+    final wide = isWide(context);
+    final before = {for (final r in db.select('SELECT id FROM roles')) hexOf(r['id'])};
+    await createRole(context, open: false);
+    if (!mounted) return;
+    final made = [for (final r in db.select('SELECT id FROM roles')) hexOf(r['id'])].where((id) => !before.contains(id)).firstOrNull;
+    if (made == null) return;
+    if (wide) {
+      setState(() => _picked = made);
+    } else {
+      // ignore: use_build_context_synchronously
+      go(this.context, RolePage(id: made));
+    }
+  }
+}
+
+/// A role's own page on a phone: its name, what it may do, with the switches.
+class RolePage extends StatelessWidget {
+  const RolePage({super.key, required this.id});
+  final String id;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      titleSpacing: 4,
+      leadingWidth: 62,
+      leading: const Center(child: BackSquare(size: 40)),
+      title: SchoolWatch<String?>(
+        tables: const {'roles'},
+        query: (db, s) => db.value('SELECT name FROM roles WHERE id = ?', [bytesOf(id)]) as String?,
+        builder: (context, name) => Text(name ?? 'Role', style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis),
+      ),
+    ),
+    body: SectionPage(children: [RolePanel(id: id, onGone: () => Navigator.of(context).maybePop())]),
+  );
+}
+
+class _Line {
+  const _Line(this.resource, this.action, this.guard, this.relation, this.path);
+  final int resource;
+  final int action;
+  final int? guard;
+  final int? relation;
+  final String? path;
+  bool get limited => guard != null || relation != null || path != null;
+  int get key => resource * 1000 + action;
+}
+
+/// One role: its name and actions (rename, copy, turn off, delete), then every area with a switch for each action.
+class RolePanel extends StatefulWidget {
+  const RolePanel({super.key, required this.id, required this.onGone});
+  final String id;
+
+  /// The role was deleted or is gone: leave this page.
+  final VoidCallback onGone;
+  @override
+  State<RolePanel> createState() => _RolePanelState();
+}
+
+class _RolePanelState extends State<RolePanel> {
+  String _q = '';
+
+  /// Resources the person opened or closed against how they start (open when the role has lines in them).
+  final _flipped = <int>{};
+
+  String get id => widget.id;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final cat = Catalogue.current!;
+    final rid = bytesOf(id);
+    return SchoolWatch(
+      tables: roleTables,
+      query: (db, s) {
+        final role = db.first('SELECT r.*, p.name AS parent_name FROM roles r LEFT JOIN roles p ON p.id = r.parent WHERE r.id = ?', [rid]);
+        return (
+          role: role,
+          lines: [
+            for (final p in db.select('SELECT resource, action, guard, relation, path FROM permissions WHERE role = ?', [rid]))
+              _Line(p['resource'] as int, p['action'] as int, p['guard'] as int?, p['relation'] as int?, p['path'] as String?),
+          ],
+          kind: roleKind(db, id, role?['parent_name'] as String?),
+          everyone: heldByEveryone(db, id),
+          holders: db.count('SELECT count(*) FROM relations WHERE role = ? AND kind = 0 AND (expires IS NULL OR expires > ?)', [rid, DateTime.now().millisecondsSinceEpoch]),
+          waiting: waitingIds(db, 'permissions').contains(id),
+        );
+      },
+      builder: (context, d) {
+        final r = d.role;
+        if (r == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onGone() : null);
+          return const Note('This role was deleted.', tint: Tint.muted);
+        }
+        final a = s.access;
+        final name = r['name'] as String;
+        final on = r['enabled'] == 1;
+        final canAdd = a.anywhere('permissions', 'add');
+        final canRemove = a.anywhere('permissions', 'remove');
+        final desc = (r['description'] as String?) ?? '';
+        final byResource = <int, Map<int, _Line>>{};
+        for (final l in d.lines) {
+          byResource.putIfAbsent(l.resource, () => {})[l.action] = l;
+        }
+        final q = _q.trim().toLowerCase();
+        // the resources to show, by area: what can be put on a role and passed on, plus what the role has already
+        final blocks = <String, List<Widget>>{};
+        var anyShown = false;
+        final resources = [...cat.resources]..sort((x, y) => resourceLabel(x.table).compareTo(resourceLabel(y.table)));
+        for (final res in resources) {
+          final have = byResource[res.id] ?? const <int, _Line>{};
+          final give = {for (final x in givable(s, res)) x.id};
+          final acts = [for (final x in res.actions) if (have.containsKey(x.id) || give.contains(x.id)) x];
+          if (acts.isEmpty) continue;
+          final label = resourceLabel(res.table);
+          final area = roleAreaOf(res.table);
+          final hit = q.isEmpty || label.toLowerCase().contains(q) || area.toLowerCase().contains(q);
+          final shown = [for (final x in acts) if (hit || x.label.toLowerCase().contains(q)) x];
+          if (shown.isEmpty) continue;
+          anyShown = true;
+          final onCount = have.length;
+          final byDefault = onCount > 0;
+          final open = q.isNotEmpty || (_flipped.contains(res.id) ? !byDefault : byDefault);
+          (blocks[area] ??= []).add(
+            _ResourceBlock(
+              key: ValueKey('res-${res.table}'),
+              role: id,
+              roleName: name,
+              res: res,
+              label: label,
+              lines: have,
+              shown: shown,
+              total: acts.length,
+              open: open,
+              canAdd: canAdd,
+              canRemove: canRemove,
+              everyone: d.everyone,
+              onToggle: () => setState(() => _flipped.contains(res.id) ? _flipped.remove(res.id) : _flipped.add(res.id)),
+            ),
+          );
+        }
+        final areaOrder = [for (final (n, _) in roleAreas) n, 'Other'];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (isWide(context)) Text(name, style: Ex.heading(size: 22, weight: FontWeight.w700)),
+                        Text(d.everyone ? '${d.kind} · held by everyone in the school' : '${d.kind} · ${plural(d.holders, 'person', 'people')}', style: Ex.text(size: 13.5, color: kMuted)),
+                        if (desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(desc, style: Ex.text(size: 14, color: kBody))),
+                      ],
+                    ),
+                  ),
+                  if (a.anywhere('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Rename', onPressed: () => _edit(context, r)),
+                  if (a.anywhere('roles', 'clone')) ...[const SizedBox(width: 6), Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _clone(context, name, d.lines))],
+                  if (a.anywhere('roles', 'delete')) ...[const SizedBox(width: 6), Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders))],
+                ],
+              ),
+            ),
+            if (d.waiting) const Padding(padding: EdgeInsets.only(top: 8), child: Note('Changes to what it allows are waiting to sync.', tint: Tint.amber)),
+            if (a.anywhere('roles', 'enable'))
+              Group(
+                title: 'State',
+                top: 14,
+                children: [
+                  _SwitchLine(
+                    icon: Icons.key_outlined,
+                    title: 'Role is on',
+                    meta: on ? 'Holders get what it allows.' : 'Off. Holders keep it, but it allows nothing.',
+                    value: on,
+                    onChanged: (v) => _toggle(context, name, !v),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 14),
+            TextField(
+              decoration: box(hint: 'Find an action').copyWith(prefixIcon: const Icon(Icons.search)),
+              onChanged: (v) => setState(() => _q = v),
+            ),
+            if (!anyShown)
+              Padding(padding: const EdgeInsets.only(top: 18), child: Note(q.isEmpty ? 'Nothing here can be switched on by you.' : 'No action matches.', tint: Tint.muted))
+            else
+              for (final area in areaOrder)
+                if (blocks[area] case final list? when list.isNotEmpty) ...[
+                  Padding(padding: const EdgeInsets.only(top: 22, bottom: 8), child: GroupTitle(area)),
+                  CardList(list),
+                ],
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                'A shield under an action means it works only where a condition holds. Tap it to change.',
+                style: Ex.text(size: 12.5, color: kMuted),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // ---------- the role itself ----------
+
+  Future<void> _edit(BuildContext context, Map<String, Object?> r) => editRole(context, id, r);
+
+  Future<void> _clone(BuildContext context, String name, List<_Line> lines) async {
+    final s = School.of(context);
+    final cat = Catalogue.current!;
+    final copy = await cloneRole(context, id, name, [
+      for (final l in lines)
+        if (cat.id(l.resource)?.actionId(l.action) != null) (l.resource, cat.id(l.resource)!.actionId(l.action)!, l.guard, l.relation, l.path),
+    ]);
+    if (copy == null || !context.mounted) return;
+    done('Copy made.', offline: !s.sync.online);
+    if (isWide(context)) {
+      // the right side shows the copy: ask the list to pick it
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => School(ctx: s, child: RolePage(id: copy))));
+    } else {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => School(ctx: s, child: RolePage(id: copy))));
+    }
+  }
+
+  Future<void> _toggle(BuildContext context, String name, bool on) => toggleRole(context, id, name, on);
+
+  Future<void> _delete(BuildContext context, String name, int holders) async {
+    if (await deleteRole(context, id, name, holders) && mounted) widget.onGone();
+  }
+}
+
+/// A row with a switch (the title, a line of words, the app's Switch).
+class _SwitchLine extends StatelessWidget {
+  const _SwitchLine({required this.icon, required this.title, required this.value, required this.onChanged, this.meta});
+  final IconData icon;
+  final String title;
+  final String? meta;
+  final bool value;
+  final void Function(bool) onChanged;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    toggled: value,
+    label: title,
+    onTap: () => onChanged(!value),
+    child: ExcludeSemantics(
+      child: Item(icon: icon, tint: value ? Tint.teal : Tint.muted, title: title, meta: meta, onTap: () => onChanged(!value), trailing: Switch(value: value, onChanged: onChanged)),
+    ),
+  );
+}
+
+/// One resource inside a role: its name and how many actions are on, then (open) a switch for each action.
+class _ResourceBlock extends StatelessWidget {
+  const _ResourceBlock({
+    super.key,
+    required this.role,
+    required this.roleName,
+    required this.res,
+    required this.label,
+    required this.lines,
+    required this.shown,
+    required this.total,
+    required this.open,
+    required this.canAdd,
+    required this.canRemove,
+    required this.everyone,
+    required this.onToggle,
+  });
+  final String role;
+  final String roleName;
+  final ResourceDef res;
+  final String label;
+  final Map<int, _Line> lines;
+  final List<ActionDef> shown;
+  final int total;
+  final bool open;
+  final bool canAdd;
+  final bool canRemove;
+  final bool everyone;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = Catalogue.current!;
+    final on = lines.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Item(
+          icon: tableIcon(res.table),
+          tint: on > 0 ? Tint.ink : Tint.muted,
+          title: label,
+          meta: on == 0 ? '$total actions, none on' : '$on of $total on${lines.values.any((l) => l.limited) ? ' · limited' : ''}',
+          onTap: onToggle,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (open && on > 0 && canRemove) Tip(icon: LucideIcons.eraser, label: 'Clear', size: 16, onPressed: () => _clear(context)),
+              Icon(open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 18, color: kMuted),
+            ],
+          ),
+        ),
+        if (open)
+          for (final x in shown) _action(context, cat, x),
+      ],
+    );
+  }
+
+  Widget _action(BuildContext context, Catalogue cat, ActionDef x) {
+    final line = lines[x.id];
+    final on = line != null;
+    final words = on && line.limited ? cat.limitWords(line.relation, line.guard, path: line.path) : null;
+    final enabled = on ? canRemove : canAdd;
+    return Padding(
+      padding: const EdgeInsets.only(left: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            container: true,
+            toggled: on,
+            label: '$label, ${x.label}',
+            child: ExcludeSemantics(
+              child: Item(
+                key: ValueKey('act-${res.table}-${x.name}'),
+                icon: x.read ? LucideIcons.eye : LucideIcons.pencil,
+                tint: on ? Tint.teal : Tint.muted,
+                title: x.label,
+                meta: x.read ? 'See only' : null,
+                onTap: enabled ? () => _flip(context, x, line) : null,
+                trailing: Switch(value: on, onChanged: enabled ? (_) => _flip(context, x, line) : null),
+              ),
+            ),
+          ),
+          if (words != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: canAdd ? () => _where(context, x, line!) : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(color: const Color(0xFFF6F4EE), borderRadius: BorderRadius.circular(10)),
+                  child: Row(
+                    children: [
+                      Icon(guardIcon, size: 16, color: Ex.ink),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(cap(words), style: Ex.text(size: 13, weight: FontWeight.w600))),
+                      if (canAdd) const Icon(Icons.edit_outlined, size: 16, color: kMuted),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else if (on && canAdd)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 10, bottom: 4),
+                child: TextButton(onPressed: () => _where(context, x, line), child: const Text('Where')),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _flip(BuildContext context, ActionDef x, _Line? line) async {
+    final s = School.of(context);
+    if (line != null) {
+      // off: never take away one's own way to manage roles
+      if (refuseLockout(s, role: role, lose: {res.id * 1000 + x.id})) return;
+      removePerms(s, role, res, [x], what: 'Change what $roleName allows on ${label.toLowerCase()}');
+      tellIfRefused(s.sync, '${x.label} is back on.');
+      return;
+    }
+    // on: the same limits as the lines beside it, so a new line never reaches further than they do
+    final same = {for (final l in lines.values) (l.relation, l.path, l.guard)};
+    var lim = same.length == 1 ? (relation: same.first.$1, path: same.first.$2, guard: same.first.$3) : (relation: null, path: null, guard: null);
+    if (lines.isEmpty && everyone) {
+      // a role held by everyone reaches nobody in particular until it has a condition: take the role's own, or ask
+      final conds = roleConditions(s.db, role);
+      final rels = roleRelationships(s.db, role);
+      if (conds.length == 1 && rels.isEmpty) {
+        lim = (relation: conds.first, path: null, guard: null);
+      } else {
+        final picked = await pickLimits(context, res: res, title: 'Where ${x.label.toLowerCase()} applies', prefer: conds.isEmpty && rels.length == 1 ? rels.first : null, button: 'Add');
+        if (picked == null || !context.mounted) return;
+        lim = picked;
+      }
+    }
+    addPerms(s, role, res, [x], guard: lim.guard, relation: lim.relation, path: lim.path, what: 'Change what $roleName allows on ${label.toLowerCase()}');
+    tellIfRefused(s.sync, '${x.label} is off again.');
+  }
+
+  Future<void> _where(BuildContext context, ActionDef x, _Line line) async {
+    final s = School.of(context);
+    final lim = await pickLimits(context, res: res, title: 'Where ${x.label.toLowerCase()} applies', relation: line.relation, path: line.path, guard: line.guard);
+    if (lim == null || (lim.relation == line.relation && lim.path == line.path && lim.guard == line.guard) || !context.mounted) return;
+    // loosening to "everywhere" can take away nothing; narrowing could, if it is what gives the person role management
+    if ((lim.relation != null || lim.path != null || lim.guard != null) && refuseLockout(s, role: role, lose: {res.id * 1000 + x.id})) return;
+    addPerms(s, role, res, [x], guard: lim.guard, relation: lim.relation, path: lim.path, what: 'Change where $roleName applies');
+    done(lim.relation == null && lim.path == null && lim.guard == null ? 'Now applies wherever the role is held.' : 'Limits changed.', offline: !s.sync.online);
+  }
+
+  Future<void> _clear(BuildContext context) async {
+    final s = School.of(context);
+    if (refuseLockout(s, role: role, lose: {for (final l in lines.values) l.key})) return;
+    final ok = await confirm(
+      context,
+      title: 'Clear $label from $roleName?',
+      body: 'Everyone holding the role loses these ${plural(lines.length, 'action')} at once.',
+      yes: 'Clear',
+      danger: true,
+    );
+    if (!ok) return;
+    removePerms(s, role, res, [for (final l in lines.values) res.actionId(l.action)!], what: 'Remove ${label.toLowerCase()} from $roleName');
+    done('$label cleared.', offline: !s.sync.online);
+  }
+}
+
+// ---------- assignments ----------
+
+/// Who holds which role: people, departments or everyone, where and until when. Those ending soon come first, marked.
+class AssignmentsTab extends StatefulWidget {
+  const AssignmentsTab({super.key});
+  @override
+  State<AssignmentsTab> createState() => _AssignmentsTabState();
+}
+
+class Holding {
+  const Holding(this.role, this.roleName, this.scope, this.object, this.kind, this.holder, this.who, this.expires, this.where);
+  final String role;
+  final String roleName;
+  final int scope;
+  final String object;
+  final int kind;
+  final String holder;
+  final String who;
+  final int? expires;
+  final String where;
+}
+
+/// A role ends "soon" when it ends within this many days.
+const endingSoonDays = 14;
+
+/// The roles held now, those with an end date first (soonest first), then the rest by role and holder.
+List<Holding> assignmentsOf(Db db) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  return [
+    for (final e in db.select(
+      'SELECT re.role, ro.name AS role_name, re.resource, re.object, re.kind, re.holder, re.expires, coalesce(u.name, d.name) AS who FROM relations re '
+      'JOIN roles ro ON ro.id = re.role LEFT JOIN users u ON re.kind = 0 AND u.id = re.holder LEFT JOIN departments d ON re.kind = 1 AND d.id = re.holder '
+      'WHERE re.expires IS NULL OR re.expires > ? ORDER BY re.expires IS NULL, re.expires, ro.name, who',
+      [now],
+    ))
+      Holding(
+        hexOf(e['role']),
+        e['role_name'] as String,
+        e['resource'] as int,
+        hexOf(e['object']),
+        e['kind'] as int,
+        hexOf(e['holder']),
+        e['kind'] == Holder.everyone ? 'Everyone in the school' : (e['who'] as String?) ?? 'Someone',
+        e['expires'] as int?,
+        e['resource'] == Scope.school ? 'Whole school' : placeName(db, e['resource'] as int, e['object']),
+      ),
+  ];
+}
+
+class _AssignmentsTabState extends State<AssignmentsTab> {
+  String _q = '';
+  String _role = 'all';
+  int _shown = pageSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final canGive = s.access.anywhere('relations', 'assign');
+    final canTake = s.access.anywhere('relations', 'revoke');
+    return SchoolWatch<List<Holding>>(
+      tables: roleTables,
+      query: (db, s) => assignmentsOf(db),
+      builder: (context, all) {
+        final wide = isWide(context);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final q = _q.trim().toLowerCase();
+        final names = {for (final h in all) h.role: h.roleName};
+        final role = names.containsKey(_role) ? _role : 'all';
+        final rows = [
+          for (final h in all)
+            if ((role == 'all' || h.role == role) && (q.isEmpty || h.who.toLowerCase().contains(q) || h.roleName.toLowerCase().contains(q) || h.where.toLowerCase().contains(q))) h,
+        ];
+        final shown = rows.take(_shown).toList();
+        void give() => go(context, GrantPage(role: role == 'all' ? null : role));
+        final search = TextField(
+          decoration: box(hint: 'Person, department or role').copyWith(prefixIcon: const Icon(Icons.search)),
+          onChanged: (v) => setState(() {
+            _q = v;
+            _shown = pageSize;
+          }),
+        );
+        final filter = OutlinedButton.icon(
+          onPressed: () async {
+            final pick = await pickOne<String>(context, title: 'Show one role', options: [('all', 'All roles', null), for (final e in names.entries.toList()..sort((a, b) => a.value.compareTo(b.value))) (e.key, e.value, null)]);
+            if (pick != null) {
+              setState(() {
+                _role = pick;
+                _shown = pageSize;
+              });
+            }
+          },
+          icon: const Icon(LucideIcons.listFilter, size: 16),
+          label: Text(role == 'all' ? 'All roles' : names[role]!, overflow: TextOverflow.ellipsis),
+        );
+        final more = rows.length > shown.length ? ShowMore(shown: shown.length, onPressed: () => setState(() => _shown += pageSize)) : null;
+        Widget row(Holding h) {
+          final soon = h.expires != null && h.expires! - now <= endingSoonDays * 86400000;
+          return Item(
+            key: ValueKey('held-${h.role}-${h.kind}-${h.holder}-${h.scope}-${h.object}'),
+            icon: switch (h.kind) {
+              Holder.department => Icons.apartment_outlined,
+              Holder.everyone => Icons.groups_outlined,
+              _ => Icons.person_outline,
+            },
+            tint: soon ? Tint.amber : (h.kind == Holder.everyone ? Tint.teal : Tint.ink),
+            title: h.who,
+            tag: soon ? 'Ends soon' : null,
+            tagTint: Tint.amber,
+            meta: '${h.roleName} · ${h.where} · ${h.expires == null ? 'no end date' : 'until ${date(h.expires)}'}${h.kind == Holder.department ? ' · everyone in it' : ''}',
+            trailing: canTake
+                ? Tip(
+                    icon: LucideIcons.x,
+                    label: 'Remove',
+                    hint: 'Take ${h.roleName} away from ${h.who}',
+                    size: 16,
+                    danger: true,
+                    onPressed: () => takeRole(context, role: h.role, roleName: h.roleName, scope: h.scope, object: h.object, kind: h.kind, holder: h.holder, holderName: h.kind == Holder.everyone ? 'everyone in the school' : h.who),
+                  )
+                : null,
+          );
+        }
+
+        return SectionPage(
+          fab: canGive ? areaFab(context, 'Give a role', give) : null,
+          children: [
+            AreaHead('Assignments', more: [if (wide && canGive) Tip(icon: Icons.key_outlined, label: 'Give', primary: true, onPressed: give)]),
+            const SizedBox(height: 8),
+            if (wide)
+              Row(
+                children: [
+                  SizedBox(width: 420, child: search),
+                  const SizedBox(width: 10),
+                  Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: filter)),
+                ],
+              )
+            else ...[search, const SizedBox(height: 8), Align(alignment: Alignment.centerLeft, child: filter)],
+            if (all.isEmpty)
+              const Padding(padding: EdgeInsets.only(top: 22), child: Note('No role is held by anyone yet.', tint: Tint.muted))
+            else if (rows.isEmpty)
+              const Padding(padding: EdgeInsets.only(top: 22), child: Note('Nothing matches.', tint: Tint.muted))
+            else
+              Group(title: plural(rows.length, 'holding'), top: 18, children: [for (final h in shown) row(h)]),
+            ?more,
+          ],
+        );
+      },
+    );
+  }
+}

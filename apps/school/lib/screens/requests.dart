@@ -16,7 +16,10 @@ import 'purchases.dart';
 bool hasRequests(Access a) => !hasFinance(a) && a.anywhere('purchases', 'create');
 
 class RequestsPage extends StatelessWidget {
-  const RequestsPage({super.key});
+  const RequestsPage({super.key, this.inside = false});
+
+  /// A tab of Finance: just the list, the tab brings the title and the button.
+  final bool inside;
 
   @override
   Widget build(BuildContext context) {
@@ -25,13 +28,8 @@ class RequestsPage extends StatelessWidget {
     return SchoolWatch<({List<Map<String, Object?>> mine})>(
       tables: const {'purchases', 'needs', 'users'},
       query: (db, s) => (mine: db.select('SELECT p.* FROM purchases p WHERE p.requester = ? ORDER BY p.created DESC LIMIT 100', [s.meBytes]),),
-      builder: (context, d) => AreaPage(
-        title: 'Requests',
-        subtitle: 'Ask for what the school should buy',
-        action: can ? 'New request' : null,
-        onAction: () => newPurchase(context),
-        make: const Make('purchases'),
-        children: [
+      builder: (context, d) {
+        final children = <Widget>[
           if (d.mine.isEmpty)
             EmptyPage(
               icon: Icons.assignment_outlined,
@@ -55,8 +53,17 @@ class RequestsPage extends StatelessWidget {
                   onTap: () => go(context, PurchasePage(id: hexOf(p['id']))),
                 ),
             ]),
-        ],
-      ),
+        ];
+        if (inside) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+        return AreaPage(
+          title: 'Requests',
+          subtitle: 'Ask for what the school should buy',
+          action: can ? 'New request' : null,
+          onAction: () => newPurchase(context),
+          make: const Make('purchases'),
+          children: children,
+        );
+      },
     );
   }
 }

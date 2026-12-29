@@ -1135,11 +1135,58 @@ class Segments<T> extends StatelessWidget {
         if (!scroll) return track;
         return Align(
           alignment: Alignment.centerLeft,
-          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: track),
+          child: _ScrollToChosen(left: left, width: at < 0 ? 0 : widths[at], child: track),
         );
       },
     );
   }
+}
+
+/// A row of tabs that scrolls: it keeps the chosen tab in view (a tab picked by a link, or the last of many, is never left out of sight).
+class _ScrollToChosen extends StatefulWidget {
+  const _ScrollToChosen({required this.left, required this.width, required this.child});
+  final double left;
+  final double width;
+  final Widget child;
+  @override
+  State<_ScrollToChosen> createState() => _ScrollToChosenState();
+}
+
+class _ScrollToChosenState extends State<_ScrollToChosen> {
+  final _ctl = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _show(jump: true));
+  }
+
+  @override
+  void didUpdateWidget(covariant _ScrollToChosen old) {
+    super.didUpdateWidget(old);
+    if (old.left != widget.left || old.width != widget.width) WidgetsBinding.instance.addPostFrameCallback((_) => _show());
+  }
+
+  void _show({bool jump = false}) {
+    if (!mounted || !_ctl.hasClients) return;
+    final view = _ctl.position.viewportDimension;
+    // the track has 4 px of padding on its left
+    final want = (widget.left + 4 + widget.width / 2 - view / 2).clamp(0.0, _ctl.position.maxScrollExtent);
+    if (jump) {
+      _ctl.jumpTo(want);
+    } else {
+      _ctl.animateTo(want, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(controller: _ctl, scrollDirection: Axis.horizontal, child: widget.child);
 }
 
 /// Switches a tab's body with a short, calm cross-fade and a small rise, so changing tabs

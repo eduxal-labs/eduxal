@@ -1,10 +1,10 @@
 // Inside a school: one merged home built from what the user can do (not a role switcher).
-// Every place the user may open is a destination (Home, Children, Classes, each Office area,
-// School). Phone: Home plus the three most relevant for their roles in the bottom bar, and More
-// for the rest, grouped like the Console's More page; a destination opened from More (or a link)
-// is a full page with a back button and no bar. Guardians and staff with no role get a single page.
-// Desktop: sidebar with every destination in its group, the school switcher on top and the account
-// at the bottom, search on top.
+// Every place the user may open is a destination: Home, Children, Classes, People, Academics, Finance, Notices, Administration,
+// Facilities and Stock. People and Administration hold tabs (screens/places.dart). Phone: Home plus the three most relevant for
+// their roles in the bottom bar, and More for the rest; a destination opened from More (or a link) is a full page with a back
+// button and no bar; People and Administration have a bar of their own (the main bar is hidden, Back goes home). Guardians and
+// staff with no role get a single page. Desktop: sidebar where People, Academics, Finance, Notices and Administration are plain
+// rows (only Facilities, Stock and Teaching open and close), the school switcher on top and the account at the bottom, search on top.
 
 import '../screens/academics.dart';
 import '../screens/children_data.dart' show currentTerm;
@@ -36,20 +36,19 @@ import '../online/online_data.dart' show isOnline, isTestSchool, schoolKind;
 import '../online/practice.dart' show AnswerUploads;
 import '../screens/routes.dart';
 import '../screens/today.dart';
-import '../screens/audit_page.dart' show AuditPage;
+import '../screens/admin_tab.dart';
+import '../screens/notices_tab.dart';
+import '../screens/people_tabs.dart';
+import '../screens/places.dart';
 import '../screens/children.dart';
 import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
 import '../screens/finance.dart';
-import '../screens/finance_data.dart' show hasFinance;
-import '../screens/requests.dart';
-import '../screens/staff_pay.dart';
 import '../screens/file_queue.dart';
 import '../screens/office.dart';
 import '../screens/mpesa.dart' show ChannelsPage;
 import '../screens/office_fees.dart' show FeesArea;
 import '../screens/records.dart' show recordKeys, recordPage, recordsLink;
-import '../screens/school_tab.dart';
 
 class Section {
   const Section(this.key, this.label, this.icon, this.selectedIcon);
@@ -59,7 +58,7 @@ class Section {
   final IconData selectedIcon;
 }
 
-const _accessTables = {'_ready', 'keeping', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers', 'streams', 'staff'};
+const _accessTables = {'_ready', 'keeping', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers', 'streams', 'staff', 'timetables', 'slots'};
 
 const _areaIcons = {
   'people': Icons.badge_outlined,
@@ -89,19 +88,15 @@ const _destInfo = {
   'lessons': Dest('lessons', 'Lessons', LucideIcons.video, 'Teaching'),
   'online': Dest('online', 'Online', LucideIcons.monitorPlay, 'School'),
   'classes': Dest('classes', 'Classes', Icons.menu_book_outlined, 'Teaching'),
-  'students': Dest('students', 'Students', Icons.groups_outlined, 'People'),
-  'people': Dest('people', 'Staff', Icons.badge_outlined, 'People'),
-  'roles': Dest('roles', 'Roles and access', Icons.key_outlined, 'People'),
-  // terms are made and changed in Academics; this page keeps the timetables, bell times and teaching days
-  'terms': Dest('terms', 'Timetable', Icons.event_outlined, 'School'),
-  // exams, grades, fees, health, discipline and notices belong to a term, so they open inside one
+  // Students, Staff, Guardians, Departments and Roles: tabs of one menu
+  'people': Dest('people', 'People', Icons.groups_outlined, 'School'),
+  // the school's terms, and inside each Grades, Exams and Timetable
   'academics': Dest('academics', 'Academics', Icons.school_outlined, 'School'),
-  // money has a tab of its own: Overview, Fees, Expenses, Purchases, Salaries (fees used to sit inside a term)
-  'finance': Dest('finance', 'Finance', Icons.account_balance_wallet_outlined, 'Money'),
-  'requests': Dest('requests', 'Requests', Icons.assignment_outlined, 'Money'),
-  // every staff member's and teacher's own payslips and advances, whatever else they may do in Finance
-  'pay': Dest('pay', 'Pay', Icons.payments_outlined, 'Money'),
-  'history': Dest('history', 'History of changes', Icons.history, 'School'),
+  // opens directly: the money tabs for those who run money, their own Pay and Requests for everyone else
+  'finance': Dest('finance', 'Finance', Icons.account_balance_wallet_outlined, 'School'),
+  'notices': Dest('notices', 'Notices', Icons.campaign_outlined, 'School'),
+  // the old School section: Settings, Health, Discipline and History
+  'admin': Dest('admin', 'Administration', Icons.account_balance_outlined, 'School'),
   // what the old Records page held, one page each (see recordAreas in access.dart)
   'library': Dest('library', 'Library', LucideIcons.library, 'Facilities'),
   'labs': Dest('labs', 'Laboratories', LucideIcons.flaskConical, 'Facilities'),
@@ -109,29 +104,51 @@ const _destInfo = {
   'kitchen': Dest('kitchen', 'Kitchen', LucideIcons.utensils, 'Facilities'),
   'stores': Dest('stores', 'Stores', LucideIcons.package, 'Stock'),
   'equipment': Dest('equipment', 'Equipment', LucideIcons.wrench, 'Stock'),
-  'school': Dest('school', 'School', Icons.account_balance_outlined, 'School'),
+};
+
+/// What an old key was called, for the message that access to it ended.
+const _oldNames = {
+  'students': 'Students',
+  'staff': 'Staff',
+  'roles': 'Roles',
+  'health': 'Health',
+  'discipline': 'Discipline',
+  'history': 'History',
+  'requests': 'Requests',
+  'pay': 'Pay',
+  'school': 'Administration',
+  'terms': 'Timetable',
 };
 
 /// A student who signs in sees their own records where a guardian sees their children.
 const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 
-/// Short bar labels where the full name is long.
-const _barLabel = { 'roles': 'Roles', 'history': 'History'};
-
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'students', 'academics', 'finance', 'requests', 'pay', 'people', 'terms', 'roles', 'history', 'library', 'labs', 'boarding', 'kitchen', 'stores', 'equipment', 'school'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'people', 'academics', 'finance', 'notices', 'library', 'labs', 'boarding', 'kitchen', 'stores', 'equipment', 'admin'];
 
-/// Destinations that School shows as its own tabs, so More does not list them a second time.
-const inSchoolTabs = {'people', 'roles', 'terms', 'history'};
+/// The destinations that hold tabs and have a bottom bar of their own on phones.
+const tabbedDests = {'people', 'admin'};
 
-const moreGroups = ['Family', 'Teaching', 'People', 'Money', 'Care', 'Facilities', 'Stock', 'School'];
+/// The groups of the phone's More page, and the groups the desktop sidebar opens and closes (the rest are plain rows).
+const moreGroups = ['Family', 'Teaching', 'School', 'Facilities', 'Stock'];
+const _sideGroups = {'Teaching', 'Facilities', 'Stock'};
 
 /// Every destination this person may open, in priority order (Home not included).
 List<Dest> destsFor(Access a) {
-  final areaKeys = {for (final x in a.officeAreas) x.key, for (final r in a.recordsHeld) r.key};
+  final records = {for (final r in a.recordsHeld) r.key};
   return [
     for (final k in _priority)
-      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) || (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) || (k == 'children' && a.hasChildren) || (k == 'classes' && a.hasClasses) || areaKeys.contains(k) || (k == 'history' && a.anywhere('audit', 'view')) || (k == 'academics' && hasAcademics(a)) || (k == 'finance' && hasFinance(a)) || (k == 'requests' && hasRequests(a)) || (k == 'pay' && hasPay(a)) || k == 'school') k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
+      if ((k == 'lessons' && a.online && (a.teacher || a.hasChildren)) ||
+          (k == 'online' && a.online && (a.anywhere('settings', 'online') || a.anywhere('payouts', 'pay'))) ||
+          (k == 'children' && a.hasChildren) ||
+          (k == 'classes' && a.hasClasses) ||
+          (k == 'people' && peopleTabsFor(a).isNotEmpty) ||
+          (k == 'academics' && hasAcademics(a)) ||
+          (k == 'finance' && hasFinanceMenu(a)) ||
+          k == 'notices' ||
+          (k == 'admin' && adminTabsFor(a).isNotEmpty) ||
+          records.contains(k))
+        k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
 
@@ -142,7 +159,7 @@ List<Section> sectionsFor(Access a) {
   // Academics is a tab of its own (Geek, Dec 25): it never hides in More
   final ac = all.where((d) => d.key == 'academics').firstOrNull;
   if (ac != null && !bar.contains(ac)) bar = [...bar.take(2), ac];
-  Section sec(Dest d) => Section(d.key, _barLabel[d.key] ?? d.label, d.icon, d.icon);
+  Section sec(Dest d) => Section(d.key, d.label, d.icon, d.icon);
   return [
     const Section('today', 'Home', Icons.home_outlined, Icons.home),
     for (final d in bar) sec(d),
@@ -153,30 +170,28 @@ List<Section> sectionsFor(Access a) {
 /// Destinations reached through More on phones.
 List<Dest> moreDestsFor(Access a) {
   final bar = {for (final s in sectionsFor(a)) s.key};
-  // Staff, Roles, Timetable and History are tabs inside School now (they stay open to links and search)
-  return [for (final d in destsFor(a)) if (!bar.contains(d.key) && !inSchoolTabs.contains(d.key)) d];
+  return [for (final d in destsFor(a)) if (!bar.contains(d.key)) d];
 }
 
-String destLabel(String key) => key == 'today' ? 'Home' : key == 'more' ? 'More' : (_destInfo[key]?.label ?? key);
+String destLabel(String key) => key == 'today' ? 'Home' : key == 'more' ? 'More' : (_destInfo[key]?.label ?? _oldNames[key] ?? key);
 
-/// The page for a destination (also used for full pages opened from More).
-Widget destPage(String key) => switch (key) {
+/// The page for a destination (also used for full pages opened from More). `at`: the tab to open, for those that have tabs.
+Widget destPage(String key, {PlaceAt? at}) => switch (key) {
   'lessons' => const LessonsPage(),
   'online' => const ManagePage(),
   'children' => const ChildrenScreen(),
   'classes' => const ClassesScreen(),
-  'school' => const SchoolTab(),
+  'people' => PeoplePlace(at: at),
+  'admin' => AdminPlace(at: at),
+  'notices' => NoticesPlace(sub: at?.sub),
   'more' => const MorePage(),
   'today' => const TodayScreen(),
-  'history' => const AuditPage(),
   'academics' => const AcademicsScreen(),
-  'finance' => const FinanceScreen(),
+  'finance' => FinanceScreen(at: at),
   'fees/todo' => const FeesArea(tab: 'todo', only: true),
   'fees/structures' => const FeesArea(tab: 'structures', only: true),
   'fees/payments' => const FeesArea(tab: 'payments', only: true),
   'school/mpesa' => const ChannelsPage(),
-  'requests' => const RequestsPage(),
-  'pay' => const StaffPayPage(),
   _ => recordKeys.contains(key) ? recordPage(key) : areaPage(key),
 };
 
@@ -218,12 +233,14 @@ class _SchoolShellState extends State<SchoolShell> {
     ScanUploads.watch(_sync);
     FileUploads.watch(_sync);
     AnswerUploads.of(_sync).kick();
+    // START: any key, old or new, opened once the shell is built
     final s = widget.initialSection;
-    if (s != null && termAreas.contains(s)) {
-      _section = 'academics';
-      _termStart = s;
-    } else if (s != null) {
-      _section = s == 'office' ? 'more' : s;
+    if (s != null) {
+      if (s == 'office') {
+        _section = 'more';
+      } else {
+        _termStart = s;
+      }
     }
   }
 
@@ -242,8 +259,24 @@ class _SchoolShellState extends State<SchoolShell> {
   /// A context below this school's scope (search actions open sheets that need it).
   BuildContext get _inner => (isWide(context) ? _content.currentContext : _pageKey.currentContext) ?? context;
 
-  /// A term section asked for at start (development START), opened once the shell is built.
+  /// A place asked for at start (development START), opened once the shell is built.
   String? _termStart;
+
+  /// The tab asked for in the menu now open (People, Administration, Finance, Notices); cleared by a tap on the bar or sidebar.
+  PlaceAt? _at;
+
+  /// Set each build: this person has only Home (no bar).
+  bool _single = false;
+
+  /// Menus opened as pages of their own on a phone, and the request a link makes of one that is already open.
+  final _pushed = <String, int>{};
+  final _asked = ValueNotifier<(String, PlaceAt)?>(null);
+
+  @override
+  void dispose() {
+    _asked.dispose();
+    super.dispose();
+  }
 
   Spot get _here => (section: _section, area: null);
 
@@ -255,6 +288,7 @@ class _SchoolShellState extends State<SchoolShell> {
   /// A tab in the bottom bar or sidebar: starts fresh; tapping the open tab goes to its top.
   void _tab(String key) {
     _history.tab();
+    _at = null;
     if (key == _section) {
       _content.currentState?.popUntil((r) => r.isFirst);
       return;
@@ -265,74 +299,104 @@ class _SchoolShellState extends State<SchoolShell> {
   /// A jump from inside a page (a Home item, a More row, a link). Phone: a bar destination
   /// switches tab (Back returns), anything else opens as a full page with a back button.
   /// Desktop: switches the content (Back returns).
+  /// Runs after the next frame, and asks for one (an idle screen would otherwise wait for something to move).
+  void _afterFrame(VoidCallback f) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) f();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   void _select(String key) {
     // an old link, notification or saved place that pointed into Records opens the page that holds it now
     if (key == 'records' || key.startsWith('records/')) key = recordsLink(key.length > 8 ? key.substring(8) : null, _ctx?.access);
+    final wide = isWide(context);
+    final ac = _ctx?.access;
+    final ctx = _ctx;
     // a place inside a destination ('fees/structures': the fee structures): its page on top
     final slash = key.indexOf('/');
     if (slash > 0) {
       final base = key.substring(0, slash);
-      final ac = _ctx?.access;
-      final ctx = _ctx;
-      final has = base == 'fees' ? ac?.officeAreas.any((x) => x.key == 'fees') == true : ac != null && destsFor(ac).any((d) => d.key == base);
+      final has = base == 'fees' ? ac?.officeAreas.any((x) => x.key == 'fees') == true : base == 'school' ? ac != null : ac != null && destsFor(ac).any((d) => d.key == base);
       if (ac == null || ctx == null || !has) {
         if (_section != 'today') _select('today');
         return;
       }
       final route = MaterialPageRoute<void>(builder: (_) => School(ctx: ctx, child: destPage(key)));
-      if (!isWide(context)) {
+      if (!wide) {
         Navigator.of(context).push(route);
       } else {
-        if (base != 'fees' && _section != base) _select(base);
-        WidgetsBinding.instance.addPostFrameCallback((_) => _content.currentState?.push(route));
+        final menu = base == 'school' ? 'admin' : base;
+        if (base != 'fees' && _section != menu && destsFor(ac).any((d) => d.key == menu)) _select(menu);
+        _afterFrame(() => _content.currentState?.push(route));
       }
       return;
     }
-    // an old link to Fees opens Finance
-    if (key == 'fees') key = 'finance';
-    final wide = isWide(context);
-    // a term's section (a Home card about fees, a notification about a visit): open the current
-    // term at that section; with no term yet, the Academics list
     // never open what this person can't use (Geek, Dec 25: don't show a page only to say "no access");
     // a link to such a place lands on the first page they can use
-    final ac = _ctx?.access;
-    if (ac != null && (termAreas.contains(key) ? !termSectionsFor(ac).any((t) => t.key == key) : !{'today', 'more', for (final d in destsFor(ac)) d.key}.contains(key))) {
+    final PlaceLink? link = ac == null ? (dest: key, tab: null, sub: null, arg: null, section: null) : resolveKey(key, ac, {'today', 'more', for (final d in destsFor(ac)) d.key});
+    if (link == null || (ac != null && link.section != null && !termSectionsFor(ac).any((t) => t.key == link.section))) {
       if (_section != 'today') _select('today');
       return;
     }
-    if (termAreas.contains(key)) {
+    // a term's section (a Home card about exams, a link to the timetable): open the current term at that section; with no term
+    // yet, the Academics list. Someone who only sees published timetables gets Academics, which opens on them.
+    if (link.section != null && ac != null && !onlyPublishedTimetables(ac)) {
       final t = currentTerm(_sync.db);
-      final ctx = _ctx;
       if (t == null || ctx == null) {
         if (_barKeys.contains('academics') || wide) _select('academics');
         return;
       }
-      final route = MaterialPageRoute<void>(builder: (_) => School(ctx: ctx, child: TermPage(term: t, section: key)));
+      final route = MaterialPageRoute<void>(builder: (_) => School(ctx: ctx, child: TermPage(term: t, section: link.section)));
       if (!wide) {
         Navigator.of(context).push(route);
       } else {
         if (_section != 'academics') _select('academics');
-        WidgetsBinding.instance.addPostFrameCallback((_) => _content.currentState?.push(route));
+        _afterFrame(() => _content.currentState?.push(route));
       }
       return;
     }
+    final dest = link.section != null ? 'academics' : link.dest;
+    final at = link.tab != null || link.sub != null || link.arg != null ? PlaceAt(tab: link.tab, sub: link.sub, arg: link.arg) : null;
     final onTop = ModalRoute.of(context)?.isCurrent ?? true;
-    if (!wide && (!_barKeys.contains(key) || !onTop)) {
-      _push(key);
+    // someone with no bar (a guardian, staff with no role) has only Home: a menu they may open comes as a page of its own
+    final alone = _single && const {'people', 'academics', 'finance', 'notices', 'admin'}.contains(dest);
+    if (alone || (!wide && (!_barKeys.contains(dest) || !onTop))) {
+      // a menu already open as a page of its own switches tab instead of opening a second one
+      if (at != null && (_pushed[dest] ?? 0) > 0) {
+        _asked.value = (dest, at);
+        return;
+      }
+      _push(dest, at);
       return;
     }
-    if (key == _section) {
-      _content.currentState?.popUntil((r) => r.isFirst);
+    if (dest == _section) {
+      if (at != null) {
+        setState(() {
+          _at = at;
+          _content = GlobalKey<NavigatorState>();
+        });
+      } else {
+        _content.currentState?.popUntil((r) => r.isFirst);
+      }
       return;
     }
-    _history.jump(_here, (section: key, area: null));
-    _go(key);
+    _history.jump(_here, (section: dest, area: null));
+    _at = at;
+    _go(dest);
   }
 
-  void _push(String key) {
+  void _push(String key, [PlaceAt? at]) {
     final ctx = _ctx;
     if (ctx == null) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => School(ctx: ctx, child: DestPage(dest: key))));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => School(
+          ctx: ctx,
+          child: DestPage(dest: key, at: at, asked: _asked, onShown: (shown) => _pushed[key] = (_pushed[key] ?? 0) + (shown ? 1 : -1)),
+        ),
+      ),
+    );
   }
 
   /// Back inside the school: true when it went to an earlier screen.
@@ -357,6 +421,7 @@ class _SchoolShellState extends State<SchoolShell> {
       builder: (context, access) {
         final sections = sectionsFor(access);
         final single = !access.online && !access.hasClasses && !access.hasOffice;
+        _single = single;
         final valid = {'today', 'more', for (final d in destsFor(access)) d.key};
         _barKeys = {for (final x in sections) x.key};
         // a role or cover that ends while the app is open: say so once, by name
@@ -422,19 +487,23 @@ class _SchoolShellState extends State<SchoolShell> {
 
   Widget _page(bool single, Access access) {
     if (single || _section == 'today') return TodayScreen(single: single, showNeeds: _showNeeds, onNeedsShown: () => _showNeeds = false);
-    return destPage(_section);
+    return destPage(_section, at: _at);
   }
 
   /// Desktop drill-downs stack inside the content area; switching section starts fresh.
-  Widget _nested(SchoolCtx ctx, Widget page) => Navigator(
-    key: _content,
-    onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => School(ctx: ctx, child: page)),
+  Widget _nested(SchoolCtx ctx, Widget page) => NavigatorPopHandler(
+    // a page opened inside the content goes first when Back is pressed
+    onPopWithResult: (_) => _content.currentState?.maybePop(),
+    child: Navigator(
+      key: _content,
+      onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => School(ctx: ctx, child: page)),
+    ),
   );
 
   Widget _phone(SchoolCtx ctx, List<Section> sections, bool single, Widget page) {
     final idx = sections.indexWhere((s) => s.key == _section).clamp(0, sections.length - 1);
-    // School has a bar of its own (its tabs): the main bar is not shown twice, and Back goes home
-    final inSchool = _section == 'school' && !single;
+    // People and Administration have a bar of their own (their tabs): the main bar is not shown twice, and Back goes home
+    final inSchool = tabbedDests.contains(_section) && !single;
     // system Back and the app bar arrow both return to the screen you jumped from first
     return PopScope(
       canPop: !_history.canGoBack && !inSchool,
@@ -489,6 +558,17 @@ class _SchoolShellState extends State<SchoolShell> {
   }
 
   Widget _desktop(SchoolCtx ctx, List<Section> sections, bool single, Widget page) {
+    // the system Back button (and Esc, a mouse's back key) goes back to the screen you jumped from, as on a phone
+    return PopScope(
+      canPop: !_history.canGoBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_back()) _tab('today');
+      },
+      child: _desktopBody(ctx, sections, single, page),
+    );
+  }
+
+  Widget _desktopBody(SchoolCtx ctx, List<Section> sections, bool single, Widget page) {
     return Scaffold(
       body: Row(
         children: [
@@ -585,15 +665,12 @@ String _currency(String? country) => switch (country) {
 const _groupIcons = {
   'Family': Icons.family_restroom_outlined,
   'Teaching': Icons.menu_book_outlined,
-  'People': Icons.groups_outlined,
-  'Money': Icons.account_balance_wallet_outlined,
   'Facilities': LucideIcons.library,
   'Stock': LucideIcons.package,
-  'School': Icons.account_balance_outlined,
 };
 
-/// The desktop sidebar: Home and the main sections; a section's places show when it is opened, one section at a time. The one
-/// holding the open page starts open. A section with a single place is that place.
+/// The desktop sidebar: Home, then each destination as a row that opens directly. Only Teaching (when it has several places),
+/// Facilities and Stock open and close; the one holding the open page starts open.
 class SideNav extends StatefulWidget {
   const SideNav({super.key, required this.dests, required this.section, required this.onOpen});
   final List<Dest> dests;
@@ -620,8 +697,8 @@ class _SideNavState extends State<SideNav> {
       _NavItem(icon: widget.section == 'today' ? Icons.home : Icons.home_outlined, label: 'Home', selected: widget.section == 'today', onTap: () => widget.onOpen('today')),
       for (final g in moreGroups)
         if ([for (final d in widget.dests) if (d.group == g) d] case final inside when inside.isNotEmpty)
-          if (inside.length == 1)
-            _NavItem(icon: inside.single.icon, label: inside.single.label, selected: widget.section == inside.single.key, onTap: () => widget.onOpen(inside.single.key))
+          if (inside.length == 1 || !_sideGroups.contains(g))
+            for (final d in inside) _NavItem(key: ValueKey('nav-${d.key}'), icon: d.icon, label: d.label, selected: widget.section == d.key, onTap: () => widget.onOpen(d.key))
           else ...[
             _NavItem(
               key: ValueKey('nav-$g'),
@@ -846,10 +923,42 @@ class _TickerState extends State<Ticker> {
 
 
 
-/// A destination opened on its own (from More or a link on a phone): back button, its name, no bar.
-class DestPage extends StatelessWidget {
-  const DestPage({super.key, required this.dest});
+/// A destination opened on its own (from More or a link on a phone): back button, its name, no bar. A menu with tabs (People,
+/// Administration, Finance, Notices) opened this way switches tab when a link asks for another one while it is open.
+class DestPage extends StatefulWidget {
+  const DestPage({super.key, required this.dest, this.at, this.asked, this.onShown});
   final String dest;
+  final PlaceAt? at;
+  final ValueNotifier<(String, PlaceAt)?>? asked;
+
+  /// Called with true when the page is built and false when it goes away (the shell counts the menus open).
+  final void Function(bool shown)? onShown;
+  @override
+  State<DestPage> createState() => _DestPageState();
+}
+
+class _DestPageState extends State<DestPage> {
+  late PlaceAt? _at = widget.at;
+
+  void _listen() {
+    final a = widget.asked?.value;
+    if (a != null && a.$1 == widget.dest && mounted) setState(() => _at = a.$2);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onShown?.call(true);
+    widget.asked?.addListener(_listen);
+  }
+
+  @override
+  void dispose() {
+    widget.asked?.removeListener(_listen);
+    widget.onShown?.call(false);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final ctx = School.of(context);
@@ -859,14 +968,14 @@ class DestPage extends StatelessWidget {
           titleSpacing: 4,
           leadingWidth: 62,
           leading: const Center(child: BackSquare(size: 40)),
-          title: Text(destLabel(dest), style: Ex.heading(size: 17)),
+          title: Text(destLabel(widget.dest), style: Ex.heading(size: 17)),
           actions: [
             slot,
             IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),
             const SizedBox(width: 6),
           ],
         ),
-        body: destPage(dest),
+        body: destPage(widget.dest, at: _at),
       ),
     );
   }

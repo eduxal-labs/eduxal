@@ -1,4 +1,4 @@
-// Office > Notices: published notices with how many have read each (readers and remind on the
+// Notices > Sent: published notices with how many have read each (readers and remind on the
 // next page), drafts to finish, and writing a new one. Pages are in office_b_notices.dart.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -7,7 +7,6 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
 import '../ui/kit.dart';
-import 'academics.dart' show scopedTerm;
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_b_common.dart';
@@ -19,14 +18,11 @@ class NoticesArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    // inside a term: drafts and what was published during it
-    final scoped = scopedTerm(context);
     return SchoolWatch<List<Map<String, Object?>>>(
       tables: const {'notices', 'targets', 'reads', 'guardians', 'staff'},
       query: (db, s) => [
         for (final n in db.select(
-          'SELECT * FROM notices WHERE (? IS NULL OR published IS NULL OR published BETWEEN ? AND ?) ORDER BY published IS NOT NULL, pinned DESC, coalesce(published, updated) DESC',
-          [scoped?.starts, scoped?.starts, scoped?.ends],
+          'SELECT * FROM notices ORDER BY published IS NOT NULL, pinned DESC, coalesce(published, updated) DESC',
         ))
           () {
             final ts = targetsOf(db, n['id']);
@@ -63,7 +59,7 @@ class NoticesArea extends StatelessWidget {
           ),
         );
         return AreaPage(
-          title: 'Notices',
+          title: 'Sent',
           action: canWrite ? 'Write' : null,
           onAction: () => go(context, const WriteNoticePage()),
           make: canWrite ? const Make('notices') : null,

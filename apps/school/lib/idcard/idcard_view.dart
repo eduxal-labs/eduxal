@@ -270,7 +270,7 @@ class _StudentIdPageState extends State<StudentIdPage> {
                 const SizedBox(height: 4),
                 Center(child: Text('Tap the card, or drag it sideways, to turn it over.', textAlign: TextAlign.center, style: Ex.text(size: 13, color: Ex.muted))),
                 if (text.contact == null && s.access.anywhere('idcard', 'set'))
-                  const Padding(padding: EdgeInsets.only(top: 16), child: Note('The back has no school contact yet. Add one under School, Settings, Student ID.', tint: Tint.muted)),
+                  const Padding(padding: EdgeInsets.only(top: 16), child: Note('The back has no school contact yet. Add one under Administration, Settings, Student ID.', tint: Tint.muted)),
               ],
             );
           },

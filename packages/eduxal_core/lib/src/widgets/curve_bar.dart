@@ -134,12 +134,20 @@ class _CurveBarState extends State<CurveBar> with SingleTickerProviderStateMixin
                               ),
                               Positioned(
                                 top: _labelY - _raise - 8,
-                                child: Text(
-                                  widget.items[i].$2,
-                                  style: Ex.text(
-                                    size: 11.5,
-                                    weight: i == widget.selected ? FontWeight.w700 : FontWeight.w500,
-                                    color: i == widget.selected ? Ex.ink : Ex.muted,
+                                // a long name (Departments, Administration) shrinks to its slot instead of running into the next tab's
+                                child: SizedBox(
+                                  width: slot - 2,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      widget.items[i].$2,
+                                      maxLines: 1,
+                                      style: Ex.text(
+                                        size: 11.5,
+                                        weight: i == widget.selected ? FontWeight.w700 : FontWeight.w500,
+                                        color: i == widget.selected ? Ex.ink : Ex.muted,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),

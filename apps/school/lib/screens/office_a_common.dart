@@ -1,4 +1,4 @@
-// Shared pieces for Office > People, Roles and access, Students, and Terms and timetable:
+// Shared pieces for People, Roles, Students, and Terms and timetable:
 // plain words for tables and places, rows still waiting for the school, a desktop table, an area
 // heading with its main action, and the form page (asks before leaving with unsaved changes).
 

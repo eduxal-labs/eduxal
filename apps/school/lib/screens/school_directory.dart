@@ -1,4 +1,4 @@
-// School > Students or Staff: the directory, for those allowed to list them. Searches on the
+// People > Students or Staff: the directory, for those allowed to list them. Searches on the
 // device. Students are grouped by class; staff show their job title.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -13,8 +13,11 @@ import 'office.dart' show openStudent, openPerson;
 import 'office_b_common.dart';
 
 class DirectoryPage extends StatefulWidget {
-  const DirectoryPage({super.key, required this.staff});
+  const DirectoryPage({super.key, required this.staff, this.inside = false});
   final bool staff;
+
+  /// A tab of People: the list on its own, with no back button or title bar.
+  final bool inside;
   @override
   State<DirectoryPage> createState() => _DirectoryPageState();
 }
@@ -59,10 +62,10 @@ class _DirectoryPageState extends State<DirectoryPage> {
         }
         final canView = s.access.anywhere(widget.staff ? 'staff' : 'students', 'view');
         final contact = s.access.anywhere('users', 'contact');
-        return DrillPage(
-          title: widget.staff ? 'Staff' : 'Students',
-          subtitle: widget.staff ? 'Everyone the school employs' : '${plural(rows.length, 'student')}${q.isEmpty ? '' : ' found'}',
-          children: [
+        final subtitle = widget.staff ? 'Everyone the school employs' : '${plural(rows.length, 'student')}${q.isEmpty ? '' : ' found'}';
+        final title = widget.staff ? 'Staff' : 'Students';
+        final body = <Widget>[
+          if (widget.inside) Heading(title, subtitle: subtitle),
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerLeft,
@@ -95,8 +98,8 @@ class _DirectoryPageState extends State<DirectoryPage> {
                     ),
                 ],
               ),
-          ],
-        );
+        ];
+        return widget.inside ? SectionPage(children: body) : DrillPage(title: title, subtitle: subtitle, children: body);
       },
     );
   }
