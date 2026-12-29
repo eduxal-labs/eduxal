@@ -134,6 +134,9 @@ Future<void> shot(WidgetTester t, SchoolCtx s, String name, Widget page, {Size s
     child: School(ctx: s, child: MaterialApp(debugShowCheckedModeBanner: false, builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(text)), child: w!), home: page)),
   ));
   await t.pumpAndSettle();
+  // the numbers on a page reveal themselves after a short delay: let them, so none is left waiting
+  await t.pump(const Duration(seconds: 1));
+  await t.pumpAndSettle();
   expect(t.takeException(), isNull, reason: name);
   if (outDir != null) {
     await t.runAsync(() async {
