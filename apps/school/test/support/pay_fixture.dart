@@ -2,7 +2,6 @@
 // the pictures are not kept in the repository).
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;

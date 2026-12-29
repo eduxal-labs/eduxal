@@ -46,7 +46,7 @@ void main() {
     expect(loanTerms(0, monthly: 100), isNull);
     expect(loanTerms(100000), isNull);
     expect(loanTerms(100000, months: 0), isNull);
-    expect(loanTerms(100000000, monthly: 100), isNull, reason: 'longer than ${maxLoanMonths} months');
+    expect(loanTerms(100000000, monthly: 100), isNull, reason: 'longer than $maxLoanMonths months');
   });
 
   test('the schedule never loses or invents a cent', () {

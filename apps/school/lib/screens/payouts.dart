@@ -434,7 +434,9 @@ Future<void> confirmNumber(BuildContext context, Map<String, Object?> d) async {
     title: 'Confirm the phone number?',
     body: 'Do this only if ${d['name']} has been asked, and the number is right. It is needed when the number was changed in the last 7 days, or when it is not the one shown when this payment was prepared (${d['hint'] ?? 'hidden'}). It covers this payment only, and only this number.',
     yes: 'Confirm number',
-  )) return;
+  )) {
+    return;
+  }
   try {
     await api.payoutConfirm(s.id, hexOf(d['id']));
     done('Number confirmed. The payment can be sent now.');

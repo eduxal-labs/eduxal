@@ -1,8 +1,6 @@
 // Loans and payouts: the loan form with its live schedule (the owner's two examples), the over-limit warnings for advances and loans, accepting the terms,
 // the loan page with its balance, the Payouts tab (Needs checking first, Simulated, offline), the Pay page of the person paid, the finance settings sections, and
 // a picture of each page at phone and wide size (light and dark) when SHOTS is set to a folder (the pictures are not kept in the repository).
-import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -12,7 +10,6 @@ import 'package:eduxal_school/proto/actions.pb.dart';
 import 'package:eduxal_school/screens/children_pay.dart' show payHow;
 import 'package:eduxal_school/screens/finance.dart';
 import 'package:eduxal_school/screens/finance_settings.dart';
-import 'package:eduxal_school/screens/loan_data.dart';
 import 'package:eduxal_school/screens/loans.dart';
 import 'package:eduxal_school/screens/mpesa.dart';
 import 'package:eduxal_school/screens/office_b_common.dart' show AreaPage;
