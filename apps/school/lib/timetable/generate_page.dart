@@ -473,7 +473,7 @@ class _GeneratePageState extends State<GeneratePage> {
     if (st == null) return const Note('No classes yet.', tint: Tint.muted);
     final periods = d.periods[st] ?? const <TtPeriod>[];
     if (periods.where((p) => p.kind == 0).isEmpty)
-      return const Note('This class has no bell times with lessons yet. Pick a bell schedule for it under Timetable.', tint: Tint.amber);
+      return const Note('This class has no bell times with lessons yet. Set them in the first step of making a timetable.', tint: Tint.amber);
     final cells = <String, _Cell>{};
     for (final p in r.placements) {
       if (p.stream != st) continue;
@@ -508,7 +508,10 @@ class _GeneratePageState extends State<GeneratePage> {
       // same period, or the row its time overlaps (another bell schedule)
       final row = rows.where((x) => x.id == p.period).firstOrNull ?? rows.where((x) => x.kind == 0 && x.starts < first.ends && first.starts < x.ends).firstOrNull;
       if (row == null) continue;
-      cells['${p.day}:${row.id}'] = _Cell(a.subject, d.streams[p.stream] ?? '', p.span, a.subject, p.kept);
+      // classes with their own times can put two of a teacher's lessons (one after the other) in one row of these: both show
+      final key = '${p.day}:${row.id}', have = cells[key];
+      final who = d.streams[p.stream] ?? '';
+      cells[key] = have == null ? _Cell(a.subject, who, p.span, a.subject, p.kept) : _Cell('${have.title}, ${a.subject}', '${have.sub}, $who', max(have.span, p.span), have.subject, have.kept && p.kept);
     }
     return _WeekGrid(periods: rows, days: d.input.days, cells: cells, wide: wide, colorOf: _colorFor);
   }

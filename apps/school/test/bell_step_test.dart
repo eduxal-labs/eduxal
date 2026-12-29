@@ -5,6 +5,9 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:eduxal_core/eduxal_core.dart' show LucideIcons;
 import 'package:eduxal_school/data/ids.dart';
+import 'package:eduxal_school/screens/academics.dart' show TermScope;
+import 'package:eduxal_school/screens/children_data.dart' show Term;
+import 'package:eduxal_school/testing/make.dart' show MakeService;
 import 'package:eduxal_school/timetable/bell_plan.dart';
 import 'package:eduxal_school/timetable/bell_store.dart';
 import 'package:eduxal_school/timetable/generate_page.dart' show loadGenData;
@@ -15,11 +18,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/clash.dart';
+import 'support/fake_make.dart';
 import 'support/harness.dart';
 
 /// A school with [grades] grades "Grade 1" …, one class each (Blue), and the classes of [more] (grade number -> names) instead.
-Future<SchoolCtx> bellSchool({int grades = 9, Map<int, List<String>> more = const {}, bool owner = true}) async {
-  final s = await memorySchool(owner: owner, test: false);
+Future<SchoolCtx> bellSchool({int grades = 9, Map<int, List<String>> more = const {}, bool owner = true, bool test = false}) async {
+  final s = await memorySchool(owner: owner, test: test);
   final now = DateTime.now().millisecondsSinceEpoch, year = DateTime.now().year;
   insertRow(s.db, 'curriculums', {'id': idOf(1), 'name': 'CBC'});
   var n = 0;
@@ -135,6 +139,47 @@ void main() {
       expect(count(s, 'SELECT count(*) FROM streams WHERE schedule IS NOT NULL'), 9);
       expect(sent(s).where((x) => x == 'streams.schedule').length, 9);
       expect(sent(s).where((x) => x == 'schedules.create').length, 1);
+      await rest(t);
+    });
+  }
+
+  for (final (label, size, text) in [('320 wide, text 2', const Size(320, 640), 2.0), ('390 wide', const Size(390, 844), 1.0), ('1280 wide', const Size(1280, 900), 1.0)]) {
+    testWidgets('every part of the step fits, without exceptions or overflow ($label)', (t) async {
+      final s = await bellSchool(grades: 3, more: {2: ['East', 'West']});
+      await pumpPage(t, s, const SetupPage(), size: size, text: text);
+      await makeDay(t);
+      expect(t.takeException(), isNull, reason: 'the day');
+      // a short Friday so that Copy has something to offer
+      await tapOn(t, find.text('Fri'));
+      await tapOn(t, inSlots('Lesson 4'));
+      await tapOn(t, find.byKey(const ValueKey('slot-remove')));
+      expect(t.takeException(), isNull, reason: 'a slot taken away');
+      await tapOn(t, find.text('Mon'));
+      await tapOn(t, find.byKey(const ValueKey('bell-copy')));
+      expect(find.text('Copy a day to Monday'), findsOneWidget);
+      expect(t.takeException(), isNull, reason: 'Copy');
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+      // the wheels, the length sheet and the slot sheet
+      await tapOn(t, find.byKey(const ValueKey('bell-starts')));
+      expect(t.takeException(), isNull, reason: 'the wheels');
+      await tapOn(t, find.byKey(const ValueKey('bell-add-break')));
+      expect(t.takeException(), isNull, reason: 'the length sheet');
+      await tapOn(t, find.byKey(const ValueKey('length-done')));
+      await tapOn(t, inSlots('Lesson 1'));
+      expect(t.takeException(), isNull, reason: 'the slot sheet');
+      await tapOn(t, find.byKey(const ValueKey('slot-save')));
+      // the grades and the classes
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 4000));
+      await t.pumpAndSettle();
+      await tapOn(t, find.byKey(const ValueKey('bell-heading')));
+      expect(find.text('Go to a grade'), findsOneWidget);
+      expect(t.takeException(), isNull, reason: 'the jump');
+      await tapOn(t, find.text('Grade 2').last);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 4000));
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('2 West'));
+      expect(t.takeException(), isNull, reason: 'the classes');
       await rest(t);
     });
   }
@@ -426,6 +471,83 @@ void main() {
     expect(count(s, 'SELECT count(*) FROM periods'), 6);
     await t.pump(const Duration(seconds: 6));
     await rest(t);
+  });
+
+  testWidgets('one grade has times of its own: a schedule named after it, the others keep theirs', (t) async {
+    final s = await bellSchool(grades: 3);
+    await pumpPage(t, s, const SetupPage());
+    await makeDay(t);
+    await go(t);
+    await go(t);
+    expect(find.text('Grade 3 of 3'), findsOneWidget);
+    await add(t, 'bell-add-lesson', 60);
+    await go(t);
+    expect(count(s, 'SELECT count(*) FROM schedules'), 2);
+    expect(s.db.first("SELECT name FROM schedules WHERE name = 'Grade 3'"), isNotNull);
+    expect(storedWeek(s, 0).on(1).lessons, 4);
+    expect(storedWeek(s, 1).on(1).lessons, 4);
+    expect(storedWeek(s, 2).on(1).lessons, 5);
+    await rest(t);
+  });
+
+  group('Generate for bell times, in Test schools', () {
+    for (final test in [true, false]) {
+      testWidgets(test ? 'a Test school\'s owner can generate them' : 'another school has no Generate', (t) async {
+        MakeService.reset();
+        MakeService.use(MakeService(schoolHex, FakeMake(kinds: const ['bells']).call, pause: Duration.zero));
+        final s = await bellSchool(grades: 2, test: test);
+        await pumpPage(t, s, const SetupPage());
+        await t.pumpAndSettle();
+        expect(find.byTooltip('Generate'), test ? findsOneWidget : findsNothing);
+        if (test) {
+          await t.tap(find.byTooltip('Generate'));
+          await t.pumpAndSettle();
+          expect(find.textContaining('Generate'), findsWidgets);
+          expect(t.takeException(), isNull);
+        }
+        await rest(t);
+      });
+    }
+  });
+
+  group('the review: the term, the draft and the published lessons', () {
+    testWidgets('opened inside a term, the term is not asked again', (t) async {
+      final s = await bellSchool(grades: 1);
+      final term = Term(hexOf(idOf(30)), 'Term 1', 0, 1);
+      await pumpPage(t, s, TermScope(term: term, child: const SetupPage(start: 5)));
+      await t.scrollUntilVisible(find.text('Term 1'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Term 1'), findsOneWidget);
+      expect(find.text('Term 1 timetable'), findsOneWidget);
+      expect(find.text('Term'), findsOneWidget);
+      expect(find.byTooltip('Create a term'), findsNothing);
+      expect(find.text('Teaching days'), findsOneWidget);
+      await rest(t);
+    });
+
+    testWidgets('opened on its own, the term is chosen here, with the draft\'s name and keeping the published lessons', (t) async {
+      final s = await bellSchool(grades: 1);
+      final year = DateTime.now().year;
+      insertRow(s.db, 'terms', {'id': idOf(31), 'year': year, 'number': 2, 'name': 'Term 2', 'starts': DateTime.now().millisecondsSinceEpoch + 86400000 * 70, 'ends': DateTime.now().millisecondsSinceEpoch + 86400000 * 130});
+      insertRow(s.db, 'timetables', {'id': idOf(80), 'term': idOf(30), 'name': 'Term 1 timetable', 'status': 1});
+      await pumpPage(t, s, const SetupPage(start: 5));
+      await t.scrollUntilVisible(find.text('Term 1'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Term 1'), findsOneWidget);
+      expect(find.text('Term · tap to choose another'), findsOneWidget);
+      await t.tap(find.text('Term 1'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Term 2'));
+      await t.pumpAndSettle();
+      expect(find.text('Term 2'), findsOneWidget);
+      expect(find.text('Term 2 timetable'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Keep the published lessons'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Keep the published lessons'), findsOneWidget);
+      expect(t.widget<Switch>(find.byKey(const ValueKey('keep-published'))).value, isFalse);
+      await t.tap(find.byKey(const ValueKey('keep-published')));
+      await t.pumpAndSettle();
+      expect(t.widget<Switch>(find.byKey(const ValueKey('keep-published'))).value, isTrue);
+      expect(t.takeException(), isNull);
+      await rest(t);
+    });
   });
 
   testWidgets('a school that already has odd bell times opens them as they are, then a timetable is made from them', (t) async {

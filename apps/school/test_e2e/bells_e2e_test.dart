@@ -98,6 +98,7 @@ void main() {
   setUpAll(() async {
     expect(syncBase, startsWith('ws://localhost'), reason: 'run with --dart-define=SYNC=ws://localhost:8790');
     expect(base, startsWith('http://localhost'));
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     final j = jsonDecode(File('assets/catalogue.json').readAsStringSync()) as Map<String, dynamic>;
     Catalogue.parse(j);

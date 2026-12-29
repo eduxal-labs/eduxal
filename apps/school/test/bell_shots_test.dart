@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bell_step_test.dart' as b;
-import 'support/harness.dart';
 
 Future<void> loadFont(String family, String path) async {
   final bytes = File(path).readAsBytesSync();

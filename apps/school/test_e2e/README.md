@@ -11,9 +11,12 @@ Start the engine with `wrangler dev` on port 8790 (DEV=1 in system/.dev.vars, mi
     flutter test --dart-define=SYNC=ws://localhost:8790 --dart-define=API=http://localhost:8790 test_e2e/practice_e2e_test.dart
 
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/release_e2e_test.dart
+    flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/bells_e2e_test.dart
     flutter test --dart-define=SYNC=ws://localhost:8790 test_e2e/papers_e2e_test.dart
 
 The salaries test follows pay through a bursar, a head teacher and two teachers: pay set, an advance asked, approved and paid out, a run with a charge, approved, paid, and each payslip reaching only its owner (and the refusals said in plain words on the way).
+
+The bells test saves bell times with the app's own plan (lib/timetable/bell_plan.dart) step by step: a first grade, copies that share it, a change in place, a grade and a class with times of their own, then a timetable made on the device from classes with different times (the engine's referee takes it), published, and more changes with lessons in the periods (only times in place, anything else a new schedule); a period a lesson sits in is refused on purpose, and a second device sees the same tables.
 
 The papers test pins a choice of questions, scans the app's own PDFs (one whole, one with its last page taken out, one compact) and checks what the school keeps and what the student's row says.
 

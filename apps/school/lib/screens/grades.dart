@@ -14,6 +14,7 @@ import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../timetable/bell_store.dart' show bellsForNewClass;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../content/pages.dart' show LessonPage;
@@ -151,7 +152,6 @@ Future<void> addGrade(BuildContext context, int year) async {
 Future<void> addStream(BuildContext context, String grade, int year, {bool first = false}) async {
   final s = School.of(context);
   final gname = (s.db.value('SELECT name FROM grades WHERE id = ?', [bytesOf(grade)]) as String?) ?? 'the grade';
-  final bells = [for (final b in s.db.select('SELECT id, name FROM schedules WHERE base IS NULL ORDER BY name')) (hexOf(b['id']), b['name'] as String)];
   var name = '';
   final ok = await openForm(
     context,
@@ -160,7 +160,6 @@ Future<void> addStream(BuildContext context, String grade, int year, {bool first
     submit: 'Add',
     fields: [
       const FieldSpec('name', 'Class name', required: true, placeholder: 'Blue, Red, A …', max: 30),
-      if (bells.isNotEmpty) FieldSpec('schedule', 'Bell times', type: FieldType.select, options: bells, value: bells.first.$1),
     ],
     onSubmit: (v) async {
       name = v.text('name')!.trim();
@@ -169,7 +168,8 @@ Future<void> addStream(BuildContext context, String grade, int year, {bool first
       }
       final id = newId();
       final now = DateTime.now().millisecondsSinceEpoch;
-      final sch = v.text('schedule');
+      // a new class takes the bell times of its grade, or of the first grade that has some
+      final sch = bellsForNewClass(s.db, grade);
       s.sync.act(
         'streams',
         'create',
