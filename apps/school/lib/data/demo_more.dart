@@ -15,6 +15,7 @@ void seedMore(Seed s, Uint8List me) {
   seedOfficeB(s, me);
   seedTimetable(s, me);
   seedTransfers(s, me);
+  seedPay(s, me);
   // the school's paybill (copied from System)
   s.ins('channels', {'id': newId(), 'provider': 0, 'kind': 0, 'number': '522533', 'name': 'Sunrise Academy', 'account': 'Invoice or admission number', 'primary': 1, 'status': 2});
 }
@@ -1010,4 +1011,60 @@ void seedHillsideTransfer(Seed s, Uint8List kid, Uint8List me) {
     'created': s.ms - 5 * 86400000,
     'updated': s.ms - 3600000,
   });
+}
+
+/// Pay for the sample school: what is paid, a salary run paid by simulated M-Pesa, a loan being paid back and one waiting, and a payout waiting to be approved.
+void seedPay(Seed s, Uint8List me) {
+  final db = s.db;
+  Uint8List? userOf(String name) => db.value('SELECT id FROM users WHERE name = ?', [name]) as Uint8List?;
+  final ruth = userOf('Ruth Chebet'), peter = userOf('Peter Otieno'), james = userOf('James Kamau'), head = userOf('Esther Wambui');
+  if (ruth == null || peter == null || james == null || head == null) return;
+  const day = 86400000;
+  final last = DateTime(s.now.year, s.now.month - 1);
+  final lastMonth = last.year * 100 + last.month;
+  final next = DateTime(s.now.year, s.now.month + 1);
+  final nextMonth = next.year * 100 + next.month;
+  final basics = {me: 9000000, ruth: 7500000, peter: 8000000, james: 7000000, head: 12000000};
+  for (final e in basics.entries) {
+    if (db.value('SELECT count(*) FROM staff WHERE user = ?', [e.key]) == 0) s.ins('staff', {'user': e.key, 'title': 'Teacher', 'status': 0, 'created': s.ms, 'updated': s.ms});
+    s.ins('pay', {'user': e.key, 'basic': e.value, 'staff': head, 'updated': s.ms});
+  }
+  s.ins('payrules', {'id': bytesOf(demoSunrise), 'cap': 100, 'open': 1, 'months': 12, 'staff': head, 'updated': s.ms});
+  s.ins('loanlimits', {'id': bytesOf(demoSunrise), 'months': 3, 'staff': head, 'created': s.ms, 'updated': s.ms});
+  // last month: a run paid by simulated M-Pesa, with a loan instalment taken from Ruth's pay
+  final run = s.id();
+  s.ins('runs', {'id': run, 'month': lastMonth, 'status': 2, 'creator': head, 'approver': me, 'payer': me, 'paid': s.ms - 20 * day, 'method': 1, 'created': s.ms - 30 * day, 'total': 9000000 + 7500000 - 500000, 'updated': s.ms});
+  final loan = s.id();
+  final loan2 = s.id();
+  s.ins('payslips', {'run': run, 'user': me, 'basic': 9000000, 'allowances': 0, 'deductions': 0, 'net': 9000000, 'lines': '[]', 'expense': s.id()});
+  s.ins('payslips', {
+    'run': run, 'user': ruth, 'basic': 7500000, 'allowances': 0, 'deductions': 500000, 'net': 7000000,
+    'lines': '[[3,"Loan instalment: School fees (left after: 45000.00)",500000]]', 'expense': s.id(),
+  });
+  for (final (u, net, receipt) in [(me, 9000000, 'SIMA1B2C3D'), (ruth, 7000000, 'SIME4F5G6H')]) {
+    s.ins('disbursements', {
+      'id': s.id(), 'purpose': 0, 'run': run, 'user': u, 'provider': 2, 'method': 1, 'entitlement': net, 'amount': net, 'carry': 0, 'state': 4, 'attempt': 1,
+      'hint': '+254••••123', 'receipt': receipt, 'flag': 0, 'preparer': head, 'approver': peter, 'approved': s.ms - 21 * day, 'sender': james, 'sent': s.ms - 20 * day, 'settled': s.ms - 20 * day,
+      'checks': 0, 'created': s.ms - 22 * day, 'updated': s.ms - 20 * day,
+    });
+  }
+  // Ruth's loan: 50,000 at 5,000 a month, being paid back
+  s.ins('staffloans', {
+    'id': loan, 'user': ruth, 'by': ruth, 'asked': 5000000, 'amount': 5000000, 'monthly': 500000, 'months': 10, 'first': lastMonth, 'reason': 'School fees', 'status': 3,
+    'approver': head, 'approved': s.ms - 40 * day, 'accepted': s.ms - 39 * day, 'payer': me, 'paid': s.ms - 38 * day, 'method': 1, 'reference': 'SIMLOAN01', 'left': 4500000, 'created': s.ms - 41 * day, 'updated': s.ms - 20 * day,
+  });
+  s.ins('loanevents', {'id': s.id(), 'loan': loan, 'kind': 6, 'amount': 5000000, 'created': s.ms - 39 * day, 'reason': 'KES 5,000 a month'});
+  s.ins('loanevents', {'id': s.id(), 'loan': loan, 'kind': 1, 'amount': 500000, 'due': 500000, 'month': lastMonth, 'run': run, 'created': s.ms - 30 * day});
+  // James asks for 52,000 at 5,000 a month: 10 months of 5,000 and a last one of 2,000
+  s.ins('staffloans', {
+    'id': loan2, 'user': james, 'by': james, 'asked': 5200000, 'amount': 5200000, 'monthly': 500000, 'months': 11, 'first': nextMonth, 'reason': 'A motorbike for the school run', 'status': 0, 'left': 0, 'created': s.ms - 2 * day, 'updated': s.ms - 2 * day,
+  });
+  // this month: a draft run is not shown to staff; one payout waits for approval (an advance for Peter)
+  final adv = s.id();
+  s.ins('advances', {'id': adv, 'user': peter, 'asked': 3000000, 'amount': 3000000, 'months': 3, 'reason': 'Rent', 'status': 1, 'approver': head, 'approved': s.ms - day, 'left': 0, 'created': s.ms - 3 * day, 'updated': s.ms - day});
+  s.ins('disbursements', {
+    'id': s.id(), 'purpose': 1, 'ref': adv, 'user': peter, 'provider': 2, 'method': 1, 'entitlement': 3000000, 'amount': 3000000, 'carry': 0, 'state': 0, 'attempt': 1,
+    'hint': '+254••••456', 'flag': 0, 'preparer': head, 'checks': 0, 'created': s.ms - day, 'updated': s.ms - day,
+  });
+  s.ins('payset', {'id': bytesOf(demoSunrise), 'enabled': 0, 'paused': 0, 'per': 0, 'day': 0, 'updated': s.ms});
 }
