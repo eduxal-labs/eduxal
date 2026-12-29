@@ -1,6 +1,8 @@
 // The fee structure form with several grades, a photo and a file when adding students, on the screens themselves.
 import 'dart:io';
 
+import 'package:eduxal_core/eduxal_core.dart' show ApiClient, TokenStore;
+import 'package:eduxal_school/api.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/table_file.dart';
 import 'package:eduxal_school/screens/fees_edit.dart';
@@ -10,6 +12,8 @@ import 'package:eduxal_school/screens/office_a_students.dart';
 import 'package:eduxal_school/screens/office_b_fees.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/harness.dart';
@@ -51,7 +55,7 @@ void main() {
       expect(find.text('Grade 4'), findsNothing);
       expect(find.textContaining('Blue'), findsNothing);
       for (final g in [12, 10]) {
-        await t.tap(find.byKey(Key('multi_to_${hexOf(idOf(g))}')));
+        await t.tap(find.byKey(Key('multi_to_${hexOf(idOf(g))}')).first);
         await t.pumpAndSettle();
       }
       expect(find.text('Grade 1, Grade 3'), findsOneWidget, reason: 'the whole school is unticked, and the list stays in order');
@@ -98,6 +102,8 @@ void main() {
 
   testWidgets('the class page offers a file, and admitting offers a photo', (t) async {
     final s = await school();
+    // The admit page asks for the countries of phone numbers.
+    api = SchoolApi(ApiClient(base: 'http://x', tokens: await TokenStore.open('admit'), client: MockClient((_) async => http.Response('{"items":[]}', 200))));
     await pumpPage(t, s, AddStudentsPage(stream: hexOf(idOf(20))));
     expect(find.text('Add from a file'), findsOneWidget);
     await pumpPage(t, s, AdmitPage(stream: hexOf(idOf(20))));
