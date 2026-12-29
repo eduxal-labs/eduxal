@@ -259,7 +259,7 @@ void main() {
       expect(sw(t).value, isFalse, reason: 'back to what it was');
       expect(boardingOn(s.db), isFalse);
       expect(find.textContaining('Boarding is off again'), findsOneWidget);
-      await t.pump(const Duration(seconds: 5));
+      await t.pump(const Duration(seconds: 7));
     });
 
     testWidgets('a screen reader hears its name and whether it is on', (t) async {
