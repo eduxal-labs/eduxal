@@ -116,6 +116,8 @@ const todayTables = {
   'payslips',
   'runs',
   'advances',
+  'staffloans',
+  'disbursements',
 };
 
 int dayStart([DateTime? d]) {

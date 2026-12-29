@@ -18,7 +18,6 @@ import 'loans.dart' show exceptLoanLimit, removeLoanException, setLoanMonths;
 import 'records_kit.dart';
 import 'salaries_advances.dart' show editRules;
 import 'salary_data.dart';
-import 'fees_edit.dart' show centsOf, typedCash;
 import 'package:eduxal_core/eduxal_core.dart' show ApiError;
 import 'package:fixnum/fixnum.dart';
 
