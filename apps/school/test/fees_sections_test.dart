@@ -12,6 +12,7 @@ import 'package:eduxal_school/screens/office_a_terms.dart' show SchedulePage;
 import 'package:eduxal_school/screens/office_b_common.dart' show StudentHit;
 import 'package:eduxal_school/screens/office_b_fees.dart';
 import 'package:eduxal_school/screens/office_fees.dart';
+import 'package:eduxal_school/screens/office_people.dart' show rolesOf, teachesOf;
 import 'package:eduxal_school/screens/records_library.dart';
 import 'package:eduxal_school/screens/school_tab.dart';
 import 'package:eduxal_school/screens/waiver_new.dart';
@@ -237,6 +238,19 @@ void main() {
       await rest(t);
     });
   }
+
+  test('a deleted class is not in what a teacher teaches', () async {
+    final s = await school();
+    insertRow(s.db, 'subjects', {'id': idOf(100), 'grade': idOf(10), 'name': 'Mathematics'});
+    for (var i = 0; i < 2; i++) {
+      insertRow(s.db, 'allocations', {'id': idOf(101 + i), 'stream': idOf(20 + i), 'subject': idOf(100), 'teacher': idOf(9), 'weekly': 5});
+    }
+    s.db.execute('UPDATE streams SET closed = 1 WHERE id = ?', [idOf(21)]);
+    expect(teachesOf(s.db, idOf(9)), 'Mathematics Grade 1 Blue');
+    s.db.execute('UPDATE streams SET closed = 1');
+    expect(teachesOf(s.db, idOf(9)), '');
+    expect(rolesOf(s.db, idOf(9)), isNot(contains('Teaches')));
+  });
 
   test('times are read from their text', () {
     expect(readTimes('480-520'), (start: 480, end: 520));

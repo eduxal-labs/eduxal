@@ -86,7 +86,7 @@ String rolesOf(Db db, Object user) {
     parts.add('${r['name']}$where$until');
   }
   final subjects = [
-    for (final r in db.select('SELECT DISTINCT s.name FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? ORDER BY s.name', [user])) r['name'] as String,
+    for (final r in db.select('SELECT DISTINCT s.name FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? AND $openClass ORDER BY s.name', [user])) r['name'] as String,
   ];
   if (subjects.isNotEmpty) parts.add('Teaches ${subjects.join(', ')}');
   return parts.isEmpty ? 'No role' : parts.join(' · ');
@@ -137,10 +137,13 @@ PeopleData peopleData(Db db) {
   );
 }
 
+/// Leaves out classes that were deleted: the school keeps who taught them for the record.
+const openClass = 'a.stream NOT IN (SELECT id FROM streams WHERE closed IS NOT NULL)';
+
 /// What a teacher teaches, by subject: "Mathematics 7 Blue, 8 Red · English 7 Blue".
 String teachesOf(Db db, Object user) {
   final by = <String, List<String>>{};
-  for (final r in db.select('SELECT s.name, a.stream FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? ORDER BY s.name', [user])) {
+  for (final r in db.select('SELECT s.name, a.stream FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? AND $openClass ORDER BY s.name', [user])) {
     (by[r['name'] as String] ??= []).add(placeName(db, Scope.stream, r['stream']));
   }
   return [for (final e in by.entries) '${e.key} ${e.value.join(', ')}'].join(' · ');
@@ -149,7 +152,7 @@ String teachesOf(Db db, Object user) {
 /// Invites listed here are for staff and members; guardians' invites belong to their student.
 const notGuardian = '(m.user IN (SELECT user FROM staff) OR m.user NOT IN (SELECT user FROM guardians))';
 
-const peopleTables = {'staff', 'users', 'memberships', 'relations', 'roles', 'assignments', 'allocations', 'guardians', 'teachers', 'departments', 'changes'};
+const peopleTables = {'streams', 'staff', 'users', 'memberships', 'relations', 'roles', 'assignments', 'allocations', 'guardians', 'teachers', 'departments', 'changes'};
 
 class PeopleArea extends StatefulWidget {
   const PeopleArea({super.key, this.tab = 'staff', this.only = false});

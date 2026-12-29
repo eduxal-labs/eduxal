@@ -489,7 +489,7 @@ class PersonPage extends StatelessWidget {
           'WHERE (re.expires IS NULL OR re.expires > ?) AND ((re.kind = 0 AND re.holder = ?) OR (re.kind = 1 AND re.holder IN (SELECT department FROM assignments WHERE staff = ?))) ORDER BY ro.name',
           [now, id, id],
         ),
-        teaches: db.select('SELECT a.stream, s.name AS subject, a.weekly FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? ORDER BY s.name', [id]),
+        teaches: db.select('SELECT a.stream, s.name AS subject, a.weekly FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? AND $openClass ORDER BY s.name', [id]),
         depts: db.select('SELECT d.id, d.name, a.head FROM assignments a JOIN departments d ON d.id = a.department WHERE a.staff = ? ORDER BY d.name', [id]),
         waiting: waitingIds(db, 'relations'),
         owners: db.count('SELECT count(*) FROM memberships WHERE owner = 1 AND status = 1'),
