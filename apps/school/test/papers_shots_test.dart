@@ -7,7 +7,6 @@ import 'dart:ui' as ui;
 
 import 'package:eduxal_core/content.dart';
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;
-import 'package:eduxal_school/content/compose.dart';
 import 'package:eduxal_school/content/demo_content.dart';
 import 'package:eduxal_school/content/store.dart';
 import 'package:eduxal_school/data/ids.dart';

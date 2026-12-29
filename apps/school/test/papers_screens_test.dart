@@ -1,10 +1,8 @@
 // A student's own questions, the PDF switch, and what the scan page says about a paper that is not whole.
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:eduxal_core/content.dart';
-import 'package:eduxal_school/content/compose.dart';
 import 'package:eduxal_school/content/demo_content.dart';
 import 'package:eduxal_school/content/store.dart';
 import 'package:eduxal_school/data/ids.dart';
@@ -191,7 +189,6 @@ void main() {
       final s = await school();
       sheet(s, 0, 1, 3, 4, [0, 1]);
       await open(t, s, size: const Size(1280, 800), dark: Brightness.dark);
-      expect(find.text('Page 2 of 3 are missing'.replaceFirst('are', 'is')), findsNothing);
       expect(find.textContaining('Pages 2 and 3 of 3 are missing'), findsOneWidget);
       expect(t.takeException(), isNull);
     });

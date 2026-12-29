@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:file_picker/file_picker.dart';
 
+import '../screens/classes_data.dart' show longDay;
 import '../ui/kit.dart' show done;
 import '../ui/scope.dart';
 import 'compose.dart';
@@ -56,7 +57,7 @@ Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, int? count, 
       toast('No published questions for this yet. The papers can be printed once the curriculum has some.', bad: true);
       return;
     }
-    final info = PaperInfo(school: s.name, title: w.title, subject: w.subjectName, item: w.item, due: due);
+    final info = PaperInfo(school: s.name, title: w.title, subject: w.subjectName, item: w.item, due: due ?? (w.due == null ? null : longDay(w.due!)));
     final pdf = await buildPapers(info, papers, store, space: space);
     final one = papers.length == 1 ? papers.first.name : w.streamName;
     final name = '${w.title} $one${space ? '' : ' compact'}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');

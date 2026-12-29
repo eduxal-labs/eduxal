@@ -8,6 +8,7 @@ import 'package:eduxal_core/content.dart';
 import 'package:eduxal_school/content/demo_content.dart';
 import 'package:eduxal_school/content/paper_pdf.dart';
 import 'package:eduxal_school/content/store.dart';
+import 'package:eduxal_school/testing/accuracy.dart' show dropLastPage;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -51,6 +52,19 @@ void main() {
       expect(pagesCompact, lessThan(pagesSpaces), reason: 'compact: $pagesCompact pages, with spaces: $pagesSpaces');
       expect(pagesCompact, 1, reason: 'the demo questions fit one compact page');
       if (out != null) File('$out/manifest.json').writeAsStringSync(jsonEncode(manifest));
+    });
+  });
+
+  testWidgets('a paper handed in with its last page left out has one page fewer and nothing else changed', (t) async {
+    await t.runAsync(() async {
+      final qs = [for (final p in demoTopic('t').questions) PaperQuestion(p.id, p.version, p.lesson, Question.of(demoVersion('questions', p.id)))];
+      final pdf = await buildPapers(PaperInfo(school: 'S', title: 'T', subject: 'M', item: item), [StudentPaper(student: students[0].$1, name: 'A', number: '1', klass: '7', questions: qs)], _Store());
+      final text = String.fromCharCodes(pdf), count = int.parse(RegExp(r'/Count (\d+)').firstMatch(text)!.group(1)!);
+      final less = dropLastPage(pdf), after = String.fromCharCodes(less);
+      expect(count, greaterThan(1));
+      expect(less.length, pdf.length);
+      expect(RegExp(r'/Count (\d+)').firstMatch(after)!.group(1), '${count - 1}');
+      expect(RegExp(r'\d+ 0 R').allMatches(RegExp(r'/Kids\[([^\]]*)\]').firstMatch(after)!.group(1)!).length, count - 1);
     });
   });
 
