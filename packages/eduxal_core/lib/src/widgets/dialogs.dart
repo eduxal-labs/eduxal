@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../api/client.dart';
 import '../theme.dart';
 import 'basics.dart';
+import 'time_range.dart';
 
 /// Set as MaterialApp.scaffoldMessengerKey so toasts work from anywhere.
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -132,8 +133,8 @@ void toastError(Object? e) => toast(errorText(e), bad: true);
 
 // ---------- form dialogs ----------
 
-/// [checkbox] is an on/off value, shown as a switch.
-enum FieldType { text, tel, email, textarea, select, multi, number, date, dateTime, checkbox, money }
+/// [checkbox] is an on/off value, shown as a switch. [times] is a start and an end chosen on wheels (time_range.dart).
+enum FieldType { text, tel, email, textarea, select, multi, number, date, dateTime, checkbox, money, times }
 
 class FieldSpec {
   const FieldSpec(
@@ -466,6 +467,12 @@ class FieldInput extends StatelessWidget {
               ),
           ],
           onChanged: (x) => onChanged(x ?? ''),
+        );
+      case FieldType.times:
+        final now = readTimes(value) ?? (start: 480, end: 520);
+        return FormField<String>(
+          validator: (_) => (readTimes(value) ?? now).end <= (readTimes(value) ?? now).start ? 'It must end after it starts.' : null,
+          builder: (state) => TimeRangeInput(start: now.start, end: now.end, error: state.errorText, onChanged: (a, b) => onChanged(writeTimes(a, b))),
         );
       case FieldType.multi:
         return _MultiSelect(spec: f, value: value is String ? value as String : '', onChanged: onChanged);

@@ -1,10 +1,14 @@
 // Fees as a list of sections, waivers by kind and by how long they last, a structure that goes to chosen students, the fees a new
 // student may take, requests from a part of the school, the Finance settings and the desktop sidebar.
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/area_requests.dart';
 import 'package:eduxal_school/screens/fees_optional.dart';
 import 'package:eduxal_school/screens/finance.dart';
+import 'package:eduxal_core/eduxal_core.dart' show readTimes;
 import 'package:eduxal_school/screens/office_a_students.dart' show OptionalFeesCard;
+import 'package:eduxal_school/screens/office_a_terms.dart' show SchedulePage;
 import 'package:eduxal_school/screens/office_b_common.dart' show StudentHit;
 import 'package:eduxal_school/screens/office_b_fees.dart';
 import 'package:eduxal_school/screens/office_fees.dart';
@@ -83,7 +87,9 @@ void main() {
       expect(find.text('Amina Wanjiru'), findsOneWidget, reason: 'who is on it is not offered again');
       await t.tap(find.text('Brian Otieno'));
       await t.pumpAndSettle();
-      await t.tap(size.width > 900 ? find.text('Create') : find.byWidgetPredicate((w) => w is Text && w.data == 'Create'));
+      await t.ensureVisible(find.text('Create'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Create'));
       await t.pumpAndSettle();
       final rows = s.db.select('SELECT * FROM waivers ORDER BY student');
       expect([for (final w in rows) (w['percent'], w['reason'], w['last'], w['ends'])], [(25, '', year + 1, null), (25, '', year + 1, null)]);
@@ -110,7 +116,7 @@ void main() {
       final s = await school();
       await pumpPage(t, s, StructurePage(id: hexOf(idOf(51))), size: size);
       expect(t.takeException(), isNull);
-      await t.tap(find.byTooltip('Publish').first);
+      await t.tap(find.text('Publish').first);
       await t.pumpAndSettle();
       expect(find.text('Who gets it?'), findsWidgets);
       expect(find.text('Brian Otieno'), findsNothing, reason: 'not in Grade 1');
@@ -189,6 +195,52 @@ void main() {
     await t.enterText(find.byType(TextFormField), '30');
     expect((on.single, off.values.single), (fees.single.id, '30'));
     expect(t.takeException(), isNull);
+  });
+
+  for (final (label, size, text) in [('phone', const Size(320, 640), 1.6), ('wide', const Size(1280, 900), 1.0)]) {
+    testWidgets('a period gets its start and end on wheels ($label)', (t) async {
+      final s = await school();
+      insertRow(s.db, 'schedules', {'id': idOf(90), 'name': 'Bells'});
+      insertRow(s.db, 'periods', {'id': idOf(91), 'schedule': idOf(90), 'name': 'Period 1', 'starts': 480, 'ends': 520, 'kind': 0, 'position': 1});
+      await pumpPage(t, s, SchedulePage(id: hexOf(idOf(90))), size: size, text: text);
+      await t.tap(find.text('Add').first);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text('08:40 to 09:20 · 40 minutes'), findsOneWidget, reason: 'after the last one');
+      // one hour later: the length stays
+      await t.ensureVisible(find.byKey(const ValueKey('Start-hour')));
+      await t.drag(find.byKey(const ValueKey('Start-hour')), const Offset(0, -36), kind: label == 'wide' ? PointerDeviceKind.mouse : PointerDeviceKind.touch);
+      await t.pumpAndSettle();
+      expect(find.text('09:40 to 10:20 · 40 minutes'), findsOneWidget);
+      await t.ensureVisible(find.byKey(const ValueKey('length-60')));
+      await t.tap(find.byKey(const ValueKey('length-60')));
+      await t.pumpAndSettle();
+      expect(find.text('09:40 to 10:40 · 60 minutes'), findsOneWidget);
+      // the end before the start is not saved
+      await t.ensureVisible(find.byKey(const ValueKey('End-hour')));
+      await t.drag(find.byKey(const ValueKey('End-hour')), const Offset(0, 72));
+      await t.pumpAndSettle();
+      expect(find.text('It must end after it starts.'), findsOneWidget);
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(s.db.count('SELECT count(*) FROM periods'), 1);
+      await t.ensureVisible(find.byKey(const ValueKey('length-45')));
+      await t.tap(find.byKey(const ValueKey('length-45')));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      final p = s.db.select('SELECT * FROM periods ORDER BY starts').last;
+      expect((p['starts'], p['ends']), (580, 625));
+      expect(t.takeException(), isNull);
+      await rest(t);
+    });
+  }
+
+  test('times are read from their text', () {
+    expect(readTimes('480-520'), (start: 480, end: 520));
+    expect(readTimes(''), isNull);
   });
 
   testWidgets('the sidebar shows the main sections and opens one at a time', (t) async {

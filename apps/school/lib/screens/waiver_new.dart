@@ -43,7 +43,7 @@ class NewWaiverPage extends StatefulWidget {
 
 class _NewWaiverPageState extends State<NewWaiverPage> {
   final _form = GlobalKey<FormState>();
-  late final _v = <String, Object?>{'kind': '0', 'line': '', 'lasts': 'term', 'starts': widget.term};
+  late final _v = <String, Object?>{'kind': '0', 'line': 'all', 'lasts': 'term', 'starts': widget.term};
   late final List<StudentHit> _who = [?widget.student];
   bool _percent = true;
   bool _dirty = false;
@@ -70,7 +70,7 @@ class _NewWaiverPageState extends State<NewWaiverPage> {
           f(const FieldSpec('percent', 'Percent off', type: FieldType.number, required: true, placeholder: '1 to 100'))
         else
           f(const FieldSpec('amount', 'Amount off each invoice', type: FieldType.money, required: true)),
-        f(FieldSpec('line', 'Comes off', type: FieldType.select, required: true, options: [('', 'The whole invoice'), for (final l in lines) (l, l)])),
+        f(FieldSpec('line', 'Comes off', type: FieldType.select, required: true, options: [('all', 'The whole invoice'), for (final l in lines) (l, l)])),
         f(const FieldSpec('lasts', 'Lasts', type: FieldType.select, required: true, options: waiverLengths)),
         f(FieldSpec('starts', 'From', type: FieldType.select, required: true, options: [for (final t in terms) (hexOf(t['id']), t['name'] as String)])),
         if (kind == '2' || kind == '3') f(const FieldSpec('sponsor', 'Sponsor', max: 80)),
@@ -133,7 +133,7 @@ class _NewWaiverPageState extends State<NewWaiverPage> {
     final years = int.tryParse(lasts);
     final last = years == null || year == null ? null : year + years - 1;
     final ends = lasts == 'term' ? starts : null;
-    final line = text('line'), sponsor = kind >= 2 ? text('sponsor') : null, reason = text('reason');
+    final line = text('line') == 'all' ? null : text('line'), sponsor = kind >= 2 ? text('sponsor') : null, reason = text('reason');
     for (final h in _who) {
       final id = newId();
       s.sync.act(

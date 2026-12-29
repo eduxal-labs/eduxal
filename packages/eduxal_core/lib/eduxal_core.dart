@@ -15,6 +15,7 @@ export 'src/theme.dart';
 export 'src/widgets/basics.dart';
 export 'src/widgets/code_boxes.dart';
 export 'src/widgets/dialogs.dart';
+export 'src/widgets/time_range.dart';
 export 'src/widgets/detail.dart';
 export 'src/widgets/version.dart';
 export 'src/widgets/loads.dart';

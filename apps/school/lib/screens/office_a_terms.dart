@@ -495,13 +495,6 @@ Future<void> editShortDays(BuildContext context, String id) async {
 
 const periodKinds = {0: 'Lesson', 1: 'Break', 2: 'Lunch', 3: 'Other'};
 
-int? _minutes(String? t) {
-  final m = RegExp(r'^(\d{1,2})[:.](\d{2})$').firstMatch((t ?? '').trim());
-  if (m == null) return null;
-  final h = int.parse(m.group(1)!), mi = int.parse(m.group(2)!);
-  return h < 24 && mi < 60 ? h * 60 + mi : null;
-}
-
 class SchedulePage extends StatelessWidget {
   const SchedulePage({super.key, required this.id});
   final String id;
@@ -679,13 +672,10 @@ class SchedulePage extends StatelessWidget {
       fields: [
         FieldSpec('name', 'Name', required: true, value: p?['name'] as String? ?? 'Period ${lessons + 1}', max: 30),
         FieldSpec('kind', 'Kind', type: FieldType.select, required: true, value: '${p?['kind'] ?? 0}', options: [for (final e in periodKinds.entries) ('${e.key}', e.value)]),
-        FieldSpec('starts', 'Starts', required: true, value: hm(start), hint: 'Like 08:00'),
-        FieldSpec('ends', 'Ends', required: true, value: hm(end), hint: 'Like 08:40'),
+        FieldSpec('times', 'Time', type: FieldType.times, required: true, value: writeTimes(start, end)),
       ],
       onSubmit: (v) async {
-        final st = _minutes(v.text('starts')), en = _minutes(v.text('ends'));
-        if (st == null || en == null) throw ApiError(0, 'bad_args', 'Write times like 08:40.');
-        if (en <= st) throw ApiError(0, 'bad_args', 'The period must end after it starts.');
+        final (start: st, end: en) = readTimes(v.text('times'))!;
         final kind = int.parse(v.text('kind') ?? '0');
         if (p == null) {
           final pid = newId();
