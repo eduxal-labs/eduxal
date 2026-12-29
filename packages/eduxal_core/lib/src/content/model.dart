@@ -119,6 +119,7 @@ class Part {
     this.answer,
     this.rubric = const [],
     this.space = const [],
+    this.mistakes = const [],
   });
   final String? label;
   final String text;
@@ -128,6 +129,9 @@ class Part {
   final Object? answer;
   final List<Rubric> rubric;
   final List<Space> space;
+
+  /// Common wrong answers that earn no marks (a school's own question; the school sends them to staff only).
+  final List<String> mistakes;
 
   /// The spaces to print: as given, or bubbles for options, or 4 lines.
   List<Space> get spaces => space.isNotEmpty
@@ -148,6 +152,7 @@ class Part {
         Rubric(((r as Map)['marks'] as num?)?.toInt() ?? 0, (r['point'] as String?) ?? '', [for (final a in (r['accept'] as List?) ?? const []) '$a']),
     ],
     space: [for (final s in (j['space'] as List?) ?? const []) Space.of((s as Map).cast<String, dynamic>())],
+    mistakes: [for (final m in (j['mistakes'] as List?) ?? const []) '$m'],
   );
 }
 

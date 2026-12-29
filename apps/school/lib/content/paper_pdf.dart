@@ -28,8 +28,11 @@ Uint8List questionCode(String question, String version) => Uint8List.fromList([1
 
 /// One question on a paper: the published version pinned for marking.
 class PaperQuestion {
-  PaperQuestion(this.id, this.version, this.lesson, this.q, {this.unreviewed = false});
+  PaperQuestion(this.id, this.version, this.lesson, this.q, {this.unreviewed = false, this.school = false});
   final bool unreviewed;
+
+  /// One of the school's own questions: the marking scheme shows its rubric, other answers to accept and common mistakes.
+  final bool school;
   final String id;
   final String version;
   final String? lesson;
@@ -201,7 +204,7 @@ Future<Uint8List> buildScheme(PaperInfo info, List<StudentPaper> papers, Content
             q.lesson,
             Question(
               stem: [
-                for (final p in q.q.parts) ...['${p.answer ?? ''}', for (final x in p.rubric) x.point],
+                for (final p in q.q.parts) ...['${p.answer ?? ''}', for (final x in p.rubric) x.point, ...p.mistakes],
               ].join('\n\n'),
               media: q.q.media,
             ),
@@ -613,7 +616,19 @@ class _Renderer {
                   style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: _ink),
                 ),
               ),
-              pw.Expanded(child: rich(q.stem, size: 10)),
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [
+                    if (pq.school || pq.unreviewed)
+                      pw.Text(
+                        [if (pq.school) 'School question', if (pq.unreviewed) 'Not reviewed'].join(' · '),
+                        style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: const PdfColor(0.7, 0.2, 0.1)),
+                      ),
+                    rich(q.stem, size: 10),
+                  ],
+                ),
+              ),
               pw.Text('[${q.marks}]', style: pw.TextStyle(fontSize: 9.5, color: _muted)),
             ],
           ),
@@ -647,6 +662,11 @@ class _Renderer {
                           pw.Padding(
                             padding: const pw.EdgeInsets.only(top: 1.2 * _mm),
                             child: rich('**${x.marks}** · ${x.point}${x.accept.isEmpty ? '' : ' · also accept ${x.accept.join(', ')}'}', size: 10),
+                          ),
+                        if (p.mistakes.isNotEmpty)
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.only(top: 1.8 * _mm),
+                            child: rich('**Common mistakes (no marks):** ${p.mistakes.join(' · ')}', size: 10),
                           ),
                       ],
                     ),

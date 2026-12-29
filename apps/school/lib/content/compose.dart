@@ -12,6 +12,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import 'package:eduxal_core/content.dart';
 import 'paper_pdf.dart';
+import 'question_list.dart';
 import 'store.dart';
 
 class Pick {
@@ -34,17 +35,17 @@ Future<List<StudentPaper>> composePapers({
   required List<Pick> students,
   required int count,
   bool gaps = true,
-  Future<List<Published>> Function(String topic)? unreviewed,
 }) async {
   final pools = <String, List<Published>>{};
-  // A Test school may also be given the questions nobody has reviewed yet, each labelled where it is shown.
-  Future<List<Published>> pool(String topic) async => pools[topic] ??= [...(await store.topic(topic)).questions, ...?await unreviewed?.call(topic)];
+  // A Test school's topic list already holds the questions nobody has reviewed yet (each labelled), and the school's own questions
+  // are in it for staff (the ones this device knows are merged in, so one written offline can be used at once).
+  Future<List<Published>> pool(String topic) async => pools[topic] ??= questionsOf(db, await store.topic(topic), topic);
   final main = <Published>[];
   for (final t in topics) {
     main.addAll((await pool(t)).where((q) => lesson == null || q.lesson == lesson));
   }
   final versions = <String, Question>{};
-  Future<PaperQuestion> load(Published p) async => PaperQuestion(p.id, p.version, p.lesson, versions['${p.id}/${p.version}'] ??= await store.question(p.id, p.version), unreviewed: p.unreviewed);
+  Future<PaperQuestion> load(Published p) async => PaperQuestion(p.id, p.version, p.lesson, versions['${p.id}/${p.version}'] ??= await store.question(p.id, p.version), unreviewed: p.unreviewed, school: p.school);
 
   final out = <StudentPaper>[];
   for (final st in students) {

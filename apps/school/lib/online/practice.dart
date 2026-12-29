@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../content/store.dart';
+import '../content/unreviewed.dart';
 import '../data/access.dart' show Scope;
 import '../data/db.dart';
 import '../data/ids.dart';
@@ -359,7 +360,7 @@ class PracticeGroup extends StatelessWidget {
   /// So that the questions open without internet.
   void _fetch(SchoolCtx s, List<Task> todo) {
     if (demoMode || !s.sync.online) return;
-    final store = ContentStore(s.id);
+    final store = contentStoreOf(s.id);
     for (final t in todo.where((t) => t.todo)) {
       for (final r in repliesOf(s.db, t.id, student)) {
         store.question(r.question, r.version).then((q) async {
@@ -524,7 +525,7 @@ class TaskPage extends StatefulWidget {
 }
 
 class _TaskPageState extends State<TaskPage> {
-  late final ContentStore _store = ContentStore(School.of(context).id);
+  late final ContentStore _store = contentStoreOf(School.of(context).id);
   final _questions = <String, Future<Question>>{};
   late int _at = widget.at;
   bool _busy = false;
@@ -638,6 +639,7 @@ class _TaskPageState extends State<TaskPage> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      UnreviewedQuestionTag(store: _store, question: r.question),
                       QuestionView(q: q, lesson: r.lesson, load: _store.media, spaces: false, picks: r.picks, onPick: (part, option) => _pick(t, r, part, option)),
                       if (q.parts.any((p) => p.options.isEmpty)) ...[const SizedBox(height: 18), _photo(context, t, r, shots[r.question])],
                     ],
@@ -862,6 +864,7 @@ class _TaskPageState extends State<TaskPage> {
                       ],
                     ),
                     const SizedBox(height: 10),
+                    UnreviewedQuestionTag(store: _store, question: r.question),
                     FutureBuilder<Question>(
                       future: _question(r, solved: marked),
                       builder: (context, snap) => snap.data == null

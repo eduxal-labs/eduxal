@@ -590,7 +590,7 @@ class QuestionView extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 10),
                           child: SpaceView(space: sp),
                         ),
-                  if (answers && (p.answer != null || p.rubric.isNotEmpty)) _AnswerBox(p),
+                  if (answers && (p.answer != null || p.rubric.isNotEmpty || p.mistakes.isNotEmpty)) _AnswerBox(p),
                 ],
               ),
             ),
@@ -675,6 +675,11 @@ class _AnswerBox extends StatelessWidget {
                 '**${r.marks}** · ${r.point}${r.accept.isEmpty ? '' : ' · also accept ${r.accept.join(', ')}'}',
                 style: st.copyWith(color: _body),
               ),
+            ),
+          if (p.mistakes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: RichView('**Common mistakes (no marks):** ${p.mistakes.join(' · ')}', style: st.copyWith(color: _body)),
             ),
         ],
       ),

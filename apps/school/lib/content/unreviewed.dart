@@ -1,23 +1,33 @@
-// Questions System has not reviewed yet, for papers made in a Test school. The school gives them only to a Test school; a paper that
-// used one tells the school, so it can be printed again whatever the school becomes later.
+// Questions and lessons System has not reviewed yet, in a Test school. The school puts them in the normal topic list, each with
+// `unreviewed: true`; they show a small label wherever approved ones show. A paper that used an unreviewed question tells the
+// school which versions, so it can be printed again whatever the school becomes later. An ordinary school never shows the label.
+import 'package:material_ui/material_ui.dart' hide Icons;
+
 import '../api.dart';
+import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'store.dart';
 
-/// The label every such question carries where it is shown.
+/// The label every such question or lesson carries where it is shown.
 const unreviewedLabel = 'Not reviewed';
 
-/// The unreviewed questions of a topic (the latest saved version of each), labelled.
-Future<List<Published>> unreviewedOf(SchoolCtx s, String topic) async {
-  final j = await api.testCall(s.id, 'GET', 'unreviewed/topics/$topic');
-  return [
-    for (final q in ((j['questions'] as List?) ?? const []).cast<Map<String, dynamic>>())
-      Published(id: '${q['id']}', version: '${q['version']}', lesson: q['lesson'] as String?, kind: (q['kind'] as num?)?.toInt() ?? 0, marks: (q['marks'] as num?)?.toInt() ?? 0, difficulty: (q['difficulty'] as num?)?.toInt() ?? 0, unreviewed: true),
-  ];
+/// The label to put on something: only in a Test school, only when it is not reviewed.
+bool showUnreviewed(SchoolCtx s, bool unreviewed) => unreviewed && s.access.test;
+
+/// The small label, as a row tag.
+String? unreviewedTag(SchoolCtx s, bool unreviewed) => showUnreviewed(s, unreviewed) ? unreviewedLabel : null;
+
+/// The small label as a pill (nothing when the item is reviewed or the school is not a Test school).
+class UnreviewedPill extends StatelessWidget {
+  const UnreviewedPill({super.key, required this.unreviewed});
+  final bool unreviewed;
+  @override
+  Widget build(BuildContext context) => showUnreviewed(School.of(context), unreviewed) ? const Pill(unreviewedLabel, tint: Tint.amber) : const SizedBox.shrink();
 }
 
-/// Tell the school which unreviewed versions the papers used.
+/// Tell the school which unreviewed versions the papers used (a Test school only: an ordinary school is never given any).
 Future<void> pinUnreviewed(SchoolCtx s, Iterable<dynamic> papers) async {
+  if (!s.access.test) return;
   final used = <String, Map<String, String>>{};
   for (final p in papers) {
     for (final q in p.questions) {
@@ -25,4 +35,19 @@ Future<void> pinUnreviewed(SchoolCtx s, Iterable<dynamic> papers) async {
     }
   }
   if (used.isNotEmpty) await api.testCall(s.id, 'POST', 'unreviewed/pin', {'questions': used.values.toList()});
+}
+
+/// The label above a question that only has its id (practice): looks the question up in the topic lists kept on this device.
+class UnreviewedQuestionTag extends StatelessWidget {
+  const UnreviewedQuestionTag({super.key, required this.store, required this.question});
+  final ContentStore store;
+  final String question;
+  @override
+  Widget build(BuildContext context) {
+    if (!School.of(context).access.test) return const SizedBox.shrink();
+    return FutureBuilder<bool>(
+      future: store.isUnreviewed(question),
+      builder: (context, snap) => snap.data == true ? const Padding(padding: EdgeInsets.only(bottom: 8), child: Align(alignment: Alignment.centerLeft, child: Pill(unreviewedLabel, tint: Tint.amber))) : const SizedBox.shrink(),
+    );
+  }
 }

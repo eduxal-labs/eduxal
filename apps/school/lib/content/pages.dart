@@ -11,7 +11,12 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'package:eduxal_core/content.dart';
+import 'comments.dart';
+import 'own_questions.dart';
+import 'question_editor.dart';
+import 'question_list.dart';
 import 'store.dart';
+import 'unreviewed.dart';
 import 'video.dart';
 
 /// The topics of a subject, in curriculum order.
@@ -22,7 +27,8 @@ class SyllabusPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final rows = s.db.select('SELECT t.id, t.name, (SELECT count(*) FROM lessons l WHERE l.topic = t.id) AS n FROM topics t WHERE t.subject = ? ORDER BY t.position', [
+    // a lesson with no version (work stands on it after Test was switched off) has nothing to show
+    final rows = s.db.select('SELECT t.id, t.name, (SELECT count(*) FROM lessons l WHERE l.topic = t.id AND l.content IS NOT NULL) AS n, (SELECT count(*) FROM lessons l WHERE l.topic = t.id AND l.content IS NOT NULL AND l.unreviewed = 1) AS u FROM topics t WHERE t.subject = ? ORDER BY t.position', [
       bytesOf(subject),
     ]);
     return DrillPage(
@@ -49,6 +55,8 @@ class SyllabusPage extends StatelessWidget {
                 ),
                 title: (r['name'] as String?) ?? '',
                 meta: plural((r['n'] as int?) ?? 0, 'lesson'),
+                tag: unreviewedTag(s, ((r['u'] as int?) ?? 0) > 0),
+                tagTint: Tint.amber,
                 onTap: () => go(context, TopicPage(topic: hexOf(r['id']), name: (r['name'] as String?) ?? '')),
               ),
           ],
@@ -69,7 +77,7 @@ class TopicPage extends StatefulWidget {
 }
 
 class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
-  late final ContentStore _store = ContentStore(School.of(context).id);
+  late final ContentStore _store = contentStoreOf(School.of(context).id);
   late Future<TopicContent> _content = _store.topic(widget.topic);
   bool _failed = false;
 
@@ -83,6 +91,7 @@ class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
+    final canAdd = mayAddOwn(s, topicChain(s, widget.topic));
     final staff = s.access.anywhere('assessments', 'create') || s.access.anywhere('homeworks', 'set') || s.access.hasClasses;
     return FutureBuilder<TopicContent>(
       future: _content,
@@ -119,27 +128,31 @@ class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
                 Item(
                   icon: LucideIcons.bookOpenText,
                   title: l.name,
+                  tag: unreviewedTag(s, l.unreviewed),
+                  tagTint: Tint.amber,
                   onTap: () => go(context, LessonPage(id: l.id, version: l.version, name: l.name)),
                 ),
             ],
           );
         } else {
           final names = {for (final l in c.lessons) l.id: l.name};
-          body = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (c.questions.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 16),
-                  child: Note('No questions published for this topic yet.', tint: Tint.muted),
-                ),
-              for (final (i, q) in c.questions.indexed) _QuestionCard(store: _store, p: q, number: i + 1, lessonName: names[q.lesson], answers: staff),
-            ],
+          body = SchoolWatch<List<Published>>(
+            tables: const {'own_questions', 'lessons'},
+            query: (db, s) => questionsOf(s.db, c, widget.topic),
+            builder: (context, qs) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                QuestionCards(store: _store, questions: qs, lessonNames: names, answers: staff, empty: 'No questions published for this topic yet.'),
+                ArchivedQuestions(topic: widget.topic),
+              ],
+            ),
           );
         }
         return DrillPage(
           title: widget.name,
-          subtitle: c == null ? null : '${plural(c.lessons.length, 'lesson')} · ${plural(c.questions.length, 'question')}',
+          subtitle: c == null ? null : '${plural(c.lessons.length, 'lesson')} · ${plural(questionsOf(s.db, c, widget.topic).length, 'question')}',
+          action: _tab == 'questions' && c != null && canAdd && c.lessons.isNotEmpty ? 'Add' : null,
+          onAction: () => openQuestionEditor(context, store: _store, topic: widget.topic),
           children: [
             const SizedBox(height: 8),
             Segments<String>(items: [('lessons', 'Lessons'), ('questions', 'Questions')], value: _tab, onChanged: (v) => setState(() => _tab = v)),
@@ -149,60 +162,6 @@ class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
       },
     );
   }
-}
-
-class _QuestionCard extends StatelessWidget {
-  const _QuestionCard({required this.store, required this.p, required this.number, this.lessonName, required this.answers});
-  final ContentStore store;
-  final Published p;
-  final int number;
-  final String? lessonName;
-  final bool answers;
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(maxWidth: 760),
-    margin: const EdgeInsets.only(top: 14),
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-    decoration: BoxDecoration(
-      color: Ex.white,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: kCardBorder),
-    ),
-    child: FutureBuilder<Question>(
-      future: store.question(p.id, p.version),
-      builder: (context, snap) {
-        final q = snap.data;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Text(
-                  'QUESTION $number',
-                  style: Ex.text(size: 12, weight: FontWeight.w700, color: kMuted).copyWith(letterSpacing: 0.6),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    lessonName == null ? '' : '· $lessonName',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Ex.text(size: 12, color: kMuted),
-                  ),
-                ),
-                Pill(const ['Easy', 'Medium', 'Hard'][p.difficulty.clamp(0, 2)], tint: const [Tint.teal, Tint.ink, Tint.amber][p.difficulty.clamp(0, 2)]),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (q == null)
-              snap.hasError ? Text('Not on this device yet.', style: Ex.text(size: 14, color: kMuted)) : const LinearProgressIndicator(minHeight: 2)
-            else
-              QuestionView(q: q, lesson: p.lesson, load: store.media, answers: answers),
-          ],
-        );
-      },
-    ),
-  );
 }
 
 /// One lesson to read; it is kept on the device (with its pictures and videos) once opened.
@@ -219,7 +178,7 @@ class LessonPage extends StatefulWidget {
 }
 
 class _LessonPageState extends State<LessonPage> with RetryWhenOnline {
-  late final ContentStore _store = ContentStore(School.of(context).id);
+  late final ContentStore _store = contentStoreOf(School.of(context).id);
   late Future<Lesson> _lesson = _get();
   bool _failed = false;
 
@@ -254,22 +213,119 @@ class _LessonPageState extends State<LessonPage> with RetryWhenOnline {
                   : const CircularProgressIndicator(strokeWidth: 2.5),
             ),
           )
-        else
+        else ...[
           Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: LessonView(
-                lesson: l,
-                id: widget.id,
-                load: _store.media,
-                video: (context, lesson, v, poster) => ContentVideo(store: _store, lesson: lesson, media: v, poster: poster),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _LessonBar(id: widget.id, version: widget.version),
+                  LessonView(
+                    lesson: l,
+                    id: widget.id,
+                    load: _store.media,
+                    video: (context, lesson, v, poster) => ContentVideo(store: _store, lesson: lesson, media: v, poster: poster),
+                  ),
+                  CommentsLine(item: widget.id),
+                ],
               ),
             ),
           ),
+          if (!widget.embedded) _LessonQuestions(id: widget.id, store: _store),
+        ],
       ];
       if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
       return DrillPage(title: l?.title ?? widget.name, children: children);
     },
   );
+}
+
+/// Above a lesson: the label "Not reviewed" (Test school), how many comments there are, and the Comment button.
+class _LessonBar extends StatelessWidget {
+  const _LessonBar({required this.id, required this.version});
+  final String id;
+  final String version;
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final unreviewed = ((s.db.first('SELECT unreviewed FROM lessons WHERE id = ?', [bytesOf(id)])?['unreviewed']) as int?) == 1;
+    final may = mayComment(s);
+    if (!showUnreviewed(s, unreviewed) && !may) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [UnreviewedPill(unreviewed: unreviewed), CommentsBadge(item: id)]),
+          ),
+          CommentButton(kind: 0, lesson: id, item: id, version: version),
+        ],
+      ),
+    );
+  }
+}
+
+/// The questions of this lesson, for staff: the platform's and the school's own, with Add for those who may write one.
+class _LessonQuestions extends StatefulWidget {
+  const _LessonQuestions({required this.id, required this.store});
+  final String id;
+  final ContentStore store;
+  @override
+  State<_LessonQuestions> createState() => _LessonQuestionsState();
+}
+
+class _LessonQuestionsState extends State<_LessonQuestions> {
+  Future<TopicContent>? _content;
+  String? _topic;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = School.of(context);
+    final t = topicOfLesson(s, widget.id);
+    if (t != null && t != _topic) {
+      _topic = t;
+      _content = widget.store.topic(t);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final staff = s.access.anywhere('assessments', 'create') || s.access.anywhere('homeworks', 'set') || s.access.hasClasses || mayComment(s);
+    if (!staff || _content == null) return const SizedBox.shrink();
+    return FutureBuilder<TopicContent>(
+      future: _content,
+      builder: (context, snap) {
+        final c = snap.data;
+        if (c == null) return const SizedBox.shrink();
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: SchoolWatch<List<Published>>(
+              tables: const {'own_questions'},
+              query: (db, s) => [for (final q in questionsOf(db, c, _topic!)) if (q.lesson == widget.id) q],
+              builder: (context, qs) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Questions on this lesson', style: Ex.heading(size: 17))),
+                      if (mayAddOwn(s, lessonChain(s, widget.id)))
+                        OutlinedButton(key: const Key('addQuestion'), onPressed: () => openQuestionEditor(context, store: widget.store, lesson: widget.id), child: const Text('Add')),
+                    ],
+                  ),
+                  QuestionCards(store: widget.store, questions: qs, lessonNames: const {}, answers: true, empty: 'No questions on this lesson yet.'),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

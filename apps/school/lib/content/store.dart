@@ -16,7 +16,7 @@ import 'package:eduxal_core/eduxal_core.dart' show Json;
 
 /// A published item in a topic: a lesson or a question, with the version to show or print.
 class Published {
-  Published({required this.id, required this.version, this.name = '', this.position = 0, this.lesson, this.kind = 0, this.marks = 0, this.difficulty = 0, this.unreviewed = false});
+  Published({required this.id, required this.version, this.name = '', this.position = 0, this.lesson, this.kind = 0, this.marks = 0, this.difficulty = 0, this.unreviewed = false, this.school = false, this.author, this.stem = ''});
   final String id;
   final String version;
   final String name;
@@ -28,18 +28,28 @@ class Published {
 
   /// Not reviewed by System yet: only a Test school is given these.
   final bool unreviewed;
+
+  /// One of the school's own questions (shown with the label "School").
+  final bool school;
+  final String? author;
+  final String stem;
 }
 
 class TopicContent {
-  TopicContent(this.lessons, this.questions);
+  TopicContent(this.lessons, this.questions, {this.test = false});
   final List<Published> lessons;
   final List<Published> questions;
+
+  /// A Test school's list: it holds the lessons and questions nobody has reviewed yet, labelled.
+  final bool test;
   static TopicContent empty = TopicContent(const [], const []);
 
   factory TopicContent.of(Json j) => TopicContent(
     [
+      // a lesson with no version has nothing to show (after Test is switched off, one that work stands on)
       for (final l in (j['lessons'] as List?) ?? const [])
-        Published(id: '${(l as Map)['id']}', version: '${l['version']}', name: (l['name'] as String?) ?? '', position: (l['position'] as num?)?.toInt() ?? 0),
+        if ((l as Map)['version'] != null && '${l['version']}'.isNotEmpty)
+          Published(id: '${l['id']}', version: '${l['version']}', name: (l['name'] as String?) ?? '', position: (l['position'] as num?)?.toInt() ?? 0, unreviewed: l['unreviewed'] == true),
     ]..sort((a, b) => a.position.compareTo(b.position)),
     [
       for (final q in (j['questions'] as List?) ?? const [])
@@ -50,10 +60,18 @@ class TopicContent {
           kind: (q['kind'] as num?)?.toInt() ?? 0,
           marks: (q['marks'] as num?)?.toInt() ?? 0,
           difficulty: (q['difficulty'] as num?)?.toInt() ?? 0,
+          unreviewed: q['unreviewed'] == true,
+          school: q['school'] == true,
+          author: q['author'] as String?,
+          stem: (q['stem'] as String?) ?? '',
         ),
     ],
+    test: j['test'] == true,
   );
 }
+
+/// How screens open the store of a school; tests replace it with one that needs no files or network.
+ContentStore Function(String school) contentStoreOf = ContentStore.new;
 
 class ContentStore {
   ContentStore(this.school);
@@ -84,11 +102,49 @@ class ContentStore {
         }
       }
       await f.writeAsString(jsonEncode(j));
+      (_flags[school] ??= {}).addAll([for (final q in (j['questions'] as List?) ?? const []) if ((q as Map)['unreviewed'] == true) '${q['id']}']);
       return TopicContent.of(j);
     } catch (_) {
       if (await f.exists()) return TopicContent.of((jsonDecode(await f.readAsString()) as Map).cast<String, dynamic>());
       rethrow;
     }
+  }
+
+  /// Questions whose newest list entry said they are not reviewed, from the topic lists kept on this device (for screens that
+  /// only know a question's id, like practice). Only a Test school's lists carry the flag.
+  Future<bool> isUnreviewed(String question) async {
+    final m = _flags[school] ??= await _readFlags();
+    return m.contains(question);
+  }
+
+  static final _flags = <String, Set<String>>{};
+
+  Future<Set<String>> _readFlags() async {
+    final out = <String>{};
+    if (demoMode || !await _dir.exists()) return out;
+    await for (final f in _dir.list()) {
+      final name = f.path.split('/').last;
+      if (f is! File || !name.startsWith('topic-')) continue;
+      try {
+        final j = jsonDecode(await f.readAsString()) as Map;
+        for (final q in (j['questions'] as List?) ?? const []) {
+          if ((q as Map)['unreviewed'] == true) out.add('${q['id']}');
+        }
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  /// A question the school wrote (or edited) on this device: its body is kept at once, under the same name the version file
+  /// would have, so it can be read and printed before it reaches the school. Staff only; never the student copy.
+  Future<void> keepOwn(String id, String version, Json body) async {
+    if (demoMode) {
+      demoOwn['$id/$version'] = body;
+    } else {
+      final f = await _file('questions-$id-$version.json');
+      await f.writeAsString(jsonEncode(body));
+    }
+    _mem['$school/questions/$id/$version'] = Future.value(body);
   }
 
   // People who don't work at the school get questions without answers and rubric: such a copy is
@@ -117,6 +173,15 @@ class ContentStore {
           }
         }))!
         as Json;
+  }
+
+  /// A question version as the JSON it is kept in (to edit a school question).
+  Future<Json> questionJson(String id, String version) => _version('questions', id, version);
+
+  /// A picture chosen for a school question, kept at once so it shows before the school has it (the school serves it back with the lesson's media).
+  Future<void> keepMedia(String media, Uint8List bytes) async {
+    if (!demoMode) await (await _file('media-$media')).writeAsBytes(bytes);
+    _mem['$school/media/$media'] = Future.value(bytes);
   }
 
   Future<Lesson> lesson(String id, String version) async => Lesson.of(await _version('lessons', id, version));

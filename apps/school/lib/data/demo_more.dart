@@ -260,7 +260,7 @@ void seedClasses(Seed s, Uint8List me) {
     s.ins('topics', {'id': t, 'subject': maths, 'name': name, 'position': tp++});
     var lp = 0;
     for (final l in lessons) {
-      s.ins('lessons', {'id': s.id(), 'topic': t, 'name': l, 'minutes': 40, 'position': lp++});
+      s.ins('lessons', {'id': s.id(), 'topic': t, 'name': l, 'minutes': 40, 'position': lp++, 'content': s.id()});
     }
   });
 

@@ -12,6 +12,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
 import '../content/print_papers.dart';
+import '../content/unreviewed.dart';
 
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -87,9 +88,11 @@ class _NewWorkPageState extends State<NewWorkPage> {
   List<(String, String, String)> _sources = [];
   String? _source;
   final Map<String, String> _names = {};
+
+  /// Lessons nobody has reviewed yet (a Test school's pickers label them).
+  final Set<String> _unreviewedLessons = {};
   int _questions = 10;
   bool _gaps = true;
-  bool _unreviewed = false;
   final _title = TextEditingController();
   bool _titleEdited = false;
   late int _due = _defaultDue();
@@ -152,12 +155,18 @@ class _NewWorkPageState extends State<NewWorkPage> {
         : [
             for (final t in s.db.select('SELECT id, name FROM topics WHERE subject = ? ORDER BY position', [bytesOf(sub)]))
               _Topic(hexOf(t['id']), (t['name'] as String?) ?? '', [
-                for (final l in s.db.select('SELECT id, name FROM lessons WHERE topic = ? ORDER BY position', [t['id']])) (hexOf(l['id']), (l['name'] as String?) ?? ''),
+                // a lesson with no version has nothing to teach from; one nobody reviewed is labelled in a Test school
+                for (final l in s.db.select('SELECT id, name, unreviewed FROM lessons WHERE topic = ? AND content IS NOT NULL ORDER BY position', [t['id']]))
+                  (hexOf(l['id']), (l['name'] as String?) ?? ''),
               ]),
           ];
     for (final t in _topics) {
       _names[t.id] = t.name;
     }
+    final s2 = School.of(context);
+    _unreviewedLessons
+      ..clear()
+      ..addAll([for (final r in s2.db.select('SELECT id FROM lessons WHERE unreviewed = 1')) hexOf(r['id'])]);
     _topic = _topics.firstOrNull?.id;
     _lesson = null;
     if (first) _hwTopics.addAll(_topics.take(1).map((t) => t.id));
@@ -288,7 +297,6 @@ class _NewWorkPageState extends State<NewWorkPage> {
       count: _questions,
       gaps: _gaps,
       due: longDay(_due),
-      unreviewed: _unreviewed && s.access.test,
     );
   }
 
@@ -448,7 +456,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
                 child: _drop<String?>(
                   key: 'lesson',
                   value: _lesson,
-                  items: [(null, 'Whole topic'), for (final l in t.lessons) (l.$1, l.$2)],
+                  items: [(null, 'Whole topic'), for (final l in t.lessons) (l.$1, '${l.$2}${showUnreviewed(School.of(context), _unreviewedLessons.contains(l.$1)) ? ' · $unreviewedLabel' : ''}')],
                   onChanged: (v) => setState(() {
                     _lesson = v;
                     _suggestTitle();
@@ -511,16 +519,9 @@ class _NewWorkPageState extends State<NewWorkPage> {
           title: Text('Give each student questions on their own gaps', style: Ex.text(size: 15, weight: FontWeight.w600)),
           subtitle: Text('Weaker topics from earlier work are mixed in', style: Ex.text(size: 13, color: kMuted)),
         ),
-        // Only a Test school may use questions nobody has reviewed; each one is marked "Not reviewed" on the paper.
+        // A Test school's lists hold the questions nobody has reviewed yet; each one says so on the paper.
         if (School.of(context).access.test)
-          SwitchListTile(
-            key: const Key('includeUnreviewed'),
-            contentPadding: EdgeInsets.zero,
-            value: _unreviewed,
-            onChanged: (v) => setState(() => _unreviewed = v),
-            title: Text('Include unreviewed questions', style: Ex.text(size: 15, weight: FontWeight.w600)),
-            subtitle: Text('Test school only. Each one is labelled “Not reviewed” on the paper.', style: Ex.text(size: 13, color: kMuted)),
-          ),
+          const Padding(padding: EdgeInsets.only(bottom: 16), child: Note('Some questions may not be reviewed yet. Each one says $unreviewedLabel on the paper.', tint: Tint.muted)),
       ],
     ),
   ];

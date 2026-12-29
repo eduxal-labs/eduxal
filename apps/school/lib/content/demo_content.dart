@@ -14,6 +14,9 @@ const demoFigure = '6763a1f0a1b2c3d4e5f6f001';
 
 /// A demo video; its bytes come from the file named by EDUXAL_DEMO_VIDEO (demo builds only), else it stays a poster.
 const demoVideo = '6763a1f0a1b2c3d4e5f6f002';
+/// School questions made in the demo, by `id/version`.
+final demoOwn = <String, Json>{};
+
 const _v = '6763a1f0a1b2c3d4e5f6aa01';
 
 /// The demo's i-th question, for rows that point at one.
@@ -28,6 +31,8 @@ TopicContent demoTopic(String topic) => TopicContent(
 
 Json demoVersion(String kind, String id) {
   if (kind == 'lessons') return demoLesson;
+  final own = demoOwn.entries.where((e) => e.key.startsWith('$id/')).firstOrNull;
+  if (own != null) return own.value;
   final i = int.parse(id.substring(20), radix: 16) - 0x100;
   return demoQuestions[i.clamp(0, demoQuestions.length - 1)];
 }

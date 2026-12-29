@@ -747,6 +747,24 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
       updates.add(TodayItem(icon: Icons.person_add_alt, tint: Tint.ink, title: '${plural(adm, 'new admission')}', meta: 'In the last 7 days', tag: 'Students', when: newest));
   }
 
+  // Teachers: System answered a comment they sent about a lesson or question (the push note is the school's job; this is the in-app notice).
+  if (db.hasTable('comments')) {
+    for (final c in db.select('SELECT id, kind, state, reply, updated FROM comments WHERE sender = ? AND state > 0 AND updated > ? ORDER BY updated DESC LIMIT 20', [me, week])) {
+      final state = ['sent', 'seen', 'accepted', 'fixed', 'declined'][(c['state'] as int).clamp(0, 4)];
+      final reply = (c['reply'] as String?) ?? '';
+      updates.add(
+        TodayItem(
+          icon: LucideIcons.messageSquare,
+          tint: c['state'] == 2 || c['state'] == 3 ? Tint.teal : Tint.ink,
+          title: 'Your comment on a ${c['kind'] == 0 ? 'lesson' : 'question'} was $state',
+          meta: reply.isEmpty ? 'From System' : reply,
+          tag: 'Comments',
+          when: c['updated'] as int,
+        ),
+      );
+    }
+  }
+
   // Everyone: invitations to other schools (answered on the schools list)
   for (final inv in invites) {
     needs.add(

@@ -688,7 +688,7 @@ class _Topics extends StatelessWidget {
       final kids = _studentsOf(db, stream);
       return [
         for (final t in db.select('SELECT id, name FROM topics WHERE subject = ? ORDER BY position', [bytesOf(subject)]))
-          (hexOf(t['id']), (t['name'] as String?) ?? '', db.count('SELECT count(*) FROM lessons WHERE topic = ?', [t['id']]), _classMastery(db, kids, t['id']).mean),
+          (hexOf(t['id']), (t['name'] as String?) ?? '', db.count('SELECT count(*) FROM lessons WHERE topic = ? AND content IS NOT NULL', [t['id']]), _classMastery(db, kids, t['id']).mean),
       ];
     },
     builder: (context, topics) => Group(
@@ -732,7 +732,7 @@ class _ClassTopicPageState extends State<ClassTopicPage> {
         return (
           name: (db.value('SELECT name FROM topics WHERE id = ?', [id]) as String?) ?? 'Topic',
           lessons: [
-            for (final l in db.select('SELECT id, name FROM lessons WHERE topic = ? ORDER BY position', [id]))
+            for (final l in db.select('SELECT id, name FROM lessons WHERE topic = ? AND content IS NOT NULL ORDER BY position', [id]))
               (hexOf(l['id']), (l['name'] as String?) ?? '', _classMastery(db, kids, l['id']).mean),
           ],
         );
