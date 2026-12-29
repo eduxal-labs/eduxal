@@ -165,7 +165,7 @@ class FinanceSettingsTab extends StatelessWidget {
                 tint: v.relaxed ? Tint.amber : Tint.muted,
                 title: 'One person may do every step',
                 meta: 'For a small school. Normally the person who asks, the person who approves and the person who pays must be different.',
-                trailing: Switch(value: v.relaxed, onChanged: (on) => switchRelax(context, on)),
+                trailing: Switch(key: const Key('relax-switch'), value: v.relaxed, onChanged: (on) => switchRelax(context, on)),
               ),
             ]),
           ..._advanceAndLoanLimits(context, s),
