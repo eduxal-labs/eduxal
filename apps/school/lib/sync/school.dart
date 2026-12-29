@@ -443,7 +443,11 @@ class SchoolSync extends ChangeNotifier {
     return false;
   }
 
-  bool get online => _ch != null && link != Link.offline;
+  /// Tests say the school is reachable (or not) without a socket; null leaves it to the real connection.
+  @visibleForTesting
+  bool? forceOnline;
+
+  bool get online => forceOnline ?? (_ch != null && link != Link.offline);
 
   /// [online] as a listenable that changes only when it flips: screens rebuild on it (School).
   final onlineNow = ValueNotifier<bool>(demoMode);
