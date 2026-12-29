@@ -318,6 +318,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     _toastOffline();
   }
 
+  /// Said once, when the step is left (a toast on each Continue would cover the buttons).
   void _toastOffline() {
     if (bell.lastOffline) {
       bell.lastOffline = false;
@@ -338,7 +339,6 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     if (step == 0 && bell.grade != null) {
       final p = bell.commit(bell.at);
       if (p != null) return toast(p, bad: true);
-      _toastOffline();
       if (!bell.lastGrade) {
         bell.jump(bell.at + 1);
         return _toTop();
@@ -556,7 +556,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           child: DrillPage(
             title: 'Make a timetable',
             subtitle: 'Step ${step + 1} of ${_steps.length} · ${_steps[step]}',
-            nav: StepNav(first: step == 0 && bell.firstGrade, last: last, onPrevious: _previous, onNext: _next, onSave: () => _make(d)),
+            nav: StepNav(first: step == 0 && bell.firstGrade, last: last, onPrevious: _previous, onNext: _next, onSave: () => _make(d), nextTip: 'Continue'),
             rail: wide ? narrow([steps]) : const [],
             children: [
               if (!wide) _StepDots(step: step, missing: missing, onTap: _go),

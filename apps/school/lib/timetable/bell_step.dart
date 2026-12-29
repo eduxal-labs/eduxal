@@ -119,29 +119,35 @@ class _Heading extends StatelessWidget {
     final g = c.grade!;
     final many = c.grades.length > 1;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Semantics(
-            button: many,
-            label: '${g.name}. Tap to go to another grade',
-            child: InkWell(
-              key: const ValueKey('bell-heading'),
-              borderRadius: BorderRadius.circular(10),
-              onTap: many ? () => _jump(context) : null,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Flexible(child: Text(g.name, style: Ex.heading(size: 22), maxLines: 2, overflow: TextOverflow.ellipsis)),
-                    if (many) ...[const SizedBox(width: 6), const Icon(Icons.unfold_more, size: 20, color: Ex.faint)],
-                  ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                button: many,
+                label: '${g.name}. Tap to go to another grade',
+                child: InkWell(
+                  key: const ValueKey('bell-heading'),
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: many ? () => _jump(context) : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(child: Text(g.name, style: Ex.heading(size: 22), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                        if (many) ...[const SizedBox(width: 6), const Icon(Icons.unfold_more, size: 20, color: Ex.faint)],
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+              Text('Grade ${c.at + 1} of ${c.grades.length}', style: Ex.text(size: 13.5, color: kMuted)),
+            ],
           ),
         ),
-        const SizedBox(width: 10),
-        Text('Grade ${c.at + 1} of ${c.grades.length}', style: Ex.text(size: 13.5, color: kMuted)),
         MakeGate(
           make: const Make('bells'),
           builder: (ctx, can) => can ? Padding(padding: const EdgeInsets.only(left: 8), child: Tip(icon: Icons.auto_fix_high, label: 'Generate', onPressed: () => openMake(ctx, const Make('bells')))) : const SizedBox.shrink(),

@@ -906,8 +906,11 @@ class BackSquare extends StatelessWidget {
 
 /// A square arrow button in [BackSquare]'s style, for moving between steps.
 class ArrowSquare extends StatelessWidget {
-  const ArrowSquare({super.key, required this.next, required this.onPressed, this.size = 48});
+  const ArrowSquare({super.key, required this.next, required this.onPressed, this.size = 48, this.tip});
   final bool next;
+
+  /// What the button says to screen readers and as its tooltip (Next, Previous).
+  final String? tip;
   final VoidCallback? onPressed;
   final double size;
   @override
@@ -926,7 +929,7 @@ class ArrowSquare extends StatelessWidget {
           borderRadius: BorderRadius.circular(size * 0.3),
           onTap: onPressed,
           child: Tooltip(
-            message: next ? 'Next' : 'Previous',
+            message: tip ?? (next ? 'Next' : 'Previous'),
             child: Icon(next ? LucideIcons.chevronRight : LucideIcons.chevronLeft, size: size * 0.5, color: on ? Ex.ink : kMuted.withValues(alpha: 0.5)),
           ),
         ),
@@ -939,7 +942,7 @@ class ArrowSquare extends StatelessWidget {
 /// on each side; the last step one full-width button that says only "Save"). Previous is hidden on
 /// the first step; on the last it sits at the left of Save.
 class StepNav extends StatelessWidget {
-  const StepNav({super.key, required this.first, required this.last, this.onPrevious, this.onNext, this.onSave, this.saving = false, this.save = 'Save'});
+  const StepNav({super.key, required this.first, required this.last, this.onPrevious, this.onNext, this.onSave, this.saving = false, this.save = 'Save', this.nextTip});
   final bool first;
   final bool last;
   final VoidCallback? onPrevious;
@@ -947,6 +950,9 @@ class StepNav extends StatelessWidget {
   final VoidCallback? onSave;
   final bool saving;
   final String save;
+
+  /// The next button's tooltip, when it is not "Next".
+  final String? nextTip;
   @override
   Widget build(BuildContext context) {
     final back = first ? null : ArrowSquare(next: false, onPressed: onPrevious);
@@ -968,7 +974,7 @@ class StepNav extends StatelessWidget {
       children: [
         ?back,
         const Spacer(),
-        ArrowSquare(next: true, onPressed: onNext),
+        ArrowSquare(next: true, onPressed: onNext, tip: nextTip),
       ],
     );
   }

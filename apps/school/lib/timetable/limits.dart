@@ -10,6 +10,7 @@
 // sent once with limits.add, then cleared.
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'package:fixnum/fixnum.dart';
 
@@ -139,7 +140,17 @@ abstract class LimitStore {
 LimitStore limitsOf(SchoolCtx s) {
   final synced = SyncedLimits(s);
   // after the current frame (this is often called while building), once per school and run
-  if (_uploaded.add(s.id)) Future.microtask(() => synced.upload(DeviceLimits(s)));
+  if (_uploaded.add(s.id)) {
+    Future.microtask(() {
+      try {
+        synced.upload(DeviceLimits(s));
+      } catch (e) {
+        // no device store yet (a test, or the app still starting): nothing to send now, the next run tries again
+        _uploaded.remove(s.id);
+        debugPrint('rules kept on this device were not sent: $e');
+      }
+    });
+  }
   return synced;
 }
 
