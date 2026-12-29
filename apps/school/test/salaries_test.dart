@@ -573,13 +573,17 @@ void main() {
       expect(find.text('Your pay is not set yet'), findsOneWidget);
     });
 
-    test('everyone on the staff gets the Pay page, and a student or a guardian who is not staff does not', () async {
+    test('everyone on the staff gets Pay under Finance, and a student or a guardian who is not staff does not', () async {
       final s = await school(can: plain, asUser: hexOf(id(3)));
-      expect(destsFor(s.access).any((d) => d.key == 'pay'), isTrue);
+      // Pay and Requests are no longer entries of their own: they are what Finance holds for someone with no finance access
+      expect(destsFor(s.access).any((d) => d.key == 'pay' || d.key == 'requests'), isFalse);
+      expect(destsFor(s.access).any((d) => d.key == 'finance'), isTrue);
+      expect(financeTabs(s.access), ['pay', 'requests']);
       final other = await school(can: const {}, asUser: hexOf(id(3)));
-      expect(destsFor(other.access).any((d) => d.key == 'pay'), isFalse);
+      expect(destsFor(other.access).any((d) => d.key == 'finance'), isFalse);
+      expect(financeTabs(other.access), isEmpty);
       expect(hasPay(s.access), isTrue);
-      expect(hasRequests(s.access), isTrue, reason: 'their own Requests page stays');
+      expect(hasRequests(s.access), isTrue, reason: 'their own Requests stay');
     });
 
     test('Home says when you were paid, in words, and only for your own paid month', () async {

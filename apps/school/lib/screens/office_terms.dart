@@ -13,6 +13,7 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
+import 'academics.dart' show scopedTerm;
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_terms.dart';
@@ -41,6 +42,7 @@ class TermsArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final a = s.access;
+    final term = scopedTerm(context)?.id;
     return SchoolWatch(
       tables: termTables,
       query: (db, s) => (
@@ -48,7 +50,8 @@ class TermsArea extends StatelessWidget {
         terms: db.select('SELECT * FROM terms ORDER BY starts DESC'),
         tts: db.select(
           'SELECT t.*, te.name AS term_name, (SELECT coalesce(sum(coalesce(sl.span, 1)), 0) FROM slots sl WHERE sl.timetable = t.id) AS n FROM timetables t LEFT JOIN terms te ON te.id = t.term '
-          'WHERE t.status != 2 ORDER BY t.status, t.updated DESC',
+          'WHERE t.status != 2 AND (? IS NULL OR t.term = ?) ORDER BY t.status, t.updated DESC',
+          [term, term],
         ),
         streams: db.select(
           'SELECT s.id, s.schedule, sc.name AS bells, (SELECT count(*) FROM placements p WHERE p.stream = s.id AND p."left" IS NULL) AS n FROM streams s '

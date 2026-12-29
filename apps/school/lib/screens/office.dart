@@ -20,6 +20,9 @@ import 'office_health.dart';
 import 'office_notices.dart';
 import 'office_people.dart';
 import 'office_roles.dart';
+import 'notices_tab.dart';
+import 'people_tabs.dart';
+import 'roles_tab.dart' show RolesPlace;
 import 'office_students.dart';
 import 'office_terms.dart';
 
@@ -31,13 +34,13 @@ class AreaSummary {
 }
 
 Widget areaPage(String key) => switch (key) {
-  'people' => const PeopleArea(),
-  'roles' => const RolesArea(),
+  'people' => const PeoplePlace(),
+  'roles' => const RolesPlace(),
   'students' => const StudentsArea(),
   'terms' => const TermsArea(),
   'exams' => const ExamsArea(),
   'fees' => const FeesArea(),
-  'notices' => const NoticesArea(),
+  'notices' => const NoticesPlace(),
   'health' => const HealthArea(),
   'discipline' => const DisciplineArea(),
   'charges' => const ChargesArea(),
@@ -55,6 +58,7 @@ AreaSummary areaSummary(SchoolCtx s, String key) => switch (key) {
   'health' => healthSummary(s),
   'discipline' => disciplineSummary(s),
   'charges' => chargesSummary(s),
+  'admin' => AreaSummary('', s.access.officeAreas.any((x) => x.key == 'health') || s.access.officeAreas.any((x) => x.key == 'discipline') ? healthSummary(s).count + disciplineSummary(s).count : 0),
   _ => recordKeys.contains(key) ? recordSummary(s, key) : const AreaSummary(''),
 };
 

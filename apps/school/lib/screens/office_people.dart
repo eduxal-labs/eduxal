@@ -157,7 +157,7 @@ const peopleTables = {'streams', 'staff', 'users', 'memberships', 'relations', '
 class PeopleArea extends StatefulWidget {
   const PeopleArea({super.key, this.tab = 'staff', this.only = false});
 
-  /// The list to open on; [only] shows it by itself, as a section of School > People.
+  /// The list to open on; [only] shows it by itself, as a part of People > Staff.
   final String tab;
   final bool only;
   @override

@@ -20,7 +20,10 @@ import 'salary_data.dart';
 bool hasPay(Access access) => access.staff && (access.anywhere('payslips', 'mine') || access.anywhere('advances', 'request'));
 
 class StaffPayPage extends StatelessWidget {
-  const StaffPayPage({super.key});
+  const StaffPayPage({super.key, this.inside = false});
+
+  /// A tab of Finance: just the lists, the tab brings the title and the button.
+  final bool inside;
 
   @override
   Widget build(BuildContext context) {
@@ -36,12 +39,7 @@ class StaffPayPage extends StatelessWidget {
       builder: (context, d) {
         final canAsk = s.access.anywhere('advances', 'request');
         final last = d.slips.isEmpty ? null : d.slips.first;
-        return AreaPage(
-          title: 'Pay',
-          subtitle: 'Your payslips and advances',
-          action: canAsk ? 'Ask for an advance' : null,
-          onAction: () => requestAdvance(context),
-          children: [
+        final children = <Widget>[
             if (last != null)
               Group(title: 'Latest', top: 18, children: [
                 Item(
@@ -79,7 +77,14 @@ class StaffPayPage extends StatelessWidget {
                 ),
               if (d.advances.isEmpty) Item(icon: Icons.hourglass_empty, tint: Tint.muted, title: 'No advances', meta: d.room.basic == null ? 'Your pay is not set yet.' : 'You can ask for up to ${s.cash(d.room.free)} now (${d.room.rules.capWords} outstanding at a time).'),
             ]),
-          ],
+        ];
+        if (inside) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+        return AreaPage(
+          title: 'Pay',
+          subtitle: 'Your payslips and advances',
+          action: canAsk ? 'Ask for an advance' : null,
+          onAction: () => requestAdvance(context),
+          children: children,
         );
       },
     );

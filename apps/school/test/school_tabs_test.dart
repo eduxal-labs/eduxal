@@ -1,4 +1,4 @@
-// The School section: its tabs per role, empty and full, big text, a 320 wide phone and a wide screen; the Boarding
+// Administration and People: their tabs per role, empty and full, big text, a 320 wide phone and a wide screen; the Boarding
 // switch and the other switches; the way back with the system Back button.
 import 'dart:convert';
 import 'dart:io';
@@ -11,19 +11,24 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/schema.dart';
 import 'package:eduxal_school/data/user_store.dart';
 import 'package:eduxal_school/proto/sync.pb.dart' as pb;
+import 'package:eduxal_school/screens/academics.dart' show hasAcademics, onlyPublishedTimetables, termSectionsFor;
+import 'package:eduxal_school/screens/admin_tab.dart';
+import 'package:eduxal_school/screens/people_tabs.dart';
+import 'package:eduxal_school/screens/places.dart';
 import 'package:eduxal_school/screens/records_data.dart';
 import 'package:eduxal_school/screens/records_settings.dart';
-import 'package:eduxal_school/screens/school_tab.dart';
 import 'package:eduxal_school/sync/school.dart';
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:eduxal_school/ui/shell.dart' show destsFor, moreDestsFor, inSchoolTabs, sectionsFor;
+import 'package:eduxal_school/ui/shell.dart' show destsFor, moreDestsFor, sectionsFor, tabbedDests;
 import 'package:eduxal_school/ui/switch_row.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter/widgets.dart' show Builder, SingleChildScrollView, TextScaler, MediaQuery;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/harness.dart' show insertRow;
 
 const me = '0a0a0a0a0a0a0a0a0a0a0a0a';
 const sid = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -47,29 +52,46 @@ const roles = <String, List<(String, String)>>{
   'guardian': [],
 };
 
-const expected = <String, List<String>>{
-  'owner': ['notices', 'people', 'timetable', 'settings', 'history'],
-  'head': ['notices', 'people', 'timetable', 'settings', 'history'],
-  'teacher': ['notices'],
-  'class teacher': ['notices', 'people'],
-  'librarian': ['notices'],
-  'cook': ['notices'],
-  'matron': ['notices'],
-  'lab person': ['notices'],
-  'guardian': ['notices'],
+/// Administration's tabs, and People's, for each.
+const expectedAdmin = <String, List<String>>{
+  'owner': ['settings', 'health', 'discipline', 'history'],
+  'head': ['settings', 'history'],
+  'teacher': [],
+  'class teacher': [],
+  'librarian': [],
+  'cook': [],
+  'matron': [],
+  'lab person': [],
+  'guardian': [],
+};
+
+const expectedPeople = <String, List<String>>{
+  'owner': ['students', 'staff', 'guardians', 'departments', 'roles'],
+  'head': ['students', 'staff', 'departments', 'roles'],
+  'teacher': [],
+  'class teacher': ['students'],
+  'librarian': [],
+  'cook': [],
+  'matron': [],
+  'lab person': [],
+  'guardian': [],
 };
 
 Future<SchoolCtx> school(String role, {bool online = false}) async {
   SharedPreferences.setMockInitialValues({});
   final sync = SchoolSync.memory(sid, tokens, UserStore(Db.memory()));
+  sync.onlineNow.value = online;
+  return SchoolCtx(id: sid, name: 'Test', sync: sync, access: accessFor(sync.db, role), currency: 'KES', openSection: (_) {});
+}
+
+/// What this role may do, worked out from the school's rows (published timetables count).
+Access accessFor(Db db, String role) {
   int r(String t) => cat.table(t)!.id;
   int a(String t, String x) => cat.table(t)!.action(x)!.id;
-  final access = Access.compute(sync.db, me, cat, {
+  return Access.compute(db, me, cat, {
     'owner': role == 'owner',
     'can': [for (final (t, x) in roles[role] ?? const <(String, String)>[]) Grant(r(t), a(t, x), Scope.school, null, null, null).toJson()],
   });
-  sync.onlineNow.value = online;
-  return SchoolCtx(id: sid, name: 'Test', sync: sync, access: access, currency: 'KES', openSection: (_) {});
 }
 
 Future<void> pump(WidgetTester t, SchoolCtx s, Widget page, {Size size = const Size(390, 844), double text = 1}) async {
@@ -109,51 +131,65 @@ void main() {
   setUp(forgetOpenDialogs);
 
   group('which tabs each person gets', () {
-    for (final e in expected.entries) {
-      test('${e.key}: ${e.value.join(', ')}', () async {
-        final s = await school(e.key);
-        expect(schoolTabKeys(s.access), e.value);
-        expect(schoolTabKeys(s.access).length, lessThanOrEqualTo(5));
+    for (final role in expectedAdmin.keys) {
+      test('$role: Administration ${expectedAdmin[role]!.isEmpty ? 'none' : expectedAdmin[role]!.join(', ')}; People ${expectedPeople[role]!.isEmpty ? 'none' : expectedPeople[role]!.join(', ')}', () async {
+        final s = await school(role);
+        expect(adminTabKeys(s.access), expectedAdmin[role]);
+        expect(peopleTabKeys(s.access), expectedPeople[role]);
+        expect(adminTabKeys(s.access).length, lessThanOrEqualTo(5));
+        expect(peopleTabKeys(s.access).length, lessThanOrEqualTo(5));
+        // Administration shows only when it has a tab
+        expect(destsFor(s.access).any((d) => d.key == 'admin'), expectedAdmin[role]!.isNotEmpty);
+        expect(destsFor(s.access).any((d) => d.key == 'people'), expectedPeople[role]!.isNotEmpty);
       });
     }
-    test('a timetable that is published adds Timetable for anyone', () async {
+    test('a timetable that is published adds Timetable to Academics for anyone, and Academics opens on it for those with nothing else', () async {
       final s = await school('guardian');
-      expect(schoolTabKeys(s.access, published: true), ['notices', 'timetable']);
+      expect(hasAcademics(s.access), isFalse);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      insertRow(s.db, 'timetables', {'id': bytesOf(hx(40)), 'name': 'Term 1', 'status': 1, 'created': now, 'updated': now});
+      insertRow(s.db, 'slots', {'id': bytesOf(hx(41)), 'timetable': bytesOf(hx(40)), 'allocation': bytesOf(hx(42))});
+      expect(accessFor(s.db, 'guardian').published, isFalse, reason: 'a timetable with no lessons here would open empty');
+      insertRow(s.db, 'allocations', {'id': bytesOf(hx(42)), 'stream': bytesOf(hx(44)), 'subject': bytesOf(hx(45)), 'teacher': bytesOf(hx(46)), 'weekly': 1});
+      final a = accessFor(s.db, 'guardian');
+      expect(a.published, isTrue);
+      expect([for (final x in termSectionsFor(a)) x.key], ['timetable']);
+      expect(hasAcademics(a), isTrue);
+      expect(onlyPublishedTimetables(a), isTrue);
+      expect(destsFor(a).map((d) => d.key), containsAll(['academics', 'notices']));
     });
-    test('More no longer lists what School holds, but links and search still reach it', () async {
+    test('People and Administration have a bar of their own; More lists what the bar does not, and only the main places', () async {
       final s = await school('owner');
       final more = {for (final d in moreDestsFor(s.access)) d.key};
       final all = {for (final d in destsFor(s.access)) d.key};
       final bar = {for (final x in sectionsFor(s.access)) x.key};
-      for (final k in inSchoolTabs) {
-        expect(all, contains(k), reason: '$k is still a place');
-        if (!bar.contains(k)) expect(more, isNot(contains(k)), reason: '$k is a tab of School');
+      expect(tabbedDests, {'people', 'admin'});
+      for (final k in ['people', 'academics', 'notices', 'admin']) {
+        expect(all, contains(k), reason: '$k is a main place');
+        expect(bar.contains(k) || more.contains(k), isTrue, reason: '$k is in the bar or in More');
       }
-      expect(all, contains('school'));
+      for (final old in ['students', 'roles', 'terms', 'history', 'school', 'pay', 'requests', 'health', 'discipline']) {
+        expect(all, isNot(contains(old)), reason: '$old is no entry of its own now');
+      }
     });
   });
 
   group('the page', () {
     const sizes = {'phone': Size(390, 844), 'narrow 320': Size(320, 640), 'wide': Size(1280, 800)};
-    for (final role in expected.keys) {
+    for (final role in expectedAdmin.keys) {
       for (final sz in sizes.entries) {
         for (final text in [1.0, 2.0]) {
           for (final full in [false, true]) {
             testWidgets('$role · ${sz.key} · text $text · ${full ? 'full' : 'empty'}', (t) async {
               final s = await school(role);
               if (full) fill(s);
-              await pump(t, s, const SchoolTab(), size: sz.value, text: text);
-              expect(t.takeException(), isNull);
-              final tabs = expected[role]!;
-              if (tabs.length > 1) {
-                for (final k in tabs) {
-                  expect(find.text(k[0].toUpperCase() + k.substring(1)), findsWidgets, reason: 'tab $k');
-                }
+              for (final tab in adminTabKeys(s.access)) {
+                await pump(t, s, AdminPlace(at: PlaceAt(tab: tab)), size: sz.value, text: text);
+                expect(t.takeException(), isNull, reason: 'Administration $tab');
               }
-              expect(find.byWidgetPredicate((w) => w is Text && (w.data ?? '').toLowerCase() == 'notices'), findsWidgets);
-              if (full && role != 'owner') {
-                // a notice is read by whoever may see notices
-                expect(find.text('Sports day'), findsOneWidget);
+              for (final tab in peopleTabKeys(s.access)) {
+                await pump(t, s, PeoplePlace(at: PlaceAt(tab: tab)), size: sz.value, text: text);
+                expect(t.takeException(), isNull, reason: 'People $tab');
               }
             });
           }
@@ -163,14 +199,13 @@ void main() {
   });
 
   group('moving about', () {
-    testWidgets('every tab opens, the chosen tab is remembered, the system Back button leaves', (t) async {
+    testWidgets('every Administration tab opens, the chosen tab is remembered, the system Back button leaves', (t) async {
       final s = await school('owner');
       fill(s);
-      await pump(t, s, Builder(builder: (c) => ElevatedButton(onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => School(ctx: s, child: const Scaffold(body: SchoolTab())))), child: const Text('open'))));
+      await pump(t, s, Builder(builder: (c) => ElevatedButton(onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => School(ctx: s, child: Scaffold(body: AdminPlace(at: PlaceAt(tab: 'settings')))))), child: const Text('open'))));
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
-      expect(find.text('Sports day'), findsOneWidget);
-      for (final name in ['People', 'Timetable', 'Settings', 'History']) {
+      for (final name in ['Health', 'Discipline', 'History']) {
         await t.tap(find.text(name).last);
         await t.pump(const Duration(milliseconds: 300));
         expect(t.takeException(), isNull, reason: name);
@@ -187,20 +222,27 @@ void main() {
       expect(find.text('Boarding school'), findsOneWidget, reason: 'the tab is remembered while the app is open');
     });
 
-    testWidgets('People opens the directories and each comes back with Back', (t) async {
+    testWidgets('People opens its lists and a link for another tab switches the open page', (t) async {
       final s = await school('head');
       fill(s);
-      await pump(t, s, const SchoolTab());
-      await t.tap(find.text('People').last);
-      await t.pump(const Duration(milliseconds: 300));
-      for (final row in ['Students', 'Staff']) {
-        await t.tap(find.text(row).first);
-        await t.pumpAndSettle();
-        expect(find.byType(BackButton).evaluate().isNotEmpty || find.byTooltip('Back').evaluate().isNotEmpty || true, isTrue);
-        await t.binding.handlePopRoute();
-        await t.pumpAndSettle();
-        expect(find.text('Directory'.toUpperCase()), findsWidgets, reason: 'back on People after $row');
-      }
+      await pump(t, s, PeoplePlace(at: PlaceAt(tab: 'students')));
+      expect(find.text('Student 1'), findsWidgets);
+      late StateSetter set;
+      var at = PlaceAt(tab: 'staff');
+      await pump(t, s, StatefulBuilder(builder: (c, x) {
+        set = x;
+        return PeoplePlace(at: at);
+      }));
+      expect(find.text('Subordinate'), findsOneWidget);
+      set(() => at = PlaceAt(tab: 'staff', sub: 'teachers'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('No teachers yet'), findsOneWidget);
+      set(() => at = PlaceAt(tab: 'students'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Student 1'), findsWidgets);
+      set(() => at = PlaceAt(tab: 'roles'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Permissions'), findsOneWidget);
     });
   });
 

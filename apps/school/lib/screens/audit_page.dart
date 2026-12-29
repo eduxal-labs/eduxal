@@ -1,4 +1,4 @@
-// More > School > History of changes (audit.view): every change the school engine accepted, newest
+// Administration > History of changes (audit.view): every change the school engine accepted, newest
 // first, read over HTTP from GET /schools/{id}/audit (the device never holds the audit table). The
 // engine reads months past the first year from storage through the same route, so paging back simply
 // keeps going. Filters (person, area, dates) sit behind the filter icon; the download icon saves the

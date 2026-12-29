@@ -1,8 +1,7 @@
-// Academics (Geek, Dec 25): exams, grades, fees, health, discipline and notices belong to a term, so
-// they live inside one. The Academics destination lists the school's terms grouped by year (a line
-// between years, a badge on the current term) or an empty state. Opening a term gives a page with a
-// back button and its own bottom bar (a rail on desktop) holding the sections this person may open;
-// each section shows that term only (TermScope, read with termIn).
+// Academics: the school's terms grouped by year (a line between years, a badge on the current term) or an empty state. Opening a
+// term gives a page with a back button and its own bottom bar (a rail on desktop) holding the sections this person may open:
+// Grades, Exams, Timetable; each shows that term only (TermScope). Someone who has nothing else here but may see a published
+// timetable gets Academics opening straight on the published timetables.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -15,12 +14,13 @@ import '../ui/scope.dart';
 import 'children_data.dart' show Term, currentTerm;
 import 'office_a_terms.dart' show createTerm, editTerm;
 import 'office_terms.dart' show nextTermName;
-import 'office_discipline.dart';
 import 'grades.dart';
 import 'grades_class.dart' show deleteTerm;
 import 'office_exams.dart';
-import 'office_health.dart';
-import 'office_notices.dart';
+import 'office_terms.dart' show TermsArea;
+import 'places.dart' show termKeys;
+import 'school_timetable.dart' show TimetablePage;
+import '../data/db.dart';
 
 /// The term a section inside a term page shows.
 class TermScope extends InheritedWidget {
@@ -48,13 +48,14 @@ class TermSection {
 const _sections = [
   TermSection('grades', 'Grades', Icons.school_outlined),
   TermSection('exams', 'Exams', Icons.description_outlined),
-  TermSection('health', 'Health', Icons.medical_services_outlined),
-  TermSection('discipline', 'Discipline', Icons.flag_outlined),
-  TermSection('notices', 'Notices', Icons.campaign_outlined),
+  TermSection('timetable', 'Timetable', Icons.event_outlined),
 ];
 
-/// The sections that sit inside a term (the office areas that moved there, and grades).
-const termAreas = {'grades', 'exams', 'health', 'discipline', 'notices'};
+/// The sections that sit inside a term.
+const termAreas = termKeys;
+
+/// Who keeps the timetables (the Terms area): they get all of them, and make them.
+bool keepsTimetables(Access a) => a.officeAreas.any((x) => x.key == 'terms');
 
 /// The sections this person may open inside a term.
 List<TermSection> termSectionsFor(Access a) {
@@ -62,20 +63,76 @@ List<TermSection> termSectionsFor(Access a) {
   return [
     for (final t in _sections)
       // Grades = the school's grades and classes: for teachers and whoever runs students or classes
-      if (t.key == 'grades' ? a.teaching.isNotEmpty || areas.contains('students') || areas.contains('terms') : areas.contains(t.key)) t,
+      if (switch (t.key) {
+        'grades' => a.teaching.isNotEmpty || areas.contains('students') || areas.contains('terms'),
+        'timetable' => areas.contains('terms') || a.published,
+        _ => areas.contains(t.key),
+      })
+        t,
   ];
 }
 
 bool hasAcademics(Access a) => termSectionsFor(a).isNotEmpty;
 
-Widget _sectionPage(String key) => switch (key) {
+/// Nothing in Academics but the published timetables: it opens straight on them, with no list of terms.
+bool onlyPublishedTimetables(Access a) {
+  final sections = termSectionsFor(a);
+  return sections.isNotEmpty && sections.every((t) => t.key == 'timetable') && !keepsTimetables(a);
+}
+
+Widget _sectionPage(String key, Access a) => switch (key) {
   'grades' => const GradesArea(),
   'exams' => const ExamsArea(),
-  'health' => const HealthArea(),
-  'discipline' => const DisciplineArea(),
-  'notices' => const NoticesArea(),
+  'timetable' => keepsTimetables(a) ? const TermsArea() : const PublishedTimetables(),
   _ => const SizedBox.shrink(),
 };
+
+/// Timetables that are published and have lessons this person may see (one with no lessons here would open empty), newest term
+/// first. With a `term`, that term's only.
+List<Map<String, Object?>> publishedTimetables(Db db, {Object? term}) => [
+  for (final t in db.select(
+    '''SELECT t.id, t.name, t.updated, tm.name AS term,
+                    (SELECT count(DISTINCT a.stream) FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = t.id) AS classes
+             FROM timetables t LEFT JOIN terms tm ON tm.id = t.term WHERE t.status = 1 AND (? IS NULL OR t.term = ?) ORDER BY tm.starts DESC''',
+    [term, term],
+  ))
+    if (((t['classes'] as int?) ?? 0) > 0) t,
+];
+
+/// Published timetables, for everyone who does not keep them: those of the term open, or all of them when none is open.
+class PublishedTimetables extends StatelessWidget {
+  const PublishedTimetables({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final scoped = scopedTerm(context);
+    return SchoolWatch<List<Map<String, Object?>>>(
+      tables: const {'timetables', 'slots', 'streams', 'allocations', 'terms'},
+      query: (db, s) => publishedTimetables(db, term: scoped?.id),
+      builder: (context, tts) => SectionPage(
+        children: [
+          const Heading('Timetable'),
+          Group(
+            title: 'Published',
+            count: tts.length,
+            top: 18,
+            empty: 'No timetable has been published yet.',
+            children: [
+              for (final t in tts)
+                Item(
+                  icon: Icons.calendar_view_week_outlined,
+                  tint: Tint.teal,
+                  title: (t['name'] as String?) ?? 'Timetable',
+                  meta: '${scoped == null && t['term'] != null ? '${t['term']} · ' : ''}Published · ${plural((t['classes'] as int?) ?? 0, 'class', 'classes')}',
+                  action: 'View',
+                  onTap: () => go(context, TimetablePage(id: hexOf(t['id']))),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class AcademicsScreen extends StatelessWidget {
   const AcademicsScreen({super.key});
@@ -83,6 +140,7 @@ class AcademicsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
+    if (onlyPublishedTimetables(s.access)) return const PublishedTimetables();
     return SchoolWatch<List<(int, Term)>>(
       tables: const {'terms'},
       query: (db, s) => [
@@ -124,6 +182,14 @@ class AcademicsScreen extends StatelessWidget {
                 addLabel: 'Create a term',
                 onAdd: canCreate ? () => createTerm(context) : null,
                 make: const Make('terms'),
+              ),
+            // before the first term, the classes, bell times and teaching days (kept on the Timetable page of each term) still have a way in
+            if (terms.isEmpty && keepsTimetables(s.access))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: CardList([
+                  Item(icon: Icons.event_outlined, title: 'Classes and bell times', meta: 'Classes, bell times and teaching days', chevron: true, onTap: () => go(context, const TermsArea())),
+                ]),
               ),
             if (terms.isNotEmpty && canCreate && !terms.any((t) => t.starts > now))
               Padding(
@@ -210,7 +276,7 @@ class _TermPageState extends State<TermPage> {
     final at = i < 0 ? 0 : i;
     final body = TermScope(
       term: widget.term,
-      child: KeyedSubtree(key: ValueKey(sections[at].key), child: _sectionPage(sections[at].key)),
+      child: KeyedSubtree(key: ValueKey(sections[at].key), child: _sectionPage(sections[at].key, s.access)),
     );
     if (isWide(context)) {
       return Scaffold(

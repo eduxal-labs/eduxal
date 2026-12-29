@@ -1,5 +1,7 @@
-// Finance: a main tab for people who handle the school's money. Overview, Fees, Expenses, Requests, Salaries (Staff, Runs, Advances).
-// Its settings (payment details, currency, time zone, small school) are in School > Settings > Finance.
+// Finance: a main menu that opens directly. Those who handle the school's money get Overview, Fees, Expenses, Requests, Salaries
+// (Staff, Runs, Advances) and Pay (their own pay, when they have any). Everyone else gets only their own Pay and their own
+// Requests, as tabs when both and as the page itself when one.
+// Its settings (payment details, currency, time zone, small school) are in Administration > Settings.
 // The server holds every rule (whole cents, no edits after posting, closed months, who may approve); this screen asks
 // and shows what the school answers. Nothing is posted twice: each new row gets its id here and the same id is resent.
 
@@ -20,7 +22,11 @@ import 'office_fees.dart' show FeesIndex;
 import 'expense_page.dart';
 import 'finance_more.dart';
 import 'finance_requests.dart';
+import 'places.dart' show PlaceAt;
 import 'purchases.dart';
+import 'requests.dart';
+import 'staff_pay.dart';
+import 'salaries_advances.dart' show requestAdvance;
 import 'salaries.dart';
 import 'salaries_runs.dart' show newRun;
 
@@ -30,34 +36,50 @@ int _now() => DateTime.now().millisecondsSinceEpoch;
 
 /// Rows a screen has sent and the school has not answered yet show at once; a refusal removes them with a reason (the sync does that).
 class FinanceScreen extends StatefulWidget {
-  const FinanceScreen({super.key, this.tab});
+  const FinanceScreen({super.key, this.tab, this.at});
   final String? tab;
+
+  /// A request to open a tab of a Finance that is already open (a link to Pay or Requests).
+  final PlaceAt? at;
   @override
   State<FinanceScreen> createState() => _FinanceScreenState();
 }
 
 /// The tabs of Finance this person may open, with their labels.
-List<(String, String)> financeTabsOf(Access a) => [
-  ('overview', 'Overview'),
-  if (a.officeAreas.any((x) => x.key == 'fees')) ('fees', 'Fees'),
-  if (a.anywhere('expenses', 'list')) ('expenses', 'Expenses'),
-  if (a.anywhere('purchases', 'list')) ('requests', 'Requests'),
-  if (a.anywhere('runs', 'list') || a.anywhere('payslips', 'mine')) ('salaries', 'Salaries'),
-];
+List<(String, String)> financeTabsOf(Access a) => hasFinance(a)
+    ? [
+        ('overview', 'Overview'),
+        if (a.officeAreas.any((x) => x.key == 'fees')) ('fees', 'Fees'),
+        if (a.anywhere('expenses', 'list')) ('expenses', 'Expenses'),
+        if (a.anywhere('purchases', 'list')) ('requests', 'Requests'),
+        if (a.anywhere('runs', 'list') || a.anywhere('payslips', 'mine')) ('salaries', 'Salaries'),
+        if (hasPay(a)) ('pay', 'Pay'),
+      ]
+    : [if (hasPay(a)) ('pay', 'Pay'), if (hasRequests(a)) ('requests', 'Requests')];
+
+/// Whether Finance is a menu for this person: money work, their own pay, or their own requests.
+bool hasFinanceMenu(Access a) => financeTabsOf(a).isNotEmpty;
 
 /// The tab keys of [financeTabsOf].
 List<String> financeTabs(Access a) => [for (final t in financeTabsOf(a)) t.$1];
 
 class _FinanceScreenState extends State<FinanceScreen> {
-  late String _tab = widget.tab ?? 'overview';
+  late String _tab = widget.at?.tab ?? widget.tab ?? 'overview';
   String _sal = 'staff';
+
+  @override
+  void didUpdateWidget(covariant FinanceScreen old) {
+    super.didUpdateWidget(old);
+    if (!identical(widget.at, old.at) && widget.at?.tab != null) _tab = widget.at!.tab!;
+    if (widget.tab != old.tab && widget.tab != null) _tab = widget.tab!;
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
     final a = s.access;
     final tabs = financeTabsOf(a);
-    final tab = tabs.any((t) => t.$1 == _tab) ? _tab : 'overview';
+    final tab = tabs.any((t) => t.$1 == _tab) ? _tab : tabs.first.$1;
     return SchoolWatch<FinanceNumbers>(
       tables: const {'tallies', 'terms', 'categories', 'expenses', 'purchases', 'runs', 'payslips', 'pay', 'staff', 'users', 'needs', 'deliveries', 'closings', 'settings', 'advances'},
       query: (db, s) => FinanceNumbers(db),
@@ -73,6 +95,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           'salaries' when salaryTab == 'staff' && a.anywhere('pay', 'set') => 'Set pay',
           'salaries' when salaryTab == 'runs' && canRun => 'New run',
           'fees' when a.anywhere('structures', 'plan') => 'New fee structure',
+          'pay' when a.anywhere('advances', 'request') => 'Ask for an advance',
           _ => null,
         };
         return AreaPage(
@@ -84,17 +107,19 @@ class _FinanceScreenState extends State<FinanceScreen> {
             'requests' => () => newPurchase(context),
             'salaries' => salaryTab == 'runs' ? () => newRun(context, onStaff: () => setState(() => _sal = 'staff')) : () => pickStaff(context),
             'fees' => () => newStructure(context),
+            'pay' => () => requestAdvance(context),
             _ => null,
           },
           make: switch (tab) { 'expenses' => const Make('expenses'), 'requests' => const Make('purchases'), 'salaries' => const Make('payroll'), 'fees' => const Make('structures'), _ => null },
-          tabs: Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
+          tabs: tabs.length < 2 ? null : Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
           children: [
             TabBody(
               id: tab,
               child: switch (tab) {
                 'fees' => const FeesIndex(),
                 'expenses' => ExpensesTab(n: n),
-                'requests' => const RequestsTab(),
+                'requests' => hasFinance(a) ? const RequestsTab() : const RequestsPage(inside: true),
+                'pay' => const StaffPayPage(inside: true),
                 'salaries' => SalariesTab(sub: _sal, onSub: (v) => setState(() => _sal = v)),
                 _ => FinanceOverview(n: n, cash: s.cash),
               },

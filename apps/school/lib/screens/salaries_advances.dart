@@ -82,7 +82,7 @@ class AdvancesTab extends StatelessWidget {
                   ),
               ]),
           if (d.rows.isEmpty)
-            EmptyPage(icon: Icons.request_quote_outlined, title: 'No advances yet', body: 'Staff ask for an advance on their own Pay page. You see each request here, approve or refuse it, and pay it out. The runs take it back.'),
+            EmptyPage(icon: Icons.request_quote_outlined, title: 'No advances yet', body: 'Staff ask for an advance on their own Pay tab in Finance. You see each request here, approve or refuse it, and pay it out. The runs take it back.'),
           Group(title: 'The school\'s limits', top: 18, children: [
             Item(
               key: const Key('advance-limits'),

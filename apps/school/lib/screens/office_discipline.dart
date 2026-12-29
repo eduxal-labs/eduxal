@@ -1,4 +1,4 @@
-// Office > Discipline: incidents waiting for a decision (grouped by event: several students
+// Administration > Discipline: incidents waiting for a decision (grouped by event: several students
 // reported together share an event id), decisions guardians have not been told about, open ones
 // to close, and this term's list. Reporting an incident takes several students at once.
 
@@ -11,7 +11,8 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
-import 'academics.dart' show scopedTerm;
+import 'term_label.dart';
+import '../ui/paging.dart';
 import '../ui/scope.dart';
 import 'area_requests.dart' show RequestsRow;
 import 'office.dart';
@@ -53,35 +54,38 @@ List<Event> events(Db db, String where, [List<Object?> args = const []]) {
 
 String _classes(Db db, Event e) => {for (final r in e.rows) studentClass(db, r['student'])}.where((x) => x.isNotEmpty).join(', ');
 
-class DisciplineArea extends StatelessWidget {
+/// Discipline: what waits for a decision, what waits to be told or closed, then every incident (newest first, in pages, each with
+/// its term and an optional filter by term). An incident's date decides its term.
+class DisciplineArea extends StatefulWidget {
   const DisciplineArea({super.key});
+  @override
+  State<DisciplineArea> createState() => _DisciplineAreaState();
+}
+
+class _DisciplineAreaState extends State<DisciplineArea> {
+  int _limit = pageSize;
+  String? _term;
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final scoped = scopedTerm(context);
-    return SchoolWatch<(List<Event>, List<Event>, List<Event>, List<Map<String, Object?>>, int)>(
-      tables: const {'incidents', 'students', 'placements'},
+    return SchoolWatch<(List<Event>, List<Event>, List<Event>, List<Map<String, Object?>>, List<TermSpan>)>(
+      tables: const {'incidents', 'students', 'placements', 'terms'},
       query: (db, s) {
-        // the current term; before the first term starts (or between terms), the last 90 days
-        final term = scoped ?? currentTerm(db);
-        final now = DateTime.now().millisecondsSinceEpoch;
-        final since = term == null || (scoped == null && term.starts > now) ? now - 90 * 86400000 : term.starts;
-        final until = scoped?.ends ?? now + 86400000;
+        final terms = termSpans(db);
+        final (where, args) = termWhere('i.created', terms.where((t) => t.id == _term).firstOrNull);
         return (
           events(db, 'i.status = 0 AND i.action IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NOT NULL'),
-          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE i.created >= ? AND i.created <= ? ORDER BY i.created DESC', [
-            since,
-            until,
-          ]),
-          since,
+          // one more than shown, to know whether there is more
+          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE $where ORDER BY i.created DESC LIMIT ?', [...args, _limit + 1]),
+          terms,
         );
       },
       builder: (context, v) {
-        final (waiting, untold, open, term, since) = v;
-        final inTerm = (scoped ?? currentTerm(s.db))?.starts == since;
+        final (waiting, untold, open, all, terms) = v;
+        final term = all.take(_limit).toList();
         final canDecide = s.access.anywhere('incidents', 'decide');
         final canNotify = s.access.anywhere('incidents', 'notify');
         final canClose = s.access.anywhere('incidents', 'close');
@@ -155,20 +159,25 @@ class DisciplineArea extends StatelessWidget {
               ],
             ),
             TableGroup(
-              title: inTerm ? 'This term' : 'Last 90 days',
-              cols: const [Col('Date', 1), Col('What', 3), Col('Student', 3), Col('Decision', 2)],
-              empty: inTerm ? 'No incidents this term.' : 'No incidents in the last 90 days.',
+              title: 'Incidents',
+              cols: const [Col('Date', 1), Col('Term', 1), Col('What', 3), Col('Student', 3), Col('Decision', 2)],
+              empty: _term == null ? 'No incidents yet.' : 'No incidents in this term.',
+              trailing: TermFilter(terms: terms, value: _term, onChanged: (t) => setState(() {
+                _term = t;
+                _limit = pageSize;
+              })),
               rows: [
                 for (final r in term)
                   Row4(
                     [
                       shortDate(r['created'] as int?),
+                      termNameAt(terms, r['created'] as int?) ?? '',
                       (r['description'] as String?) ?? '',
                       '${r['sname']} · ${studentClass(s.db, r['student'])}',
                       r['action'] == null ? 'Waiting' : decisions[((r['action'] as int?) ?? 0).clamp(0, 4)],
                     ],
                     title: (r['sname'] as String?) ?? '',
-                    meta: '${r['description']} · ${shortDate(r['created'] as int?)}',
+                    meta: '${r['description']} · ${shortDate(r['created'] as int?)}${termNameAt(terms, r['created'] as int?) == null ? '' : ' · ${termNameAt(terms, r['created'] as int?)}'}',
                     right: r['action'] == null ? 'Waiting' : decisions[((r['action'] as int?) ?? 0).clamp(0, 4)],
                     rightTint: r['action'] == null ? Tint.red : Tint.muted,
                     icon: Icons.flag_outlined,
@@ -177,6 +186,7 @@ class DisciplineArea extends StatelessWidget {
                   ),
               ],
             ),
+            if (all.length > term.length) ShowMore(shown: term.length, onPressed: () => setState(() => _limit += pageSize)),
           ],
         );
       },
@@ -353,7 +363,7 @@ class _DecideSheetState extends State<_DecideSheet> {
             value: tell,
             onChanged: (v) => setState(() => tell = v),
             title: Text('Tell guardians now', style: Ex.text(size: 15, weight: FontWeight.w600)),
-            subtitle: Text('Or tell them later from the Discipline page', style: Ex.text(size: 13, color: kMuted)),
+            subtitle: Text('Or tell them later from Administration, Discipline', style: Ex.text(size: 13, color: kMuted)),
           ),
         ),
         SheetButtons(primary: tell ? 'Decide' : 'Save', onPrimary: _save),

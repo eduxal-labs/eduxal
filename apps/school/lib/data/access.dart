@@ -123,8 +123,8 @@ class Area {
 }
 
 const areas = [
-  Area('people', 'People', ['memberships', 'staff', 'teachers', 'departments', 'assignments']),
-  Area('roles', 'Roles and access', ['roles', 'relations', 'permissions']),
+  Area('people', 'Staff', ['memberships', 'staff', 'teachers', 'departments', 'assignments']),
+  Area('roles', 'Roles', ['roles', 'relations', 'permissions']),
   Area('students', 'Students', ['students', 'placements', 'identifiers', 'guardians']),
   Area('terms', 'Timetable', ['terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'allocations']),
   Area('exams', 'Exams and reports', ['exams', 'papers', 'reports', 'lines']),
@@ -193,7 +193,7 @@ class Grant {
 const storeGuard = 11;
 
 class Access {
-  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.shut = const {}, this.self, this.online = false, this.offline = true, this.test = false, this.teacher = false, this.staff = false, this.boarding = false});
+  Access._(this.me, this.owner, this.grants, this.held, this.children, this.teaching, this.classStreams, this.catalogue, this._rel, this._paths, {this.shut = const {}, this.self, this.online = false, this.offline = true, this.test = false, this.teacher = false, this.staff = false, this.boarding = false, this.published = false});
 
   /// This is the online school (lib/online/), and whether I am one of its teachers.
   final bool online;
@@ -207,6 +207,9 @@ class Access {
 
   /// The school's boarding setting is on (keeping.boarding): Boarding shows only then.
   final bool boarding;
+
+  /// A timetable is published and has lessons: everyone may see it (Academics > Timetable).
+  final bool published;
 
   /// A Test school (either type): shows the Test tools. It shows exactly its own type's screens.
   final bool test;
@@ -393,7 +396,16 @@ class Access {
       }
     }
     final shut = {for (final r in db.select('SELECT id FROM streams WHERE closed IS NOT NULL')) hexOf(r['id'])};
-    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, shut: shut, self: self, online: online, offline: offline, test: test, boarding: _boardingSetting(db), teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0, staff: db.count('SELECT count(*) FROM staff WHERE user = ? AND status <> 2', [me]) > 0);
+    return Access._(meHex, owner, grants, held, children, teaching, classStreams, catalogue, rel, paths, shut: shut, self: self, online: online, offline: offline, test: test, boarding: _boardingSetting(db), published: _anyPublished(db), teacher: online && db.count('SELECT count(*) FROM teachers WHERE user = ?', [me]) > 0, staff: db.count('SELECT count(*) FROM staff WHERE user = ? AND status <> 2', [me]) > 0);
+  }
+
+  /// A published timetable with lessons in it (one with none would open empty).
+  static bool _anyPublished(Db db) {
+    try {
+      return db.count('SELECT count(*) FROM timetables t WHERE t.status = 1 AND EXISTS (SELECT 1 FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = t.id)') > 0;
+    } catch (_) {
+      return false;
+    }
   }
 
   static bool _boardingSetting(Db db) {

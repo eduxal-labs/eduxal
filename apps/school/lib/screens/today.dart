@@ -89,7 +89,7 @@ class TodayScreen extends StatelessWidget {
                         children: [
                           Icon(Icons.check_circle_outline, size: 18, color: Tint.teal.fg),
                           const SizedBox(width: 8),
-                          Text('Nothing needs you right now', style: Ex.text(size: 14, color: kMuted)),
+                          Expanded(child: Text('Nothing needs you right now', style: Ex.text(size: 14, color: kMuted))),
                         ],
                       ),
                     ),
