@@ -7,6 +7,7 @@ import 'package:barcode/barcode.dart';
 import 'package:eduxal_core/eduxal_core.dart' show Ex;
 import 'package:flutter/widgets.dart';
 
+import '../screens/student_id_national.dart';
 import 'idcard_data.dart';
 
 enum IdSide { front, back }
@@ -255,13 +256,13 @@ Widget _grid(List<(String, String)> rows, {required double col, double gap = 24,
   ],
 );
 
-/// Three coloured stripes (the school's colours), as a bar across or down.
-Widget _stripes(IdColors c, {required double thickness, bool across = true, List<int> parts = const [5, 3, 2]}) {
+/// Three coloured stripes (the school's colours), as a bar across.
+Widget _stripes(IdColors c, {required double thickness}) {
+  const parts = [5, 3, 2];
   final cols = [c.main, c.second, c.third];
-  return Flex(
-    direction: across ? Axis.horizontal : Axis.vertical,
+  return Row(
     children: [
-      for (var i = 0; i < 3; i++) Expanded(flex: parts[i], child: SizedBox(width: across ? null : thickness, height: across ? thickness : null, child: ColoredBox(color: cols[i]))),
+      for (var i = 0; i < 3; i++) Expanded(flex: parts[i], child: SizedBox(height: thickness, child: ColoredBox(color: cols[i]))),
     ],
   );
 }
@@ -291,7 +292,7 @@ Widget _foundText(IdCard card, {required double width, required Color ink, requi
   );
 }
 
-Widget _signature(double width, {required Color ink, required Color line, String label = 'Signature of student'}) => SizedBox(
+Widget _signature(double width, {required Color ink, required Color line}) => SizedBox(
   width: width,
   child: Column(
     mainAxisSize: MainAxisSize.min,
@@ -299,7 +300,7 @@ Widget _signature(double width, {required Color ink, required Color line, String
     children: [
       Container(height: 2, color: line),
       const SizedBox(height: 5),
-      Text(label, style: _body(18, ink, w: FontWeight.w600)),
+      Text('Signature of student', style: _body(18, ink, w: FontWeight.w600)),
     ],
   ),
 );
@@ -671,154 +672,24 @@ Widget _clean(IdCard card, IdColors c, IdSetting s, IdSide side) {
   );
 }
 
-// ---- 4 National style: the general layout of a national ID card, as a school card ----
-// Header line, photo at the left, label and value rows, fine wavy lines, coloured stripes. The school's name and logo stand where a
-// state's name and arms would be, STUDENT ID is on both sides, and there is nothing a government card carries: no state name or arms,
-// no national or serial number, no machine readable zone, no official signature or hologram. A line on the back says it is a school card.
+// ---- 4 National style: the general layout of a national ID card, as a school card (drawn in screens/student_id_national.dart) ----
 
-class _WavesPainter extends CustomPainter {
-  _WavesPainter(this.color);
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6;
-    for (var k = 0; k < 26; k++) {
-      final path = Path();
-      final y0 = -30.0 + k * 24;
-      final amp = 16 + (k % 4) * 3.0, len = 210 + (k % 5) * 18.0, shift = k * 37.0;
-      path.moveTo(0, y0);
-      for (double x = 0; x <= size.width; x += 8) {
-        path.lineTo(x, y0 + amp * math.sin((x + shift) / len * 2 * math.pi) + 10 * math.sin((x - shift) / (len * 0.43) * 2 * math.pi));
-      }
-      canvas.drawPath(path, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WavesPainter old) => old.color != color;
-}
-
-Widget _national(IdCard card, IdColors c, IdSetting s, IdSide side) {
-  const ink = Color(0xFF16181D), muted = Color(0xFF4A505C);
-  final bg = Stack(
-    children: [
-      ColoredBox(color: Color.lerp(const Color(0xFFFFFFFF), c.main, 0.045)!, child: const SizedBox.expand()),
-      Positioned.fill(child: CustomPaint(painter: _WavesPainter(Color.lerp(const Color(0xFFFFFFFF), c.main, 0.2)!.withValues(alpha: 0.55)))),
-    ],
-  );
-  // The stripes down the right edge and under the header, in the school's colours where the flag's would be.
-  final edge = Positioned(right: 0, top: 0, bottom: 0, width: 26, child: _stripes(c, thickness: 26, across: false, parts: const [5, 3, 2]));
-  final header = Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      SizedBox(
-        height: 92,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(36, 14, 62, 0),
-          child: Row(
-            children: [
-              _Logo(card, c, 66),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Fit(card.school.toUpperCase(), width: 580, lines: 2, style: _head(27, c.mainInk, w: FontWeight.w800, spacing: 1.5), min: 14),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      Container(
-        margin: const EdgeInsets.only(left: 36, right: 62),
-        height: 38,
-        child: Row(
-          children: [
-            Expanded(flex: 5, child: Container(color: c.main, alignment: Alignment.centerLeft, padding: const EdgeInsets.only(left: 16), child: Text('STUDENT ID', style: _head(23, c.onMain, spacing: 4)))),
-            Expanded(flex: 3, child: ColoredBox(color: c.second, child: const SizedBox.expand())),
-            Expanded(flex: 2, child: ColoredBox(color: c.third, child: const SizedBox.expand())),
-          ],
-        ),
-      ),
-    ],
-  );
-  if (side == IdSide.back) {
-    final contact = _contactLine(card);
-    return Stack(
-      children: [
-        bg,
-        edge,
-        Positioned(left: 0, right: 0, top: 0, child: header),
-        Positioned(
-          left: 36,
-          right: 62,
-          top: 152,
-          bottom: 20,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Qr(card.code, 236, frame: c.main),
-              const SizedBox(width: 30),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Fit(card.name.toUpperCase(), width: 500, style: _head(26, ink, w: FontWeight.w800, spacing: 0.4), min: 15),
-                    const SizedBox(height: 4),
-                    Text('ADMISSION NO. ${card.number}${card.klass == null ? '' : '   ·   ${card.klass!.toUpperCase()}'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: _body(19, muted, w: FontWeight.w700, spacing: 0.8)),
-                    const SizedBox(height: 14),
-                    Text('IF FOUND', style: _body(17, c.mainInk, w: FontWeight.w800, spacing: 2)),
-                    const SizedBox(height: 3),
-                    Text('Please return this card to the school named on the front, or hand it in at any school.', maxLines: 2, overflow: TextOverflow.ellipsis, style: _body(21, ink, w: FontWeight.w600, height: 1.2)),
-                    if (contact.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(contact, maxLines: 2, overflow: TextOverflow.ellipsis, style: _body(21, ink, w: FontWeight.w800, height: 1.2)),
-                    ],
-                    const Spacer(),
-                    _signature(480, ink: muted, line: ink, label: "Holder's signature"),
-                    const SizedBox(height: 8),
-                    Text('School card. Not a government document.', style: _body(16, muted, w: FontWeight.w600, spacing: 0.3)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-  final rows = card.rows;
-  Widget field(String l, String v, double w) => _Field(l, v, width: w, labelColor: c.mainInk, valueColor: ink, valueSize: 27, labelSize: 15);
-  return Stack(
-    children: [
-      bg,
-      edge,
-      Positioned(left: 0, right: 0, top: 0, child: header),
-      Positioned(
-        left: 36,
-        top: 150,
-        child: _Photo(card, c, width: 214, height: 268, radius: 6, border: c.mainInk, borderWidth: 3),
-      ),
-      Positioned(
-        left: 276,
-        right: 62,
-        top: 144,
-        bottom: 18,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            field('Full name', card.name.toUpperCase(), 500),
-            const SizedBox(height: 10),
-            _grid(rows, col: 248, gap: 22, rowGap: 10, cell: (l, v, w) => field(l, v, w)),
-          ],
-        ),
-      ),
-    ],
-  );
-}
+Widget _national(IdCard card, IdColors c, IdSetting s, IdSide side) => NationalIdCard(
+  back: side == IdSide.back,
+  data: NationalIdData(
+    schoolName: card.school,
+    logo: card.logo == null ? null : MemoryImage(card.logo!),
+    studentName: card.name,
+    photo: card.photo == null ? null : MemoryImage(card.photo!),
+    admissionNo: '${card.number}',
+    className: card.klass,
+    sex: card.sex,
+    dateOfBirth: card.born,
+    validUntil: card.validUntil,
+    contact: card.contact,
+    primary: c.main,
+    secondary: c.second,
+    tertiary: c.third,
+    qr: NationalIdQr(card.code),
+  ),
+);

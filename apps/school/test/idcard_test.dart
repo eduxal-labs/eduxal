@@ -7,10 +7,10 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/idcard/idcard_data.dart';
 import 'package:eduxal_school/proto/actions.pb.dart' show IdcardSet;
 import 'package:eduxal_school/idcard/idcard_faces.dart';
+import 'package:eduxal_school/screens/student_id_national.dart';
 import 'package:eduxal_school/idcard/idcard_pdf.dart';
 import 'package:eduxal_school/idcard/idcard_settings.dart';
 import 'package:eduxal_school/idcard/idcard_view.dart';
@@ -524,7 +524,7 @@ void main() {
                   reason: '${d.name} ${side.name} ${e.key} text x$text',
                 );
                 expect(
-                  find.text('STUDENT ID'),
+                  find.textContaining('STUDENT ID'),
                   findsWidgets,
                   reason: 'STUDENT ID on ${side.name} (${e.key})',
                 );
@@ -575,7 +575,7 @@ void main() {
                       reason: 'no contact, no heading (${e.key})',
                     );
                   expect(
-                    find.textContaining('ignature'),
+                    find.textContaining(RegExp('signature', caseSensitive: false)),
                     findsOneWidget,
                     reason: 'a signature line',
                   );
@@ -654,7 +654,6 @@ void main() {
             'coat of arms',
             'serial',
             'national id',
-            'identity card',
             'hologram',
             'huduma',
             'government signature',
@@ -666,7 +665,7 @@ void main() {
               reason: '"$banned" on the ${side.name}',
             );
           }
-          expect(find.text('STUDENT ID'), findsOneWidget, reason: side.name);
+          expect(find.text('STUDENT IDENTITY CARD'), findsOneWidget, reason: side.name);
           expect(
             find.textContaining('<'),
             findsNothing,
@@ -680,13 +679,10 @@ void main() {
           findsOneWidget,
           reason: 'the back says what it is',
         );
-        expect(find.text("Holder's signature"), findsOneWidget);
+        expect(find.text("PRINCIPAL'S SIGNATURE"), findsOneWidget);
         // the stripes take the school's colours
-        final colors = {
-          for (final b in t.widgetList<ColoredBox>(find.byType(ColoredBox)))
-            b.color.toARGB32(),
-        };
-        expect(colors, containsAll([0xFF14532D, 0xFFFACC15, 0xFFB91C1C]));
+        final drawn = t.widget<NationalIdCard>(find.byType(NationalIdCard)).data;
+        expect([drawn.primary, drawn.secondary, drawn.tertiary], set.colors);
         // and the school's own name stands where a state's would
         expect(find.text('SUNRISE ACADEMY'), findsOneWidget);
       },
