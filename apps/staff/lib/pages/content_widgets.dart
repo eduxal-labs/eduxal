@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../session.dart';
+import 'ai_content.dart';
 import 'content_doc.dart';
 import 'content_media.dart';
 
@@ -748,6 +749,8 @@ class _ReviewBoxState extends State<ReviewBox> {
       );
       _comment.clear();
       if (mounted) setState(() => _busy = false);
+      // The third approval publishes: accepted comments from schools may now be fixed.
+      if (r.i('status') == 2 && r.i('comments') > 0 && mounted) await offerFixed(context, kind: widget.kind, id: widget.object, count: r.i('comments'));
       widget.onDone(r.i('status'));
     } catch (e) {
       if (!mounted) return;
@@ -857,7 +860,7 @@ class VersionList extends StatelessWidget {
           Text(i == 0 ? 'Latest' : 'Version ${n(items.length - i)}'),
           if (v.b('current')) const ToneChip('Live', tone: Tone.ok),
           if (v.b('in_review')) const ToneChip('In review', tone: Tone.wait),
-          if (ai) const ToneChip('AI', tone: Tone.info),
+          ...aiLabels(v),
         ],
       ),
       subtitle: Column(

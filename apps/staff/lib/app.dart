@@ -15,6 +15,7 @@ import 'pages/departments.dart';
 import 'pages/hiring.dart';
 import 'pages/jobs.dart';
 import 'pages/overview.dart';
+import 'pages/ai_content.dart';
 import 'pages/reviews.dart';
 import 'pages/roles.dart';
 import 'pages/schools.dart';
@@ -61,6 +62,7 @@ final router = GoRouter(
         ..._opt('/billing', ['tab', 'id'], (a) => BillingPage(args: a)),
         ..._opt('/reviews', ['kind', 'id'], (a) => ReviewsPage(args: a)),
         ..._opt('/hiring', ['opening', 'app'], (a) => HiringPage(args: a)),
+        ..._opt('/ai-content', [], (a) => const AiContentPage()),
         ..._opt('/ai', ['id'], (a) => JobsPage(args: a)),
         ..._opt('/profile', [], (a) => const ProfilePage()),
         ..._opt('/more', [], (a) => const MorePage()),

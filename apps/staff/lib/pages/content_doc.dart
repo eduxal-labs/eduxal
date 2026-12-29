@@ -70,6 +70,9 @@ class ItemData {
   List<Json> get items => vs.list('items');
   Json? get latest => items.firstOrNull;
   String? get live => vs.s('current');
+
+  /// The live version when it was published without review: { version, previous, undone, created }.
+  Json? get direct => vs.obj('direct');
   int? get needed => vs.n('needed');
   int? get submitted => vs.obj('review')?.n('submitted');
   String? get reviewV => vs.obj('review')?.s('version');

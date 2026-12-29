@@ -389,6 +389,39 @@ class StaffApi {
   Future<Json> updateQuestion(String id, Json b) => c.patch('/system/questions/$id', b);
   Future<Json> retireQuestion(String id) => c.delete('/system/questions/$id');
 
+  // ---------- AI content mode, content published without review, comments from schools (Dec 29) ----------
+  /// { mode: 'review'|'direct', updated (ms)|null, by: {id, name}|null, can_change, connector }
+  Future<Json> aiContent() => c.get('/system/ai-content');
+
+  /// 400 confirm_required, 403, 409 connector_not_ready. -> { mode, changed }
+  Future<Json> setAiContent(String mode) => c.put('/system/ai-content', {'mode': mode, 'confirm': true});
+
+  /// [{ id, staff, name, at (ms), from, to }], newest first (those who may publish).
+  Future<List<Json>> aiContentAudit() => c.items('/system/ai-content/audit');
+
+  /// The live version was published without review: [to] 'review' (back into review) or 'earlier' (left as a draft).
+  /// 409 not_direct. -> { status, content, version }
+  Future<Json> undoDirect(String kind, String id, String to) => c.post('/system/$kind/$id/direct/undo', {'to': to});
+
+  /// One entry per lesson or question: { kind, id, lesson, name, path, curriculum, subject, stem, count, schools, test, states, latest, comments: [...] }.
+  /// A comment: { id, school, school_name, test, kind, object, version, part, reason, text, sender, state, state_n, reply, replied_at, created, updated }.
+  Future<List<Json>> commentGroups({String? curriculum, String? subject, int? state, int? test}) => c.items('/system/comments', {
+    'group': 1,
+    'curriculum': curriculum,
+    'subject': subject,
+    'state': state,
+    'test': test,
+  });
+
+  /// state 1 seen | 2 accepted | 3 fixed | 4 declined; a reply (needed to decline). Up to 100 ids. -> { changed }
+  Future<Json> decideComments(List<String> ids, {int? state, String? reply}) => c.post('/system/comments/decide', {'ids': ids, 'state': ?state, 'reply': ?reply});
+
+  /// Marks the accepted comments of an item fixed (resource 7 lesson, 8 question). -> { fixed }
+  Future<Json> fixComments(int resource, String object) => c.post('/system/comments/fix', {'resource': resource, 'object': object});
+
+  /// Review feedback waiting for a fix: { kind, id, lesson, name, stem, path, curriculum, version, source, reviews, hold, held, school_comments: [{id, version, part, reason, text, test, origin}] }
+  Future<List<Json>> reviewFeedback() => c.items('/system/reviews/feedback');
+
   // ---------- holds (Geek, Dec 26): 3 review places per version, one fixer of a sent-back item ----------
   /// Takes or renews a hold (24 h): kind 0 review, 1 fix. -> { version, kind, staff, name, source, expires, holders }.
   /// 409 full {holders} (review: three are on it) or held {holder} (fix: someone else is fixing).

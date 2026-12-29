@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
 import '../session.dart';
+import 'ai_content.dart';
 import 'content_doc.dart';
 import 'content_widgets.dart';
 import 'jobs_widgets.dart';
@@ -154,7 +155,8 @@ class _QuestionsTabState extends State<QuestionsTab> {
                         StatusChip(label(questionKind, q.i('kind'))),
                         Text(marksText(q.i('marks')), style: Ex.mutedSmall),
                         Difficulty(q.i('difficulty')),
-                        if (q.i('source') == 1) const ToneChip('AI', tone: Tone.info),
+                        if (q.i('source') == 1 || q['source'] == 'ai') const ToneChip('Written by AI', tone: Tone.info),
+                        if (q.b('direct')) const ToneChip('Published without review', tone: Tone.wait),
                       ],
                     ),
                   ),
@@ -255,9 +257,10 @@ class _QuestionPanelState extends State<QuestionPanel> {
     action: 'Publish',
     danger: false,
     run: () async {
-      await api.publish('questions', widget.id, _it!.latest!.str('version'));
+      final r = await api.publish('questions', widget.id, _it!.latest!.str('version'));
       toast('Question published');
       await _changed();
+      if (mounted && r.i('comments') > 0) await offerFixed(context, kind: 'questions', id: widget.id, count: r.i('comments'));
     },
   );
 
@@ -386,6 +389,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
           if (showSubmit) FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit')),
         ],
       ),
+      if (it.direct != null) DirectBar(kind: 'questions', id: widget.id, direct: it.direct!, canPublish: _may('publish'), onChanged: _changed),
       if (it.sentBack && _status == 0)
         SentBackNote(key: ValueKey('fix:${widget.id}:$_fixRound'), kind: 'questions', id: widget.id, chain: widget.chain, canEdit: _may('edit')),
       if (it.verdicts.isNotEmpty) ...[const SizedBox(height: 10), VerdictList(reviews: it.verdicts)],

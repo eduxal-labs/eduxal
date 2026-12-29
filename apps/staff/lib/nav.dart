@@ -35,7 +35,8 @@ final sections = <Section>[
     _any([('invoices', 'view'), ('subscriptions', 'view'), ('plans', 'view')]),
   ),
   Section('curriculum', 'Curriculum', 'Content', LucideIcons.book, '/curriculum', 'Content', _any([('curriculums', 'view')])),
-  Section('reviews', 'Reviews', 'Reviews', LucideIcons.squareCheckBig, '/reviews', 'Content', _any([('reviews', 'view')])),
+  Section('reviews', 'Reviews', 'Reviews', LucideIcons.squareCheckBig, '/reviews', 'Content', _any([('reviews', 'view'), ('comments', 'view')])),
+  Section('aicontent', 'AI content', 'AI mode', LucideIcons.sparkles, '/ai-content', 'Content', _any([('platform', 'view')])),
   Section('jobs', 'AI runs', 'AI', LucideIcons.clipboardCheck, '/ai', 'Content', _any([('jobs', 'view')])),
   Section('testimonials', 'Testimonials', 'Voices', LucideIcons.quote, '/testimonials', 'Content', _any([('testimonials', 'view all')])),
   Section(

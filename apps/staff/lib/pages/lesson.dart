@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../api.dart';
 import '../route_args.dart';
 import '../session.dart';
+import 'ai_content.dart';
 import 'content_doc.dart';
 import 'content_media.dart';
 import 'content_widgets.dart';
@@ -141,7 +142,14 @@ class _LessonWorkspaceState extends State<LessonWorkspace> {
               reload: _loadQuestions,
               openId: widget.args.q('q'),
             ),
-            'versions' => VersionsTab(key: ValueKey('v$_id'), kind: 'lessons', id: _id, title: widget.lesson.str('name')),
+            'versions' => VersionsTab(
+              key: ValueKey('v$_id'),
+              kind: 'lessons',
+              id: _id,
+              title: widget.lesson.str('name'),
+              canPublish: session.can('lessons', 'publish', widget.chain),
+              onChanged: widget.onChanged,
+            ),
             'ai' => LessonAi(key: ValueKey('ai$_id'), lesson: _id, chain: widget.chain),
             _ => ContentTab(key: ValueKey('c$_id'), lesson: widget.lesson, chain: widget.chain, onChanged: widget.onChanged),
           },
@@ -257,9 +265,10 @@ class _ContentTabState extends State<ContentTab> {
     action: 'Publish',
     danger: false,
     run: () async {
-      await api.publish('lessons', _id, _it!.latest!.str('version'));
+      final r = await api.publish('lessons', _id, _it!.latest!.str('version'));
       toast('Published. Schools get this version now.');
       await _changed();
+      if (mounted && r.i('comments') > 0) await offerFixed(context, kind: 'lessons', id: _id, count: r.i('comments'));
     },
   );
 
@@ -297,6 +306,7 @@ class _ContentTabState extends State<ContentTab> {
             if (showSubmit) FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.send_outlined, size: 16), label: const Text('Submit')),
           ],
         ),
+        if (it.direct != null) DirectBar(kind: 'lessons', id: _id, direct: it.direct!, canPublish: _may('publish'), onChanged: _changed),
         if (it.sentBack && _status == 0)
           SentBackNote(key: ValueKey('fix:$_id:$_fixRound'), kind: 'lessons', id: _id, chain: widget.chain, canEdit: _may('edit')),
         if (it.verdicts.isNotEmpty) ...[
@@ -352,11 +362,13 @@ class _ContentTabState extends State<ContentTab> {
 // ---------- versions ----------
 
 class VersionsTab extends StatelessWidget {
-  const VersionsTab({super.key, required this.kind, required this.id, required this.title, this.qkind});
+  const VersionsTab({super.key, required this.kind, required this.id, required this.title, this.qkind, this.canPublish = false, this.onChanged});
   final String kind;
   final String id;
   final String title;
   final int? qkind;
+  final bool canPublish;
+  final VoidCallback? onChanged;
   @override
   Widget build(BuildContext context) => Loads<Json>(
     deps: id,
@@ -366,6 +378,17 @@ class VersionsTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Every save is kept. The live version is what schools get; a newer one waits for review.', style: Ex.mutedSmall),
+        if (vs.obj('direct') != null)
+          DirectBar(
+            kind: kind,
+            id: id,
+            direct: vs.obj('direct')!,
+            canPublish: canPublish,
+            onChanged: () async {
+              await reload();
+              onChanged?.call();
+            },
+          ),
         const SizedBox(height: 16),
         VersionList(
           items: vs.list('items'),
@@ -463,6 +486,7 @@ class _VersionPanelState extends State<VersionPanel> {
           children: [
             if (info.b('current')) const ToneChip('Live', tone: Tone.ok),
             if (info.b('in_review')) const ToneChip('In review', tone: Tone.wait),
+            ...aiLabels(info),
             Text('Read only. To change it, edit the lesson: that saves a new version.', style: Ex.mutedSmall),
           ],
         ),

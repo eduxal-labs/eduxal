@@ -20,7 +20,7 @@ bool isContentPath(String path) {
   return s.length >= 4 && s[3] == 'files' && const {'curriculums', 'grades', 'subjects', 'topics'}.contains(s[1]);
 }
 
-const _never = {'holds', 'signals', 'sessions', 'contents', 'cv', 'export', 'download', 'versions', 'messages'};
+const _never = {'holds', 'signals', 'sessions', 'contents', 'cv', 'export', 'download', 'versions', 'messages', 'feedback'};
 const _kept = {
   'me', 'counts', 'catalogue', 'schools', 'users', 'staff', 'departments', 'roles', 'relations', 'countries', 'curriculums', 'grades', 'subjects',
   'topics', 'tickets', 'invoices', 'plans', 'subscriptions', 'reviews', 'jobs', 'testimonials', 'openings', 'applications', 'interviews', 'suspensions', 'tallies',

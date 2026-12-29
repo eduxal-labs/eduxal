@@ -15,10 +15,11 @@ import '../nav.dart';
 import '../route_args.dart';
 import '../session.dart';
 import 'content_widgets.dart';
+import 'comments.dart';
 import 'reviews_board.dart';
 import 'reviews_pane.dart';
 
-const _tabs = ['queue', 'mine', 'board'];
+const _tabs = ['queue', 'mine', 'feedback', 'comments', 'board'];
 
 class ReviewsPage extends StatefulWidget {
   const ReviewsPage({super.key, this.args = const RouteArgs()});
@@ -31,11 +32,13 @@ class _ReviewsPageState extends State<ReviewsPage> {
   int? _count;
 
   bool get _canQueue => session.canAny('reviews', 'approve') || session.canAny('reviews', 'request changes') || session.canAny('reviews', 'reject');
+  bool get _canMine => session.canAny('reviews', 'view');
   bool get _canBoard => session.canAny('tallies', 'view own curriculum leaderboard') || session.canAny('tallies', 'view all');
 
   String get _tab {
     final t = widget.args.q('tab');
     if (_tabs.contains(t)) return t!;
+    if (!_canMine) return 'comments';
     return session.canAny('reviews', 'approve') ? 'queue' : 'mine';
   }
 
@@ -56,7 +59,9 @@ class _ReviewsPageState extends State<ReviewsPage> {
               value: tab,
               options: [
                 if (_canQueue) ('queue', 'Waiting for you', _count == null ? null : n(_count!)),
-                ('mine', 'My reviews', null),
+                if (_canMine) ('mine', 'My reviews', null),
+                if (_canMine) ('feedback', 'Feedback', null),
+                if (canViewComments) ('comments', 'Comments', null),
                 if (_canBoard) ('board', 'Leaderboard', null),
               ],
               onChanged: (v) => setQuery(context, {'tab': v == 'queue' ? null : v}),
@@ -67,7 +72,9 @@ class _ReviewsPageState extends State<ReviewsPage> {
       );
       final body = switch (tab) {
         'queue' when _canQueue => ReviewQueue(kind: kind, id: id, onCount: (c) => _count == c ? null : setState(() => _count = c)),
-        'mine' => const MyReviews(),
+        'mine' when _canMine => const MyReviews(),
+        'feedback' when _canMine => const FeedbackTab(),
+        'comments' when canViewComments => const CommentsTab(),
         'board' when _canBoard => Leaderboard(args: widget.args),
         _ => const SizedBox.shrink(),
       };
