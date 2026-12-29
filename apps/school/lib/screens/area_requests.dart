@@ -1,7 +1,6 @@
 // Requests to finance from a part of the school: the library, a laboratory, the kitchen, the sick bay and so on ask for what they
 // need where they work. It is the same request as in Finance (purchases.dart); it only remembers where it came from.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
@@ -9,7 +8,6 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'finance_data.dart';
-import 'office_b_common.dart';
 import 'purchases.dart';
 
 /// The parts of the school that ask, by key: the name, the usual kind of item (needs.kind) and the usual category.

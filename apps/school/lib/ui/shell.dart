@@ -672,7 +672,7 @@ class _NavItem extends StatelessWidget {
               Expanded(
                 child: Text(label, style: Ex.text(size: 14.5, weight: selected || strong ? FontWeight.w700 : FontWeight.w500, color: selected || strong ? Ex.ink : kBody)),
               ),
-              if (open != null) Icon(open! ? Icons.expand_less : Icons.expand_more, size: 18, color: kMuted),
+              if (open != null) Icon(open! ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 18, color: kMuted),
             ],
           ),
         ),
