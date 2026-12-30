@@ -79,7 +79,7 @@ int? readAmount(String raw) {
   } else {
     t = t.replaceAll(',', '');
   }
-  final m = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(t);
+  final m = RegExp(r'^(\d{1,13})(?:\.(\d{1,2}))?$').firstMatch(t);
   if (m == null) return null;
   final cents = int.parse(m.group(1)!) * 100 + (m.group(2) == null ? 0 : int.parse(m.group(2)!.padRight(2, '0')));
   if (cents > 1000000000000) return null;
@@ -93,7 +93,8 @@ Map<StatementField, int> guessColumns(TableFile t) {
   int? find(List<String> words, {bool exact = false}) {
     for (var i = 0; i < cols.length; i++) {
       if (out.containsValue(i)) continue;
-      if (words.any((w) => exact ? cols[i] == w : cols[i].contains(w))) return i;
+      // Short codes (cr, dr) must be a word of their own: "description" has "cr" in it.
+      if (words.any((w) => exact ? cols[i] == w : (w.length <= 2 ? RegExp('(^|[^a-z])$w([^a-z]|\$)').hasMatch(cols[i]) : cols[i].contains(w)))) return i;
     }
     return null;
   }
