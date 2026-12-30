@@ -189,21 +189,33 @@ Future<bool> deleteTimetable(BuildContext context, String id, String name) async
     danger: true,
   );
   if (!ok) return false;
-  s.sync.act(
-    'timetables',
-    'delete',
-    TimetablesDelete(id: bytesOf(id)),
-    what: 'Delete the timetable draft $name',
-    local: (l) {
-      for (final r in s.db.select('SELECT id FROM slots WHERE timetable = ?', [bytesOf(id)])) {
-        l.remove('slots', {'id': r['id']});
-      }
-      l.remove('timetables', {'id': bytesOf(id)});
-    },
-  );
+  deleteTimetableNow(s, id, name);
   done('$name deleted.', offline: !s.sync.online);
   return true;
 }
+
+/// Deletes a draft with its lessons, without asking (the page asked, or several were chosen).
+void deleteTimetableNow(SchoolCtx s, String id, String name) => s.sync.act(
+  'timetables',
+  'delete',
+  TimetablesDelete(id: bytesOf(id)),
+  what: 'Delete the timetable draft $name',
+  local: (l) {
+    for (final r in s.db.select('SELECT id FROM slots WHERE timetable = ?', [bytesOf(id)])) {
+      l.remove('slots', {'id': r['id']});
+    }
+    l.remove('timetables', {'id': bytesOf(id)});
+  },
+);
+
+/// Archives the published timetable, without asking.
+void archiveTimetableNow(SchoolCtx s, String id, String name) => s.sync.act(
+  'timetables',
+  'archive',
+  TimetablesArchive(id: bytesOf(id)),
+  what: 'Archive the timetable $name',
+  local: (l) => l.put('timetables', {'id': bytesOf(id), 'status': 2, 'updated': DateTime.now().millisecondsSinceEpoch}),
+);
 
 /// Takes the published timetable down: teachers and guardians no longer see it.
 Future<void> archiveTimetable(BuildContext context, String id, String name) async {
@@ -216,13 +228,7 @@ Future<void> archiveTimetable(BuildContext context, String id, String name) asyn
     danger: true,
   );
   if (!ok) return;
-  s.sync.act(
-    'timetables',
-    'archive',
-    TimetablesArchive(id: bytesOf(id)),
-    what: 'Archive the timetable $name',
-    local: (l) => l.put('timetables', {'id': bytesOf(id), 'status': 2, 'updated': DateTime.now().millisecondsSinceEpoch}),
-  );
+  archiveTimetableNow(s, id, name);
   done('$name archived.', offline: !s.sync.online);
 }
 

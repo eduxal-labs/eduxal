@@ -24,6 +24,7 @@ import '../data/ids.dart';
 import '../env.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_a_common.dart' show waitingIds;
@@ -500,8 +501,11 @@ class TransferOfficePage extends StatelessWidget {
 
 /// Transfers in progress (and lately ended) for the Students area, with Receive a student.
 class TransfersGroup extends StatelessWidget {
-  const TransfersGroup({super.key, this.top = 22});
+  const TransfersGroup({super.key, this.top = 22, this.all = false});
   final double top;
+
+  /// The whole list, with filters and actions on several (the Transfers page); else the latest few.
+  final bool all;
   @override
   Widget build(BuildContext context) => SchoolWatch<(List<Transfer>, int)>(
     tables: transferTables,
@@ -512,34 +516,65 @@ class TransfersGroup extends StatelessWidget {
       final canClaim = s.access.anywhere('transfers', 'claim');
       if (list.isEmpty && claims == 0 && !canClaim) return const SizedBox.shrink();
       final open = list.where((t) => t.open).length;
-      return Group(
-        title: open > 0 ? 'Transfers · $open in progress' : 'Transfers',
-        top: top,
-        empty: 'No transfers in progress.',
-        children: [
-          for (final t in list.take(8))
-            Item(
-              icon: t.leaving ? Icons.logout : Icons.login,
-              leading: studentFace(t.student, t.name),
-              tint: transferTint(t.status),
-              title: t.name,
-              waiting: t.waiting,
-              tag: t.leaving ? 'Leaving' : 'Arriving',
-              tagTint: Tint.muted,
-              meta: '${transferState(t)} · ${ago(t.updated)}',
-              onTap: () => go(context, TransferOfficePage(transfer: t.id)),
-            ),
-          if (claims > 0)
-            Item(
-              icon: Icons.hourglass_empty,
-              tint: Tint.amber,
-              title: plural(claims, 'code'),
-              waiting: true,
-              meta: 'Typed here, the student arrives once the school accepts',
-              onTap: () => openReceive(context),
-            ),
-          if (canClaim) Item(icon: Icons.login, tint: Tint.teal, title: 'Receive a student', meta: 'Type the code from their old school', onTap: () => openReceive(context)),
+      Widget row(Transfer t) => SelectableItem(
+        id: t.id,
+        item: Item(
+          icon: t.leaving ? Icons.logout : Icons.login,
+          leading: studentFace(t.student, t.name),
+          tint: transferTint(t.status),
+          title: t.name,
+          waiting: t.waiting,
+          tag: t.leaving ? 'Leaving' : 'Arriving',
+          tagTint: Tint.muted,
+          meta: '${transferState(t)} · ${ago(t.updated)}',
+          onTap: () => go(context, TransferOfficePage(transfer: t.id)),
+        ),
+      );
+      final extra = <Widget>[
+        if (claims > 0)
+          Item(
+            icon: Icons.hourglass_empty,
+            tint: Tint.amber,
+            title: plural(claims, 'code'),
+            waiting: true,
+            meta: 'Typed here, the student arrives once the school accepts',
+            onTap: () => openReceive(context),
+          ),
+        if (canClaim) Item(icon: Icons.login, tint: Tint.teal, title: 'Receive a student', meta: 'Type the code from their old school', onTap: () => openReceive(context)),
+      ];
+      final title = open > 0 ? 'Transfers · $open in progress' : 'Transfers';
+      return ManagedList<Transfer>(
+        id: all ? 'transfers' : 'transfers-latest',
+        what: 'transfers',
+        specs: all
+            ? [
+                const FilterSpec('way', 'Way', [('leaving', 'Leaving'), ('arriving', 'Arriving')]),
+                const FilterSpec('state', 'State', [('open', 'In progress'), ('4', 'Completed'), ('5', 'Cancelled'), ('6', 'Expired'), ('1', 'Held for fees')]),
+              ]
+            : const [],
+        rowsFor: (f) => [
+          for (final t in (all ? list : list.take(8)))
+            if ((f['way'] == null || (f['way'] == 'leaving') == t.leaving) && (f['state'] == null || (f['state'] == 'open' ? t.open : '${t.status}' == f['state']))) t,
         ],
+        keyOf: (t) => t.id,
+        actions: all
+            ? [
+                if (s.access.anywhere('transfers', 'cancel'))
+                  BulkAction<Transfer>(
+                    icon: Icons.cancel_outlined,
+                    label: 'Withdraw',
+                    danger: true,
+                    done: 'withdrawn',
+                    reason: (t) => !(t.open && t.leaving) ? 'only a transfer that is leaving and still going can be withdrawn' : (s.access.can('transfers', 'cancel', <Place>[(scope: Scope.student, object: t.student)]) ? null : 'you may not withdraw it'),
+                    ask: BulkAsk(title: 'Withdraw these transfers?', yes: 'Withdraw', names: (t) => t.name),
+                    run: (t) async {
+                      cancelTransfer(s, t);
+                      return null;
+                    },
+                  ),
+              ]
+            : const [],
+        builder: (context, rows, sel) => Group(title: title, top: top, empty: 'No transfers in progress.', children: [for (final t in rows) row(t), ...extra]),
       );
     },
   );
@@ -551,7 +586,7 @@ void openReceive(BuildContext context) => go(context, const ReceivePage());
 class TransfersPage extends StatelessWidget {
   const TransfersPage({super.key});
   @override
-  Widget build(BuildContext context) => const DrillPage(title: 'Transfers', children: [TransfersGroup(top: 8)]);
+  Widget build(BuildContext context) => const DrillPage(title: 'Transfers', children: [TransfersGroup(top: 8, all: true)]);
 }
 
 /// Students' icon button for transfers; a dot counts the ones in progress.
