@@ -476,7 +476,10 @@ class LessonRow extends StatelessWidget {
   final String? forStudent;
   final Widget? trailing;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => item(context);
+
+  /// The row as an [Item] (a list that can be selected wraps it).
+  Item item(BuildContext context) {
     // a month that is not paid: straight to the bill, not to a closed door
     final bill = forStudent == null ? null : billOf(School.of(context).db, forStudent!, l.subject.id), closed = bill?.late() ?? false;
     return Item(

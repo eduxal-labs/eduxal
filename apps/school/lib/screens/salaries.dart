@@ -117,8 +117,7 @@ class _StaffTabState extends State<StaffTab> {
                   label: 'Same pay',
                   done: 'set',
                   batch: (rows) async {
-                    await go(context, BulkPayPage(people: rows));
-                    return null;
+                    return await go<bool>(context, BulkPayPage(people: rows, chosen: true)) == true ? bulkTold : bulkCancelled;
                   },
                 ),
             ],
@@ -206,8 +205,11 @@ class _PickStaffState extends State<_PickStaff> {
 
 /// Choose people (or everyone with one job title, or everyone not set yet) and give them all the same basic pay. Their allowances and deductions stay as they are.
 class BulkPayPage extends StatefulWidget {
-  const BulkPayPage({super.key, required this.people});
+  const BulkPayPage({super.key, required this.people, this.chosen = false});
   final List<StaffPay> people;
+
+  /// They were chosen in the list already: all of them start chosen (but nobody sets their own pay).
+  final bool chosen;
   @override
   State<BulkPayPage> createState() => _BulkPayPageState();
 }
@@ -216,6 +218,18 @@ class _BulkPayPageState extends State<BulkPayPage> {
   final _chosen = <String>{};
   final _amount = TextEditingController();
   String? _error;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (!widget.chosen) return;
+    final s = School.of(context);
+    final relaxed = (s.db.value('SELECT relaxed FROM settings LIMIT 1') as int? ?? 0) == 1;
+    _chosen.addAll([for (final p in widget.people) if (relaxed || p.id != s.me) p.id]);
+  }
 
   @override
   void dispose() {
@@ -276,7 +290,7 @@ class _BulkPayPageState extends State<BulkPayPage> {
       }
     });
     done('Pay set for ${people(users.length)}.', offline: !s.sync.online);
-    Navigator.of(context).maybePop();
+    Navigator.of(context).maybePop(true);
   }
 }
 

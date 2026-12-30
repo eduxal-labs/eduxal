@@ -239,13 +239,15 @@ List<BulkAction<StudentRow>> studentBulk(BuildContext context, SchoolCtx s, {req
           items: [for (final c in classChoices(s.db)) (c.$1, c.$2.split(' · ').first, c.$2.split(' · ').last)],
         );
         if (to == null) return 'cancelled';
-        var n = 0;
+        var same = 0;
         for (final r in rows) {
-          if (r.stream == to) continue;
-          placeInClass(s, r.id, r.name, r.stream, to);
-          n++;
+          if (r.stream == to) {
+            same++;
+          } else {
+            placeInClass(s, r.id, r.name, r.stream, to);
+          }
         }
-        return n == 0 ? 'already in that class' : null;
+        return same == 0 ? null : {'already in that class': same};
       },
     ),
     if (boarding)
@@ -264,7 +266,7 @@ List<BulkAction<StudentRow>> studentBulk(BuildContext context, SchoolCtx s, {req
           // a boarder with a bed gives it up: asks first, and only for those whose bed this person may free
           final freeable = [for (final r in beds) if (may(r, 'beds', 'end')) r];
           final stay = {for (final r in beds) if (!freeable.contains(r)) r.id};
-          if (beds.isNotEmpty) {
+          if (freeable.isNotEmpty) {
             final ok = await confirm(
               context,
               title: 'Free ${plural(freeable.length, 'bed')}?',
@@ -277,7 +279,11 @@ List<BulkAction<StudentRow>> studentBulk(BuildContext context, SchoolCtx s, {req
           final go = [for (final r in change) if (!stay.contains(r.id)) r.id];
           if (go.isEmpty) return 'you may not free their beds';
           setLodging(s, go, l, free: true);
-          return null;
+          final same = rows.length - change.length;
+          return {
+            if (same > 0) (l == 1 ? 'already boarders' : 'already day scholars'): same,
+            if (stay.isNotEmpty) 'you may not free their beds': stay.length,
+          };
         },
       ),
     BulkAction<StudentRow>(
@@ -306,7 +312,7 @@ List<BulkAction<StudentRow>> studentBulk(BuildContext context, SchoolCtx s, {req
         for (final r in change) {
           setStatus(s, r.id, r.name, t);
         }
-        return null;
+        return change.length == rows.length ? null : {'already ${studentStatus[t]!.toLowerCase()}': rows.length - change.length};
       },
     ),
     BulkAction<StudentRow>(

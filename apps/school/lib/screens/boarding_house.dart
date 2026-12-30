@@ -52,8 +52,11 @@ class _BedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = _stateTint(cubeState(taken, capacity));
     final frac = capacity <= 0 ? 0.0 : (taken / capacity).clamp(0.0, 1.0);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // a wrap, so nothing is cut off on a small phone with large text
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Container(
           width: 64,
@@ -62,9 +65,7 @@ class _BedBar extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(widthFactor: frac, child: Container(decoration: BoxDecoration(color: tint.fg, borderRadius: BorderRadius.circular(3)))),
         ),
-        const SizedBox(width: 8),
         Text('$taken of $capacity', style: Ex.text(size: 12.5, color: kMuted)),
-        const SizedBox(width: 8),
         Pill(cubeStateWord(cubeState(taken, capacity)), tint: tint),
       ],
     );
@@ -112,7 +113,6 @@ List<Widget> housesList(BuildContext context, SchoolCtx s) {
             icon: LucideIcons.users,
             label: 'Who it is for',
             reason: (h) => s.access.anywhere('houses', 'edit') ? null : 'you may not change houses',
-            run: (h) async => null,
             batch: (rows) => changeHousesFor(context, rows),
             done: 'changed',
           ),
@@ -140,25 +140,21 @@ List<Widget> housesList(BuildContext context, SchoolCtx s) {
 }
 
 /// "Who it is for" for several houses at once: asks, then does it to each by the same action a single house uses.
-Future<String?> changeHousesFor(BuildContext context, List<HouseInfo> rows) async {
+Future<Object?> changeHousesFor(BuildContext context, List<HouseInfo> rows) async {
   final s = School.of(context);
   final to = await pickAction(context, title: 'Who are these houses for?', actions: [for (var i = 1; i < 3; i++) ('$i', forWords[i]), ('0', forWords[0])]);
-  if (to == null) return 'cancelled';
+  if (to == null) return bulkCancelled;
   final g = int.parse(to);
-  var bad = 0;
-  String? why;
+  final why = <String, int>{};
   for (final h in rows) {
     final p = houseChangeProblem(s.db, h.id, g);
     if (p != null) {
-      bad++;
-      why = p;
+      why[p] = (why[p] ?? 0) + 1;
       continue;
     }
-    _editHouse(s, h, null, g);
+    if (h.forG != g) _editHouse(s, h, null, g);
   }
-  if (bad == rows.length) return why;
-  if (bad > 0) toast('$bad not changed: $why', bad: true);
-  return null;
+  return why.isEmpty ? null : why;
 }
 
 void _editHouse(SchoolCtx s, HouseInfo h, String? name, int? gender) {
@@ -256,18 +252,16 @@ List<BulkAction<CubeInfo>> _cubeActions(BuildContext context, SchoolCtx s, List<
       batch: (rows) async {
         final to = await pickAction(context, title: 'Who are these cubes for?', actions: [for (var i = 1; i < 3; i++) ('$i', forWords[i]), ('0', forWords[0])]);
         if (to == null) return 'cancelled';
-        String? why;
-        var ok = 0;
+        final why = <String, int>{};
         for (final x in rows) {
           final p = cubeChangeProblem(s.db, x.id, to: int.parse(to));
           if (p != null) {
-            why = p;
+            why[p] = (why[p] ?? 0) + 1;
             continue;
           }
-          _editCube(s, x, null, null, int.parse(to));
-          ok++;
+          if (x.forG != int.parse(to)) _editCube(s, x, null, null, int.parse(to));
         }
-        return ok == 0 ? why : null;
+        return why.isEmpty ? null : why;
       },
     ),
 ];
@@ -368,13 +362,15 @@ class _NewHouseSheetState extends State<_NewHouseSheet> {
           const SubTitle('Names', top: 0),
           for (var i = 0; i < _n; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
+              padding: EdgeInsets.only(bottom: _for == 0 ? 14 : 8),
+              // the name on a line of its own and the three choices under it: beside each other the name has no room on a phone
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: TextField(controller: _nameOf(i), onChanged: (_) => setState(() {}), decoration: box())),
+                  TextField(controller: _nameOf(i), onChanged: (_) => setState(() {}), decoration: box()),
                   if (_for == 0) ...[
-                    const SizedBox(width: 8),
-                    for (final g in const [1, 2, 0]) Padding(padding: const EdgeInsets.only(left: 4), child: Toggle(forWords[g], on: (_cubeFor[i] ?? 0) == g, onTap: () => setState(() => _cubeFor[i] = g))),
+                    const SizedBox(height: 6),
+                    _ForPick(value: _cubeFor[i] ?? 0, onChanged: (g) => setState(() => _cubeFor[i] = g)),
                   ],
                 ],
               ),
@@ -660,21 +656,25 @@ Future<String?> _moveMembers(BuildContext context, List<_Member> rows, CubeInfo 
   );
   if (to == null) return 'cancelled';
   final target = others.firstWhere((c) => c.id == to);
+  final term = currentTerm(s.db);
+  if (term == null) return 'add a term first';
   final now = _now();
+  // the bed rows shown now carry the ids the school will use, so its answer replaces them and no student is counted twice
+  final ids = {for (final m in rows) m.id: newId()};
   s.sync.act(
     'beds',
     'fill',
     BedsFill(
       cube: bytesOf(target.id),
-      term: bytesOf(hexOf(currentTerm(s.db)?.id)),
+      term: bytesOf(hexOf(term.id)),
       move: true,
-      students: [for (final m in rows) BedsFill_StudentsItem(id: newId(), student: bytesOf(m.id))],
+      students: [for (final m in rows) BedsFill_StudentsItem(id: ids[m.id]!, student: bytesOf(m.id))],
     ),
     what: 'Moved ${plural(rows.length, 'student')} to ${target.name}',
     local: (l) {
       for (final m in rows) {
         l.put('beds', {'id': m.bed, 'left': now});
-        l.put('beds', {'id': newId(), 'student': bytesOf(m.id), 'cube': bytesOf(target.id), 'term': s.db.value('SELECT term FROM beds WHERE id = ?', [m.bed]), 'joined': now, 'user': s.meBytes});
+        l.put('beds', {'id': ids[m.id], 'student': bytesOf(m.id), 'cube': bytesOf(target.id), 'term': s.db.value('SELECT term FROM beds WHERE id = ?', [m.bed]), 'joined': now, 'user': s.meBytes});
       }
     },
   );
@@ -699,16 +699,18 @@ Future<void> addToCube(BuildContext context, String cube) async {
     for (final c in r.students)
       if (r.move) c.id: s.db.first('SELECT id, term FROM beds WHERE student = ? AND "left" IS NULL', [bytesOf(c.id)]),
   };
+  // the bed rows shown now carry the ids the school will use, so its answer replaces them and no student is counted twice
+  final ids = {for (final c in r.students) c.id: newId()};
   s.sync.act(
     'beds',
     'fill',
-    BedsFill(cube: bytesOf(cube), term: bytesOf(hexOf(term.id)), move: r.move, students: [for (final c in r.students) BedsFill_StudentsItem(id: newId(), student: bytesOf(c.id))]),
+    BedsFill(cube: bytesOf(cube), term: bytesOf(hexOf(term.id)), move: r.move, students: [for (final c in r.students) BedsFill_StudentsItem(id: ids[c.id]!, student: bytesOf(c.id))]),
     what: '${r.move ? 'Moved' : 'Placed'} ${plural(r.students.length, 'student')} in ${x.name}',
     local: (l) {
       for (final c in r.students) {
         final old = olds[c.id];
         if (old != null) l.put('beds', {'id': old['id'], 'left': now});
-        l.put('beds', {'id': newId(), 'student': bytesOf(c.id), 'cube': bytesOf(cube), 'term': old?['term'] ?? (term.id is List<int> ? term.id : bytesOf(hexOf(term.id))), 'joined': now, 'user': s.meBytes});
+        l.put('beds', {'id': ids[c.id], 'student': bytesOf(c.id), 'cube': bytesOf(cube), 'term': old?['term'] ?? (term.id is List<int> ? term.id : bytesOf(hexOf(term.id))), 'joined': now, 'user': s.meBytes});
         l.put('students', {'id': bytesOf(c.id), 'lodging': 1});
       }
     },

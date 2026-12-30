@@ -471,7 +471,8 @@ class FieldInput extends StatelessWidget {
           ),
         );
       case FieldType.select:
-        final v = value is String && f.options.any((o) => o.$1 == value) ? value as String : null;
+        final v = value is String && value != '' && f.options.any((o) => o.$1 == value) ? value as String : null;
+        // an option for "none" is written ('', 'None'); the select itself holds null for it, never an empty string
         return DropdownButtonFormField<String>(
           initialValue: v,
           isExpanded: true,
@@ -486,7 +487,7 @@ class FieldInput extends StatelessWidget {
           items: [
             for (final o in f.options)
               DropdownMenuItem(
-                value: o.$1,
+                value: o.$1.isEmpty ? null : o.$1,
                 child: Text(o.$2, overflow: TextOverflow.ellipsis),
               ),
           ],

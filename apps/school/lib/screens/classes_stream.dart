@@ -22,7 +22,7 @@ import 'classes.dart';
 import 'grades_class.dart' show AttendanceTab;
 import 'classes_data.dart';
 import 'classes_ui.dart';
-import 'work_edit.dart' show WorkMenu;
+import 'work_edit.dart' show WorkMenu, canDeleteWork, deleteWorkNow, workDeleteProblem;
 
 class _Row {
   _Row(this.p, this.att, this.mastery, this.last);
@@ -273,6 +273,7 @@ class _StreamPageState extends State<StreamPage> {
               Item(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w.title} · due ${dueWords(w.due!)}', onTap: () => openScan(context, w.id)),
           ],
         );
+        final s = School.of(context);
         final workGroup = ManagedList<Work>(
           id: 'class-work',
           what: 'work',
@@ -285,6 +286,21 @@ class _StreamPageState extends State<StreamPage> {
               if ((f['kind'] == null || (f['kind'] == 'homework') == w.homework) && (f['state'] == null || (f['state'] == 'review' ? w.unsure > 0 : (f['state'] == 'marks' ? w.got > 0 : w.got == 0)))) w,
           ],
           keyOf: (w) => w.id,
+          actions: [
+            if (d.work.any((w) => canDeleteWork(s, w.id)))
+              BulkAction<Work>(
+                icon: LucideIcons.trash2,
+                label: 'Delete',
+                danger: true,
+                done: 'deleted',
+                reason: (w) => workDeleteProblem(s, w.id),
+                ask: BulkAsk(title: 'Delete this work?', yes: 'Delete', names: (w) => w.title),
+                run: (w) async {
+                  deleteWorkNow(s, w.id);
+                  return null;
+                },
+              ),
+          ],
           empty: Group(title: 'Work this term', empty: d.subjects.isEmpty ? null : 'No work set yet this term.', children: const []),
           builder: (context, rows, sel) => Group(
             title: 'Work this term',
@@ -292,7 +308,7 @@ class _StreamPageState extends State<StreamPage> {
             empty: d.subjects.isEmpty ? null : 'No work set yet this term.',
             children: [
               for (final w in rows)
-                Item(
+                SelectableItem(id: w.id, item: Item(
                   icon: Icons.description_outlined,
                   tint: w.unsure > 0
                       ? Tint.amber
@@ -307,7 +323,7 @@ class _StreamPageState extends State<StreamPage> {
                       ? openScan(context, w.id)
                       : openScores(context, w.id),
                   trailing: WorkMenu(id: w.id),
-                ),
+                )),
             ],
           ),
         );

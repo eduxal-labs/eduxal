@@ -4,6 +4,10 @@ import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import 'package:eduxal_school/data/ids.dart' show hexOf;
+import 'package:eduxal_school/screens/academics.dart' show openTerm;
+import 'package:eduxal_school/screens/children_data.dart' show Term;
+import 'package:eduxal_school/screens/home_board.dart' show MiniRow;
 import 'package:eduxal_school/sync/school.dart';
 
 import 'support/harness.dart' show idOf;
@@ -32,6 +36,35 @@ void withRows(SchoolSync school, String key) {
 }
 
 void main() {
+  shellTest('Notices > Sent and a term > Grades (wide): the add button is in the row of the tabs, not on a row of its own', (t) async {
+    final school = schoolOf(owner, full: true);
+    await pumpShell(t, school.id, size: const Size(1280, 720));
+    School.of(t.element(find.byType(Scaffold).first)).openSection('notices.sent');
+    await settle(t);
+    await snap(t, 'wide-notices-sent');
+    expect(t.getCenter(find.byTooltip('Write')).dy, closeTo(t.getCenter(find.text('Sent').last).dy, 12));
+    final term = school.db.first('SELECT * FROM terms ORDER BY starts DESC LIMIT 1')!;
+    openTerm(t.element(find.byType(Scaffold).first), Term(hexOf(term['id']), term['name'] as String, term['starts'] as int, term['ends'] as int), section: 'grades');
+    await settle(t);
+    await snap(t, 'wide-term-grades');
+    expect(t.getCenter(find.byTooltip('Add a grade').last).dy, closeTo(t.getCenter(find.text('Exams').last).dy, 12));
+    expect(t.takeException(), isNull);
+  });
+
+  shellTest('Boarding on a phone with four numbers: one low strip that scrolls sideways', (t) async {
+    final school = schoolOf(owner, full: true);
+    withRows(school, 'boarding');
+    school.db.execute('UPDATE students SET lodging = 1');
+    school.db.touch({'students'});
+    await pumpShell(t, school.id, size: const Size(390, 844));
+    School.of(t.element(find.byType(Scaffold).first)).openSection('boarding');
+    await settle(t);
+    await snap(t, 'phone-boarding-four');
+    expect(find.text('Boarders with no bed'), findsOneWidget);
+    expect(t.getSize(find.byType(MiniRow)).height, lessThanOrEqualTo(120));
+    expect(t.takeException(), isNull);
+  });
+
   for (final key in ['library', 'boarding', 'labs']) {
     shellTest('$key on a wide screen: no title, no wordy button, an icon + at the far right of the tabs row', (t) async {
       final school = schoolOf(owner, full: true);

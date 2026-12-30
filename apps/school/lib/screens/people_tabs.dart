@@ -339,9 +339,21 @@ List<BulkAction<_Person>> _staffBulk(BuildContext context, SchoolCtx s, {require
           final to = await pickAction(context, title: 'These people are', actions: [for (final e in staffStatus.entries) ('${e.key}', e.value)]);
           if (to == null) return 'cancelled';
           final t = int.parse(to);
-          var n = 0;
-          for (final p in rows) {
-            if (p.status == t) continue;
+          final change = [for (final p in rows) if (p.status != t) p];
+          if (change.isEmpty) return 'already ${staffStatus[t]!.toLowerCase()}';
+          // someone who left loses what staff may do here
+          if (t == 2) {
+            if (!context.mounted) return bulkCancelled;
+            final ok = await confirm(
+              context,
+              title: 'Mark ${plural(change.length, 'person', 'people')} as left?',
+              body: '${change.map((p) => p.name).take(4).join(', ')}${change.length > 4 ? ' and ${change.length - 4} more' : ''}.\nTheir work here stays.',
+              yes: 'Mark as left',
+              danger: true,
+            );
+            if (!ok) return bulkCancelled;
+          }
+          for (final p in change) {
             s.sync.act(
               'staff',
               'status',
@@ -349,9 +361,8 @@ List<BulkAction<_Person>> _staffBulk(BuildContext context, SchoolCtx s, {require
               what: 'Mark ${p.name} as ${staffStatus[t]!.toLowerCase()}',
               local: (l) => l.put('staff', {'user': bytesOf(p.id), 'status': t, 'updated': DateTime.now().millisecondsSinceEpoch}),
             );
-            n++;
           }
-          return n == 0 ? 'already ${staffStatus[t]!.toLowerCase()}' : null;
+          return change.length == rows.length ? null : {'already ${staffStatus[t]!.toLowerCase()}': rows.length - change.length};
         },
       ),
     if (teachers && a.anywhere('staff', 'title'))
@@ -370,7 +381,7 @@ List<BulkAction<_Person>> _staffBulk(BuildContext context, SchoolCtx s, {require
             saveSpecialties(s.sync, p.id, p.name, [...p.specialties, pick]);
             n++;
           }
-          return n == 0 ? 'already trained for it' : null;
+          return n == rows.length ? null : {'already trained for it': rows.length - n};
         },
       ),
     if (a.anywhere('memberships', 'revoke'))

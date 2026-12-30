@@ -199,8 +199,7 @@ class _FeesAreaState extends State<FeesArea> {
                       label: 'Send again',
                       done: 'sent again',
                       batch: (rows) async {
-                        await resendRequests(context, rows);
-                        return null;
+                        return await resendRequests(context, rows) ? bulkTold : bulkCancelled;
                       },
                     ),
                 ],
@@ -458,6 +457,7 @@ Widget waiversSection(BuildContext context, FeesData d, bool canWaive) {
     final what = waiverLine(s, w, kind: w['ended'] != null), lasts = waiverLasts(d.db, w), name = (w['sname'] as String?) ?? '';
     return Row4(
       [name, what, lasts, state],
+      id: w['ended'] == null ? hexOf(w['id']) : null,
       title: name,
       meta: '$what · $lasts',
       right: state,
@@ -489,6 +489,33 @@ Widget waiversSection(BuildContext context, FeesData d, bool canWaive) {
           w,
     ],
     keyOf: (w) => hexOf(w['id']),
+    actions: [
+      if (s.access.anywhere('waivers', 'approve'))
+        BulkAction<Map<String, Object?>>(
+          icon: Icons.check,
+          label: 'Approve',
+          done: 'approved',
+          reason: (w) => w['ended'] != null ? 'ended' : (w['staff'] != null ? 'already in force' : null),
+          ask: BulkAsk(title: 'Approve these waivers? They come off open invoices, and guardians see the new balance.', yes: 'Approve', names: (w) => '${w['sname']}: ${waiverLine(s, w)}'),
+          run: (w) async {
+            approveWaiverNow(s, w, '${w['sname']}');
+            return null;
+          },
+        ),
+      if (s.access.anywhere('waivers', 'end'))
+        BulkAction<Map<String, Object?>>(
+          icon: LucideIcons.circleStop,
+          label: 'End',
+          danger: true,
+          done: 'ended',
+          reason: (w) => w['ended'] != null ? 'already ended' : (w['staff'] == null ? 'not approved yet' : null),
+          ask: BulkAsk(title: 'End these waivers? Open invoices go back to the full amount.', yes: 'End', names: (w) => '${w['sname']}: ${waiverLine(s, w)}'),
+          run: (w) async {
+            endWaiverNow(s, w, '${w['sname']}');
+            return null;
+          },
+        ),
+    ],
     builder: (context, shown, sel) {
       final open = [for (final w in shown) if (w['ended'] == null) w], ended = [for (final w in shown) if (w['ended'] != null) w];
       return Column(

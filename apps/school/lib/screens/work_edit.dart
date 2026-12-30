@@ -122,6 +122,24 @@ Future<bool> deleteWork(BuildContext context, String id) async {
   )) {
     return false;
   }
+  deleteWorkNow(s, id);
+  done('$title deleted.', offline: !s.sync.online);
+  return true;
+}
+
+/// Why this work cannot be deleted by this person now; null when it can.
+String? workDeleteProblem(SchoolCtx s, String id) {
+  if (!canDeleteWork(s, id)) return 'you may not delete it';
+  final n = s.db.count('SELECT count(*) FROM results WHERE item = ?', [bytesOf(id)]);
+  return n > 0 ? 'has ${plural(n, 'result')}' : null;
+}
+
+/// Deletes an assignment or assessment on this device at once and sends it (the caller asked first, and checked [workDeleteProblem]).
+void deleteWorkNow(SchoolCtx s, String id) {
+  final w = _work(s, id);
+  if (w == null) return;
+  final r = w.row;
+  final title = (r['title'] as String?) ?? 'this ${w.homework ? 'assignment' : 'assessment'}';
   if (w.homework) {
     s.sync.act(
       'homeworks',
@@ -144,8 +162,6 @@ Future<bool> deleteWork(BuildContext context, String id) async {
       local: (l) => l.remove('assessments', {'id': r['id']}),
     );
   }
-  done('$title deleted.', offline: !s.sync.online);
-  return true;
 }
 
 /// ⋯ menu with Edit and a red Delete, shown only when the person may do one of them.

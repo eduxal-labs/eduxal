@@ -267,7 +267,8 @@ class TableGroup extends StatelessWidget {
         trailing: trailing,
         children: [
           for (final r in rows)
-            SelectableItem(id: r.id ?? r, item: Item(icon: r.icon, leading: r.leading, tint: r.tint, title: r.title, meta: r.meta, right: r.right, rightTint: r.rightTint, onTap: r.onTap, action: r.action, onAction: r.onAction)),
+            if (Item(icon: r.icon, leading: r.leading, tint: r.tint, title: r.title, meta: r.meta, right: r.right, rightTint: r.rightTint, onTap: r.onTap, action: r.action, onAction: r.onAction) case final it)
+              r.id == null ? it : SelectableItem(id: r.id!, item: it),
         ],
       );
     }
@@ -535,7 +536,8 @@ InputDecoration box({String? hint, String? prefix}) => InputDecoration(
           padding: const EdgeInsets.only(left: 12, right: 6),
           child: Text(prefix.trim(), style: Ex.text(size: 15, color: kMuted)),
         ),
-  prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+  // a currency before the number sits close; an icon (search) keeps its usual room
+  prefixIconConstraints: prefix == null ? const BoxConstraints(minWidth: 42, minHeight: 40) : const BoxConstraints(minWidth: 0, minHeight: 0),
   filled: true,
   fillColor: Ex.white,
   isDense: true,

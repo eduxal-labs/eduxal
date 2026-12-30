@@ -61,6 +61,7 @@ Future<void> openBoarding(WidgetTester t, dynamic school, {Size size = const Siz
 void main() {
   setUp(FilterState.forgetAll);
   phones();
+  bulk();
   shellTest('the list of houses says for whom, how many cubes, beds taken, and Free, Partial and Full cubes', (t) async {
     final school = withHouses(schoolOf(owner, full: true));
     await openBoarding(t, school);
@@ -155,6 +156,10 @@ void main() {
     final f = BedsFill.fromBuffer(p.single.$3);
     expect(f.students.length, 2);
     expect(f.move, isFalse);
+    // the beds shown at once are the very rows the school will make: its answer replaces them, nobody is counted twice
+    for (final x in f.students) {
+      expect(school.db.count('SELECT count(*) FROM beds WHERE id = ? AND student = ? AND "left" IS NULL', [x.id, x.student]), 1);
+    }
     expect(school.db.count('SELECT count(*) FROM beds WHERE cube = ? AND "left" IS NULL', [idOf(301)]), 3);
     expect(t.takeException(), isNull);
   });
@@ -193,6 +198,7 @@ void main() {
     await settle(t);
     final f = BedsFill.fromBuffer(pending(school).single.$3);
     expect(f.move, isTrue);
+    expect(school.db.count('SELECT count(*) FROM beds WHERE id = ? AND "left" IS NULL', [f.students.single.id]), 1, reason: 'the same row the school will make');
     expect(school.db.count('SELECT count(*) FROM beds WHERE cube = ? AND "left" IS NULL', [idOf(302)]), 1);
     expect(school.db.count('SELECT count(*) FROM beds WHERE cube = ? AND "left" IS NULL', [idOf(301)]), 0);
   });
@@ -313,9 +319,72 @@ void main() {
   });
 }
 
+/// Several sleepers moved from a cube's page, and several houses changed at once.
+void bulk() {
+  shellTest('sleepers moved together to another cube: the rows shown are the rows the school makes', (t) async {
+    final school = withHouses(schoolOf(owner, full: true));
+    await openBoarding(t, school);
+    await t.tap(find.text('Kilimanjaro'));
+    await settle(t);
+    await t.tap(find.text('Cube A'));
+    await settle(t);
+    await t.longPress(find.text('Sam Sleeper'));
+    await settle(t);
+    await t.tap(find.byTooltip('Move to another cube'));
+    await settle(t);
+    await t.tap(find.text('Kilimanjaro · Cube B'));
+    await settle(t);
+    final f = BedsFill.fromBuffer(pending(school).single.$3);
+    expect(school.db.count('SELECT count(*) FROM beds WHERE id = ? AND cube = ? AND "left" IS NULL', [f.students.single.id, idOf(302)]), 1);
+    expect(school.db.count('SELECT count(*) FROM beds WHERE student = ? AND "left" IS NULL', [idOf(333)]), 1);
+    expect(t.takeException(), isNull);
+  });
+
+  shellTest('houses changed together: the report counts only those that changed, and closing the question changes and says nothing', (t) async {
+    final school = withHouses(schoolOf(owner, full: true));
+    await openBoarding(t, school);
+    await t.longPress(find.text('Kilimanjaro'));
+    await settle(t);
+    await t.tap(find.text('Mara'));
+    await settle(t);
+    await t.tap(find.byTooltip('Who it is for'));
+    await settle(t);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(pending(school), isEmpty);
+    expect(find.textContaining('cancelled'), findsNothing);
+    expect(find.text('2 selected'), findsOneWidget, reason: 'the rows stay selected');
+    await t.tap(find.byTooltip('Who it is for'));
+    await settle(t);
+    // boys sleep in Kilimanjaro, so it stays; Mara is empty
+    await t.tap(find.text('Girls').last);
+    await settle(t);
+    expect(pending(school).length, 1);
+    expect(find.textContaining('1 changed, 1 not: Students of the other sex'), findsOneWidget);
+    await t.pump(const Duration(seconds: 8));
+  });
+}
+
 /// The same pages on a phone and at large text: nothing overflows.
 void phones() {
-  for (final (label, size, text) in [('phone', const Size(390, 844), 1.0), ('narrow', const Size(320, 640), 1.0), ('large text', const Size(390, 844), 2.0)]) {
+  for (final (label, size, text) in [('phone', const Size(390, 844), 1.0), ('narrow', const Size(320, 640), 1.0), ('large text', const Size(390, 844), 2.0), ('narrow, large text', const Size(320, 640), 2.0)]) {
+    shellTest('a new house for both with cubes on a $label: every cube has room for its name and the three choices', (t) async {
+      final school = withHouses(schoolOf(owner, full: true));
+      await pumpShell(t, school.id, size: size, text: text);
+      School.of(t.element(find.byType(Scaffold).first)).openSection('boarding');
+      await settle(t);
+      await t.tap(find.byTooltip('Add a house'));
+      await settle(t);
+      await t.tap(find.text('Both').last);
+      await settle(t);
+      await t.enterText(find.widgetWithText(TextField, '0'), '2');
+      await settle(t);
+      await t.ensureVisible(find.widgetWithText(TextField, 'Cube 2'));
+      await settle(t);
+      await snap(t, 'boarding-newhouse-$label');
+      expect(t.getSize(find.widgetWithText(TextField, 'Cube 2')).width, greaterThan(110));
+      expect(t.takeException(), isNull);
+    });
     shellTest('boarding on a $label: houses, cubes, a cube and the add sheet fit', (t) async {
       final school = withHouses(schoolOf(owner, full: true));
       await pumpShell(t, school.id, size: size, text: text);

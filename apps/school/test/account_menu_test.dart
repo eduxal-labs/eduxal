@@ -60,6 +60,20 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  shellTest('a low window with large text: the popover keeps to the room there is and scrolls to its last entry', (t) async {
+    await withAccount(t);
+    final school = schoolOf(owner, full: true);
+    await pumpShell(t, school.id, size: const Size(1024, 480), text: 2);
+    await t.tap(find.byType(AccountTile));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    expect(t.getRect(find.text('Profile')).top, greaterThan(0));
+    await t.ensureVisible(find.text('Sign out'));
+    await settle(t);
+    expect(t.getRect(find.text('Sign out')).bottom, lessThan(t.getRect(find.byType(AccountTile)).top));
+    expect(t.takeException(), isNull);
+  });
+
   shellTest('wide: the tile opens a popover with every entry; each opens a sheet; Escape closes it', (t) async {
     await withAccount(t);
     final school = schoolOf(owner, full: true);

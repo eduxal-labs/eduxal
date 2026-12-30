@@ -102,7 +102,7 @@ void main() {
     testWidgets('$label: the page, the choice, the sheet, progress, missing, Generated', (t) async {
       await start(t, area(), size: size, text: text, dark: dark);
       await snap(t, '$label-1-page');
-      await t.tap(wide ? find.text('Admit a student') : find.byKey(const Key('addFab')));
+      await t.tap(wide ? find.byTooltip('Admit a student') : find.byKey(const Key('addFab')));
       await t.pumpAndSettle();
       await snap(t, '$label-2-choice');
       await t.tap(find.text('Generate').last);

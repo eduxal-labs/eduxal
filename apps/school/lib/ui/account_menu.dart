@@ -44,7 +44,11 @@ Future<void> openAccountMenu(BuildContext context, Rect anchor, {required School
           left: anchor.left + 10,
           bottom: screen.height - anchor.top + 6,
           width: 300,
-          child: School(ctx: school, child: _AccountMenu(school: school, sync: sync, shellContext: context)),
+          // a low window or large text: the menu keeps to the room above the tile and scrolls
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: (anchor.top - 14).clamp(120.0, double.infinity)),
+            child: School(ctx: school, child: _AccountMenu(school: school, sync: sync, shellContext: context)),
+          ),
         ),
       ],
     ),
@@ -83,7 +87,7 @@ class _AccountMenu extends StatelessWidget {
           builder: (context, _) {
             final st = syncState(sync);
             return FocusScope(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

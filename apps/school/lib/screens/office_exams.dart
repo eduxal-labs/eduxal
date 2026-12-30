@@ -217,7 +217,7 @@ class ExamsArea extends StatelessWidget {
                       label: 'Publish',
                       done: 'published',
                       reason: (x) => x.ready ? null : (x.allPublished ? 'already published' : 'marks or comments still to come'),
-                      batch: (rows) async => await publishSets(context, rows) ? null : 'cancelled',
+                      batch: (rows) async => await publishSets(context, rows) ? bulkTold : bulkCancelled,
                     ),
                 ],
                 builder: (context, rows, sel) {

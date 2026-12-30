@@ -59,7 +59,7 @@ const _names = <StudentField, List<String>>{
     'upi', 'upino', 'upinumber', 'nemisupi', 'nemis', 'nemisno', 'assessmentnumber', 'assessmentno', 'indexnumber', 'indexno', 'learnernumber', 'officialnumber', 'identifier', //
   ],
   StudentField.gender: ['gender', 'sex', 'boygirl', 'mf', 'studentgender', 'jinsia'],
-  StudentField.lodging: ['dayorboarding', 'dayboarding', 'dayorboarder', 'dayboarder', 'boardingstatus', 'boarding', 'boarder', 'lodging', 'residence', 'dayscholar'],
+  StudentField.lodging: ['dayorboarding', 'dayboarding', 'dayorboarder', 'dayboarder', 'boardingstatus', 'boarding', 'boarder', 'lodging', 'residence'],
   StudentField.born: ['dateofbirth', 'dob', 'birthdate', 'birthday', 'born', 'studentdob'],
   StudentField.phone: ['studentphone', 'studentsphone', 'studentphonenumber', 'learnerphone', 'studentmobile', 'phone', 'phonenumber', 'phoneno', 'mobile', 'telephone'],
   StudentField.name: [

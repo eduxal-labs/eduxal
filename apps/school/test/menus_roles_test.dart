@@ -153,6 +153,34 @@ void main() {
       expect(o.access.owner, isTrue);
     });
 
+    shellTest('two roles that both give it, turned off together: the first goes, the second is refused', (t) async {
+      final head = whos.firstWhere((x) => x.name == 'head');
+      final sync = schoolOf(head, full: true);
+      final db = sync.db;
+      final cat = Catalogue.current!;
+      for (final role in [160, 161]) {
+        for (final (t0, a0) in [('permissions', 'add'), ('relations', 'assign')]) {
+          insertPerm(db, idOf(role), cat.table(t0)!.id, cat.table(t0)!.action(a0)!.id);
+        }
+        k.insertRow(db, 'relations', {'role': idOf(role), 'resource': 0, 'object': idOf(0), 'kind': 0, 'holder': bytesOf(myHex), 'created': 1});
+      }
+      final can = [...head.can, ('permissions', 'add'), ('relations', 'assign'), ('roles', 'enable'), ('roles', 'list')];
+      final s = SchoolCtx(id: 'a' * 24, name: 'Test', sync: sync, access: Access0.of(db, head, can: can), currency: 'KES', openSection: (_) {});
+      await pumpPage(t, s, const PermissionsTab(), size: const Size(390, 1400));
+      final names = [for (final r in [160, 161]) db.value('SELECT name FROM roles WHERE id = ?', [idOf(r)]) as String];
+      await t.longPress(find.text(names[0]));
+      await t.pumpAndSettle();
+      await t.tap(find.text(names[1]));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Turn off'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Turn off').last);
+      await t.pumpAndSettle();
+      expect(db.count('SELECT count(*) FROM roles WHERE id IN (?, ?) AND enabled = 1', [idOf(160), idOf(161)]), 1, reason: 'one stays on, so the person keeps their access');
+      expect(find.textContaining('1 not: it would take away your own access to roles'), findsOneWidget);
+      await t.pump(const Duration(seconds: 8));
+    });
+
     shellTest('turning off or deleting the role that gives it is refused too', (t) async {
       final head = whos.firstWhere((x) => x.name == 'head');
       final sync = schoolOf(head, full: true);

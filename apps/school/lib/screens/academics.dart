@@ -325,18 +325,28 @@ class _TermPageState extends State<TermPage> {
     );
     if (isWide(context)) {
       // the sections are the same row of tabs every other menu has (Segments at the top), not a rail of icons at the side
+      // and the add button of the section shares that row (Exams and Timetable hold several lists, each with its own)
       return Scaffold(
         appBar: _bar(context),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (sections.length > 1)
-              TabsRow(
-                padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
-                tabs: Segments<String>(items: [for (final x in sections) (x.key, x.label)], value: sections[at].key, expand: false, onChanged: (k) => setState(() => _key = k)),
-              ),
-            Expanded(child: body),
-          ],
+        body: ChromeHost(
+          builder: (context, chrome) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sections.length > 1)
+                ChromeRow(
+                  chrome: chrome,
+                  barPadding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
+                  row: (c, ch) => TabsRow(
+                    padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
+                    tabs: Segments<String>(items: [for (final x in sections) (x.key, x.label)], value: sections[at].key, expand: false, onChanged: (k) => setState(() => _key = k)),
+                    tools: ch.tools,
+                    filter: ch.filter,
+                    add: ch.add,
+                  ),
+                ),
+              Expanded(child: sections.length > 1 && sections[at].key == 'grades' ? body : NoChrome(child: body)),
+            ],
+          ),
         ),
       );
     }

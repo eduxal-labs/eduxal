@@ -14,6 +14,11 @@ List<ImportRow> read(TableFile t, {Map<int, String> taken = const {}, Set<String
 DateTime? day(ImportRow r) => r.born == null ? null : DateTime.fromMillisecondsSinceEpoch(r.born!);
 
 void main() {
+  test('day or boarding: the usual words are read; a column "Day scholar" with yes in it is never taken for boarders', () {
+    expect([for (final w in ['Boarder', 'DAY', 'day scholar', 'boarding', 'what']) lodgingOf(w)], [1, 0, 0, 1, null]);
+    expect(guess(text('Name,Day scholar\nAmina Ali,yes\nBrian Kip,no\n')), isNot(contains(StudentField.lodging)));
+  });
+
   test('Excel: a cover sheet and a title above the headings are passed over; dates and phones are read', () {
     final t = file('class_list.xlsx');
     expect(t.columns, ['Adm No.', 'Student Name', 'Sex', 'D.O.B', 'Parent / Guardian', 'Parent Phone']);

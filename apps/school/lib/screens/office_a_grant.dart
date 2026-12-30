@@ -58,8 +58,8 @@ bool _manages(Set<int> keys) {
 /// Would this change take role management away from the user themselves? Owners always keep it.
 /// `role` with `lose` (resource * 1000 + action) drops lines from it, `gone` turns it off or
 /// deletes it, `revoke` takes one holding away (role, scope, object, kind). The only safeguard on
-/// roles: nobody locks themselves out of managing them.
-bool losesRoleManagement(SchoolCtx s, {String? role, Set<int> lose = const {}, bool gone = false, (String, int, String, int)? revoke}) {
+/// roles: nobody locks themselves out of managing them. [goneToo] and [revokedToo] are what the same bulk action took away just before.
+bool losesRoleManagement(SchoolCtx s, {String? role, Set<int> lose = const {}, bool gone = false, (String, int, String, int)? revoke, Set<String> goneToo = const {}, Set<(String, int, String, int)> revokedToo = const {}}) {
   final a = s.access;
   if (a.owner) return false;
   Set<int> keys({required bool after}) {
@@ -67,6 +67,7 @@ bool losesRoleManagement(SchoolCtx s, {String? role, Set<int> lose = const {}, b
     for (final h in a.held) {
       if (h.scope != Scope.school) continue;
       if (after && gone && h.role == role) continue;
+      if (after && (goneToo.contains(h.role) || revokedToo.contains((h.role, h.scope, h.object, h.kind)))) continue;
       if (after && revoke != null && revoke.$1 == h.role && revoke.$2 == h.scope && revoke.$3 == h.object && revoke.$4 == h.kind) continue;
       for (final p in s.db.select('SELECT resource, action, guard, relation, path FROM permissions WHERE role = ?', [bytesOf(h.role)])) {
         final k = (p['resource'] as int) * 1000 + (p['action'] as int);

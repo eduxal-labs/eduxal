@@ -2,6 +2,7 @@
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:eduxal_school/ui/filters.dart';
 import 'package:eduxal_school/ui/kit.dart';
+import 'package:eduxal_school/ui/managed_list.dart';
 import 'package:eduxal_school/ui/select_field.dart';
 import 'package:eduxal_school/ui/selection.dart';
 import 'package:eduxal_school/ui/tabs_row.dart';
@@ -149,6 +150,83 @@ void main() {
       expect(find.text('2 selected'), findsOneWidget, reason: 'cancelling keeps the selection');
     });
 
+    for (final (w, text) in [(320.0, 1.0), (320.0, 2.0), (390.0, 2.0)]) {
+      testWidgets('the bar fits $w wide with text $text, and what has no room is in the menu', (t) async {
+        size(t, w, 640, text: text);
+        await t.pumpWidget(app(SelectionHost(
+          builder: (context, sc) {
+            sc.visible = const ['ann', 'ben'];
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(children: [
+                TabsOrSelection<String>(controller: sc, row: const Text('TABS'), rows: () => [...sc.visible.cast<String>().where(sc.contains)], actions: [
+                  for (final n in ['One', 'Two', 'Three', 'Four', 'Five']) BulkAction<String>(icon: LucideIcons.users, label: n, run: (r) async => null),
+                ]),
+                SelectableItem(id: 'ann', item: Item(icon: LucideIcons.user, title: 'ann')),
+              ]),
+            );
+          },
+        )));
+        await t.longPress(find.text('ann'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.text('All'), findsOneWidget);
+        await t.tap(find.byTooltip('More'));
+        await t.pumpAndSettle();
+        expect(find.text('Five'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a chosen row that goes away (deleted elsewhere) leaves the selection, without a fault while the list builds', (t) async {
+      size(t, 390, 844);
+      FilterState.forgetAll();
+      final rows = ValueNotifier(['ann', 'ben']);
+      addTearDown(rows.dispose);
+      await t.pumpWidget(app(ValueListenableBuilder(
+        valueListenable: rows,
+        builder: (context, now, _) => ManagedList<String>(
+          id: 'gone',
+          rowsFor: (f) => now,
+          keyOf: (r) => r,
+          actions: [BulkAction<String>(icon: LucideIcons.mail, label: 'Send', run: (r) async => null)],
+          builder: (context, shown, sel) => Column(children: [for (final r in shown) SelectableItem(id: r, item: Item(icon: LucideIcons.user, title: r))]),
+        ),
+      )));
+      await t.longPress(find.text('ann'));
+      await t.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      rows.value = ['ben'];
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text('1 selected'), findsNothing);
+    });
+
+    testWidgets('a batch may be closed without a word, tell itself, or say how many did not change', (t) async {
+      size(t, 390, 844);
+      for (final (answer, says, stays) in <(Object?, String?, bool)>[
+        (bulkCancelled, null, true),
+        (bulkTold, null, false),
+        (const {'already there': 1}, '1 changed, 1 not: already there', false),
+        (null, '2 changed', false),
+      ]) {
+        final sc = SelectionController()..visible = ['ann', 'ben'];
+        sc.all();
+        late BuildContext at;
+        await t.pumpWidget(app(Builder(builder: (c) {
+          at = c;
+          return const SizedBox();
+        })));
+        await runBulk<String>(at, BulkAction<String>(icon: LucideIcons.mail, label: 'Do', batch: (r) async => answer), ['ann', 'ben'], sc);
+        await t.pump();
+        expect(sc.active, stays, reason: '$answer');
+        says == null ? expect(find.byType(SnackBar), findsNothing, reason: '$answer') : expect(find.textContaining(says), findsOneWidget);
+        await t.pump(const Duration(seconds: 10));
+        await t.pumpAndSettle();
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('on a wide screen: hover shows the mark, ctrl and shift click select, Escape ends it', (t) async {
       size(t, 1280, 720);
       await t.pumpWidget(app(list()));
@@ -223,6 +301,15 @@ void main() {
       expect(s.count, 2);
       s.clear();
       expect(s.on, isFalse);
+    });
+
+    test('another school forgets what was chosen in the last one; the same school keeps it', () {
+      FilterState.inSchool('a');
+      FilterState.of('students').set('class', 'x');
+      FilterState.inSchool('a');
+      expect(FilterState.of('students')['class'], 'x');
+      FilterState.inSchool('b');
+      expect(FilterState.of('students').on, isFalse);
     });
 
     test('SQL: one condition for each filter that is on, none for a filter the list does not know', () {

@@ -24,6 +24,7 @@ import '../session.dart';
 import '../sync/school.dart';
 import 'account.dart';
 import 'account_menu.dart';
+import 'filters.dart' show FilterState;
 import 'kit.dart';
 import 'tab_icons.dart';
 import 'section_history.dart';
@@ -231,6 +232,7 @@ class _SchoolShellState extends State<SchoolShell> {
   @override
   void initState() {
     super.initState();
+    FilterState.inSchool(widget.schoolId);
     // scanned sheets kept on this device upload whenever this school is online
     ScanUploads.watch(_sync);
     FileUploads.watch(_sync);

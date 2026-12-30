@@ -656,8 +656,11 @@ class _TileCard extends StatelessWidget {
 
 /// Small numbers, three to a row on phones.
 class MiniRow extends StatelessWidget {
-  const MiniRow({super.key, required this.minis});
+  const MiniRow({super.key, required this.minis, this.strip = false});
   final List<Mini> minis;
+
+  /// On phones: one low row that scrolls sideways when there are more than three, never a second row (the pages of facilities; Home keeps rows).
+  final bool strip;
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
@@ -665,6 +668,19 @@ class MiniRow extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final gap = wide ? 16.0 : 10.0;
+        if (strip && !wide && list.length > 3) {
+          // a little of the fourth shows, so it is plain that there is more
+          final each = (c.maxWidth - gap * 3) / 3.25;
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, m) in list.indexed) ...[if (i > 0) SizedBox(width: gap), SizedBox(width: each, child: _MiniCard(m: m, stacked: true))],
+              ],
+            ),
+          );
+        }
         final cols = wide ? (c.maxWidth / 180).floor().clamp(1, list.length) : list.length.clamp(1, 3);
         final w = (c.maxWidth - gap * (cols - 1)) / cols;
         return Wrap(

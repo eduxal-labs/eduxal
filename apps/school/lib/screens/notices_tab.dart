@@ -5,7 +5,9 @@ import 'package:eduxal_core/eduxal_core.dart' show isWide;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../ui/kit.dart';
+import '../ui/managed_list.dart';
 import '../ui/scope.dart';
+import '../ui/tabs_row.dart';
 import 'office_notices.dart';
 import 'places.dart' show mayWriteNotices;
 import 'school_tab.dart' show NoticesGroup;
@@ -34,21 +36,29 @@ class _NoticesPlaceState extends State<NoticesPlace> {
     final inbox = SectionPage(children: const [NoticesGroup(top: 8, all: true)]);
     if (!mayWriteNotices(s.access)) return SectionPage(children: const [NoticesGroup(top: 8, all: true)]);
     final wide = isWide(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 22 : 12, wide ? 32 : 16, 0),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: wide ? 320 : double.infinity),
-              child: Segments<String>(items: const [('inbox', 'Inbox'), ('sent', 'Sent')], value: _sub, onChanged: (v) => setState(() => _lastNoticesSub = _sub = v)),
+    final pad = EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 22 : 12, wide ? 32 : 16, 0);
+    // the filter button and (wide) the add button of the list inside share the row of the tabs, and its selection bar takes its place
+    return ChromeHost(
+      builder: (context, chrome) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ChromeRow(
+            chrome: chrome,
+            barPadding: pad,
+            row: (c, ch) => TabsRow(
+              padding: pad,
+              tabs: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: wide ? 320 : double.infinity),
+                child: Segments<String>(items: const [('inbox', 'Inbox'), ('sent', 'Sent')], value: _sub, onChanged: (v) => setState(() => _lastNoticesSub = _sub = v)),
+              ),
+              tools: ch.tools,
+              filter: ch.filter,
+              add: ch.add,
             ),
           ),
-        ),
-        Expanded(child: KeyedSubtree(key: ValueKey('notices-$_sub'), child: _sub == 'sent' ? const NoticesArea() : inbox)),
-      ],
+          Expanded(child: KeyedSubtree(key: ValueKey('notices-$_sub'), child: _sub == 'sent' ? const NoticesArea() : inbox)),
+        ],
+      ),
     );
   }
 }

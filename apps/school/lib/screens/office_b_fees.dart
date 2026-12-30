@@ -448,13 +448,7 @@ class _WaiversSheetState extends State<_WaiversSheet> {
     );
     if (!ok || !mounted) return;
     for (final w in picked) {
-      s.sync.act(
-        'waivers',
-        'approve',
-        WaiversApprove(id: w['id'] as List<int>),
-        what: 'Approved a waiver for ${w['sname']}',
-        local: (l) => upd(l, s.db, 'waivers', {'id': w['id'], 'staff': s.meBytes}),
-      );
+      approveWaiverNow(s, w, '${w['sname']}');
     }
     Navigator.of(context).pop();
     done('${plural(picked.length, 'waiver')} approved. Invoices are being updated.', offline: !s.sync.online);

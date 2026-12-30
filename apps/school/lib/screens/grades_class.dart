@@ -107,12 +107,13 @@ Future<bool> deleteStream(BuildContext context, String stream) async {
     typed: students > 0,
   );
   if (!ok || !context.mounted) return false;
-  _close(s, stream, name);
+  closeStreamNow(s, stream, name);
   done('Class deleted.', offline: !s.sync.online);
   return true;
 }
 
-void _close(SchoolCtx s, String stream, String name) {
+/// streams.close with its local change (the caller asked first).
+void closeStreamNow(SchoolCtx s, String stream, String name) {
   final id = bytesOf(stream);
   final now = DateTime.now().millisecondsSinceEpoch;
   s.sync.act(
@@ -153,7 +154,7 @@ Future<bool> deleteGrade(BuildContext context, String grade, int year) async {
   );
   if (!ok || !context.mounted) return false;
   for (final st in streams) {
-    _close(s, st, streamName(s.db, st));
+    closeStreamNow(s, st, streamName(s.db, st));
   }
   done('$name deleted.', offline: !s.sync.online);
   return true;

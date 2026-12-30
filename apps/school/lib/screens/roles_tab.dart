@@ -131,6 +131,9 @@ class _PermissionsTabState extends State<PermissionsTab> {
         );
         final kinds = {for (final r in roles) r.kind};
         final a = s.access;
+        // roles that go together in one bulk action are weighed together: each alone may be harmless, both may lock this person out
+        final gone = <String>{};
+        const lockout = 'it would take away your own access to roles';
         Widget list({required bool selectable}) => ManagedList<RoleRow>(
           id: 'roles',
           what: 'roles',
@@ -169,6 +172,8 @@ class _PermissionsTabState extends State<PermissionsTab> {
                 reason: (r) => !r.on ? 'already off' : (losesRoleManagement(s, role: r.id, gone: true) ? 'it gives you your own access to roles' : null),
                 ask: BulkAsk(title: 'Turn these roles off?', yes: 'Turn off', names: (r) => '${r.name} (${people(r.held)})'),
                 run: (r) async {
+                  if (losesRoleManagement(s, role: r.id, gone: true, goneToo: gone)) return lockout;
+                  gone.add(r.id);
                   setRoleOn(s, r.id, r.name, false);
                   return null;
                 },
@@ -183,6 +188,8 @@ class _PermissionsTabState extends State<PermissionsTab> {
                 reason: (r) => losesRoleManagement(s, role: r.id, gone: true) ? 'it gives you your own access to roles' : null,
                 ask: BulkAsk(title: 'Delete these roles?', yes: 'Delete', names: (r) => '${r.name} (${people(r.held)})'),
                 run: (r) async {
+                  if (losesRoleManagement(s, role: r.id, gone: true, goneToo: gone)) return lockout;
+                  gone.add(r.id);
                   deleteRoleNow(s, r.id, r.name);
                   return null;
                 },
@@ -842,6 +849,8 @@ class _AssignmentsTabState extends State<AssignmentsTab> {
                 (q.isEmpty || h.who.toLowerCase().contains(q) || h.roleName.toLowerCase().contains(q) || h.where.toLowerCase().contains(q)))
               h,
         ];
+        // holdings taken away together are weighed together, so nobody locks themselves out
+        final revoked = <(String, int, String, int)>{};
         void give() => go(context, GrantPage(role: FilterState.of('assignments')['role']));
         return SectionPage(
           fab: canGive ? areaFab(context, 'Give a role', give) : null,
@@ -867,6 +876,9 @@ class _AssignmentsTabState extends State<AssignmentsTab> {
                             reason: (h) => losesRoleManagement(s, role: h.role, revoke: (h.role, h.scope, h.object, h.kind)) ? 'it would take away your own access to roles' : null,
                             ask: BulkAsk(title: 'Take these roles away?', yes: 'Take away', names: (h) => '${h.roleName} from ${h.kind == Holder.everyone ? 'everyone' : h.who}'),
                             run: (h) async {
+                              final it = (h.role, h.scope, h.object, h.kind);
+                              if (losesRoleManagement(s, role: h.role, revoke: it, revokedToo: revoked)) return 'it would take away your own access to roles';
+                              revoked.add(it);
                               revokeRole(s, role: h.role, roleName: h.roleName, scope: h.scope, object: h.object, kind: h.kind, holder: h.holder, holderName: h.kind == Holder.everyone ? 'everyone in the school' : h.who);
                               return null;
                             },

@@ -9,6 +9,8 @@
 //                      "3 of 5 will be changed" with the reasons for the rest, asks before anything that deletes, removes, ends access,
 //                      sends or touches money, and reports once at the end.
 
+import 'dart:async' show scheduleMicrotask;
+
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -65,12 +67,23 @@ class SelectionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Rows that went away (deleted, or no longer match) stay out of the selection.
+  /// Rows that went away (deleted, or no longer match) stay out of the selection. Lists call this while they build, so the bar hears of it
+  /// just after, never in the middle of a build.
   void keepOnly(Iterable<Object> present) {
     final p = present.toSet();
     if (_keys.every(p.contains)) return;
     _keys.retainAll(p);
-    notifyListeners();
+    scheduleMicrotask(() {
+      if (!_dead) notifyListeners();
+    });
+  }
+
+  bool _dead = false;
+
+  @override
+  void dispose() {
+    _dead = true;
+    super.dispose();
   }
 }
 
@@ -195,6 +208,12 @@ class _Mark extends StatelessWidget {
 /// it did not.
 String? _any(Object? _) => null;
 
+/// What a [BulkAction.batch] answers when the person closed its question: nothing was done, nothing is said and the rows stay selected.
+const bulkCancelled = 'cancelled';
+
+/// What a [BulkAction.batch] answers when it did its work and said so itself.
+const bulkTold = 'told';
+
 class BulkAction<T> {
   const BulkAction({
     required this.icon,
@@ -217,8 +236,9 @@ class BulkAction<T> {
   final Future<String?> Function(T row)? run;
 
   /// Does it to all the rows that may have it in ONE action (where the server has a batch: day or boarding, placing several in a cube ...).
-  /// Returns null when it worked or the reason it did not (the same for every row).
-  final Future<String?> Function(List<T> rows)? batch;
+  /// Returns null when it worked, the reason it did not (the same for every row), [bulkCancelled] or [bulkTold], or, when only some rows
+  /// changed, how many did not for each reason (a `Map<String, int>`).
+  final Future<Object?> Function(List<T> rows)? batch;
   final bool danger;
 
   /// Asks first, in these words: (title, body for the names or count). Deleting, removing people, ending access, sending and money always
@@ -258,8 +278,16 @@ class SelectionBar<T> extends StatelessWidget {
     final chosen = rows();
     // an action shows only when at least one chosen row may have it
     final shown = [for (final a in actions) if (chosen.any((r) => a.reason(r) == null)) a];
-    final inBar = shown.length > max ? shown.take(max - 1).toList() : shown;
-    final menu = shown.length > max ? shown.skip(max - 1).toList() : <BulkAction<T>>[];
+    return LayoutBuilder(builder: (context, box) => _bar(context, chosen, shown, box.maxWidth));
+  }
+
+  Widget _bar(BuildContext context, List<T> chosen, List<BulkAction<T>> shown, double width) {
+    // what the count, All and the X need first; the buttons that do not fit beside them go into the menu (small phones, large text)
+    final text = MediaQuery.textScalerOf(context).scale(15) / 15;
+    final room = ((width - 14 - 46 - 100 * text.clamp(1.0, 2.0)) / 48).floor().clamp(1, max);
+    final inBar = shown.length > room ? shown.take(room - 1).toList() : shown;
+    final menu = shown.length > room ? shown.skip(room - 1).toList() : <BulkAction<T>>[];
+    final count = width < 320 ? '${controller.count}' : '${controller.count} selected';
     return Container(
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -271,7 +299,7 @@ class SelectionBar<T> extends StatelessWidget {
           Expanded(
             child: Row(
               children: [
-                Flexible(child: Text('${controller.count} selected', maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 15, weight: FontWeight.w600))),
+                Flexible(child: Text(count, semanticsLabel: '${controller.count} selected', maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 15, weight: FontWeight.w600))),
                 const SizedBox(width: 2),
                 TextButton(style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(44, 44)), onPressed: controller.all, child: Text(controller.allSelected ? 'None' : 'All')),
               ],
@@ -349,10 +377,15 @@ Future<void> runBulk<T>(BuildContext context, BulkAction<T> a, List<T> chosen, S
   final why = <String, int>{...skipped};
   if (a.batch != null) {
     final e = await a.batch!(ok);
-    if (e == null) {
+    if (e == bulkCancelled) return;
+    if (e == bulkTold) return selection.clear();
+    if (e is Map<String, int>) {
+      worked = ok.length - e.values.fold<int>(0, (x, n) => x + n);
+      e.forEach((k, n) => why[k] = (why[k] ?? 0) + n);
+    } else if (e == null) {
       worked = ok.length;
     } else {
-      why[e] = (why[e] ?? 0) + ok.length;
+      why['$e'] = (why['$e'] ?? 0) + ok.length;
     }
   } else {
     for (final r in ok) {

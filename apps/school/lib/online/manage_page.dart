@@ -251,20 +251,38 @@ class _Lessons extends StatelessWidget {
             if ((f['subject'] == null || l.subject.name == f['subject']) && (f['teacher'] == null || l.teacherName == f['teacher'])) l,
         ],
         keyOf: (l) => l.id,
+        actions: [
+          if (School.of(context).access.anywhere('meetings', 'cancel'))
+            BulkAction<Lesson>(
+              icon: LucideIcons.calendarX,
+              label: 'Call off',
+              danger: true,
+              done: 'called off',
+              reason: (l) => l.open() ? 'it is on now' : null,
+              ask: BulkAsk(title: 'Call off these lessons? Students and their parents are told.', yes: 'Call off', names: (l) => '${l.subject.name}, ${whenWords(l.starts)}'),
+              run: (l) async {
+                callOffNow(School.of(context), l);
+                return null;
+              },
+            ),
+        ],
         empty: const Group(title: 'Coming lessons', empty: 'None yet.', children: []),
         builder: (context, rows, sel) => Group(
           title: 'Coming lessons',
           children: [
             for (final l in rows)
-              LessonRow(
-                l,
-                trailing: l.open()
-                    ? null
-                    : IconButton(
-                        tooltip: 'Change this lesson',
-                        onPressed: () => _change(context, l),
-                        icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted),
-                      ),
+              SelectableItem(
+                id: l.id,
+                item: LessonRow(
+                  l,
+                  trailing: l.open()
+                      ? null
+                      : IconButton(
+                          tooltip: 'Change this lesson',
+                          onPressed: () => _change(context, l),
+                          icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted),
+                        ),
+                ).item(context),
               ),
           ],
         ),
@@ -391,17 +409,20 @@ class _Lessons extends StatelessWidget {
       case 'cancel':
         if (!await confirm(context, title: 'Call off this lesson?', body: '${l.streamName}, $when. Students and their parents are told.', yes: 'Cancel', no: 'Keep', danger: true))
           return;
-        s.sync.act(
-          'meetings',
-          'cancel',
-          MeetingsCancel(id: id),
-          what: 'Call off ${l.subject.name}, $when',
-          local: (x) => x.put('meetings', {'id': id, 'status': Meeting.cancelled}),
-        );
+        callOffNow(s, l);
         done('Called off.', offline: !s.sync.online);
     }
   }
 }
+
+/// meetings.cancel with its local change (the caller asked first).
+void callOffNow(SchoolCtx s, Lesson l) => s.sync.act(
+  'meetings',
+  'cancel',
+  MeetingsCancel(id: bytesOf(l.id)),
+  what: 'Call off ${l.subject.name}, ${whenWords(l.starts)}',
+  local: (x) => x.put('meetings', {'id': bytesOf(l.id), 'status': Meeting.cancelled}),
+);
 
 // ---------- prices and rates ----------
 

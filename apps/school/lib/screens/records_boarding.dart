@@ -89,7 +89,7 @@ List<Widget> leaveList(BuildContext context, SchoolCtx s) {
       ],
       rowsFor: (f) => [
         for (final l in out)
-          if ((f['late'] == null || (f['late'] == 'late') == (l['expected'] != null && (l['expected'] as int) < now)) && (f['reason'] == null || l['reason'] == f['reason'])) l,
+          if ((f['late'] == null || (f['late'] == 'late') == (l['expected'] != null && dayStart(l['expected'] as int) < dayStart(now))) && (f['reason'] == null || l['reason'] == f['reason'])) l,
       ],
       keyOf: (l) => hexOf(l['id']),
       actions: [

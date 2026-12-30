@@ -155,11 +155,15 @@ List<Widget> equipmentList(BuildContext context, SchoolCtx s, {List<Map<String, 
                 final ok = await confirm(context, title: 'Write off ${plural(rows.length, 'item')}?', body: 'Written off cannot be undone.', yes: 'Write off', danger: true);
                 if (!ok) return 'cancelled';
               }
+              var same = 0;
               for (final x in rows) {
-                if (x['status'] == st) continue;
+                if (x['status'] == st) {
+                  same++;
+                  continue;
+                }
                 s.sync.act('assets', 'status', AssetsStatus(id: x['id'] as List<int>, status: Int64(st), note: r['note']!.isEmpty ? null : r['note']), what: '${x['name']} is now ${assetStates[st].toLowerCase()}', local: (l) => l.put('assets', {'id': x['id'], 'status': st, 'updated': _now()}));
               }
-              return null;
+              return same == 0 ? null : {'already ${assetStates[st].toLowerCase()}': same};
             },
           ),
       ],

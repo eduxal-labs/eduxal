@@ -66,6 +66,18 @@ void main() {
     }
   });
 
+  testWidgets('the time zone sheet opens on "from the country", and saving it unchanged sends nothing', (t) async {
+    await show(t, phone, owner: true);
+    await t.tap(find.text('Time zone'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Common zones'), findsWidgets);
+    await t.ensureVisible(find.text('Save'));
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(ctx.db.count('SELECT count(*) FROM changes'), 0);
+  });
+
   testWidgets('a person who is not an owner gets no switch', (t) async {
     for (final size in [phone, desktop]) {
       await show(t, size, owner: false);

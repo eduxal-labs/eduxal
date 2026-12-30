@@ -347,17 +347,29 @@ Future<void> newWaiver(BuildContext context, {StudentHit? student}) async {
   await go<bool>(context, NewWaiverPage(student: student, term: hexOf(now?.id ?? first['id'])));
 }
 
+/// waivers.approve with its local change (the caller asked first).
+void approveWaiverNow(SchoolCtx s, Map<String, Object?> w, String who) => s.sync.act(
+  'waivers',
+  'approve',
+  WaiversApprove(id: w['id'] as List<int>),
+  what: 'Approved a waiver for $who',
+  local: (l) => upd(l, s.db, 'waivers', {'id': w['id'], 'staff': s.meBytes}),
+);
+
+/// waivers.end with its local change (the caller asked first).
+void endWaiverNow(SchoolCtx s, Map<String, Object?> w, String who) => s.sync.act(
+  'waivers',
+  'end',
+  WaiversEnd(id: w['id'] as List<int>),
+  what: 'Ended a waiver for $who',
+  local: (l) => upd(l, s.db, 'waivers', {'id': w['id'], 'ended': DateTime.now().millisecondsSinceEpoch}),
+);
+
 Future<void> approveWaiver(BuildContext context, Map<String, Object?> w, String who) async {
   final s = School.of(context);
   final ok = await confirm(context, title: 'Approve this waiver?', body: 'It comes off $who\'s open invoices, and guardians see the new balance.', yes: 'Approve');
   if (!ok) return;
-  s.sync.act(
-    'waivers',
-    'approve',
-    WaiversApprove(id: w['id'] as List<int>),
-    what: 'Approved a waiver for $who',
-    local: (l) => upd(l, s.db, 'waivers', {'id': w['id'], 'staff': s.meBytes}),
-  );
+  approveWaiverNow(s, w, who);
   done('Waiver approved. Invoices are being updated.', offline: !s.sync.online);
 }
 
@@ -379,13 +391,7 @@ Future<void> endWaiver(BuildContext context, Map<String, Object?> w, String who)
   }
   final ok = await confirm(context, title: 'End this waiver?', body: '$who\'s open invoices go back to the full amount. Paid invoices stay as they are.', yes: 'End', danger: true);
   if (!ok) return;
-  s.sync.act(
-    'waivers',
-    'end',
-    WaiversEnd(id: w['id'] as List<int>),
-    what: 'Ended a waiver for $who',
-    local: (l) => upd(l, s.db, 'waivers', {'id': w['id'], 'ended': DateTime.now().millisecondsSinceEpoch}),
-  );
+  endWaiverNow(s, w, who);
   done('Waiver ended. Invoices are being updated.', offline: !s.sync.online);
 }
 

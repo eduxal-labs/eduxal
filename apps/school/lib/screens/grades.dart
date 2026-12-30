@@ -32,7 +32,7 @@ import 'office.dart' show openStudent;
 import 'office_a_common.dart' show PlusButton;
 import 'class_board.dart';
 import 'grades_class.dart';
-import 'specialties.dart' show chooseTeacher, untrained;
+import 'specialties.dart' show chooseTeacher, specialtiesOf, specialtyWords, untrained;
 import 'grades_stats.dart';
 import 'work_edit.dart' show WorkMenu;
 
@@ -496,7 +496,13 @@ class _StreamTab extends StatelessWidget {
                       batch: (rows) async {
                         final teachers = s.db.select('SELECT t.user, u.name FROM teachers t JOIN users u ON u.id = t.user LEFT JOIN staff sf ON sf.user = t.user WHERE sf.status IS NULL OR sf.status = 0 ORDER BY u.name');
                         if (teachers.isEmpty) return 'the school has no teacher yet';
-                        final pick = await pickFrom(context, title: 'Who teaches these', items: [for (final t in teachers) (hexOf(t['user']), t['name'] as String, null)]);
+                        final pick = await pickFrom(context, title: 'Who teaches these', items: [
+                          // those trained for all of the chosen subjects first, and marked
+                          for (final fit in const [true, false])
+                            for (final t in teachers)
+                              if (rows.every((sub) => specialtiesOf(s.db, t['user']!).contains(sub['name'])) == fit)
+                                (hexOf(t['user']), t['name'] as String, fit ? 'Trained for ${rows.length == 1 ? rows.first['name'] : 'all of these'}' : (specialtiesOf(s.db, t['user']!).isEmpty ? null : specialtyWords(specialtiesOf(s.db, t['user']!)))),
+                        ]);
                         if (pick == null) return 'cancelled';
                         // a teacher trained for other subjects is allowed, after a plain warning
                         final notTrained = [for (final sub in rows) if (untrained(s.db, bytesOf(pick), sub['name'] as String)) sub['name'] as String];

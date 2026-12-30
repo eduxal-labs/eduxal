@@ -162,11 +162,18 @@ const failedRequestsSql = '''SELECT r.*, st.name AS sname FROM requests r LEFT J
   ORDER BY r.updated DESC''';
 
 /// Office: sends the prompts that did not go through again, to the same phones and amounts.
-Future<void> resendRequests(BuildContext context, List<Map<String, Object?>> rows) async {
+/// Asks, then sends the prompts again and says so. True when they were sent.
+Future<bool> resendRequests(BuildContext context, List<Map<String, Object?>> rows) async {
   final s = School.of(context);
-  if (rows.isEmpty) return;
-  if (!s.access.anywhere('requests', 'push')) return toast('You cannot send M-Pesa prompts. Share the paybill and invoice number instead.', bad: true);
-  if (!canPrompt(s)) return toast('M-Pesa prompts need a connection. Try again when online.', bad: true);
+  if (rows.isEmpty) return false;
+  if (!s.access.anywhere('requests', 'push')) {
+    toast('You cannot send M-Pesa prompts. Share the paybill and invoice number instead.', bad: true);
+    return false;
+  }
+  if (!canPrompt(s)) {
+    toast('M-Pesa prompts need a connection. Try again when online.', bad: true);
+    return false;
+  }
   final one = rows.length == 1;
   final r0 = rows.first;
   final ok = await confirm(
@@ -174,10 +181,10 @@ Future<void> resendRequests(BuildContext context, List<Map<String, Object?>> row
     title: one ? 'Send the prompt again?' : 'Send ${rows.length} prompts again?',
     body: one
         ? '${r0['phone']} gets an M-Pesa prompt for ${s.cash(wholeUp((r0['amount'] as int?) ?? 0))} for ${r0['sname'] ?? 'the student'}\'s fees.'
-        : 'Each phone gets an M-Pesa prompt for the same amount as before. People only pay if they enter their PIN.',
+        : 'Each phone gets an M-Pesa prompt for the same amount as before, ${s.cash(rows.fold<int>(0, (t, r) => t + wholeUp((r['amount'] as int?) ?? 0)))} in all. People only pay if they enter their PIN.',
     yes: 'Send',
   );
-  if (!ok) return;
+  if (!ok) return false;
   for (final r in rows) {
     pushRequest(
       s,
@@ -189,6 +196,7 @@ Future<void> resendRequests(BuildContext context, List<Map<String, Object?>> row
     );
   }
   done(one ? 'Prompt sent. It shows here if it does not go through.' : '${plural(rows.length, 'prompt')} sent.');
+  return true;
 }
 
 // ---------- channels (Payment details) ----------

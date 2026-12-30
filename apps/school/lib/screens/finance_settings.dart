@@ -69,14 +69,14 @@ Future<void> editZone(BuildContext context, String? now) async {
     title: 'Time zone',
     note: 'Pick one, or type a name such as Africa/Lusaka. Leave it empty to follow the school\'s country.',
     fields: [
-      Ask('pick', 'Common zones', optional: true, options: [('', "From the school's country"), ...africanZones], initial: africanZones.any((z) => z.$1 == now) ? now! : ''),
+      Ask('pick', 'Common zones', optional: true, options: [('country', "From the school's country"), ...africanZones], initial: africanZones.any((z) => z.$1 == now) ? now! : 'country'),
       Ask('name', 'Or type a name', optional: true, hint: 'Africa/Nairobi', initial: africanZones.any((z) => z.$1 == now) ? '' : (now ?? '')),
     ],
     action: 'Save',
   );
   if (r == null) return;
   final typed = r['name']!.trim();
-  final z = typed.isNotEmpty ? typed : r['pick']!.trim();
+  final z = typed.isNotEmpty ? typed : (r['pick'] == 'country' ? '' : r['pick']!);
   if (z == (now ?? '')) return;
   s.sync.act('settings', 'zone', SettingsZone(zone: z.isEmpty ? null : z), what: z.isEmpty ? 'Time zone: from the school\'s country' : 'Time zone: $z', local: (l) => l.put('settings', _row(s, {'zone': z.isEmpty ? null : z})));
   done('Time zone saved.', offline: !s.sync.online);

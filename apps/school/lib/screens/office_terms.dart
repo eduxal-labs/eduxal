@@ -22,6 +22,7 @@ import 'office_days.dart';
 import '../timetable/bell_store.dart';
 import '../timetable/limits.dart';
 import '../timetable/setup_page.dart' show SetupPage;
+import 'grades_class.dart' show closeStreamNow;
 
 const termTables = {'settings', 'terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'placements', 'grades', 'changes'};
 
@@ -179,6 +180,22 @@ class TermsArea extends StatelessWidget {
               if ((f['bells'] == null || '${c['bells'] ?? 'none'}' == f['bells']) && (f['size'] == null || (f['size'] == 'empty') == ((c['n'] as int) == 0))) c,
           ],
           keyOf: (c) => hexOf(c['id']),
+          actions: [
+            if (a.anywhere('streams', 'close'))
+              BulkAction<Map<String, Object?>>(
+                icon: LucideIcons.trash2,
+                label: 'Delete',
+                danger: true,
+                done: 'deleted',
+                // a class with students asks for its name typed, one class at a time (its own page)
+                reason: (c) => (c['n'] as int) > 0 ? 'has ${plural(c['n'] as int, 'student')}: move them first' : null,
+                ask: BulkAsk(title: 'Delete these classes?', yes: 'Delete', names: (c) => streamName(s.db, hexOf(c['id']))),
+                run: (c) async {
+                  closeStreamNow(s, hexOf(c['id']), streamName(s.db, hexOf(c['id'])));
+                  return null;
+                },
+              ),
+          ],
           builder: (context, rows, sel) => Group(
             title: 'Classes',
             top: wide ? 0 : 22,
@@ -186,13 +203,13 @@ class TermsArea extends StatelessWidget {
             trailing: a.anywhere('streams', 'create') ? PlusButton(tooltip: 'Add a class', onPressed: () => addClass(context), make: const Make('streams')) : null,
             children: [
               for (final c in rows)
-                Item(
+                SelectableItem(id: hexOf(c['id']), item: Item(
                   icon: Icons.groups_outlined,
                   title: streamName(s.db, hexOf(c['id'])),
                   waiting: d.waitStreams.contains(hexOf(c['id'])),
                   meta: '${plural(c['n'] as int, 'student')} · ${c['bells'] ?? 'no bell times'}',
                   onTap: a.anywhere('streams', 'rename') ? () => editClass(context, hexOf(c['id'])) : null,
-                ),
+                )),
             ],
           ),
           empty: Group(

@@ -36,13 +36,22 @@ class FilterState extends ChangeNotifier {
   /// The filters of the list [id]: the same object every time, so a list opened again finds them as they were.
   factory FilterState.of(String id) => _kept.putIfAbsent(id, () => FilterState._(id));
 
-  /// For tests: forget everything chosen.
+  /// Forgets everything chosen.
   static void forgetAll() {
     for (final s in _kept.values) {
       s._values.clear();
       s._open = false;
     }
     _kept.clear();
+  }
+
+  static String? _school;
+
+  /// Another school is open now: what was chosen in the last one (its classes, its teachers ...) means nothing here and is forgotten.
+  static void inSchool(String id) {
+    if (_school == id) return;
+    _school = id;
+    forgetAll();
   }
 
   final _values = <String, String>{};

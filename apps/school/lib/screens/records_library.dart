@@ -291,33 +291,6 @@ Future<void> lendABook(BuildContext context) async {
   return lend(context, copy);
 }
 
-Future<void> addBook(BuildContext context) async {
-  final s = School.of(context);
-  final r = await askSheet(
-    context,
-    title: 'New book',
-    fields: const [
-      Ask('title', 'Title'),
-      Ask('author', 'Author', optional: true),
-      Ask('subject', 'Subject', optional: true),
-      Ask('category', 'Category', optional: true, hint: 'Novel, textbook, reference'),
-      Ask('shelf', 'Shelf', optional: true),
-    ],
-    action: 'Add',
-  );
-  if (r == null) return;
-  String? n(String k) => r[k]!.isEmpty ? null : r[k];
-  final id = newId();
-  s.sync.act(
-    'books',
-    'add',
-    BooksAdd(id: id, title: r['title'], author: n('author'), subject: n('subject'), category: n('category'), shelf: n('shelf')),
-    what: 'Added the book ${r['title']}',
-    local: (l) => l.put('books', {'id': id, 'title': r['title'], 'author': n('author'), 'subject': n('subject'), 'category': n('category'), 'shelf': n('shelf'), 'created': _now()}),
-  );
-  done('Book added.', offline: !s.sync.online);
-}
-
 class BookPage extends StatelessWidget {
   const BookPage({super.key, required this.book});
   final String book;
