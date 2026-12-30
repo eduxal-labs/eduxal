@@ -1,5 +1,6 @@
 // Kitchen: menus, meals served, the kitchen's own stock, food taken from stock, wastage and what it cost.
 
+import 'package:eduxal_core/eduxal_core.dart' show LucideIcons;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
@@ -7,6 +8,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'home_board.dart' show Mini;
 import 'records.dart';
@@ -64,12 +66,40 @@ List<Widget> menuList(BuildContext context, SchoolCtx s) {
   final today = dayStart(_now());
   final menus = s.db.select('SELECT * FROM menus WHERE day >= ? ORDER BY day, meal LIMIT 28', [today - day]);
   return [
-    Group(
-      title: 'Menu',
-      empty: 'No menu set.',
-      children: [
-        for (final m in menus) Item(icon: RIcons.meal, title: '${mealNames[(m['meal'] as int).clamp(0, 3)]} · ${m['dish']}', meta: dayLabel(m['day'] as int) + (m['day'] == today ? ' · today' : '')),
+    ManagedList<Map<String, Object?>>(
+      id: 'menu',
+      what: 'meals',
+      specs: [
+        FilterSpec('meal', 'Meal', [for (var i = 0; i < mealNames.length; i++) ('$i', mealNames[i])]),
+        const FilterSpec('when', 'Day', [('today', 'Today'), ('week', 'This week')]),
       ],
+      rowsFor: (f) => [
+        for (final m in menus)
+          if ((f['meal'] == null || '${m['meal']}' == f['meal']) && (f['when'] == null || (f['when'] == 'today' ? m['day'] == today : (m['day'] as int) < today + 7 * day))) m,
+      ],
+      keyOf: (m) => hexOf(m['id']),
+      actions: [
+        if (s.access.anywhere('menus', 'clear'))
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.eraser,
+            label: 'Clear',
+            danger: true,
+            done: 'cleared',
+            ask: BulkAsk(title: 'Clear these meals from the menu?', yes: 'Clear', names: (m) => '${mealNames[(m['meal'] as int).clamp(0, 3)]} ${dayLabel(m['day'] as int)}'),
+            run: (m) async {
+              s.sync.act('menus', 'clear', MenusClear(id: m['id'] as List<int>), what: 'Cleared the ${mealNames[(m['meal'] as int).clamp(0, 3)].toLowerCase()} menu', local: (l) => l.remove('menus', {'id': m['id']}));
+              return null;
+            },
+          ),
+      ],
+      builder: (context, rows, sel) => Group(
+        title: 'Menu',
+        empty: 'No menu set.',
+        children: [
+          for (final m in rows)
+            SelectableItem(id: hexOf(m['id']), item: Item(icon: RIcons.meal, title: '${mealNames[(m['meal'] as int).clamp(0, 3)]} · ${m['dish']}', meta: dayLabel(m['day'] as int) + (m['day'] == today ? ' · today' : ''))),
+        ],
+      ),
     ),
   ];
 }

@@ -447,11 +447,18 @@ void main() {
       for (final n in ['Chalk', 'Rice', 'Stamp pads', 'Beaker', 'Paracetamol', 'Mattress']) {
         expect(find.text(n), findsOneWidget, reason: 'every kind is here');
       }
-      await t.tap(find.text('Kitchen').first);
+      // the kind is one of the list's filters now
+      await t.tap(find.byTooltip('Filter'));
+      await settle(t);
+      await t.tap(find.text('Kind'));
+      await settle(t);
+      await t.tap(find.text('Kitchen').last);
+      await settle(t);
+      await t.tap(find.text('Done'));
       await settle(t);
       expect(find.text('Rice'), findsOneWidget);
       expect(find.text('Chalk'), findsNothing);
-      await t.tap(find.text('All'));
+      await t.tap(find.text('Clear'));
       await settle(t);
       expect(find.text('Chalk'), findsOneWidget);
       await tab(t, 'Stores');
@@ -565,6 +572,7 @@ void main() {
         fill(s);
         await pump(t, s, pages[page]!);
         if (tabName != null) {
+          await t.ensureVisible(find.text(tabName).first);
           await t.tap(find.text(tabName).first);
           await settle(t);
         }

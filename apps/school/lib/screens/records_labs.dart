@@ -9,6 +9,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'home_board.dart' show Mini;
 import 'office_b_common.dart';
@@ -90,22 +91,62 @@ String? _next(SchoolCtx s, Map<String, Object?> lab) {
 List<Widget> bookedList(BuildContext context, SchoolCtx s, {Object? lab}) {
   final now = _now();
   final soon = s.db.select(
-    'SELECT b.*, l.name AS lab, u.name AS teacher FROM bookings b JOIN labs l ON l.id = b.lab LEFT JOIN users u ON u.id = b.teacher WHERE b.status = 0 AND b.ends > ?${lab == null ? '' : ' AND b.lab = ?'} ORDER BY b.starts LIMIT 40',
+    'SELECT b.*, b.lab AS lab_id, l.name AS lab, u.name AS teacher FROM bookings b JOIN labs l ON l.id = b.lab LEFT JOIN users u ON u.id = b.teacher WHERE b.status = 0 AND b.ends > ?${lab == null ? '' : ' AND b.lab = ?'} ORDER BY b.starts LIMIT 40',
     [now, ?lab],
   );
   final past = s.db.select(
     'SELECT b.*, l.name AS lab, u.name AS teacher FROM bookings b JOIN labs l ON l.id = b.lab LEFT JOIN users u ON u.id = b.teacher WHERE (b.status != 0 OR b.ends <= ?)${lab == null ? '' : ' AND b.lab = ?'} ORDER BY b.starts DESC LIMIT 10',
     [now, ?lab],
   );
-  Widget row(Map<String, Object?> b, {bool old = false}) => Item(
+  Item row(Map<String, Object?> b, {bool old = false}) => Item(
     icon: RIcons.lab,
     tint: old ? Tint.muted : Tint.ink,
     title: lab == null ? '${b['topic']} · ${b['lab']}' : '${b['topic']}',
     meta: '${when(b['starts'] as int?)} · ${b['teacher'] ?? 'a teacher'}${old ? ' · ${const ['Booked', 'Finished', 'Cancelled'][(b['status'] as int).clamp(0, 2)]}' : ''}',
     onTap: old ? null : () => bookingActions(context, b),
   );
+  final a = s.access;
   return [
-    Group(title: 'Booked', empty: 'No lessons booked.', children: [for (final b in soon) row(b)]),
+    ManagedList<Map<String, Object?>>(
+      id: 'bookings-${lab == null ? 'all' : hexOf(lab)}',
+      what: 'lessons',
+      specs: [
+        if (lab == null) FilterSpec('lab', 'Lab', [for (final l in s.db.select('SELECT id, name FROM labs ORDER BY name')) (hexOf(l['id']), l['name'] as String)]),
+        const FilterSpec('when', 'When', [('today', 'Today'), ('week', 'This week')]),
+      ],
+      rowsFor: (f) => [
+        for (final b in soon)
+          if ((f['lab'] == null || hexOf(b['lab_id']) == f['lab']) &&
+              (f['when'] == null || (f['when'] == 'today' ? (b['starts'] as int) < dayStart(now) + day : (b['starts'] as int) < dayStart(now) + 7 * day)))
+            b,
+      ],
+      keyOf: (b) => hexOf(b['id']),
+      actions: [
+        if (a.anywhere('bookings', 'finish'))
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.circleCheck,
+            label: 'Finish',
+            done: 'finished',
+            run: (b) async {
+              s.sync.act('bookings', 'finish', BookingsFinish(id: b['id'] as List<int>), what: 'Finished ${b['topic']}', local: (l) => l.put('bookings', {'id': b['id'], 'status': 1, 'updated': _now()}));
+              return null;
+            },
+          ),
+        if (a.anywhere('bookings', 'cancel'))
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.x,
+            label: 'Cancel',
+            danger: true,
+            done: 'cancelled',
+            ask: BulkAsk(title: 'Cancel these bookings?', yes: 'Cancel them', names: (b) => '${b['topic']} · ${b['lab']}'),
+            run: (b) async {
+              s.sync.act('bookings', 'cancel', BookingsCancel(id: b['id'] as List<int>), what: 'Cancelled ${b['topic']}', local: (l) => l.put('bookings', {'id': b['id'], 'status': 2, 'updated': _now()}));
+              return null;
+            },
+          ),
+      ],
+      builder: (context, rows, sel) => Group(title: 'Booked', empty: 'No lessons booked.', children: [for (final b in rows) SelectableItem(id: hexOf(b['id']), item: row(b))]),
+    ),
     if (past.isNotEmpty) Group(title: 'Before', children: [for (final b in past) row(b, old: true)]),
   ];
 }

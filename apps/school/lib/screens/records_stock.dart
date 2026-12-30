@@ -14,6 +14,7 @@ import '../ui/select_field.dart';
 import '../proto/actions.pb.dart';
 import '../sync/school.dart' show Local;
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'records_data.dart';
@@ -114,33 +115,106 @@ Future<void> addItem(BuildContext context, {List<int>? kinds, Object? store}) as
   done('Item added.', offline: !s.sync.online);
 }
 
+/// The name a stock list's filters are kept under.
+String stockFilterId(List<int> kinds, Object? store) => 'stock-${kinds.join('-')}-${store == null ? 'all' : hexOf(store)}';
+
 /// The items of stores of these kinds (or of one store), each store its own group with its Count button; the same list in Stores,
-/// Kitchen, Laboratories, Library and Boarding, each with only its own kinds.
+/// Kitchen, Laboratories, Library and Boarding, each with only its own kinds. It can be filtered (store, kind, low, expiring) and acted on
+/// in bulk (archive, set the low level).
 List<Widget> stockGroups(BuildContext context, SchoolCtx s, List<int> kinds, {Object? store, String empty = 'No items yet.'}) {
   final stores = store == null ? storesOf(s.db, kinds) : s.db.select('SELECT * FROM stores WHERE id = ?', [store]);
-  return [
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final items = [
     for (final st in stores)
-      Group(
-        title: '${st['name']} · ${storeKinds[(st['kind'] as int).clamp(0, 5)]}',
-        empty: empty,
-        trailing: s.access.can('counts', 'count', const [], st['kind'] as int?) && s.db.count('SELECT count(*) FROM stock WHERE store = ? AND archived = 0', [st['id']]) > 0
-            ? Tip(icon: LucideIcons.clipboardCheck, label: 'Count', size: 18, onPressed: () => countStore(context, st))
-            : null,
+      for (final i in s.db.select('SELECT * FROM stock WHERE store = ? AND archived = 0 ORDER BY name', [st['id']])) {...i, 'skind': st['kind'], 'store_id': st['id']},
+  ];
+  final expiring = {for (final i in items) if (_soon(s, i['id'], now)) hexOf(i['id'])};
+  final a = s.access;
+  bool lowOf(Map<String, Object?> i) => (i['low'] as int) > 0 && (i['balance'] as int) <= (i['low'] as int);
+  return [
+    ManagedList<Map<String, Object?>>(
+      id: stockFilterId(kinds, store),
+      what: 'items',
+      specs: [
+        if (store == null && stores.length > 1) FilterSpec('store', 'Store', [for (final st in stores) (hexOf(st['id']), st['name'] as String)]),
+        if (kinds.length > 1) FilterSpec('kind', 'Kind', [for (final k in kinds) ('$k', storeKinds[k.clamp(0, 5)])]),
+        const FilterSpec('low', 'Level', [('low', 'Running low')]),
+        const FilterSpec('expiry', 'Expiry', [('soon', 'Expires in 30 days')]),
+      ],
+      rowsFor: (f) => [
+        for (final i in items)
+          if ((f['store'] == null || hexOf(i['store_id']) == f['store']) &&
+              (f['kind'] == null || '${i['skind']}' == f['kind']) &&
+              (f['low'] != 'low' || lowOf(i)) &&
+              (f['expiry'] != 'soon' || expiring.contains(hexOf(i['id']))))
+            i,
+      ],
+      keyOf: (i) => hexOf(i['id']),
+      actions: [
+        if (a.anywhere('stock', 'edit'))
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.triangleAlert,
+            label: 'Set the low level',
+            done: 'changed',
+            batch: (rows) async {
+              final r = await askSheet(context, title: 'Low when under', fields: [const Ask('low', 'Low when under', number: true, min: 0, max: 1000000)], action: 'Set');
+              if (r == null) return 'cancelled';
+              for (final i in rows) {
+                s.sync.act('stock', 'edit', StockEdit(id: i['id'] as List<int>, low: Int64(int.parse(r['low']!))), what: 'Set the low level of ${i['name']}', local: (l) => l.put('stock', {'id': i['id'], 'low': int.parse(r['low']!), 'updated': _now()}));
+              }
+              return null;
+            },
+          ),
+        if (a.anywhere('stock', 'archive'))
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.archive,
+            label: 'Archive',
+            danger: true,
+            done: 'archived',
+            ask: BulkAsk(title: 'Archive these items?', yes: 'Archive', names: (i) => '${i['name']} (${i['balance']} ${i['unit']})'),
+            run: (i) async {
+              s.sync.act('stock', 'archive', StockArchive(id: i['id'] as List<int>, archived: true), what: 'Archived ${i['name']}', local: (l) => l.put('stock', {'id': i['id'], 'archived': 1, 'updated': _now()}));
+              return null;
+            },
+          ),
+      ],
+      builder: (context, rows, sel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final i in s.db.select('SELECT * FROM stock WHERE store = ? AND archived = 0 ORDER BY name', [st['id']]))
-            Item(
-              icon: RIcons.stock,
-              title: i['name'] as String,
-              meta: [if ((i['hazard'] as String?) != null) 'Hazard', if (expiringOf(s, i['id']) != null) 'Expires ${dayLabel(expiringOf(s, i['id'])!)}'].join(' · '),
-              right: qtyText(i['balance'] as int, i['unit'] as String),
-              rightTint: (i['low'] as int) > 0 && (i['balance'] as int) <= (i['low'] as int) ? Tint.red : Tint.muted,
-              tag: (i['low'] as int) > 0 && (i['balance'] as int) <= (i['low'] as int) ? 'Low' : null,
-              tagTint: Tint.red,
-              onTap: () => go(context, ItemPage(item: hexOf(i['id']))),
+          for (final st in stores)
+            Group(
+              title: '${st['name']} · ${storeKinds[(st['kind'] as int).clamp(0, 5)]}',
+              empty: empty,
+              trailing: s.access.can('counts', 'count', const [], st['kind'] as int?) && s.db.count('SELECT count(*) FROM stock WHERE store = ? AND archived = 0', [st['id']]) > 0
+                  ? Tip(icon: LucideIcons.clipboardCheck, label: 'Count', size: 18, onPressed: () => countStore(context, st))
+                  : null,
+              children: [
+                for (final i in rows)
+                  if (hexOf(i['store_id']) == hexOf(st['id']))
+                    SelectableItem(
+                      id: hexOf(i['id']),
+                      item: Item(
+                        icon: RIcons.stock,
+                        title: i['name'] as String,
+                        meta: [if ((i['hazard'] as String?) != null) 'Hazard', if (expiringOf(s, i['id']) != null) 'Expires ${dayLabel(expiringOf(s, i['id'])!)}'].join(' · '),
+                        right: qtyText(i['balance'] as int, i['unit'] as String),
+                        rightTint: lowOf(i) ? Tint.red : Tint.muted,
+                        tag: lowOf(i) ? 'Low' : null,
+                        tagTint: Tint.red,
+                        onTap: () => go(context, ItemPage(item: hexOf(i['id']))),
+                      ),
+                    ),
+              ],
             ),
         ],
       ),
+    ),
   ];
+}
+
+bool _soon(SchoolCtx s, Object? item, int now) {
+  final e = expiringOf(s, item);
+  return e != null && e < now + 30 * day;
 }
 
 /// How much went out, and what it cost, by day, week, month, term or year, for stores of these kinds.

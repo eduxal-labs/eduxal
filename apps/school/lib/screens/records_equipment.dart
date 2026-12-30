@@ -9,6 +9,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import '../ui/select_field.dart';
 import 'office_b_common.dart';
@@ -82,22 +83,110 @@ List<Widget> equipmentList(BuildContext context, SchoolCtx s, {List<Map<String, 
       ),
     ];
   }
+  final a = s.access;
   return [
-    for (var st = 0; st < assetStates.length; st++)
-      if (list.any((a) => a['status'] == st))
-        Group(
-          title: assetStates[st],
-          children: [
-            for (final a in list.where((a) => a['status'] == st))
-              Item(
-                icon: RIcons.tool,
-                tint: st == 0 ? Tint.ink : st == 1 ? Tint.amber : Tint.red,
-                title: '${a['name']} · ${a['tag']}',
-                meta: [a['category'], if (a['place'] != null) a['place'], conditions[(a['condition'] as int).clamp(0, 3)]].join(' · '),
-                onTap: () => go(context, AssetPage(asset: hexOf(a['id']))),
+    ManagedList<Map<String, Object?>>(
+      id: 'equipment-${rows == null ? 'all' : 'lab'}',
+      what: 'equipment',
+      specs: [
+        FilterSpec('state', 'State', [for (var i = 0; i < assetStates.length; i++) ('$i', assetStates[i])]),
+        FilterSpec('category', 'Kind', [for (final w in used(s.db, 'assets', 'category')) (w, w)]),
+        if (rows == null) FilterSpec('place', 'Where', [for (final w in used(s.db, 'assets', 'place')) (w, w)]),
+        FilterSpec('condition', 'Condition', [for (var i = 0; i < conditions.length; i++) ('$i', conditions[i])]),
+      ],
+      rowsFor: (f) => [
+        for (final x in list)
+          if ((f['state'] == null || '${x['status']}' == f['state']) &&
+              (f['category'] == null || x['category'] == f['category']) &&
+              (f['place'] == null || x['place'] == f['place']) &&
+              (f['condition'] == null || '${x['condition']}' == f['condition']))
+            x,
+      ],
+      keyOf: (x) => hexOf(x['id']),
+      actions: [
+        if (a.anywhere('assets', 'edit')) ...[
+          BulkAction<Map<String, Object?>>(
+            icon: RIcons.pin,
+            label: 'Set the place',
+            done: 'moved',
+            reason: (x) => x['status'] == 4 ? 'written off' : null,
+            batch: (rows) async {
+              final r = await askSheet(context, title: 'Where are these', fields: [Ask('place', 'Where', words: equipmentPlaces, used: usedPlaces(s.db))], action: 'Set');
+              if (r == null) return 'cancelled';
+              for (final x in rows) {
+                s.sync.act('assets', 'edit', AssetsEdit(id: x['id'] as List<int>, place: r['place']), what: 'Moved ${x['name']} to ${r['place']}', local: (l) => l.put('assets', {'id': x['id'], 'place': r['place'], 'updated': _now()}));
+              }
+              return null;
+            },
+          ),
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.gauge,
+            label: 'Set the condition',
+            done: 'changed',
+            reason: (x) => x['status'] == 4 ? 'written off' : null,
+            batch: (rows) async {
+              final r = await askSheet(context, title: 'Condition', fields: [Ask('condition', 'Condition', options: [for (var i = 0; i < conditions.length; i++) ('$i', conditions[i])], initial: '1')], action: 'Set');
+              if (r == null) return 'cancelled';
+              for (final x in rows) {
+                s.sync.act('assets', 'edit', AssetsEdit(id: x['id'] as List<int>, condition: Int64(int.parse(r['condition']!))), what: 'Set the condition of ${x['name']}', local: (l) => l.put('assets', {'id': x['id'], 'condition': int.parse(r['condition']!), 'updated': _now()}));
+              }
+              return null;
+            },
+          ),
+        ],
+        if (a.anywhere('assets', 'status'))
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.flag,
+            label: 'Status',
+            done: 'changed',
+            reason: (x) => x['status'] == 4 ? 'written off: nothing more can be changed' : null,
+            batch: (rows) async {
+              final r = await askSheet(
+                context,
+                title: 'Status',
+                note: 'Damaged, lost and written off need a reason. Written off cannot be undone.',
+                fields: [Ask('status', 'Now', options: [for (var i = 0; i < assetStates.length; i++) ('$i', assetStates[i])], initial: '0'), Ask('note', 'Why', optional: true, words: statusReasons, used: used(s.db, 'assets', 'note'))],
+                action: 'Save',
+              );
+              if (r == null) return 'cancelled';
+              final st = int.parse(r['status']!);
+              if (st >= 2 && r['note']!.isEmpty) return 'a reason is needed for ${assetStates[st].toLowerCase()}';
+              if (st == 4 && context.mounted) {
+                final ok = await confirm(context, title: 'Write off ${plural(rows.length, 'item')}?', body: 'Written off cannot be undone.', yes: 'Write off', danger: true);
+                if (!ok) return 'cancelled';
+              }
+              for (final x in rows) {
+                if (x['status'] == st) continue;
+                s.sync.act('assets', 'status', AssetsStatus(id: x['id'] as List<int>, status: Int64(st), note: r['note']!.isEmpty ? null : r['note']), what: '${x['name']} is now ${assetStates[st].toLowerCase()}', local: (l) => l.put('assets', {'id': x['id'], 'status': st, 'updated': _now()}));
+              }
+              return null;
+            },
+          ),
+      ],
+      builder: (context, shown, sel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var st = 0; st < assetStates.length; st++)
+            if (shown.any((a) => a['status'] == st))
+              Group(
+                title: assetStates[st],
+                children: [
+                  for (final x in shown.where((a) => a['status'] == st))
+                    SelectableItem(
+                      id: hexOf(x['id']),
+                      item: Item(
+                        icon: RIcons.tool,
+                        tint: st == 0 ? Tint.ink : st == 1 ? Tint.amber : Tint.red,
+                        title: '${x['name']} · ${x['tag']}',
+                        meta: [x['category'], if (x['place'] != null) x['place'], conditions[(x['condition'] as int).clamp(0, 3)]].join(' · '),
+                        onTap: () => go(context, AssetPage(asset: hexOf(x['id']))),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
+        ],
+      ),
+    ),
   ];
 }
 

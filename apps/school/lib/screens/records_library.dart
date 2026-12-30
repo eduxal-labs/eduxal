@@ -8,6 +8,8 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import 'records_words.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
@@ -53,7 +55,7 @@ class LibraryPage extends StatelessWidget {
   );
 }
 
-Widget _loan(BuildContext context, SchoolCtx s, Map<String, Object?> l, {bool isLate = false}) => Item(
+Item _loan(BuildContext context, SchoolCtx s, Map<String, Object?> l, {bool isLate = false}) => Item(
   icon: RIcons.book,
   leading: l['kind'] == 0 ? studentFace(l['borrower'], l['who']) : userFace(l['borrower'], l['who']),
   tint: isLate ? Tint.red : Tint.ink,
@@ -80,41 +82,158 @@ List<Widget> booksList(BuildContext context, SchoolCtx s) {
       ),
     ];
   }
+  final a = s.access;
+  final counts = {for (final b in books) hexOf(b['id']): copyCounts(s.db, b['id']!)};
   return [
-    Group(
-      title: 'Books',
-      count: books.length,
-      children: [
-        for (final b in books)
-          () {
-            // Total, Available and Loaned; lost or damaged only when there are some
-            final n = copyCounts(s.db, b['id']!);
-            return Item(
-              icon: RIcons.book,
-              title: b['title'] as String,
-              meta: [
-                if (b['author'] != null) b['author'],
-                if (b['subject'] != null) b['subject'],
-                if (b['shelf'] != null) 'Shelf ${b['shelf']}',
-                'Total ${n.total} · Available ${n.shelf} · Loaned ${n.out}${n.lost + n.damaged > 0 ? ' · Lost or damaged ${n.lost + n.damaged}' : ''}',
-              ].join(' · '),
-              onTap: () => go(context, BookPage(book: hexOf(b['id']))),
-            );
-          }(),
+    ManagedList<Map<String, Object?>>(
+      id: 'books',
+      what: 'books',
+      specs: [
+        FilterSpec('subject', 'Subject', [for (final w in used(s.db, 'books', 'subject')) (w, w)]),
+        FilterSpec('category', 'Category', [for (final w in used(s.db, 'books', 'category')) (w, w)]),
+        FilterSpec('shelf', 'Shelf', [for (final w in used(s.db, 'books', 'shelf')) (w, w)]),
+        const FilterSpec('avail', 'Availability', [('in', 'A copy on the shelf'), ('none', 'None on the shelf'), ('out', 'Some on loan')]),
       ],
+      rowsFor: (f) => [
+        for (final b in books)
+          if ((f['subject'] == null || b['subject'] == f['subject']) &&
+              (f['category'] == null || b['category'] == f['category']) &&
+              (f['shelf'] == null || b['shelf'] == f['shelf']) &&
+              (f['avail'] == null || (f['avail'] == 'in' ? counts[hexOf(b['id'])]!.shelf > 0 : (f['avail'] == 'none' ? counts[hexOf(b['id'])]!.shelf == 0 : counts[hexOf(b['id'])]!.out > 0))))
+            b,
+      ],
+      keyOf: (b) => hexOf(b['id']),
+      actions: [
+        if (a.anywhere('books', 'edit')) ...[
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.libraryBig,
+            label: 'Set the shelf',
+            done: 'moved',
+            batch: (rows) async {
+              final r = await askSheet(context, title: 'Shelf for ${rows.length == 1 ? 'this book' : '${rows.length} books'}', fields: [Ask('shelf', 'Shelf', words: const [], used: used(s.db, 'books', 'shelf'))], action: 'Set');
+              if (r == null) return 'cancelled';
+              for (final b in rows) {
+                s.sync.act('books', 'edit', BooksEdit(id: b['id'] as List<int>, shelf: r['shelf']), what: 'Put ${b['title']} on shelf ${r['shelf']}', local: (l) => l.put('books', {'id': b['id'], 'shelf': r['shelf']}));
+              }
+              return null;
+            },
+          ),
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.tag,
+            label: 'Set the category',
+            done: 'changed',
+            batch: (rows) async {
+              final r = await askSheet(context, title: 'Category for ${rows.length == 1 ? 'this book' : '${rows.length} books'}', fields: [Ask('category', 'Category', words: bookCategories, used: used(s.db, 'books', 'category'))], action: 'Set');
+              if (r == null) return 'cancelled';
+              for (final b in rows) {
+                s.sync.act('books', 'edit', BooksEdit(id: b['id'] as List<int>, category: r['category']), what: 'Set the category of ${b['title']}', local: (l) => l.put('books', {'id': b['id'], 'category': r['category']}));
+              }
+              return null;
+            },
+          ),
+        ],
+        if (a.anywhere('copies', 'make'))
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.copyPlus,
+            label: 'Add copies',
+            done: 'given copies',
+            batch: (rows) async {
+              final r = await askSheet(context, title: 'How many copies of each', fields: [const Ask('n', 'Copies of each (up to 500)', number: true, initial: '1', min: 1, max: 500)], action: 'Add');
+              if (r == null) return 'cancelled';
+              for (final b in rows) {
+                s.sync.act('copies', 'make', CopiesMake(book: b['id'] as List<int>, count: Int64(int.parse(r['n']!))), what: 'Made ${r['n']} copies of ${b['title']}');
+              }
+              return null;
+            },
+          ),
+      ],
+      builder: (context, rows, sel) => Group(
+        title: 'Books',
+        count: rows.length,
+        empty: 'No book matches.',
+        children: [
+          for (final b in rows)
+            SelectableItem(
+              id: hexOf(b['id']),
+              item: () {
+                // Total, Available and Loaned; lost or damaged only when there are some
+                final n = counts[hexOf(b['id'])]!;
+                return Item(
+                  icon: RIcons.book,
+                  title: b['title'] as String,
+                  meta: [
+                    if (b['author'] != null) b['author'],
+                    if (b['subject'] != null) b['subject'],
+                    if (b['shelf'] != null) 'Shelf ${b['shelf']}',
+                    'Total ${n.total} · Available ${n.shelf} · Loaned ${n.out}${n.lost + n.damaged > 0 ? ' · Lost or damaged ${n.lost + n.damaged}' : ''}',
+                  ].join(' · '),
+                  onTap: () => go(context, BookPage(book: hexOf(b['id']))),
+                );
+              }(),
+            ),
+        ],
+      ),
     ),
   ];
 }
 
+/// Loans still out as a list with filters and bulk Return and Renew; [overdueOnly] is the Overdue tab.
+Widget _outList(BuildContext context, SchoolCtx s, {required String id, required String title, required String empty, bool overdueOnly = false}) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final all = overdueOnly ? overdueLoans(s.db, now) : openLoans(s.db);
+  final a = s.access;
+  return ManagedList<Map<String, Object?>>(
+    id: id,
+    what: 'loans',
+    specs: [
+      if (!overdueOnly) const FilterSpec('late', 'Due', [('late', 'Overdue'), ('ontime', 'Not yet due')]),
+      const FilterSpec('who', 'Borrower', [('0', 'Students'), ('1', 'Staff')]),
+    ],
+    rowsFor: (f) => [
+      for (final l in all)
+        if ((f['late'] == null || (f['late'] == 'late') == ((l['due'] as int) < now)) && (f['who'] == null || '${l['kind']}' == f['who'])) l,
+    ],
+    keyOf: (l) => hexOf(l['id']),
+    actions: [
+      if (a.anywhere('loans', 'return'))
+        BulkAction<Map<String, Object?>>(
+          icon: LucideIcons.undo2,
+          label: 'Return',
+          done: 'taken back',
+          run: (l) async {
+            returnLoanNow(s, l);
+            return null;
+          },
+        ),
+      if (a.anywhere('loans', 'renew'))
+        BulkAction<Map<String, Object?>>(
+          icon: LucideIcons.repeat,
+          label: 'Renew',
+          done: 'renewed',
+          reason: (l) => (l['due'] as int) < now ? 'overdue: return it first' : ((l['renewals'] as int) >= 2 ? 'renewed twice already' : null),
+          run: (l) async {
+            renewLoanNow(s, l);
+            return null;
+          },
+        ),
+    ],
+    builder: (context, rows, sel) => Group(
+      title: title,
+      count: rows.isEmpty ? null : rows.length,
+      empty: empty,
+      children: [for (final l in rows) SelectableItem(id: hexOf(l['id']), item: _loan(context, s, l, isLate: (l['due'] as int) < now))],
+    ),
+  );
+}
+
 /// Books out now, soonest due first, and the last ones that came back.
 List<Widget> loansList(BuildContext context, SchoolCtx s) {
-  final now = DateTime.now().millisecondsSinceEpoch, out = openLoans(s.db);
   final back = s.db.select(
     'SELECT l.*, b.title, CASE l.kind WHEN 0 THEN st.name ELSE u.name END AS who, c.code FROM loans l JOIN books b ON b.id = l.book LEFT JOIN copies c ON c.id = l.copy '
     'LEFT JOIN students st ON st.id = l.borrower AND l.kind = 0 LEFT JOIN users u ON u.id = l.borrower AND l.kind = 1 WHERE l.state != 0 ORDER BY l.returned DESC LIMIT 15',
   );
   return [
-    Group(title: 'Out now', count: out.isEmpty ? null : out.length, empty: 'Nothing is out.', children: [for (final l in out) _loan(context, s, l, isLate: (l['due'] as int) < now)]),
+    _outList(context, s, id: 'loans-out', title: 'Out now', empty: 'Nothing is out.'),
     Group(
       title: 'Back lately',
       empty: 'Nothing has come back yet.',
@@ -132,10 +251,7 @@ List<Widget> loansList(BuildContext context, SchoolCtx s) {
   ];
 }
 
-List<Widget> overdueList(BuildContext context, SchoolCtx s) {
-  final late = overdueLoans(s.db, DateTime.now().millisecondsSinceEpoch);
-  return [Group(title: 'Overdue', count: late.isEmpty ? null : late.length, empty: 'Nothing is overdue.', children: [for (final l in late) _loan(context, s, l, isLate: true)])];
-}
+List<Widget> overdueList(BuildContext context, SchoolCtx s) => [_outList(context, s, id: 'loans-overdue', title: 'Overdue', empty: 'Nothing is overdue.', overdueOnly: true)];
 
 /// How many books a person may hold and for how long: the school's rule for lending.
 List<Widget> limitsList(BuildContext context, SchoolCtx s) {
@@ -224,21 +340,58 @@ class BookPage extends StatelessWidget {
         action: s.access.anywhere('copies', 'add') ? 'Add a copy' : null,
         onAction: () => addCopy(context, b),
         children: [
-          Group(
-            title: 'Copies',
-            count: copies.length,
-            empty: 'No copies yet.',
-            children: [
-              for (final c in copies)
-                Item(
-                  icon: RIcons.book,
-                  title: c['code'] as String,
-                  meta: copyStates[(c['status'] as int).clamp(0, 3)],
-                  tag: c['status'] == 0 ? 'In' : null,
-                  action: c['status'] == 0 && s.access.anywhere('loans', 'lend') ? 'Lend' : (c['status'] == 2 || c['status'] == 3) && s.access.anywhere('copies', 'mend') ? 'Mend' : null,
-                  onAction: c['status'] == 0 ? () => lend(context, c) : () => mend(context, c),
+          ManagedList<Map<String, Object?>>(
+            id: 'copies-$book',
+            what: 'copies',
+            specs: [FilterSpec('status', 'State', [for (var i = 0; i < copyStates.length; i++) ('$i', copyStates[i])])],
+            rowsFor: (f) => [for (final c in copies) if (f['status'] == null || '${c['status']}' == f['status']) c],
+            keyOf: (c) => hexOf(c['id']),
+            actions: [
+              if (s.access.anywhere('copies', 'mend'))
+                BulkAction<Map<String, Object?>>(
+                  icon: LucideIcons.wrench,
+                  label: 'Mend',
+                  done: 'back on the shelf',
+                  reason: (c) => c['status'] == 2 || c['status'] == 3 ? null : 'not lost or damaged',
+                  run: (c) async {
+                    mendNow(s, c);
+                    return null;
+                  },
+                ),
+              if (s.access.anywhere('copies', 'shelve'))
+                BulkAction<Map<String, Object?>>(
+                  icon: LucideIcons.libraryBig,
+                  label: 'Set the shelf',
+                  done: 'moved',
+                  batch: (rows) async {
+                    final r = await askSheet(context, title: 'Shelf for ${rows.length == 1 ? 'this copy' : '${rows.length} copies'}', fields: [Ask('shelf', 'Shelf', words: const [], used: used(s.db, 'books', 'shelf'))], action: 'Set');
+                    if (r == null) return 'cancelled';
+                    for (final c in rows) {
+                      s.sync.act('copies', 'shelve', CopiesShelve(id: c['id'] as List<int>, shelf: r['shelf']), what: 'Put ${c['code']} on shelf ${r['shelf']}', local: (l) => l.put('copies', {'id': c['id'], 'shelf': r['shelf'], 'updated': _now()}));
+                    }
+                    return null;
+                  },
                 ),
             ],
+            builder: (context, rows, sel) => Group(
+              title: 'Copies',
+              count: rows.length,
+              empty: 'No copies yet.',
+              children: [
+                for (final c in rows)
+                  SelectableItem(
+                    id: hexOf(c['id']),
+                    item: Item(
+                      icon: RIcons.book,
+                      title: c['code'] as String,
+                      meta: copyStates[(c['status'] as int).clamp(0, 3)],
+                      tag: c['status'] == 0 ? 'In' : null,
+                      action: c['status'] == 0 && s.access.anywhere('loans', 'lend') ? 'Lend' : (c['status'] == 2 || c['status'] == 3) && s.access.anywhere('copies', 'mend') ? 'Mend' : null,
+                      onAction: c['status'] == 0 ? () => lend(context, c) : () => mend(context, c),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       );
@@ -256,9 +409,12 @@ Future<void> addCopy(BuildContext context, Map<String, Object?> b) async {
   done('Copy added.', offline: !s.sync.online);
 }
 
+/// copies.mend with its local change.
+void mendNow(SchoolCtx s, Map<String, Object?> c) => s.sync.act('copies', 'mend', CopiesMend(id: c['id'] as List<int>), what: 'Put ${c['code']} back on the shelf', local: (l) => l.put('copies', {'id': c['id'], 'status': 0, 'updated': _now()}));
+
 Future<void> mend(BuildContext context, Map<String, Object?> c) async {
   final s = School.of(context);
-  s.sync.act('copies', 'mend', CopiesMend(id: c['id'] as List<int>), what: 'Put ${c['code']} back on the shelf', local: (l) => l.put('copies', {'id': c['id'], 'status': 0, 'updated': _now()}));
+  mendNow(s, c);
   done('Back on the shelf.', offline: !s.sync.online);
 }
 
@@ -292,6 +448,18 @@ Future<void> lend(BuildContext context, Map<String, Object?> c) async {
   );
   done('Lent to $name. Due in ${lim.days} days.', offline: !s.sync.online);
 }
+
+/// loans.return with its local change (the caller asked first when it needs to).
+void returnLoanNow(SchoolCtx s, Map<String, Object?> loan) {
+  final now = _now();
+  s.sync.act('loans', 'return', LoansReturn(id: loan['id'] as List<int>), what: 'Took back ${loan['title']}', local: (l) {
+    l.put('loans', {'id': loan['id'], 'returned': now, 'state': 1});
+    l.put('copies', {'id': loan['copy'], 'status': 0, 'updated': now});
+  });
+}
+
+/// loans.renew with its local change.
+void renewLoanNow(SchoolCtx s, Map<String, Object?> loan) => s.sync.act('loans', 'renew', LoansRenew(id: loan['id'] as List<int>), what: 'Renewed ${loan['title']}', local: (l) => l.put('loans', {'id': loan['id'], 'due': (loan['due'] as int) + loanLimits(s.db).days * day, 'renewals': (loan['renewals'] as int) + 1}));
 
 Future<void> loanActions(BuildContext context, Map<String, Object?> loan) async {
   final s = School.of(context);

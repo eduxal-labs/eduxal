@@ -104,6 +104,17 @@ class RecordsFrame extends StatefulWidget {
   State<RecordsFrame> createState() => _RecordsFrameState();
 }
 
+/// Lets what is inside a page of records open another of its tabs (a store opens the Items tab filtered to it).
+class _TabOpener extends InheritedWidget {
+  const _TabOpener({required this.open, required super.child});
+  final void Function(String tab) open;
+  @override
+  bool updateShouldNotify(_TabOpener old) => false;
+}
+
+/// Opens a tab of the page of records this is inside.
+void openRecordsTab(BuildContext context, String tab) => context.getInheritedWidgetOfExactType<_TabOpener>()?.open(tab);
+
 class _RecordsFrameState extends State<RecordsFrame> {
   late String? tab = widget.initial;
 
@@ -117,7 +128,9 @@ class _RecordsFrameState extends State<RecordsFrame> {
       final tabs = [...widget.tabs(context, s), if (asks) const RTab('requests', 'Requests')];
       final now = tabs.firstWhere((t) => t.key == tab, orElse: () => tabs.first);
       final minis = widget.numbers(context, s, (t) => setState(() => tab = t));
-      return AreaPage(
+      return _TabOpener(
+        open: (t) => setState(() => tab = t),
+        child: AreaPage(
         title: widget.title,
         action: now.onAdd == null ? null : now.add,
         onAction: now.onAdd == null ? null : () => now.onAdd!(context),
@@ -130,6 +143,7 @@ class _RecordsFrameState extends State<RecordsFrame> {
           if (asks && now.key == 'requests') AreaRequests(area: widget.area!) else ...widget.body(context, s, now.key),
           const SizedBox(height: 24),
         ],
+      ),
       );
     },
   );

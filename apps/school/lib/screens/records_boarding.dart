@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
@@ -79,21 +80,50 @@ List<Widget> rollList(BuildContext context, SchoolCtx s) {
 List<Widget> leaveList(BuildContext context, SchoolCtx s) {
   final out = s.db.select('SELECT l.*, st.name FROM leaves l JOIN students st ON st.id = l.student WHERE l.back IS NULL ORDER BY l.out');
   final back = s.db.select('SELECT l.*, st.name FROM leaves l JOIN students st ON st.id = l.student WHERE l.back IS NOT NULL ORDER BY l.back DESC LIMIT 10');
+  final now = _now();
   return [
-    Group(
-      title: 'Out of school',
-      empty: 'Everyone is in.',
-      children: [
+    ManagedList<Map<String, Object?>>(
+      id: 'leaves',
+      what: 'leave-outs',
+      specs: [
+        const FilterSpec('late', 'Back by', [('late', 'Past the day they should be back'), ('ontime', 'Not yet due')]),
+        FilterSpec('reason', 'Why', [for (final w in used(s.db, 'leaves', 'reason')) (w, w)]),
+      ],
+      rowsFor: (f) => [
         for (final l in out)
-          Item(
-            icon: RIcons.out,
-            leading: studentFace(l['student'], l['name']),
-            title: l['name'] as String,
-            meta: '${l['reason']} · left ${when(l['out'] as int?)}${l['expected'] == null ? '' : ' · back by ${dayLabel(l['expected'] as int)}'} · allowed by ${userName(s.db, l['allowed'])}',
-            action: s.access.anywhere('leaves', 'back') ? 'Back' : null,
-            onAction: () => cameBack(context, l),
+          if ((f['late'] == null || (f['late'] == 'late') == (l['expected'] != null && (l['expected'] as int) < now)) && (f['reason'] == null || l['reason'] == f['reason'])) l,
+      ],
+      keyOf: (l) => hexOf(l['id']),
+      actions: [
+        if (s.access.anywhere('leaves', 'back'))
+          BulkAction<Map<String, Object?>>(
+            icon: LucideIcons.logIn,
+            label: 'Back in',
+            done: 'back in',
+            run: (l) async {
+              cameBackNow(s, l);
+              return null;
+            },
           ),
       ],
+      builder: (context, rows, sel) => Group(
+        title: 'Out of school',
+        empty: 'Everyone is in.',
+        children: [
+          for (final l in rows)
+            SelectableItem(
+              id: hexOf(l['id']),
+              item: Item(
+                icon: RIcons.out,
+                leading: studentFace(l['student'], l['name']),
+                title: l['name'] as String,
+                meta: '${l['reason']} · left ${when(l['out'] as int?)}${l['expected'] == null ? '' : ' · back by ${dayLabel(l['expected'] as int)}'} · allowed by ${userName(s.db, l['allowed'])}',
+                action: s.access.anywhere('leaves', 'back') ? 'Back' : null,
+                onAction: () => cameBack(context, l),
+              ),
+            ),
+        ],
+      ),
     ),
     if (back.isNotEmpty)
       Group(
@@ -158,9 +188,12 @@ Future<void> sendOut(BuildContext context) async {
   done('Recorded. You allowed it.', offline: !s.sync.online);
 }
 
+/// leaves.back with its local change.
+void cameBackNow(SchoolCtx s, Map<String, Object?> leave) => s.sync.act('leaves', 'back', LeavesBack(id: leave['id'] as List<int>), what: '${leave['name']} came back', local: (l) => l.put('leaves', {'id': leave['id'], 'back': _now()}));
+
 Future<void> cameBack(BuildContext context, Map<String, Object?> leave) async {
   final s = School.of(context);
-  s.sync.act('leaves', 'back', LeavesBack(id: leave['id'] as List<int>), what: '${leave['name']} came back', local: (l) => l.put('leaves', {'id': leave['id'], 'back': _now()}));
+  cameBackNow(s, leave);
   done('Back in.', offline: !s.sync.online);
 }
 
