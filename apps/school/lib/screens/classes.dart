@@ -286,7 +286,7 @@ class _Overview {
       rows,
       marking,
       comments,
-      makeable(db, a).isNotEmpty,
+      mayMakeAny(db, a),
       due,
       all.fold(0, (x, w) => x + w.unsure),
       students,

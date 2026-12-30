@@ -463,13 +463,25 @@ class Access {
   /// author, colleague) are enforced by the school.
   bool can(String table, String action, [List<Place> chain = const [], int? store]) {
     if (owner) return true;
-    return _for(table, action).any(
-      (g) =>
-          (g.scope == Scope.school || chain.any((c) => c.scope == g.scope && c.object == g.object)) &&
-          (g.rule == null || relation(g.rule!).on(chain)) &&
-          (!g.storeLimit || (store != null && g.storeKinds.contains(store))) &&
-          (!g.routed || pathFacts(g.path!).on(chain)),
-    );
+    return _for(table, action).any((g) => _covers(g, chain, store));
+  }
+
+  bool _covers(Grant g, List<Place> chain, [int? store]) =>
+      (g.scope == Scope.school || chain.any((c) => c.scope == g.scope && c.object == g.object)) &&
+      (g.rule == null || relation(g.rule!).on(chain)) &&
+      (!g.storeLimit || (store != null && g.storeKinds.contains(store))) &&
+      (!g.routed || pathFacts(g.path!).on(chain));
+
+  /// [can], but not counting what someone holds as a guardian or as the student: those lines are about their own child or themselves, never
+  /// about the class. For pages made for the school's staff (a piece of work with its questions, answers and papers).
+  bool canAsStaff(String table, String action, [List<Place> chain = const []]) => owner || _for(table, action).any((g) => !_family(g) && _covers(g, chain));
+
+  static bool _family(Grant g) {
+    const own = {Rel.guardian, Rel.student};
+    if (own.contains(g.rule) || own.contains(g.guard)) return true;
+    if (!g.routed) return false;
+    final by = Paths.relationship(g.path!);
+    return by.startsWith('guardians.user') || by.startsWith('students.user');
   }
 
   /// Holds `action` on `resource` over the whole school, unconditionally or with the same

@@ -9,6 +9,7 @@ import 'package:eduxal_school/content/pins.dart';
 import 'package:eduxal_school/content/print_papers.dart';
 import 'package:eduxal_school/content/store.dart';
 import 'package:eduxal_school/data/ids.dart';
+import 'package:eduxal_school/proto/actions.pb.dart' show ResultsAccept;
 import 'package:eduxal_school/screens/classes_data.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/work/check_page.dart';
@@ -246,6 +247,66 @@ void main() {
     });
   });
 
+  group('nothing is lost', () {
+    List<String> ids(DraftPaper p) => [for (final e in p.entries) e.id];
+
+    test('"swap all" is one change for the school, and one step to undo', () async {
+      final s = await school(shared: false);
+      final d = await draftOf(s);
+      final before = [for (final p in d.papers) ids(p)];
+      final sent = queued(s, 'repin').length;
+      await d.swapEverything();
+      expect(queued(s, 'repin').length, sent + 1, reason: 'one action for every paper together');
+      expect([for (final p in d.papers) ids(p)], isNot(before));
+      expect(await d.undo(), isTrue);
+      expect([for (final p in d.papers) ids(p)], before, reason: 'everything the one tap did is undone');
+      expect(d.canUndo, isFalse);
+    });
+
+    test('two quick taps swap once, and accepting waits for the swap', () async {
+      final s = await school();
+      final d = await draftOf(s);
+      final first = d.swap(everyone, 0), second = d.swap(everyone, 0);
+      d.accept();
+      await Future.wait([first, second]);
+      expect(workById(s.db, s.access, item)!.draft, isTrue, reason: 'not accepted while the questions were changing');
+      expect(await d.undo(), isTrue);
+      expect(d.canUndo, isFalse, reason: 'one swap was made');
+    });
+
+    test('a colleague changed the questions meanwhile: they are read again, not overwritten', () async {
+      final s = await school();
+      final d = await draftOf(s);
+      expect(await d.fresh([everyone]), isTrue);
+      final theirs = jsonEncode([[qid(0), _v, null], [qid(7), _v, null]]);
+      s.db.execute('UPDATE assessments SET list = ? WHERE id = ?', [theirs, cid(70)]);
+      expect(await d.fresh([everyone]), isFalse);
+      expect(ids(d.papers.single), [qid(0), qid(7)], reason: 'shown as they are now');
+      expect(await d.fresh([everyone]), isTrue);
+    });
+
+    test('accept all names nobody, so the school checks the whole class', () async {
+      final s = await school(shared: false);
+      final d = await draftOf(s);
+      d.accept();
+      final v = jsonDecode(s.db.value('SELECT "values" FROM changes ORDER BY rowid DESC LIMIT 1') as String) as Map;
+      expect(v['name'], 'accept');
+      expect(ResultsAccept.fromBuffer(base64.decode(v['args'] as String)).students, isEmpty);
+      expect(workById(s.db, s.access, item)!.draft, isFalse);
+    });
+
+    test('making a PDF sends page counts only, never the questions, and only for who may', () async {
+      final s = await school();
+      (await draftOf(s)).accept();
+      final spec = workSpec(s, item)!;
+      final lists = queued(s, '"name":"list"').length;
+      tellPages(s, spec, {hexOf(cid(100)): 2, hexOf(cid(101)): 2});
+      expect(queued(s, '"name":"list"').length, lists, reason: 'printing on a device that is behind cannot bring back old questions');
+      expect(queued(s, '"name":"pages"'), hasLength(1));
+      expect(workById(s.db, s.access, item)!.pages, 2);
+    });
+  });
+
   group('the check page', () {
     testWidgets('same: the questions with answers, each with its marks, and the icons', (t) async {
       final s = await school();
@@ -295,6 +356,27 @@ void main() {
         });
       }
     }
+
+    testWidgets('undo of accepted questions asks first too, and is refused once a page is scanned', (t) async {
+      final s = await school();
+      final d = await draftOf(s);
+      await d.swap(everyone, 0);
+      d.accept();
+      final list = s.db.value('SELECT list FROM assessments WHERE id = ?', [cid(70)]);
+      await pumpPage(t, s, CheckPage(item: item, changing: true), size: const Size(390, 900));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Undo swap'));
+      await t.pumpAndSettle();
+      expect(find.text('Change accepted questions?'), findsOneWidget);
+      await t.tap(find.text('Keep').last);
+      await t.pumpAndSettle();
+      ins(s.db, 'sheets', {'id': cid(500), 'scan': cid(501), 'item': cid(70), 'student': cid(100), 'page': 1, 'pages': 1, 'cuts': '[]', 'status': 1, 'staff': cid(3), 'created': 1, 'updated': 1});
+      await t.tap(find.byTooltip('Undo swap'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('scanned already'), findsOneWidget);
+      expect(s.db.value('SELECT list FROM assessments WHERE id = ?', [cid(70)]), list, reason: 'nothing changed');
+      await t.pump(const Duration(seconds: 8));
+    });
 
     testWidgets('changing accepted questions asks first, and is refused once a page is scanned', (t) async {
       final s = await school(accepted: true);

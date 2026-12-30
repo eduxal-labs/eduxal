@@ -88,6 +88,7 @@ List<Taught> taught(Db db, Access a, {String? stream}) {
 /// The classes and subjects this user may make work for: whatever the school lets them, not only what they teach.
 List<Taught> makeable(Db db, Access a, {bool? homework}) {
   final out = <Taught>[];
+  if (!_makesAnywhere(a)) return out;
   for (final r in db.select('SELECT id, stream, subject FROM allocations')) {
     final stream = hexOf(r['stream']), subject = hexOf(r['subject']);
     if (a.shut.contains(stream) || !mayMakeWork(a, slotChain(db, stream, subject), homework: homework)) continue;
@@ -97,6 +98,16 @@ List<Taught> makeable(Db db, Access a, {bool? homework}) {
   out.sort((x, y) => x.label.compareTo(y.label));
   return out;
 }
+
+bool _makesAnywhere(Access a) => a.anywhere('assessments', 'create') || a.anywhere('homeworks', 'set');
+
+/// Is there any class and subject this user may make work for? Stops at the first, so a big school's front page does not go through them all.
+bool mayMakeAny(Db db, Access a) =>
+    _makesAnywhere(a) &&
+    db.select('SELECT stream, subject FROM allocations').any((r) {
+      final stream = hexOf(r['stream']);
+      return !a.shut.contains(stream) && mayMakeWork(a, slotChain(db, stream, hexOf(r['subject'])));
+    });
 
 /// One piece of work (assessment or homework) for an allocation the user teaches.
 class Work {
@@ -232,8 +243,10 @@ String ordinal(int x) {
 /// A class's subject: one allocation.
 typedef Slot = ({String allocation, String stream, String subject});
 
-/// May this user see work of this class and subject? The school's own permission, the same everywhere work is listed or opened.
-bool mayListWork(Access a, List<Place> chain) => a.can('assessments', 'list', chain) || a.can('homeworks', 'list', chain) || a.can('assessments', 'view', chain) || a.can('homeworks', 'view', chain);
+/// May this user see work of this class and subject? The school's own permission, the same everywhere work is listed or opened. Guardians and
+/// students see their own results on their own pages; the work itself, with its questions, answers and papers, is for the school's staff.
+bool mayListWork(Access a, List<Place> chain) =>
+    a.canAsStaff('assessments', 'list', chain) || a.canAsStaff('homeworks', 'list', chain) || a.canAsStaff('assessments', 'view', chain) || a.canAsStaff('homeworks', 'view', chain);
 
 /// May this user make work for this class and subject?
 bool mayMakeWork(Access a, List<Place> chain, {bool? homework}) =>
@@ -287,11 +300,11 @@ List<Work> works(Db db, Access a, {String? stream, String? only, bool everywhere
                 (SELECT avg(score) FROM results r WHERE r.item = x.id AND r.status > 0) AS mean
          FROM (SELECT id, 0 AS hw, title, marks, due, minutes, created, shared, accepted, list, pages FROM assessments WHERE allocation = ?
                UNION ALL SELECT id, 1 AS hw, title, marks, due, minutes, created, shared, accepted, list, pages FROM homeworks WHERE allocation = ?) x
+         ${only == null ? '' : 'WHERE x.id = ?'}
          ORDER BY coalesce(x.due, x.created) DESC''',
-      [alloc, alloc],
+      [alloc, alloc, if (only != null) bytesOf(only)],
     )) {
       final id = hexOf(w['id']);
-      if (only != null && id != only) continue;
       // A draft is a row whose mode was said and whose questions are not accepted; work from before drafts has neither and is accepted.
       final draft = w['accepted'] == null && w['shared'] != null;
       out.add(Work(
@@ -349,11 +362,17 @@ class WorkRights {
       release = a.can('results', 'release', w.chain),
       edit = a.can(w.homework ? 'homeworks' : 'assessments', 'edit', w.chain),
       delete = a.can(w.homework ? 'homeworks' : 'assessments', 'delete', w.chain),
-      questions = a.can('results', 'pin', w.chain) || a.can('results', 'repin', w.chain) || a.can(w.homework ? 'homeworks' : 'assessments', 'edit', w.chain),
+      questions = a.can('results', w.shared ? 'list' : 'repin', w.chain),
+      pin = a.can('results', 'pin', w.chain),
+      papers = a.canAsStaff('results', 'view', w.chain),
+      sort = a.can('results', 'place', w.chain) || a.can('results', 'discard', w.chain),
       accept = a.can('results', 'accept', w.chain),
       absent = a.can('results', 'absent', w.chain),
       see = mayListWork(a, w.chain);
   final bool scan, score, review, release, edit, delete, questions, accept, absent, see;
+
+  /// May keep the questions of a paper that has none yet; may see the students' papers and scores; may sort out scanned pages.
+  final bool pin, papers, sort;
   bool get any => scan || score || review || release || edit || delete || questions || accept || absent;
 }
 

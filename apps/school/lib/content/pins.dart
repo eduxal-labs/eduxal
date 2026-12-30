@@ -99,8 +99,8 @@ String pinsJson(StudentPaper p) => jsonEncode([for (final q in p.questions) [q.i
 /// Keep the choice of these papers, for those that have none yet. Not for a paper that had to leave a question out, and only for people who may.
 void pinPapers(SchoolCtx s, String item, String stream, Iterable<StudentPaper> papers) {
   // The school decides who may; this only spares an action that is sure to be refused.
-  if (!s.access.anywhere('results', 'pin')) return;
-  if (workSpec(s, item)?.shared == true) return;
+  final w = workById(s.db, s.access, item);
+  if (w == null || w.shared || !s.access.can('results', 'pin', w.chain)) return;
   final have = pinsOf(s.db, item);
   final fresh = [for (final p in papers) if (!have.containsKey(p.student) && p.questions.isNotEmpty) p];
   if (fresh.isEmpty) return;

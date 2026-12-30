@@ -107,6 +107,7 @@ class _WorkPageState extends State<WorkPage> {
     final wide = isWide(context);
     final rights = WorkRights(s.access, w);
     final canScan = rights.scan && !w.draft;
+    final scans = canScan || local.isNotEmpty || (rights.sort && st.toSort.isNotEmpty);
     final body = [
       _head(s, w, st),
       const SizedBox(height: 12),
@@ -116,7 +117,7 @@ class _WorkPageState extends State<WorkPage> {
       const SizedBox(height: 14),
       if (!w.draft || st.rows.isNotEmpty)
         ListPage(
-          tabs: canScan || local.isNotEmpty || st.toSort.isNotEmpty
+          tabs: scans
               ? Segments<String>(
                   items: [('students', 'Students'), ('scans', 'Scans${st.toSort.isNotEmpty ? ' · ${st.toSort.length}' : ''}')],
                   value: _tab,
@@ -124,7 +125,7 @@ class _WorkPageState extends State<WorkPage> {
                   onChanged: (t) => setState(() => _tab = t),
                 )
               : null,
-          child: TabBody(id: _tab, child: _tab == 'scans' && (canScan || local.isNotEmpty || st.toSort.isNotEmpty) ? _scans(context, s, w, st, local, rights) : _students(context, s, w, st, rights)),
+          child: TabBody(id: _tab, child: _tab == 'scans' && scans ? _scans(context, s, w, st, local, rights) : _students(context, s, w, st, rights)),
         ),
     ];
     Widget page = DrillPage(title: w.title, subtitle: '${w.streamName} · ${shortSubject(w.subjectName)}', children: body);
@@ -174,15 +175,21 @@ class _WorkPageState extends State<WorkPage> {
       _ => Tint.ink,
     };
     final complete = st.rows.where((r) => r.mark == ScanMark.complete && !r.hasScore || (r.hasScore && !r.absent)).length;
-    Widget stat(String label, String value, {Tint? t}) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: t == null ? Ex.heading(size: 19, weight: FontWeight.w800) : Ex.heading(size: 19, weight: FontWeight.w800, color: t.fg)),
-          Text(label, style: Ex.text(size: 12, color: kMuted)),
-        ],
-      ),
+    Widget stat(String label, String value, {Tint? t}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value, style: t == null ? Ex.heading(size: 19, weight: FontWeight.w800) : Ex.heading(size: 19, weight: FontWeight.w800, color: t.fg)),
+        Text(label, style: Ex.text(size: 12, color: kMuted)),
+      ],
     );
+    final stats = [
+      stat('scanned', '${p.scanned}/${p.present}'),
+      stat('marked', '${p.marked}'),
+      stat('to review', '${p.toReview}', t: p.toReview > 0 ? Tint.amber : null),
+      stat('average', p.average == null ? '—' : p.average!.toStringAsFixed(1)),
+    ];
+    // Four in a row; with large text on a narrow screen they go onto a second line instead of breaking inside the words.
+    final roomy = isWide(context) || MediaQuery.textScalerOf(context).scale(12) <= 16;
     return Container(
       key: const Key('workHead'),
       padding: const EdgeInsets.all(16),
@@ -210,14 +217,7 @@ class _WorkPageState extends State<WorkPage> {
           ),
           if (!w.draft) ...[
             const SizedBox(height: 14),
-            Row(
-              children: [
-                stat('scanned', '${p.scanned}/${p.present}'),
-                stat('marked', '${p.marked}'),
-                stat('to review', '${p.toReview}', t: p.toReview > 0 ? Tint.amber : null),
-                stat('average', p.average == null ? '—' : p.average!.toStringAsFixed(1)),
-              ],
-            ),
+            if (roomy) Row(children: [for (final x in stats) Expanded(child: x)]) else Wrap(spacing: 24, runSpacing: 10, children: stats),
             if (p.present > 0) ...[
               const SizedBox(height: 10),
               ClipRRect(
@@ -286,8 +286,8 @@ class _WorkPageState extends State<WorkPage> {
 
   Widget _tools(BuildContext context, SchoolCtx s, Work w, WorkState st, WorkRights r) {
     final spec = workSpec(s, item);
-    final canPdf = !w.draft && spec != null && s.access.anywhere('results', 'view') || (!w.draft && spec != null);
-    final releasable = st.rows.where((x) => x.hasScore && !x.released && x.unsure == 0 && x.mark != ScanMark.problem).length;
+    final canPdf = !w.draft && spec != null && r.papers;
+    final releasable = st.rows.where((x) => x.hasScore && !x.released && x.unsure == 0 && x.mark != ScanMark.problem).toList();
     final more = <(String, String, IconData, bool, VoidCallback)>[
       ('edit', 'Edit', LucideIcons.pencil, r.edit, () async {
         if (await editWork(context, item)) setState(() {});
@@ -306,7 +306,7 @@ class _WorkPageState extends State<WorkPage> {
         if (r.scan && !w.draft) IconBtn(icon: LucideIcons.scanLine, label: 'Scan', hint: 'Scan the papers', primary: true, onPressed: () => startScan(context, s, w)),
         if (canPdf) IconBtn(icon: LucideIcons.printer, label: 'PDF', hint: 'Papers and marking scheme as PDF', onPressed: () => _pdfMenu(context, s, w, spec)),
         if (!w.draft && (r.questions || r.edit || r.scan || r.score)) IconBtn(icon: LucideIcons.fileQuestion, label: 'Questions', hint: 'The questions with their rubric', onPressed: () => go(context, CheckPage(item: item, readOnly: true))),
-        if (r.release && !w.draft && releasable > 0) IconBtn(icon: LucideIcons.megaphone, label: 'Release', hint: 'Release the marks to guardians', onPressed: () => _release(context, s, w, st.rows.where((x) => x.hasScore && !x.released && x.unsure == 0).toList())),
+        if (r.release && !w.draft && releasable.isNotEmpty) IconBtn(icon: LucideIcons.megaphone, label: 'Release', hint: 'Release the marks to guardians', onPressed: () => _release(context, s, w, releasable)),
         if (more.isNotEmpty)
           PopupMenuButton<String>(
             tooltip: 'More',
@@ -382,14 +382,14 @@ class _WorkPageState extends State<WorkPage> {
   Widget _students(BuildContext context, SchoolCtx s, Work w, WorkState st, WorkRights rights) {
     final spec = workSpec(s, item);
     final wide = isWide(context);
-    final pdfAllowed = !w.draft && spec != null;
+    final pdfAllowed = !w.draft && spec != null && rights.papers;
     final actions = <BulkAction<StudentRow>>[
       if (pdfAllowed)
         BulkAction<StudentRow>(
           icon: LucideIcons.printer,
           label: 'PDF',
           done: 'made',
-          reason: (r) => r.hasPaper || w.shared ? null : 'has no questions yet',
+          reason: (r) => r.hasPaper || rights.pin ? null : 'has no questions yet',
           batch: (rows) async {
             final space = await askSpace(context, title: 'PDF of the papers');
             if (space == null) return bulkCancelled;
@@ -480,7 +480,8 @@ class _WorkPageState extends State<WorkPage> {
   }
 
   Item _row(BuildContext context, SchoolCtx s, Work w, StudentRow r, WorkRights rights, WorkSpec? spec, bool wide) {
-    final readable = !w.draft && spec != null && r.hasPaper && !r.absent;
+    // A paper that was never made (work from before, a student who joined later) is made when it is first read or printed, by who may keep it.
+    final readable = !w.draft && spec != null && rights.papers && (r.hasPaper || (rights.pin && !w.shared)) && !r.absent;
     Future<void> pdf() async {
       final space = await askSpace(context, title: 'PDF of this paper');
       if (space == null || spec == null || !context.mounted) return;
@@ -618,7 +619,7 @@ class _WorkPageState extends State<WorkPage> {
                 tint: Tint.amber,
                 title: _whose(s, h),
                 meta: SheetProblem.words(h['problem'] as int?),
-                onTap: () => sortOut(context, s, w, h, openScores: () => go(context, ScoresPage(item: item))),
+                onTap: !rights.sort ? null : () => sortOut(context, s, w, h, openScores: () => go(context, ScoresPage(item: item))),
               ),
           ],
         ),

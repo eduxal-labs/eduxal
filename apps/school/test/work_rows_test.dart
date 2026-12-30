@@ -3,6 +3,7 @@
 import 'package:eduxal_school/content/print_papers.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/ui/scope.dart';
+import 'package:eduxal_school/work/widgets.dart' show IconBtn;
 import 'package:eduxal_school/work/work_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,15 @@ void main() {
     await t.pumpAndSettle();
     expect(absent(s), 0);
     await t.pump(const Duration(seconds: 8));
+  });
+
+  testWidgets('accepted work whose papers were never made (from before, or a student who joined later) can still be read and printed', (t) async {
+    final s = await school();
+    await open(t, s);
+    expect(s.db.count('SELECT count(*) FROM picks WHERE item = ?', [cid(70)]), 0);
+    final read = t.widgetList<IconBtn>(find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Read')).toList();
+    expect(read, hasLength(5));
+    expect(read.every((b) => b.onPressed != null), isTrue);
   });
 
   testWidgets('a student with a score has no Absent in the menu', (t) async {

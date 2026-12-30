@@ -309,7 +309,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       _ => _step3(),
     };
     final rail = switch (_step) {
-      1 => const [Note('Only classes and subjects you are allocated appear here.', tint: Tint.muted)],
+      1 => const [Note('Only classes and subjects you may set work for appear here.', tint: Tint.muted)],
       2 => [_same ? const Note('One set of questions, chosen from the published questions at the topic\'s middle level. You check them next, and can swap any question.', tint: Tint.muted) : _preview()],
       _ => [
         Narrow(_papers()),

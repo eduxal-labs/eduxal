@@ -1,6 +1,8 @@
 // What can be done to a student, as plain functions the student's own page AND the bulk actions on the list both call, so the same action,
 // the same local change and the same history happen whichever way it is done. No asking here: the caller asks first.
 
+import 'dart:convert';
+
 import 'package:fixnum/fixnum.dart';
 
 import '../data/access.dart';
@@ -130,6 +132,11 @@ Future<LodgingReport> setLodgingMany(SchoolCtx s, List<String> students, int lod
     final open = [for (final (id, _) in sent) if (s.db.first('SELECT status FROM changes WHERE id = ?', [id])?['status'] case final int st when st < 2) id];
     if (open.isEmpty) break;
     await Future<void>.delayed(const Duration(milliseconds: 150));
+  }
+  // A group that is still on its way is not in this report: if the school refuses it later, that is said then, like any other change.
+  for (final (id, _) in sent) {
+    final c = s.db.first('SELECT "values" FROM changes WHERE id = ? AND status < 2', [id]);
+    if (c != null) s.db.execute('UPDATE changes SET "values" = ? WHERE id = ?', [jsonEncode((jsonDecode(c['values'] as String) as Map)..remove('quiet')), id]);
   }
   return lodgingReport(s, sent);
 }

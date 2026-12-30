@@ -1,11 +1,13 @@
 // One rule for listing, making and opening work: whoever the school lets see or make it (the allocation's teacher, a head of department, the
 // principal, the owner ...) opens it from every place it is listed, and what they may do there follows their permissions, action by action.
 // Never the words "not one you teach" for work a person just made.
+import 'package:eduxal_school/data/access.dart' show Scope;
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/classes_comments.dart' show ScoresPage;
 import 'package:eduxal_school/screens/classes_data.dart';
 import 'package:eduxal_school/screens/grades.dart' show SubjectPage;
 import 'package:eduxal_school/ui/scope.dart';
+import 'package:eduxal_school/ui/search.dart' show search;
 import 'package:eduxal_school/work/work_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,6 +87,18 @@ void main() {
       await open(t, s);
       expect(find.textContaining('you may not open it'), findsOneWidget);
       expect(find.byTooltip('Scan'), findsNothing);
+    });
+
+    testWidgets('a guardian with the lines the school gives guardians does not find it by search, nor open it: it has the questions and answers', (t) async {
+      final s = await school('guardian', grants: _read);
+      expect(s.access.can('assessments', 'list', [(scope: Scope.stream, object: stream)]), isTrue, reason: 'their own pages list their child\'s work');
+      expect(workById(s.db, s.access, item), isNull);
+      expect([for (final h in search(s, 'Fractions quiz')) h.title], isEmpty);
+      final teacher = await school('teacher', grants: _all);
+      expect([for (final h in search(teacher, 'Fractions quiz')) h.title], ['Fractions quiz'], reason: 'the teacher finds it');
+      await open(t, s);
+      expect(find.textContaining('you may not open it'), findsOneWidget);
+      expect(find.byTooltip('PDF'), findsNothing);
     });
 
     testWidgets('someone who just made work for a class they may set work for (not teaching it) opens it', (t) async {

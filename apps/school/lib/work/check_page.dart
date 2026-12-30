@@ -46,7 +46,12 @@ class CheckPage extends StatefulWidget {
 
 class _CheckPageState extends State<CheckPage> {
   Draft? _draft;
-  Work? _work;
+  Work? _opened;
+  Work? get _work => _draft?.work ?? _opened;
+
+  /// Only reading: asked for, or this person may not change the questions.
+  bool _ro = true;
+  bool _mayAccept = false;
   WorkSpec? _spec;
   late String? _student = widget.student;
   bool _rubric = true;
@@ -60,10 +65,13 @@ class _CheckPageState extends State<CheckPage> {
     if (_loaded) return;
     _loaded = true;
     final s = School.of(context);
-    _work = workById(s.db, s.access, widget.item);
-    _spec = _work == null ? null : workSpec(s, widget.item);
-    if (_work != null && _spec != null) {
-      _draft = Draft(s, _work!, _spec!, settings: widget.settings, readOnly: widget.readOnly)..load();
+    final w = _opened = workById(s.db, s.access, widget.item);
+    _spec = w == null ? null : workSpec(s, widget.item);
+    if (w != null && _spec != null) {
+      final rights = WorkRights(s.access, w);
+      _ro = widget.readOnly || !rights.questions;
+      _mayAccept = rights.accept && !widget.readOnly;
+      _draft = Draft(s, w, _spec!, settings: widget.settings, readOnly: _ro)..load();
     }
   }
 
@@ -75,8 +83,17 @@ class _CheckPageState extends State<CheckPage> {
 
   bool get _changing => widget.changing || (_work != null && !_work!.draft);
 
-  /// Before anything changes in questions that were accepted: the papers already printed will not match, and pages scanned stop it.
+  /// The questions as they are shown must still be the school's: a colleague may have changed them while this page was open.
+  Future<bool> _fresh(Iterable<String> keys) async {
+    if (await _draft!.fresh(keys)) return true;
+    toast('These questions were changed meanwhile. They are shown as they are now.', bad: true);
+    return false;
+  }
+
+  /// Before anything changes: the papers are as they are shown, and for questions that were accepted, the papers already printed will not
+  /// match, and pages scanned stop it.
   Future<bool> _gate(String key) async {
+    if (_draft!.busy || !await _fresh([key]) || !mounted) return false;
     if (!_changing) return true;
     final s = School.of(context);
     final d = _draft!;
@@ -108,7 +125,7 @@ class _CheckPageState extends State<CheckPage> {
     if (!await _gate(p.key)) return;
     final say = await _draft!.swapAll(p.key);
     _changed = true;
-    if (mounted) toast(say);
+    if (mounted && say.isNotEmpty) toast(say);
   }
 
   Future<void> _swapEverything() async {
@@ -119,7 +136,7 @@ class _CheckPageState extends State<CheckPage> {
     }
     final say = await d.swapEverything();
     _changed = true;
-    if (mounted) toast(say);
+    if (mounted && say.isNotEmpty) toast(say);
   }
 
   Future<void> _lock(DraftPaper p, int i) async {
@@ -129,9 +146,13 @@ class _CheckPageState extends State<CheckPage> {
   }
 
   Future<void> _undo() async {
+    for (final k in _draft!.undoKeys) {
+      if (!await _gate(k)) return;
+    }
     if (!await _draft!.undo()) {
       toast('Nothing to undo.');
     } else {
+      _changed = true;
       toast('The last swap is undone.');
     }
   }
@@ -182,6 +203,7 @@ class _CheckPageState extends State<CheckPage> {
   Future<void> _accept({Set<String>? only}) async {
     final d = _draft!;
     final s = School.of(context);
+    if (d.busy || !await _fresh(only ?? {for (final p in d.papers) p.key}) || !mounted) return;
     final who = only == null ? d.papers : d.papers.where((p) => only.contains(p.key)).toList();
     final warned = who.where((p) => p.warnings.isNotEmpty).length;
     if (warned > 0) {
@@ -225,7 +247,7 @@ class _CheckPageState extends State<CheckPage> {
         final space = spec == null ? null : await askSpace(context, title: 'PDF of the papers');
         if (spec != null && space != null) await printWork(s, spec, space: space);
       }
-    } else if (_work!.draft) {
+    } else if (_work!.draft && !_ro) {
       toast('Saved as a draft. Open the work to go on.');
     }
     if (mounted) nav.pop();
@@ -263,28 +285,28 @@ class _CheckPageState extends State<CheckPage> {
             );
           }
           final one = d.same ? d.papers.firstOrNull : (_student == null ? null : d.paper(_student!));
-          final ro = widget.readOnly;
+          final ro = _ro;
           final tools = <Widget>[
             if (!ro) ...[
-              IconBtn(icon: LucideIcons.shuffle, label: _student == null && !d.same ? 'Swap all papers' : 'Swap all', onPressed: () => one == null ? _swapEverything() : _swapAll(one)),
+              IconBtn(icon: LucideIcons.shuffle, label: _student == null && !d.same ? 'Swap all papers' : 'Swap all', onPressed: d.busy ? null : () => one == null ? _swapEverything() : _swapAll(one)),
               const SizedBox(width: 6),
-              IconBtn(icon: LucideIcons.undo2, label: 'Undo swap', onPressed: d.canUndo ? _undo : null),
+              IconBtn(icon: LucideIcons.undo2, label: 'Undo swap', onPressed: d.canUndo && !d.busy ? _undo : null),
               const SizedBox(width: 6),
             ],
             if (one != null) IconBtn(icon: _rubric ? LucideIcons.eyeOff : LucideIcons.eye, label: _rubric ? 'Hide answers' : 'Show answers', onPressed: () => setState(() => _rubric = !_rubric)),
           ];
           final title = d.same ? 'Check' : (one?.name ?? 'Check');
           final sub = d.same ? '${w.title} · ${w.streamName} · same for everyone' : (one == null ? '${w.title} · ${w.streamName} · different for each student' : '${w.title} · ${one.number.isEmpty ? '' : 'Adm ${one.number} · '}${one.entries.length} questions · ${one.marks} marks');
-          final changing = _changing || ro;
+          final settled = _changing || !_mayAccept;
           return DrillPage(
             title: title,
             subtitle: sub,
             actions: [...tools, const SizedBox(width: 8)],
-            action: ro ? null : (one == null && !d.same ? (changing ? null : 'Accept all') : (d.same ? (changing ? null : 'Accept') : null)),
+            action: settled ? null : (d.same ? 'Accept' : (one == null ? 'Accept all' : null)),
             onAction: () => _accept(),
-            nav: one != null && !d.same ? _StudentNav(draft: d, current: one, changing: changing, onGo: (k) => setState(() => _student = k), onAccept: () => _accept(only: {one.key})) : null,
+            nav: one != null && !d.same ? _StudentNav(draft: d, current: one, changing: settled, onGo: (k) => setState(() => _student = k), onAccept: () => _accept(only: {one.key})) : null,
             children: [
-              if (changing && !ro) const Padding(padding: EdgeInsets.only(top: 12), child: Note('These questions are accepted. A change means the papers already printed no longer match.', tint: Tint.amber)),
+              if (_changing && !ro) const Padding(padding: EdgeInsets.only(top: 12), child: Note('These questions are accepted. A change means the papers already printed no longer match.', tint: Tint.amber)),
               for (final g in d.general) Padding(padding: const EdgeInsets.only(top: 12), child: Note(g, tint: Tint.amber)),
               if (d.same && one != null) ...[
                 for (final x in one.warnings) Padding(padding: const EdgeInsets.only(top: 12), child: Note(x, tint: Tint.amber)),
@@ -366,12 +388,12 @@ class _CheckPageState extends State<CheckPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (!widget.readOnly) ...[
-                      IconBtn(icon: LucideIcons.shuffle, label: 'Swap', hint: 'Swap question ${i + 1}', onPressed: () => _swap(p, i)),
+                    if (!_ro) ...[
+                      IconBtn(icon: LucideIcons.shuffle, label: 'Swap', hint: 'Swap question ${i + 1}', onPressed: _draft!.busy ? null : () => _swap(p, i)),
                       const SizedBox(width: 6),
-                      IconBtn(icon: p.locked.contains(e.id) ? LucideIcons.lock : LucideIcons.lockOpen, label: p.locked.contains(e.id) ? 'Unlock' : 'Keep', hint: p.locked.contains(e.id) ? 'Unlock question ${i + 1}' : 'Keep question ${i + 1}', on: p.locked.contains(e.id), onPressed: () => _lock(p, i)),
+                      IconBtn(icon: p.locked.contains(e.id) ? LucideIcons.lock : LucideIcons.lockOpen, label: p.locked.contains(e.id) ? 'Unlock' : 'Keep', hint: p.locked.contains(e.id) ? 'Unlock question ${i + 1}' : 'Keep question ${i + 1}', on: p.locked.contains(e.id), onPressed: _draft!.busy ? null : () => _lock(p, i)),
                     ],
-                    if (may && !e.missing) ...[if (!widget.readOnly) const SizedBox(width: 6), IconBtn(icon: LucideIcons.flag, label: 'Report', hint: 'Report a mistake in question ${i + 1}', onPressed: () => _report(e))],
+                    if (may && !e.missing) ...[if (!_ro) const SizedBox(width: 6), IconBtn(icon: LucideIcons.flag, label: 'Report', hint: 'Report a mistake in question ${i + 1}', onPressed: () => _report(e))],
                   ],
                 ),
                 const SizedBox(height: 10),

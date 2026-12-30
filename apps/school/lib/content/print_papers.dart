@@ -3,7 +3,6 @@
 // compact kind: only the questions, close together, for an exercise book.
 
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -14,7 +13,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
-import '../screens/classes_data.dart' show longDay;
+import '../screens/classes_data.dart' show longDay, workById;
 import '../ui/kit.dart' show done;
 import '../ui/scope.dart';
 import 'compose.dart';
@@ -92,18 +91,13 @@ Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, bool gaps = 
 
 /// Tells the school how many pages the papers just made have (when this person may, and the questions are accepted).
 void tellPages(SchoolCtx s, WorkSpec w, Map<String, int> counts) {
-  if (counts.isEmpty || !s.access.anywhere('results', 'pages')) return;
+  final now = workById(s.db, s.access, w.item);
+  if (counts.isEmpty || now == null || !s.access.can('results', 'pages', now.chain)) return;
   final item = bytesOf(w.item);
-  if (w.shared) {
-    final list = w.list;
-    if (list == null) return;
-    final pages = counts.values.reduce(math.max);
-    s.sync.act('results', 'list', ResultsList(item: item, list: list, pages: Int64(pages)), what: 'Kept the page count of ${w.title}', local: (l) => l.put(w.homework ? 'homeworks' : 'assessments', {'id': item, 'pages': pages}));
-    return;
-  }
   final have = {for (final r in s.db.select('SELECT student FROM picks WHERE item = ?', [item])) hexOf(r['student'])};
   final rows = [for (final e in counts.entries) if (have.contains(e.key)) e];
   if (rows.isEmpty) return;
+  // Only the counts are sent, never the questions: printing on a device that is behind must not bring back questions a colleague changed.
   s.sync.act(
     'results',
     'pages',
@@ -113,6 +107,7 @@ void tellPages(SchoolCtx s, WorkSpec w, Map<String, int> counts) {
       for (final e in rows) {
         l.put('picks', {'student': bytesOf(e.key), 'item': item, 'pages': e.value});
       }
+      if (now.shared) l.put(now.homework ? 'homeworks' : 'assessments', {'id': item, 'pages': [for (final e in rows) e.value].reduce((a, b) => a > b ? a : b)});
     },
   );
 }

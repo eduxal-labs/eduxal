@@ -80,4 +80,18 @@ void main() {
     final report = await setLodgingMany(s, ids(s), 1, wait: const Duration(milliseconds: 50));
     expect(report.waiting, 1000, reason: 'with no connection nothing is claimed as done');
   });
+
+  test('a group refused after the report was given is put back and said then, never silently', () async {
+    final s = await school(600);
+    final said = <String>[];
+    s.sync.onRefused = (what, why) => said.add('$what: $why');
+    final r = await setLodgingMany(s, ids(s), 1, wait: const Duration(milliseconds: 50));
+    expect(r.waiting, 600);
+    final all = [for (final c in s.db.select('SELECT id FROM changes WHERE status = 0 ORDER BY created, rowid')) c['id']];
+    s.sync.answerForTest(pb.Result(change: Int64(SchoolSync.changeNo(all[0])), error: 'forbidden', message: 'you may not'), ok: false);
+    s.sync.answerForTest(pb.Result(change: Int64(SchoolSync.changeNo(all[1]))), ok: true);
+    expect(said, hasLength(1));
+    expect(lodgingOf(s, 0), 0, reason: 'put back');
+    expect(lodgingOf(s, 599), 1);
+  });
 }
