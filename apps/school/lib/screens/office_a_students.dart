@@ -34,6 +34,11 @@ import 'children_screens.dart' show After;
 import 'office_students.dart';
 import 'records.dart' show recordsOfStudent;
 import 'transfers.dart';
+import 'boarding_data.dart';
+import 'boarding_house.dart' show placeStudent;
+import 'records_data.dart' show boardingOn;
+import 'records_kit.dart' show RIcons, pickAction;
+import 'students_actions.dart';
 import 'grades_class.dart' show confirmDelete;
 import 'office_b_common.dart' show inform;
 
@@ -95,6 +100,7 @@ Uint8List admitStudent(
   String? phone,
   String learner = '',
   CurriculumNumber? cn,
+  int? lodging,
 }) {
   final id = newId();
   final now = DateTime.now().millisecondsSinceEpoch;
@@ -111,10 +117,11 @@ Uint8List admitStudent(
       stream: bytesOf(stream),
       phone: phone,
       identifier: own.isEmpty ? null : own,
+      lodging: lodging == null ? null : Int64(lodging),
     ),
     what: 'Admit $name',
     local: (l) {
-      l.put('students', {'id': id, 'name': name, 'number': number, 'gender': gender, 'born': born, 'status': 0, 'created': now, 'updated': now});
+      l.put('students', {'id': id, 'name': name, 'number': number, 'gender': gender, 'born': born, 'status': 0, 'created': now, 'updated': now, 'lodging': lodging});
       l.put('placements', {'stream': bytesOf(stream), 'student': id, 'joined': now});
       if (own.isNotEmpty) l.put('identifiers', {'student': id, 'scheme': cn!.scheme, 'value': own, 'created': now});
     },
@@ -217,7 +224,7 @@ class AdmitPage extends StatefulWidget {
 
 class _AdmitPageState extends State<AdmitPage> {
   final _form = GlobalKey<FormState>();
-  late final _v = <String, Object?>{'gender': '1', 'kind': '0', 'primary': true, 'fees': true, 'pickup': true, 'stream': ?widget.stream};
+  late final _v = <String, Object?>{'gender': '1', 'lodging': '0', 'kind': '0', 'primary': true, 'fees': true, 'pickup': true, 'stream': ?widget.stream};
   bool _dirty = false;
   Found? _g;
   Found? _own; // the student's own phone, to sign in (optional)
@@ -259,6 +266,7 @@ class _AdmitPageState extends State<AdmitPage> {
         f(const FieldSpec('name', 'Full name', required: true)),
         f(FieldSpec('gender', 'Gender', type: FieldType.select, required: true, options: [for (final e in genders.entries) ('${e.key}', e.value)])),
         f(const FieldSpec('born', 'Date of birth', type: FieldType.date)),
+        if (boardingOn(s.db)) f(FieldSpec('lodging', 'Day or boarding', type: FieldType.select, required: true, options: [for (var i = 0; i < lodgingWords.length; i++) ('$i', lodgingWords[i])])),
         f(const FieldSpec('number', 'Admission number', type: FieldType.number, required: true, hint: 'The next free number; you can change it')),
         f(FieldSpec('stream', 'Class', type: FieldType.select, required: true, options: classes)),
         if (numberForStream(s.db, _v['stream'] as String?) case final cn?)
@@ -349,7 +357,7 @@ class _AdmitPageState extends State<AdmitPage> {
       if (p == null || p < 1 || p > 100) return toast('The discount on ${f.name} is a whole number from 1 to 100.', bad: true);
       off[f.id] = p;
     }
-    final id = admitStudent(s, name: name, number: number, gender: gender, born: born, stream: stream, phone: _own?.phone, learner: learner, cn: cn);
+    final id = admitStudent(s, name: name, number: number, gender: gender, born: born, stream: stream, phone: _own?.phone, learner: learner, cn: cn, lodging: boardingOn(s.db) ? int.tryParse('${_v['lodging']}') : null);
     for (final f in takes) {
       takeFee(s, student: id, fee: f.fee, on: true, what: 'Added ${f.name} for $name');
       if (off[f.id] case final p?) discountFee(s, student: id, fee: f, percent: p, who: name);
@@ -390,7 +398,7 @@ class StudentPage extends StatelessWidget {
     final s = School.of(context);
     final id = bytesOf(student);
     return SchoolWatch(
-      tables: studentTables,
+      tables: {...studentTables, 'beds', 'cubes', 'houses', 'keeping'},
       query: (db, s) => (
         st: db.first('SELECT st.*, $balanceSql AS balance FROM students st WHERE st.id = ?', [id]),
         places: db.select('SELECT stream, joined, "left" FROM placements WHERE student = ? ORDER BY joined DESC', [id]),
@@ -402,6 +410,7 @@ class StudentPage extends StatelessWidget {
         pending: pendingLinks(db, student),
         waitPlaces: waitingIds(db, 'placements'),
         transfer: transferFor(db, student),
+        bed: db.first('SELECT b.id, h.name AS hname, c.name AS cname FROM beds b JOIN cubes c ON c.id = b.cube JOIN houses h ON h.id = c.house WHERE b.student = ? AND b."left" IS NULL', [id]),
       ),
       builder: (context, d) {
         final st = d.st;
@@ -431,6 +440,11 @@ class StudentPage extends StatelessWidget {
         final canStatus = a.can('students', 'status', chain);
         final status = (st['status'] as int?) ?? 0;
         final canRelease = status == 0 && d.transfer?.open != true && a.can('transfers', 'release', chain);
+        // day scholar or boarder: shown only where the school has boarding
+        final boarding = boardingOn(s.db);
+        final boarder = st['lodging'] == 1 || (st['lodging'] == null && d.bed != null);
+        final canLodge = boarding && status == 0 && a.can('students', 'lodging', chain);
+        final canPlaceBed = boarding && status == 0 && boarder && d.bed == null && (a.can('beds', 'place', chain) || a.can('beds', 'fill', chain));
         String flags(Map<String, Object?> g) => [if (g['primary'] == 1) 'main contact', if (g['fees'] == 1) 'pays fees', if (g['pickup'] == 1) 'may collect'].join(', ');
         final guardians = Group(
           title: 'Guardians',
@@ -529,6 +543,7 @@ class StudentPage extends StatelessWidget {
           attention: [
             if (balance > 0) (text: '${s.cash(balance)} owed to the school', tone: Tone.bad),
             if (current == null && status == 0) (text: 'Not placed in a class', tone: Tone.wait),
+            if (boarding && status == 0 && boarder && d.bed == null) (text: 'Boarder with no bed yet', tone: Tone.wait),
             if (d.guardians.isEmpty && d.pending.isEmpty) (text: 'No guardian yet', tone: Tone.wait),
             if (notInApp > 0) (text: notInApp == 1 ? '1 guardian is not in the app yet' : '$notInApp guardians are not in the app yet', tone: Tone.wait),
             if (flagged > 0) (text: 'A curriculum number is not a whole number', tone: Tone.wait),
@@ -550,6 +565,8 @@ class StudentPage extends StatelessWidget {
                   if (o.isNotEmpty) sendOne(context, o.first);
                 },
               ),
+            if (canLodge) Tip(icon: RIcons.bed, label: 'Day or boarding', onPressed: () => _lodging(context, name, boarder, d.bed != null)),
+            if (canPlaceBed) Tip(icon: LucideIcons.bedDouble, label: 'Place in a cube', onPressed: () => placeStudent(context, student, name)),
             if (mayShowIdCard(s, student, chain)) Tip(icon: LucideIcons.idCard, label: 'ID', onPressed: () => go(context, StudentIdPage(student: student))),
             if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(context, st)),
             if (canPhoto)
@@ -581,6 +598,7 @@ class StudentPage extends StatelessWidget {
             ('Admission number', '${st['number']}'),
             ('Admitted', date(st['created'] as int?)),
             ('Gender', genders[st['gender']] ?? 'Not given'),
+            if (boarding) ('Day or boarding', lodgingWords[boarder ? 1 : 0]),
             ('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
           ],
           detailRows: detailRows,
@@ -637,6 +655,23 @@ class StudentPage extends StatelessWidget {
         done('Details saved.', offline: !s.sync.online);
       },
     );
+  }
+
+  /// Day scholar or boarder. A boarder with a bed who becomes a day scholar gives the bed up, after a question.
+  Future<void> _lodging(BuildContext context, String name, bool boarder, bool hasBed) async {
+    final s = School.of(context);
+    final to = await pickAction(context, title: 'Day or boarding', note: '$name is a ${lodgingWords[boarder ? 1 : 0].toLowerCase()} now.', actions: [if (boarder) ('0', 'Make a day scholar') else ('1', 'Make a boarder')]);
+    if (to == null || !context.mounted) return;
+    final l = int.parse(to);
+    var free = false;
+    if (l == 0 && hasBed) {
+      if (!s.access.anywhere('beds', 'end')) return toast('You may not free $name\'s bed.', bad: true);
+      final ok = await confirm(context, title: 'Make $name a day scholar?', body: '$name gives up the bed and no longer sleeps in a cube.', yes: 'Free the bed', danger: true);
+      if (!ok) return;
+      free = true;
+    }
+    setLodging(s, [student], l, free: free);
+    done('$name is now a ${lodgingWords[l].toLowerCase()}.', offline: !s.sync.online);
   }
 
   Future<void> _status(BuildContext context, String name, int now) async {

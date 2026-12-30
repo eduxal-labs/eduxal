@@ -12,6 +12,7 @@ enum StudentField {
   born('Date of birth', null),
   learner('Official number', null),
   phone('Student\'s own phone', 'They get an invitation to sign in'),
+  lodging('Day or boarding', 'Day or boarder; only where the school has boarding'),
   guardian('Guardian\'s name', null),
   guardianPhone('Guardian\'s phone', 'They get an invitation, as when you add a guardian yourself'),
   kind('Guardian\'s relationship', 'Mother, father, guardian or other');
@@ -58,6 +59,7 @@ const _names = <StudentField, List<String>>{
     'upi', 'upino', 'upinumber', 'nemisupi', 'nemis', 'nemisno', 'assessmentnumber', 'assessmentno', 'indexnumber', 'indexno', 'learnernumber', 'officialnumber', 'identifier', //
   ],
   StudentField.gender: ['gender', 'sex', 'boygirl', 'mf', 'studentgender', 'jinsia'],
+  StudentField.lodging: ['dayorboarding', 'dayboarding', 'dayorboarder', 'dayboarder', 'boardingstatus', 'boarding', 'boarder', 'lodging', 'residence', 'dayscholar'],
   StudentField.born: ['dateofbirth', 'dob', 'birthdate', 'birthday', 'born', 'studentdob'],
   StudentField.phone: ['studentphone', 'studentsphone', 'studentphonenumber', 'learnerphone', 'studentmobile', 'phone', 'phonenumber', 'phoneno', 'mobile', 'telephone'],
   StudentField.name: [
@@ -94,6 +96,13 @@ Map<StudentField, Source> guess(TableFile t) {
 int? genderOf(String v) => switch (_squash(v)) {
   'm' || 'male' || 'boy' || 'b' || 'me' || 'mvulana' => 0,
   'f' || 'female' || 'girl' || 'g' || 'ke' || 'msichana' => 1,
+  _ => null,
+};
+
+/// 1 a boarder, 0 a day scholar; null when the word says neither.
+int? lodgingOf(String v) => switch (_squash(v)) {
+  'b' || 'boarder' || 'boarders' || 'boarding' || 'boards' || 'yes' => 1,
+  'd' || 'day' || 'dayscholar' || 'dayscholars' || 'dayschool' || 'daystudent' || 'no' => 0,
   _ => null,
 };
 
@@ -170,6 +179,9 @@ class ImportRow {
   String guardian = '';
   String? guardianPhone;
   int kind = 2;
+
+  /// 0 a day scholar, 1 a boarder, null when the file does not say.
+  int? lodging;
 
   /// Why it is left out; empty when it can be added.
   final problems = <String>[];
@@ -259,6 +271,11 @@ List<ImportRow> readStudents(
     if (p.isNotEmpty) {
       r.phone = phoneOf(p, prefix: prefix);
       if (r.phone == null) r.notes.add('Student\'s phone "$p" was not understood');
+    }
+    final lg = get(StudentField.lodging);
+    if (lg.isNotEmpty) {
+      r.lodging = lodgingOf(lg);
+      if (r.lodging == null) r.notes.add('Day or boarding "$lg" was not understood');
     }
     r.guardian = get(StudentField.guardian);
     r.kind = kindOf(get(StudentField.kind));

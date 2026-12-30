@@ -385,7 +385,7 @@ void main() {
       await pump(t, s, const BoardingPage());
       expect(find.text('Kilimanjaro'), findsOneWidget);
       expect(find.byTooltip('Add a house'), findsOneWidget);
-      expect(find.text('Place a student'), findsOneWidget);
+      expect(find.text('For'), findsNothing);
       await tab(t, 'Roll');
       expect(find.textContaining('missing'), findsWidgets);
       expect(find.byTooltip('Call the roll'), findsOneWidget);
@@ -404,8 +404,10 @@ void main() {
       expect(find.byTooltip('Add a cube'), findsOneWidget);
       await t.tap(find.text('Cube A'));
       await settle(t);
-      expect(find.text('Take out'), findsOneWidget);
-      await t.tapAt(const Offset(5, 5));
+      // a cube is a page of its own: who sleeps there, and + to add students
+      expect(find.text('Sleepers'), findsWidgets);
+      expect(find.byTooltip('Add students'), findsOneWidget);
+      await t.binding.handlePopRoute();
       await settle(t);
       await t.binding.handlePopRoute();
       await settle(t);
@@ -544,7 +546,6 @@ void main() {
       ('Library: book limits (the Records settings)', 'library', 'Limits', 'Change the limits'),
       ('Boarding: out of school, with Back', 'boarding', 'Leave', 'Clinic'),
       ('Boarding: houses', 'boarding', 'Houses', 'Kilimanjaro'),
-      ('Boarding: Place a student', 'boarding', 'Houses', 'Place a student'),
       ('Boarding: roll call', 'boarding', 'Roll', 'ROLL CALL'),
       ('Kitchen: menu', 'kitchen', 'Menu', 'Rice and beans'),
       ('Kitchen: meals served', 'kitchen', 'Meals', 'MEALS SERVED'),

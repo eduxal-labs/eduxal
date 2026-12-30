@@ -10,9 +10,20 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../ui/filters.dart';
 import '../ui/kit.dart';
+import '../ui/managed_list.dart';
+import '../ui/paging.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
+import '../ui/selection.dart';
 import '../ui/summary.dart';
+import '../ui/tabs_row.dart';
+import 'boarding_data.dart';
+import 'invoices_send.dart';
+import 'records_data.dart' show boardingOn;
+import 'records_kit.dart' show RIcons, pickAction, pickFrom;
+import 'students_actions.dart';
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_students.dart';
@@ -21,7 +32,8 @@ import 'transfers.dart';
 const studentTables = {'students', 'placements', 'guardians', 'users', 'memberships', 'invoices', 'settlements', 'streams', 'identifiers', 'changes', 'transfers'};
 
 class StudentRow {
-  const StudentRow(this.id, this.name, this.number, this.stream, this.klass, this.guardians, this.inApp, this.balance, this.created, this.waiting);
+  const StudentRow(this.id, this.name, this.number, this.stream, this.klass, this.guardians, this.inApp, this.balance, this.created, this.waiting,
+      {this.photo, this.gender = 0, this.boarder = false, this.bed = false, this.status = 0});
   final String id;
   final String name;
   final int number;
@@ -32,6 +44,13 @@ class StudentRow {
   final int balance;
   final int created;
   final bool waiting;
+  final int? photo;
+  final int gender;
+
+  /// A boarder (said so, or has a bed), and has a bed now.
+  final bool boarder;
+  final bool bed;
+  final int status;
 }
 
 /// What a student owes: invoices less waivers, less what was paid against them.
@@ -39,16 +58,17 @@ const balanceSql =
     '(SELECT coalesce(sum(i.total - coalesce(i.waived, 0)), 0) FROM invoices i WHERE i.student = st.id) - '
     '(SELECT coalesce(sum(se.amount), 0) FROM settlements se JOIN invoices i ON i.id = se.invoice WHERE i.student = st.id)';
 
-List<StudentRow> studentRows(Db db) {
+/// The students on this device with their class, guardians and balance: the active ones, or all of them with [all].
+List<StudentRow> studentRows(Db db, {bool all = false}) {
   final wait = waitingIds(db, 'students');
   final names = <String, String>{};
   return [
     for (final r in db.select(
-      'SELECT st.id, st.name, st.number, st.created, p.stream, '
+      'SELECT st.id, st.name, st.number, st.created, st.photo, st.gender, st.status, p.stream, '
       "(SELECT group_concat(CASE WHEN instr(u.name, ' ') > 0 THEN substr(u.name, 1, instr(u.name, ' ') - 1) ELSE u.name END, ' · ') FROM guardians g JOIN users u ON u.id = g.user WHERE g.student = st.id) AS guardians, "
       '(SELECT count(*) FROM guardians g JOIN memberships m ON m.user = g.user AND m.status = 1 WHERE g.student = st.id) AS inapp, '
-      '$balanceSql AS balance '
-      'FROM students st LEFT JOIN placements p ON p.student = st.id AND p."left" IS NULL WHERE st.status = 0 ORDER BY st.name',
+      '$balanceSql AS balance, $boarderSql AS boarder, $hasBedSql AS bed '
+      'FROM students st LEFT JOIN placements p ON p.student = st.id AND p."left" IS NULL ${all ? '' : 'WHERE st.status = 0'} ORDER BY st.name',
     ))
       StudentRow(
         hexOf(r['id']),
@@ -61,6 +81,11 @@ List<StudentRow> studentRows(Db db) {
         (r['balance'] as int?) ?? 0,
         (r['created'] as int?) ?? 0,
         wait.contains(hexOf(r['id'])),
+        photo: r['photo'] as int?,
+        gender: (r['gender'] as int?) ?? 0,
+        boarder: r['boarder'] == 1,
+        bed: r['bed'] == 1,
+        status: (r['status'] as int?) ?? 0,
       ),
   ];
 }
@@ -73,22 +98,25 @@ class StudentsArea extends StatefulWidget {
 
 class _StudentsAreaState extends State<StudentsArea> {
   String _q = '';
-  String? _class;
-  bool _noGuardian = false;
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final canAdmit = s.access.anywhere('students', 'admit');
+    final a = s.access;
+    final canAdmit = a.anywhere('students', 'admit');
+    final boarding = boardingOn(s.db);
+    final money = a.anywhere('invoices', 'list');
     return SchoolWatch<List<StudentRow>>(
-      tables: studentTables,
-      query: (db, s) => studentRows(db),
-      builder: (context, all) {
+      tables: {...studentTables, 'beds', 'keeping'},
+      query: (db, s) => studentRows(db, all: true),
+      builder: (context, everyone) {
         final wide = isWide(context);
+        final all = [for (final r in everyone) if (r.status == 0) r];
         final classes = {
           for (final r in all)
             if (r.stream != null) r.stream!: r.klass,
         };
+        final sortedClasses = classes.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
         final q = _q.toLowerCase();
         // a typed curriculum number (e.g. an assessment number) finds its student too
         final byNumber = q.length < 2
@@ -96,140 +124,23 @@ class _StudentsAreaState extends State<StudentsArea> {
             : {
                 for (final r in s.db.select('SELECT student FROM identifiers WHERE lower(value) LIKE ?', ['%$q%'])) hexOf(r['student']),
               };
-        final rows = [
-          for (final r in all)
-            if ((q.isEmpty || r.name.toLowerCase().contains(q) || '${r.number}'.contains(q) || byNumber.contains(r.id)) &&
-                (_class == null || r.stream == _class) &&
-                (!_noGuardian || r.inApp == 0))
+        bool searched(StudentRow r) => q.isEmpty || r.name.toLowerCase().contains(q) || '${r.number}'.contains(q) || byNumber.contains(r.id);
+        List<StudentRow> rowsFor(FilterState f) => [
+          for (final r in everyone)
+            if (searched(r) &&
+                (f['status'] == null ? r.status == 0 : '${r.status}' == f['status']) &&
+                (f['class'] == null || r.stream == f['class']) &&
+                (f['gender'] == null || '${r.gender}' == f['gender']) &&
+                (f['lodging'] == null || (f['lodging'] == 'boarder') == r.boarder) &&
+                (f['bed'] != 'none' || (r.boarder && !r.bed)) &&
+                (f['app'] != 'none' || r.inApp == 0) &&
+                (f['fees'] != 'owing' || r.balance > 0))
               r,
         ];
         void admit() => go(context, const AdmitPage());
-        final sortedClasses = classes.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-        final active = (_class != null ? 1 : 0) + (_noGuardian ? 1 : 0);
-        Future<void> pickFilter() async {
-          await openSheet<void>(
-            context,
-            title: 'Filter students',
-            builder: (c) => StatefulBuilder(
-              builder: (c, set) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Padding(padding: EdgeInsets.only(left: 6, bottom: 10), child: GroupTitle('Class')),
-                  CardList([
-                    for (final e in [const MapEntry<String?, String>(null, 'All classes'), ...sortedClasses])
-                      Item(
-                        icon: _class == e.key ? LucideIcons.circleCheck : LucideIcons.circle,
-                        tint: _class == e.key ? Tint.teal : Tint.muted,
-                        title: e.value,
-                        onTap: () {
-                          setState(() => _class = e.key);
-                          Navigator.of(c).pop();
-                        },
-                      ),
-                  ]),
-                  const SizedBox(height: 18),
-                  CardList([
-                    SwitchListTile(
-                      value: _noGuardian,
-                      title: Text('Only students with no guardian in the app', style: Ex.text(size: 15, color: Ex.ink)),
-                      onChanged: (v) {
-                        setState(() => _noGuardian = v);
-                        set(() {});
-                      },
-                    ),
-                  ]),
-                ],
-              ),
-            ),
-          );
-        }
-
-        // search with a filter button beside it; chosen filters show as removable chips, nothing otherwise
-        final filters = Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: wide ? 360 : double.infinity,
-                        child: TextField(
-                          decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 20), hintText: 'Name or number', isDense: true),
-                          onChanged: (v) => setState(() => _q = v.trim()),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.outlined(
-                    tooltip: 'Filter',
-                    onPressed: pickFilter,
-                    icon: Badge(isLabelVisible: active > 0, label: Text('$active'), backgroundColor: Ex.tealInk, child: const Icon(LucideIcons.listFilter, size: 20)),
-                  ),
-                  const SizedBox(width: 8),
-                  const TransfersButton(),
-                ],
-              ),
-              if (active > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (_class != null) InputChip(label: Text(classes[_class] ?? 'Class'), onDeleted: () => setState(() => _class = null)),
-                      if (_noGuardian) InputChip(label: const Text('No guardian in the app'), onDeleted: () => setState(() => _noGuardian = false)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        );
-        String guardians(StudentRow r) => r.guardians.isEmpty ? 'None in the app' : r.guardians;
-        final list = wide
-            ? Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: ATable(
-                  columns: const [('Student', 15), ('Adm', 5), ('Class', 7), ('Guardians', 13), ('Balance', 9)],
-                  empty: 'No student matches.',
-                  rows: [
-                    for (final r in rows)
-                      ARow([
-                        nameCell(r.name, waiting: r.waiting),
-                        cell('${r.number}', muted: true),
-                        cell(r.klass),
-                        cell(guardians(r), tint: r.guardians.isEmpty ? Tint.amber : null, muted: r.guardians.isNotEmpty),
-                        cell(s.cash(r.balance), tint: r.balance > 0 ? Tint.red : null, muted: r.balance <= 0),
-                      ], onTap: () => openStudentPage(context, r.id)),
-                  ],
-                ),
-              )
-            : Group(
-                title: '${rows.length} of ${all.length} students',
-                top: 14,
-                empty: 'No student matches.',
-                children: [
-                  for (final r in rows.take(200))
-                    Item(
-                      icon: Icons.person_outline,
-                      leading: Face(r.name),
-                      title: r.name,
-                      waiting: r.waiting,
-                      meta: '${r.number} · ${r.klass} · ${guardians(r)}',
-                      right: r.balance > 0 ? s.cash(r.balance) : null,
-                      rightTint: Tint.red,
-                      onTap: () => openStudentPage(context, r.id),
-                    ),
-                ],
-              );
-        if (all.isEmpty) {
+        if (all.isEmpty && everyone.isEmpty) {
           return SectionPage(
             children: [
-              Heading('Students', trailing: const TransfersButton()),
               EmptyPage(
                 icon: Icons.groups_outlined,
                 title: 'No students yet',
@@ -242,28 +153,193 @@ class _StudentsAreaState extends State<StudentsArea> {
             ],
           );
         }
+        final search = TextField(
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 20), hintText: 'Name or number', isDense: true),
+          onChanged: (v) => setState(() => _q = v.trim()),
+        );
+        final specs = [
+          FilterSpec('class', 'Class', [for (final e in sortedClasses) (e.key, e.value)]),
+          const FilterSpec('gender', 'Gender', [('0', 'Boys'), ('1', 'Girls')]),
+          if (boarding) const FilterSpec('lodging', 'Day or boarding', [('day', 'Day scholars'), ('boarder', 'Boarders')]),
+          if (boarding) const FilterSpec('bed', 'Bed', [('none', 'Boarders with no bed')]),
+          const FilterSpec('app', 'Guardians', [('none', 'None in the app')]),
+          if (money) const FilterSpec('fees', 'Fees', [('owing', 'Owe fees')]),
+          const FilterSpec('status', 'Status', [('1', 'Transferred'), ('2', 'Graduated'), ('3', 'Left')]),
+        ];
+        String guardians(StudentRow r) => r.guardians.isEmpty ? 'None in the app' : r.guardians;
         return SectionPage(
           fab: canAdmit ? areaFab(context, 'Admit a student', admit, make: const Make('students')) : null,
           children: [
-            AreaHead(
-              'Students',
-              more: [
-                if (canAdmit && isWide(context))
-                  MakeAnchor(
-                    make: const Make('students'),
-                    onManual: admit,
-                    manualTip: 'Admit a student',
-                    builder: (c, press) => Tip(icon: LucideIcons.userPlus, label: 'Admit a student', primary: true, onPressed: press),
-                  ),
-              ],
+            ListPage(
+              tools: [if (wide) const TransfersButton()],
+              add: canAdmit ? AddAction('Admit a student', admit, make: const Make('students'), icon: LucideIcons.userPlus) : null,
+              child: ManagedList<StudentRow>(
+                id: 'students',
+                what: 'students',
+                specs: specs,
+                rowsFor: rowsFor,
+                keyOf: (r) => r.id,
+                actions: studentBulk(context, s, boarding: boarding),
+                search: Row(
+                  children: [
+                    Expanded(child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: wide ? 360 : double.infinity, child: search))),
+                    if (!wide) ...[const SizedBox(width: 8), const TransfersButton()],
+                  ],
+                ),
+                builder: (context, rows, sel) => Group(
+                  title: '${rows.length} of ${all.length} students',
+                  top: 14,
+                  empty: 'No student matches.',
+                  children: [
+                    for (final r in rows.take(_shown))
+                      SelectableItem(
+                        id: r.id,
+                        item: personItem(
+                          kind: PersonKind.student,
+                          id: r.id,
+                          name: r.name,
+                          photo: r.photo,
+                          waiting: r.waiting,
+                          tag: r.status != 0 ? studentStatus[r.status] : (boarding ? (r.boarder ? (r.bed ? 'Boarder' : 'Boarder · no bed') : 'Day') : null),
+                          tagTint: r.status != 0 ? Tint.muted : (r.boarder && !r.bed ? Tint.amber : (r.boarder ? Tint.teal : Tint.muted)),
+                          meta: '${r.number} · ${r.klass} · ${guardians(r)}',
+                          right: money && r.balance > 0 ? s.cash(r.balance) : null,
+                          rightTint: Tint.red,
+                          onTap: () => openStudentPage(context, r.id),
+                        ),
+                      ),
+                    if (rows.length > _shown) ShowMore(shown: _shown, onPressed: () => setState(() => _shown += pageSize)),
+                  ],
+                ),
+              ),
             ),
-            filters,
-            list,
           ],
         );
       },
     );
   }
+
+  int _shown = pageSize;
+}
+
+/// What can be done to several students at once: each is the same action the student's own page has, for the rows this person may do it to.
+List<BulkAction<StudentRow>> studentBulk(BuildContext context, SchoolCtx s, {required bool boarding}) {
+  final a = s.access;
+  bool may(StudentRow r, String table, String action) => a.can(table, action, studentChain(r.id, r.stream));
+  return [
+    BulkAction<StudentRow>(
+      icon: LucideIcons.arrowRightLeft,
+      label: 'Move to a class',
+      reason: (r) => may(r, 'placements', r.stream == null ? 'place' : 'move') ? null : 'you may not move ${r.name.split(' ').first}',
+      done: 'moved',
+      batch: (rows) async {
+        final to = await pickFrom(
+          context,
+          title: 'Move to which class',
+          items: [for (final c in classChoices(s.db)) (c.$1, c.$2.split(' · ').first, c.$2.split(' · ').last)],
+        );
+        if (to == null) return 'cancelled';
+        var n = 0;
+        for (final r in rows) {
+          if (r.stream == to) continue;
+          placeInClass(s, r.id, r.name, r.stream, to);
+          n++;
+        }
+        return n == 0 ? 'already in that class' : null;
+      },
+    ),
+    if (boarding)
+      BulkAction<StudentRow>(
+        icon: RIcons.bed,
+        label: 'Day or boarding',
+        reason: (r) => may(r, 'students', 'lodging') ? null : 'you may not change ${r.name.split(' ').first}',
+        done: 'changed',
+        batch: (rows) async {
+          final to = await pickAction(context, title: 'Day scholar or boarder?', actions: const [('0', 'Day scholars'), ('1', 'Boarders')]);
+          if (to == null || !context.mounted) return 'cancelled';
+          final l = int.parse(to);
+          final change = [for (final r in rows) if (r.boarder != (l == 1)) r];
+          if (change.isEmpty) return l == 1 ? 'already boarders' : 'already day scholars';
+          final beds = [for (final r in change) if (l == 0 && r.bed) r];
+          // a boarder with a bed gives it up: asks first, and only for those whose bed this person may free
+          final freeable = [for (final r in beds) if (may(r, 'beds', 'end')) r];
+          final stay = {for (final r in beds) if (!freeable.contains(r)) r.id};
+          if (beds.isNotEmpty) {
+            final ok = await confirm(
+              context,
+              title: 'Free ${plural(freeable.length, 'bed')}?',
+              body: '${freeable.map((r) => r.name).take(4).join(', ')}${freeable.length > 4 ? ' and ${freeable.length - 4} more' : ''} will no longer sleep in their cube.${stay.isEmpty ? '' : '\n${stay.length} with a bed you may not free stay boarders.'}',
+              yes: 'Free the beds',
+              danger: true,
+            );
+            if (!ok) return 'cancelled';
+          }
+          final go = [for (final r in change) if (!stay.contains(r.id)) r.id];
+          if (go.isEmpty) return 'you may not free their beds';
+          setLodging(s, go, l, free: true);
+          return null;
+        },
+      ),
+    BulkAction<StudentRow>(
+      icon: Icons.flag_outlined,
+      label: 'Change status',
+      danger: true,
+      reason: (r) => may(r, 'students', 'status') ? null : 'you may not change ${r.name.split(' ').first}',
+      done: 'changed',
+      batch: (rows) async {
+        final to = await pickAction(context, title: 'Change status', actions: [for (final e in studentStatus.entries) if (e.key == 0 || e.key == 2 || e.key == 3) ('${e.key}', e.key == 0 ? 'Active' : 'Mark as ${e.value.toLowerCase()}')]);
+        if (to == null) return 'cancelled';
+        final t = int.parse(to);
+        final change = [for (final r in rows) if (r.status != t) r];
+        if (change.isEmpty) return 'already ${studentStatus[t]!.toLowerCase()}';
+        if (t != 0) {
+          if (!context.mounted) return 'cancelled';
+          final ok = await confirm(
+            context,
+            title: 'Mark ${plural(change.length, 'student')} as ${studentStatus[t]!.toLowerCase()}?',
+            body: '${change.map((r) => r.name).take(4).join(', ')}${change.length > 4 ? ' and ${change.length - 4} more' : ''}.\nTheir records stay. They leave class lists and new invoices.',
+            yes: 'Confirm',
+            danger: true,
+          );
+          if (!ok) return 'cancelled';
+        }
+        for (final r in change) {
+          setStatus(s, r.id, r.name, t);
+        }
+        return null;
+      },
+    ),
+    BulkAction<StudentRow>(
+      icon: LucideIcons.send,
+      label: 'Send invoice',
+      reason: (r) => !a.can('invoices', 'send', studentChain(r.id, r.stream))
+          ? 'you may not send invoices'
+          : (r.balance <= 0 ? 'owes nothing' : (owing(s.db, student: r.id).any((o) => o.sendable.isNotEmpty) ? null : 'sent in the last 6 hours')),
+      ask: BulkAsk(title: 'Send invoices', yes: 'Send', names: (r) => r.name),
+      total: (rows) => s.cash(rows.fold<int>(0, (t, r) => t + r.balance)),
+      done: 'sent',
+      run: (r) async {
+        sendInvoices(s, owing(s.db, student: r.id));
+        return null;
+      },
+    ),
+    BulkAction<StudentRow>(
+      icon: LucideIcons.trash2,
+      label: 'Delete',
+      danger: true,
+      reason: (r) {
+        if (!may(r, 'students', 'delete')) return 'you may not delete ${r.name.split(' ').first}';
+        final rec = studentRecords(s.db, r.id);
+        return rec.isEmpty ? null : 'has ${rec.join(', ')}';
+      },
+      ask: BulkAsk(title: 'Delete these students?', yes: 'Delete', names: (r) => r.name),
+      done: 'deleted',
+      run: (r) async {
+        deleteStudent(s, r.id, r.name);
+        return null;
+      },
+    ),
+  ];
 }
 
 AreaSummary studentsSummary(SchoolCtx s) {

@@ -2,7 +2,6 @@
 // fewer: only copies on the shelf, and it says when more are out), and a new book that asks how many copies there are.
 import 'dart:convert';
 
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/proto/actions.pb.dart' show CopiesMake, CopiesWithdraw;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter_test/flutter_test.dart';

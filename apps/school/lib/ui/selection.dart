@@ -199,7 +199,8 @@ class BulkAction<T> {
   const BulkAction({
     required this.icon,
     required this.label,
-    required this.run,
+    this.run,
+    this.batch,
     this.reason = _any,
     this.danger = false,
     this.ask,
@@ -211,7 +212,13 @@ class BulkAction<T> {
   /// A word or two: the tooltip, the menu entry, the verb of the report ("Move").
   final String label;
   final String? Function(T row) reason;
-  final Future<String?> Function(T row) run;
+
+  /// Does it to one row (null: it worked, else why not). Used when there is no [batch].
+  final Future<String?> Function(T row)? run;
+
+  /// Does it to all the rows that may have it in ONE action (where the server has a batch: day or boarding, placing several in a cube ...).
+  /// Returns null when it worked or the reason it did not (the same for every row).
+  final Future<String?> Function(List<T> rows)? batch;
   final bool danger;
 
   /// Asks first, in these words: (title, body for the names or count). Deleting, removing people, ending access, sending and money always
@@ -340,12 +347,21 @@ Future<void> runBulk<T>(BuildContext context, BulkAction<T> a, List<T> chosen, S
   }
   var worked = 0;
   final why = <String, int>{...skipped};
-  for (final r in ok) {
-    final e = await a.run(r);
+  if (a.batch != null) {
+    final e = await a.batch!(ok);
     if (e == null) {
-      worked++;
+      worked = ok.length;
     } else {
-      why[e] = (why[e] ?? 0) + 1;
+      why[e] = (why[e] ?? 0) + ok.length;
+    }
+  } else {
+    for (final r in ok) {
+      final e = await a.run!(r);
+      if (e == null) {
+        worked++;
+      } else {
+        why[e] = (why[e] ?? 0) + 1;
+      }
     }
   }
   selection.clear();

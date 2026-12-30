@@ -62,6 +62,7 @@ class Item extends StatelessWidget {
     this.chevron = false,
     this.onLongPress,
     this.selected = false,
+    this.footer,
   });
 
   final IconData icon;
@@ -102,6 +103,9 @@ class Item extends StatelessWidget {
   /// The row is selected: a calm tint behind it.
   final bool selected;
 
+  /// Small things under the words (coloured counts, a bar).
+  final Widget? footer;
+
   /// The same row with other taps, lead or selection state (what [SelectableItem] does).
   Item copyWith({VoidCallback? onTap, VoidCallback? onLongPress, Widget? leading, bool? selected}) => Item(
     key: key,
@@ -124,6 +128,7 @@ class Item extends StatelessWidget {
     chevron: chevron,
     onLongPress: onLongPress ?? this.onLongPress,
     selected: selected ?? this.selected,
+    footer: footer,
   );
 
   @override
@@ -191,7 +196,12 @@ class Item extends StatelessWidget {
                   const SizedBox(width: 14),
                   Expanded(flex: 4, child: titleLine),
                   const SizedBox(width: 14),
-                  Expanded(flex: 6, child: metaText ?? const SizedBox()),
+                  Expanded(
+                    flex: 6,
+                    child: footer == null
+                        ? (metaText ?? const SizedBox())
+                        : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [?metaText, if (metaText != null) const SizedBox(height: 4), footer!]),
+                  ),
                   if (rightText != null) ...[const SizedBox(width: 12), rightText],
                   if (button != null) ...[const SizedBox(width: 12), button],
                   if (trailing != null) ...[const SizedBox(width: 8), trailing!],
@@ -211,6 +221,7 @@ class Item extends StatelessWidget {
                     children: [
                       titleLine,
                       if (metaText != null) ...[const SizedBox(height: 2), metaText],
+                      if (footer != null) ...[const SizedBox(height: 6), footer!],
                       // with large text or a long amount the button goes under the words instead of squeezing them
                       if (button != null && stackButton) ...[const SizedBox(height: 8), Align(alignment: Alignment.centerLeft, child: button)],
                     ],

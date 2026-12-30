@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../sync/school.dart';
 import '../ui/kit.dart';
+import '../ui/managed_list.dart';
 import '../ui/scope.dart';
 import '../ui/search.dart' show openSearch;
 import '../ui/tabs_row.dart' show AddAction;
@@ -78,7 +79,9 @@ class AreaPage extends StatelessWidget {
         : MakeAnchor(make: make, onManual: onAction, manualTip: action, builder: (c, press) => FilledButton.icon(onPressed: press, icon: Icon(icon, size: 18), label: Text(action!)));
   }
 
-  Widget _body(BuildContext context, {required bool wide, required bool back, required bool named}) {
+  Widget _body(BuildContext context, {required bool wide, required bool back, required bool named}) => ChromeHost(builder: (context, chrome) => _page(context, chrome, wide: wide, back: back, named: named));
+
+  Widget _page(BuildContext context, PageChrome chrome, {required bool wide, required bool back, required bool named}) {
     return SectionPage(
       rail: wide ? rail : const [],
       fab: action == null || !asFab ? null : AddFab(tooltip: action!, onPressed: onAction, make: make),
@@ -92,11 +95,15 @@ class AreaPage extends StatelessWidget {
       children: [
         if (back) const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(bottom: 10), child: BackSquare())),
         if (tabs != null && !wide)
-          Row(
-            children: [
-              Expanded(child: tabs!),
-              for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
-            ],
+          ChromeRow(
+            chrome: chrome,
+            row: (c, ch) => Row(
+              children: [
+                Expanded(child: tabs!),
+                for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                if (ch.filter != null) Padding(padding: const EdgeInsets.only(left: 8), child: ch.filter),
+              ],
+            ),
           )
         else ...[
           // A page inside a menu (the sidebar and the tabs say where one is) has no title of its own: its tabs, its tools and its
@@ -107,16 +114,21 @@ class AreaPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (tabs != null || allTools.isNotEmpty || (wide && action != null))
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(alignment: Alignment.centerLeft, child: tabs == null ? const SizedBox.shrink() : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!)),
-                        ),
-                        for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
-                        if (wide && action != null) ...[const SizedBox(width: 8), _addButton()],
-                      ],
-                    ),
+                  ChromeRow(
+                    chrome: chrome,
+                    row: (c, ch) => tabs != null || allTools.isNotEmpty || ch.filter != null || (wide && action != null)
+                        ? Row(
+                            children: [
+                              Expanded(
+                                child: Align(alignment: Alignment.centerLeft, child: tabs == null ? const SizedBox.shrink() : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!)),
+                              ),
+                              for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                              if (ch.filter != null) Padding(padding: const EdgeInsets.only(left: 8), child: ch.filter),
+                              if (wide && action != null) ...[const SizedBox(width: 8), _addButton()],
+                            ],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                   if (subtitle != null && subtitle!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(subtitle!, style: Ex.text(size: 14.5, color: kMuted))),
                 ],
               ),
@@ -564,13 +576,13 @@ class StudentHit {
   String get line => 'Adm $number${cls.isEmpty ? '' : ' · $cls'}';
 }
 
-List<StudentHit> findStudents(Db db, String q, {int limit = 30}) {
+List<StudentHit> findStudents(Db db, String q, {int limit = 30, String? only}) {
   final like = '%${q.trim()}%';
   return [
     for (final r in db.select(
       '''SELECT st.id, st.name, st.number, pl.stream FROM students st
          LEFT JOIN placements pl ON pl.student = st.id AND pl."left" IS NULL
-         WHERE st.status = 0 AND (st.name LIKE ? OR CAST(st.number AS TEXT) LIKE ?)
+         WHERE st.status = 0 AND (st.name LIKE ? OR CAST(st.number AS TEXT) LIKE ?)${only == null ? '' : ' AND $only'}
          GROUP BY st.id ORDER BY st.name LIMIT ?''',
       [like, like, limit],
     ))
@@ -579,19 +591,20 @@ List<StudentHit> findStudents(Db db, String q, {int limit = 30}) {
 }
 
 /// Picks a student by name or admission number (bottom sheet / side panel).
-Future<StudentHit?> pickStudent(BuildContext context, {String title = 'Choose a student', Set<String> exclude = const {}}) {
+Future<StudentHit?> pickStudent(BuildContext context, {String title = 'Choose a student', Set<String> exclude = const {}, String? only}) {
   final s = School.of(context);
   return sheet<StudentHit>(
     context,
     title: title,
-    builder: (c) => _StudentSearch(db: s.db, exclude: exclude),
+    builder: (c) => _StudentSearch(db: s.db, exclude: exclude, only: only),
   );
 }
 
 class _StudentSearch extends StatefulWidget {
-  const _StudentSearch({required this.db, required this.exclude});
+  const _StudentSearch({required this.db, required this.exclude, this.only});
   final Db db;
   final Set<String> exclude;
+  final String? only;
   @override
   State<_StudentSearch> createState() => _StudentSearchState();
 }
@@ -600,7 +613,7 @@ class _StudentSearchState extends State<_StudentSearch> {
   String q = '';
   @override
   Widget build(BuildContext context) {
-    final hits = findStudents(widget.db, q).where((h) => !widget.exclude.contains(h.id)).toList();
+    final hits = findStudents(widget.db, q, only: widget.only).where((h) => !widget.exclude.contains(h.id)).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

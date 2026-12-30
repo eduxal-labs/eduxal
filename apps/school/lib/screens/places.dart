@@ -9,6 +9,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/access.dart';
 import '../ui/kit.dart';
 import '../ui/tab_icons.dart';
+import '../ui/managed_list.dart';
 import '../ui/tabs_row.dart';
 import 'academics.dart' show termSectionsFor;
 import 'finance.dart' show financeTabsOf;
@@ -171,15 +172,24 @@ class _PlaceFrameState extends State<PlaceFrame> {
     final body = KeyedSubtree(key: ValueKey('${widget.dest}-${now.key}'), child: widget.build(context, now.key, at?.sub, at?.arg));
     if (isWide(context)) {
       if (tabs.length < 2) return body;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TabsRow(
-            padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
-            tabs: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: false, onChanged: pick),
-          ),
-          Expanded(child: body),
-        ],
+      // the page inside may put its filter button, its tools and its add button in this row, and its selection bar in place of it
+      return ChromeHost(
+        builder: (context, chrome) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ChromeRow(
+              chrome: chrome,
+              row: (c, ch) => TabsRow(
+                padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
+                tabs: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: false, onChanged: pick),
+                tools: ch.tools,
+                filter: ch.filter,
+                add: ch.add,
+              ),
+            ),
+            Expanded(child: body),
+          ],
+        ),
       );
     }
     return Scaffold(

@@ -15,6 +15,8 @@ import '../data/ids.dart';
 import '../data/student_import.dart';
 import '../data/table_file.dart';
 import '../ui/kit.dart';
+import 'boarding_data.dart';
+import 'records_data.dart' show boardingOn;
 import '../ui/scope.dart';
 import 'classes_data.dart' show streamName;
 import 'office_a_common.dart' show FormCard;
@@ -73,7 +75,7 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
   /// The fields this class has: the official number only when its curriculum asks for one, guardians only for who may add them.
   List<StudentField> _fields(SchoolCtx s, CurriculumNumber? cn) => [
     for (final f in StudentField.values)
-      if (f == StudentField.learner ? cn != null : !_guardians.contains(f) || s.access.anywhere('guardians', 'link')) f,
+      if (f == StudentField.learner ? cn != null : (f == StudentField.lodging ? boardingOn(s.db) : (!_guardians.contains(f) || s.access.anywhere('guardians', 'link')))) f,
   ];
   static const _guardians = {StudentField.guardian, StudentField.guardianPhone, StudentField.kind};
 
@@ -227,6 +229,7 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
     'Admission ${r.number}',
     genders[r.gender]!,
     if (r.born != null) date(r.born!),
+    if (r.lodging != null) lodgingWords[r.lodging!],
     if (r.learner.isNotEmpty) r.learner,
     if (r.phone != null) r.phone!,
     if (r.guardianPhone != null) 'Guardian ${[r.guardian, r.guardianPhone!].where((x) => x.isNotEmpty).join(' ')}',
@@ -243,7 +246,7 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
     if (!ok || !mounted) return;
     setState(() => _busy = true);
     for (final (i, r) in rows.indexed) {
-      final id = admitStudent(s, name: r.name, number: r.number, gender: r.gender, born: r.born, stream: widget.stream, phone: r.phone, learner: r.learner, cn: cn);
+      final id = admitStudent(s, name: r.name, number: r.number, gender: r.gender, born: r.born, stream: widget.stream, phone: r.phone, learner: r.learner, cn: cn, lodging: boardingOn(s.db) ? r.lodging : null);
       if (r.guardianPhone != null) {
         linkGuardian(s, student: hexOf(id), studentName: r.name, phone: r.guardianPhone!, name: r.guardian, kind: r.kind, primary: true, fees: true, pickup: true);
       }
