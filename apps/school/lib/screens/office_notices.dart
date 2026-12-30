@@ -7,10 +7,12 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_b_common.dart';
 import 'office_b_notices.dart';
+import 'office_a_common.dart' show areaFab;
 
 class NoticesArea extends StatelessWidget {
   const NoticesArea({super.key});
@@ -37,62 +39,149 @@ class NoticesArea extends StatelessWidget {
       ],
       builder: (context, all) {
         final now = DateTime.now().millisecondsSinceEpoch;
-        final drafts = all.where((n) => n['published'] == null).toList();
-        final live = all.where((n) => n['published'] != null && (n['expires'] == null || (n['expires'] as int) > now)).toList();
-        final ended = all.where((n) => n['published'] != null && n['expires'] != null && (n['expires'] as int) <= now).take(5).toList();
+        String stateOf(Map<String, Object?> n) => n['published'] == null ? 'draft' : ((n['expires'] != null && (n['expires'] as int) <= now) ? 'ended' : 'live');
         final canWrite = s.access.anywhere('notices', 'draft');
-        final draftGroup = Narrow(
-          child: Group(
-            title: 'Drafts',
-            top: isWide(context) ? 0 : 22,
-            children: [
-              for (final n in drafts)
-                Item(
-                  icon: Icons.edit_note,
-                  tint: Tint.amber,
-                  title: (n['title'] as String?) ?? 'Untitled',
-                  meta: '${n['line']} · not published',
-                  action: 'Edit',
-                  onTap: () => go(context, WriteNoticePage(draft: hexOf(n['id']))),
-                ),
-            ],
-          ),
-        );
-        return AreaPage(
-          title: 'Sent',
-          action: canWrite ? 'Write' : null,
-          onAction: () => go(context, const WriteNoticePage()),
-          make: canWrite ? const Make('notices') : null,
-          rail: [draftGroup],
+        final a = s.access;
+        final ended = all.where((n) => stateOf(n) == 'ended').take(5).toList();
+        // only five ended notices are listed, as before; the others are found with the "Ended" filter
+        final shown = [for (final n in all) if (stateOf(n) != 'ended' || ended.contains(n)) n];
+        void write() => go(context, const WriteNoticePage());
+        return SectionPage(
+          fab: canWrite ? areaFab(context, 'Write', write, make: const Make('notices')) : null,
           children: [
-            Group(
-              title: 'Published',
-              empty: 'Nothing published yet.',
-              children: [
-                for (final n in live)
-                  Item(
-                    icon: Icons.campaign_outlined,
-                    title: (n['title'] as String?) ?? '',
-                    tag: n['pinned'] == 1 ? 'Pinned' : null,
-                    tagTint: Tint.teal,
-                    meta: '${n['line']} · ${n['read']} of ${n['total']} have read it · ${ago(n['published'] as int?)}',
-                    action: 'Readers',
-                    onTap: () => go(context, ReadsPage(notice: hexOf(n['id']))),
-                  ),
-              ],
-            ),
-            Group(
-              title: 'Ended',
-              children: [
-                for (final n in ended)
-                  Item(
-                    icon: Icons.history,
-                    tint: Tint.muted,
-                    title: (n['title'] as String?) ?? '',
-                    meta: '${n['line']} · ended ${longDate(n['expires'] as int?)} · ${n['read']} of ${n['total']} read it',
-                    onTap: () => go(context, ReadsPage(notice: hexOf(n['id']))),
-                  ),
-              ],
+            ListPage(
+              add: canWrite ? AddAction('Write', write, make: const Make('notices'), icon: LucideIcons.squarePen) : null,
+              child: ManagedList<Map<String, Object?>>(
+                id: 'notices-sent',
+                what: 'notices',
+                specs: const [
+                  FilterSpec('state', 'State', [('draft', 'Drafts'), ('live', 'Published'), ('ended', 'Ended')]),
+                  FilterSpec('pinned', 'Pinned', [('yes', 'Pinned')]),
+                  FilterSpec('unread', 'Reading', [('waiting', 'Some have not read it')]),
+                ],
+                rowsFor: (f) => [
+                  for (final n in f['state'] == 'ended' ? all : shown)
+                    if ((f['state'] == null || stateOf(n) == f['state']) &&
+                        (f['pinned'] != 'yes' || n['pinned'] == 1) &&
+                        (f['unread'] != 'waiting' || (stateOf(n) == 'live' && (n['read'] as int) < (n['total'] as int))))
+                      n,
+                ],
+                keyOf: (n) => hexOf(n['id']),
+                actions: [
+                  if (a.anywhere('notices', 'pin')) ...[
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.pin,
+                      label: 'Pin',
+                      done: 'pinned',
+                      reason: (n) => stateOf(n) != 'live' ? 'not published' : (n['pinned'] == 1 ? 'already pinned' : null),
+                      run: (n) async {
+                        pinNow(s, n, true);
+                        return null;
+                      },
+                    ),
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.pinOff,
+                      label: 'Unpin',
+                      done: 'unpinned',
+                      reason: (n) => n['pinned'] == 1 ? null : 'not pinned',
+                      run: (n) async {
+                        pinNow(s, n, false);
+                        return null;
+                      },
+                    ),
+                  ],
+                  if (a.anywhere('notices', 'remind'))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.bellRing,
+                      label: 'Remind',
+                      done: 'reminded',
+                      reason: (n) {
+                        if (stateOf(n) != 'live') return 'not published';
+                        if ((n['read'] as int) >= (n['total'] as int)) return 'everyone has read it';
+                        final last = n['reminded'] as int?;
+                        return last != null && now - last < 6 * 3600000 ? 'reminded in the last 6 hours' : null;
+                      },
+                      ask: BulkAsk(title: 'Remind those who have not read them?', yes: 'Remind', names: (n) => (n['title'] as String?) ?? ''),
+                      run: (n) async {
+                        remindNow(s, n, (n['total'] as int) - (n['read'] as int));
+                        return null;
+                      },
+                    ),
+                  if (a.anywhere('notices', 'withdraw'))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.archiveX,
+                      label: 'Withdraw',
+                      danger: true,
+                      done: 'withdrawn',
+                      reason: (n) => stateOf(n) == 'live' ? null : (stateOf(n) == 'draft' ? 'a draft: delete it instead' : 'already ended'),
+                      ask: BulkAsk(title: 'Withdraw these notices?', yes: 'Withdraw', names: (n) => (n['title'] as String?) ?? ''),
+                      run: (n) async {
+                        withdrawNow(s, n);
+                        return null;
+                      },
+                    ),
+                  if (a.anywhere('notices', 'delete'))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.trash2,
+                      label: 'Delete',
+                      danger: true,
+                      done: 'deleted',
+                      reason: (n) => stateOf(n) == 'draft' ? null : 'only a draft can be deleted',
+                      ask: BulkAsk(title: 'Delete these drafts?', yes: 'Delete', names: (n) => (n['title'] as String?) ?? 'Untitled'),
+                      run: (n) async {
+                        deleteDraftNow(s, n['id'] as List<int>, (n['title'] as String?) ?? '');
+                        return null;
+                      },
+                    ),
+                ],
+                builder: (context, rows, sel) {
+                  Widget group(String title, String st, String emptyText, {bool showEmpty = false}) {
+                    final mine = [for (final n in rows) if (stateOf(n) == st) n];
+                    if (mine.isEmpty && !showEmpty) return const SizedBox.shrink();
+                    return Group(
+                      title: title,
+                      empty: emptyText,
+                      children: [
+                        for (final n in mine)
+                          SelectableItem(
+                            id: hexOf(n['id']),
+                            item: switch (st) {
+                              'draft' => Item(
+                                icon: Icons.edit_note,
+                                tint: Tint.amber,
+                                title: (n['title'] as String?) ?? 'Untitled',
+                                meta: '${n['line']} · not published',
+                                action: 'Edit',
+                                onTap: () => go(context, WriteNoticePage(draft: hexOf(n['id']))),
+                              ),
+                              'live' => Item(
+                                icon: Icons.campaign_outlined,
+                                title: (n['title'] as String?) ?? '',
+                                tag: n['pinned'] == 1 ? 'Pinned' : null,
+                                tagTint: Tint.teal,
+                                meta: '${n['line']} · ${n['read']} of ${n['total']} have read it · ${ago(n['published'] as int?)}',
+                                action: 'Readers',
+                                onTap: () => go(context, ReadsPage(notice: hexOf(n['id']))),
+                              ),
+                              _ => Item(
+                                icon: Icons.history,
+                                tint: Tint.muted,
+                                title: (n['title'] as String?) ?? '',
+                                meta: '${n['line']} · ended ${longDate(n['expires'] as int?)} · ${n['read']} of ${n['total']} read it',
+                                onTap: () => go(context, ReadsPage(notice: hexOf(n['id']))),
+                              ),
+                            },
+                          ),
+                      ],
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [group('Drafts', 'draft', ''), group('Published', 'live', 'Nothing published yet.', showEmpty: all.every((n) => stateOf(n) != 'live')), group('Ended', 'ended', '')],
+                  );
+                },
+              ),
             ),
           ],
         );

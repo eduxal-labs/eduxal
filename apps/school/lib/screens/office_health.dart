@@ -13,6 +13,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import 'term_label.dart';
 import '../ui/paging.dart';
@@ -53,7 +54,6 @@ class HealthArea extends StatefulWidget {
 
 class _HealthAreaState extends State<HealthArea> {
   int _limit = pageSize;
-  String? _term;
 
   @override
   Widget build(BuildContext context) {
@@ -62,18 +62,15 @@ class _HealthAreaState extends State<HealthArea> {
       tables: const {'visits', 'conditions', 'students', 'placements', 'terms'},
       query: (db, s) {
         final terms = termSpans(db);
-        final (where, args) = termWhere('v.time', terms.where((t) => t.id == _term).firstOrNull);
         return (
           db.select('$_visitSql WHERE v.outcome = ? ORDER BY v.time', [Outcome.resting]),
-          // one more than shown, to know whether there is more
-          db.select('$_visitSql WHERE v.outcome != ? AND $where ORDER BY v.time DESC LIMIT ?', [Outcome.resting, ...args, _limit + 1]),
+          db.select('$_visitSql WHERE v.outcome != ? ORDER BY v.time DESC', [Outcome.resting]),
           db.select('SELECT c.*, st.name AS sname FROM conditions c JOIN students st ON st.id = c.student ORDER BY c.severity DESC, st.name'),
           terms,
         );
       },
       builder: (context, v) {
         final (inBay, rows, conditions, terms) = v;
-        final recent = rows.take(_limit).toList();
         final wide = isWide(context);
         final critical = conditions.where((c) => c['severity'] == 2).toList();
         final canLog = s.access.anywhere('visits', 'log') || s.access.anywhere('visits', 'record');
@@ -87,56 +84,151 @@ class _HealthAreaState extends State<HealthArea> {
           make: const Make('visits'),
           rail: [criticalGroup],
           children: [
+            NoChrome(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             const RequestsRow(area: 'health'),
-            Group(
-              title: 'In the sick bay now',
-              empty: 'Nobody is in the sick bay.',
-              children: [
-                for (var i = 0; i < inBay.length; i++)
-                  Item(
-                    icon: Icons.local_hospital_outlined,
-                    leading: studentFace(inBay[i]['student'], inBay[i]['sname']),
-                    tint: i == 0 ? Tint.red : Tint.amber,
-                    title: (inBay[i]['sname'] as String?) ?? '',
-                    meta: [
-                      studentClass(s.db, inBay[i]['student']),
-                      complaintOrStatus(inBay[i]),
-                      'since ${time(inBay[i]['time'] as int?)}',
-                    ].where((x) => x.isNotEmpty).join(' · '),
-                    action: s.access.anywhere('visits', 'edit') ? 'Outcome' : null,
-                    primary: i == 0,
-                    onTap: s.access.anywhere('visits', 'edit') ? () => openOutcome(context, hexOf(inBay[i]['id'])) : null,
+            ManagedList<Map<String, Object?>>(
+              id: 'sick-bay',
+              what: 'students',
+              rowsFor: (f) => inBay,
+              keyOf: (x) => hexOf(x['id']),
+              actions: [
+                if (s.access.anywhere('visits', 'edit'))
+                  BulkAction<Map<String, Object?>>(
+                    icon: LucideIcons.school,
+                    label: 'Back to class',
+                    done: 'sent back',
+                    ask: BulkAsk(title: 'Send back to class?', yes: 'Send back', names: (x) => (x['sname'] as String?) ?? ''),
+                    run: (x) async {
+                      backToClassNow(s, x);
+                      return null;
+                    },
                   ),
               ],
+              empty: Group(title: 'In the sick bay now', empty: 'Nobody is in the sick bay.', children: const []),
+              builder: (context, bay, sel) => Group(
+                title: 'In the sick bay now',
+                empty: 'Nobody is in the sick bay.',
+                children: [
+                  for (var i = 0; i < bay.length; i++)
+                    SelectableItem(
+                      id: hexOf(bay[i]['id']),
+                      item: Item(
+                        icon: Icons.local_hospital_outlined,
+                        leading: studentFace(bay[i]['student'], bay[i]['sname']),
+                        tint: i == 0 ? Tint.red : Tint.amber,
+                        title: (bay[i]['sname'] as String?) ?? '',
+                        meta: [
+                          studentClass(s.db, bay[i]['student']),
+                          complaintOrStatus(bay[i]),
+                          'since ${time(bay[i]['time'] as int?)}',
+                        ].where((x) => x.isNotEmpty).join(' · '),
+                        action: s.access.anywhere('visits', 'edit') ? 'Outcome' : null,
+                        primary: i == 0,
+                        onTap: s.access.anywhere('visits', 'edit') ? () => openOutcome(context, hexOf(bay[i]['id'])) : null,
+                      ),
+                    ),
+                ],
+              ),
             ),
             if (canDispense(s)) Group(title: 'Dispensary', children: [Item(icon: Icons.healing_outlined, tint: Tint.teal, title: 'Medicine and restocking', meta: 'Given, stock and reports', chevron: true, onTap: () => go(context, const DispensaryPage()))]),
-            Group(
-              title: 'Visits',
-              empty: _term == null ? 'No visits yet.' : 'No visits in this term.',
-              trailing: TermFilter(terms: terms, value: _term, onChanged: (t) => setState(() {
-                _term = t;
-                _limit = pageSize;
-              })),
-              children: [
-                for (final x in recent)
-                  Item(
-                    icon: Icons.medical_services_outlined,
-                    leading: studentFace(x['student'], x['sname']),
-                    tint: x['outcome'] == Outcome.back ? Tint.muted : Tint.amber,
-                    title: (x['sname'] as String?) ?? '',
-                    tag: termNameAt(terms, x['time'] as int?),
-                    tagTint: Tint.muted,
-                    meta: '${complaintOrStatus(x)} · ${outcomeWord(x['outcome'])}${x['notified'] != null ? ' · guardians told' : ''}',
-                    right: shortDate(x['time'] as int?),
+            ManagedList<Map<String, Object?>>(
+              id: 'visits',
+              what: 'visits',
+              specs: [
+                if (terms.isNotEmpty) FilterSpec('term', 'Term', [for (final t in terms.reversed) (t.id, t.name)]),
+                const FilterSpec('outcome', 'Outcome', [('${Outcome.back}', 'Back in class'), ('${Outcome.home}', 'Sent home'), ('${Outcome.hospital}', 'Hospital')]),
+                const FilterSpec('told', 'Guardians', [('told', 'Told'), ('not', 'Not told')]),
+              ],
+              rowsFor: (f) {
+                final t = terms.where((t) => t.id == f['term']).firstOrNull;
+                return [
+                  for (final x in rows)
+                    if ((t == null || ((x['time'] as int?) ?? 0) >= t.starts && ((x['time'] as int?) ?? 0) < t.ends + 86400000) &&
+                        (f['outcome'] == null || '${x['outcome']}' == f['outcome']) &&
+                        (f['told'] == null || (f['told'] == 'told') == (x['notified'] != null)))
+                      x,
+                ];
+              },
+              keyOf: (x) => hexOf(x['id']),
+              actions: [
+                if (s.access.anywhere('visits', 'told'))
+                  BulkAction<Map<String, Object?>>(
+                    icon: LucideIcons.phoneCall,
+                    label: 'Guardians told',
+                    done: 'noted',
+                    reason: (x) => x['notified'] != null ? 'already noted' : null,
+                    ask: BulkAsk(title: 'Note that guardians were told?', yes: 'Note it', names: (x) => (x['sname'] as String?) ?? ''),
+                    run: (x) async {
+                      s.sync.act('visits', 'told', VisitsTold(id: x['id'] as List<int>), what: 'Noted that guardians were told', local: (l) => upd(l, s.db, 'visits', {'id': x['id'], 'notified': DateTime.now().millisecondsSinceEpoch, 'updated': DateTime.now().millisecondsSinceEpoch}));
+                      return null;
+                    },
                   ),
               ],
+              builder: (context, shown, sel) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Group(
+                    title: 'Visits',
+                    empty: 'No visits yet.',
+                    children: [
+                      for (final x in shown.take(_limit))
+                        SelectableItem(
+                          id: hexOf(x['id']),
+                          item: Item(
+                            icon: Icons.medical_services_outlined,
+                            leading: studentFace(x['student'], x['sname']),
+                            tint: x['outcome'] == Outcome.back ? Tint.muted : Tint.amber,
+                            title: (x['sname'] as String?) ?? '',
+                            tag: termNameAt(terms, x['time'] as int?),
+                            tagTint: Tint.muted,
+                            meta: '${complaintOrStatus(x)} · ${outcomeWord(x['outcome'])}${x['notified'] != null ? ' · guardians told' : ''}',
+                            right: shortDate(x['time'] as int?),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (shown.length > _limit) ShowMore(shown: _limit, onPressed: () => setState(() => _limit += pageSize)),
+                ],
+              ),
             ),
-            if (rows.length > recent.length) ShowMore(shown: recent.length, onPressed: () => setState(() => _limit += pageSize)),
-            Group(
-              title: 'All conditions',
-              empty: critical.isEmpty ? 'No conditions recorded.' : 'None besides the critical ones.',
-              trailing: s.access.anywhere('conditions', 'add') ? PlusButton(tooltip: 'Add a condition', make: const Make('conditions'), onPressed: () => openCondition(context)) : null,
-              children: [for (final c in conditions.where((c) => c['severity'] != 2)) _condition(context, c)],
+            ManagedList<Map<String, Object?>>(
+              id: 'conditions',
+              what: 'conditions',
+              specs: [
+                FilterSpec('kind', 'Kind', [for (var i = 0; i < _conditionKinds.length; i++) ('$i', _conditionKinds[i])]),
+                FilterSpec('severity', 'How serious', [for (var i = 0; i < _severity.length; i++) ('$i', _severity[i])]),
+              ],
+              rowsFor: (f) => [
+                for (final c in conditions)
+                  if (c['severity'] != 2 && (f['kind'] == null || '${c['kind']}' == f['kind']) && (f['severity'] == null || '${c['severity']}' == f['severity'])) c,
+              ],
+              keyOf: (c) => hexOf(c['id']),
+              actions: [
+                if (s.access.anywhere('conditions', 'remove'))
+                  BulkAction<Map<String, Object?>>(
+                    icon: LucideIcons.trash2,
+                    label: 'Remove',
+                    danger: true,
+                    done: 'removed',
+                    ask: BulkAsk(title: 'Remove these conditions?', yes: 'Remove', names: (c) => '${c['sname']}: ${c['name']}'),
+                    run: (c) async {
+                      s.sync.act('conditions', 'remove', ConditionsRemove(id: c['id'] as List<int>), what: 'Removed ${c['sname']}\'s ${c['name']}', local: (l) => l.remove('conditions', {'id': c['id']}));
+                      return null;
+                    },
+                  ),
+              ],
+              builder: (context, shown, sel) => Group(
+                title: 'All conditions',
+                empty: critical.isEmpty ? 'No conditions recorded.' : 'None besides the critical ones.',
+                trailing: s.access.anywhere('conditions', 'add') ? PlusButton(tooltip: 'Add a condition', make: const Make('conditions'), onPressed: () => openCondition(context)) : null,
+                children: [for (final c in shown) SelectableItem(id: hexOf(c['id']), item: _condition(context, c))],
+              ),
+            ),
+                ],
+              ),
             ),
           ],
         );
@@ -144,7 +236,7 @@ class _HealthAreaState extends State<HealthArea> {
     );
   }
 
-  Widget _condition(BuildContext context, Map<String, Object?> c) {
+  Item _condition(BuildContext context, Map<String, Object?> c) {
     final s = School.of(context);
     final sev = ((c['severity'] as int?) ?? 0).clamp(0, 2);
     return Item(
@@ -404,6 +496,18 @@ class _OutcomeSheetState extends State<_OutcomeSheet> {
       ],
     );
   }
+}
+
+/// Back to class: closes the visit (visits.edit with the outcome), on this device at once.
+void backToClassNow(SchoolCtx s, Map<String, Object?> v) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  s.sync.act(
+    'visits',
+    'edit',
+    VisitsEdit(id: v['id'] as List<int>, outcome: Int64(Outcome.back)),
+    what: 'Sent ${v['sname']} back to class',
+    local: (l) => upd(l, s.db, 'visits', {'id': v['id'], 'outcome': Outcome.back, 'updated': now}),
+  );
 }
 
 /// Log a sick-bay visit.

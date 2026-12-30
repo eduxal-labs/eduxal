@@ -11,6 +11,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import 'term_label.dart';
 import '../ui/paging.dart';
 import '../ui/scope.dart';
@@ -64,7 +65,6 @@ class DisciplineArea extends StatefulWidget {
 
 class _DisciplineAreaState extends State<DisciplineArea> {
   int _limit = pageSize;
-  String? _term;
 
   @override
   Widget build(BuildContext context) {
@@ -73,19 +73,16 @@ class _DisciplineAreaState extends State<DisciplineArea> {
       tables: const {'incidents', 'students', 'placements', 'terms'},
       query: (db, s) {
         final terms = termSpans(db);
-        final (where, args) = termWhere('i.created', terms.where((t) => t.id == _term).firstOrNull);
         return (
           events(db, 'i.status = 0 AND i.action IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NULL'),
           events(db, 'i.status = 0 AND i.action IS NOT NULL AND i.notified IS NOT NULL'),
-          // one more than shown, to know whether there is more
-          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student WHERE $where ORDER BY i.created DESC LIMIT ?', [...args, _limit + 1]),
+          db.select('SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student ORDER BY i.created DESC'),
           terms,
         );
       },
       builder: (context, v) {
         final (waiting, untold, open, all, terms) = v;
-        final term = all.take(_limit).toList();
         final canDecide = s.access.anywhere('incidents', 'decide');
         final canNotify = s.access.anywhere('incidents', 'notify');
         final canClose = s.access.anywhere('incidents', 'close');
@@ -105,6 +102,10 @@ class _DisciplineAreaState extends State<DisciplineArea> {
             ),
           ],
           children: [
+            NoChrome(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             if (s.access.anywhere('cases', 'list') || s.access.anywhere('cases', 'view')) Group(title: 'Cases', top: 8, children: [Item(icon: Icons.gavel_outlined, tint: Tint.teal, title: 'Cases, statements and levels', meta: 'Hearing, decision, punishment, repeated offences', chevron: true, onTap: () => go(context, const CasesPage()))]),
             const RequestsRow(area: 'discipline'),
             Group(
@@ -124,69 +125,138 @@ class _DisciplineAreaState extends State<DisciplineArea> {
                   ),
               ],
             ),
-            Group(
-              title: 'Decided, guardians not told yet',
-              children: [
-                for (final e in untold)
-                  Item(
+            ManagedList<Event>(
+              id: 'incidents-untold',
+              what: 'incidents',
+              rowsFor: (f) => untold,
+              keyOf: (e) => hexOf(e.id),
+              actions: [
+                if (canNotify)
+                  BulkAction<Event>(
                     icon: Icons.campaign_outlined,
-                    tint: Tint.amber,
-                    title: '${e.description} · ${joinNames(e.names)}',
-                    meta: '${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)]} · ${when(e.created)}',
-                    onTap: canNotify ? () => notifyGuardians(context, e) : null,
-                    trailing: _rowButtons([
-                      if (canNotify) IconButton(tooltip: 'Tell guardians', onPressed: () => notifyGuardians(context, e), icon: const Icon(Icons.campaign_outlined, size: 20)),
-                      if (canEditIncident(s, e)) _EditButton(e),
-                    ]),
+                    label: 'Tell guardians',
+                    done: 'told',
+                    ask: BulkAsk(title: 'Tell these guardians?', yes: 'Notify', names: (e) => '${e.description}: ${joinNames(e.names)}'),
+                    run: (e) async {
+                      notifyNow(s, e);
+                      return null;
+                    },
                   ),
               ],
+              empty: const SizedBox.shrink(),
+              builder: (context, rows, sel) => Group(
+                title: 'Decided, guardians not told yet',
+                children: [
+                  for (final e in rows)
+                    SelectableItem(
+                      id: hexOf(e.id),
+                      item: Item(
+                        icon: Icons.campaign_outlined,
+                        tint: Tint.amber,
+                        title: '${e.description} · ${joinNames(e.names)}',
+                        meta: '${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)]} · ${when(e.created)}',
+                        onTap: canNotify ? () => notifyGuardians(context, e) : null,
+                        trailing: _rowButtons([
+                          if (canNotify) IconButton(tooltip: 'Tell guardians', onPressed: () => notifyGuardians(context, e), icon: const Icon(Icons.campaign_outlined, size: 20)),
+                          if (canEditIncident(s, e)) _EditButton(e),
+                        ]),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            Group(
-              title: 'Open',
-              children: [
-                for (final e in open)
-                  Item(
-                    icon: Icons.flag_outlined,
-                    tint: Tint.muted,
-                    title: '${e.description} · ${joinNames(e.names)}',
-                    meta: '${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)]} · guardians told ${when(e.first['notified'] as int?)}',
-                    onTap: canClose ? () => closeEvent(context, e) : null,
-                    trailing: _rowButtons([
-                      if (canClose) IconButton(tooltip: 'Close', onPressed: () => closeEvent(context, e), icon: const Icon(Icons.check_circle_outline, size: 20)),
-                      if (canEditIncident(s, e)) _EditButton(e),
-                    ]),
+            ManagedList<Event>(
+              id: 'incidents-open',
+              what: 'incidents',
+              rowsFor: (f) => open,
+              keyOf: (e) => hexOf(e.id),
+              actions: [
+                if (canClose)
+                  BulkAction<Event>(
+                    icon: Icons.check_circle_outline,
+                    label: 'Close',
+                    done: 'closed',
+                    ask: BulkAsk(title: 'Close these incidents?', yes: 'Close', names: (e) => '${e.description}: ${joinNames(e.names)}'),
+                    run: (e) async {
+                      closeNow(s, e);
+                      return null;
+                    },
                   ),
               ],
+              empty: const SizedBox.shrink(),
+              builder: (context, rows, sel) => Group(
+                title: 'Open',
+                children: [
+                  for (final e in rows)
+                    SelectableItem(
+                      id: hexOf(e.id),
+                      item: Item(
+                        icon: Icons.flag_outlined,
+                        tint: Tint.muted,
+                        title: '${e.description} · ${joinNames(e.names)}',
+                        meta: '${decisions[((e.first['action'] as int?) ?? 0).clamp(0, 4)]} · guardians told ${when(e.first['notified'] as int?)}',
+                        onTap: canClose ? () => closeEvent(context, e) : null,
+                        trailing: _rowButtons([
+                          if (canClose) IconButton(tooltip: 'Close', onPressed: () => closeEvent(context, e), icon: const Icon(Icons.check_circle_outline, size: 20)),
+                          if (canEditIncident(s, e)) _EditButton(e),
+                        ]),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            TableGroup(
-              title: 'Incidents',
-              cols: const [Col('Date', 1), Col('Term', 1), Col('What', 3), Col('Student', 3), Col('Decision', 2)],
-              empty: _term == null ? 'No incidents yet.' : 'No incidents in this term.',
-              trailing: TermFilter(terms: terms, value: _term, onChanged: (t) => setState(() {
-                _term = t;
-                _limit = pageSize;
-              })),
-              rows: [
-                for (final r in term)
-                  Row4(
-                    [
-                      shortDate(r['created'] as int?),
-                      termNameAt(terms, r['created'] as int?) ?? '',
-                      (r['description'] as String?) ?? '',
-                      '${r['sname']} · ${studentClass(s.db, r['student'])}',
-                      r['action'] == null ? 'Waiting' : decisions[((r['action'] as int?) ?? 0).clamp(0, 4)],
+            ManagedList<Map<String, Object?>>(
+              id: 'incidents',
+              what: 'incidents',
+              specs: [
+                if (terms.isNotEmpty) FilterSpec('term', 'Term', [for (final t in terms.reversed) (t.id, t.name)]),
+                FilterSpec('decision', 'Decision', [('waiting', 'Waiting'), for (var i = 0; i < decisions.length; i++) ('$i', decisions[i])]),
+              ],
+              rowsFor: (f) {
+                final t = terms.where((t) => t.id == f['term']).firstOrNull;
+                return [
+                  for (final r in all)
+                    if ((t == null || ((r['created'] as int?) ?? 0) >= t.starts && ((r['created'] as int?) ?? 0) < t.ends + 86400000) &&
+                        (f['decision'] == null || (f['decision'] == 'waiting' ? r['action'] == null : '${r['action']}' == f['decision'])))
+                      r,
+                ];
+              },
+              keyOf: (r) => hexOf(r['id']),
+              builder: (context, rows, sel) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TableGroup(
+                    title: 'Incidents',
+                    cols: const [Col('Date', 1), Col('Term', 1), Col('What', 3), Col('Student', 3), Col('Decision', 2)],
+                    empty: 'No incidents yet.',
+                    rows: [
+                      for (final r in rows.take(_limit))
+                        Row4(
+                          [
+                            shortDate(r['created'] as int?),
+                            termNameAt(terms, r['created'] as int?) ?? '',
+                            (r['description'] as String?) ?? '',
+                            '${r['sname']} · ${studentClass(s.db, r['student'])}',
+                            r['action'] == null ? 'Waiting' : decisions[((r['action'] as int?) ?? 0).clamp(0, 4)],
+                          ],
+                          leading: studentFace(r['student'], r['sname']),
+                          title: (r['sname'] as String?) ?? '',
+                          meta: '${r['description']} · ${shortDate(r['created'] as int?)}${termNameAt(terms, r['created'] as int?) == null ? '' : ' · ${termNameAt(terms, r['created'] as int?)}'}',
+                          right: r['action'] == null ? 'Waiting' : decisions[((r['action'] as int?) ?? 0).clamp(0, 4)],
+                          rightTint: r['action'] == null ? Tint.red : Tint.muted,
+                          icon: Icons.flag_outlined,
+                          tint: r['status'] == 1 ? Tint.muted : Tint.ink,
+                          onTap: r['action'] == null && canDecide ? () => openDecide(context, hexOf(r['event'])) : null,
+                        ),
                     ],
-                    title: (r['sname'] as String?) ?? '',
-                    meta: '${r['description']} · ${shortDate(r['created'] as int?)}${termNameAt(terms, r['created'] as int?) == null ? '' : ' · ${termNameAt(terms, r['created'] as int?)}'}',
-                    right: r['action'] == null ? 'Waiting' : decisions[((r['action'] as int?) ?? 0).clamp(0, 4)],
-                    rightTint: r['action'] == null ? Tint.red : Tint.muted,
-                    icon: Icons.flag_outlined,
-                    tint: r['status'] == 1 ? Tint.muted : Tint.ink,
-                    onTap: r['action'] == null && canDecide ? () => openDecide(context, hexOf(r['event'])) : null,
                   ),
-              ],
+                  if (rows.length > _limit) ShowMore(shown: _limit, onPressed: () => setState(() => _limit += pageSize)),
+                ],
+              ),
             ),
-            if (all.length > term.length) ShowMore(shown: term.length, onPressed: () => setState(() => _limit += pageSize)),
+                ],
+              ),
+            ),
           ],
         );
       },
@@ -381,6 +451,12 @@ Future<void> notifyGuardians(BuildContext context, Event e) async {
     yes: 'Notify',
   );
   if (!ok) return;
+  notifyNow(s, e);
+  done('Guardians are being told.', offline: !s.sync.online);
+}
+
+/// incidents.notify for every row of the event, on this device at once (the caller asked first: it cannot be unsent).
+void notifyNow(SchoolCtx s, Event e) {
   final ms = DateTime.now().millisecondsSinceEpoch;
   for (final r in e.rows) {
     s.sync.act(
@@ -391,11 +467,12 @@ Future<void> notifyGuardians(BuildContext context, Event e) async {
       local: (l) => upd(l, s.db, 'incidents', {'id': r['id'], 'notified': ms}),
     );
   }
-  done('Guardians are being told.', offline: !s.sync.online);
 }
 
-void closeEvent(BuildContext context, Event e) {
-  final s = School.of(context);
+void closeEvent(BuildContext context, Event e) => closeNow(School.of(context), e);
+
+/// incidents.close for every row of the event, on this device at once.
+void closeNow(SchoolCtx s, Event e) {
   final ms = DateTime.now().millisecondsSinceEpoch;
   for (final r in e.rows) {
     s.sync.act(

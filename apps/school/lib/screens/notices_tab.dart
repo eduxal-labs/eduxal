@@ -31,8 +31,8 @@ class _NoticesPlaceState extends State<NoticesPlace> {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final inbox = SectionPage(children: const [Heading('Inbox'), NoticesGroup(top: 18, all: true)]);
-    if (!mayWriteNotices(s.access)) return SectionPage(children: const [Heading('Notices'), NoticesGroup(top: 18, all: true)]);
+    final inbox = SectionPage(children: const [NoticesGroup(top: 8, all: true)]);
+    if (!mayWriteNotices(s.access)) return SectionPage(children: const [NoticesGroup(top: 8, all: true)]);
     final wide = isWide(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

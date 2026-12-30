@@ -42,18 +42,22 @@ void main() {
         expect(find.text('Term 1'), findsOneWidget);
         expect(find.text('Term 3 last year'), findsOneWidget);
         // the filter
-        expect(find.text('All terms'), findsOneWidget);
-        await t.tap(find.text('All terms'));
+        await t.tap(find.byTooltip('Filter').first);
+        await t.pumpAndSettle();
+        await t.tap(find.text('Term').first);
         await t.pumpAndSettle();
         await t.tap(find.text('Term 1').last);
         await t.pumpAndSettle();
+        if (label == 'phone') {
+          await t.tap(find.text('Done'));
+          await t.pumpAndSettle();
+        }
         expect(find.text('Student 2'), findsOneWidget);
         expect(find.text('Student 3'), findsNothing);
         expect(find.text('Student 1'), findsNothing);
         expect(find.text('Student 6'), findsOneWidget, reason: 'the sick bay stays, whatever the filter');
-        await t.tap(find.text('Term 1').first);
-        await t.pumpAndSettle();
-        await t.tap(find.text('All terms').last);
+        // Clear takes the filter off
+        await t.tap(find.text('Clear'));
         await t.pumpAndSettle();
         expect(find.text('Student 3'), findsOneWidget);
         expect(find.text('Student 1'), findsOneWidget);
@@ -68,8 +72,10 @@ void main() {
         }
         s.db.touch({'visits'});
         await pumpPage(t, s, const HealthArea(), size: size);
-        await t.scrollUntilVisible(find.text('Show more'), 400, scrollable: find.byType(Scrollable).first);
+        await t.drag(label == 'phone' ? find.byType(ListView).first : find.byType(SingleChildScrollView).first, const Offset(0, -12000));
+        await t.pumpAndSettle();
         expect(find.text('100 shown'), findsOneWidget);
+        await t.ensureVisible(find.text('Show more'));
         await t.tap(find.text('Show more'));
         await t.pumpAndSettle();
         expect(find.text('Show more'), findsNothing, reason: 'all 133 are loaded now');
@@ -87,10 +93,17 @@ void main() {
         for (final term in ['Term 2', 'Term 1', 'Term 3 last year']) {
           expect(find.textContaining(term), findsWidgets, reason: term);
         }
-        await t.tap(find.text('All terms'));
+        await t.ensureVisible(find.byTooltip('Filter').last);
+        await t.tap(find.byTooltip('Filter').last);
+        await t.pumpAndSettle();
+        await t.tap(find.text('Term').first);
         await t.pumpAndSettle();
         await t.tap(find.text('Term 3 last year').last);
         await t.pumpAndSettle();
+        if (label == 'phone') {
+          await t.tap(find.text('Done'));
+          await t.pumpAndSettle();
+        }
         expect(find.textContaining('Term 3 last year'), findsWidgets);
         expect(find.textContaining('Term 1'), findsNothing, reason: 'the list is of that term only; Term 1 and Term 2 are not named');
         expect(find.textContaining('Term 2'), findsNothing);

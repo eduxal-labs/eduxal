@@ -10,6 +10,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'office_b_notices.dart' show saveNoticeFile;
@@ -23,6 +24,15 @@ const _noticesSql = '''SELECT n.id, n.title, n.pinned, n.published, n.body, u.na
   WHERE n.published IS NOT NULL AND (n.expires IS NULL OR n.expires > ?)
   ORDER BY n.pinned DESC, n.published DESC''';
 
+/// reads.mark with its local change.
+void markRead(SchoolCtx s, Map<String, Object?> n) => s.sync.act(
+  'reads',
+  'mark',
+  ReadsMark(notice: n['id'] as List<int>),
+  what: 'Read "${n['title']}"',
+  local: (l) => l.put('reads', {'notice': n['id'], 'user': s.meBytes, 'read': DateTime.now().millisecondsSinceEpoch}),
+);
+
 /// Read a notice (marks it read).
 void openNotice(BuildContext context, String notice) {
   final s = School.of(context);
@@ -33,16 +43,7 @@ void openNotice(BuildContext context, String notice) {
   );
   if (n == null) return;
   final seen = n['seen'] as int?;
-  if (seen == null && n['published'] != null) {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    s.sync.act(
-      'reads',
-      'mark',
-      ReadsMark(notice: n['id'] as List<int>),
-      what: 'Read "${n['title']}"',
-      local: (l) => l.put('reads', {'notice': n['id'], 'user': s.meBytes, 'read': now}),
-    );
-  }
+  if (seen == null && n['published'] != null) markRead(s, n);
   final files = <String>[];
   try {
     final f = n['files'] as String?;
@@ -88,36 +89,66 @@ class NoticesGroup extends StatelessWidget {
   final bool all;
 
   @override
-  Widget build(BuildContext context) => SchoolWatch<List<Map<String, Object?>>>(
-    tables: const {'notices', 'reads', 'users'},
-    query: (db, s) {
-      final rows = db.select(_noticesSql, [s.meBytes, DateTime.now().millisecondsSinceEpoch]);
-      return limit == null ? rows : rows.take(limit!).toList();
-    },
-    builder: (context, rows) => Group(
-      title: 'Notices',
-      count: limit == null ? rows.length : null,
-      top: top,
-      empty: all ? 'No notices right now.' : null,
-      children: [
-        for (final n in rows)
-          Item(
-            icon: Icons.campaign_outlined,
-            tint: n['seen'] == 1 ? Tint.muted : Tint.ink,
-            title: (n['title'] as String?) ?? 'Notice',
-            tag: n['pinned'] == 1
-                ? 'Pinned'
-                : n['seen'] == 1
-                ? null
-                : 'New',
-            tagTint: n['pinned'] == 1 ? Tint.teal : Tint.amber,
-            meta: 'From ${(n['author'] as String?) ?? 'the school'} · ${ago(n['published'] as int?)}',
-            action: n['seen'] == 1 ? null : 'Read',
-            onTap: () => openNotice(context, hexOf(n['id'])),
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return SchoolWatch<List<Map<String, Object?>>>(
+      tables: const {'notices', 'reads', 'users'},
+      query: (db, s) {
+        final rows = db.select(_noticesSql, [s.meBytes, DateTime.now().millisecondsSinceEpoch]);
+        return limit == null ? rows : rows.take(limit!).toList();
+      },
+      builder: (context, rows) {
+        Item item(Map<String, Object?> n) => Item(
+          icon: Icons.campaign_outlined,
+          tint: n['seen'] == 1 ? Tint.muted : Tint.ink,
+          title: (n['title'] as String?) ?? 'Notice',
+          tag: n['pinned'] == 1
+              ? 'Pinned'
+              : n['seen'] == 1
+              ? null
+              : 'New',
+          tagTint: n['pinned'] == 1 ? Tint.teal : Tint.amber,
+          meta: 'From ${(n['author'] as String?) ?? 'the school'} · ${ago(n['published'] as int?)}',
+          action: n['seen'] == 1 ? null : 'Read',
+          onTap: () => openNotice(context, hexOf(n['id'])),
+        );
+        // the short list on a home or school page stays a plain list; the Inbox has filters and "mark as read"
+        if (limit != null) {
+          return Group(title: 'Notices', top: top, empty: all ? 'No notices right now.' : null, children: [for (final n in rows) item(n)]);
+        }
+        return ManagedList<Map<String, Object?>>(
+          id: 'inbox',
+          what: 'notices',
+          specs: const [FilterSpec('state', 'State', [('new', 'New'), ('read', 'Read')]), FilterSpec('pinned', 'Pinned', [('yes', 'Pinned')])],
+          rowsFor: (f) => [
+            for (final n in rows)
+              if ((f['state'] == null || (f['state'] == 'new') == (n['seen'] != 1)) && (f['pinned'] != 'yes' || n['pinned'] == 1)) n,
+          ],
+          keyOf: (n) => hexOf(n['id']),
+          actions: [
+            if (s.access.anywhere('reads', 'mark'))
+              BulkAction<Map<String, Object?>>(
+                icon: LucideIcons.checkCheck,
+                label: 'Mark as read',
+                done: 'marked read',
+                reason: (n) => n['seen'] == 1 ? 'already read' : null,
+                run: (n) async {
+                  markRead(s, n);
+                  return null;
+                },
+              ),
+          ],
+          builder: (context, shown, sel) => Group(
+            title: 'Notices',
+            count: shown.length,
+            top: top,
+            empty: all ? 'No notices right now.' : null,
+            children: [for (final n in shown) SelectableItem(id: hexOf(n['id']), item: item(n))],
           ),
-      ],
-    ),
-  );
+        );
+      },
+    );
+  }
 }
 
 /// START screens for this section: notice (read the latest), timetables, directory (students), staffdir.

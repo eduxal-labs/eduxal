@@ -310,19 +310,7 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
     final s = School.of(context);
     final ok = await confirm(context, title: 'Delete this draft?', body: 'It was never published, so nobody has seen it.', yes: 'Delete', danger: true);
     if (!ok || !mounted) return;
-    final id = bytesOf(widget.draft!);
-    s.sync.act(
-      'notices',
-      'delete',
-      NoticesDelete(id: id),
-      what: 'Deleted the draft "${title.text.trim()}"',
-      local: (l) {
-        for (final t in targetsOf(s.db, id)) {
-          l.remove('targets', {'notice': id, 'resource': t.scope, 'object': bytesOf(t.object)});
-        }
-        l.remove('notices', {'id': id});
-      },
-    );
+    deleteDraftNow(s, bytesOf(widget.draft!), title.text.trim());
     setState(() => dirty = false);
     done('Draft deleted.', offline: !s.sync.online);
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
@@ -705,13 +693,7 @@ class ReadsPage extends StatelessWidget {
       yes: 'Remind',
     );
     if (!ok || !context.mounted) return;
-    s.sync.act(
-      'notices',
-      'remind',
-      NoticesRemind(notice: n['id'] as List<int>),
-      what: 'Reminded ${plural(waiting, 'person', 'people')} about "${n['title']}"',
-      local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'reminded': now}),
-    );
+    remindNow(s, n, waiting);
     done('Reminder sent to ${plural(waiting, 'person', 'people')}.', offline: !s.sync.online);
   }
 
@@ -725,27 +707,23 @@ class ReadsPage extends StatelessWidget {
       danger: true,
     );
     if (!ok) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    s.sync.act(
-      'notices',
-      'withdraw',
-      NoticesWithdraw(id: n['id'] as List<int>),
-      what: 'Withdrew the notice "${n['title']}"',
-      local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'expires': now, 'pinned': 0, 'updated': now}),
-    );
+    withdrawNow(s, n);
     done('Notice withdrawn.', offline: !s.sync.online);
   }
 }
 
-void pin(BuildContext context, Map<String, Object?> n, bool on) {
-  final s = School.of(context);
-  s.sync.act(
+/// notices.pin with its local change.
+void pinNow(SchoolCtx s, Map<String, Object?> n, bool on) => s.sync.act(
     'notices',
     'pin',
     NoticesPin(id: n['id'] as List<int>, pinned: on),
     what: '${on ? 'Pinned' : 'Unpinned'} the notice "${n['title']}"',
     local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'pinned': on ? 1 : 0}),
   );
+
+void pin(BuildContext context, Map<String, Object?> n, bool on) {
+  final s = School.of(context);
+  pinNow(s, n, on);
   tellIfRefused(s.sync, 'The school did not allow that. The notice is ${on ? 'unpinned' : 'pinned'} again.');
   done(on ? 'Pinned. It stays first until people read it.' : 'Unpinned.', offline: !s.sync.online);
 }
@@ -793,4 +771,39 @@ Future<void> saveNoticeFile(SchoolCtx s, Object? notice, String file, String tit
   } catch (e) {
     toast('The file could not be fetched: ${errorText(e)}', bad: true);
   }
+}
+
+/// notices.delete of a draft, with its targets, on this device at once (the caller asked first).
+void deleteDraftNow(SchoolCtx s, List<int> id, String title) => s.sync.act(
+  'notices',
+  'delete',
+  NoticesDelete(id: id),
+  what: 'Deleted the draft "$title"',
+  local: (l) {
+    for (final t in targetsOf(s.db, id)) {
+      l.remove('targets', {'notice': id, 'resource': t.scope, 'object': bytesOf(t.object)});
+    }
+    l.remove('notices', {'id': id});
+  },
+);
+
+/// notices.remind with its local change (the caller asked first and checked the 6 hours).
+void remindNow(SchoolCtx s, Map<String, Object?> n, int waiting) => s.sync.act(
+  'notices',
+  'remind',
+  NoticesRemind(notice: n['id'] as List<int>),
+  what: 'Reminded ${plural(waiting, 'person', 'people')} about "${n['title']}"',
+  local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'reminded': DateTime.now().millisecondsSinceEpoch}),
+);
+
+/// notices.withdraw with its local change (the caller asked first).
+void withdrawNow(SchoolCtx s, Map<String, Object?> n) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  s.sync.act(
+    'notices',
+    'withdraw',
+    NoticesWithdraw(id: n['id'] as List<int>),
+    what: 'Withdrew the notice "${n['title']}"',
+    local: (l) => upd(l, s.db, 'notices', {'id': n['id'], 'expires': now, 'pinned': 0, 'updated': now}),
+  );
 }
