@@ -24,7 +24,6 @@ import 'package:eduxal_school/ui/shell.dart' show destsFor, moreDestsFor, sectio
 import 'package:eduxal_school/ui/switch_row.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:flutter/widgets.dart' show Builder, SingleChildScrollView, TextScaler, MediaQuery;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

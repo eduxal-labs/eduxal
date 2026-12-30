@@ -17,7 +17,6 @@ import '../proto/actions.pb.dart';
 import '../testing/answer_tools.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
-import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'classes_data.dart' show patch, streamName;
 import 'office_a_common.dart' show PlusButton;

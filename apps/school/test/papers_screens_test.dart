@@ -9,7 +9,6 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/classes_papers.dart';
 import 'package:eduxal_school/screens/classes_scan.dart';
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 

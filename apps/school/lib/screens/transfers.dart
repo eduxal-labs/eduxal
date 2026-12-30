@@ -25,7 +25,6 @@ import '../env.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
-import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_a_common.dart' show waitingIds;
 import 'office_a_students.dart' show classChoices;

@@ -7,7 +7,6 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:eduxal_core/eduxal_core.dart' show ApiClient, TokenStore, Tokens;
 import 'package:eduxal_school/api.dart';

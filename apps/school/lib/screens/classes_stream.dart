@@ -14,7 +14,6 @@ import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
-import '../ui/person_row.dart';
 import '../ui/photo.dart' show StudentPhoto;
 import '../ui/scope.dart';
 import '../idcard/idcard_view.dart' show mayShowIdCard, printClassIdCards;

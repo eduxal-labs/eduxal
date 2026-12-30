@@ -2,7 +2,6 @@
 // refuses, and a picture of each at phone and wide size (light and dark) in the app's own fonts when SHOTS is set to a folder (the pictures are not kept).
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;

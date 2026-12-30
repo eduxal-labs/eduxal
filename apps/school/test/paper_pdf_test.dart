@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:eduxal_school/content/demo_content.dart';
 import 'package:eduxal_core/content.dart';

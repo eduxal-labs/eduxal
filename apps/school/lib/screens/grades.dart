@@ -21,7 +21,6 @@ import 'boarding_data.dart';
 import 'records_data.dart' show boardingOn;
 import 'records_kit.dart' show pickFrom;
 import 'students_actions.dart';
-import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import '../content/pages.dart' show LessonPage;
 import '../content/store.dart' show ContentStore;

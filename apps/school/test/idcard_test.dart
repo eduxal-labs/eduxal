@@ -19,12 +19,10 @@ import 'package:eduxal_school/screens/places.dart' show adminTabKeys;
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:zxing2/qrcode.dart';
 import 'package:image/image.dart' as img;
-import 'dart:io' show Process, Directory, File;
 
 import 'support/class_school.dart' show classSchool, stream;
 import 'support/idcard_kit.dart';

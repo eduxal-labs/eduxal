@@ -213,4 +213,28 @@ void main() {
       });
     }
   }
+
+  shellTest('students (wide): a filter alone, with the search, and Clear; the filter button is where the tabs are', (t) async {
+    const who = Who('owner', owner: true, me: {'staff'}, dests: [], people: [], admin: [], finance: [], academics: []);
+    await pumpShell(t, schoolOf(who, full: true).id, size: const Size(1280, 800));
+    School.of(t.element(find.byType(Scaffold).first)).openSection('people.students');
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 400));
+    }
+    expect(find.text('Student 5'), findsOneWidget);
+    final f = FilterState.of('students');
+    f.set('app', 'none');
+    await t.pumpAndSettle();
+    expect(find.text('Student 1'), findsNothing, reason: 'those with a guardian in the app are filtered out');
+    expect(find.text('Student 5'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, '6');
+    await t.pumpAndSettle();
+    expect(find.text('Student 6'), findsOneWidget);
+    expect(find.text('Student 5'), findsNothing, reason: 'the filter and the search both hold');
+    f.clear();
+    await t.pumpAndSettle();
+    expect(find.text('Student 6'), findsOneWidget);
+    expect(find.text('Student 5'), findsNothing, reason: 'the search stays when the filter is cleared');
+    expect(t.takeException(), isNull);
+  });
 }

@@ -11,7 +11,6 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
-import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
 import 'finance.dart' show monthName;

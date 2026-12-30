@@ -93,6 +93,22 @@ void main() {
     expect(chosen, hexOf(idOf(131)), reason: 'allowed after the warning');
   });
 
+  shellTest('the online school picker leaves out the teacher already asked, and counts one known to teach it as trained', (t) async {
+    final school = schoolOf(owner, full: true);
+    withSpecialties(school);
+    await pumpShell(t, school.id, size: const Size(390, 844));
+    final ctx = t.element(find.byType(Scaffold).first);
+    String? chosen;
+    chooseTeacher(ctx, subject: 'Mathematics', except: hexOf(idOf(130)), fits: {hexOf(idOf(131))}).then((v) => chosen = v);
+    await settle(t);
+    expect(find.text('Teacher 1'), findsNothing, reason: 'the one already asked is left out');
+    expect(find.text('Teacher 2'), findsOneWidget);
+    await t.tap(find.text('Teacher 2'));
+    await settle(t);
+    expect(chosen, hexOf(idOf(131)), reason: 'known to teach it, so chosen with no question');
+    expect(find.textContaining('Not trained for'), findsNothing);
+  });
+
   shellTest('a teacher trained for the subject is chosen with no question', (t) async {
     final school = schoolOf(owner, full: true);
     withSpecialties(school);

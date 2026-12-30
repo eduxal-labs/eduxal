@@ -2,7 +2,6 @@
 // for looking at: only when SHOTS names a folder (SHOTS=/some/folder flutter test test/papers_shots_test.dart). Not kept in the repository.
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:eduxal_core/content.dart';
@@ -16,7 +15,6 @@ import 'package:eduxal_school/ui/kit.dart' show forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 

@@ -5,7 +5,6 @@
 import 'dart:math' as math;
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/access.dart' show Place, Scope;

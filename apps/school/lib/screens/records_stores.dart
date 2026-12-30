@@ -7,7 +7,6 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
 import '../ui/kit.dart';
-import '../ui/filters.dart';
 import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'home_board.dart' show Mini;

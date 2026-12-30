@@ -9,7 +9,6 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
-import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'home_board.dart' show Mini;
@@ -20,7 +19,6 @@ import 'records_kit.dart';
 import 'records_words.dart';
 import 'boarding_house.dart';
 import 'boarding_data.dart';
-import '../ui/filters.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
