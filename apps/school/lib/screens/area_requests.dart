@@ -4,10 +4,8 @@
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
-import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
-import 'finance_data.dart';
 import 'purchases.dart';
 
 /// The parts of the school that ask, by key: the name, the usual kind of item (needs.kind) and the usual category.
@@ -41,7 +39,6 @@ class AreaRequests extends StatelessWidget {
       tables: const {'purchases', 'needs', 'users'},
       query: (db, s) => db.select('SELECT p.*, u.name AS rname FROM purchases p LEFT JOIN users u ON u.id = p.requester WHERE p.area = ? ORDER BY p.created DESC LIMIT 100', [area]),
       builder: (context, rows) {
-        final s = School.of(context);
         if (rows.isEmpty) {
           return EmptyPage(
             icon: Icons.assignment_outlined,
@@ -52,27 +49,12 @@ class AreaRequests extends StatelessWidget {
             onAdd: can ? () => newPurchase(context, area: area) : null,
           );
         }
-        return Group(
+        return requestsList(
+          context,
+          id: 'requests-$area',
+          rows: rows,
           title: 'Requests to finance',
-          count: rows.length,
-          top: 18,
           trailing: can ? IconButton.outlined(tooltip: 'New request', onPressed: () => newPurchase(context, area: area), icon: const Icon(Icons.add, size: 18)) : null,
-          children: [
-            for (final p in rows)
-              Item(
-                icon: Icons.assignment_outlined,
-                tint: p['status'] == 3
-                    ? Tint.red
-                    : p['status'] == 1
-                    ? Tint.amber
-                    : Tint.ink,
-                title: '${p['number'] == 0 ? 'New' : p['number']} · ${p['title']}',
-                meta: [purchaseStep(p['status']), if (p['rname'] != null) '${p['rname']}', if (p['status'] == 3 && p['reason'] != null) '${p['reason']}'].join(' · '),
-                right: s.cash(p['total'] as int?),
-                waiting: p['number'] == 0,
-                onTap: () => go(context, PurchasePage(id: hexOf(p['id']))),
-              ),
-          ],
         );
       },
     );

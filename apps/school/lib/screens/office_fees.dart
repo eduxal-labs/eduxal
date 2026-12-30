@@ -11,6 +11,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office.dart';
@@ -181,44 +182,83 @@ class _FeesAreaState extends State<FeesArea> {
               ],
             ),
             if (d.failed.isNotEmpty)
-              Group(
-                title: 'M-Pesa prompts that did not go through',
-                top: 18,
-                trailing: canPush && d.failed.length > 1
-                    ? IconButton.outlined(tooltip: 'Send all again', onPressed: () => resendRequests(context, d.failed), icon: const Icon(LucideIcons.rotateCw, size: 18))
-                    : null,
-                children: [
+              ManagedList<Map<String, Object?>>(
+                id: 'failed-prompts',
+                what: 'prompts',
+                specs: [
+                  const FilterSpec('why', 'What happened', [('none', 'No answer'), ('refused', 'Refused or failed')]),
+                ],
+                rowsFor: (f) => [
                   for (final r in d.failed)
-                    Item(
-                      icon: Icons.sms_failed_outlined,
-                      tint: Tint.red,
-                      title: '${cash(s, r['amount'] as int?)} · ${r['sname'] ?? 'a student'}',
-                      meta: '${r['status'] == 4 ? 'No answer' : requestResult(r['result'] as String?)} · ${r['phone']} · ${ago(r['updated'] as int?)}',
-                      action: canPush ? 'Resend' : null,
-                      onAction: canPush ? () => resendRequests(context, [r]) : null,
+                    if (f['why'] == null || (f['why'] == 'none') == (r['status'] == 4)) r,
+                ],
+                keyOf: (r) => hexOf(r['id']),
+                actions: [
+                  if (canPush)
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.rotateCw,
+                      label: 'Send again',
+                      done: 'sent again',
+                      batch: (rows) async {
+                        await resendRequests(context, rows);
+                        return null;
+                      },
                     ),
                 ],
+                builder: (context, rows, sel) => Group(
+                  title: 'M-Pesa prompts that did not go through',
+                  top: 18,
+                  trailing: canPush && rows.length > 1 ? IconButton.outlined(tooltip: 'Send all again', onPressed: () => resendRequests(context, rows), icon: const Icon(LucideIcons.rotateCw, size: 18)) : null,
+                  children: [
+                    for (final r in rows)
+                      SelectableItem(
+                        id: hexOf(r['id']),
+                        item: Item(
+                          icon: Icons.sms_failed_outlined,
+                          tint: Tint.red,
+                          title: '${cash(s, r['amount'] as int?)} · ${r['sname'] ?? 'a student'}',
+                          meta: '${r['status'] == 4 ? 'No answer' : requestResult(r['result'] as String?)} · ${r['phone']} · ${ago(r['updated'] as int?)}',
+                          action: canPush ? 'Resend' : null,
+                          onAction: canPush ? () => resendRequests(context, [r]) : null,
+                        ),
+                      ),
+                  ],
+                ),
               ),
           ],
         );
-        final paymentsBody = TableGroup(
-          title: 'Latest payments',
-          top: 18,
-          cols: const [Col('Student', 3), Col('Amount', 2), Col('How', 2), Col('Received', 2)],
-          empty: 'No payments yet.',
-          rows: [
-            for (final p in d.recent)
-              Row4(
-                [(p['sname'] as String?) ?? '—', cash(s, p['amount'] as int?), methodName(p['method']), p['status'] == 2 ? 'Reversed' : when(p['paid'] as int?)],
-                title: (p['sname'] as String?) ?? 'Payment',
-                meta: '${methodName(p['method'])} · ${when(p['paid'] as int?)}${p['status'] == 2 ? ' · reversed' : ''}',
-                right: cash(s, p['amount'] as int?),
-                rightTint: p['status'] == 2 ? Tint.muted : Tint.teal,
-                icon: Icons.payments_outlined,
-                tint: p['status'] == 2 ? Tint.muted : Tint.teal,
-                onTap: () => openPayment(context, hexOf(p['id'])),
-              ),
+        final paymentsBody = ManagedList<Map<String, Object?>>(
+          id: 'payments',
+          what: 'payments',
+          specs: [
+            FilterSpec('method', 'How', [for (var i = 0; i < methods.length; i++) ('$i', methods[i])]),
+            const FilterSpec('state', 'State', [('kept', 'Received'), ('reversed', 'Reversed')]),
           ],
+          rowsFor: (f) => [
+            for (final p in d.recent)
+              if ((f['method'] == null || '${((p['method'] as int?) ?? 0).clamp(0, 4)}' == f['method']) && (f['state'] == null || (f['state'] == 'reversed') == (p['status'] == 2))) p,
+          ],
+          keyOf: (p) => hexOf(p['id']),
+          empty: const TableGroup(title: 'Latest payments', top: 18, cols: [Col('Student', 3), Col('Amount', 2), Col('How', 2), Col('Received', 2)], empty: 'No payments yet.', rows: []),
+          builder: (context, rows, sel) => TableGroup(
+            title: 'Latest payments',
+            top: 18,
+            cols: const [Col('Student', 3), Col('Amount', 2), Col('How', 2), Col('Received', 2)],
+            empty: 'No payments yet.',
+            rows: [
+              for (final p in rows)
+                Row4(
+                  [(p['sname'] as String?) ?? '—', cash(s, p['amount'] as int?), methodName(p['method']), p['status'] == 2 ? 'Reversed' : when(p['paid'] as int?)],
+                  title: (p['sname'] as String?) ?? 'Payment',
+                  meta: '${methodName(p['method'])} · ${when(p['paid'] as int?)}${p['status'] == 2 ? ' · reversed' : ''}',
+                  right: cash(s, p['amount'] as int?),
+                  rightTint: p['status'] == 2 ? Tint.muted : Tint.teal,
+                  icon: Icons.payments_outlined,
+                  tint: p['status'] == 2 ? Tint.muted : Tint.teal,
+                  onTap: () => openPayment(context, hexOf(p['id'])),
+                ),
+            ],
+          ),
         );
         final structuresBody = d.structures.isEmpty
             ? EmptyPage(
@@ -230,30 +270,42 @@ class _FeesAreaState extends State<FeesArea> {
                 onAdd: canCreate ? () => newStructure(context) : null,
                 make: const Make('structures'),
               )
-            : TableGroup(
-                title: 'Fee structures',
-                top: 18,
-                cols: const [Col('Structure', 4), Col('Applies to', 2), Col('Per student', 2), Col('State', 2)],
-                empty: 'No fee structures yet.',
-                rows: [
-                  for (final st in d.structures)
-                    Row4(
-                      [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), st['needs'] == 1 ? 'Needs a term' : structureState(st['status'])],
-                      title: (st['name'] as String?) ?? '',
-                      meta: '${appliesTo(d.db, st)} · ${cash(s, perStudent(d.db, st['id']))} per student',
-                      right: st['needs'] == 1 ? 'Needs a term' : structureState(st['status']),
-                      rightTint: st['needs'] == 1
-                          ? Tint.red
-                          : st['status'] == 0
-                          ? Tint.amber
-                          : st['status'] == 1
-                          ? Tint.teal
-                          : Tint.muted,
-                      icon: Icons.receipt_long_outlined,
-                      tint: st['status'] == 0 ? Tint.amber : Tint.ink,
-                      onTap: () => st['needs'] == 1 && s.access.anywhere('structures', 'assign') ? chooseTerm(context, st) : go(context, StructurePage(id: hexOf(st['id']))),
-                    ),
+            : ManagedList<Map<String, Object?>>(
+                id: 'structures',
+                what: 'fee structures',
+                specs: [
+                  const FilterSpec('state', 'State', [('0', 'Draft'), ('1', 'Published'), ('2', 'Closed'), ('needs', 'Needs a term')]),
                 ],
+                rowsFor: (f) => [
+                  for (final st in d.structures)
+                    if (f['state'] == null || (f['state'] == 'needs' ? st['needs'] == 1 : '${(st['status'] as int?) ?? 0}' == f['state'])) st,
+                ],
+                keyOf: (st) => hexOf(st['id']),
+                builder: (context, rows, sel) => TableGroup(
+                  title: 'Fee structures',
+                  top: 18,
+                  cols: const [Col('Structure', 4), Col('Applies to', 2), Col('Per student', 2), Col('State', 2)],
+                  empty: 'No fee structures yet.',
+                  rows: [
+                    for (final st in rows)
+                      Row4(
+                        [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), st['needs'] == 1 ? 'Needs a term' : structureState(st['status'])],
+                        title: (st['name'] as String?) ?? '',
+                        meta: '${appliesTo(d.db, st)} · ${cash(s, perStudent(d.db, st['id']))} per student',
+                        right: st['needs'] == 1 ? 'Needs a term' : structureState(st['status']),
+                        rightTint: st['needs'] == 1
+                            ? Tint.red
+                            : st['status'] == 0
+                            ? Tint.amber
+                            : st['status'] == 1
+                            ? Tint.teal
+                            : Tint.muted,
+                        icon: Icons.receipt_long_outlined,
+                        tint: st['status'] == 0 ? Tint.amber : Tint.ink,
+                        onTap: () => st['needs'] == 1 && s.access.anywhere('structures', 'assign') ? chooseTerm(context, st) : go(context, StructurePage(id: hexOf(st['id']))),
+                      ),
+                  ],
+                ),
               );
         final creditBody = Group(
           title: 'Credit held',
@@ -282,24 +334,54 @@ class _FeesAreaState extends State<FeesArea> {
                 onAdd: canCharge ? () => chargeStudent(context) : null,
                 make: const Make('invoices'),
               )
-            : TableGroup(
-                title: 'Unpaid',
-                top: 18,
-                cols: const [Col('Student', 3), Col('Class', 2), Col('Owes', 2), Col('Invoice', 2)],
-                empty: 'Nobody owes.',
-                rows: [
+            : ManagedList<Owing>(
+                id: 'owing',
+                what: 'students',
+                specs: [
+                  FilterSpec('class', 'Class', [for (final c in {for (final o in d.owed) if (o.stream != null) o.stream!: streamName(d.db, o.stream!)}.entries) (c.key, c.value)]),
+                  const FilterSpec('sent', 'Invoice', [('never', 'Not sent yet'), ('sent', 'Sent')]),
+                  const FilterSpec('app', 'Guardian', [('no', 'None in the app')]),
+                ],
+                rowsFor: (f) => [
                   for (final o in d.owed)
-                    Row4(
-                      [o.name, o.stream == null ? 'No class' : streamName(d.db, o.stream!), cash(s, o.balance), sentWords(o.sent)],
-                      title: o.name,
-                      meta: '${o.stream == null ? 'No class' : streamName(d.db, o.stream!)} · ${sentWords(o.sent)}${o.inApp == 0 ? ' · no guardian in the app' : ''}',
-                      right: cash(s, o.balance),
-                      rightTint: Tint.red,
-                      icon: o.sent == null ? Icons.receipt_long_outlined : Icons.mark_email_read_outlined,
-                      tint: o.sent == null ? Tint.amber : Tint.teal,
-                      onTap: () => openStudentFees(context, o.student),
+                    if ((f['class'] == null || o.stream == f['class']) && (f['sent'] == null || (f['sent'] == 'never') == (o.sent == null)) && (f['app'] == null || o.inApp == 0)) o,
+                ],
+                keyOf: (o) => o.student,
+                actions: [
+                  if (canSend)
+                    BulkAction<Owing>(
+                      icon: LucideIcons.send,
+                      label: 'Send invoice',
+                      done: 'sent',
+                      reason: (o) => o.sendable.isEmpty ? 'sent in the last 6 hours' : null,
+                      ask: BulkAsk(title: 'Send these invoices?', yes: 'Send', names: (o) => o.name),
+                      total: (rows) => s.cash(rows.fold<int>(0, (t, o) => t + o.balance)),
+                      batch: (rows) async {
+                        sendInvoices(s, rows);
+                        return null;
+                      },
                     ),
                 ],
+                builder: (context, rows, sel) => TableGroup(
+                  title: 'Unpaid',
+                  top: 18,
+                  cols: const [Col('Student', 3), Col('Class', 2), Col('Owes', 2), Col('Invoice', 2)],
+                  empty: 'Nobody owes.',
+                  rows: [
+                    for (final o in rows)
+                      Row4(
+                        [o.name, o.stream == null ? 'No class' : streamName(d.db, o.stream!), cash(s, o.balance), sentWords(o.sent)],
+                        id: o.student,
+                        title: o.name,
+                        meta: '${o.stream == null ? 'No class' : streamName(d.db, o.stream!)} · ${sentWords(o.sent)}${o.inApp == 0 ? ' · no guardian in the app' : ''}',
+                        right: cash(s, o.balance),
+                        rightTint: Tint.red,
+                        icon: o.sent == null ? Icons.receipt_long_outlined : Icons.mark_email_read_outlined,
+                        tint: o.sent == null ? Tint.amber : Tint.teal,
+                        onTap: () => openStudentFees(context, o.student),
+                      ),
+                  ],
+                ),
               );
         return AreaPage(
           title: widget.only ? sections.firstWhere((x) => x.key == tab).label : 'Fees',
@@ -394,19 +476,36 @@ Widget waiversSection(BuildContext context, FeesData d, bool canWaive) {
     rows: [for (final w in rows) row(w)],
     empty: 'None.',
   );
-  final open = [for (final w in d.allWaivers) if (w['ended'] == null) w], ended = [for (final w in d.allWaivers) if (w['ended'] != null) w];
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (open.isEmpty)
-        const Padding(
-          padding: EdgeInsets.only(top: 18),
-          child: Note('No waiver is in force now.', tint: Tint.muted),
-        ),
-      for (var k = 0; k < waiverKinds.length; k++)
-        if ([for (final w in open) if (((w['kind'] as int?) ?? 0).clamp(0, 3) == k) w] case final rows when rows.isNotEmpty) table(waiverKinds[k], rows, 18),
-      if (ended.isNotEmpty) table('Ended', ended, 22),
+  return ManagedList<Map<String, Object?>>(
+    id: 'waivers',
+    what: 'waivers',
+    specs: [
+      FilterSpec('kind', 'Kind', [for (var i = 0; i < waiverKinds.length; i++) ('$i', waiverKinds[i])]),
+      const FilterSpec('state', 'State', [('force', 'In force'), ('pending', 'Pending'), ('ended', 'Ended')]),
     ],
+    rowsFor: (f) => [
+      for (final w in d.allWaivers)
+        if ((f['kind'] == null || '${((w['kind'] as int?) ?? 0).clamp(0, 3)}' == f['kind']) &&
+            (f['state'] == null || f['state'] == (w['ended'] != null ? 'ended' : (w['staff'] == null ? 'pending' : 'force'))))
+          w,
+    ],
+    keyOf: (w) => hexOf(w['id']),
+    builder: (context, shown, sel) {
+      final open = [for (final w in shown) if (w['ended'] == null) w], ended = [for (final w in shown) if (w['ended'] != null) w];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (open.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 18),
+              child: Note('No waiver is in force now.', tint: Tint.muted),
+            ),
+          for (var k = 0; k < waiverKinds.length; k++)
+            if ([for (final w in open) if (((w['kind'] as int?) ?? 0).clamp(0, 3) == k) w] case final rows when rows.isNotEmpty) table(waiverKinds[k], rows, 18),
+          if (ended.isNotEmpty) table('Ended', ended, 22),
+        ],
+      );
+    },
   );
 }
 

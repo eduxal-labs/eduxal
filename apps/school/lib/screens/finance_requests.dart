@@ -9,8 +9,6 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
-import 'area_requests.dart' show requestArea;
-import 'finance_data.dart';
 import 'office_b_common.dart';
 import 'purchases.dart';
 
@@ -128,9 +126,6 @@ class _DepartmentRequestsPageState extends State<DepartmentRequestsPage> {
       tables: const {'purchases', 'needs', 'users', 'departments'},
       query: (db, s) => db.select('SELECT p.*, u.name AS rname, d.name AS dname FROM purchases p LEFT JOIN users u ON u.id = p.requester LEFT JOIN departments d ON d.id = p.department WHERE $where AND p.status ${_finished ? '' : 'NOT '}IN $_doneStates ORDER BY p.number DESC', args),
       builder: (context, rows) {
-        // The steps in the order work moves: waiting to be approved first, then waiting to be paid, then on their way.
-        const order = [1, 2, 4, 5, 6, 0, 3, 7];
-        final by = {for (final st in order) st: [for (final r in rows) if (r['status'] == st) r]};
         return AreaPage(
           title: widget.name,
           subtitle: _finished ? 'Finished requests' : 'Requests still going',
@@ -141,20 +136,7 @@ class _DepartmentRequestsPageState extends State<DepartmentRequestsPage> {
           onAction: () => newPurchase(context, department: widget.department),
           children: [
             if (rows.isEmpty) EmptyPage(icon: Icons.assignment_outlined, title: _finished ? 'Nothing finished here' : 'Nothing going here', body: _finished ? 'Closed and turned-down requests show here.' : 'Every request of this department is finished.'),
-            for (final st in order)
-              if (by[st]!.isNotEmpty)
-                Group(title: '${purchaseStep(st)} · ${by[st]!.length}', top: 18, children: [
-                  for (final p in by[st]!)
-                    Item(
-                      key: ValueKey('req-${hexOf(p['id'])}'),
-                      icon: Icons.assignment_outlined,
-                      tint: p['status'] == 3 ? Tint.red : p['status'] == 1 ? Tint.amber : Tint.ink,
-                      title: '${p['number'] == 0 ? 'New' : p['number']} · ${p['title']}',
-                      meta: '${p['rname'] ?? ''}${requestArea(p['area']) == null ? '' : ' · ${requestArea(p['area'])}'}${widget.all ? ' · ${p['dname'] ?? 'No department'}' : ''}${p['status'] == 3 ? ' · ${p['reason'] ?? ''}' : ''}',
-                      right: s.cash(p['total'] as int?),
-                      onTap: () => go(context, PurchasePage(id: hexOf(p['id']))),
-                    ),
-                ]),
+            requestsList(context, id: widget.all ? 'requests-all-$_finished' : 'requests-dep-${widget.department == null ? 'none' : hexOf(widget.department)}-$_finished', rows: rows, grouped: true, showDepartment: widget.all),
           ],
         );
       },

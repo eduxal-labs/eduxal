@@ -12,6 +12,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import '../ui/select_field.dart';
 import 'records_words.dart';
@@ -164,6 +165,115 @@ Future<void> linkLine(BuildContext context, Map<String, Object?> n) async {
     s.sync.act('needs', 'link', NeedsLink(need: n['id'] as List<int>, stock: to == null ? null : bytesOf(to)), what: 'Linked ${n['name']}', local: (l) => upd(l, s.db, 'needs', {'id': n['id'], 'stock': to == null ? null : bytesOf(to)}));
   });
   if (ok) done('Linked.', offline: !s.sync.online);
+}
+
+// ---------- the lists of requests ----------
+
+/// Approving or withdrawing a request, for the page and for several at once.
+void approveRequestNow(SchoolCtx s, List<int> pid) => s.sync.act('purchases', 'approve', PurchasesApprove(id: pid), what: 'Approved', local: (l) => upd(l, s.db, 'purchases', {'id': pid, 'status': 2, 'updated': _now()}));
+
+void withdrawRequestNow(SchoolCtx s, Map<String, Object?> p) => s.sync.act('purchases', 'discard', PurchasesDiscard(id: p['id'] as List<int>), what: 'Withdrew the request ${p['title']}', local: (l) {
+  l.remove('needs', {'purchase': p['id']});
+  l.remove('purchases', {'id': p['id']});
+});
+
+/// A list of requests (purchases) with filters by step, department and part of the school, and bulk actions: approve (for those who may, never one's
+/// own, with the total asked first) and withdraw drafts. [grouped] puts each step under its own heading, in the order work moves.
+Widget requestsList(
+  BuildContext context, {
+  required String id,
+  required List<Map<String, Object?>> rows,
+  String title = 'Requests',
+  double top = 18,
+  Widget? trailing,
+  bool grouped = false,
+  bool showDepartment = false,
+  Widget? empty,
+}) {
+  final s = School.of(context);
+  final a = s.access;
+  String meta(Map<String, Object?> p) => [
+    if (grouped) ...[
+      '${p['rname'] ?? ''}',
+      if (requestAreas[p['area']] != null) requestAreas[p['area']]!.name,
+      if (showDepartment) '${p['dname'] ?? 'No department'}',
+    ] else ...[
+      purchaseStep(p['status']),
+      if (p['rname'] != null) '${p['rname']}',
+    ],
+    if (p['status'] == 3 && p['reason'] != null) '${p['reason']}',
+  ].where((x) => x.isNotEmpty).join(' · ');
+  final steps = {for (final p in rows) (p['status'] as int?) ?? 0}.toList()..sort();
+  final areas = {for (final p in rows) if (requestAreas[p['area']] != null) '${p['area']}': requestAreas[p['area']]!.name};
+  final deps = {for (final p in rows) if (p['department'] != null) hexOf(p['department']): '${p['dname'] ?? 'Department'}'};
+  return ManagedList<Map<String, Object?>>(
+    id: id,
+    what: 'requests',
+    specs: [
+      FilterSpec('step', 'Step', [for (final st in steps) ('$st', purchaseStep(st))]),
+      if (areas.length > 1) FilterSpec('area', 'Part of the school', [for (final e in areas.entries) (e.key, e.value)]),
+      if (showDepartment && deps.length > 1) FilterSpec('dep', 'Department', [for (final e in deps.entries) (e.key, e.value)]),
+    ],
+    rowsFor: (f) => [
+      for (final p in rows)
+        if ((f['step'] == null || '${(p['status'] as int?) ?? 0}' == f['step']) &&
+            (f['area'] == null || '${p['area']}' == f['area']) &&
+            (f['dep'] == null || (p['department'] != null && hexOf(p['department']) == f['dep'])))
+          p,
+    ],
+    keyOf: (p) => hexOf(p['id']),
+    actions: [
+      if (a.anywhere('purchases', 'approve'))
+        BulkAction<Map<String, Object?>>(
+          icon: Icons.check,
+          label: 'Approve',
+          done: 'approved',
+          reason: (p) => p['status'] != 1 ? 'not waiting to be approved' : (p['requester'] != null && hexOf(p['requester']) == s.me ? 'you asked for it, someone else approves' : null),
+          ask: BulkAsk(title: 'Approve these requests?', yes: 'Approve', names: (p) => '${p['title']}'),
+          total: (rs) => s.cash(rs.fold<int>(0, (t, p) => t + ((p['total'] as int?) ?? 0))),
+          run: (p) async {
+            approveRequestNow(s, p['id'] as List<int>);
+            return null;
+          },
+        ),
+      if (a.anywhere('purchases', 'discard'))
+        BulkAction<Map<String, Object?>>(
+          icon: Icons.delete_outline,
+          label: 'Withdraw',
+          danger: true,
+          done: 'withdrawn',
+          reason: (p) => p['status'] != 0 ? 'only a draft can be withdrawn' : (p['requester'] != null && hexOf(p['requester']) == s.me ? null : 'it is not yours'),
+          ask: BulkAsk(title: 'Withdraw these drafts?', yes: 'Withdraw', names: (p) => '${p['title']}'),
+          run: (p) async {
+            withdrawRequestNow(s, p);
+            return null;
+          },
+        ),
+    ],
+    empty: empty,
+    builder: (context, shown, sel) {
+      Widget item(Map<String, Object?> p) => SelectableItem(
+        id: hexOf(p['id']),
+        item: Item(
+          key: ValueKey('req-${hexOf(p['id'])}'),
+          icon: Icons.assignment_outlined,
+          tint: p['status'] == 3 ? Tint.red : p['status'] == 1 ? Tint.amber : Tint.ink,
+          title: '${p['number'] == 0 ? 'New' : p['number']} · ${p['title']}',
+          meta: meta(p),
+          right: s.cash(p['total'] as int?),
+          waiting: p['number'] == 0,
+          onTap: () => go(context, PurchasePage(id: hexOf(p['id']))),
+        ),
+      );
+      if (!grouped) return Group(title: title, top: top, trailing: trailing, children: [for (final p in shown) item(p)]);
+      // The steps in the order work moves: waiting to be approved first, then waiting to be paid, then on their way.
+      const order = [1, 2, 4, 5, 6, 0, 3, 7];
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final st in order)
+          if ([for (final p in shown) if (p['status'] == st) p] case final g when g.isNotEmpty) Group(title: '${purchaseStep(st)} · ${g.length}', top: top, children: [for (final p in g) item(p)]),
+      ]);
+    },
+  );
 }
 
 // ---------- the purchase ----------

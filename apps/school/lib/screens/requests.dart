@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart';
-import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'finance_data.dart';
@@ -41,18 +40,7 @@ class RequestsPage extends StatelessWidget {
               make: const Make('purchases'),
             ),
           if (d.mine.isNotEmpty)
-            Group(title: 'My requests', top: 18, children: [
-              for (final p in d.mine)
-                Item(
-                  icon: Icons.assignment_outlined,
-                  tint: p['status'] == 3 ? Tint.red : p['status'] == 1 ? Tint.amber : Tint.ink,
-                  title: '${p['number'] == 0 ? 'New' : p['number']} · ${p['title']}',
-                  meta: '${purchaseStep(p['status'])}${p['status'] == 3 ? ' · ${p['reason'] ?? ''}' : ''}',
-                  right: s.cash(p['total'] as int?),
-                  waiting: p['number'] == 0,
-                  onTap: () => go(context, PurchasePage(id: hexOf(p['id']))),
-                ),
-            ]),
+            requestsList(context, id: 'my-requests', rows: d.mine, title: 'My requests'),
         ];
         if (inside) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
         return AreaPage(
