@@ -27,6 +27,7 @@ import '../ui/find_person.dart';
 import 'office_a_common.dart';
 import '../ui/person_row.dart';
 import 'specialties.dart';
+import '../ui/swatches.dart';
 import 'office_a_existing.dart';
 import 'office_a_grant.dart';
 import 'office_people.dart';
@@ -106,6 +107,9 @@ class _InvitePageState extends State<InvitePage> {
   int _scope = Scope.school;
   String? _object;
   bool _dirty = false;
+
+  /// The colour chosen for a teacher being added (null: the school picks a free one).
+  int? _colour;
   bool _started = false;
 
   /// The phone number steps, instead of the list of people already here.
@@ -250,6 +254,16 @@ class _InvitePageState extends State<InvitePage> {
                 field(wordField('title', 'Job title', required: true, options: jobTitles, used: used(s.db, 'staff', 'title'))),
               if (kind == _Kind.teacher && subjectNames(s.db).isNotEmpty)
                 field(FieldSpec('specialties', 'Specialties', type: FieldType.multi, options: [for (final n in subjectNames(s.db)) (n, n)], hint: 'Optional: the subjects they are trained to teach. Leave empty to say nothing yet.')),
+              if (kind == _Kind.teacher)
+                ColourRow(
+                  label: 'Colour on the timetable',
+                  value: _colour ?? freeSwatch(Colours.of(s.db).teacher.values),
+                  taken: Colours.of(s.db).teacher.values.toSet(),
+                  onChanged: (v) => setState(() {
+                    _colour = v;
+                    _dirty = true;
+                  }),
+                ),
               if (kind == _Kind.teacher && canLicense) ...[
                 field(const FieldSpec('license', 'Teaching licence number', required: true, hint: 'As on their teaching certificate')),
                 field(wordField('issuer', 'Issued by', options: const ['TSC'], used: used(s.db, 'teachers', 'issuer'), hint: 'The body that registers teachers')),
@@ -353,12 +367,12 @@ class _InvitePageState extends State<InvitePage> {
       s.sync.act(
         'teachers',
         'register',
-        TeachersRegister(user: holder, license: license.isEmpty ? null : license, issuer: issuer.isEmpty ? null : issuer),
+        TeachersRegister(user: holder, license: license.isEmpty ? null : license, issuer: issuer.isEmpty ? null : issuer, colour: _colour == null ? null : Int64(_colour!)),
         what: 'Register $shown as a teacher',
         local: (l) {
           // an owner who is not staff yet becomes staff and a teacher together, as the school does it
           if (!f.staff) l.put('staff', {'user': holder, 'title': 'Owner', 'status': 0, 'created': now, 'updated': now});
-          l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now});
+          l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now, 'colour': _colour});
         },
       );
     } else if (kind == _Kind.member) {
@@ -382,12 +396,13 @@ class _InvitePageState extends State<InvitePage> {
           teacher: teacher,
           license: teacher && license.isNotEmpty ? license : null,
           issuer: teacher && issuer.isNotEmpty ? issuer : null,
+          colour: teacher && _colour != null ? Int64(_colour!) : null,
         ),
         what: 'Add $shown as $title',
         local: (l) {
           person(l);
           l.put('staff', {'user': holder, 'title': title, 'status': 0, 'created': now, 'updated': now});
-          if (teacher) l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now});
+          if (teacher) l.put('teachers', {'user': holder, 'license': license.isEmpty ? null : license, 'issuer': issuer.isEmpty ? null : issuer, 'created': now, 'colour': _colour});
         },
       );
     }
@@ -655,6 +670,8 @@ class PersonPage extends StatelessWidget {
             if (s.access.anywhere('staff', 'status')) Tip(icon: Icons.event_busy_outlined, label: 'Status', onPressed: () => _status(context, name, status)),
             if (teacherRow && s.access.anywhere('teachers', 'license'))
               Tip(icon: LucideIcons.idCard, label: 'Licence', onPressed: () => _license(context, name, p['license'] as String?, p['issuer'] as String?)),
+            if (teacherRow && s.access.anywhere('teachers', 'colour'))
+              Tip(icon: Icons.palette_outlined, label: 'Colour', onPressed: () => _colour(context, name, user)),
             if (iOwn && !isOwner && p['member'] == 1) Tip(icon: LucideIcons.shieldCheck, label: 'Owner', onPressed: () => _own(context, name)),
             if (iOwn && isOwner) Tip(icon: LucideIcons.shieldOff, label: 'Disown', onPressed: () => _disown(context, name, d.owners)),
             if (teacherRow && s.access.anywhere('teachers', 'remove'))
@@ -676,6 +693,22 @@ class PersonPage extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _colour(BuildContext context, String name, String user) async {
+    final s = School.of(context);
+    final all = Colours.of(s.db).teacher;
+    final mine = all[user];
+    final v = await pickColour(context, value: mine, taken: {for (final e in all.entries) if (e.key != user) e.value}, title: 'Colour of $name');
+    if (v == null) return;
+    s.sync.act(
+      'teachers',
+      'colour',
+      TeachersColour(user: bytesOf(user), colour: Int64(v)),
+      what: 'Change the colour of $name',
+      local: (l) => l.put('teachers', {'user': bytesOf(user), 'colour': v}),
+    );
+    done('Colour saved.', offline: !s.sync.online);
   }
 
   Future<void> _license(BuildContext context, String name, String? license, String? issuer) async {

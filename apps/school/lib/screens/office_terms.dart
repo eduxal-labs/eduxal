@@ -22,6 +22,7 @@ import 'office_days.dart';
 import '../timetable/bell_store.dart';
 import '../timetable/limits.dart';
 import '../timetable/setup_page.dart' show SetupPage;
+import '../ui/swatches.dart';
 import 'grades_class.dart' show closeStreamNow;
 
 const termTables = {'settings', 'terms', 'streams', 'schedules', 'periods', 'timetables', 'slots', 'placements', 'grades', 'changes'};
@@ -205,10 +206,11 @@ class TermsArea extends StatelessWidget {
               for (final c in rows)
                 SelectableItem(id: hexOf(c['id']), item: Item(
                   icon: Icons.groups_outlined,
+                  leading: SwatchDot(Colours.of(s.db).stream[hexOf(c['id'])], size: 26),
                   title: streamName(s.db, hexOf(c['id'])),
                   waiting: d.waitStreams.contains(hexOf(c['id'])),
                   meta: '${plural(c['n'] as int, 'student')} · ${c['bells'] ?? 'no bell times'}',
-                  onTap: a.anywhere('streams', 'rename') ? () => editClass(context, hexOf(c['id'])) : null,
+                  onTap: a.anywhere('streams', 'rename') || a.anywhere('streams', 'colour') ? () => editClass(context, hexOf(c['id'])) : null,
                 )),
             ],
           ),

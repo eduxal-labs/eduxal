@@ -21,6 +21,7 @@ import '../ui/scope.dart';
 import 'classes_data.dart' show streamName;
 import 'office_a_common.dart' show FormCard;
 import 'office_a_students.dart' show admitStudent, genders, linkGuardian;
+import 'subjects.dart' show chooseSubjects;
 
 /// How many students one file may add.
 const importMost = 1000;
@@ -75,7 +76,11 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
   /// The fields this class has: the official number only when its curriculum asks for one, guardians only for who may add them.
   List<StudentField> _fields(SchoolCtx s, CurriculumNumber? cn) => [
     for (final f in StudentField.values)
-      if (f == StudentField.learner ? cn != null : (f == StudentField.lodging ? boardingOn(s.db) : (!_guardians.contains(f) || s.access.anywhere('guardians', 'link')))) f,
+      if (f == StudentField.subjects ? _optionalOf(s).isNotEmpty : f == StudentField.learner ? cn != null : (f == StudentField.lodging ? boardingOn(s.db) : (!_guardians.contains(f) || s.access.anywhere('guardians', 'link')))) f,
+  ];
+  /// The optional subjects of this class's grade: id and name.
+  List<(String, String)> _optionalOf(SchoolCtx s) => [
+    for (final r in s.db.select('SELECT id, name FROM subjects WHERE optional = 1 AND grade = (SELECT grade FROM streams WHERE id = ?) ORDER BY position, name', [bytesOf(widget.stream)])) (hexOf(r['id']), (r['name'] as String?) ?? ''),
   ];
   static const _guardians = {StudentField.guardian, StudentField.guardianPhone, StudentField.kind};
 
@@ -232,6 +237,7 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
     if (r.lodging != null) lodgingWords[r.lodging!],
     if (r.learner.isNotEmpty) r.learner,
     if (r.phone != null) r.phone!,
+    if (r.subjects.isNotEmpty) r.subjects.join(', '),
     if (r.guardianPhone != null) 'Guardian ${[r.guardian, r.guardianPhone!].where((x) => x.isNotEmpty).join(' ')}',
     ...r.notes,
   ].join(' · ');
@@ -245,15 +251,25 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
+    final optional = _optionalOf(s);
+    final missed = <String>{};
     for (final (i, r) in rows.indexed) {
       final id = admitStudent(s, name: r.name, number: r.number, gender: r.gender, born: r.born, stream: widget.stream, phone: r.phone, learner: r.learner, cn: cn, lodging: boardingOn(s.db) ? r.lodging : null);
+      if (r.subjects.isNotEmpty) {
+        final ids = <String>{};
+        for (final n in r.subjects) {
+          final hit = optional.where((o) => o.$2.toLowerCase() == n.toLowerCase()).firstOrNull;
+          hit == null ? missed.add(n) : ids.add(hit.$1);
+        }
+        if (ids.isNotEmpty) chooseSubjects(s.sync, [hexOf(id)], add: ids.toList());
+      }
       if (r.guardianPhone != null) {
         linkGuardian(s, student: hexOf(id), studentName: r.name, phone: r.guardianPhone!, name: r.guardian, kind: r.kind, primary: true, fees: true, pickup: true);
       }
       // A long list leaves the screen room to draw.
       if (i % 20 == 19) await Future<void>.delayed(Duration.zero);
     }
-    done('${plural(rows.length, 'student')} added to $klass.', offline: !s.sync.online);
+    done('${plural(rows.length, 'student')} added to $klass.${missed.isEmpty ? '' : ' No optional subject is called ${missed.join(', ')}, so they were left out.'}', offline: !s.sync.online);
     if (mounted) Navigator.of(context).pop(true);
   }
 }

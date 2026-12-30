@@ -18,6 +18,7 @@ import '../testing/answer_tools.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
 import '../ui/scope.dart';
+import '../data/takes.dart';
 import 'classes_data.dart' show patch, streamName;
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart' show dateRange, inform, longDate;
@@ -62,7 +63,13 @@ List<PaperToMark> papersToMark(SchoolCtx s) {
        WHERE e.status IN (2, 3) ORDER BY e.starts, sub.position''',
   )) {
     for (final st in markableStreams(s, p)) {
-      final kids = s.db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(st)]);
+      // only those who take the subject (optional and joint subjects)
+      final takes = Takes.of(s.db);
+      final sub = p['subject'] == null ? null : hexOf(p['subject']);
+      final kids = [
+        for (final r in s.db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(st)]))
+          if (sub == null || takes.takes(hexOf(r['student']), sub)) r,
+      ].length;
       final got = s.db.count('SELECT count(*) FROM results r JOIN placements pl ON pl.student = r.student AND pl.stream = ? AND pl."left" IS NULL WHERE r.item = ?', [
         bytesOf(st),
         p['id'],
@@ -505,12 +512,18 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
          LEFT JOIN subjects sub ON sub.id = p.subject WHERE p.id = ?''',
       [bytesOf(widget.paper)],
     );
-    _kids = db.select(
-      '''SELECT st.id, st.name, st.number, r.score FROM placements pl JOIN students st ON st.id = pl.student
-         LEFT JOIN results r ON r.student = st.id AND r.item = ?
-         WHERE pl.stream = ? AND pl."left" IS NULL ORDER BY st.name''',
-      [bytesOf(widget.paper), bytesOf(widget.stream)],
-    );
+    final takes = Takes.of(db);
+    final sub = db.value('SELECT subject FROM papers WHERE id = ?', [bytesOf(widget.paper)]);
+    // a list of those who take the subject; a student who dropped it keeps the marks they have, and shows while they have one
+    _kids = [
+      for (final k in db.select(
+        '''SELECT st.id, st.name, st.number, r.score FROM placements pl JOIN students st ON st.id = pl.student
+           LEFT JOIN results r ON r.student = st.id AND r.item = ?
+           WHERE pl.stream = ? AND pl."left" IS NULL ORDER BY st.name''',
+        [bytesOf(widget.paper), bytesOf(widget.stream)],
+      ))
+        if (sub == null || k['score'] != null || takes.takes(hexOf(k['id']), hexOf(sub))) k,
+    ];
     for (final k in _kids) {
       final id = hexOf(k['id']);
       _was[id] = k['score'] as int?;
