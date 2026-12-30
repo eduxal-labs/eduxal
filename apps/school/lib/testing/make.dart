@@ -21,7 +21,7 @@ const makeKinds = [
   'terms', 'grades', 'streams', 'subjects_teachers', 'class_teachers', 'students', 'placements', 'guardians', 'teachers', 'staff',
   'departments', 'bells', 'timetable', 'attendance', 'assessments', 'homework', 'exams', 'conditions', 'visits', 'stock', 'doses',
   'restocks', 'incidents', 'damages', 'structures', 'invoices', 'payments', 'waivers', 'expenses', 'purchases', 'payroll', 'books',
-  'loans', 'boarding', 'rolls', 'meals', 'labs', 'assets', 'notices', 'enrolments', 'meetings', 'practice',
+  'sponsorship', 'recon', 'loans', 'boarding', 'rolls', 'meals', 'labs', 'assets', 'notices', 'enrolments', 'meetings', 'practice',
 ];
 
 /// The place a page's maker belongs to: the kind, and the page's own context (this student, this class, this structure …)
