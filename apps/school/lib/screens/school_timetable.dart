@@ -34,7 +34,7 @@ void _setPref(String k, String? v) {
 }
 
 /// May this person read the whole school's timetable (all four views), and not only their own lessons?
-bool mayReadWholeTimetable(SchoolCtx s, {bool draft = false}) => s.access.owner || s.access.can('slots', draft ? 'drafts' : 'view');
+bool mayReadWholeTimetable(SchoolCtx s, {bool draft = false}) => s.access.wholeTimetable(draft: draft);
 
 class TimetablePage extends StatefulWidget {
   const TimetablePage({super.key, required this.id, this.stream});
@@ -50,6 +50,9 @@ class _TimetablePageState extends State<TimetablePage> {
   TtViewKind kind = TtViewKind.full;
   bool colour = true;
   String? grade, teacher, subject;
+
+  /// Whose lessons someone without the whole timetable looks at: null their own, or one of their children (or the student they are).
+  String? who;
   int? day;
   bool _ready = false;
 
@@ -100,6 +103,10 @@ class _TimetablePageState extends State<TimetablePage> {
         'joints',
         'joint_members',
         'joint_classes',
+        'joint_students',
+        'takes',
+        'placements',
+        'students',
         'grades',
         'settings',
       },
@@ -107,28 +114,34 @@ class _TimetablePageState extends State<TimetablePage> {
       builder: (context, full) {
         final whole = mayReadWholeTimetable(s, draft: full.status == 0);
         // someone who may not read the whole timetable sees their own lessons and nothing else
-        final book = whole ? full : full.only(teacher: s.me);
+        final students = whole ? const <({String id, String name, String stream})>[] : _students(s);
+        final own = whole ? full : full.only(teacher: s.me);
+        final kid = students.where((x) => x.id == who).firstOrNull ?? (own.lessons.isEmpty ? students.firstOrNull : null);
+        final book = kid == null ? own : TtBook.load(s.db, widget.id, weekdays: teachingWeekdays(readDays(s.db)), student: kid.id);
         final grades = book.grades;
         final teachers = book.teachersWithLessons, subjects = book.subjectsWithLessons;
         final g = grades.any((x) => x.id == grade) ? grade : grades.firstOrNull?.id;
         final t = teachers.contains(teacher) ? teacher : (teachers.contains(s.me) ? s.me : teachers.firstOrNull);
         final sub = subjects.contains(subject) ? subject : subjects.firstOrNull;
-        final shownKind = whole ? kind : TtViewKind.teacher;
+        final shownKind = whole ? kind : (kid == null ? TtViewKind.teacher : TtViewKind.grades);
         final today = teachingWeekdays(readDays(s.db));
-        final oneDay = !wide && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades);
+        final oneDay = !wide && kid == null && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades);
         final d = today.contains(day) ? day : today.firstOrNull;
-        final layout = switch (shownKind) {
+        final layout = kid != null ? studentLayout(book, kid.stream) : switch (shownKind) {
           TtViewKind.full => fullLayout(book, onlyDay: oneDay ? d : null, narrow: oneDay),
           TtViewKind.grades => g == null ? null : gradeLayout(book, g, onlyDay: oneDay ? d : null, narrow: oneDay),
           TtViewKind.teacher => t == null ? null : teacherLayout(book, whole ? t : s.me),
           TtViewKind.subject => sub == null ? null : subjectLayout(book, sub),
         };
-        final title = whole ? book.name : 'My lessons';
+        final title = whole ? book.name : (kid == null || kid.id == s.access.self ? 'My lessons' : kid.name);
         final controls = _controls(
           context,
           s,
           book,
           whole: whole,
+          kid: kid,
+          students: students,
+          teaches: own.lessons.isNotEmpty,
           kind: shownKind,
           grades: grades,
           teachers: teachers,
@@ -147,7 +160,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 child: Note('This timetable has no lessons here on this device.', tint: Tint.muted),
               )
             : TtGrid(
-                key: ValueKey('${shownKind.name}-${g ?? ''}-${t ?? ''}-${sub ?? ''}-${oneDay ? d : 0}'),
+                key: ValueKey('${shownKind.name}-${g ?? ''}-${t ?? ''}-${sub ?? ''}-${oneDay ? d : 0}-${kid?.id ?? ''}'),
                 book: book,
                 layout: layout,
                 kind: shownKind,
@@ -218,11 +231,22 @@ class _TimetablePageState extends State<TimetablePage> {
     );
   }
 
+  /// The students this person sees the timetable of: their children, or themselves. With the class each is in now.
+  List<({String id, String name, String stream})> _students(SchoolCtx s) => [
+    for (final id in {...s.access.children, ?s.access.self})
+      if (s.db.first('SELECT st.name, p.stream FROM students st JOIN placements p ON p.student = st.id AND p."left" IS NULL WHERE st.id = ? LIMIT 1', [bytesOf(id)])
+          case final r?)
+        (id: id, name: (r['name'] as String?) ?? '', stream: hexOf(r['stream'])),
+  ];
+
   Widget _controls(
     BuildContext context,
     SchoolCtx s,
     TtBook book, {
     required bool whole,
+    required ({String id, String name, String stream})? kid,
+    required List<({String id, String name, String stream})> students,
+    required bool teaches,
     required TtViewKind kind,
     required List<({String id, String name})> grades,
     required List<String> teachers,
@@ -275,10 +299,20 @@ class _TimetablePageState extends State<TimetablePage> {
                         days: days,
                         school: s.name,
                         whole: whole,
+                        sections: kid == null || layout.rows.isEmpty ? null : [TtSection(kid.name, layout, kind)],
                       ),
               ),
             ],
           ),
+          if (!whole && students.length + (teaches ? 1 : 0) > 1) ...[
+            const SizedBox(height: 10),
+            Segments<String>(
+              items: [if (teaches) ('', 'My lessons'), for (final x in students) (x.id, x.name)],
+              value: kid?.id ?? '',
+              expand: false,
+              onChanged: (v) => setState(() => who = v),
+            ),
+          ],
           if (whole && kind == TtViewKind.grades && grades.length > 1) ...[
             const SizedBox(height: 10),
             Segments<String>(

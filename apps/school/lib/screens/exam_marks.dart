@@ -57,24 +57,22 @@ class PaperToMark {
 /// Papers of exams open for marking that this user can mark, class by class.
 List<PaperToMark> papersToMark(SchoolCtx s) {
   final out = <PaperToMark>[];
+  // only those who take the subject (optional and joint subjects)
+  final takes = Takes.of(s.db);
   for (final p in s.db.select(
     '''SELECT p.id, p.grade, p.subject, e.name AS exam, sub.name || coalesce(' · ' || (SELECT f.name FROM formats f WHERE f.id = p.format), '') AS subject_name FROM papers p
        JOIN exams e ON e.id = p.exam LEFT JOIN subjects sub ON sub.id = p.subject
        WHERE e.status IN (2, 3) ORDER BY e.starts, sub.position''',
   )) {
     for (final st in markableStreams(s, p)) {
-      // only those who take the subject (optional and joint subjects)
-      final takes = Takes.of(s.db);
       final sub = p['subject'] == null ? null : hexOf(p['subject']);
       final kids = [
         for (final r in s.db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(st)]))
           if (sub == null || takes.takes(hexOf(r['student']), sub)) r,
-      ].length;
-      final got = s.db.count('SELECT count(*) FROM results r JOIN placements pl ON pl.student = r.student AND pl.stream = ? AND pl."left" IS NULL WHERE r.item = ?', [
-        bytesOf(st),
-        p['id'],
-      ]);
-      out.add(PaperToMark(hexOf(p['id']), st, '${p['exam']} · ${p['subject_name'] ?? 'Paper'}', streamName(s.db, st), got, kids));
+      ];
+      final marked = {for (final r in s.db.select('SELECT student FROM results WHERE item = ?', [p['id']])) hexOf(r['student'])};
+      final got = kids.where((r) => marked.contains(hexOf(r['student']))).length;
+      out.add(PaperToMark(hexOf(p['id']), st, '${p['exam']} · ${p['subject_name'] ?? 'Paper'}', streamName(s.db, st), got, kids.length));
     }
   }
   return out;
@@ -127,7 +125,7 @@ class ExamPage extends StatelessWidget {
       tables: const {'exams', 'papers', 'results', 'placements', 'streams', 'subjects', 'grades'},
       query: (db, s) => (
         db.first('SELECT * FROM exams WHERE id = ?', [bytesOf(exam)]),
-        db.select(
+        _withTakers(db, db.select(
           '''SELECT p.*, g.name AS grade_name, sub.name || coalesce(' · ' || (SELECT f.name FROM formats f WHERE f.id = p.format), '') AS subject_name,
                     (SELECT count(*) FROM results r WHERE r.item = p.id) AS got,
                     (SELECT count(*) FROM placements pl JOIN streams st ON st.id = pl.stream
@@ -135,7 +133,7 @@ class ExamPage extends StatelessWidget {
              FROM papers p LEFT JOIN grades g ON g.id = p.grade LEFT JOIN subjects sub ON sub.id = p.subject
              WHERE p.exam = ? ORDER BY g.position, sub.position''',
           [bytesOf(exam)],
-        ),
+        )),
       ),
       builder: (context, v) {
         final (e, papers) = v;
@@ -422,6 +420,24 @@ Future<void> editPaper(BuildContext context, Map<String, Object?> p) async {
   if (ok) done('Paper saved.', offline: !s.sync.online);
 }
 
+/// Papers of an exam with how many marks to expect: of an optional or joint subject, only from the students who take it.
+List<Map<String, Object?>> _withTakers(Db db, List<Map<String, Object?>> papers) {
+  final takes = Takes.of(db);
+  return [
+    for (final p in papers)
+      if (p['subject'] == null || !takes.chosen(hexOf(p['subject'])))
+        p
+      else
+        {
+          ...p,
+          'kids': db
+              .select('SELECT DISTINCT pl.student FROM placements pl JOIN streams st ON st.id = pl.stream WHERE st.grade = ? AND st.closed IS NULL AND pl."left" IS NULL', [p['grade']])
+              .where((r) => takes.takes(hexOf(r['student']), hexOf(p['subject'])))
+              .length,
+        },
+  ];
+}
+
 /// papers.add: which paper (grade, subject and, where the curriculum splits it, the paper format), marks and the day.
 /// Formats apply from a term of the year (formats.term; null = all year): only those due by the exam's term are offered.
 /// A subject with no format due yet is one undivided paper.
@@ -430,7 +446,7 @@ Future<void> addPaper(BuildContext context, {required Map<String, Object?> exam}
   final grades = s.db.select('SELECT id, name FROM grades ORDER BY position, name');
   if (grades.isEmpty) return toast('The school has no grades yet.', bad: true);
   final termNo = (s.db.value('SELECT t.number FROM exams e JOIN terms t ON t.id = e.term WHERE e.id = ?', [exam['id']]) as int?) ?? 0;
-  final subjects = s.db.select('SELECT s.id, s.name, s.grade, g.name AS grade_name FROM subjects s JOIN grades g ON g.id = s.grade ORDER BY g.position, s.position');
+  final subjects = s.db.select('SELECT s.id, s.name, s.grade, g.name AS grade_name FROM subjects s JOIN grades g ON g.id = s.grade WHERE ${withExams('s')} ORDER BY g.position, s.position');
   final have = {
     for (final p in s.db.select('SELECT subject, format FROM papers WHERE exam = ?', [exam['id']])) '${hexOf(p['subject'])}:${p['format'] == null ? '' : hexOf(p['format'])}',
   };

@@ -265,16 +265,20 @@ class _TtGridState extends State<TtGrid> {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(
+                  // one word (a day) shrinks to fit rather than break in the middle
+                  child: _fitWord(
                     r.labels[i],
-                    // the day and the class are bold; the grade is the lighter word between them
-                    style: Ex.text(
-                      size: 13.5,
-                      weight: i == 1 && r.labels.length == 3 ? FontWeight.w600 : FontWeight.w800,
-                      color: i == 1 && r.labels.length == 3 ? kMuted : Ex.ink,
+                    Text(
+                      r.labels[i],
+                      // the day and the class are bold; the grade is the lighter word between them
+                      style: Ex.text(
+                        size: 13.5,
+                        weight: i == 1 && r.labels.length == 3 ? FontWeight.w600 : FontWeight.w800,
+                        color: i == 1 && r.labels.length == 3 ? kMuted : Ex.ink,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
@@ -406,6 +410,8 @@ class _TtGridState extends State<TtGrid> {
     ];
   }
 }
+
+Widget _fitWord(String word, Widget text) => word.contains(' ') ? text : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: text);
 
 /// Everything about one lesson (what a cell only has room to hint at).
 void showLesson(BuildContext context, TtBook b, TtLesson l) {

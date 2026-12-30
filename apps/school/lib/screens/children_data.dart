@@ -562,7 +562,7 @@ Week weekOf(Db db, Kid k) {
     [bytesOf(k.stream!)],
   );
   // only the subjects this child takes (compulsory ones, the optional ones chosen, and the member of a joint subject they chose)
-  final rows = [for (final r in all) if (r['sid'] == null || takes.takes(k.id, hexOf(r['sid']))) r];
+  final rows = [for (final r in all) if (r['sid'] == null || takes.attends(k.id, hexOf(r['sid']), r['member'] == null ? null : hexOf(r['member']))) r];
   // the bell times the lessons sit in (a class whose bell times changed since still has its lessons in the old ones)
   final own = scheduleOfLessons(db, [for (final r in rows) r['period']]);
   final schedule = own != null ? bytesOf(own) : (k.schedule != null ? bytesOf(k.schedule!) : null);

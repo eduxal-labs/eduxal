@@ -18,7 +18,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/swatches.dart';
 import 'joints_ui.dart';
-import 'office_b_common.dart' show Toggle;
+import 'records_kit.dart' show pickAction;
 
 /// May this person set up subjects (add their own, say which are optional, make joint subjects)?
 bool maySetUpSubjects(SchoolCtx s) => mayManageSubjects(s.access);
@@ -114,7 +114,8 @@ class _SubjectsPageState extends State<SubjectsPage> {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final may = maySetUpSubjects(s);
+    final may = s.access.anywhere('subjects', 'setup'), mayAdd = s.access.anywhere('subjects', 'add');
+    final mayTake = s.access.anywhere('takes', 'choose'), mayJoin = s.access.anywhere('joints', 'make'), mayGroup = s.access.anywhere('subject_groups', 'add');
     return SchoolWatch<GradeData>(
       tables: const {
         'grades',
@@ -148,28 +149,28 @@ class _SubjectsPageState extends State<SubjectsPage> {
           actions: [
             if (may && g != null)
               Tip(icon: Icons.copy_outlined, label: 'Copy', hint: 'Copy compulsory and optional to other grades', onPressed: () => copyToGrades(context, d)),
-            if (may && g != null)
+            if (mayAdd && g != null)
               Tip(icon: Icons.add, label: 'Add', hint: 'Add a subject of the school', primary: true, onPressed: () => addOwnSubject(context, g)),
           ],
           children: [
             const SizedBox(height: 12),
-            if (d.grades.length > 1)
-              Segments<String>(items: [for (final x in d.grades) (x.id, x.name)], value: g!, expand: false, onChanged: (v) => setState(() => grade = v)),
+            if (d.grades.length > 1 && g != null)
+              Segments<String>(items: [for (final x in d.grades) (x.id, x.name)], value: g, expand: false, onChanged: (v) => setState(() => grade = v)),
             if (g == null) const Note('The school has no grades yet.', tint: Tint.muted),
             if (g != null) ...[
               Group(
                 title: 'Compulsory · every student takes them',
                 top: 18,
                 empty: 'None: every subject of this grade is optional.',
-                children: [for (final x in compulsory) _row(context, s, x, may)],
+                children: [for (final x in compulsory) _row(context, s, d, x)],
               ),
               Group(
                 title: 'Optional · students choose',
                 top: 22,
                 empty: may ? 'None yet. Open a subject to say that students choose it.' : 'None.',
-                children: [for (final x in optional) _row(context, s, x, may)],
+                children: [for (final x in optional) _row(context, s, d, x)],
               ),
-              if (d.groups.isNotEmpty || (may && optional.isNotEmpty))
+              if (d.groups.isNotEmpty || (mayGroup && optional.isNotEmpty))
                 Group(
                   title: 'Groups of optional subjects',
                   top: 22,
@@ -179,14 +180,14 @@ class _SubjectsPageState extends State<SubjectsPage> {
                         icon: Icons.join_outlined,
                         title: grp.name,
                         meta: '${grp.count == 0 ? 'Any number' : 'Choose ${grp.count}'} of ${grp.subjects.isEmpty ? 'none yet' : grp.subjects.join(', ')}',
-                        chevron: may,
-                        onTap: may ? () => editGroup(context, g, grp) : null,
+                        chevron: mayGroup,
+                        onTap: mayGroup ? () => changeGroup(context, g, grp) : null,
                       ),
-                    if (may) Item(icon: Icons.add, title: 'Add a group', tint: Tint.teal, onTap: () => editGroup(context, g, null)),
+                    if (mayGroup) Item(icon: Icons.add, title: 'Add a group', tint: Tint.teal, onTap: () => editGroup(context, g, null)),
                   ],
                 ),
-              JointsGroup(grade: g, joints: d.joints, may: may),
-              if (may && optional.isNotEmpty)
+              JointsGroup(grade: g, joints: d.joints, may: mayJoin),
+              if (mayTake && optional.isNotEmpty)
                 Group(
                   title: 'Who takes what',
                   top: 22,
@@ -208,14 +209,32 @@ class _SubjectsPageState extends State<SubjectsPage> {
     );
   }
 
-  Widget _row(BuildContext context, SchoolCtx s, SubjectRow x, bool may) => Item(
+  Widget _row(BuildContext context, SchoolCtx s, GradeData d, SubjectRow x) {
+    final a = s.access;
+    final actions = [
+      if (a.anywhere('subjects', 'setup') || (x.own && a.anywhere('subjects', 'edit'))) ('edit', 'Edit'),
+      if (x.own && d.grades.length > 1 && a.anywhere('subjects', 'spread')) ('spread', 'Copy to other grades'),
+      if (x.own && a.anywhere('subjects', 'remove')) ('remove', 'Remove'),
+    ];
+    Future<void> open() async {
+      final what = actions.length == 1 ? actions.first.$1 : await pickAction(context, title: x.name, actions: actions);
+      if (what == null || !context.mounted) return;
+      return switch (what) {
+        'spread' => spreadSubject(context, d, x),
+        'remove' => removeOwnSubject(context, x),
+        _ => editSubject(context, x),
+      };
+    }
+
+    return Item(
     icon: Icons.book_outlined,
     leading: SwatchDot(x.colour, size: 30, letter: x.name.isEmpty ? null : x.name[0].toUpperCase()),
     title: x.name,
     meta: [if (x.own) 'The school\'s own', if (!x.exams) 'No exams or report cards', if (x.optional) '${x.takers} take it'].join(' · '),
-    chevron: may,
-    onTap: may ? () => editSubject(context, x) : null,
+    chevron: actions.isNotEmpty,
+    onTap: actions.isEmpty ? null : open,
   );
+  }
 }
 
 // ---------- the school's own subjects ----------
@@ -280,14 +299,15 @@ Future<void> editSubject(BuildContext context, SubjectRow x) async {
     for (final g in s.db.select('SELECT id, name FROM subject_groups WHERE grade = ? ORDER BY name', [grade])) (hexOf(g['id']), (g['name'] as String?) ?? ''),
   ];
   var colour = x.colour;
+  final setsUp = s.access.anywhere('subjects', 'setup'), edits = x.own && s.access.anywhere('subjects', 'edit');
   final ok = await openForm(
     context,
     title: x.name,
     intro: x.own ? null : 'A subject of the curriculum: its name and colour come from Eduxal. Here you say whether students choose it.',
     submit: 'Save',
     fields: [
-      if (x.own) FieldSpec('name', 'Name', value: x.name, required: true, max: 80),
-      if (x.own)
+      if (edits) FieldSpec('name', 'Name', value: x.name, required: true, max: 80),
+      if (edits)
         FieldSpec(
           'colour',
           'Colour',
@@ -299,19 +319,30 @@ Future<void> editSubject(BuildContext context, SubjectRow x) async {
             },
           ),
         ),
-      if (x.own)
+      if (edits)
         FieldSpec('exams', 'Has exams and report cards', type: FieldType.checkbox, value: x.exams, hint: 'Off: only timetable, teachers and lesson registers.'),
-      FieldSpec(
-        'optional',
-        'Students choose this subject',
-        type: FieldType.checkbox,
-        value: x.optional,
-        hint: 'On: it is optional, and each student takes it only when chosen for them. Everyone who has it now keeps it until you change it.',
-      ),
-      if (groups.isNotEmpty) FieldSpec('pick', 'Group of optional subjects', type: FieldType.select, value: x.pick ?? '', options: [('', 'None'), ...groups]),
+      if (setsUp)
+        FieldSpec(
+          'optional',
+          'Students choose this subject',
+          type: FieldType.checkbox,
+          value: x.optional,
+          hint: 'On: it is optional, and each student takes it only when chosen for them. Everyone who has it now keeps it until you change it.',
+        ),
+      if (setsUp && groups.isNotEmpty) FieldSpec('pick', 'Group of optional subjects', type: FieldType.select, value: x.pick ?? '', options: [('', 'None'), ...groups]),
     ],
     onSubmit: (v) async {
-      if (x.own) {
+      if (setsUp && x.optional && !v.flag('optional') && x.takers > 0) {
+        final yes = await confirm(
+          context,
+          title: 'Everyone takes ${x.name}?',
+          body: 'It becomes compulsory for the whole grade, and the list of the ${x.takers} who chose it goes. Marks stay.',
+          yes: 'Compulsory',
+          danger: true,
+        );
+        if (!yes) throw 'Nothing was changed.';
+      }
+      if (edits) {
         final name = v.text('name') ?? x.name;
         if (name != x.name || colour != x.colour || v.flag('exams') != x.exams) {
           final change = <String, Object?>{};
@@ -332,6 +363,7 @@ Future<void> editSubject(BuildContext context, SubjectRow x) async {
           );
         }
       }
+      if (!setsUp) return;
       final want = v.flag('optional');
       final pick = want && groups.isNotEmpty && (v['pick'] as String? ?? '').isNotEmpty ? v['pick'] as String : null;
       if (want != x.optional || pick != x.pick) {
@@ -342,9 +374,44 @@ Future<void> editSubject(BuildContext context, SubjectRow x) async {
   if (ok) done('Saved.', offline: !s.sync.online);
 }
 
+/// Adds a subject the school made to other grades too (a grade that has one by that name keeps its own).
+Future<void> spreadSubject(BuildContext context, GradeData d, SubjectRow x) async {
+  final s = School.of(context);
+  bool has(String grade) => s.db.count('SELECT count(*) FROM subjects WHERE grade = ? AND lower(trim(name)) = ?', [bytesOf(grade), x.name.trim().toLowerCase()]) > 0;
+  final others = [
+    for (final g in d.grades)
+      if (g.id != d.grade && !has(g.id)) g,
+  ];
+  if (others.isEmpty) return toast('Every other grade already has a subject called ${x.name}.');
+  final ok = await openForm(
+    context,
+    title: 'Copy ${x.name}',
+    intro: 'It is added to the grades you choose, with its colour and whether it has exams.',
+    submit: 'Copy',
+    fields: [
+      FieldSpec('to', 'To', type: FieldType.multi, options: [for (final g in others) (g.id, g.name)], required: true),
+    ],
+    onSubmit: (v) async {
+      final to = v.many('to');
+      if (to.isEmpty) throw 'Choose a grade.';
+      for (final g in to) {
+        saveNewSubject(s.sync, grade: g, name: x.name, colour: x.colour, exams: x.exams);
+      }
+    },
+  );
+  if (ok) done('Copied.', offline: !s.sync.online);
+}
+
 /// Removes a subject the school made (only while nothing uses it).
 Future<void> removeOwnSubject(BuildContext context, SubjectRow x) async {
   final s = School.of(context);
+  // what the school would refuse is said here at once
+  final id = bytesOf(x.id);
+  for (final (table, words) in [('allocations', 'a teacher has it in a class'), ('joint_members', 'it is in a joint subject'), ('papers', 'it has exam papers'), ('limits', 'a timetable rule names it')]) {
+    if (s.db.count('SELECT count(*) FROM $table WHERE subject = ?', [id]) > 0) {
+      return toast('${x.name} cannot be removed yet: $words. Take that away first.', bad: true);
+    }
+  }
   final yes = await confirm(
     context,
     title: 'Remove ${x.name}?',
@@ -396,6 +463,29 @@ void setOptional(SchoolSync sync, List<(String id, bool optional, String? pick)>
 }
 
 // ---------- groups of optional subjects ----------
+
+/// A group that is there: change it, or take it away (its subjects stay optional, in no group).
+Future<void> changeGroup(BuildContext context, String grade, GroupRow g) async {
+  final s = School.of(context);
+  final what = !s.access.anywhere('subject_groups', 'remove') ? 'edit' : await pickAction(context, title: g.name, actions: const [('edit', 'Edit'), ('remove', 'Remove')]);
+  if (what == null || !context.mounted) return;
+  if (what == 'edit') return editGroup(context, grade, g);
+  final yes = await confirm(context, title: 'Remove the group ${g.name}?', body: 'Its subjects stay optional, in no group. What students chose stays.', yes: 'Remove', danger: true);
+  if (!yes) return;
+  s.sync.act(
+    'subject_groups',
+    'remove',
+    SubjectGroupsRemove(id: bytesOf(g.id)),
+    what: 'Remove the group ${g.name}',
+    local: (l) {
+      for (final r in s.db.select('SELECT id FROM subjects WHERE pick = ?', [bytesOf(g.id)])) {
+        l.put('subjects', {'id': r['id'], 'pick': null});
+      }
+      l.remove('subject_groups', {'id': bytesOf(g.id)});
+    },
+  );
+  done('Group removed.', offline: !s.sync.online);
+}
 
 Future<void> editGroup(BuildContext context, String grade, GroupRow? g) async {
   final s = School.of(context);
@@ -467,6 +557,7 @@ Future<void> copyToGrades(BuildContext context, GradeData d) async {
       if (g.id != from) g,
   ];
   if (others.isEmpty) return toast('There is no other grade to copy to.', bad: true);
+  var chosen = const <String>[];
   final ok = await openForm(
     context,
     title: 'Copy to other grades',
@@ -479,6 +570,7 @@ Future<void> copyToGrades(BuildContext context, GradeData d) async {
     onSubmit: (v) async {
       final to = v.many('to');
       if (to.isEmpty) throw 'Choose a grade.';
+      chosen = to.toList();
       for (final g in to) {
         for (final r in s.db.select('SELECT id, name, optional, pick FROM subjects WHERE grade = ?', [bytesOf(from)])) {
           final match = s.db.first('SELECT id, optional FROM subjects WHERE grade = ? AND lower(name) = ?', [
@@ -517,10 +609,10 @@ Future<void> copyToGrades(BuildContext context, GradeData d) async {
   );
   if (!ok || !context.mounted) return;
   final left = <String>{};
-  for (final g in others) {
-    left.addAll(copyPreview(s.db, from, g.id).unmatched);
+  for (final g in chosen) {
+    left.addAll(copyPreview(s.db, from, g).unmatched);
   }
-  done(left.isEmpty ? 'Copied.' : 'Copied. No match in some grades for: ${left.join(', ')}.', offline: !s.sync.online);
+  done(left.isEmpty ? 'Copied.' : 'Copied. No subject of that name in some of those grades: ${left.join(', ')}.', offline: !s.sync.online);
 }
 
 // ---------- who takes what ----------
@@ -558,6 +650,7 @@ class TakesGridPage extends StatelessWidget {
       },
       builder: (context, d) {
         final wide = isWide(context);
+        final may = s.access.can('takes', 'choose', [(scope: Scope.stream, object: stream)]);
         Widget cell(String student, SubjectRow x) {
           final on = d.has.contains('$student|${x.id}');
           return SizedBox(
@@ -568,7 +661,7 @@ class TakesGridPage extends StatelessWidget {
               toggled: on,
               label: x.name,
               child: InkWell(
-                onTap: () => chooseSubjects(s.sync, [student], add: on ? const [] : [x.id], remove: on ? [x.id] : const []),
+                onTap: !may ? null : () => chooseSubjects(s.sync, [student], add: on ? const [] : [x.id], remove: on ? [x.id] : const []),
                 child: Center(
                   child: on
                       ? Icon(Icons.check_circle, color: swatch(x.colour), size: 26)
@@ -610,7 +703,7 @@ class TakesGridPage extends StatelessWidget {
                           SizedBox(
                             width: 92,
                             child: InkWell(
-                              onTap: () => _everyone(context, s, d.students, x),
+                              onTap: !may ? null : () => _everyone(context, s, d.students, x),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                                 child: Column(
@@ -716,16 +809,24 @@ class StudentSubjects extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final may = s.access.anywhere('takes', 'choose');
-    return SchoolWatch<({List<SubjectRow> mine, List<SubjectRow> optional, Set<String> takes})>(
+    final stream = s.db.value('SELECT stream FROM placements WHERE student = ? AND "left" IS NULL LIMIT 1', [bytesOf(student)]);
+    final chain = <Place>[(scope: Scope.student, object: student), if (stream != null) (scope: Scope.stream, object: hexOf(stream))];
+    final may = s.access.can('takes', 'choose', chain), mayJoin = s.access.can('joints', 'assign', chain);
+    return SchoolWatch<({List<JointRow> missing, List<SubjectRow> mine, List<SubjectRow> optional, Set<String> takes})>(
       tables: const {'subjects', 'takes', 'placements', 'streams', 'joint_members', 'joint_classes', 'joint_students', 'subject_groups'},
       query: (db, s) {
         final grade = db.value('SELECT s.grade FROM placements p JOIN streams s ON s.id = p.stream WHERE p.student = ? AND p."left" IS NULL LIMIT 1', [
           bytesOf(student),
         ]);
-        final d = loadGrade(db, grade == null ? null : hexOf(grade));
+        // in no class now: they take nothing here (never the subjects of some other grade)
+        if (grade == null) return (missing: const <JointRow>[], mine: const <SubjectRow>[], optional: const <SubjectRow>[], takes: const <String>{});
+        final d = loadGrade(db, hexOf(grade));
         final takes = Takes.of(db);
         return (
+          missing: [
+            for (final j in d.joints)
+              if (takes.missingChoice(j.id, student)) j,
+          ],
           mine: [
             for (final x in d.subjects)
               if (takes.takes(student, x.id)) x,
@@ -741,7 +842,7 @@ class StudentSubjects extends StatelessWidget {
         );
       },
       builder: (context, d) {
-        if (d.mine.isEmpty && d.optional.isEmpty) return const SizedBox.shrink();
+        if (d.mine.isEmpty && d.optional.isEmpty && d.missing.isEmpty) return const SizedBox.shrink();
         return Group(
           title: 'Subjects',
           top: 22,
@@ -752,6 +853,17 @@ class StudentSubjects extends StatelessWidget {
                 leading: SwatchDot(x.colour, size: 26),
                 title: x.name,
                 meta: x.optional ? 'Chosen' : (x.own ? 'The school\'s own' : null),
+              ),
+            for (final j in d.missing)
+              Item(
+                icon: Icons.person_search_outlined,
+                title: 'No choice yet in ${j.name}',
+                meta: 'One of ${j.members.map((m) => m.subjectName).toSet().join(', ')}',
+                tint: Tint.amber,
+                tag: mayJoin ? 'Choose' : null,
+                tagTint: Tint.amber,
+                chevron: mayJoin,
+                onTap: mayJoin ? () => chooseMember(context, s, j, [student]) : null,
               ),
             if (may && d.optional.isNotEmpty)
               Item(
@@ -800,10 +912,3 @@ class StudentSubjects extends StatelessWidget {
     if (ok) done('Saved.', offline: !s.sync.online);
   }
 }
-
-/// A row of toggles that says, for the subjects of a grade, which a student takes: used by the import and by lists that filter on it.
-Widget takesChips(Set<String> names, Set<String> chosen, void Function(String) toggle) => Wrap(
-  spacing: 6,
-  runSpacing: 6,
-  children: [for (final n in names) Toggle(n, on: chosen.contains(n), onTap: () => toggle(n))],
-);

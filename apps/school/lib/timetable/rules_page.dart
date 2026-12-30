@@ -148,6 +148,8 @@ class _RulesPageState extends State<RulesPage> {
     final day = weekdays[tab.clamp(0, weekdays.length - 1)];
     final cur = days![day]!;
     final slots = times[day] ?? const [];
+    // "Only" speaks for the whole week: a day it does not name is not one of the allowed times (the generator and the school both hold to that)
+    final only = (days!.values.where((d) => d.mode == 1).toList()..sort((a, b) => a.strong == b.strong ? 0 : (a.strong ? -1 : 1))).firstOrNull;
     void set(void Function() f) => setState(f);
     return DrillPage(
       title: who,
@@ -173,8 +175,21 @@ class _RulesPageState extends State<RulesPage> {
         Text(switch (cur.mode) {
           0 => widget.teacher != null ? 'Away: no lesson of theirs at the times you tap.' : 'No lesson of this subject at the times you tap.',
           1 => widget.teacher != null ? 'They teach only at the times you tap.' : 'This subject is taught only at the times you tap.',
-          _ => 'No rule for this day: lessons can go at any time.',
+          _ => only == null
+              ? 'No rule for this day: lessons can go at any time.'
+              : 'Another day says Only, so ${only.strong ? 'nothing goes on this day' : 'lessons go on this day only when nothing else fits'}.',
         }, style: Ex.text(size: 13.5, color: kMuted)),
+        if (cur.free && only != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: OutlinedButton(
+                onPressed: () => set(() => days![day] = DayRule(mode: 1, strong: only.strong)),
+                child: const Text('Allow the whole day'),
+              ),
+            ),
+          ),
         if (!cur.free) ...[
           const SizedBox(height: 14),
           Wrap(

@@ -248,12 +248,60 @@ String _words(TtJoint j, int span, bool noTime, Map<String, int> why) {
   };
 }
 
+/// A joint lesson of the timetable being kept stays only when it is still whole: a class or member that was added since has no slot in it, and
+/// the school refuses a timetable with a torn joint lesson. Such a lesson, and one over the week the joint subject has now, is placed again.
+TtInput _wholeJointsOnly(TtInput input, List<TtJoint> joints) {
+  final jointOf = {
+    for (final j in joints)
+      for (final a in j.allocations) a.id: j,
+  };
+  if (!input.keep.any((k) => jointOf.containsKey(k.allocation))) return input;
+  final streams = {for (final s in input.streams) s.id: s};
+  final groups = <String, List<TtPlacement>>{};
+  for (final k in input.keep) {
+    final j = jointOf[k.allocation];
+    if (j == null) continue;
+    final starts = streams[k.stream]?.on(k.day).where((p) => p.id == k.period).firstOrNull?.starts;
+    (groups['${j.id}|${k.day}|$starts|${k.span}'] ??= []).add(k);
+  }
+  final drop = <TtPlacement>{}, week = <String, int>{};
+  for (final g in groups.values) {
+    final j = jointOf[g.first.allocation]!;
+    final whole = {for (final k in g) k.allocation}.containsAll([for (final a in j.allocations) a.id]);
+    final total = (week[j.id] ?? 0) + g.first.span;
+    if (!whole || (j.weekly > 0 && total > j.weekly)) {
+      drop.addAll(g);
+    } else {
+      week[j.id] = total;
+    }
+  }
+  if (drop.isEmpty) return input;
+  return TtInput(
+    streams: input.streams,
+    allocations: input.allocations,
+    days: input.days,
+    keep: [
+      for (final k in input.keep)
+        if (!drop.contains(k)) k,
+    ],
+    away: input.away,
+    limits: input.limits,
+    load: input.load,
+    lessons: input.lessons,
+    seed: input.seed,
+    budgetMs: input.budgetMs,
+    restarts: input.restarts,
+    steps: input.steps,
+  );
+}
+
 /// Solves with joint lessons: they are placed first, and the solver places the rest around them. The solver holds one lesson in a class's period and
 /// one in a teacher's, so a joint lesson goes to it as what it takes from each: for every class, a lesson of a stand-in teacher in that class (the class
 /// is busy, and counts the lesson once in its day), and for every teacher, a lesson in a stand-in class of their own (the teacher is busy, and counts
 /// it once in theirs). What comes back is made into the real thing: one lesson for every member in every class.
-TtResult solveWithJoints(TtInput input, List<TtJoint> joints) {
-  if (joints.isEmpty) return solve(input);
+TtResult solveWithJoints(TtInput given, List<TtJoint> joints) {
+  if (joints.isEmpty) return solve(given);
+  final input = _wholeJointsOnly(given, joints);
   final placed = placeJoints(input, joints);
   final jointIds = {
     for (final j in joints)

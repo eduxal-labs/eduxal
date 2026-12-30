@@ -223,7 +223,7 @@ class JointPage extends StatelessWidget {
                   ),
                 ],
               ),
-            if (may)
+            if (s.access.anywhere('joints', 'remove'))
               Group(
                 title: 'Change',
                 top: 22,
@@ -337,7 +337,7 @@ class JointStudentsPage extends StatelessWidget {
                       meta: 'Give them one member at once',
                       tint: Tint.teal,
                       chevron: true,
-                      onTap: () => _choose(context, s, j, without),
+                      onTap: () => chooseMember(context, s, j, without),
                     ),
                 ],
               ),
@@ -354,7 +354,7 @@ class JointStudentsPage extends StatelessWidget {
                       tag: st.member == null ? 'Choose' : null,
                       tagTint: Tint.amber,
                       chevron: may,
-                      onTap: may ? () => _choose(context, s, j, [st.id]) : null,
+                      onTap: may ? () => chooseMember(context, s, j, [st.id]) : null,
                     ),
                 ],
               ),
@@ -364,7 +364,10 @@ class JointStudentsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _choose(BuildContext context, SchoolCtx s, JointRow j, List<String> students) async {
+}
+
+/// Asks which member these students take, and sets it.
+Future<void> chooseMember(BuildContext context, SchoolCtx s, JointRow j, List<String> students) async {
     final m = await openSheet<String>(
       context,
       title: students.length == 1 ? 'Which one?' : 'Which one for ${students.length} students?',
@@ -377,7 +380,6 @@ class JointStudentsPage extends StatelessWidget {
     );
     if (m == null) return;
     assignMembers(s.sync, j, [for (final st in students) (st, m)]);
-  }
 }
 
 /// Says which member students take, on this device first and then at the school.
@@ -490,7 +492,7 @@ class _JointEditPageState extends State<JointEditPage> {
     });
   }
 
-  void _save(SchoolCtx s) {
+  Future<void> _save(SchoolCtx s) async {
     final n = name.text.trim();
     if (n.isEmpty) return setState(() => error = 'Give the joint subject a name.');
     if (classes.isEmpty) return setState(() => error = 'Choose the classes that take it together.');
@@ -502,6 +504,25 @@ class _JointEditPageState extends State<JointEditPage> {
     if (old == null) {
       _make(s, n);
     } else {
+      final now = {for (final m in members) m.id};
+      final outClasses = [
+        for (final c in old.classes)
+          if (!classes.contains(c.id)) c.name,
+      ];
+      final outMembers = [
+        for (final m in old.members)
+          if (!now.contains(m.id)) '${m.subjectName} · ${m.teacherName}',
+      ];
+      if (outClasses.isNotEmpty || outMembers.isNotEmpty) {
+        final yes = await confirm(
+          context,
+          title: 'Take ${[...outClasses, ...outMembers].join(', ')} out of ${old.name}?',
+          body: 'Their lessons of ${old.name} leave the timetables, and the choices of their students go.',
+          yes: 'Take out',
+          danger: true,
+        );
+        if (!yes || !mounted) return;
+      }
       _change(s, old, n);
     }
     Navigator.of(context).maybePop();
@@ -632,17 +653,23 @@ class _JointEditPageState extends State<JointEditPage> {
       );
     }
     final now = {for (final m in members) m.id};
-    for (final m in old.members) {
-      if (!now.contains(m.id)) {
-        sync.act(
-          'joints',
-          'unmember',
-          JointsUnmember(id: bytesOf(old.id), member: bytesOf(m.id)),
-          what: 'Take ${m.subjectName} out of ${old.name}',
-          local: (l) => l.remove('joint_members', {'id': bytesOf(m.id)}),
-        );
+    void takeOut() {
+      for (final m in old.members) {
+        if (!now.contains(m.id)) {
+          sync.act(
+            'joints',
+            'unmember',
+            JointsUnmember(id: bytesOf(old.id), member: bytesOf(m.id)),
+            what: 'Take ${m.subjectName} out of ${old.name}',
+            local: (l) => l.remove('joint_members', {'id': bytesOf(m.id)}),
+          );
+        }
       }
     }
+
+    // a joint subject always keeps a member: when every one it had goes, the new ones come first
+    final last = !old.members.any((m) => now.contains(m.id));
+    if (!last) takeOut();
     for (final m in members) {
       final o = old.members.where((x) => x.id == m.id).firstOrNull;
       if (o != null && o.subject == m.subject && o.teacher == m.teacher && o.room == m.room) continue;
@@ -685,6 +712,7 @@ class _JointEditPageState extends State<JointEditPage> {
         },
       );
     }
+    if (last) takeOut();
   }
 
   @override

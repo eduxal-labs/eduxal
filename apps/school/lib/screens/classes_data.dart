@@ -3,6 +3,7 @@
 // else is plain queries on registers, attendance, assessments, homeworks, results, reports, lines
 // and progress. Nothing here writes.
 
+import '../data/takes.dart';
 import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
@@ -33,7 +34,12 @@ String streamName(Db db, String hex) {
   return '${digits ?? g} ${r['name']}'.trim();
 }
 
-int streamSize(Db db, String hex) => db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]);
+/// How many students a class has; with an [allocation], how many of them are taught in it (optional and joint subjects).
+int streamSize(Db db, String hex, {String? allocation}) {
+  final takes = allocation == null ? null : takersOf(db, allocation);
+  if (takes == null) return db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]);
+  return db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]).where((r) => takes(hexOf(r['student']))).length;
+}
 
 /// Short subject name for lines like "Maths · 40 students".
 String shortSubject(String name) => switch (name) {
@@ -54,7 +60,21 @@ class Pupil {
   final bool mine;
 }
 
-List<Pupil> pupils(Db db, Access a, String stream) => [
+/// The students of a class; with an [allocation], those taught in it, and those who dropped it but have a mark for [item], so no mark is hidden.
+List<Pupil> pupils(Db db, Access a, String stream, {String? allocation, String? item}) {
+  final takes = allocation == null ? null : takersOf(db, allocation);
+  if (takes == null) return _pupils(db, a, stream);
+  final marked = item == null ? const <String>{} : {for (final r in db.select('SELECT student FROM results WHERE item = ?', [bytesOf(item)])) hexOf(r['student'])};
+  return [
+    for (final p in _pupils(db, a, stream))
+      if (takes(p.id) || marked.contains(p.id)) p,
+  ];
+}
+
+/// May this subject have marks? (A subject the school made without exams never has.)
+bool subjectHasExams(Db db, String subject) => db.count('SELECT count(*) FROM subjects s WHERE s.id = ? AND NOT ${withExams('s')}', [bytesOf(subject)]) == 0;
+
+List<Pupil> _pupils(Db db, Access a, String stream) => [
   for (final r in db.select(
     'SELECT st.id, st.name, st.number, st.gender FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name',
     [bytesOf(stream)],
@@ -79,7 +99,7 @@ List<Taught> taught(Db db, Access a, {String? stream}) {
   for (final t in a.liveTeaching) {
     if (stream != null && t.stream != stream) continue;
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
-    out.add(Taught(t.allocation, t.stream, t.subject, sub, streamName(db, t.stream), streamSize(db, t.stream)));
+    out.add(Taught(t.allocation, t.stream, t.subject, sub, streamName(db, t.stream), streamSize(db, t.stream, allocation: t.allocation)));
   }
   out.sort((x, y) => x.label.compareTo(y.label));
   return out;

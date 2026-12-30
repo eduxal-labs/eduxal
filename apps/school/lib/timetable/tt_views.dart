@@ -114,6 +114,12 @@ TtLayout teacherLayout(TtBook b, String teacher) => _byDay(b, [
     if (l.teachers.contains(teacher)) l,
 ]);
 
+/// A student's week: the lessons of their class, a row for each day (the book is loaded for that student, so only what they take is in it).
+TtLayout studentLayout(TtBook b, String stream) => _byDay(b, [
+  for (final l in b.lessons)
+    if (l.streams.contains(stream)) l,
+]);
+
 /// One subject's week, a row for each day.
 TtLayout subjectLayout(TtBook b, String subject) => _byDay(b, [
   for (final l in b.lessons)
