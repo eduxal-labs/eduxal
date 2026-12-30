@@ -20,6 +20,7 @@ import '../idcard/idcard_view.dart' show mayShowIdCard, printClassIdCards;
 import 'class_board.dart';
 import 'classes.dart';
 import 'grades_class.dart' show AttendanceTab;
+import 'student_edit.dart' show openStudentEdit, mayEditStudent;
 import 'classes_data.dart';
 import 'classes_ui.dart';
 import 'work_edit.dart' show WorkMenu, canDeleteWork, deleteWorkNow, workDeleteProblem;
@@ -611,6 +612,9 @@ class StudentPage extends StatelessWidget {
           attention: [
             for (final c in d.conditions.where((c) => (c['severity'] as int? ?? 0) >= 2)) (text: 'Critical condition · ${c['name'] ?? 'see below'}', tone: Tone.bad),
             if (toReview > 0) (text: '${plural(toReview, 'result')} to review', tone: Tone.wait),
+          ],
+          actions: [
+            if (mayEditStudent(s, student, stream)) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => openStudentEdit(context, student)),
           ],
           facts: facts,
           details: [('Admission number', '${d.number}'), ('Class', d.streamName), if (d.weak != null) ('Weakest topic', d.weak!)],

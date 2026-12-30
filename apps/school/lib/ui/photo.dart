@@ -1,8 +1,9 @@
 // Student photos. The file lives at the school (GET/PUT/DELETE /schools/{id}/files/students/{s}/photo);
 // students.photo is the upload time and changes on every device when someone uploads, so the photo is
 // cached on disk as photos/<school>/<student>-<stamp> and fetched again only when the stamp changes.
-// Uploading needs a connection (files don't go through the offline outbox). Photos are shrunk to at
-// most 720 px on the device first.
+// Photos can be added, changed and removed with no connection: the picture is shrunk to at most 720 px, kept on the
+// device (screens/file_queue.dart), shown at once everywhere, and sent by itself when the school is online. Until then the
+// waiting picture wins over the school's; once sent, it stays until the school's own stamp changes.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -16,6 +17,7 @@ import '../api.dart';
 import '../data/ids.dart';
 import '../env.dart';
 import '../session.dart';
+import '../screens/file_queue.dart' show choosePhoto, pendingFor, pendingMine, queueChanged, queueMyPhoto, queueMyRemoval, queuePhoto, queueRemoval, sentFor, Queued;
 import 'kit.dart';
 import 'scope.dart';
 
@@ -43,7 +45,7 @@ Future<Uint8List?> _photo(String school, String student, int stamp) => _cache.pu
 /// The bytes of a student's photo (from this device, or fetched once and kept), or null when there is none or it cannot be had offline.
 Future<Uint8List?> studentPhotoBytes(String school, String student, int stamp) => _photo(school, student, stamp);
 
-/// A student's photo, or their initials until there is one (or while offline with none cached).
+/// A student's photo, or their initials until there is one (or while offline with none cached). A photo waiting on this device shows at once.
 class StudentPhoto extends StatelessWidget {
   const StudentPhoto({super.key, required this.student, required this.name, this.size = 40, this.stamp});
   final String student;
@@ -57,14 +59,28 @@ class StudentPhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final st = stamp ?? s.db.value('SELECT photo FROM students WHERE id = ?', [bytesOf(student)]) as int?;
-    if (st == null) return Face(name, size: size);
-    return FutureBuilder<Uint8List?>(
-      future: _photo(s.id, student, st),
-      builder: (context, snap) => snap.data == null
-          ? Face(name, size: size)
-          : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => Face(name, size: size))),
+    return ValueListenableBuilder<int>(
+      valueListenable: queueChanged,
+      builder: (context, _, _) {
+        final path = 'students/$student/photo';
+        final waiting = pendingFor(s.sync, path);
+        if (waiting != null) return _waiting(waiting);
+        final sent = sentFor(s.id, path, st);
+        if (sent != null) return ClipOval(child: Image.memory(sent, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => Face(name, size: size)));
+        if (st == null) return Face(name, size: size);
+        return FutureBuilder<Uint8List?>(
+          future: _photo(s.id, student, st),
+          builder: (context, snap) => snap.data == null
+              ? Face(name, size: size)
+              : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => Face(name, size: size))),
+        );
+      },
     );
   }
+
+  Widget _waiting(Queued q) => q.remove
+      ? Face(name, size: size)
+      : ClipOval(child: Image.file(File(q.file), width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => Face(name, size: size)));
 }
 
 /// Shrinks a picture to at most [max] px on its long side, as PNG.
@@ -104,43 +120,28 @@ Future<Uint8List?> pickPortrait() async {
   }
 }
 
-/// Picks a picture, shrinks it and uploads it as the student's photo. Online only.
-Future<void> changeStudentPhoto(BuildContext context, {required String student, required String name}) async {
+/// Takes or picks a picture, shrinks it and keeps it as the student's photo: shown at once, sent when the school is online. True when kept.
+Future<bool> changeStudentPhoto(BuildContext context, {required String student, required String name}) async {
   final s = School.of(context);
-  if (!s.sync.online) return toast('Photos upload when you are online. Try again with a connection.', bad: true);
-  final FilePickerResult? r;
-  try {
-    r = await FilePicker.platform.pickFiles(dialogTitle: 'Photo of $name', type: FileType.image, withData: true);
-  } catch (_) {
-    return toast('The file picker could not open on this device.', bad: true);
-  }
-  final f = r?.files.firstOrNull;
-  if (f == null) return;
-  final raw = f.bytes ?? (f.path == null ? null : await File(f.path!).readAsBytes());
-  if (raw == null) return;
-  try {
-    final png = await shrinkPhoto(raw);
-    await api.putStudentPhoto(s.id, student, png, 'image/png');
-    // the school's row change (students.photo) arrives over sync; the new stamp fetches the photo
-    done('Photo of $name saved.');
-  } on ApiError catch (e) {
-    toast(e.status == 403 ? 'You cannot change this student\'s photo.' : errorText(e), bad: true);
-  } catch (_) {
-    toast('That file could not be used as a photo. Try a JPEG or PNG.', bad: true);
-  }
+  final png = await choosePhoto(context, title: 'Photo of $name', max: 720);
+  if (png == null) return false;
+  await queuePhoto(s.sync, 'students/$student/photo', png);
+  done('Photo of $name saved.', offline: !s.sync.online);
+  return true;
+}
+
+/// Whether the school has (or was just sent) a photo of this student.
+bool studentPhotoAtSchool(SchoolCtx s, String student) {
+  final st = s.db.value('SELECT photo FROM students WHERE id = ?', [bytesOf(student)]) as int?;
+  return st != null || sentFor(s.id, 'students/$student/photo', st) != null;
 }
 
 Future<void> removeStudentPhoto(BuildContext context, {required String student, required String name}) async {
   final s = School.of(context);
-  if (!s.sync.online) return toast('Removing a photo needs a connection.', bad: true);
   final ok = await confirm(context, title: 'Remove $name\'s photo?', body: 'Their initials show instead, on every device.', yes: 'Remove', danger: true);
   if (!ok) return;
-  try {
-    await api.deleteStudentPhoto(s.id, student);
-    done('Photo removed.');
-  } catch (e) {
-    toastError(e);
-  }
+  await queueRemoval(s.sync, 'students/$student/photo', onServer: studentPhotoAtSchool(s, student));
+  done('Photo removed.', offline: !s.sync.online);
 }
 
 // Your own photo. The System keeps it (PUT/DELETE /account/photo, GET /users/{id}/photo) and
@@ -179,73 +180,57 @@ class MyPhoto extends StatelessWidget {
       final name = a.str('name').isEmpty ? '?' : a.str('name');
       final stamp = a['photo'] as int?;
       final face = Initials(name: name, size: size);
-      if (stamp == null) return face;
-      return FutureBuilder<Uint8List?>(
-        future: _myPhoto(a.str('id'), stamp),
-        builder: (context, snap) => snap.data == null
-            ? face
-            : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => face)),
+      return ValueListenableBuilder<int>(
+        valueListenable: queueChanged,
+        builder: (context, _, _) {
+          final q = pendingMine();
+          if (q != null) {
+            return q.remove ? face : ClipOval(child: Image.file(File(q.file), width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => face));
+          }
+          if (stamp == null) return face;
+          return FutureBuilder<Uint8List?>(
+            future: _myPhoto(a.str('id'), stamp),
+            builder: (context, snap) => snap.data == null
+                ? face
+                : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => face)),
+          );
+        },
       );
     },
   );
 }
 
-/// Picks a picture, shrinks it and makes it your photo. Online only. Returns true when saved.
+/// Takes or picks a picture, shrinks it and keeps it as your photo: shown at once, sent when you are online. True when kept.
 Future<bool> changeMyPhoto(BuildContext context) async {
-  final FilePickerResult? r;
-  try {
-    r = await FilePicker.platform.pickFiles(dialogTitle: 'Your photo', type: FileType.image, withData: true);
-  } catch (_) {
-    toast('The file picker could not open on this device.', bad: true);
-    return false;
-  }
-  final f = r?.files.firstOrNull;
-  if (f == null) return false;
-  final raw = f.bytes ?? (f.path == null ? null : await File(f.path!).readAsBytes());
-  if (raw == null) return false;
-  final Uint8List png;
-  try {
-    png = await shrinkPhoto(raw, max: 512);
-  } catch (_) {
-    toast('That file could not be used as a photo. Try a JPEG or PNG.', bad: true);
-    return false;
-  }
+  final png = await choosePhoto(context, title: 'Your photo', max: 512);
+  if (png == null) return false;
   return saveMyPhoto(png);
 }
 
-/// Uploads [png] as your photo and keeps a copy on this device.
+/// Keeps [png] as your photo on this device; it is sent when a school is online.
 Future<bool> saveMyPhoto(Uint8List png) async {
-  try {
-    final r = await api.uploadPhoto(png, 'image/png');
-    final stamp = r['photo'] as int;
-    final dir = Directory('${session.dir}/photos');
-    await dir.create(recursive: true);
-    await File('${dir.path}/me-$stamp').writeAsBytes(png);
-    _mine[stamp] = Future.value(png);
-    session.setAccount({'photo': stamp});
-    done('Photo saved.');
-    return true;
-  } on ApiError catch (e) {
-    toast(e.status == 413 ? 'That photo is too big. Pick a smaller one.' : errorText(e), bad: true);
-  } catch (_) {
-    toast('Photos upload when you are online. Try again with a connection.', bad: true);
-  }
-  return false;
+  await queueMyPhoto(png);
+  done('Photo saved.', offline: session.offline);
+  return true;
 }
+
+/// A photo that was sent: the account's new stamp, with a copy on this device.
+Future<void> keepMyPhoto(int stamp, Uint8List png) async {
+  final dir = Directory('${session.dir}/photos');
+  await dir.create(recursive: true);
+  await File('${dir.path}/me-$stamp').writeAsBytes(png);
+  _mine[stamp] = Future.value(png);
+  session.setAccount({'photo': stamp});
+}
+
+void forgetMyPhotos() => _mine.clear();
 
 Future<bool> removeMyPhoto(BuildContext context) async {
   final ok = await confirm(context, title: 'Remove your photo?', body: 'Your initials show instead.', yes: 'Remove', danger: true);
   if (!ok) return false;
-  try {
-    await api.deletePhoto();
-    _mine.clear();
-    session.setAccount({'photo': null});
-    done('Photo removed.');
-    return true;
-  } catch (e) {
-    toastError(e);
-    return false;
-  }
+  queueMyRemoval(onServer: session.account['photo'] != null);
+  done('Photo removed.', offline: session.offline);
+  return true;
 }
 
 

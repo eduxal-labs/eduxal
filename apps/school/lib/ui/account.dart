@@ -16,6 +16,7 @@ import '../data/catalogue.dart';
 import '../data/ids.dart';
 import '../session.dart';
 import '../sync/school.dart';
+import '../screens/file_queue.dart' show FileUp, flushFiles, pendingMine, queueChanged, waitingEverywhere, waitingFiles;
 import '../screens/office_a_common.dart' show resourceLabel, tableIcon;
 import 'app_lock.dart';
 import 'kit.dart';
@@ -197,7 +198,8 @@ class _AccountBodyState extends State<AccountBody> {
   }
 
   Future<void> _photoMenu() async {
-    final has = session.account['photo'] != null;
+    final waiting = pendingMine();
+    final has = waiting != null ? !waiting.remove : session.account['photo'] != null;
     if (!has) return _pickPhoto();
     final pick = await openSheet<String>(
       context,
@@ -487,6 +489,22 @@ class _PhotoHeader extends StatelessWidget {
               const Positioned.fill(
                 child: Center(child: SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3))),
               ),
+            Positioned(
+              left: 0,
+              top: 0,
+              child: ValueListenableBuilder<int>(
+                valueListenable: queueChanged,
+                builder: (context, _, _) {
+                  final q = pendingMine();
+                  if (q == null) return const SizedBox.shrink();
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: q.up == FileUp.failed ? Ex.redSoft : Ex.amberSoft, borderRadius: BorderRadius.circular(99)),
+                    child: Text(q.up == FileUp.failed ? 'Not sent' : 'Waiting', style: Ex.text(size: 11.5, weight: FontWeight.w700, color: q.up == FileUp.failed ? Ex.redInk : Ex.amberInk)),
+                  );
+                },
+              ),
+            ),
             Positioned(
               right: 0,
               bottom: 2,
@@ -855,10 +873,11 @@ class _SessionRowState extends State<SessionRow> {
 
 /// Leaves a school: asks first, then the school's data goes from this device.
 Future<void> leaveSchool(BuildContext context, SchoolCtx s) async {
+  final photos = waitingFiles(s.sync, mine: false);
   final ok = await confirm(
     context,
     title: 'Leave ${s.name}?',
-    body: 'You lose access and its data is removed from this device. The school can invite you again.',
+    body: 'You lose access and its data is removed from this device. The school can invite you again.${photos == 0 ? '' : '\n\n${plural(photos, 'photo or file', 'photos and files')} on this device ${photos == 1 ? 'has' : 'have'} not reached the school yet. ${s.sync.online ? 'They are lost if you leave now.' : 'Without a connection they are lost if you leave now.'}'}',
     yes: 'Leave',
     danger: true,
   );
@@ -926,16 +945,18 @@ Future<void> setAppLock(BuildContext context, bool on) async {
 
 Future<void> signOutAccount(BuildContext context) async {
   final waiting = session.waiting;
+  final photos = waitingEverywhere(session.user);
   final ok = await confirm(
     context,
     title: 'Sign out?',
-    body: waiting > 0
-        ? '$waiting changes have not reached the school yet. We try to send them first; anything still waiting is lost. School data is removed from this device.'
+    body: waiting > 0 || photos > 0
+        ? '${[if (waiting > 0) '$waiting changes', if (photos > 0) plural(photos, 'photo or file', 'photos and files')].join(' and ')} ${waiting + photos == 1 ? 'has' : 'have'} not reached the school yet. We try to send ${waiting + photos == 1 ? 'it' : 'them'} first; anything still waiting is lost. School data is removed from this device.'
         : 'School data is removed from this device. Sign in again with a code.',
     yes: 'Logout',
     danger: true,
   );
   if (!ok) return;
   if (context.mounted) Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+  await flushFiles(session.user, const Duration(seconds: 8));
   await session.signOut();
 }

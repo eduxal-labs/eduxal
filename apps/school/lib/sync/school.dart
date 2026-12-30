@@ -453,7 +453,11 @@ class SchoolSync extends ChangeNotifier {
     return false;
   }
 
-  bool get online => _ch != null && link != Link.offline;
+  bool get online => forceOnline ?? (_ch != null && link != Link.offline);
+
+  /// Tests: pretend the school is (or is not) reachable.
+  @visibleForTesting
+  bool? forceOnline;
 
   /// [online] as a listenable that changes only when it flips: screens rebuild on it (School).
   final onlineNow = ValueNotifier<bool>(demoMode);
@@ -526,7 +530,7 @@ const relaxHint = 'To let one person do every step, go to Administration, then S
 
 /// Why the school refused a change, in words for people: the school's message when it gave one,
 /// otherwise words for the code (never the code itself).
-void _tellRefused(String what, String why) => toast('Not done: $why', bad: true);
+void _tellRefused(String what, String why) => toast('Not done: ${what.trim().replaceAll(RegExp(r'[.]$'), '')}. $why', bad: true);
 
 String plainReason(String code, String message) {
   String sentence(String m) {

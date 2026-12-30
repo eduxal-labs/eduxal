@@ -21,6 +21,7 @@ import '../ui/kit.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import '../ui/switch_row.dart';
+import 'file_queue.dart' show queuePhoto;
 import 'office_b_common.dart';
 
 /// Audience bits (notices.audience).
@@ -209,7 +210,6 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
 
   Future<void> _draft() async {
     final s = School.of(context);
-    if (files.isNotEmpty && !s.sync.online) return toast('Attaching files needs a connection. Remove the files or try again when online.', bad: true);
     final id = _saveDraft(s);
     if (files.isNotEmpty && !await _upload(s, id)) return;
     if (!mounted) return;
@@ -229,7 +229,6 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
       yes: 'Publish',
     );
     if (!ok || !mounted) return;
-    if (files.isNotEmpty && !s.sync.online) return toast('Attaching files needs a connection. Remove the files or try again when online.', bad: true);
     final id = _saveDraft(s);
     if (files.isNotEmpty && !await _upload(s, id)) return;
     if (!mounted) return;
@@ -255,26 +254,18 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
   }
 
-  /// Waits for the school to have the draft, then sends the chosen files. False when it failed
-  /// (the draft is kept; the files stay chosen so the user can try again).
+  /// Keeps the chosen files on this device for the notice: each is sent by itself once the school has the draft (and the notice
+  /// is told as soon as it is published; a file that is still on its way shows when it arrives).
   Future<bool> _upload(SchoolCtx s, Uint8List id) async {
     setState(() => busy = true);
     try {
-      final end = DateTime.now().add(const Duration(seconds: 20));
-      while (s.sync.waiting > 0 && DateTime.now().isBefore(end)) {
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      }
-      if (s.sync.waiting > 0 || s.db.count('SELECT count(*) FROM notices WHERE id = ?', [id]) == 0) {
-        toast('The school has not taken the draft yet, so the files were not sent. Open the draft and try again.', bad: true);
-        return false;
-      }
       for (final f in [...files]) {
-        await api.putNoticeFile(s.id, hexOf(id), f.id, f.bytes, f.mime);
+        await queuePhoto(s.sync, 'notices/${hexOf(id)}/${f.id}', f.bytes, name: f.name);
         files.remove(f);
       }
       return true;
     } catch (e) {
-      toast('A file could not be sent: ${errorText(e)}', bad: true);
+      toast('A file could not be kept on this device: ${errorText(e)}', bad: true);
       return false;
     } finally {
       if (mounted) setState(() => busy = false);
