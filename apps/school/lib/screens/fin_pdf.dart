@@ -96,11 +96,11 @@ String numberInWords(int n) {
   return parts.join(' ');
 }
 
-/// An amount in cents in words, with the school's currency: "KES twelve thousand three hundred and fifty and fifty cents only".
+/// An amount in cents in words, with the school's currency: "KES twelve thousand three hundred and fifty, and fifty cents only". The comma keeps the whole part apart from the cents.
 String amountInWords(int cents, String currency) {
   final whole = cents ~/ 100, rest = cents % 100;
   final w = numberInWords(whole);
-  final text = rest == 0 ? w : '$w and ${numberInWords(rest)} cents';
+  final text = rest == 0 ? w : (whole == 0 ? '${numberInWords(rest)} cents' : '$w, and ${numberInWords(rest)} cents');
   final out = '$currency $text only';
   return out[0].toUpperCase() + out.substring(1);
 }

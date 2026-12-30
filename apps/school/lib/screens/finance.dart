@@ -142,7 +142,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           subtitle: n.termName,
           action: tab == 'pay' && a.anywhere('advances', 'request') ? 'Ask for an advance' : null,
           onAction: tab == 'pay' ? () => requestAdvance(context) : null,
-          make: switch (tab) { 'expenditure' => const Make('expenses'), 'procurement' => const Make('purchases'), 'payroll' => const Make('payroll'), 'fees' => const Make('structures'), 'payments' => const Make('payments'), 'budgets' || 'scholarships' => const Make('books'), _ => null },
+          make: switch (tab) { 'expenditure' => const Make('expenses'), 'procurement' => const Make('buying'), 'payroll' => const Make('payroll'), 'fees' => const Make('structures'), 'payments' => const Make('payments'), 'budgets' => const Make('books'), 'scholarships' => const Make('sponsorship'), 'bank' => const Make('recon'), _ => null },
           tabs: tabs.length < 2 || NavShows.has(context, 'finance') ? null : Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => (_tab = v, _sub = null))),
           children: [
             TabBody(

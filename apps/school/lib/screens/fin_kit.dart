@@ -10,11 +10,11 @@ import 'dart:math' as math;
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../api.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
-import 'office_b_common.dart' show when;
 
 /// The books over HTTP. [fake] stands in for the server in tests.
 class Books {
@@ -257,7 +257,8 @@ class PeriodBar extends StatelessWidget {
 }
 
 /// Day as 12 Mar 2026.
-String dayText(int? ms) => ms == null ? '' : when(ms);
+/// A day of the books (midnight, UTC): "14 Mar 2027", with no time of day.
+String dayText(int? ms) => ms == null ? '' : DateFormat('d MMM y').format(DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true));
 
 /// A chart of income against spending by month: two bars a month, with the figures under them. Scrolls sideways when there are many months, so it reads on a phone.
 class MonthBars extends StatelessWidget {

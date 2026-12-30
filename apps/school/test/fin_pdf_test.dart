@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:eduxal_school/data/table_file.dart';
 import 'package:eduxal_school/screens/fin_import.dart';
 import 'package:eduxal_school/screens/fin_pdf.dart';
+import 'package:eduxal_school/screens/payslip_pdf.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String cash(int? c) => 'KES ${((c ?? 0) / 100).toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
@@ -18,6 +19,11 @@ Future<({String text, int pages})> read(Uint8List bytes, String name) async {
   final dir = Directory.systemTemp.createTempSync('fin_pdf_');
   addTearDown(() => dir.deleteSync(recursive: true));
   final f = File('${dir.path}/$name.pdf')..writeAsBytesSync(bytes);
+  final keep = Platform.environment['PDFS']; // for looking at (never committed)
+  if (keep != null) {
+    Directory(keep).createSync(recursive: true);
+    File('$keep/$name.pdf').writeAsBytesSync(bytes);
+  }
   final r = Process.runSync('pdftotext', ['-layout', f.path, '-']);
   final text = r.stdout as String;
   return (text: text, pages: '\f'.allMatches(text).length);
@@ -116,6 +122,37 @@ void main() {
       for (var i = 1; i <= 3; i++) {
         expect(r.text, contains('Student $i'));
       }
+    });
+  });
+
+  group('payslips', () {
+    test('a payslip with statutory deductions and the part the school pays: every part is there, on one page', () async {
+      final bytes = await payslipPdf(
+        school: 'Sunrise Academy',
+        name: 'Tom Teacher',
+        month: 202703,
+        slip: const {'basic': 3000000, 'net': 2619375},
+        lines: const [(kind: 0, name: 'House allowance', amount: 0), (kind: 4, name: 'NSSF', amount: 180000), (kind: 4, name: 'SHIF', amount: 82500), (kind: 4, name: 'Housing levy', amount: 45000), (kind: 4, name: 'PAYE', amount: 73125), (kind: 1, name: 'Staff loan', amount: 0)],
+        cash: cash,
+        paid: DateTime.utc(2027, 3, 28).millisecondsSinceEpoch,
+        how: 'bank',
+        reference: 'PAYROLL-3',
+        employer: const [(name: 'NSSF (school)', amount: 180000), (name: 'Housing levy (school)', amount: 45000)],
+      );
+      final r = await read(bytes, 'payslip');
+      expect(r.pages, 1);
+      for (final w in ['Tom Teacher', '30,000.00', 'NSSF', 'SHIF', 'PAYE', '731.25', 'NSSF (school)', '26,193.75', 'PAYROLL-3']) {
+        expect(r.text, contains(w), reason: w);
+      }
+      for (final h in ['Statutory deductions', 'The school also pays']) {
+        expect(r.text.toUpperCase(), contains(h.toUpperCase()), reason: h);
+      }
+      expect(r.text.toLowerCase().replaceAll(RegExp(r'\s+'), ' '), contains('check them with your accountant'), reason: 'the rates are a starting point and the paper says so');
+    });
+    test('a payslip without statutory lines does not mention them', () async {
+      final r = await read(await payslipPdf(school: 'Sunrise Academy', name: 'Beth Cook', month: 202703, slip: const {'basic': 1000000, 'net': 1000000}, lines: const [], cash: cash), 'payslip_plain');
+      expect(r.text.toUpperCase(), isNot(contains('STATUTORY DEDUCTIONS')));
+      expect(r.text.toUpperCase(), isNot(contains('THE SCHOOL ALSO PAYS')));
     });
   });
 

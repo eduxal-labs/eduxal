@@ -1,5 +1,4 @@
 // Who sees which place of Finance, and how a payment taken offline shows as waiting until the school gives it its number, and goes when it is refused.
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/proto/actions.pb.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:eduxal_school/screens/finance.dart';

@@ -103,11 +103,20 @@ List<NavNode> navFor(
 }
 
 IconData _financeIcon(String key) => switch (key) {
-  'overview' => LucideIcons.layoutDashboard,
+  'dashboard' || 'overview' => LucideIcons.layoutDashboard,
   'fees' => Icons.account_balance_wallet_outlined,
-  'expenses' => LucideIcons.receipt,
-  'requests' => Icons.request_quote_outlined,
-  'salaries' => LucideIcons.banknote,
+  'payments' => LucideIcons.handCoins,
+  'receipts' => LucideIcons.receiptText,
+  'expenditure' || 'expenses' => LucideIcons.receipt,
+  'budgets' => LucideIcons.chartPie,
+  'accounting' => LucideIcons.bookOpen,
+  'bank' => LucideIcons.landmark,
+  'payroll' || 'salaries' => LucideIcons.banknote,
+  'scholarships' => LucideIcons.gift,
+  'procurement' || 'requests' => LucideIcons.shoppingCart,
+  'reports' => LucideIcons.chartColumn,
+  'periods' => LucideIcons.calendarCheck,
+  'settings' => LucideIcons.settings,
   _ => Icons.payments_outlined,
 };
 

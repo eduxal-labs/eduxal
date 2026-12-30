@@ -1,9 +1,7 @@
 // Every place of Finance, and every tab inside it: with nothing in the school, with a full school (many rows, long names), and with very large
 // amounts, on a phone (320 and 390 wide), a tablet and a desktop (1024 and 1280), and at text size 2. Nothing may throw or overflow.
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/fin_kit.dart';
 import 'package:eduxal_school/screens/finance.dart';
-import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 

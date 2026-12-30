@@ -228,7 +228,7 @@ class AsksList extends StatelessWidget {
             icon: Icons.request_quote_outlined,
             tint: k['status'] == 0 ? Tint.amber : k['status'] == 1 ? Tint.teal : Tint.muted,
             title: '${k['payee']} · ${s.cash(k['amount'] as int?)}',
-            meta: '${k['cname'] ?? ''} · ${when(k['day'] as int?)} · ${askSteps[((k['status'] as int?) ?? 0).clamp(0, 3)]}${k['reason'] != null ? ' · ${k['reason']}' : ''}',
+            meta: '${k['cname'] ?? ''} · ${dayText(k['day'] as int?)} · ${askSteps[((k['status'] as int?) ?? 0).clamp(0, 3)]}${k['reason'] != null ? ' · ${k['reason']}' : ''}',
             tag: k['asker'] == null ? null : 'asked by ${userName(s.db, k['asker'])}',
             chevron: k['status'] == 0,
             onTap: k['status'] == 0 ? () => openAsk(context, k) : null,
@@ -249,7 +249,7 @@ Future<void> openAsk(BuildContext context, Map<String, Object?> k) async {
     builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Line('For', '${s.db.first('SELECT name FROM categories WHERE id = ?', [k['category']])?['name'] ?? ''}'),
       Line('How', methodNames[((k['method'] as int?) ?? 0).clamp(0, 5)]),
-      Line('Date', when(k['day'] as int?)),
+      Line('Date', dayText(k['day'] as int?)),
       if (k['note'] != null) Line('Note', '${k['note']}'),
       if (k['asker'] != null) Line('Asked by', userName(s.db, k['asker'])),
       if (canApprove) SheetButtons(primary: 'Approve and post', onPrimary: () { Navigator.of(c).pop(); decideAsk(context, k, true); }, secondary: a.anywhere('asks', 'refuse') ? 'Refuse' : null, onSecondary: () { Navigator.of(c).pop(); decideAsk(context, k, false); }),

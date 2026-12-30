@@ -33,7 +33,7 @@ class FinFees extends StatelessWidget {
     return Subs(
       start: start,
       items: [
-        ('structures', 'Structures'),
+        ('structures', 'Overview'),
         if (books) ...[('accounts', 'Accounts'), ('arrears', 'Arrears'), ('classes', 'Classes')],
         if (books || a.anywhere('invoices', 'send')) ('statements', 'Statements'),
         ('optional', 'Optional'),
