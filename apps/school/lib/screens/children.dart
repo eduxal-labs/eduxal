@@ -11,6 +11,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'children_data.dart';
 import 'children_kit.dart';
@@ -344,7 +345,7 @@ class KidView {
 /// A teacher with what they teach, and Call.
 Widget teacherRow(BuildContext context, Teacher t) => Item(
   icon: Icons.person_outline,
-  leading: Face(t.name, size: 36),
+  leading: PersonPhoto(kind: PersonKind.user, id: t.id, name: t.name, size: 36),
   title: t.me ? '${t.name} (you)' : t.name,
   meta: t.what.join(' · '),
   action: t.me || t.phone.isEmpty ? null : 'Call',

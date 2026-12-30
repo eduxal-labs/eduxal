@@ -20,6 +20,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/find_person.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/photo.dart';
 import '../idcard/idcard_view.dart' show StudentIdPage, mayShowIdCard;
 import '../ui/scope.dart';
@@ -455,7 +456,7 @@ class StudentPage extends StatelessWidget {
             for (final g in d.guardians)
               Item(
                 icon: Icons.family_restroom_outlined,
-                leading: Face(g['name'] as String),
+                leading: PersonPhoto(kind: PersonKind.user, id: hexOf(g['user']), name: g['name'] as String, size: 36),
                 title: g['name'] as String,
                 tag: g['member'] == 1 ? null : 'Not in the app yet',
                 tagTint: Tint.amber,

@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'academics.dart' show scopedTerm;
 import 'exam_marks.dart';
@@ -268,7 +269,7 @@ class ClassReportsPage extends StatelessWidget {
       tables: const {'reports', 'students', 'bands'},
       query: (db, s) {
         final rows = db.select(
-          '''SELECT r.id, r.mean, r.rank, r.cohort, r.comment, r.remark, r.status, r.published, st.name, st.number, b.label AS band
+          '''SELECT r.id, r.mean, r.rank, r.cohort, r.comment, r.remark, r.status, r.published, st.id AS sid, st.name, st.number, b.label AS band
              FROM reports r JOIN students st ON st.id = r.student LEFT JOIN bands b ON b.id = r.band
              WHERE r.term = ? AND r.stream = ? AND r.exam IS ? ORDER BY r.rank IS NULL, r.rank, st.name''',
           [set.term, set.stream, set.exam],
@@ -334,6 +335,7 @@ class ClassReportsPage extends StatelessWidget {
                     right: r['status'] == 1 ? 'Published' : null,
                     rightTint: Tint.teal,
                     icon: Icons.person_outline,
+                    leading: PersonPhoto(kind: PersonKind.student, id: hexOf(r['sid']), name: (r['name'] as String?) ?? '', size: 36),
                     tint: r['status'] == 1 ? Tint.teal : Tint.muted,
                     onTap: canOne || canUnpublish || canRemark ? () => _open(context, r) : null,
                   ),

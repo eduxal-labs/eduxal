@@ -16,6 +16,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import '../ui/today_items.dart' show dayStart;
 import 'classes.dart' show streamChain;
@@ -522,6 +523,8 @@ class _RegisterPageState extends State<RegisterPage> {
         children: [
           Row(
             children: [
+              PersonPhoto(kind: PersonKind.student, id: k.id, name: k.name, size: 34),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -693,6 +696,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  PersonPhoto(kind: PersonKind.student, id: k.id, name: k.name, size: 30),
                   Text(k.name, style: Ex.text(size: 14.5, weight: FontWeight.w600)),
                   if (k.mine) const Pill('Your child', tint: Tint.teal),
                 ],

@@ -13,6 +13,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import 'term_label.dart';
 import '../ui/paging.dart';
 import '../ui/scope.dart';
@@ -94,6 +95,7 @@ class _HealthAreaState extends State<HealthArea> {
                 for (var i = 0; i < inBay.length; i++)
                   Item(
                     icon: Icons.local_hospital_outlined,
+                    leading: studentFace(inBay[i]['student'], inBay[i]['sname']),
                     tint: i == 0 ? Tint.red : Tint.amber,
                     title: (inBay[i]['sname'] as String?) ?? '',
                     meta: [
@@ -119,6 +121,7 @@ class _HealthAreaState extends State<HealthArea> {
                 for (final x in recent)
                   Item(
                     icon: Icons.medical_services_outlined,
+                    leading: studentFace(x['student'], x['sname']),
                     tint: x['outcome'] == Outcome.back ? Tint.muted : Tint.amber,
                     title: (x['sname'] as String?) ?? '',
                     tag: termNameAt(terms, x['time'] as int?),

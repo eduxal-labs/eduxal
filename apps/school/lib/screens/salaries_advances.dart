@@ -10,6 +10,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
 import 'finance.dart' show monthName;
@@ -56,6 +57,7 @@ class AdvancesTab extends StatelessWidget {
                 Item(
                   key: ValueKey('owing-${hexOf(a['id'])}'),
                   icon: Icons.warning_amber_rounded,
+                  leading: userFace(a['user'], a['name']),
                   tint: Tint.red,
                   title: '${a['name'] ?? 'Someone'} left the school',
                   meta: '${s.cash(a['left'] as int?)} of ${s.cash(a['amount'] as int?)} is still to be recovered. Runs no longer include them.',
@@ -75,6 +77,7 @@ class AdvancesTab extends StatelessWidget {
                   Item(
                     key: ValueKey('advance-${hexOf(a['id'])}'),
                     icon: Icons.request_quote_outlined,
+                    leading: userFace(a['user'], a['name']),
                     tint: g == 'Refused' ? Tint.muted : Tint.ink,
                     title: '${a['name'] ?? 'Staff'} · ${s.cash(a['amount'] as int?)}',
                     meta: '${a['reason']} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left' : ''}',

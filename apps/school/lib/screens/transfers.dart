@@ -24,6 +24,7 @@ import '../data/ids.dart';
 import '../env.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_a_common.dart' show waitingIds;
 import 'office_a_students.dart' show classChoices;
@@ -452,7 +453,7 @@ class TransferOfficePage extends StatelessWidget {
       return DetailPage(
         kind: 'Transfer',
         hero: DetailHero(
-          leading: Face(t.name, size: isWide(context) ? 56 : 72),
+          leading: PersonPhoto(kind: PersonKind.student, id: hexOf(t.student), name: t.name, size: isWide(context) ? 56 : 72),
           title: t.name,
           subtitle: t.leaving ? 'Moving to ${t.school ?? 'a school not known yet'}' : 'Arrived from ${t.school ?? 'another school'}',
           chips: [
@@ -519,6 +520,7 @@ class TransfersGroup extends StatelessWidget {
           for (final t in list.take(8))
             Item(
               icon: t.leaving ? Icons.logout : Icons.login,
+              leading: studentFace(t.student, t.name),
               tint: transferTint(t.status),
               title: t.name,
               waiting: t.waiting,
@@ -720,6 +722,7 @@ class _ReceivePageState extends State<ReceivePage> {
                   for (final t in arrived)
                     Item(
                       icon: Icons.login,
+                      leading: studentFace(t.student, t.name),
                       tint: Tint.teal,
                       title: t.name,
                       meta: '${transferState(t)} · ${ago(t.updated)}',

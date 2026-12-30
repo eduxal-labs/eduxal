@@ -16,6 +16,7 @@ import '../data/catalogue.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/paging.dart';
 import '../ui/scope.dart';
 import '../ui/switch_row.dart' show tellIfRefused;
@@ -723,6 +724,7 @@ class _AssignmentsTabState extends State<AssignmentsTab> {
           final soon = h.expires != null && h.expires! - now <= endingSoonDays * 86400000;
           return Item(
             key: ValueKey('held-${h.role}-${h.kind}-${h.holder}-${h.scope}-${h.object}'),
+            leading: h.kind == Holder.department || h.kind == Holder.everyone ? null : userFace(h.holder, h.who),
             icon: switch (h.kind) {
               Holder.department => Icons.apartment_outlined,
               Holder.everyone => Icons.groups_outlined,

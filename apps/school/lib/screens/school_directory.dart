@@ -8,6 +8,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../data/people.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office.dart' show openStudent, openPerson;
 import 'office_b_common.dart';
@@ -83,7 +84,7 @@ class _DirectoryPageState extends State<DirectoryPage> {
                   for (final r in g.value)
                     Item(
                       icon: Icons.person_outline,
-                      leading: Face((r['name'] as String?) ?? '', size: 36),
+                      leading: PersonPhoto(kind: widget.staff ? PersonKind.user : PersonKind.student, id: hexOf(r['id']), name: (r['name'] as String?) ?? '', size: 36),
                       title: (r['name'] as String?) ?? '',
                       tag: !widget.staff && s.access.children.contains(hexOf(r['id'])) ? 'Your child' : null,
                       tagTint: Tint.teal,

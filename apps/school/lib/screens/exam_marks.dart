@@ -16,6 +16,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../testing/answer_tools.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'classes_data.dart' show patch, streamName;
 import 'office_a_common.dart' show PlusButton;
@@ -569,6 +570,8 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   children: [
+                    PersonPhoto(kind: PersonKind.student, id: hexOf(k['id']), name: '${k['name']}', size: 34),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

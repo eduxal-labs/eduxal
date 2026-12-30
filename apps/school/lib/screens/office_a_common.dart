@@ -13,6 +13,7 @@ import '../data/catalogue.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/selection.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 
@@ -310,7 +311,7 @@ class ATable extends StatelessWidget {
     return CardList([
       Container(
         color: const Color(0xFFFAF9F5),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: EdgeInsets.fromLTRB(16 + (SelectableBox.room(context, photos: rows.any((r) => r.leading != null)) ? SelectableBox.slot : 0), 10, 16, 10),
         child: line([
           for (final c in columns)
             Text(
@@ -325,21 +326,18 @@ class ATable extends StatelessWidget {
           child: Text(empty, style: Ex.text(size: 14, color: kMuted)),
         ),
       for (final r in rows)
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 50),
+          child: SelectableBox(
+            id: r.id,
             onTap: r.onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 50),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                child: Row(
-                  children: [
-                    Expanded(child: line(r.cells)),
-                    if (r.trailing != null) ...[const SizedBox(width: 10), r.trailing!],
-                  ],
-                ),
-              ),
+            leading: r.leading,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Row(
+              children: [
+                Expanded(child: line(r.cells)),
+                if (r.trailing != null) ...[const SizedBox(width: 10), r.trailing!],
+              ],
             ),
           ),
         ),
@@ -348,10 +346,16 @@ class ATable extends StatelessWidget {
 }
 
 class ARow {
-  const ARow(this.cells, {this.onTap, this.trailing});
+  const ARow(this.cells, {this.onTap, this.trailing, this.id, this.leading});
   final List<Widget> cells;
   final VoidCallback? onTap;
   final Widget? trailing;
+
+  /// What a selection calls this row (null: the row cannot be selected).
+  final Object? id;
+
+  /// A person's photo before the first cell.
+  final Widget? leading;
 }
 
 /// A table cell: text, optionally strong or muted.

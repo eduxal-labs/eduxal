@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'grades_class.dart' show confirmDelete;
 import 'office_a_common.dart';
@@ -153,7 +154,7 @@ class DepartmentPage extends StatelessWidget {
                 for (final m in x.members)
                   Item(
                     icon: Icons.person_outline,
-                    leading: Face(m['name'] as String),
+                    leading: PersonPhoto(kind: PersonKind.user, id: hexOf(m['staff']), name: m['name'] as String, size: 36),
                     title: m['name'] as String,
                     tag: m['head'] == 1 ? 'Head' : null,
                     tagTint: Tint.teal,

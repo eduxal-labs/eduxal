@@ -347,9 +347,11 @@ class UserPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final face = Face(name, size: size);
-    if (stamp == null) return face;
+    // not given: read from the school's data (a person's picture is users.photo)
+    final st = stamp ?? (School.maybeOf(context)?.db.value('SELECT photo FROM users WHERE id = ?', [bytesOf(user)]) as int?);
+    if (st == null) return face;
     return FutureBuilder<Uint8List?>(
-      future: _person(user, stamp!),
+      future: _person(user, st),
       builder: (context, snap) => snap.data == null
           ? face
           : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => face)),

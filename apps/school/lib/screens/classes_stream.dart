@@ -13,6 +13,7 @@ import '../data/db.dart' show Rec;
 import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/photo.dart' show StudentPhoto;
 import '../ui/scope.dart';
 import '../idcard/idcard_view.dart' show mayShowIdCard, printClassIdCards;
@@ -238,7 +239,7 @@ class _StreamPageState extends State<StreamPage> {
                   for (final r in d.rows)
                     Item(
                       icon: Icons.person_outline,
-                      leading: Face(r.p.name, size: 36),
+                      leading: PersonPhoto(kind: PersonKind.student, id: r.p.id, name: r.p.name, size: 36),
                       title: r.p.name,
                       tag: r.p.mine ? 'Your child' : null,
                       tagTint: Tint.teal,
@@ -497,6 +498,7 @@ class StudentPage extends StatelessWidget {
             for (final g in d.guardians)
               Item(
                 icon: Icons.person_outline,
+                leading: PersonPhoto(kind: PersonKind.user, id: hexOf(g['id']), name: '${g['name'] ?? 'Guardian'}', size: 36),
                 title: sameId(g['id'], s.meBytes) ? '${g['name'] ?? 'Guardian'} (you)' : '${g['name'] ?? 'Guardian'}',
                 meta: ['Guardian', if (g['primary'] == 1) 'primary', if (g['fees'] == 1) 'pays fees', if (g['pickup'] == 1) 'can collect'].join(' · '),
                 trailing: sameId(g['id'], s.meBytes) || (g['phone'] as String? ?? '').isEmpty

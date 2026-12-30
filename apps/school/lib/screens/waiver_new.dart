@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf;
 import 'office_a_common.dart' show FormCard, FormGuard;
@@ -87,7 +88,7 @@ class _NewWaiverPageState extends State<NewWaiverPage> {
         for (final h in _who)
           Item(
             icon: Icons.person_outline,
-            leading: Face(h.name),
+            leading: PersonPhoto(kind: PersonKind.student, id: h.id, name: h.name, size: 36),
             title: h.name,
             meta: h.line,
             trailing: IconButton(tooltip: 'Remove ${h.name}', icon: const Icon(Icons.close, size: 20, color: kMuted), onPressed: () => setState(() => _who.remove(h))),

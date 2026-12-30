@@ -21,6 +21,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../env.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'children_data.dart';
 import 'children_kit.dart';
@@ -353,7 +354,7 @@ class _TransferPageState extends State<TransferPage> {
       return DetailPage(
         kind: 'Transfer',
         hero: DetailHero(
-          leading: Face(k.name, size: isWide(context) ? 56 : 72),
+          leading: PersonPhoto(kind: PersonKind.student, id: k.id, name: k.name, size: isWide(context) ? 56 : 72),
           title: k.name,
           subtitle: t == null ? 'No transfer is open' : (t.status == 4 ? 'Moved from ${s.name}' : 'Moving from ${s.name}'),
           chips: [if (t != null && t.status != 1) Pill(transferState(t), tint: transferTint(t.status))],

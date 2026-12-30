@@ -11,6 +11,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../screens/specialties.dart' show chooseTeacher;
 import '../ui/scope.dart';
 import 'class_page.dart' show chooseTopic;
 import 'lessons_page.dart' show LessonRow;
@@ -200,21 +201,15 @@ class _Classes extends StatelessWidget {
   }
 }
 
-/// Teachers, those who teach the subject first.
+/// Teachers, those trained for the subject (their specialties) or who teach it already first and marked; another teacher can still be chosen,
+/// after a warning. A teacher with no specialties set is never held back.
 Future<String?> _pickTeacher(BuildContext context, String subject, String title, {String? except}) {
   final db = School.of(context).db;
-  return pickOne<String>(
-    context,
-    title: title,
-    options: [
-      for (final r in db.select(
-        '''SELECT t.user, u.name, EXISTS (SELECT 1 FROM skills k WHERE k.teacher = t.user AND k.subject = ?) AS fits
-           FROM teachers t JOIN users u ON u.id = t.user JOIN staff f ON f.user = t.user WHERE f.status = 0 ORDER BY fits DESC, u.name''',
-        [bytesOf(subject)],
-      ))
-        if (hexOf(r['user']) != except) (hexOf(r['user']), (r['name'] as String?) ?? '', r['fits'] == 1 ? 'Teaches this subject' : null),
-    ],
-  );
+  final name = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(subject)]) as String?) ?? '';
+  final fits = {
+    for (final r in db.select('SELECT teacher FROM skills WHERE subject = ?', [bytesOf(subject)])) hexOf(r['teacher']),
+  };
+  return chooseTeacher(context, subject: name, title: title, except: except, fits: fits);
 }
 
 // ---------- lessons ----------

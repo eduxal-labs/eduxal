@@ -16,6 +16,7 @@ import '../data/ids.dart';
 import '../data/people.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_a_common.dart';
@@ -232,7 +233,7 @@ class _PeopleAreaState extends State<PeopleArea> {
                   for (final p in d.staff)
                     Item(
                       icon: Icons.person_outline,
-                      leading: Face(p.name),
+                      leading: PersonPhoto(kind: PersonKind.user, id: p.id, name: p.name, size: 36),
                       title: p.name,
                       waiting: p.waiting,
                       tag: p.status == 0 ? null : staffStatus[p.status],
@@ -298,7 +299,7 @@ class _PeopleAreaState extends State<PeopleArea> {
                   for (final t in d.teacherRows)
                     Item(
                       icon: LucideIcons.graduationCap,
-                      leading: Face(t.name),
+                      leading: PersonPhoto(kind: PersonKind.user, id: t.id, name: t.name, size: 36),
                       title: t.name,
                       waiting: t.waiting,
                       tag: t.status == 0 ? null : staffStatus[t.status],

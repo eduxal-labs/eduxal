@@ -72,21 +72,22 @@ Future<void> editSpecialties(BuildContext context, {required String user, requir
 /// Who is chosen to teach [subject] (a name): the teachers trained for it come first and are marked, the others follow; choosing a teacher who
 /// has specialties that do not include it asks first. Teachers with none set are listed after the trained ones and never warned about.
 /// Returns the teacher's id, or null when nothing was chosen.
-Future<String?> chooseTeacher(BuildContext context, {required String subject, String title = 'Choose a teacher', String? current}) async {
+Future<String?> chooseTeacher(BuildContext context, {required String subject, String title = 'Choose a teacher', String? current, String? except, Set<String> fits = const {}}) async {
   final s = School.of(context);
   final rows = [
     for (final r in s.db.select(
       "SELECT t.user, u.name, u.photo FROM teachers t JOIN users u ON u.id = t.user LEFT JOIN staff sf ON sf.user = t.user WHERE sf.status IS NULL OR sf.status = 0 ORDER BY u.name",
     ))
-      (id: hexOf(r['user']), name: (r['name'] as String?) ?? '', photo: r['photo'] as int?, specialties: specialtiesOf(s.db, r['user']!)),
+      if (hexOf(r['user']) != except) (id: hexOf(r['user']), name: (r['name'] as String?) ?? '', photo: r['photo'] as int?, specialties: specialtiesOf(s.db, r['user']!)),
   ];
   if (rows.isEmpty) {
     toast('Add a teacher to the school first (Staff).', bad: true);
     return null;
   }
-  final trained = [for (final r in rows) if (r.specialties.contains(subject)) r];
-  final open = [for (final r in rows) if (r.specialties.isEmpty) r];
-  final other = [for (final r in rows) if (r.specialties.isNotEmpty && !r.specialties.contains(subject)) r];
+  // trained for it by their specialties, or already known to teach it (a teacher with no specialty set is never held back)
+  final trained = [for (final r in rows) if (r.specialties.contains(subject) || fits.contains(r.id)) r];
+  final open = [for (final r in rows) if (r.specialties.isEmpty && !trained.contains(r)) r];
+  final other = [for (final r in rows) if (r.specialties.isNotEmpty && !trained.contains(r)) r];
   Widget row(BuildContext c, ({String id, String name, int? photo, List<String> specialties}) r, String meta, {Tint tag = Tint.ink, String? pill}) => Item(
     icon: LucideIcons.user,
     leading: PersonPhoto(kind: PersonKind.user, id: r.id, name: r.name, stamp: r.photo),

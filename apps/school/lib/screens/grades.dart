@@ -16,6 +16,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../timetable/bell_store.dart' show bellsForNewClass;
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import '../content/pages.dart' show LessonPage;
 import '../content/store.dart' show ContentStore;
@@ -402,7 +403,7 @@ class _StreamTab extends StatelessWidget {
                   for (final p in v.students)
                     Item(
                       icon: Icons.person_outline,
-                      leading: Face((p['name'] as String?) ?? ''),
+                      leading: PersonPhoto(kind: PersonKind.student, id: hexOf(p['id']), name: (p['name'] as String?) ?? '', size: 36),
                       title: (p['name'] as String?) ?? '',
                       meta: 'Admission ${p['number']}',
                       trailing: rowMenu([
@@ -924,7 +925,7 @@ class _Mastery extends StatelessWidget {
               for (final r in v.rows)
                 Item(
                   icon: Icons.person_outline,
-                  leading: Face(r.$2),
+                  leading: PersonPhoto(kind: PersonKind.student, id: r.$1, name: r.$2, size: 36),
                   title: r.$2,
                   meta: r.$3 == null ? 'Not started' : '${r.$3}% mastery',
                   tag: r.$3 == null ? null : (r.$3! >= 80 ? 'Mastered' : (r.$3! < 50 ? 'Struggling' : null)),

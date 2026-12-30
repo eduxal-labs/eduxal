@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'office_b_fees.dart' show structureGrades;
@@ -178,7 +179,7 @@ class _ChooseStudentsPageState extends State<ChooseStudentsPage> {
               Item(
                 key: ValueKey('pick-${h.id}'),
                 icon: Icons.person_outline,
-                leading: Face(h.name),
+                leading: PersonPhoto(kind: PersonKind.student, id: h.id, name: h.name, size: 36),
                 title: h.name,
                 meta: h.line,
                 onTap: () => flip(h.id),

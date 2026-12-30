@@ -11,6 +11,7 @@ import '../data/ids.dart';
 import '../ui/find_person.dart';
 import '../ui/scope.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 
 /// One person already in the school.
 class Here {
@@ -84,7 +85,7 @@ class _ExistingPeopleState extends State<ExistingPeople> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
-                  Initials(name: p.name, size: 38),
+                  PersonPhoto(kind: PersonKind.user, id: p.id, name: p.name, size: 38),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

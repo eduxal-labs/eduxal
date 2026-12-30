@@ -11,6 +11,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'care_logic.dart';
 import 'office.dart' show AreaSummary;
@@ -174,6 +175,7 @@ class _DamageFormPageState extends State<DamageFormPage> {
                   for (var i = 0; i < who.length; i++)
                     Item(
                       icon: Icons.person_outline,
+                      leading: PersonPhoto(kind: PersonKind.student, id: who[i].id, name: who[i].name, size: 36),
                       title: who[i].name,
                       meta: who[i].line,
                       right: total == null ? null : s.cash(i < a.length ? a[i] : 0),
@@ -262,6 +264,7 @@ class ChargePage extends StatelessWidget {
                 for (final h in shares)
                   Item(
                     icon: Icons.person_outline,
+                    leading: PersonPhoto(kind: PersonKind.student, id: hexOf(h['student']), name: '${h['sname']}', size: 36),
                     tint: ((h['amount'] as int) - (h['undone'] as int)) <= 0 ? Tint.muted : Tint.ink,
                     title: '${h['sname']}',
                     meta: [
@@ -275,7 +278,7 @@ class ChargePage extends StatelessWidget {
                   ),
               ],
             ),
-            Group(title: 'Reversals', children: [for (final r in reversals) Item(icon: Icons.undo, tint: Tint.muted, title: '${const ['Waived', 'Reduced', 'Cancelled'][((r['kind'] as int?) ?? 0).clamp(0, 2)]} · ${r['sname']}', meta: '${r['reason']}', right: s.cash(r['amount'] as int?))]),
+            Group(title: 'Reversals', children: [for (final r in reversals) Item(icon: Icons.undo, leading: studentFace(r['student'], r['sname']), tint: Tint.muted, title: '${const ['Waived', 'Reduced', 'Cancelled'][((r['kind'] as int?) ?? 0).clamp(0, 2)]} · ${r['sname']}', meta: '${r['reason']}', right: s.cash(r['amount'] as int?))]),
             if (d['state'] != 2)
               Group(
                 title: 'The item',

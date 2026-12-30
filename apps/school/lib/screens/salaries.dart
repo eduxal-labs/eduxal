@@ -11,6 +11,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/photo.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
@@ -221,6 +222,7 @@ class _BulkPayPageState extends State<BulkPayPage> {
             Item(
               key: ValueKey('bulk-${p.id}'),
               icon: _chosen.contains(p.id) ? Icons.check_box : Icons.check_box_outline_blank,
+              leading: userFace(p.id, p.name),
               tint: _chosen.contains(p.id) ? Tint.teal : Tint.ink,
               title: p.name,
               meta: '${p.title} · ${p.basic == null ? 'Not set' : s.cash(p.basic)}',

@@ -25,6 +25,7 @@ import 'records_words.dart' show used, jobTitles;
 import '../sync/school.dart';
 import '../ui/find_person.dart';
 import 'office_a_common.dart';
+import '../ui/person_row.dart';
 import 'specialties.dart';
 import 'office_a_existing.dart';
 import 'office_a_grant.dart';
@@ -214,7 +215,7 @@ class _InvitePageState extends State<InvitePage> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
                   children: [
-                    Initials(name: _here!.name, size: 38),
+                    PersonPhoto(kind: PersonKind.user, id: _here!.id, name: _here!.name, size: 38),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

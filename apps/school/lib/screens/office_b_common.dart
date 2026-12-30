@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../sync/school.dart';
 import '../ui/kit.dart';
+import '../ui/selection.dart';
 import '../ui/managed_list.dart';
 import '../ui/scope.dart';
 import '../ui/search.dart' show openSearch;
@@ -215,8 +216,16 @@ class Row4 {
     this.onTap,
     this.action,
     this.onAction,
+    this.leading,
+    this.id,
   });
   final List<String> cells;
+
+  /// A person's photo, before the name (the row in a table, the leading of the stacked row).
+  final Widget? leading;
+
+  /// What a selection calls this row (null: the row cannot be selected).
+  final Object? id;
   final String title;
   final String? meta;
   final String? right;
@@ -248,14 +257,14 @@ class TableGroup extends StatelessWidget {
         trailing: trailing,
         children: [
           for (final r in rows)
-            Item(icon: r.icon, tint: r.tint, title: r.title, meta: r.meta, right: r.right, rightTint: r.rightTint, onTap: r.onTap, action: r.action, onAction: r.onAction),
+            SelectableItem(id: r.id ?? r, item: Item(icon: r.icon, leading: r.leading, tint: r.tint, title: r.title, meta: r.meta, right: r.right, rightTint: r.rightTint, onTap: r.onTap, action: r.action, onAction: r.onAction)),
         ],
       );
     }
     if (rows.isEmpty && empty == null) return const SizedBox.shrink();
     final head = Container(
       color: const Color(0xFFF7F6F1),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: EdgeInsets.fromLTRB(16 + (SelectableBox.room(context, photos: rows.any((r) => r.leading != null)) ? SelectableBox.slot : 0), 10, 16, 10),
       child: Row(
         children: [
           for (final c in cols)
@@ -270,13 +279,12 @@ class TableGroup extends StatelessWidget {
         ],
       ),
     );
-    Widget row(Row4 r) => Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: r.onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
+    Widget row(Row4 r) => SelectableBox(
+      id: r.id,
+      onTap: r.onTap,
+      leading: r.leading,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
             children: [
               for (var i = 0; i < cols.length; i++)
                 Expanded(
@@ -307,8 +315,6 @@ class TableGroup extends StatelessWidget {
                         ),
                 ),
             ],
-          ),
-        ),
       ),
     );
     return Padding(

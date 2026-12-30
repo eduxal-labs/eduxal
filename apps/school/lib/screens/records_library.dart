@@ -8,6 +8,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'home_board.dart' show Mini;
@@ -54,6 +55,7 @@ class LibraryPage extends StatelessWidget {
 
 Widget _loan(BuildContext context, SchoolCtx s, Map<String, Object?> l, {bool isLate = false}) => Item(
   icon: RIcons.book,
+  leading: l['kind'] == 0 ? studentFace(l['borrower'], l['who']) : userFace(l['borrower'], l['who']),
   tint: isLate ? Tint.red : Tint.ink,
   title: '${l['title']} · ${l['who'] ?? 'Someone'}',
   meta: '${l['code'] ?? ''} · due ${dayLabel(l['due'] as int)}${(l['renewals'] as int) > 0 ? ' · renewed ${l['renewals']}' : ''}',
@@ -120,6 +122,7 @@ List<Widget> loansList(BuildContext context, SchoolCtx s) {
         for (final l in back)
           Item(
             icon: RIcons.book,
+            leading: l['kind'] == 0 ? studentFace(l['borrower'], l['who']) : userFace(l['borrower'], l['who']),
             tint: l['state'] == 1 ? Tint.muted : Tint.amber,
             title: '${l['title']} · ${l['who'] ?? 'Someone'}',
             meta: '${loanStates[(l['state'] as int).clamp(0, 3)]} ${dayLabel((l['returned'] as int?) ?? (l['lent'] as int))}',

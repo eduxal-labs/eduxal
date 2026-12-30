@@ -458,7 +458,7 @@ class _GuardiansPlaceState extends State<GuardiansPlace> {
                             if (contact) cell(g.phone.isEmpty ? '—' : phoneShort(g.phone), muted: true),
                             cell(kids(g), muted: g.kids.isEmpty),
                             cell(g.inApp ? 'Yes' : 'Not yet', tint: g.inApp ? Tint.teal : Tint.amber),
-                          ], onTap: canOpen && g.kids.isNotEmpty ? () => open(g) : null),
+                          ], leading: userFace(g.id, g.name), onTap: canOpen && g.kids.isNotEmpty ? () => open(g) : null),
                       ],
                     ),
                     ?more,
@@ -476,7 +476,7 @@ class _GuardiansPlaceState extends State<GuardiansPlace> {
                       for (final g in shown)
                         Item(
                           icon: Icons.person_outline,
-                          leading: Face(g.name, size: 36),
+                          leading: PersonPhoto(kind: PersonKind.user, id: g.id, name: g.name, size: 36),
                           title: g.name,
                           tag: g.inApp ? 'In the app' : null,
                           tagTint: Tint.teal,

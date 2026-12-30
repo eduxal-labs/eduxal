@@ -18,6 +18,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../sync/school.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import '../ui/switch_row.dart';
 import 'office_b_common.dart';
@@ -570,7 +571,7 @@ class ReadsPage extends StatelessWidget {
           for (final x in db.select('SELECT user, read FROM reads WHERE notice = ?', [n['id']])) hexOf(x['user']): (x['read'] as int?) ?? 0,
         };
         final everyone = {...r.guardians, ...r.staff};
-        final readers = [for (final u in everyone.where(reads.containsKey)) (name: userName(db, bytesOf(u)), at: reads[u]!)]..sort((a, b) => b.at.compareTo(a.at));
+        final readers = [for (final u in everyone.where(reads.containsKey)) (id: u, name: userName(db, bytesOf(u)), at: reads[u]!)]..sort((a, b) => b.at.compareTo(a.at));
         final notRead = <List<String>>[];
         for (final u in r.guardians.where((u) => !reads.containsKey(u))) {
           final kid = db.first('SELECT st.id, st.name FROM guardians g JOIN students st ON st.id = g.student WHERE g.user = ? LIMIT 1', [bytesOf(u)]);
@@ -596,7 +597,7 @@ class ReadsPage extends StatelessWidget {
       },
       builder: (context, n) {
         if (n == null) return const DrillPage(title: 'Who has read it', children: [Note('This notice is no longer on this device.')]);
-        final readers = n['readers'] as List<({String name, int at})>;
+        final readers = n['readers'] as List<({String id, String name, int at})>;
         final notRead = n['notRead'] as List<List<String>>;
         final total = n['total'] as int;
         final pinned = n['pinned'] == 1;
@@ -676,7 +677,7 @@ class ReadsPage extends StatelessWidget {
             Group(
               title: 'Read',
               count: readers.isEmpty ? null : readers.length,
-              children: [for (final r in readers) Item(icon: Icons.done_all, tint: Tint.teal, title: r.name, meta: when(r.at))],
+              children: [for (final r in readers) Item(icon: Icons.done_all, leading: userFace(r.id, r.name), tint: Tint.teal, title: r.name, meta: when(r.at))],
             ),
           ],
         );

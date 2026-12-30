@@ -370,3 +370,73 @@ Future<void> runBulk<T>(BuildContext context, BulkAction<T> a, List<T> chosen, S
 }
 
 String _names(List<String> names) => names.length <= 4 ? names.join(', ') : '${names.take(3).join(', ')} and ${names.length - 3} more';
+
+/// A row that is not an [Item] (a row of a table on wide screens) made selectable the same way: a long press selects, then a tap selects or
+/// unselects; a mark shows on hover (in the place of the photo); ctrl or cmd + click and shift + click work. Without a [SelectionHost] above it,
+/// it is just a tappable row. Rows of one table all keep the same room at the left ([slot] wide, with a gap), so the columns line up.
+class SelectableBox extends StatefulWidget {
+  const SelectableBox({super.key, required this.id, required this.child, this.onTap, this.leading, this.padding = const EdgeInsets.symmetric(horizontal: 16)});
+  final Object? id;
+  final Widget child;
+  final VoidCallback? onTap;
+
+  /// A person's photo, at the left (the mark takes its place while the row is marked).
+  final Widget? leading;
+  final EdgeInsetsGeometry padding;
+
+  /// The room at the left of a row: the photo or mark, and the gap after it.
+  static const slot = 44.0;
+
+  /// Whether rows of a table under [context] keep that room (a photo or a selection mark may be there).
+  static bool room(BuildContext context, {bool photos = false}) => photos || SelectionScope.maybeOf(context) != null;
+  @override
+  State<SelectableBox> createState() => _SelectableBoxState();
+}
+
+class _SelectableBoxState extends State<SelectableBox> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final sc = widget.id == null ? null : SelectionScope.maybeOf(context);
+    final keep = SelectionScope.maybeOf(context) != null || widget.leading != null;
+    Widget slot(Widget? w) => keep ? SizedBox(width: SelectableBox.slot, child: Align(alignment: Alignment.centerLeft, child: w)) : const SizedBox.shrink();
+    if (sc == null) {
+      return InkWell(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: widget.padding,
+          child: Row(children: [slot(widget.leading), Expanded(child: widget.child)]),
+        ),
+      );
+    }
+    final id = widget.id!;
+    final on = sc.contains(id);
+    final marked = on || sc.active || _hover;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Material(
+        color: on ? Ex.tealSoft : Colors.transparent,
+        child: InkWell(
+          onLongPress: () => sc.toggle(id),
+          onTap: () {
+            if (sc.active || _modifier || _shift) {
+              if (_shift && sc.active) {
+                sc.rangeTo(id);
+              } else {
+                sc.toggle(id);
+              }
+            } else {
+              widget.onTap?.call();
+            }
+          },
+          child: Padding(
+            padding: widget.padding,
+            child: Row(children: [slot(marked ? _Mark(on: on, onTap: () => sc.toggle(id)) : widget.leading), Expanded(child: widget.child)]),
+          ),
+        ),
+      ),
+    );
+  }
+}

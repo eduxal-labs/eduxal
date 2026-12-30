@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'home_board.dart' show Mini;
@@ -86,6 +87,7 @@ List<Widget> leaveList(BuildContext context, SchoolCtx s) {
         for (final l in out)
           Item(
             icon: RIcons.out,
+            leading: studentFace(l['student'], l['name']),
             title: l['name'] as String,
             meta: '${l['reason']} · left ${when(l['out'] as int?)}${l['expected'] == null ? '' : ' · back by ${dayLabel(l['expected'] as int)}'} · allowed by ${userName(s.db, l['allowed'])}',
             action: s.access.anywhere('leaves', 'back') ? 'Back' : null,
@@ -96,7 +98,7 @@ List<Widget> leaveList(BuildContext context, SchoolCtx s) {
     if (back.isNotEmpty)
       Group(
         title: 'Back lately',
-        children: [for (final l in back) Item(icon: RIcons.out, tint: Tint.muted, title: l['name'] as String, meta: '${l['reason']} · back ${when(l['back'] as int?)}')],
+        children: [for (final l in back) Item(icon: RIcons.out, leading: studentFace(l['student'], l['name']), tint: Tint.muted, title: l['name'] as String, meta: '${l['reason']} · back ${when(l['back'] as int?)}')],
       ),
   ];
 }

@@ -14,6 +14,7 @@ import '../data/days.dart' show isSchoolDay;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import '../ui/today_items.dart' show dayStart;
 import 'children_data.dart' show Term;
@@ -252,7 +253,7 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
                 for (final f in shown)
                   Item(
                     icon: Icons.person_outline,
-                    leading: Face(f.$2),
+                    leading: PersonPhoto(kind: PersonKind.student, id: f.$1, name: f.$2, size: 36),
                     title: f.$2,
                     meta: f.$3 == null ? null : 'Admission ${f.$3}',
                     trailing: Switch(value: _picked.contains(f.$1), onChanged: (v) => setState(() => v ? _picked.add(f.$1) : _picked.remove(f.$1))),
@@ -394,7 +395,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
                     final tint = word == null ? Tint.muted : (m == null ? Tint.teal : (m.$1 == Att.late || m.$1 == Att.leftEarly ? Tint.amber : Tint.red));
                     return Item(
                       icon: Icons.person_outline,
-                      leading: Face((k['name'] as String?) ?? ''),
+                      leading: PersonPhoto(kind: PersonKind.student, id: hexOf(k['id']), name: (k['name'] as String?) ?? '', size: 36),
                       title: (k['name'] as String?) ?? '',
                       meta: m?.$2,
                       tag: word,

@@ -11,6 +11,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_a_common.dart' show devGo;
@@ -169,6 +170,7 @@ class _FeesAreaState extends State<FeesArea> {
                 for (final p in d.toApply)
                   Item(
                     icon: Icons.link,
+                    leading: studentFace(p['student'], p['sname']),
                     tint: Tint.amber,
                     title: '${cash(s, p['free'] as int?)} · ${p['sname']}',
                     meta: 'Unused credit and an invoice is open · ${paymentMeta(p)}',
@@ -261,6 +263,7 @@ class _FeesAreaState extends State<FeesArea> {
             for (final p in d.credit)
               Item(
                 icon: Icons.savings_outlined,
+                leading: studentFace(p['student'], p['sname']),
                 tint: Tint.muted,
                 title: '${cash(s, p['free'] as int?)} · ${p['sname']}',
                 meta: 'Goes to their next invoice · ${paymentMeta(p)}',

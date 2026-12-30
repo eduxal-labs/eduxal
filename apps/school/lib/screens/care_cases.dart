@@ -12,6 +12,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'care_charges.dart' show DamageFormPage;
 import 'care_logic.dart';
@@ -214,6 +215,7 @@ class _CaseFormPageState extends State<CaseFormPage> {
                 for (var i = 0; i < students.length; i++)
                   Item(
                     icon: Icons.person_outline,
+                    leading: PersonPhoto(kind: PersonKind.student, id: students[i].$1.id, name: students[i].$1.name, size: 36),
                     title: students[i].$1.name,
                     meta: students[i].$1.line,
                     tag: parts[students[i].$2],
@@ -274,6 +276,7 @@ class CasePage extends StatelessWidget {
                 for (final p in people)
                   Item(
                     icon: Icons.person_outline,
+                    leading: PersonPhoto(kind: PersonKind.student, id: hexOf(p['student']), name: '${p['sname']}', size: 36),
                     tint: p['part'] == 0 ? Tint.red : Tint.ink,
                     title: '${p['sname']}',
                     meta: [
@@ -333,7 +336,7 @@ class CasePage extends StatelessWidget {
                 title: 'Guardian contact',
                 empty: 'No contact yet. Tap + to log one.',
                 trailing: s.access.anywhere('contacts', 'log') && people.isNotEmpty ? PlusButton(tooltip: 'Log a contact', onPressed: () => _contact(context, c, people)) : null,
-                children: [for (final t in contacts) Item(icon: Icons.call_outlined, tint: Tint.muted, title: '${contactKinds[((t['kind'] as int?) ?? 0).clamp(0, 3)]} · ${t['sname']}', meta: '${t['note']}', right: shortDate(t['time'] as int?))],
+                children: [for (final t in contacts) Item(icon: Icons.call_outlined, leading: studentFace(t['student'], t['sname']), tint: Tint.muted, title: '${contactKinds[((t['kind'] as int?) ?? 0).clamp(0, 3)]} · ${t['sname']}', meta: '${t['note']}', right: shortDate(t['time'] as int?))],
               ),
             Group(
               title: 'Damage and loss',

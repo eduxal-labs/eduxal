@@ -14,6 +14,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../sync/school.dart' show Local;
 import '../ui/kit.dart';
+import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
 import 'finance.dart' show monthName;
@@ -169,6 +170,7 @@ class RunPage extends StatelessWidget {
                 Item(
                   key: ValueKey('slip-${hexOf(p['user'])}'),
                   icon: Icons.receipt_outlined,
+                  leading: userFace(p['user'], p['name']),
                   title: (p['name'] as String?) ?? 'Staff',
                   meta: 'Basic ${s.cash(p['basic'] as int?)} + ${s.cash(p['allowances'] as int?)} − ${s.cash(p['deductions'] as int?)}${status == 2 && p['expense'] == null ? ' · not paid' : ''}',
                   right: s.cash(p['net'] as int?),
