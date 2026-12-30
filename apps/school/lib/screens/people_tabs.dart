@@ -12,6 +12,8 @@ import '../data/ids.dart';
 import '../data/people.dart';
 import '../ui/kit.dart';
 import '../ui/paging.dart';
+import '../ui/person_row.dart';
+import '../ui/tabs_row.dart';
 import '../ui/scope.dart';
 import 'office.dart' show openPerson, openStudent;
 import 'office_a_common.dart';
@@ -23,6 +25,7 @@ import 'office_students.dart' show StudentsArea;
 import 'places.dart';
 import 'roles_tab.dart';
 import 'school_directory.dart';
+import 'specialties.dart';
 
 /// The People menu: its tabs, with Departments left out while there is none and no right to make one.
 class PeoplePlace extends StatelessWidget {
@@ -127,8 +130,9 @@ class _StaffPlaceState extends State<StaffPlace> {
     final canView = s.access.anywhere('staff', 'view');
     final contact = s.access.anywhere('users', 'contact');
     return SchoolWatch<({List<_Person> people, int invites})>(
-      tables: peopleTables,
+      tables: {...peopleTables, 'specialties'},
       query: (db, s) {
+        final photos0 = photos(db), specs0 = specs(db);
         if (keep) {
           final d = peopleData(db);
           final teachers = {for (final t in d.teacherRows) t.id};
@@ -140,7 +144,7 @@ class _StaffPlaceState extends State<StaffPlace> {
               // a teacher with no staff row still is a teacher
               for (final t in d.teacherRows)
                 if (!d.staff.any((p) => p.id == t.id)) _Person(t.id, t.name, '', t.status, true, '', t.waiting),
-            ].map((p) => p.teacher ? p.withMeta(byId[p.id]!.teaches.isEmpty ? 'No classes yet' : byId[p.id]!.teaches, byId[p.id]!.license) : p).toList(),
+            ].map((p) => p.teacher ? p.withMeta(byId[p.id]!.teaches.isEmpty ? 'No classes yet' : byId[p.id]!.teaches, byId[p.id]!.license) : p).map((p) => p.withExtra(photos0[p.id], specs0[p.id] ?? const [])).toList(),
             invites: d.invites.length,
           );
         }
@@ -151,7 +155,7 @@ class _StaffPlaceState extends State<StaffPlace> {
                  FROM users u LEFT JOIN staff st ON st.user = u.id
                  WHERE (st.user IS NOT NULL AND st.status != 2) OR u.id IN ($ownersWithoutStaff) ORDER BY u.name''',
             ))
-              _Person(hexOf(r['id']), r['name'] as String, (r['title'] as String?) ?? '', (r['status'] as int?) ?? 0, r['teaches'] == 1, '', false, phone: (r['phone'] as String?) ?? ''),
+              _Person(hexOf(r['id']), r['name'] as String, (r['title'] as String?) ?? '', (r['status'] as int?) ?? 0, r['teaches'] == 1, '', false, phone: (r['phone'] as String?) ?? '').withExtra(photos0[hexOf(r['id'])], specs0[hexOf(r['id'])] ?? const []),
           ],
           invites: 0,
         );
@@ -210,19 +214,19 @@ class _StaffPlaceState extends State<StaffPlace> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ATable(
-                    columns: teachers ? const [('Name', 14), ('Teaches', 18), ('Licence', 10), ('Status', 6)] : const [('Name', 14), ('Title', 10), ('Roles', 18), ('Status', 6)],
+                    columns: teachers ? const [('Name', 14), ('Specialties', 18), ('Licence', 10), ('Status', 6)] : const [('Name', 14), ('Title', 10), ('Roles', 18), ('Status', 6)],
                     rows: [
                       for (final p in shown)
                         ARow(
                           teachers
                               ? [
-                                  nameCell(p.name, waiting: p.waiting),
-                                  cell(p.teaches, muted: p.teaches == 'No classes yet'),
+                                  _withPhoto(p, nameCell(p.name, waiting: p.waiting)),
+                                  cell(p.specialties.isEmpty ? 'None set' : specialtyWords(p.specialties), muted: p.specialties.isEmpty),
                                   cell(p.license ?? 'Not given', muted: p.license == null),
                                   cell(staffStatus[p.status] ?? 'Active', tint: p.status == 0 ? null : Tint.amber),
                                 ]
                               : [
-                                  nameCell(p.name, waiting: p.waiting),
+                                  _withPhoto(p, nameCell(p.name, waiting: p.waiting)),
                                   cell(p.title, muted: true),
                                   cell(p.roles),
                                   cell(staffStatus[p.status] ?? 'Active', tint: p.status == 0 ? null : Tint.amber),
@@ -246,15 +250,16 @@ class _StaffPlaceState extends State<StaffPlace> {
                   for (final p in shown)
                     Item(
                       icon: teachers ? LucideIcons.graduationCap : Icons.person_outline,
-                      leading: Face(p.name, size: 36),
+                      leading: PersonPhoto(kind: PersonKind.user, id: p.id, name: p.name, stamp: p.photo, size: 36),
                       title: p.name,
                       waiting: p.waiting,
                       tag: p.status == 0 ? null : staffStatus[p.status],
                       tagTint: Tint.amber,
                       meta: keep
-                          ? (teachers ? p.teaches : (p.title.isEmpty ? p.roles : '${p.title} · ${p.roles}'))
+                          ? (teachers ? (p.specialties.isEmpty ? 'No specialties set' : specialtyWords(p.specialties)) : (p.title.isEmpty ? p.roles : '${p.title} · ${p.roles}'))
                           : [
                               p.title.isNotEmpty ? p.title : (p.teacher ? 'Teacher' : 'Staff'),
+                              if (p.teacher && p.specialties.isNotEmpty) specialtyWords(p.specialties),
                               if (p.status == 1) 'on leave',
                               if (contact && p.phone.isNotEmpty) p.phone,
                             ].join(' · '),
@@ -267,17 +272,12 @@ class _StaffPlaceState extends State<StaffPlace> {
           );
         }
 
-        final tools = [
-          if (wide && add != null) MakeAnchor(make: make, onManual: add, manualTip: addLabel, builder: (c, press) => Tip(icon: LucideIcons.userPlus, label: addLabel!, primary: true, onPressed: press)),
-        ];
         return SectionPage(
           fab: add == null ? null : areaFab(context, addLabel, add, make: make),
           children: [
-            AreaHead('Staff', more: [if (wide && invitesButton != null) invitesButton, ...tools]),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
+            // no title (the menu and the tabs say where one is): the tabs, the invites waiting and the add button share one row
+            TabsRow(
+              tabs: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: wide ? 360 : double.infinity),
                 child: Segments<String>(
                   items: const [('subordinate', 'Subordinate'), ('teachers', 'Teachers')],
@@ -288,6 +288,8 @@ class _StaffPlaceState extends State<StaffPlace> {
                   }),
                 ),
               ),
+              tools: [if (wide && invitesButton != null) invitesButton],
+              add: add == null ? null : AddAction(addLabel!, add, make: make, icon: LucideIcons.userPlus),
             ),
             const SizedBox(height: 14),
             Row(
@@ -307,7 +309,7 @@ class _StaffPlaceState extends State<StaffPlace> {
 }
 
 class _Person {
-  const _Person(this.id, this.name, this.title, this.status, this.teacher, this.roles, this.waiting, {this.phone = '', this.teaches = '', this.license});
+  const _Person(this.id, this.name, this.title, this.status, this.teacher, this.roles, this.waiting, {this.phone = '', this.teaches = '', this.license, this.photo, this.specialties = const []});
   final String id;
   final String name;
   final String title;
@@ -318,7 +320,12 @@ class _Person {
   final String phone;
   final String teaches;
   final String? license;
-  _Person withMeta(String teaches, String? license) => _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license);
+
+  /// users.photo (when the photo was set), and the subjects they are trained to teach.
+  final int? photo;
+  final List<String> specialties;
+  _Person withMeta(String teaches, String? license) => _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license, photo: photo, specialties: specialties);
+  _Person withExtra(int? photo, List<String> specialties) => _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license, photo: photo, specialties: specialties);
 }
 
 /// A small pill button with the number of invites waiting; opens their list.
@@ -518,3 +525,22 @@ class DepartmentsPlace extends StatelessWidget {
     );
   }
 }
+
+/// Photos (users.photo) and specialties of everybody, by id.
+Map<String, int> photos(Db db) => {for (final r in db.select('SELECT id, photo FROM users WHERE photo IS NOT NULL')) hexOf(r['id']): r['photo'] as int};
+Map<String, List<String>> specs(Db db) {
+  final out = <String, List<String>>{};
+  for (final r in db.select('SELECT teacher, name FROM specialties ORDER BY name')) {
+    (out[hexOf(r['teacher'])] ??= []).add(r['name'] as String);
+  }
+  return out;
+}
+
+/// The photo (or the initials) in front of a name in a table.
+Widget _withPhoto(_Person p, Widget name) => Row(
+  children: [
+    PersonPhoto(kind: PersonKind.user, id: p.id, name: p.name, stamp: p.photo, size: 30),
+    const SizedBox(width: 10),
+    Expanded(child: name),
+  ],
+);

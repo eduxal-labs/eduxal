@@ -27,6 +27,7 @@ import 'office.dart' show openStudent;
 import 'office_a_common.dart' show PlusButton;
 import 'class_board.dart';
 import 'grades_class.dart';
+import 'specialties.dart' show chooseTeacher;
 import 'grades_stats.dart';
 import 'work_edit.dart' show WorkMenu;
 
@@ -483,24 +484,20 @@ Future<void> assignTeacher(BuildContext context, {required String stream, requir
   final st = bytesOf(stream);
   final subjects = [
     for (final r in s.db.select(
-      'SELECT sub.id, sub.name, a.id AS allocation FROM subjects sub LEFT JOIN allocations a ON a.subject = sub.id AND a.stream = ? WHERE sub.grade = ? ORDER BY sub.position',
+      'SELECT sub.id, sub.name, a.id AS allocation, a.teacher FROM subjects sub LEFT JOIN allocations a ON a.subject = sub.id AND a.stream = ? WHERE sub.grade = ? ORDER BY sub.position',
       [st, bytesOf(grade)],
     ))
-      (hexOf(r['id']), (r['name'] as String?) ?? '', r['allocation'] == null ? null : hexOf(r['allocation'])),
-  ];
-  final teachers = [
-    for (final r in s.db.select(
-      'SELECT t.user, u.name FROM teachers t JOIN users u ON u.id = t.user LEFT JOIN staff sf ON sf.user = t.user WHERE sf.status IS NULL OR sf.status = 0 ORDER BY u.name',
-    ))
-      (hexOf(r['user']), (r['name'] as String?) ?? ''),
+      (hexOf(r['id']), (r['name'] as String?) ?? '', r['allocation'] == null ? null : hexOf(r['allocation']), r['teacher'] == null ? null : hexOf(r['teacher'])),
   ];
   if (subjects.isEmpty) return toast('The curriculum lists no subjects for this grade.', bad: true);
-  if (teachers.isEmpty) return toast('Add a teacher to the school first (Staff).', bad: true);
+  if (s.db.count('SELECT count(*) FROM teachers') == 0) return toast('Add a teacher to the school first (Staff).', bad: true);
   final klass = streamName(s.db, stream);
+  // the subject first; then the teacher, from a list that puts the teachers trained for it first (specialties.dart)
+  String? picked;
   final ok = await openForm(
     context,
     title: 'Assign a teacher · $klass',
-    submit: 'Assign',
+    submit: 'Next',
     fields: [
       FieldSpec(
         'subject',
@@ -510,43 +507,41 @@ Future<void> assignTeacher(BuildContext context, {required String stream, requir
         value: subject ?? subjects.firstWhere((x) => x.$3 == null, orElse: () => subjects.first).$1,
         options: [for (final x in subjects) (x.$1, x.$3 == null ? x.$2 : '${x.$2} (change teacher)')],
       ),
-      FieldSpec('teacher', 'Teacher', type: FieldType.select, required: true, options: teachers),
     ],
-    onSubmit: (v) async {
-      final sub = subjects.firstWhere((x) => x.$1 == v.text('subject'));
-      final teacher = v.text('teacher')!;
-      // lessons a week are set when the timetable is made (Timetable > Make a timetable)
-      const weekly = 0;
-      final who = teachers.firstWhere((x) => x.$1 == teacher).$2;
-      if (sub.$3 != null) {
-        s.sync.act(
-          'allocations',
-          'teacher',
-          AllocationsTeacher(id: bytesOf(sub.$3!), teacher: bytesOf(teacher)),
-          what: '$who teaches ${sub.$2} in $klass',
-          local: (l) => l.put('allocations', {'id': bytesOf(sub.$3!), 'teacher': bytesOf(teacher)}),
-        );
-        return;
-      }
-      final id = newId();
-      s.sync.act(
-        'allocations',
-        'allocate',
-        AllocationsAllocate(id: id, stream: st, subject: bytesOf(sub.$1), teacher: bytesOf(teacher), weekly: Int64.ZERO, doubles: Int64(0)),
-        what: '$who teaches ${sub.$2} in $klass',
-        local: (l) => l.put('allocations', {
-          'id': id,
-          'stream': st,
-          'subject': bytesOf(sub.$1),
-          'teacher': bytesOf(teacher),
-          'weekly': weekly,
-          'doubles': 0,
-          'created': DateTime.now().millisecondsSinceEpoch,
-        }),
-      );
-    },
+    onSubmit: (v) async => picked = v.text('subject'),
   );
-  if (ok) done('Teacher assigned.', offline: !s.sync.online);
+  if (!ok || picked == null || !context.mounted) return;
+  final sub = subjects.firstWhere((x) => x.$1 == picked);
+  final teacher = await chooseTeacher(context, subject: sub.$2, title: 'Who teaches it', current: sub.$4);
+  if (teacher == null) return;
+  final who = s.db.value('SELECT name FROM users WHERE id = ?', [bytesOf(teacher)]) as String? ?? 'The teacher';
+  if (sub.$3 != null) {
+    s.sync.act(
+      'allocations',
+      'teacher',
+      AllocationsTeacher(id: bytesOf(sub.$3!), teacher: bytesOf(teacher)),
+      what: '$who teaches ${sub.$2} in $klass',
+      local: (l) => l.put('allocations', {'id': bytesOf(sub.$3!), 'teacher': bytesOf(teacher)}),
+    );
+  } else {
+    final id = newId();
+    s.sync.act(
+      'allocations',
+      'allocate',
+      AllocationsAllocate(id: id, stream: st, subject: bytesOf(sub.$1), teacher: bytesOf(teacher), weekly: Int64.ZERO, doubles: Int64(0)),
+      what: '$who teaches ${sub.$2} in $klass',
+      local: (l) => l.put('allocations', {
+        'id': id,
+        'stream': st,
+        'subject': bytesOf(sub.$1),
+        'teacher': bytesOf(teacher),
+        'weekly': 0,
+        'doubles': 0,
+        'created': DateTime.now().millisecondsSinceEpoch,
+      }),
+    );
+  }
+  done('Teacher assigned.', offline: !s.sync.online);
 }
 
 /// One subject of one class: its assessments and assignments, each with its +.

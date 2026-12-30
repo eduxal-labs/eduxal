@@ -28,10 +28,13 @@ class AddAction {
 }
 
 class TabsRow extends StatelessWidget {
-  const TabsRow({super.key, this.tabs, this.filter, this.add, this.addIsTab = false, this.padding = EdgeInsets.zero});
+  const TabsRow({super.key, this.tabs, this.tools = const [], this.filter, this.add, this.addIsTab = false, this.padding = EdgeInsets.zero});
 
   /// The tabs: usually a [Segments]. Nothing when the page has fewer than two.
   final Widget? tabs;
+
+  /// Small buttons that belong to the page (invites waiting ...), between the tabs and the filter.
+  final List<Widget> tools;
 
   /// The filter icon button (see filters.dart).
   final Widget? filter;
@@ -47,12 +50,13 @@ class TabsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final showAdd = add != null && (wide || addIsTab);
-    if (tabs == null && filter == null && !showAdd) return const SizedBox.shrink();
+    if (tabs == null && filter == null && tools.isEmpty && !showAdd) return const SizedBox.shrink();
     return Padding(
       padding: padding,
       child: Row(
         children: [
           Expanded(child: Align(alignment: Alignment.centerLeft, child: tabs ?? const SizedBox.shrink())),
+          for (final t in tools) ...[const SizedBox(width: 8), t],
           if (filter != null) ...[const SizedBox(width: 8), filter!],
           if (showAdd) ...[const SizedBox(width: 8), add!.tip()],
         ],

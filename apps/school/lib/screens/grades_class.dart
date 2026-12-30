@@ -18,6 +18,7 @@ import '../ui/scope.dart';
 import '../ui/today_items.dart' show dayStart;
 import 'children_data.dart' show Term;
 import 'classes.dart' show streamChain;
+import 'specialties.dart' show chooseTeacher;
 import 'classes_data.dart' show Att, streamName, registerToday;
 import 'classes_register.dart' show RegisterPage;
 import 'import_students.dart' show ImportStudentsPage;
@@ -464,51 +465,44 @@ Future<void> addSubject(BuildContext context, {required String stream, required 
     ))
       (hexOf(r['id']), (r['name'] as String?) ?? ''),
   ];
-  final teachers = [
-    for (final r in s.db.select(
-      'SELECT t.user, u.name FROM teachers t JOIN users u ON u.id = t.user LEFT JOIN staff sf ON sf.user = t.user WHERE sf.status IS NULL OR sf.status = 0 ORDER BY u.name',
-    ))
-      (hexOf(r['user']), (r['name'] as String?) ?? ''),
-  ];
   if (subjects.isEmpty) {
     final any = s.db.count('SELECT count(*) FROM subjects WHERE grade = ?', [bytesOf(grade)]) > 0;
     return toast(any ? 'This class already has every subject of its curriculum.' : 'The curriculum lists no subjects for this grade.', bad: true);
   }
-  if (teachers.isEmpty) return toast('Add a teacher to the school first (Staff).', bad: true);
+  if (s.db.count('SELECT count(*) FROM teachers') == 0) return toast('Add a teacher to the school first (Staff).', bad: true);
   final klass = streamName(s.db, stream);
+  // the subject first; then the teacher, from a list that puts the teachers trained for it first (specialties.dart)
+  String? picked;
   final ok = await openForm(
     context,
     title: 'Add a subject · $klass',
-    submit: 'Add',
-    fields: [
-      FieldSpec('subject', 'Subject', type: FieldType.select, required: true, options: subjects),
-      FieldSpec('teacher', 'Teacher', type: FieldType.select, required: true, options: teachers),
-    ],
-    onSubmit: (v) async {
-      final sub = subjects.firstWhere((x) => x.$1 == v.text('subject'));
-      final teacher = v.text('teacher')!;
-      // lessons a week are set when the timetable is made (Timetable > Make a timetable)
-      const weekly = 0;
-      final who = teachers.firstWhere((x) => x.$1 == teacher).$2;
-      final id = newId();
-      s.sync.act(
-        'allocations',
-        'allocate',
-        AllocationsAllocate(id: id, stream: st, subject: bytesOf(sub.$1), teacher: bytesOf(teacher), weekly: Int64.ZERO, doubles: Int64(0)),
-        what: '$who teaches ${sub.$2} in $klass',
-        local: (l) => l.put('allocations', {
-          'id': id,
-          'stream': st,
-          'subject': bytesOf(sub.$1),
-          'teacher': bytesOf(teacher),
-          'weekly': weekly,
-          'doubles': 0,
-          'created': DateTime.now().millisecondsSinceEpoch,
-        }),
-      );
-    },
+    submit: 'Next',
+    fields: [FieldSpec('subject', 'Subject', type: FieldType.select, required: true, options: subjects)],
+    onSubmit: (v) async => picked = v.text('subject'),
   );
-  if (ok) done('Subject added.', offline: !s.sync.online);
+  if (!ok || picked == null || !context.mounted) return;
+  final sub = subjects.firstWhere((x) => x.$1 == picked);
+  final teacher = await chooseTeacher(context, subject: sub.$2, title: 'Who teaches it');
+  if (teacher == null) return;
+  // lessons a week are set when the timetable is made (Timetable > Make a timetable)
+  final who = s.db.value('SELECT name FROM users WHERE id = ?', [bytesOf(teacher)]) as String? ?? 'The teacher';
+  final id = newId();
+  s.sync.act(
+    'allocations',
+    'allocate',
+    AllocationsAllocate(id: id, stream: st, subject: bytesOf(sub.$1), teacher: bytesOf(teacher), weekly: Int64.ZERO, doubles: Int64(0)),
+    what: '$who teaches ${sub.$2} in $klass',
+    local: (l) => l.put('allocations', {
+      'id': id,
+      'stream': st,
+      'subject': bytesOf(sub.$1),
+      'teacher': bytesOf(teacher),
+      'weekly': 0,
+      'doubles': 0,
+      'created': DateTime.now().millisecondsSinceEpoch,
+    }),
+  );
+  done('Subject added.', offline: !s.sync.online);
 }
 
 /// Takes a subject off a class unless it already has work (then change the teacher instead).

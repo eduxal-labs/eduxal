@@ -21,6 +21,7 @@ import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_people.dart';
 import 'office_departments.dart';
+import 'specialties.dart';
 
 const staffStatus = {0: 'Active', 1: 'On leave', 2: 'Left'};
 
@@ -46,7 +47,7 @@ class InviteRow {
 }
 
 class TeacherRow {
-  const TeacherRow(this.id, this.name, this.license, this.status, this.teaches, this.waiting);
+  const TeacherRow(this.id, this.name, this.license, this.status, this.teaches, this.waiting, {this.specialties = const []});
   final String id;
   final String name;
   final String? license;
@@ -55,6 +56,9 @@ class TeacherRow {
   /// "Mathematics 7 Blue, 8 Red · English 7 Blue", or empty when they teach no class yet.
   final String teaches;
   final bool waiting;
+
+  /// The subjects they are trained to teach (what rows show instead of their classes).
+  final List<String> specialties;
 }
 
 class PeopleData {
@@ -131,7 +135,7 @@ PeopleData peopleData(Db db) {
         'SELECT u.id, u.name, t.license, st.status FROM teachers t JOIN users u ON u.id = t.user LEFT JOIN staff st ON st.user = t.user '
         'LEFT JOIN memberships m ON m.user = t.user WHERE m.status IS NULL OR m.status = 1 ORDER BY u.name',
       ))
-        TeacherRow(hexOf(r['id']), r['name'] as String, r['license'] as String?, (r['status'] as int?) ?? 0, teachesOf(db, r['id']!), waitUsers.contains(hexOf(r['id']))),
+        TeacherRow(hexOf(r['id']), r['name'] as String, r['license'] as String?, (r['status'] as int?) ?? 0, teachesOf(db, r['id']!), waitUsers.contains(hexOf(r['id'])), specialties: specialtiesOf(db, r['id']!)),
     ],
     departments: departmentsOf(db),
   );
@@ -152,7 +156,7 @@ String teachesOf(Db db, Object user) {
 /// Invites listed here are for staff and members; guardians' invites belong to their student.
 const notGuardian = '(m.user IN (SELECT user FROM staff) OR m.user NOT IN (SELECT user FROM guardians))';
 
-const peopleTables = {'streams', 'staff', 'users', 'memberships', 'relations', 'roles', 'assignments', 'allocations', 'guardians', 'teachers', 'departments', 'changes'};
+const peopleTables = {'specialties', 'streams', 'staff', 'users', 'memberships', 'relations', 'roles', 'assignments', 'allocations', 'guardians', 'teachers', 'departments', 'changes'};
 
 class PeopleArea extends StatefulWidget {
   const PeopleArea({super.key, this.tab = 'staff', this.only = false});
@@ -275,12 +279,12 @@ class _PeopleAreaState extends State<PeopleArea> {
             ? Padding(
                 padding: const EdgeInsets.only(top: 18),
                 child: ATable(
-                  columns: const [('Name', 14), ('Teaches', 18), ('Licence', 10), ('Status', 6)],
+                  columns: const [('Name', 14), ('Specialties', 18), ('Licence', 10), ('Status', 6)],
                   rows: [
                     for (final t in d.teacherRows)
                       ARow([
                         nameCell(t.name, waiting: t.waiting),
-                        cell(t.teaches.isEmpty ? 'No classes yet' : t.teaches, muted: t.teaches.isEmpty),
+                        cell(t.specialties.isEmpty ? 'None set' : specialtyWords(t.specialties), muted: t.specialties.isEmpty),
                         cell(t.license ?? 'Not given', muted: t.license == null),
                         cell(staffStatus[t.status] ?? 'Active', tint: t.status == 0 ? null : Tint.amber),
                       ], onTap: () => openPersonPage(context, t.id)),
@@ -299,7 +303,7 @@ class _PeopleAreaState extends State<PeopleArea> {
                       waiting: t.waiting,
                       tag: t.status == 0 ? null : staffStatus[t.status],
                       tagTint: Tint.amber,
-                      meta: t.teaches.isEmpty ? 'No classes yet' : t.teaches,
+                      meta: t.specialties.isEmpty ? 'No specialties set' : specialtyWords(t.specialties),
                       onTap: () => openPersonPage(context, t.id),
                     ),
                 ],

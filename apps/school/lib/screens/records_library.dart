@@ -14,6 +14,7 @@ import 'home_board.dart' show Mini;
 import 'records.dart';
 import 'records_data.dart';
 import 'records_stock.dart' show addItem, stockGroups;
+import 'records_book_form.dart';
 import 'records_kit.dart';
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -26,7 +27,7 @@ class LibraryPage extends StatelessWidget {
     area: 'library',
     tabs: (c, s) => [
       // an empty list carries its own + button, so the page keeps none then
-      RTab('books', 'Books', add: s.access.anywhere('books', 'add') && s.db.count('SELECT count(*) FROM books') > 0 ? 'Add a book' : null, onAdd: s.access.anywhere('books', 'add') ? (c) => addBook(c) : null, make: const Make('books')),
+      RTab('books', 'Books', add: s.access.anywhere('books', 'add') && s.db.count('SELECT count(*) FROM books') > 0 ? 'Add a book' : null, onAdd: s.access.anywhere('books', 'add') ? (c) => addBookWithCopies(c) : null, make: const Make('books')),
       RTab('loans', 'Loans', add: s.access.anywhere('loans', 'lend') ? 'Lend a book' : null, onAdd: s.access.anywhere('loans', 'lend') ? (c) => lendABook(c) : null, make: const Make('loans')),
       const RTab('overdue', 'Overdue'),
       if (s.access.anywhere('keeping', 'view') || s.access.anywhere('keeping', 'library')) const RTab('limits', 'Limits'),
@@ -63,7 +64,7 @@ Widget _loan(BuildContext context, SchoolCtx s, Map<String, Object?> l, {bool is
 
 /// The books, with how many copies are on the shelf.
 List<Widget> booksList(BuildContext context, SchoolCtx s) {
-  final books = s.db.select('SELECT b.*, (SELECT count(*) FROM copies c WHERE c.book = b.id) AS copies, (SELECT count(*) FROM copies c WHERE c.book = b.id AND c.status = 0) AS onshelf FROM books b ORDER BY b.title');
+  final books = s.db.select('SELECT b.* FROM books b ORDER BY b.title');
   if (books.isEmpty) {
     return [
       EmptyPage(
@@ -73,7 +74,7 @@ List<Widget> booksList(BuildContext context, SchoolCtx s) {
         addIcon: Icons.add,
         addLabel: 'Add a book',
         make: const Make('books'),
-        onAdd: s.access.anywhere('books', 'add') ? () => addBook(context) : null,
+        onAdd: s.access.anywhere('books', 'add') ? () => addBookWithCopies(context) : null,
       ),
     ];
   }
@@ -83,13 +84,21 @@ List<Widget> booksList(BuildContext context, SchoolCtx s) {
       count: books.length,
       children: [
         for (final b in books)
-          Item(
-            icon: RIcons.book,
-            title: b['title'] as String,
-            meta: [if (b['author'] != null) b['author'], if (b['subject'] != null) b['subject'], if (b['shelf'] != null) 'Shelf ${b['shelf']}'].join(' · '),
-            right: '${b['onshelf']} of ${b['copies']} in',
-            onTap: () => go(context, BookPage(book: hexOf(b['id']))),
-          ),
+          () {
+            // Total, Available and Loaned; lost or damaged only when there are some
+            final n = copyCounts(s.db, b['id']!);
+            return Item(
+              icon: RIcons.book,
+              title: b['title'] as String,
+              meta: [
+                if (b['author'] != null) b['author'],
+                if (b['subject'] != null) b['subject'],
+                if (b['shelf'] != null) 'Shelf ${b['shelf']}',
+                'Total ${n.total} · Available ${n.shelf} · Loaned ${n.out}${n.lost + n.damaged > 0 ? ' · Lost or damaged ${n.lost + n.damaged}' : ''}',
+              ].join(' · '),
+              onTap: () => go(context, BookPage(book: hexOf(b['id']))),
+            );
+          }(),
       ],
     ),
   ];
@@ -201,11 +210,15 @@ class BookPage extends StatelessWidget {
     builder: (context, b) {
       final s = School.of(context);
       if (b == null) return const DrillPage(title: 'Book', children: [Note('Not on this device.', tint: Tint.muted)]);
-      final copies = s.db.select('SELECT * FROM copies WHERE book = ? ORDER BY code', [b['id']]);
+      final copies = s.db.select('SELECT * FROM copies WHERE book = ? AND status != 4 ORDER BY code', [b['id']]);
       return DrillPage(
         title: b['title'] as String,
         subtitle: [if (b['author'] != null) b['author'], if (b['shelf'] != null) 'Shelf ${b['shelf']}'].join(' · '),
-        action: s.access.anywhere('copies', 'add') ? 'Copy' : null,
+        actions: [
+          if (s.access.anywhere('books', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit book', onPressed: () => editBook(context, b)),
+          if (s.access.anywhere('copies', 'make')) Tip(icon: LucideIcons.hash, label: 'Edit quantity', onPressed: () => editQuantity(context, b)),
+        ],
+        action: s.access.anywhere('copies', 'add') ? 'Add a copy' : null,
         onAction: () => addCopy(context, b),
         children: [
           Group(

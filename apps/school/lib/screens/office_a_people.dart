@@ -18,10 +18,12 @@ import '../data/access.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/photo.dart' show UserPhoto;
 import '../ui/scope.dart';
 import '../sync/school.dart';
 import '../ui/find_person.dart';
 import 'office_a_common.dart';
+import 'specialties.dart';
 import 'office_a_existing.dart';
 import 'office_a_grant.dart';
 import 'office_people.dart';
@@ -61,6 +63,9 @@ void reconcileInvites(SchoolCtx s) {
       s.db.execute('DELETE FROM users WHERE id = ?', [local]);
       s.db.touch({'staff', 'teachers', 'memberships', 'users'});
     });
+    if (m['specialties'] is List && (m['specialties'] as List).isNotEmpty) {
+      saveSpecialties(s.sync, hexOf(real['id']), '${m['name']}', [for (final x in m['specialties'] as List) '$x']);
+    }
     if (m['role'] != null) {
       giveRole(
         s,
@@ -240,6 +245,8 @@ class _InvitePageState extends State<InvitePage> {
               ],
               if (kind != _Kind.member && !upgrade)
                 field(FieldSpec('title', 'Job title', required: true, placeholder: kind == _Kind.teacher ? 'Teacher, Head of Science …' : 'Bursar, Nurse, Cook …')),
+              if (kind == _Kind.teacher && subjectNames(s.db).isNotEmpty)
+                field(FieldSpec('specialties', 'Specialties', type: FieldType.multi, options: [for (final n in subjectNames(s.db)) (n, n)], hint: 'Optional: the subjects they are trained to teach. Leave empty to say nothing yet.')),
               if (kind == _Kind.teacher && canLicense) ...[
                 field(const FieldSpec('license', 'Teaching licence number', required: true, hint: 'As on their teaching certificate')),
                 field(const FieldSpec('issuer', 'Issued by', placeholder: 'The body that registers teachers')),
@@ -382,6 +389,9 @@ class _InvitePageState extends State<InvitePage> {
       );
     }
     final roleName = _role == null ? null : roles.firstWhere((r) => r.$1 == _role).$2;
+    // optional specialties of a teacher being added (a new person gets theirs once the school has answered: see reconcileInvites)
+    final specialties = kind == _Kind.teacher ? [for (final x in '${_v['specialties'] ?? ''}'.split(',')) if (x.isNotEmpty) x] : const <String>[];
+    if (specialties.isNotEmpty && knownHex != null) saveSpecialties(s.sync, knownHex, shown, specialties);
     // a new person gets an id from the school: track the placeholder so it is swapped for the real row
     final later = knownHex == null;
     if (_role != null && knownHex != null) {
@@ -394,6 +404,7 @@ class _InvitePageState extends State<InvitePage> {
         'phone': phone,
         'name': shown,
         if (_role != null) ...{'role': _role, 'roleName': roleName, 'scope': _scope, 'object': _object, 'expires': expires},
+        if (specialties.isNotEmpty) 'specialties': specialties,
       });
       s.sync.store.putJson(_key(s), {'items': items});
     }
@@ -476,10 +487,10 @@ class PersonPage extends StatelessWidget {
     final id = bytesOf(user);
     final now = DateTime.now().millisecondsSinceEpoch;
     return SchoolWatch(
-      tables: peopleTables,
+      tables: {...peopleTables, 'specialties'},
       query: (db, s) => (
         p: db.first(
-          'SELECT u.name, u.phone, u.email, st.title, st.status, st.created, m.owner, m.status AS member, m.created AS joined, t.license, t.issuer, t.user AS teacher '
+          'SELECT u.name, u.phone, u.email, u.photo, st.title, st.status, st.created, m.owner, m.status AS member, m.created AS joined, t.license, t.issuer, t.user AS teacher '
           'FROM users u LEFT JOIN staff st ON st.user = u.id LEFT JOIN memberships m ON m.user = u.id LEFT JOIN teachers t ON t.user = u.id WHERE u.id = ?',
           [id],
         ),
@@ -566,6 +577,15 @@ class PersonPage extends StatelessWidget {
               ),
           ],
         );
+        final mine = specialtiesOf(s.db, bytesOf(user));
+        final maySpecialise = isTeacher && maySetSpecialties(s, user);
+        final specialties = Group(
+          title: 'Specialties',
+          count: mine.length,
+          empty: 'None set: they can be chosen for any subject.',
+          trailing: maySpecialise ? PlusButton(tooltip: 'Set specialties', icon: Icons.edit_outlined, onPressed: () => editSpecialties(context, user: user, name: name)) : null,
+          children: [for (final n in mine) Item(icon: Icons.menu_book_outlined, title: n, meta: 'Trained to teach it, in every grade')],
+        );
         final canAssign = s.access.anywhere('assignments', 'add') && d.allDepts > d.depts.length && p['created'] != null;
         final canUnassign = s.access.anywhere('assignments', 'remove');
         final canHead = s.access.anywhere('assignments', 'head');
@@ -610,7 +630,7 @@ class PersonPage extends StatelessWidget {
         return DetailPage(
           kind: isTeacher ? 'Teacher' : 'Staff member',
           hero: DetailHero(
-            leading: Face(name, size: wide ? 56 : 72),
+            leading: UserPhoto(user: user, name: name, stamp: p['photo'] as int?, size: wide ? 56 : 72),
             title: name,
             subtitle: [if (p['owner'] == 1) 'Owner', title.isNotEmpty ? title : (isTeacher ? 'Teacher' : 'Staff')].join(' · '),
             chips: [if (status != 0) Pill(staffStatus[status]!, tint: status == 1 ? Tint.amber : Tint.muted)],
@@ -649,7 +669,7 @@ class PersonPage extends StatelessWidget {
             if (p['license'] != null) ('Teaching licence', '${p['license']}'),
             (p['member'] == 0 ? 'Invited' : 'Joined', date(p['joined'] as int?)),
           ],
-          children: [roles, if (d.teaches.isNotEmpty) teaches, if (d.depts.isNotEmpty || canAssign) depts],
+          children: [if (isTeacher) specialties, roles, if (d.teaches.isNotEmpty) teaches, if (d.depts.isNotEmpty || canAssign) depts],
         );
       },
     );
