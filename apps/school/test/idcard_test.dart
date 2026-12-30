@@ -145,10 +145,11 @@ Future<void> tapIt(WidgetTester t, Finder f) async {
 }
 
 /// A widget test that lets the toast after a save go away before it ends.
-void settingsTest(String name, Future<void> Function(WidgetTester t) body) => testWidgets(name, (t) async {
-  await body(t);
-  await t.pump(const Duration(seconds: 8));
-});
+void settingsTest(String name, Future<void> Function(WidgetTester t) body) =>
+    testWidgets(name, (t) async {
+      await body(t);
+      await t.pump(const Duration(seconds: 8));
+    });
 
 void main() {
   late Uint8List photo, logo;
@@ -573,7 +574,9 @@ void main() {
                       reason: 'no contact, no heading (${e.key})',
                     );
                   expect(
-                    find.textContaining(RegExp('signature', caseSensitive: false)),
+                    find.textContaining(
+                      RegExp('signature', caseSensitive: false),
+                    ),
                     findsOneWidget,
                     reason: 'a signature line',
                   );
@@ -663,7 +666,11 @@ void main() {
               reason: '"$banned" on the ${side.name}',
             );
           }
-          expect(find.text('STUDENT IDENTITY CARD'), findsOneWidget, reason: side.name);
+          expect(
+            find.text('STUDENT IDENTITY CARD'),
+            findsOneWidget,
+            reason: side.name,
+          );
           expect(
             find.textContaining('<'),
             findsNothing,
@@ -679,7 +686,9 @@ void main() {
         );
         expect(find.text("PRINCIPAL'S SIGNATURE"), findsOneWidget);
         // the stripes take the school's colours
-        final drawn = t.widget<NationalIdCard>(find.byType(NationalIdCard)).data;
+        final drawn = t
+            .widget<NationalIdCard>(find.byType(NationalIdCard))
+            .data;
         expect([drawn.primary, drawn.secondary, drawn.tertiary], set.colors);
         // and the school's own name stands where a state's would
         expect(find.text('SUNRISE ACADEMY'), findsOneWidget);
@@ -938,18 +947,23 @@ void main() {
           await t.tap(button('ID'));
           await t.pumpAndSettle();
           expect(find.text('Student ID'), findsWidgets);
-          expect(find.byType(IdCardFlip), findsOneWidget);
+          // a real card on the page; with room for two, the front and the back lie side by side
+          final both = size == wide;
+          expect(find.byType(IdCardFlip), findsNWidgets(both ? 2 : 1));
           expect(
             find.text('SUNRISE ACADEMY'),
-            findsOneWidget,
+            findsNWidgets(both ? 2 : 1),
             reason: 'the school\'s design (National style) and name',
           );
-          expect(find.textContaining('AMINA WANJIRU KAMAU'), findsOneWidget);
-          expect(find.text('Front of the card'), findsOneWidget);
+          expect(
+            find.textContaining('AMINA WANJIRU KAMAU'),
+            findsNWidgets(both ? 2 : 1),
+          );
+          if (!both) expect(find.text('Front of the card'), findsOneWidget);
           await shot(t, 'page-front-${size.width.toInt()}');
           await t.tap(button('Turn over'));
           await t.pumpAndSettle();
-          expect(find.text('Back of the card'), findsOneWidget);
+          if (!both) expect(find.text('Back of the card'), findsOneWidget);
           expect(
             find.textContaining('0712 345 678'),
             findsOneWidget,
@@ -991,77 +1005,149 @@ void main() {
   });
 
   group('the settings page', () {
-    Future<SchoolCtx> office({bool online = true, Map<String, Object?>? setting}) => cardSchool(may: officeMay, online: online, setting: setting);
-    final queued = (SchoolCtx s) => s.db.select('SELECT "values" FROM changes WHERE status = 0');
+    Future<SchoolCtx> office({
+      bool online = true,
+      Map<String, Object?>? setting,
+    }) => cardSchool(may: officeMay, online: online, setting: setting);
+    final queued = (SchoolCtx s) =>
+        s.db.select('SELECT "values" FROM changes WHERE status = 0');
 
-    settingsTest('shows five real designs, the colours with a check, and saves a change for the school', (t) async {
-      for (final size in [phone, wide]) {
-        final s = await office();
-        await pump(t, s, const IdCardSettingsPage(), size: size);
-        await t.pumpAndSettle();
-        for (final d in idDesigns) {
-          expect(find.text(d.name), findsOneWidget, reason: d.name);
+    settingsTest(
+      'shows ten real designs, the colours with a check, and saves a change for the school',
+      (t) async {
+        for (final size in [phone, wide]) {
+          final s = await office();
+          await pump(t, s, const IdCardSettingsPage(), size: size);
+          await t.pumpAndSettle();
+          for (final d in idDesigns) {
+            expect(find.text(d.name), findsOneWidget, reason: d.name);
+          }
+          expect(
+            find.byType(IdFace),
+            findsNWidgets(21),
+            reason:
+                'ten designs to choose from, each with front and back, and the big card',
+          );
+          expect(
+            find.textContaining('Sunrise Academy', findRichText: true),
+            findsWidgets,
+            reason: 'with the school\'s own name',
+          );
+          expect(find.textContaining('Main colour'), findsOneWidget);
+          expect(find.text('Save'), findsOneWidget);
+          expect(
+            t
+                .widget<FilledButton>(
+                  find.ancestor(
+                    of: find.text('Save'),
+                    matching: find.byType(FilledButton),
+                  ),
+                )
+                .onPressed,
+            isNull,
+            reason: 'nothing to save yet',
+          );
+          await shot(t, 'settings-${size.width.toInt()}');
+          await tapIt(t, find.text('National style'));
+          expect(
+            find.text('SUNRISE ACADEMY'),
+            findsWidgets,
+            reason: 'the big preview follows',
+          );
+          final save = find.ancestor(
+            of: find.text('Save'),
+            matching: find.byType(FilledButton),
+          );
+          expect(t.widget<FilledButton>(save).onPressed, isNotNull);
+          await tapIt(t, save);
+          expect(
+            readIdSetting(s.db, 'x').design,
+            4,
+            reason: 'shown at once, also offline',
+          );
+          final q = queued(s);
+          expect(q.length, 1);
+          final sentOne = jsonDecode(q.single['values'] as String) as Map;
+          expect([sentOne['resource'], sentOne['name']], ['idcard', 'set']);
+          expect(
+            IdcardSet.fromBuffer(
+              base64.decode(sentOne['args'] as String),
+            ).design.toInt(),
+            4,
+          );
+          forgetOpenDialogs();
         }
-        expect(find.byType(IdFace), findsNWidgets(6), reason: 'five previews to choose from and the big one');
-        expect(find.textContaining('Sunrise Academy', findRichText: true), findsWidgets, reason: 'with the school\'s own name');
-        expect(find.textContaining('Main colour'), findsOneWidget);
-        expect(find.text('Save'), findsOneWidget);
-        expect(t.widget<FilledButton>(find.ancestor(of: find.text('Save'), matching: find.byType(FilledButton))).onPressed, isNull, reason: 'nothing to save yet');
-        await shot(t, 'settings-${size.width.toInt()}');
-        await tapIt(t, find.text('National style'));
-        expect(find.text('SUNRISE ACADEMY'), findsWidgets, reason: 'the big preview follows');
-        final save = find.ancestor(of: find.text('Save'), matching: find.byType(FilledButton));
-        expect(t.widget<FilledButton>(save).onPressed, isNotNull);
-        await tapIt(t, save);
-        expect(readIdSetting(s.db, 'x').design, 4, reason: 'shown at once, also offline');
-        final q = queued(s);
-        expect(q.length, 1);
-        final sentOne = jsonDecode(q.single['values'] as String) as Map;
-        expect([sentOne['resource'], sentOne['name']], ['idcard', 'set']);
-        expect(IdcardSet.fromBuffer(base64.decode(sentOne['args'] as String)).design.toInt(), 4);
-        forgetOpenDialogs();
-      }
-    });
+      },
+    );
 
-    settingsTest('colours: pick a swatch, or type a code; a pale one is said to be adjusted; up to three; the second can be removed', (t) async {
-      final s = await office(setting: {'design': 0, 'colors': '1F4E8C'});
-      await pump(t, s, const IdCardSettingsPage());
-      await t.pumpAndSettle();
-      expect(find.textContaining('Second colour'), findsNothing);
-      expect(find.text('Add a colour'), findsOneWidget);
-      await tapIt(t, find.text('Add a colour'));
-      await t.enterText(find.byType(TextField).last, 'FFF59D');
-      await t.pumpAndSettle();
-      expect(find.textContaining('Pale'), findsWidgets);
-      await t.tap(find.text('Use this colour'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('Second colour · FFF59D'), findsOneWidget);
-      expect(find.text('Adjusted'), findsOneWidget);
-      expect(find.text('Readable'), findsOneWidget);
-      await tapIt(t, find.text('Add a colour'));
-      await t.enterText(find.byType(TextField).last, 'zzz');
-      await t.pumpAndSettle();
-      expect(t.widget<FilledButton>(find.ancestor(of: find.text('Use this colour'), matching: find.byType(FilledButton))).onPressed, isNull, reason: 'not a colour');
-      await t.enterText(find.byType(TextField).last, '#0b6e4f');
-      await t.pumpAndSettle();
-      await t.tap(find.text('Use this colour'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('Third colour · 0B6E4F'), findsOneWidget);
-      expect(find.text('Add a colour'), findsNothing, reason: 'three at most');
-      await t.tap(find.byTooltip('Remove'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('Third colour'), findsNothing);
-      await tapIt(t, find.text('Add a colour'));
-      await t.enterText(find.byType(TextField).last, '14532D');
-      await t.pumpAndSettle();
-      await t.tap(find.text('Use this colour'));
-      await t.pumpAndSettle();
-      final save = find.ancestor(of: find.text('Save'), matching: find.byType(FilledButton));
-      await tapIt(t, save);
-      expect(colorsText(readIdSetting(s.db, 'x').colors), '1F4E8C,FFF59D,14532D'.replaceAll('FFF59D', 'FFF59D'));
-      final sent = IdcardSet.fromBuffer(base64.decode((jsonDecode(queued(s).single['values'] as String) as Map)['args'] as String));
-      expect(sent.colors, '1F4E8C,FFF59D,14532D');
-    });
+    settingsTest(
+      'colours: pick a swatch, or type a code; a pale one is said to be adjusted; up to three; the second can be removed',
+      (t) async {
+        final s = await office(setting: {'design': 0, 'colors': '1F4E8C'});
+        await pump(t, s, const IdCardSettingsPage());
+        await t.pumpAndSettle();
+        expect(find.textContaining('Second colour'), findsNothing);
+        expect(find.text('Add a colour'), findsOneWidget);
+        await tapIt(t, find.text('Add a colour'));
+        await t.enterText(find.byType(TextField).last, 'FFF59D');
+        await t.pumpAndSettle();
+        expect(find.textContaining('Pale'), findsWidgets);
+        await t.tap(find.text('Use this colour'));
+        await t.pumpAndSettle();
+        expect(find.textContaining('Second colour · FFF59D'), findsOneWidget);
+        expect(find.text('Adjusted'), findsOneWidget);
+        expect(find.text('Readable'), findsOneWidget);
+        await tapIt(t, find.text('Add a colour'));
+        await t.enterText(find.byType(TextField).last, 'zzz');
+        await t.pumpAndSettle();
+        expect(
+          t
+              .widget<FilledButton>(
+                find.ancestor(
+                  of: find.text('Use this colour'),
+                  matching: find.byType(FilledButton),
+                ),
+              )
+              .onPressed,
+          isNull,
+          reason: 'not a colour',
+        );
+        await t.enterText(find.byType(TextField).last, '#0b6e4f');
+        await t.pumpAndSettle();
+        await t.tap(find.text('Use this colour'));
+        await t.pumpAndSettle();
+        expect(find.textContaining('Third colour · 0B6E4F'), findsOneWidget);
+        expect(
+          find.text('Add a colour'),
+          findsNothing,
+          reason: 'three at most',
+        );
+        await t.tap(find.byTooltip('Remove'));
+        await t.pumpAndSettle();
+        expect(find.textContaining('Third colour'), findsNothing);
+        await tapIt(t, find.text('Add a colour'));
+        await t.enterText(find.byType(TextField).last, '14532D');
+        await t.pumpAndSettle();
+        await t.tap(find.text('Use this colour'));
+        await t.pumpAndSettle();
+        final save = find.ancestor(
+          of: find.text('Save'),
+          matching: find.byType(FilledButton),
+        );
+        await tapIt(t, save);
+        expect(
+          colorsText(readIdSetting(s.db, 'x').colors),
+          '1F4E8C,FFF59D,14532D'.replaceAll('FFF59D', 'FFF59D'),
+        );
+        final sent = IdcardSet.fromBuffer(
+          base64.decode(
+            (jsonDecode(queued(s).single['values'] as String) as Map)['args']
+                as String,
+          ),
+        );
+        expect(sent.colors, '1F4E8C,FFF59D,14532D');
+      },
+    );
 
     settingsTest('the contact line is saved with it, on one line', (t) async {
       final s = await office();
@@ -1069,122 +1155,207 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).first, '0712 345 678');
       await t.pumpAndSettle();
-      final save = find.ancestor(of: find.text('Save'), matching: find.byType(FilledButton));
+      final save = find.ancestor(
+        of: find.text('Save'),
+        matching: find.byType(FilledButton),
+      );
       await tapIt(t, save);
       expect(readIdSetting(s.db, 'x').contact, '0712 345 678');
     });
 
-    settingsTest('someone who may not change it sees the card as it is and has no controls', (t) async {
-      final s = await cardSchool(may: staffMay, setting: {'design': 3, 'colors': '0B6E4F'});
-      await pump(t, s, const IdCardSettingsPage());
-      await t.pumpAndSettle();
-      expect(find.text('Save'), findsNothing);
-      expect(find.textContaining('Only people who may change'), findsOneWidget);
-      await tapIt(t, find.text('Bold'));
-      expect(queued(s), isEmpty);
-      expect(readIdSetting(s.db, 'x').design, 3);
-      expect(find.text('School contact'), findsNothing);
-    });
+    settingsTest(
+      'someone who may not change it sees the card as it is and has no controls',
+      (t) async {
+        final s = await cardSchool(
+          may: staffMay,
+          setting: {'design': 3, 'colors': '0B6E4F'},
+        );
+        await pump(t, s, const IdCardSettingsPage());
+        await t.pumpAndSettle();
+        expect(find.text('Save'), findsNothing);
+        expect(
+          find.textContaining('Only people who may change'),
+          findsOneWidget,
+        );
+        await tapIt(t, find.text('Bold'));
+        expect(queued(s), isEmpty);
+        expect(readIdSetting(s.db, 'x').design, 3);
+        expect(find.text('School contact'), findsNothing);
+      },
+    );
 
-    settingsTest('works offline: saved on the device and sent later; and back to the standard card', (t) async {
-      final s = await office(online: false, setting: {'design': 2, 'colors': '7A1F2B,FACC15'});
-      await pump(t, s, const IdCardSettingsPage());
-      await t.pumpAndSettle();
-      await tapIt(t, find.text('Clean'));
-      final save = find.ancestor(of: find.text('Save'), matching: find.byType(FilledButton));
-      await t.ensureVisible(save);
-      await t.pump();
-      await t.tap(save);
-      await t.pump();
-      expect(find.textContaining('sends when online'), findsOneWidget);
-      await t.pumpAndSettle();
-      expect(readIdSetting(s.db, 'x').design, 3);
-      expect(queued(s).length, 1);
-      await tapIt(t, find.text('Use the standard card'));
-      await tapIt(t, find.text('Use it'));
-      expect(readIdSetting(s.db, 'x').chosen, isFalse);
-      expect(queued(s).length, 2);
-    });
+    settingsTest(
+      'works offline: saved on the device and sent later; and back to the standard card',
+      (t) async {
+        final s = await office(
+          online: false,
+          setting: {'design': 2, 'colors': '7A1F2B,FACC15'},
+        );
+        await pump(t, s, const IdCardSettingsPage());
+        await t.pumpAndSettle();
+        await tapIt(t, find.text('Clean'));
+        final save = find.ancestor(
+          of: find.text('Save'),
+          matching: find.byType(FilledButton),
+        );
+        await t.ensureVisible(save);
+        await t.pump();
+        await t.tap(save);
+        await t.pump();
+        expect(find.textContaining('sends when online'), findsOneWidget);
+        await t.pumpAndSettle();
+        expect(readIdSetting(s.db, 'x').design, 3);
+        expect(queued(s).length, 1);
+        await tapIt(t, find.text('Use the standard card'));
+        await tapIt(t, find.text('Use it'));
+        expect(readIdSetting(s.db, 'x').chosen, isFalse);
+        expect(queued(s).length, 2);
+      },
+    );
 
     settingsTest('large text and a narrow phone do not break it', (t) async {
       final s = await office();
-      await pump(t, s, const IdCardSettingsPage(), size: const Size(320, 640), text: 2.2);
+      await pump(
+        t,
+        s,
+        const IdCardSettingsPage(),
+        size: const Size(320, 640),
+        text: 2.2,
+      );
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     });
   });
 
   group('the PDF at true size', () {
-    testWidgets('one card is one page with front and back side by side at 85.6 x 54 mm; a class takes four to a page', (t) async {
-      photo = (await t.runAsync(() => samplePicture()))!;
-      logo = (await t.runAsync(() => samplePicture(w: 200, h: 200, logo: true)))!;
-      final set = IdSetting(design: 4, colors: const [Color(0xFF14532D), Color(0xFFFACC15), Color(0xFFB91C1C)]);
-      final one = await t.runAsync(() => idCardPdf([sampleCard(photo: photo, logo: logo)], set));
-      final five = await t.runAsync(() => idCardPdf([for (var i = 0; i < 5; i++) sampleCard(photo: photo, logo: logo, name: 'Student $i')], set));
-      expect(String.fromCharCodes(one!.take(5)), '%PDF-');
-      final dir = Directory.systemTemp.createTempSync('idpdf');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      File('${dir.path}/one.pdf').writeAsBytesSync(one);
-      File('${dir.path}/five.pdf').writeAsBytesSync(five!);
-      String info(String f) => (Process.runSync('pdfinfo', ['${dir.path}/$f.pdf']).stdout as String);
-      expect(info('one'), contains('Pages:           1'));
-      expect(info('one'), contains('A4'));
-      expect(info('five'), contains('Pages:           2'));
-      // at 300 dots to the inch a card is 1011 x 638 dots; find the two cards on the page
-      Process.runSync('pdftoppm', ['-r', '300', '-png', '${dir.path}/one.pdf', '${dir.path}/one']);
-      final page = img.decodePng(dir.listSync().whereType<File>().firstWhere((f) => f.path.endsWith('.png')).readAsBytesSync())!;
-      bool ink(int x, int y) {
-        final p = page.getPixel(x, y);
-        return p.r < 245 || p.g < 245 || p.b < 245;
-      }
-
-      final cols = <int>[for (var x = 0; x < page.width; x++) if (List.generate(40, (i) => 160 + i * 4).any((y) => ink(x, y + 160))) x];
-      expect(cols, isNotEmpty);
-      // runs of columns with ink: the front, then the back
-      final runs = <(int, int)>[];
-      var start = cols.first, prev = cols.first;
-      for (final x in cols.skip(1)) {
-        if (x > prev + 3) {
-          runs.add((start, prev));
-          start = x;
+    testWidgets(
+      'one card is one page with front and back side by side at 85.6 x 54 mm; a class takes four to a page',
+      (t) async {
+        photo = (await t.runAsync(() => samplePicture()))!;
+        logo = (await t.runAsync(
+          () => samplePicture(w: 200, h: 200, logo: true),
+        ))!;
+        final set = IdSetting(
+          design: 4,
+          colors: const [
+            Color(0xFF14532D),
+            Color(0xFFFACC15),
+            Color(0xFFB91C1C),
+          ],
+        );
+        final one = await t.runAsync(
+          () => idCardPdf([sampleCard(photo: photo, logo: logo)], set),
+        );
+        final five = await t.runAsync(
+          () => idCardPdf([
+            for (var i = 0; i < 5; i++)
+              sampleCard(photo: photo, logo: logo, name: 'Student $i'),
+          ], set),
+        );
+        expect(String.fromCharCodes(one!.take(5)), '%PDF-');
+        final dir = Directory.systemTemp.createTempSync('idpdf');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        File('${dir.path}/one.pdf').writeAsBytesSync(one);
+        File('${dir.path}/five.pdf').writeAsBytesSync(five!);
+        String info(String f) =>
+            (Process.runSync('pdfinfo', ['${dir.path}/$f.pdf']).stdout
+                as String);
+        expect(info('one'), contains('Pages:           1'));
+        expect(info('one'), contains('A4'));
+        expect(info('five'), contains('Pages:           2'));
+        // at 300 dots to the inch a card is 1011 x 638 dots; find the two cards on the page
+        Process.runSync('pdftoppm', [
+          '-r',
+          '300',
+          '-png',
+          '${dir.path}/one.pdf',
+          '${dir.path}/one',
+        ]);
+        final page = img.decodePng(
+          dir
+              .listSync()
+              .whereType<File>()
+              .firstWhere((f) => f.path.endsWith('.png'))
+              .readAsBytesSync(),
+        )!;
+        bool ink(int x, int y) {
+          final p = page.getPixel(x, y);
+          return p.r < 245 || p.g < 245 || p.b < 245;
         }
-        prev = x;
-      }
-      runs.add((start, prev));
-      final big = runs.where((r) => r.$2 - r.$1 > 600).toList();
-      expect(big.length, 2, reason: 'front and back side by side: $runs');
-      for (final r in big) {
-        expect((r.$2 - r.$1 + 1) / 300 * 25.4, closeTo(85.6, 0.8), reason: 'true width in millimetres');
-      }
-      expect((big[1].$1 - big[0].$2) / 300 * 25.4, inInclusiveRange(2, 12), reason: 'a small gap to cut along');
-    });
 
-    testWidgets('a student with no photo or logo still makes a card; no students is said, not saved', (t) async {
-      final set = IdSetting(design: 0, colors: const [Color(0xFF1F4E8C)]);
-      final bytes = await t.runAsync(() => idCardPdf([sampleCard()], set));
-      expect(bytes!.length, greaterThan(1000));
-      final empty = await t.runAsync(() => idCardPdf(const [], set));
-      expect(String.fromCharCodes(empty!.take(5)), '%PDF-');
-    });
+        final cols = <int>[
+          for (var x = 0; x < page.width; x++)
+            if (List.generate(
+              40,
+              (i) => 160 + i * 4,
+            ).any((y) => ink(x, y + 160)))
+              x,
+        ];
+        expect(cols, isNotEmpty);
+        // runs of columns with ink: the front, then the back
+        final runs = <(int, int)>[];
+        var start = cols.first, prev = cols.first;
+        for (final x in cols.skip(1)) {
+          if (x > prev + 3) {
+            runs.add((start, prev));
+            start = x;
+          }
+          prev = x;
+        }
+        runs.add((start, prev));
+        final big = runs.where((r) => r.$2 - r.$1 > 600).toList();
+        expect(big.length, 2, reason: 'front and back side by side: $runs');
+        for (final r in big) {
+          expect(
+            (r.$2 - r.$1 + 1) / 300 * 25.4,
+            closeTo(85.6, 0.8),
+            reason: 'true width in millimetres',
+          );
+        }
+        expect(
+          (big[1].$1 - big[0].$2) / 300 * 25.4,
+          inInclusiveRange(2, 12),
+          reason: 'a small gap to cut along',
+        );
+      },
+    );
+
+    testWidgets(
+      'a student with no photo or logo still makes a card; no students is said, not saved',
+      (t) async {
+        final set = IdSetting(design: 0, colors: const [Color(0xFF1F4E8C)]);
+        final bytes = await t.runAsync(() => idCardPdf([sampleCard()], set));
+        expect(bytes!.length, greaterThan(1000));
+        final empty = await t.runAsync(() => idCardPdf(const [], set));
+        expect(String.fromCharCodes(empty!.take(5)), '%PDF-');
+      },
+    );
   });
 
   group('on a class page', () {
-    testWidgets('whoever may see the class\'s students gets ID cards for the whole class; others do not', (t) async {
-      for (final size in [phone, wide]) {
-        var s = await classSchool(role: 'owner');
-        await pump(t, s, StreamPage(stream: stream), size: size);
-        await t.pumpAndSettle();
-        expect(button('ID cards'), findsOneWidget, reason: 'an owner');
-        forgetOpenDialogs();
-        s = await classSchool(role: 'teacher');
-        await pump(t, s, StreamPage(stream: stream), size: size);
-        await t.pumpAndSettle();
-        expect(button('ID cards'), findsNothing, reason: 'this teacher holds no right to see the students');
-        s = await classSchool(role: 'guardian');
-        await pump(t, s, StreamPage(stream: stream), size: size);
-        await t.pumpAndSettle();
-        expect(button('ID cards'), findsNothing);
-      }
-    });
+    testWidgets(
+      'whoever may see the class\'s students gets ID cards for the whole class; others do not',
+      (t) async {
+        for (final size in [phone, wide]) {
+          var s = await classSchool(role: 'owner');
+          await pump(t, s, StreamPage(stream: stream), size: size);
+          await t.pumpAndSettle();
+          expect(button('ID cards'), findsOneWidget, reason: 'an owner');
+          forgetOpenDialogs();
+          s = await classSchool(role: 'teacher');
+          await pump(t, s, StreamPage(stream: stream), size: size);
+          await t.pumpAndSettle();
+          expect(
+            button('ID cards'),
+            findsNothing,
+            reason: 'this teacher holds no right to see the students',
+          );
+          s = await classSchool(role: 'guardian');
+          await pump(t, s, StreamPage(stream: stream), size: size);
+          await t.pumpAndSettle();
+          expect(button('ID cards'), findsNothing);
+        }
+      },
+    );
   });
 }
