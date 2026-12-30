@@ -5768,6 +5768,7 @@ const StructuresCopy$json = {
     {'1': 'term', '3': 3, '4': 1, '5': 12, '10': 'term'},
     {'1': 'due', '3': 4, '4': 1, '5': 18, '10': 'due'},
     {'1': 'fees', '3': 5, '4': 3, '5': 12, '10': 'fees'},
+    {'1': 'grades', '3': 6, '4': 3, '5': 12, '10': 'grades'},
   ],
 };
 
@@ -5775,7 +5776,7 @@ const StructuresCopy$json = {
 final $typed_data.Uint8List structuresCopyDescriptor = $convert.base64Decode(
     'Cg5TdHJ1Y3R1cmVzQ29weRIOCgJpZBgBIAEoDFICaWQSFgoGc291cmNlGAIgASgMUgZzb3VyY2'
     'USEgoEdGVybRgDIAEoDFIEdGVybRIQCgNkdWUYBCABKBJSA2R1ZRISCgRmZWVzGAUgAygMUgRm'
-    'ZWVz');
+    'ZWVzEhYKBmdyYWRlcxgGIAMoDFIGZ3JhZGVz');
 
 @$core.Deprecated('Use structuresRefreshDescriptor instead')
 const StructuresRefresh$json = {

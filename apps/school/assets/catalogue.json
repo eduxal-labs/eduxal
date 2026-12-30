@@ -4833,7 +4833,7 @@
     {
      "n": 6,
      "key": "copy",
-     "label": "Copy to next term",
+     "label": "Copy to another term, year or grades",
      "kind": "write",
      "message": "StructuresCopy"
     },

@@ -12061,6 +12061,7 @@ class StructuresCopy extends $pb.GeneratedMessage {
     $core.List<$core.int>? term,
     $fixnum.Int64? due,
     $core.Iterable<$core.List<$core.int>>? fees,
+    $core.Iterable<$core.List<$core.int>>? grades,
   }) {
     final result = StructuresCopy._();
     if (id != null) result.id = id;
@@ -12068,6 +12069,7 @@ class StructuresCopy extends $pb.GeneratedMessage {
     if (term != null) result.term = term;
     if (due != null) result.due = due;
     if (fees != null) result.fees.addAll(fees);
+    if (grades != null) result.grades.addAll(grades);
     return result;
   }
 
@@ -12095,6 +12097,8 @@ class StructuresCopy extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..p<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'fees', $pb.PbFieldType.PY)
+    ..p<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'grades', $pb.PbFieldType.PY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12157,6 +12161,9 @@ class StructuresCopy extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(5)
   $pb.PbList<$core.List<$core.int>> get fees => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.List<$core.int>> get grades => $_getList(5);
 }
 
 class StructuresRefresh extends $pb.GeneratedMessage {

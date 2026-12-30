@@ -550,33 +550,46 @@ class StructurePage extends StatelessWidget {
 
   Future<void> _copy(BuildContext context, Map<String, Object?> st, Map<String, Object?>? next) async {
     final s = School.of(context);
-    if (next == null) {
-      await inform(context, title: 'Create the next term first', body: 'A copy belongs to a term. Create the next term in Academics, then copy this structure to it.');
+    final terms = s.db.select('SELECT id, name, starts FROM terms ORDER BY starts');
+    if (terms.isEmpty) {
+      await inform(context, title: 'Create a term first', body: 'A copy belongs to a term. Create the term in Academics, then copy this structure to it.');
       return;
     }
+    final forGrades = st['resource'] == 1;
+    Map<String, Object?>? chosen = next;
+    List<List<int>> grades = const [];
+    final ok = await openForm(context, title: 'Copy to another term, year or grades', intro: 'The copy is a draft with the same lines. Nothing is invoiced until you publish it. Change the amounts in the copy if they differ.', submit: 'Copy', fields: [
+      FieldSpec('term', 'Term', type: FieldType.select, required: true, value: hexOf((next ?? terms.last)['id']), options: [for (final t in terms) (hexOf(t['id']), t['name'] as String)], hint: 'A term of any year'),
+      if (forGrades) FieldSpec('to', 'Grades', type: FieldType.multi, value: '', placeholder: 'The same grades', hint: 'Leave empty to keep the same grades', options: [for (final o in structureTargets(s.db)) if (o.$1 != 'school') o]),
+    ], onSubmit: (v) async {
+      chosen = terms.firstWhere((t) => hexOf(t['id']) == v.text('term'));
+      grades = forGrades ? [for (final g in v.many('to')..remove('school')) bytesOf(g)] : const [];
+    });
+    if (!ok || chosen == null) return;
+    final next_ = chosen!;
     final id = newId();
     final lines = st['lines'] as List<Map<String, Object?>>;
     final feeIds = [for (final _ in lines) newId()];
-    final shift = ((next['starts'] as int?) ?? 0) - ((st['tstarts'] as int?) ?? 0);
+    final shift = ((next_['starts'] as int?) ?? 0) - ((st['tstarts'] as int?) ?? 0);
     final due = ((st['due'] as int?) ?? 0) + shift;
     final from = (st['tname'] as String?) ?? '';
     final name = from.isNotEmpty && (st['name'] as String).contains(from.split(' ').take(2).join(' '))
-        ? (st['name'] as String).replaceAll(from.split(' ').take(2).join(' '), (next['name'] as String).split(' ').take(2).join(' '))
-        : '${st['name']} · ${next['name']}';
+        ? (st['name'] as String).replaceAll(from.split(' ').take(2).join(' '), (next_['name'] as String).split(' ').take(2).join(' '))
+        : '${st['name']} · ${next_['name']}';
     final now = DateTime.now().millisecondsSinceEpoch;
     s.sync.act(
       'structures',
       'copy',
-      StructuresCopy(id: id, source: st['id'] as List<int>, term: next['id'] as List<int>, due: Int64(due), fees: feeIds),
-      what: 'Copied ${st['name']} to ${next['name']}',
+      StructuresCopy(id: id, source: st['id'] as List<int>, term: next_['id'] as List<int>, due: Int64(due), fees: feeIds, grades: grades),
+      what: 'Copied ${st['name']} to ${next_['name']}',
       local: (l) {
         l.put('structures', {
           'id': id,
           'name': name,
-          'term': next['id'],
+          'term': next_['id'],
           'resource': st['resource'],
-          'object': st['object'],
-          'grades': st['grades'],
+          'object': grades.isEmpty ? st['object'] : grades.first,
+          'grades': grades.length > 1 ? grades.map(hexOf).join(',') : (grades.isEmpty ? st['grades'] : null),
           'due': due,
           'status': 0,
           'staff': s.meBytes,
@@ -595,7 +608,7 @@ class StructurePage extends StatelessWidget {
         }
       },
     );
-    done('Copied to ${next['name']} as a draft.', offline: !s.sync.online);
+    done('Copied to ${next_['name']} as a draft.', offline: !s.sync.online);
     if (context.mounted) Navigator.of(context).maybePop();
   }
 }

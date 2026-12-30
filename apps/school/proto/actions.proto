@@ -1248,7 +1248,7 @@ enum StructuresAction {
   STRUCTURES_EDIT = 3; // Edit draft
   STRUCTURES_PUBLISH = 4; // Publish
   STRUCTURES_CLOSE = 5; // Close
-  STRUCTURES_COPY = 6; // Copy to next term
+  STRUCTURES_COPY = 6; // Copy to another term, year or grades
   STRUCTURES_REFRESH = 7; // Invoice new students
   STRUCTURES_PLAN = 8; // Create for term or year
   STRUCTURES_ASSIGN = 9; // Choose term
@@ -1280,6 +1280,7 @@ message StructuresCopy {
   bytes term = 3; // 12-byte id
   sint64 due = 4; // ms since 1970
   repeated bytes fees = 5; // 12-byte id
+  repeated bytes grades = 6; // 12-byte id
 }
 message StructuresRefresh {
   bytes id = 1; // 12-byte id
