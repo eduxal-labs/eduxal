@@ -171,6 +171,14 @@ class Session extends ChangeNotifier {
     final s = _schools.remove(id);
     await s?.close();
     await SchoolSync.deleteFiles(id, dir);
+    // the photos and files that were waiting for this school go with it
+    user.put('files:$id', null);
+    for (final d in ['files/$id', 'photos/$id']) {
+      try {
+        final f = Directory('$dir/$d');
+        if (await f.exists()) await f.delete(recursive: true);
+      } catch (_) {}
+    }
   }
 
   void setAccount(Json a) {
@@ -193,6 +201,12 @@ class Session extends ChangeNotifier {
     }
     user.clear();
     await wipePast(dir);
+    for (final d in ['files', 'photos']) {
+      try {
+        final f = Directory('$dir/$d');
+        if (await f.exists()) await f.delete(recursive: true);
+      } catch (_) {}
+    }
     try {
       final scans = Directory('$dir/scans');
       if (await scans.exists()) await scans.delete(recursive: true);

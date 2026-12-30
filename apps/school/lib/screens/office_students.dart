@@ -24,6 +24,7 @@ import 'invoices_send.dart';
 import 'records_data.dart' show boardingOn;
 import 'records_kit.dart' show RIcons, pickAction, pickFrom;
 import 'students_actions.dart';
+import 'student_edit.dart';
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_students.dart';
@@ -227,6 +228,16 @@ List<BulkAction<StudentRow>> studentBulk(BuildContext context, SchoolCtx s, {req
   final a = s.access;
   bool may(StudentRow r, String table, String action) => a.can(table, action, studentChain(r.id, r.stream));
   return [
+    BulkAction<StudentRow>(
+      icon: Icons.edit_outlined,
+      label: 'Edit',
+      reason: (r) => may(r, 'students', 'edit') || may(r, 'placements', 'move') || may(r, 'guardians', 'flags') || may(r, 'students', 'lodging') || may(r, 'identifiers', 'edit') ? null : 'you may not edit ${r.name.split(' ').first}',
+      batch: (rows) async {
+        if (rows.length != 1) return 'Edit one student at a time';
+        await openStudentEdit(context, rows.single.id);
+        return bulkTold;
+      },
+    ),
     BulkAction<StudentRow>(
       icon: LucideIcons.arrowRightLeft,
       label: 'Move to a class',

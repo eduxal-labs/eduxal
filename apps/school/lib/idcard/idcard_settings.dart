@@ -19,27 +19,44 @@ import 'idcard_data.dart';
 import 'idcard_faces.dart';
 import 'idcard_view.dart';
 
-bool mayChangeIdCard(SchoolCtx s) => s.access.owner || s.access.anywhere('idcard', 'set');
+bool mayChangeIdCard(SchoolCtx s) =>
+    s.access.owner || s.access.anywhere('idcard', 'set');
 
 /// A made-up student for previews. Never a real one.
-IdCard sampleStudentCard(String school, Uint8List? logo, String? contact) => IdCard(
-  school: school,
-  logo: logo,
-  name: 'Amina Wanjiru Kamau',
-  number: 1042,
-  code: idCardCode('0' * 24, '0' * 24),
-  klass: 'Form 3 East',
-  born: '14 Mar 2009',
-  sex: 'Female',
-  validUntil: '30 Nov 2027',
-  contact: contact,
-);
+IdCard sampleStudentCard(String school, Uint8List? logo, String? contact) =>
+    IdCard(
+      school: school,
+      logo: logo,
+      name: 'Amina Wanjiru Kamau',
+      number: 1042,
+      code: idCardCode('0' * 24, '0' * 24),
+      klass: 'Form 3 East',
+      born: '14 Mar 2009',
+      sex: 'Female',
+      validUntil: '30 Nov 2027',
+      contact: contact,
+    );
 
 /// The colour choices offered, as swatches.
 const idSwatches = <int>[
-  0xFF1F4E8C, 0xFF0B3D91, 0xFF14532D, 0xFF0B6E4F, 0xFF00695C, 0xFF7A1F2B, 0xFFB91C1C, 0xFF5B2A86,
-  0xFF1E293B, 0xFF111827, 0xFFF2B705, 0xFFFACC15, 0xFFEA580C, 0xFF0EA5E9, 0xFF22A06B, 0xFFE11D74,
-  0xFFFFFFFF, 0xFFE5E7EB,
+  0xFF1F4E8C,
+  0xFF0B3D91,
+  0xFF14532D,
+  0xFF0B6E4F,
+  0xFF00695C,
+  0xFF7A1F2B,
+  0xFFB91C1C,
+  0xFF5B2A86,
+  0xFF1E293B,
+  0xFF111827,
+  0xFFF2B705,
+  0xFFFACC15,
+  0xFFEA580C,
+  0xFF0EA5E9,
+  0xFF22A06B,
+  0xFFE11D74,
+  0xFFFFFFFF,
+  0xFFE5E7EB,
 ];
 
 class IdCardSettingsPage extends StatefulWidget {
@@ -85,25 +102,37 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
           _contactSeen = true;
           _contactField.text = contact;
         }
-        final now = IdSetting(design: design, colors: colors, contact: contact.isEmpty ? null : contact, chosen: true);
-        final changed = _design != null && _design != saved.design || _colors != null && colorsText(_colors!) != colorsText(saved.colors) || _contact != null && (_contact!.trim()) != (saved.contact ?? '');
+        final now = IdSetting(
+          design: design,
+          colors: colors,
+          contact: contact.isEmpty ? null : contact,
+          chosen: true,
+        );
+        final changed =
+            _design != null && _design != saved.design ||
+            _colors != null &&
+                colorsText(_colors!) != colorsText(saved.colors) ||
+            _contact != null && (_contact!.trim()) != (saved.contact ?? '');
         final card = sampleStudentCard(s.name, _logo, now.contact);
         final wide = isWide(context);
         final preview = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // a real card on the page: 85.60 x 53.98 mm is about 324 x 204 pixels
             Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: wide ? 520 : 460),
-                child: IdCardFlip(key: _flip, card: card, setting: now),
-              ),
+              child: IdCardFlip(key: _flip, card: card, setting: now),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(LucideIcons.pointer, size: 14, color: Ex.muted),
                 const SizedBox(width: 6),
-                Flexible(child: Text('A sample student. Tap the card to see the back.', style: Ex.text(size: 12.5, color: Ex.muted))),
+                Flexible(
+                  child: Text(
+                    'A sample student. Tap the card to see the back.',
+                    style: Ex.text(size: 12.5, color: Ex.muted),
+                  ),
+                ),
               ],
             ),
           ],
@@ -119,8 +148,15 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
                   padding: const EdgeInsets.all(12),
                   child: LayoutBuilder(
                     builder: (context, box) {
-                      final cols = box.maxWidth >= 560 ? 3 : 2;
-                      final w = ((box.maxWidth - 12 * (cols - 1)) / cols).floorToDouble() - 1;
+                      final cols = box.maxWidth >= 760
+                          ? 4
+                          : (box.maxWidth >= 470
+                                ? 3
+                                : (box.maxWidth >= 300 ? 2 : 1));
+                      final w =
+                          ((box.maxWidth - 12 * (cols - 1)) / cols)
+                              .floorToDouble() -
+                          1;
                       return Wrap(
                         spacing: 12,
                         runSpacing: 12,
@@ -150,14 +186,33 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
                 for (var i = 0; i < 3; i++)
                   if (i < colors.length || (i == colors.length && can))
                     _ColorRow(
-                      label: ['Main colour', 'Second colour', 'Third colour'][i],
+                      label: [
+                        'Main colour',
+                        'Second colour',
+                        'Third colour',
+                      ][i],
                       color: i < colors.length ? colors[i] : null,
                       can: can,
                       onTap: () async {
-                        final c = await _pickColor(context, ['Main colour', 'Second colour', 'Third colour'][i], i < colors.length ? colors[i] : null);
-                        if (c != null) setState(() => _colors = [...colors.take(i), c, ...colors.skip(i + 1)]);
+                        final c = await _pickColor(
+                          context,
+                          ['Main colour', 'Second colour', 'Third colour'][i],
+                          i < colors.length ? colors[i] : null,
+                        );
+                        if (c != null)
+                          setState(
+                            () => _colors = [
+                              ...colors.take(i),
+                              c,
+                              ...colors.skip(i + 1),
+                            ],
+                          );
                       },
-                      onRemove: i > 0 && i == colors.length - 1 && can ? () => setState(() => _colors = colors.take(i).toList()) : null,
+                      onRemove: i > 0 && i == colors.length - 1 && can
+                          ? () => setState(
+                              () => _colors = colors.take(i).toList(),
+                            )
+                          : null,
                     ),
               ],
             ),
@@ -170,13 +225,18 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
                     padding: const EdgeInsets.all(14),
                     child: Field(
                       label: 'School contact',
-                      hint: 'Optional. A phone number or an address for whoever finds a card.',
+                      hint:
+                          'Optional. A phone number or an address for whoever finds a card.',
                       child: TextField(
                         controller: _contactField,
                         maxLength: 120,
-                        inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'[\r\n]'))],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
+                        ],
                         onChanged: (v) => setState(() => _contact = v),
-                        decoration: box(hint: '0712 345 678 · PO Box 12, Nyeri'),
+                        decoration: box(
+                          hint: '0712 345 678 · PO Box 12, Nyeri',
+                        ),
                       ),
                     ),
                   ),
@@ -186,16 +246,41 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
               if (saved.chosen)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: TextButton(onPressed: () => _reset(context), child: const Text('Use the standard card')),
+                  child: TextButton(
+                    onPressed: () => _reset(context),
+                    child: const Text('Use the standard card'),
+                  ),
                 ),
             ] else
-              const Padding(padding: EdgeInsets.only(top: 16), child: Note('Only people who may change the school\'s settings can change the card.', tint: Tint.muted)),
+              const Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: Note(
+                  'Only people who may change the school\'s settings can change the card.',
+                  tint: Tint.muted,
+                ),
+              ),
           ],
         );
         final body = wide
-            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 5, child: preview), const SizedBox(width: 32), Expanded(flex: 5, child: controls)])
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [preview, controls]);
-        return DrillPage(title: 'Student ID', subtitle: 'The card every student gets', action: can ? 'Save' : null, onAction: changed ? () => _save(context, now) : null, children: [body]);
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 5, child: preview),
+                  const SizedBox(width: 32),
+                  Expanded(flex: 5, child: controls),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [preview, controls],
+              );
+        return DrillPage(
+          title: 'Student ID',
+          subtitle: 'The card every student gets',
+          action: can ? 'Save' : null,
+          onAction: changed ? () => _save(context, now) : null,
+          children: [body],
+        );
       },
     );
   }
@@ -207,11 +292,24 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
     s.sync.act(
       'idcard',
       'set',
-      IdcardSet(design: Int64(now.design), colors: colors, contact: contact.isEmpty ? null : contact),
+      IdcardSet(
+        design: Int64(now.design),
+        colors: colors,
+        contact: contact.isEmpty ? null : contact,
+      ),
       what: 'Student ID: ${idDesigns[now.design].name}',
-      local: (l) => l.put('idcard', {'id': bytesOf(s.id), 'design': now.design, 'colors': colors, 'updated': DateTime.now().millisecondsSinceEpoch, 'contact': contact.isEmpty ? null : contact}),
+      local: (l) => l.put('idcard', {
+        'id': bytesOf(s.id),
+        'design': now.design,
+        'colors': colors,
+        'updated': DateTime.now().millisecondsSinceEpoch,
+        'contact': contact.isEmpty ? null : contact,
+      }),
     );
-    tellIfRefused(s.sync, 'The school did not allow that. The card stays as it was.');
+    tellIfRefused(
+      s.sync,
+      'The school did not allow that. The card stays as it was.',
+    );
     setState(() {
       _design = null;
       _colors = null;
@@ -222,9 +320,25 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
 
   Future<void> _reset(BuildContext context) async {
     final s = School.of(context);
-    if (!await confirm(context, title: 'Use the standard card?', body: 'The school goes back to the first design and its own colours. Cards on every device change.', yes: 'Use it')) return;
-    s.sync.act('idcard', 'reset', IdcardReset(), what: 'Student ID: the standard card', local: (l) => l.remove('idcard', {'id': bytesOf(s.id)}));
-    tellIfRefused(s.sync, 'The school did not allow that. The card stays as it was.');
+    if (!await confirm(
+      context,
+      title: 'Use the standard card?',
+      body:
+          'The school goes back to the first design and its own colours. Cards on every device change.',
+      yes: 'Use it',
+    ))
+      return;
+    s.sync.act(
+      'idcard',
+      'reset',
+      IdcardReset(),
+      what: 'Student ID: the standard card',
+      local: (l) => l.remove('idcard', {'id': bytesOf(s.id)}),
+    );
+    tellIfRefused(
+      s.sync,
+      'The school did not allow that. The card stays as it was.',
+    );
     if (!mounted) return;
     setState(() {
       _design = null;
@@ -238,7 +352,16 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
 
 /// One design, drawn for real, to choose by.
 class _DesignTile extends StatelessWidget {
-  const _DesignTile({required this.width, required this.name, required this.selected, required this.enabled, required this.card, required this.setting, required this.design, required this.onTap});
+  const _DesignTile({
+    required this.width,
+    required this.name,
+    required this.selected,
+    required this.enabled,
+    required this.card,
+    required this.setting,
+    required this.design,
+    required this.onTap,
+  });
   final double width;
   final String name;
   final bool selected, enabled;
@@ -261,18 +384,47 @@ class _DesignTile extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? Ex.tealInk : Ex.line3, width: selected ? 2.5 : 1),
+            border: Border.all(
+              color: selected ? Ex.tealInk : Ex.line3,
+              width: selected ? 2.5 : 1,
+            ),
             color: selected ? Tint.teal.bg : null,
           ),
           child: Column(
             children: [
-              ExcludeSemantics(child: IdFace(card: card, setting: setting, design: design, side: IdSide.front)),
+              ExcludeSemantics(
+                child: IdFace(
+                  card: card,
+                  setting: setting,
+                  design: design,
+                  side: IdSide.front,
+                ),
+              ),
+              const SizedBox(height: 6),
+              ExcludeSemantics(
+                child: IdFace(
+                  card: card,
+                  setting: setting,
+                  design: design,
+                  side: IdSide.back,
+                ),
+              ),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (selected) ...[Icon(Icons.check_circle, size: 16, color: Ex.tealInk), const SizedBox(width: 4)],
-                  Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 13.5, weight: FontWeight.w700))),
+                  if (selected) ...[
+                    Icon(Icons.check_circle, size: 16, color: Ex.tealInk),
+                    const SizedBox(width: 4),
+                  ],
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Ex.text(size: 13.5, weight: FontWeight.w700),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -284,7 +436,13 @@ class _DesignTile extends StatelessWidget {
 }
 
 class _ColorRow extends StatelessWidget {
-  const _ColorRow({required this.label, required this.color, required this.can, required this.onTap, this.onRemove});
+  const _ColorRow({
+    required this.label,
+    required this.color,
+    required this.can,
+    required this.onTap,
+    this.onRemove,
+  });
   final String label;
   final Color? color;
   final bool can;
@@ -294,12 +452,27 @@ class _ColorRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color;
     if (c == null) {
-      return Item(icon: Icons.add_circle_outline, tint: Tint.muted, title: 'Add a colour', meta: 'Up to three. The first leads.', chevron: true, onTap: onTap);
+      return Item(
+        icon: Icons.add_circle_outline,
+        tint: Tint.muted,
+        title: 'Add a colour',
+        meta: 'Up to three. The first leads.',
+        chevron: true,
+        onTap: onTap,
+      );
     }
     final check = checkColor(c);
     return Item(
       icon: LucideIcons.palette,
-      leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(10), border: Border.all(color: Ex.line3))),
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: c,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Ex.line3),
+        ),
+      ),
       title: '$label · ${hexOfColor(c)}',
       meta: check.note,
       tint: check.readable ? Tint.ink : Tint.amber,
@@ -307,17 +480,25 @@ class _ColorRow extends StatelessWidget {
       tagTint: check.readable ? Tint.teal : Tint.amber,
       chevron: can,
       onTap: can ? onTap : null,
-      trailing: onRemove == null ? null : Tip(icon: LucideIcons.x, label: 'Remove', size: 16, onPressed: onRemove),
+      trailing: onRemove == null
+          ? null
+          : Tip(
+              icon: LucideIcons.x,
+              label: 'Remove',
+              size: 16,
+              onPressed: onRemove,
+            ),
     );
   }
 }
 
 /// Choose a colour from the swatches, or type its six-digit code. Null when closed.
-Future<Color?> _pickColor(BuildContext context, String title, Color? now) => sheet<Color>(
-  context,
-  title: title,
-  builder: (c) => _ColorPicker(now: now),
-);
+Future<Color?> _pickColor(BuildContext context, String title, Color? now) =>
+    sheet<Color>(
+      context,
+      title: title,
+      builder: (c) => _ColorPicker(now: now),
+    );
 
 class _ColorPicker extends StatefulWidget {
   const _ColorPicker({this.now});
@@ -328,7 +509,9 @@ class _ColorPicker extends StatefulWidget {
 
 class _ColorPickerState extends State<_ColorPicker> {
   late Color? _color = widget.now;
-  late final TextEditingController _hex = TextEditingController(text: widget.now == null ? '' : hexOfColor(widget.now!));
+  late final TextEditingController _hex = TextEditingController(
+    text: widget.now == null ? '' : hexOfColor(widget.now!),
+  );
 
   @override
   void dispose() {
@@ -361,7 +544,16 @@ class _ColorPickerState extends State<_ColorPicker> {
                   child: Container(
                     width: 44,
                     height: 44,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: Color(v), border: Border.all(color: c != null && c.toARGB32() == v ? Ex.ink : Ex.line3, width: c != null && c.toARGB32() == v ? 3 : 1)),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(v),
+                      border: Border.all(
+                        color: c != null && c.toARGB32() == v
+                            ? Ex.ink
+                            : Ex.line3,
+                        width: c != null && c.toARGB32() == v ? 3 : 1,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -383,9 +575,15 @@ class _ColorPickerState extends State<_ColorPicker> {
         if (c != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Note(checkColor(c).note, tint: checkColor(c).readable ? Tint.teal : Tint.amber),
+            child: Note(
+              checkColor(c).note,
+              tint: checkColor(c).readable ? Tint.teal : Tint.amber,
+            ),
           ),
-        SheetButtons(primary: 'Use this colour', onPrimary: c == null ? null : () => Navigator.of(context).pop(c)),
+        SheetButtons(
+          primary: 'Use this colour',
+          onPrimary: c == null ? null : () => Navigator.of(context).pop(c),
+        ),
       ],
     );
   }
