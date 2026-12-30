@@ -433,6 +433,13 @@ void main() {
       expect(find.text('FOOD COST'), findsOneWidget);
     });
 
+    rtest('Stock: Count a store is an icon button with a tooltip', (t) async {
+      final s = await school(roles['owner']!());
+      fill(s);
+      await pump(t, s, const StoresPage());
+      expect(find.byTooltip('Count'), findsWidgets);
+    });
+
     rtest('Stores: everything, filtered by kind; Items, Stores, Use', (t) async {
       final s = await school(roles['owner']!());
       fill(s);
@@ -534,7 +541,6 @@ void main() {
     final old = <(String, String, String?, String)>[
       ('Stock: the stores and their items', 'stores', 'Items', 'Chalk'),
       ('Stock: the low-stock note', 'stores', 'Items', 'running low'),
-      ('Stock: Count a store', 'stores', 'Items', 'Count'),
       ('Stock: Add a store', 'stores', 'Stores', 'Pharmacy'),
       ('Stock: Use and cost', 'stores', 'Use', 'USE AND COST'),
       ('Stock: an item with its batches and movements', 'stores', 'Items', 'Rice'),

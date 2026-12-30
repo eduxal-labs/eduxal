@@ -148,6 +148,7 @@ class FieldSpec {
     this.placeholder,
     this.max,
     this.alone,
+    this.custom,
   });
   final String name;
   final String label;
@@ -165,6 +166,10 @@ class FieldSpec {
 
   /// For [FieldType.multi]: the option that stands for everything, so it is never chosen together with others.
   final String? alone;
+
+  /// The field drawn by the caller (a select that is searchable and can add a word of the school's own ...): it gets the value now (text,
+  /// null when none) and a way to change it, and draws its own label. The value reads like any text field's.
+  final Widget Function(BuildContext context, String? value, ValueChanged<String?> onChanged)? custom;
 }
 
 /// The values of a submitted form: String (for multi, the chosen values with commas between them), bool (checkbox) or int? (date, Unix ms).
@@ -390,7 +395,7 @@ class FieldInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = spec;
     final input = _input(context);
-    if (f.type == FieldType.checkbox) return input;
+    if (f.type == FieldType.checkbox || f.custom != null) return input;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -418,6 +423,25 @@ class FieldInput extends StatelessWidget {
 
   Widget _input(BuildContext context) {
     final f = spec;
+    if (f.custom != null) {
+      final now = value is String && (value as String).isNotEmpty ? value as String : null;
+      return FormField<String>(
+        initialValue: now,
+        validator: (_) => f.required && now == null ? 'Choose ${f.label.toLowerCase()}.' : null,
+        builder: (state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            f.custom!(context, now, (v) {
+              onChanged(v ?? '');
+              state.didChange(v);
+            }),
+            if (state.hasError) Padding(padding: const EdgeInsets.only(top: 6, left: 12), child: Text(state.errorText!, style: Ex.text(size: 12.5, color: Ex.redInk))),
+            if (f.hint != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(f.hint!, style: Ex.text(size: 13, color: Ex.muted))),
+          ],
+        ),
+      );
+    }
     // No character counter: the web shows none (maxLength still limits input).
     final deco = InputDecoration(hintText: f.placeholder, counterText: '');
     switch (f.type) {

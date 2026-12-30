@@ -13,6 +13,8 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/select_field.dart';
+import 'records_words.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
 import 'area_requests.dart' show requestAreas;
 import 'finance_data.dart';
@@ -74,10 +76,10 @@ Future<void> newPurchase(BuildContext context, {List<int>? department, String? a
       const FieldSpec('title', 'For', required: true, max: 120, placeholder: 'For example: Lab chemicals'),
       if (deps.isNotEmpty) FieldSpec('department', 'Department', type: FieldType.select, value: department == null ? null : hexOf(department), options: [('', 'None'), for (final d in deps) (hexOf(d['id']), d['name'] as String)]),
       if (cats.isNotEmpty) FieldSpec('category', 'Category', type: FieldType.select, value: usual == null ? null : hexOf(usual['id']), options: [('', 'Other'), for (final c in cats) (hexOf(c['id']), c['name'] as String)]),
-      const FieldSpec('item', 'First item', required: true, max: 80),
+      wordField('item', 'First item', required: true, options: itemNamesByKind.values.expand((x) => x).toSet().toList(), used: used(s.db, 'needs', 'name')),
       FieldSpec('kind', 'It is', type: FieldType.select, value: '${from?.kind ?? 0}', options: [for (final k in needKinds) ('${k.$1}', k.$2)]),
       const FieldSpec('quantity', 'How many', type: FieldType.number, required: true, value: '1'),
-      const FieldSpec('unit', 'Unit', required: true, value: 'each', max: 20),
+      wordField('unit', 'Unit', required: true, value: 'each', options: ['each', ...stockUnits], used: used(s.db, 'needs', 'unit')),
       const FieldSpec('price', 'Price each', type: FieldType.money, required: true),
     ],
     onSubmit: (v) async {
@@ -102,10 +104,10 @@ Future<void> _addLine(BuildContext context, List<int> pid, int position) async {
   final s = School.of(context);
   final line = newId();
   final ok = await openForm(context, title: 'Add line', submit: 'Add', fields: [
-    const FieldSpec('item', 'Item', required: true, max: 80),
+    wordField('item', 'Item', required: true, options: itemNamesByKind.values.expand((x) => x).toSet().toList(), used: used(s.db, 'needs', 'name')),
     FieldSpec('kind', 'It is', type: FieldType.select, value: '0', options: [for (final k in needKinds) ('${k.$1}', k.$2)]),
     const FieldSpec('quantity', 'How many', type: FieldType.number, required: true, value: '1'),
-    const FieldSpec('unit', 'Unit', required: true, value: 'each', max: 20),
+    wordField('unit', 'Unit', required: true, value: 'each', options: ['each', ...stockUnits], used: used(s.db, 'needs', 'unit')),
     const FieldSpec('price', 'Price each', type: FieldType.money, required: true),
   ], onSubmit: (v) async {
     final price = centsOf(v.text('price'));
@@ -122,10 +124,10 @@ Future<void> _addLine(BuildContext context, List<int> pid, int position) async {
 Future<void> _editLine(BuildContext context, Map<String, Object?> n) async {
   final s = School.of(context);
   final ok = await openForm(context, title: 'Change line', submit: 'Save', fields: [
-    FieldSpec('item', 'Item', required: true, max: 80, value: n['name']),
+    wordField('item', 'Item', required: true, value: n['name'] as String?, options: itemNamesByKind.values.expand((x) => x).toSet().toList(), used: used(s.db, 'needs', 'name')),
     FieldSpec('kind', 'It is', type: FieldType.select, value: '${n['kind'] ?? 0}', options: [for (final k in needKinds) ('${k.$1}', k.$2)]),
     FieldSpec('quantity', 'How many', type: FieldType.number, required: true, value: qty(n['quantity'])),
-    FieldSpec('unit', 'Unit', required: true, value: n['unit'], max: 20),
+    wordField('unit', 'Unit', required: true, value: n['unit'] as String?, options: ['each', ...stockUnits], used: used(s.db, 'needs', 'unit')),
     FieldSpec('price', 'Price each', type: FieldType.money, required: true, value: typedCash(n['price'] as int?)),
   ], onSubmit: (v) async {
     final price = centsOf(v.text('price'));

@@ -2,6 +2,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
@@ -9,9 +10,11 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/select_field.dart';
 import 'office_b_common.dart';
 import 'records_data.dart';
 import 'records_kit.dart';
+import 'records_words.dart';
 import 'home_board.dart' show Mini;
 import 'records.dart';
 import 'records_stock.dart' show cents;
@@ -98,33 +101,138 @@ List<Widget> equipmentList(BuildContext context, SchoolCtx s, {List<Map<String, 
   ];
 }
 
+class _NewAsset {
+  const _NewAsset(this.name, this.tag, this.count, this.category, this.place, this.condition, this.cost, this.bought, this.note);
+  final String name;
+
+  /// The tag of one item, or what the tags start with when there are several (the school makes them: PREFIX-001, 002 ...).
+  final String tag;
+  final int count;
+  final String category;
+  final String? place;
+  final int condition;
+  final int? cost;
+  final int? bought;
+  final String? note;
+}
+
+/// New equipment: one thing with its tag, or several of the same kind at once (one record each, tags made by the school).
 Future<void> addAsset(BuildContext context, {String? place}) async {
   final s = School.of(context);
-  final r = await askSheet(
-    context,
-    title: 'New equipment',
-    fields: [
-      const Ask('name', 'Name'),
-      const Ask('tag', 'Tag', hint: 'The number on the label'),
-      const Ask('category', 'Kind', hint: 'Furniture, lab, sports, computers'),
-      Ask('place', 'Where', optional: true, initial: place ?? ''),
-      Ask('condition', 'Condition', options: [for (var i = 0; i < conditions.length; i++) ('$i', conditions[i])], initial: '1'),
-      const Ask('cost', 'Cost', number: true, optional: true),
-    ],
-    action: 'Add',
-  );
+  final r = await sheet<_NewAsset>(context, title: 'New equipment', builder: (c) => _NewAssetSheet(place: place));
   if (r == null) return;
-  final id = newId(), now = _now(), cost = cents(r['cost']);
-  s.sync.act(
-    'assets',
-    'add',
-    AssetsAdd(id: id, name: r['name'], tag: r['tag'], category: r['category'], place: r['place']!.isEmpty ? null : r['place'], condition: Int64(int.parse(r['condition']!)), cost: cost == null ? null : Int64(cost)),
-    what: 'Added ${r['name']} to the equipment',
-    local: (l) => l.put('assets', {
-      'id': id, 'name': r['name'], 'tag': r['tag'], 'category': r['category'], 'place': r['place']!.isEmpty ? null : r['place'], 'condition': int.parse(r['condition']!), 'status': 0, 'cost': cost, 'created': now, 'updated': now,
-    }),
-  );
-  done('Added.', offline: !s.sync.online);
+  final now = _now();
+  if (r.count == 1) {
+    final id = newId();
+    s.sync.act(
+      'assets',
+      'add',
+      AssetsAdd(id: id, name: r.name, tag: r.tag, category: r.category, place: r.place, condition: Int64(r.condition), cost: r.cost == null ? null : Int64(r.cost!), bought: r.bought == null ? null : Int64(r.bought!), note: r.note),
+      what: 'Added ${r.name} to the equipment',
+      local: (l) => l.put('assets', {
+        'id': id, 'name': r.name, 'tag': r.tag, 'category': r.category, 'place': r.place, 'condition': r.condition, 'status': 0, 'cost': r.cost, 'bought': r.bought, 'note': r.note, 'created': now, 'updated': now,
+      }),
+    );
+    done('Added.', offline: !s.sync.online);
+  } else {
+    // the school makes the tags; the items appear on this device when it answers
+    s.sync.act(
+      'assets',
+      'many',
+      AssetsMany(name: r.name, prefix: r.tag.isEmpty ? null : r.tag, count: Int64(r.count), category: r.category, place: r.place, condition: Int64(r.condition), cost: r.cost == null ? null : Int64(r.cost!), bought: r.bought == null ? null : Int64(r.bought!), note: r.note),
+      what: 'Added ${r.count} ${r.name}',
+    );
+    done('Adding ${r.count} ${r.name}, each with its own tag.', offline: !s.sync.online);
+  }
+}
+
+class _NewAssetSheet extends StatefulWidget {
+  const _NewAssetSheet({this.place});
+  final String? place;
+  @override
+  State<_NewAssetSheet> createState() => _NewAssetSheetState();
+}
+
+class _NewAssetSheetState extends State<_NewAssetSheet> {
+  final _name = TextEditingController();
+  final _tag = TextEditingController();
+  final _count = TextEditingController(text: '1');
+  final _cost = TextEditingController();
+  final _note = TextEditingController();
+  String? _category;
+  late String? _place = widget.place;
+  String? _bought;
+  int _condition = 1;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _tag.dispose();
+    _count.dispose();
+    _cost.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  int? get _n => int.tryParse(_count.text.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final n = _n;
+    final several = n != null && n > 1;
+    final cost = _cost.text.trim().isEmpty ? null : int.tryParse(_cost.text.trim());
+    final okCost = _cost.text.trim().isEmpty || (cost != null && cost >= 0 && cost <= 1000000000);
+    final ok = _name.text.trim().isNotEmpty && _category != null && n != null && n >= 1 && n <= 200 && (several || _tag.text.trim().isNotEmpty) && okCost;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Field(label: 'Name', child: TextField(controller: _name, onChanged: (_) => setState(() {}), decoration: box(hint: 'For example: Desk'))),
+        Field(
+          label: 'How many',
+          hint: several ? 'One record for each, with its own tag' : 'From 1 to 200',
+          child: TextField(controller: _count, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], onChanged: (_) => setState(() {}), decoration: box()),
+        ),
+        Field(
+          label: several ? 'Tags start with' : 'Tag',
+          hint: several ? 'Optional. Made from the name when empty: for example DE-001, DE-002' : 'The number on the label',
+          child: TextField(controller: _tag, maxLength: 12, onChanged: (_) => setState(() {}), decoration: box().copyWith(counterText: '')),
+        ),
+        Padding(padding: const EdgeInsets.only(bottom: 16), child: WordSelect(label: 'Kind', value: _category, options: equipmentKinds, used: used(s.db, 'assets', 'category'), onChanged: (v) => setState(() => _category = v))),
+        Padding(padding: const EdgeInsets.only(bottom: 16), child: WordSelect(label: 'Where', value: _place, options: equipmentPlaces, used: usedPlaces(s.db), clearLabel: 'None', onChanged: (v) => setState(() => _place = v))),
+        Field(
+          label: 'Condition',
+          child: Wrap(spacing: 8, runSpacing: 8, children: [for (var i = 0; i < conditions.length; i++) Toggle(conditions[i], on: _condition == i, onTap: () => setState(() => _condition = i))]),
+        ),
+        Field(
+          label: several ? 'Cost of each' : 'Cost',
+          hint: 'Optional, whole amount',
+          child: TextField(controller: _cost, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], onChanged: (_) => setState(() {}), decoration: box().copyWith(errorText: okCost ? null : 'Up to 1,000,000,000.')),
+        ),
+        Padding(padding: const EdgeInsets.only(bottom: 16), child: DateSelect(label: 'Bought on', value: _bought, past: true, optional: true, onChanged: (v) => setState(() => _bought = v))),
+        Field(label: 'Note', hint: 'Optional', child: TextField(controller: _note, maxLength: 300, minLines: 1, maxLines: 3, decoration: box().copyWith(counterText: ''))),
+        SheetButtons(
+          primary: several ? 'Add $n' : 'Add',
+          onPrimary: !ok
+              ? null
+              : () => Navigator.of(context).pop(
+                  _NewAsset(
+                    _name.text.trim(),
+                    _tag.text.trim(),
+                    n,
+                    _category!,
+                    _place,
+                    _condition,
+                    cost == null ? null : cost * 100,
+                    _bought == null ? null : DateTime.parse('${_bought}T00:00:00Z').millisecondsSinceEpoch,
+                    _note.text.trim().isEmpty ? null : _note.text.trim(),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
 }
 
 class AssetPage extends StatelessWidget {
@@ -149,8 +257,8 @@ class AssetPage extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (s.access.anywhere('services', 'log')) FilledButton(onPressed: () => logService(context, a), child: const Text('Service')),
-                if (s.access.anywhere('assets', 'status')) OutlinedButton(onPressed: () => setAssetStatus(context, a), child: const Text('Status')),
+                if (s.access.anywhere('services', 'log')) Tip(icon: LucideIcons.wrench, label: 'Service', primary: true, onPressed: () => logService(context, a)),
+                if (s.access.anywhere('assets', 'status')) Tip(icon: LucideIcons.flag, label: 'Status', onPressed: () => setAssetStatus(context, a)),
               ],
             ),
           Group(
@@ -186,11 +294,11 @@ Future<void> logService(BuildContext context, Map<String, Object?> a) async {
   final r = await askSheet(
     context,
     title: 'Service',
-    fields: const [
-      Ask('kind', 'Kind', options: [('0', 'Servicing'), ('1', 'Repair')]),
-      Ask('note', 'What was done', lines: 2),
-      Ask('cost', 'Cost', number: true, optional: true),
-      Ask('done', 'Finished', options: [('1', 'Yes'), ('0', 'No, still in repair')]),
+    fields: [
+      const Ask('kind', 'Kind', options: [('0', 'Servicing'), ('1', 'Repair')]),
+      Ask('note', 'What was done', words: serviceWork, used: used(s.db, 'services', 'note')),
+      const Ask('cost', 'Cost', number: true, optional: true, min: 0, max: 1000000000),
+      const Ask('done', 'Finished', options: [('1', 'Yes'), ('0', 'No, still in repair')]),
     ],
     action: 'Save',
   );
@@ -215,7 +323,7 @@ Future<void> setAssetStatus(BuildContext context, Map<String, Object?> a) async 
     context,
     title: 'Status',
     note: 'Damaged, lost and written off need a note. Written off cannot be undone.',
-    fields: [Ask('status', 'Now', options: [for (var i = 0; i < assetStates.length; i++) ('$i', assetStates[i])], initial: '${a['status']}'), const Ask('note', 'Note', optional: true, lines: 2)],
+    fields: [Ask('status', 'Now', options: [for (var i = 0; i < assetStates.length; i++) ('$i', assetStates[i])], initial: '${a['status']}'), Ask('note', 'Why', optional: true, words: statusReasons, used: used(s.db, 'assets', 'note'))],
     action: 'Save',
   );
   if (r == null) return;

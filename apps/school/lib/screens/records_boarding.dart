@@ -15,6 +15,7 @@ import 'records.dart';
 import 'records_data.dart';
 import 'records_stock.dart' show addItem, stockGroups;
 import 'records_kit.dart';
+import 'records_words.dart';
 import 'boarding_house.dart';
 import 'boarding_data.dart';
 import '../ui/filters.dart';
@@ -148,9 +149,9 @@ Future<void> sendOut(BuildContext context) async {
   final s = School.of(context);
   final hit = await pickStudent(context, title: 'Who is going out', only: 'EXISTS (SELECT 1 FROM beds bd WHERE bd.student = st.id AND bd."left" IS NULL)');
   if (hit == null || !context.mounted) return;
-  final r = await askSheet(context, title: 'Leave-out for ${hit.name}', fields: const [Ask('reason', 'Why', lines: 2), Ask('days', 'Back in (days)', number: true, optional: true)], action: 'Send');
+  final r = await askSheet(context, title: 'Leave-out for ${hit.name}', fields: [Ask('reason', 'Why', words: leaveReasons, used: used(s.db, 'leaves', 'reason')), Ask('back', 'Back by', date: true, optional: true)], action: 'Send');
   if (r == null) return;
-  final id = newId(), now = _now(), back = r['days']!.isEmpty ? null : now + int.parse(r['days']!) * day;
+  final id = newId(), now = _now(), back = r['back']!.isEmpty ? null : DateTime.parse('${r['back']}T00:00:00Z').millisecondsSinceEpoch;
   s.sync.act('leaves', 'out', LeavesOut(id: id, student: bytesOf(hit.id), reason: r['reason'], expected: back == null ? null : Int64(back)), what: '${hit.name} went out', local: (l) => l.put('leaves', {'id': id, 'student': bytesOf(hit.id), 'out': now, 'expected': back, 'reason': r['reason'], 'allowed': s.meBytes, 'user': s.meBytes}));
   done('Recorded. You allowed it.', offline: !s.sync.online);
 }

@@ -16,6 +16,7 @@ import 'records.dart';
 import 'records_data.dart';
 import 'records_equipment.dart' show addAsset, equipmentList;
 import 'records_kit.dart';
+import 'records_words.dart';
 import 'records_stock.dart' show addItem, giveBack, makeStore, stockGroups, takeOut;
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -115,10 +116,10 @@ Future<void> addLab(BuildContext context) async {
   final stores = s.db.select('SELECT id, name FROM stores WHERE kind = 3 ORDER BY name');
   final mayStore = s.access.anywhere('stores', 'add');
   final r = await askSheet(context, title: 'New lab', fields: [
-    const Ask('name', 'Name'),
-    const Ask('place', 'Where', optional: true),
+    Ask('name', 'Name', words: labNames, used: used(s.db, 'labs', 'name')),
+    Ask('place', 'Where', optional: true, words: equipmentPlaces, used: usedPlaces(s.db)),
     if (stores.isNotEmpty || mayStore)
-      Ask('store', 'Its store', options: [if (mayStore) ('new', 'A new store'), ('', 'None'), for (final x in stores) (hexOf(x['id']), x['name'] as String)], initial: mayStore ? 'new' : ''),
+      Ask('store', 'Its store', options: [if (mayStore) ('new', 'A new store'), ('none', 'None'), for (final x in stores) (hexOf(x['id']), x['name'] as String)], initial: mayStore ? 'new' : 'none'),
   ], action: 'Add');
   if (r == null) return;
   final id = newId();
@@ -126,7 +127,7 @@ Future<void> addLab(BuildContext context) async {
   final pick = r['store'] ?? '';
   if (pick == 'new') {
     store = await makeStore(s, '${r['name']} store', kindLab);
-  } else if (pick.isNotEmpty) {
+  } else if (pick.isNotEmpty && pick != 'none') {
     store = bytesOf(pick);
   }
   final place = r['place']!.isEmpty ? null : r['place'];
@@ -136,7 +137,7 @@ Future<void> addLab(BuildContext context) async {
 
 Future<void> editLab(BuildContext context, Map<String, Object?> lab) async {
   final s = School.of(context);
-  final r = await askSheet(context, title: 'Lab', fields: [Ask('name', 'Name', initial: lab['name'] as String), Ask('place', 'Where', optional: true, initial: (lab['place'] as String?) ?? '')], action: 'Save');
+  final r = await askSheet(context, title: 'Lab', fields: [Ask('name', 'Name', initial: lab['name'] as String, words: labNames, used: used(s.db, 'labs', 'name')), Ask('place', 'Where', optional: true, initial: (lab['place'] as String?) ?? '', words: equipmentPlaces, used: usedPlaces(s.db))], action: 'Save');
   if (r == null) return;
   final place = r['place']!.isEmpty ? null : r['place'];
   s.sync.act('labs', 'edit', LabsEdit(id: lab['id'] as List<int>, name: r['name'], place: place), what: 'Changed the lab ${r['name']}', local: (l) => l.put('labs', {'id': lab['id'], 'name': r['name'], 'place': place}));
@@ -206,12 +207,12 @@ Future<void> bookLab(BuildContext context, {String? lab}) async {
   if (chosen == null || !context.mounted) return;
   final r = await askSheet(context, title: 'Book', fields: [
     const Ask('topic', 'Lesson'),
-    Ask('days', 'Day', options: [for (var i = 0; i < 7; i++) ('$i', i == 0 ? 'Today' : i == 1 ? 'Tomorrow' : dayLabel(dayStart(_now()) + i * day))], initial: '1'),
-    const Ask('hour', 'Starts at (hour, 0 to 23)', number: true, initial: '9'),
-    const Ask('hours', 'For how many hours', number: true, initial: '1'),
+    Ask('date', 'Day', date: true, initial: _isoDay(_now() + day)),
+    Ask('hour', 'Starts at', options: [for (var h = 6; h <= 18; h++) ('$h', '${h.toString().padLeft(2, '0')}:00')], initial: '9'),
+    const Ask('hours', 'For how many hours', options: [('1', '1'), ('2', '2'), ('3', '3'), ('4', '4')], initial: '1'),
   ], action: 'Book');
   if (r == null) return;
-  final starts = dayStart(_now()) + int.parse(r['days']!) * day + int.parse(r['hour']!) * 3600000, ends = starts + int.parse(r['hours']!) * 3600000, id = newId();
+  final starts = DateTime.parse('${r['date']}T00:00:00Z').millisecondsSinceEpoch + int.parse(r['hour']!) * 3600000, ends = starts + int.parse(r['hours']!) * 3600000, id = newId();
   if (s.db.count('SELECT count(*) FROM bookings WHERE lab = ? AND status = 0 AND starts < ? AND ? < ends', [bytesOf(chosen), ends, starts]) > 0) return toast('The lab is booked then.');
   final now = _now();
   s.sync.act('bookings', 'book', BookingsBook(id: id, lab: bytesOf(chosen), teacher: s.meBytes, topic: r['topic'], starts: Int64(starts), ends: Int64(ends)), what: 'Booked the lab for ${r['topic']}', local: (l) => l.put('bookings', {'id': id, 'lab': bytesOf(chosen), 'teacher': s.meBytes, 'topic': r['topic'], 'starts': starts, 'ends': ends, 'status': 0, 'user': s.meBytes, 'created': now, 'updated': now}));
@@ -246,3 +247,5 @@ Future<void> bookingActions(BuildContext context, Map<String, Object?> b) async 
   }
   done('Saved.', offline: !s.sync.online);
 }
+
+String _isoDay(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toIso8601String().substring(0, 10);

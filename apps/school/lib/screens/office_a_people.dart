@@ -20,6 +20,8 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/photo.dart' show UserPhoto;
 import '../ui/scope.dart';
+import '../ui/select_field.dart';
+import 'records_words.dart' show used, jobTitles;
 import '../sync/school.dart';
 import '../ui/find_person.dart';
 import 'office_a_common.dart';
@@ -244,12 +246,12 @@ class _InvitePageState extends State<InvitePage> {
                 field(const FieldSpec('email', 'Email', type: FieldType.email, hint: 'Optional')),
               ],
               if (kind != _Kind.member && !upgrade)
-                field(FieldSpec('title', 'Job title', required: true, placeholder: kind == _Kind.teacher ? 'Teacher, Head of Science …' : 'Bursar, Nurse, Cook …')),
+                field(wordField('title', 'Job title', required: true, options: jobTitles, used: used(s.db, 'staff', 'title'))),
               if (kind == _Kind.teacher && subjectNames(s.db).isNotEmpty)
                 field(FieldSpec('specialties', 'Specialties', type: FieldType.multi, options: [for (final n in subjectNames(s.db)) (n, n)], hint: 'Optional: the subjects they are trained to teach. Leave empty to say nothing yet.')),
               if (kind == _Kind.teacher && canLicense) ...[
                 field(const FieldSpec('license', 'Teaching licence number', required: true, hint: 'As on their teaching certificate')),
-                field(const FieldSpec('issuer', 'Issued by', placeholder: 'The body that registers teachers')),
+                field(wordField('issuer', 'Issued by', options: const ['TSC'], used: used(s.db, 'teachers', 'issuer'), hint: 'The body that registers teachers')),
               ],
               if (roles.isNotEmpty)
                 FieldInput(
@@ -683,7 +685,7 @@ class PersonPage extends StatelessWidget {
       submit: 'Save',
       fields: [
         FieldSpec('license', 'Teaching licence number', required: true, value: license ?? '', max: 40, hint: 'As on their teaching certificate'),
-        FieldSpec('issuer', 'Issued by', value: issuer ?? '', max: 80, placeholder: 'The body that registers teachers'),
+        wordField('issuer', 'Issued by', value: issuer, options: const ['TSC'], used: used(s.db, 'teachers', 'issuer'), hint: 'The body that registers teachers'),
       ],
       onSubmit: (v) async {
         s.sync.act(
@@ -772,7 +774,7 @@ class PersonPage extends StatelessWidget {
       context,
       title: 'Job title for $name',
       submit: 'Save',
-      fields: [FieldSpec('title', 'Job title', required: true, value: title ?? '', max: 60)],
+      fields: [wordField('title', 'Job title', required: true, value: title, options: jobTitles, used: used(s.db, 'staff', 'title'))],
       onSubmit: (v) async {
         s.sync.act(
           'staff',

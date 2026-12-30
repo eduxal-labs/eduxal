@@ -299,3 +299,23 @@ class WordSelect extends StatelessWidget {
         : null,
   );
 }
+
+/// A form field (for openForm) that is a [WordSelect]: the words already used first, the fixed [options], and "Other" for a word of the
+/// school's own. It draws its own label; the value reads like any text field's.
+FieldSpec wordField(
+  String name,
+  String label, {
+  List<String> options = const [],
+  List<String> used = const [],
+  bool required = false,
+  String? value,
+  bool allowOther = true,
+  String? hint,
+}) => FieldSpec(
+  name,
+  label,
+  value: value,
+  required: required,
+  hint: hint,
+  custom: (c, v, set) => WordSelect(label: label, value: v, options: options, used: used, allowOther: allowOther, clearLabel: required ? null : 'None', onChanged: set),
+);

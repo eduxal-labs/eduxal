@@ -12,6 +12,7 @@ import 'home_board.dart' show Mini;
 import 'records.dart';
 import 'records_data.dart';
 import 'records_kit.dart';
+import 'records_words.dart';
 import 'records_stock.dart' show addItem, addStore, stockGroups;
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -148,7 +149,7 @@ Future<void> setMenu(BuildContext context) async {
     fields: [
       Ask('days', 'Day', options: [for (var i = 0; i < 7; i++) ('$i', i == 0 ? 'Today' : i == 1 ? 'Tomorrow' : dayLabel(dayStart(_now()) + i * day))], initial: '0'),
       Ask('meal', 'Meal', options: [for (var i = 0; i < mealNames.length; i++) ('$i', mealNames[i])], initial: '1'),
-      const Ask('dish', 'Dish'),
+      Ask('dish', 'Dish', words: dishWords, used: used(s.db, 'menus', 'dish')),
     ],
     action: 'Set',
   );
@@ -168,8 +169,8 @@ Future<void> serveMeal(BuildContext context) async {
     title: 'Meal served',
     fields: [
       Ask('meal', 'Meal', options: [for (var i = 0; i < mealNames.length; i++) ('$i', mealNames[i])], initial: '1'),
-      const Ask('served', 'How many were served', number: true),
-      const Ask('wasted', 'How many portions wasted', number: true, initial: '0'),
+      const Ask('served', 'How many were served', number: true, min: 0, max: 20000),
+      const Ask('wasted', 'How many portions wasted', number: true, initial: '0', min: 0, max: 20000),
     ],
     action: 'Next',
   );
@@ -177,7 +178,7 @@ Future<void> serveMeal(BuildContext context) async {
   final food = s.db.select('SELECT i.*, st.name AS sname FROM stock i JOIN stores st ON st.id = i.store WHERE st.kind = 1 AND i.archived = 0 AND i.balance > 0 ORDER BY i.name');
   final lines = <(Map<String, Object?>, int)>[];
   if (food.isNotEmpty) {
-    final fields = [for (final f in food) Ask(hexOf(f['id']), '${f['name']} used (${f['unit']}, ${f['balance']} in stock)', number: true, optional: true)];
+    final fields = [for (final f in food) Ask(hexOf(f['id']), '${f['name']} used (${f['unit']}, ${f['balance']} in stock)', number: true, optional: true, min: 0, max: 1000000)];
     final u = await askSheet(context, title: 'Food used', note: 'Leave empty what you did not use.', fields: fields, action: 'Save');
     if (u == null) return;
     for (final f in food) {

@@ -153,7 +153,7 @@ List<Widget> limitsList(BuildContext context, SchoolCtx s) {
 Future<void> editBookLimits(BuildContext context) async {
   final s = School.of(context);
   final lim = loanLimits(s.db), on = boardingOn(s.db);
-  final r = await askSheet(context, title: 'Book limits', fields: [Ask('max', 'Books at a time', number: true, initial: '${lim.max}'), Ask('days', 'Days to keep a book', number: true, initial: '${lim.days}')], action: 'Save');
+  final r = await askSheet(context, title: 'Book limits', fields: [Ask('max', 'Books at a time', number: true, initial: '${lim.max}', min: 1, max: 50), Ask('days', 'Days to keep a book', number: true, initial: '${lim.days}', min: 1, max: 365)], action: 'Save');
   if (r == null) return;
   final max = int.parse(r['max']!), days = int.parse(r['days']!);
   s.sync.act('keeping', 'library', KeepingLibrary(max: Int64(max), days: Int64(days)), what: 'Set the book limits', local: (l) => l.put('keeping', {'id': bytesOf(s.id), 'boarding': on ? 1 : 0, 'loanmax': max, 'loandays': days, 'updated': DateTime.now().millisecondsSinceEpoch}));

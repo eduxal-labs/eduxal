@@ -18,6 +18,8 @@ import 'care_logic.dart';
 import 'file_queue.dart';
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
+import '../ui/select_field.dart';
+import 'records_words.dart';
 import 'office_discipline.dart' show decisions, openDecide;
 
 const _incidentSql = 'SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student';
@@ -180,7 +182,10 @@ class _CaseFormPageState extends State<CaseFormPage> {
         FormWidth(
           children: [
             Field(label: 'What happened', child: TextField(controller: what, minLines: 2, maxLines: 6, decoration: box(hint: 'Say what happened, not who is to blame'), onChanged: (_) => setState(() {}))),
-            Field(label: 'Where', child: TextField(controller: place, decoration: box(hint: 'For example: lab'))),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: WordSelect(label: 'Where', value: place.text.isEmpty ? null : place.text, options: incidentPlaces, used: used(School.of(context).db, 'cases', 'place'), clearLabel: 'Not said', onChanged: (v) => setState(() => place.text = v ?? '')),
+            ),
             Field(
               label: 'When',
               child: PickField(
@@ -374,7 +379,7 @@ class CasePage extends StatelessWidget {
     final ok = await openForm(context, title: 'Change case', submit: 'Save', fields: [
       FieldSpec('what', 'What happened', type: FieldType.textarea, required: true, max: 1000, value: c['what']),
       FieldSpec('happened', 'Day', type: FieldType.date, required: true, value: c['happened']),
-      FieldSpec('place', 'Where', max: 80, value: c['place']),
+      FieldSpec('place', 'Where', type: FieldType.select, value: c['place'], options: [for (final w in {...incidentPlaces, ...used(s.db, 'cases', 'place'), if (c['place'] != null) '${c['place']}'}) (w, w)]),
       FieldSpec('category', 'Kind', type: FieldType.select, required: true, value: '${c['category'] ?? 0}', options: [for (var i = 0; i < categories.length; i++) ('$i', categories[i])]),
       FieldSpec('severity', 'How serious', type: FieldType.select, required: true, value: '${c['severity'] ?? 0}', options: [for (var i = 0; i < severities.length; i++) ('$i', severities[i])]),
       FieldSpec('follow', 'Follow up on', type: FieldType.date, value: c['follow']),

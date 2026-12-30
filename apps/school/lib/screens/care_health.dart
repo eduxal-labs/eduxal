@@ -4,6 +4,7 @@
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
@@ -12,7 +13,10 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/select_field.dart';
 import 'care_logic.dart';
+import 'records_data.dart' show kindDispensary;
+import 'records_words.dart';
 import 'finance_data.dart' show purchaseStep;
 import 'office_b_common.dart';
 import 'office_health.dart' show Outcome;
@@ -132,7 +136,10 @@ class _CareVisitPageState extends State<CareVisitPage> {
                   },
                 ),
               ),
-              Field(label: 'Complaint', child: TextField(controller: complaint, decoration: box(hint: 'For example: headache'), onChanged: (_) => setState(() {}))),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: WordSelect(label: 'Complaint', value: complaint.text.isEmpty ? null : complaint.text, options: complaintWords, used: used(s.db, 'visits', 'complaint'), onChanged: (v) => setState(() => complaint.text = v ?? '')),
+              ),
               Field(label: 'Temperature', hint: 'Degrees, for example 38.5', child: TextField(controller: temp, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: '36.8'), onChanged: (_) => setState(() {}))),
               if (!tempOk) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Between 30 and 45 degrees.')),
               Field(label: 'Seen', child: TextField(controller: obs, minLines: 2, maxLines: 4, decoration: box(hint: 'Pulse, rash, anything you saw'))),
@@ -262,11 +269,15 @@ class _GiveMedicineState extends State<GiveMedicine> {
           child: TextField(
             controller: qty,
             keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: box(hint: '1').copyWith(errorText: pick != null && n != null && n! > pick!.left ? 'Only ${pick!.left} left' : null),
             onChanged: (_) => setState(() {}),
           ),
         ),
-        Field(label: 'Dose', child: TextField(controller: dose, decoration: box(hint: 'For example: 1 tablet'))),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: WordSelect(label: 'Dose', value: dose.text.isEmpty ? null : dose.text, options: doseWords, allowOther: true, clearLabel: 'Not said', onChanged: (v) => setState(() => dose.text = v ?? '')),
+        ),
         if (a != null) Field(label: 'Reason', child: TextField(controller: why, decoration: box(hint: 'Why it is safe'), onChanged: (_) => setState(() {}))),
         SheetButtons(primary: 'Give', onPrimary: ok ? () => widget.onGive(pick!, n!, dose.text.trim(), why.text.trim()) : () {}),
       ],
@@ -334,7 +345,20 @@ class _RestockSheetState extends State<_RestockSheet> {
           label: 'In the dispensary',
           child: Wrap(spacing: 8, runSpacing: 8, children: [for (final m in widget.known) Toggle(m.name, on: item != null && sameId(item!, m.id), onTap: () => setState(() { item = m.id; name.text = m.name; }))]),
         ),
-      Field(label: 'Medicine', child: TextField(controller: name, decoration: box(hint: 'For example: paracetamol'), onChanged: (_) => setState(() => item = null))),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: WordSelect(
+          label: 'Medicine',
+          value: name.text.isEmpty ? null : name.text,
+          options: itemNamesByKind[kindDispensary] ?? const [],
+          used: [for (final m in widget.known) m.name],
+          onChanged: (v) => setState(() {
+            name.text = v ?? '';
+            final m = widget.known.where((x) => x.name == v).firstOrNull;
+            item = m?.id;
+          }),
+        ),
+      ),
       Field(
         label: 'How many',
         child: TextField(
@@ -353,7 +377,10 @@ class _RestockSheetState extends State<_RestockSheet> {
           onChanged: (_) => setState(() {}),
         ),
       ),
-      Field(label: 'Why', hint: 'Optional', child: TextField(controller: why, decoration: box(hint: 'For example: the term is starting'))),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: WordSelect(label: 'Why', value: why.text.isEmpty ? null : why.text, options: restockReasons, clearLabel: 'None', onChanged: (v) => setState(() => why.text = v ?? '')),
+      ),
       SheetButtons(primary: 'Ask', onPrimary: ok ? () => widget.onAsk(name.text.trim(), item, n!, parseCents(price.text)!, why.text.trim()) : null),
     ],
   );

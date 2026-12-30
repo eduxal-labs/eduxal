@@ -15,6 +15,8 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/select_field.dart';
+import 'records_words.dart' show used;
 import 'fees_edit.dart' show centsOf, newStructure;
 import 'finance_data.dart';
 import 'office_b_common.dart';
@@ -218,7 +220,7 @@ Future<void> addExpense(BuildContext context) async {
       FieldSpec('category', 'Category', type: FieldType.select, required: true, value: hexOf(cats.first['id']), options: [for (final c in cats) (hexOf(c['id']), c['name'] as String)]),
       FieldSpec('day', 'Date', type: FieldType.date, required: true, value: _midnight(_now())),
       const FieldSpec('amount', 'Amount', type: FieldType.money, required: true),
-      const FieldSpec('payee', 'Paid to', required: true, max: 80),
+      wordField('payee', 'Paid to', required: true, allowOther: true, used: used(s.db, 'expenses', 'payee')),
       FieldSpec('method', 'How', type: FieldType.select, required: true, value: '0', options: [for (final m in payMethods) ('${m.$1}', m.$2)]),
       const FieldSpec('reference', 'Reference', max: 80),
       if (deps.isNotEmpty) FieldSpec('department', 'Department', type: FieldType.select, options: [('', 'None'), for (final d in deps) (hexOf(d['id']), d['name'] as String)]),

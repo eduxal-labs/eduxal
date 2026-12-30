@@ -16,6 +16,8 @@ import 'care_logic.dart';
 import 'office.dart' show AreaSummary;
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart';
+import '../ui/select_field.dart';
+import 'records_words.dart';
 
 AreaSummary chargesSummary(SchoolCtx s) {
   final waiting = s.db.count('SELECT count(*) FROM damages WHERE state = 0');
@@ -150,7 +152,10 @@ class _DamageFormPageState extends State<DamageFormPage> {
                     },
                   ),
                 ),
-              Field(label: 'Item', child: TextField(controller: label, decoration: box(hint: 'For example: window pane'), onChanged: (_) => setState(() {}))),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: WordSelect(label: 'Item', value: label.text.isEmpty ? null : label.text, options: damageItems, used: used(s.db, 'damages', 'label'), onChanged: (v) => setState(() => label.text = v ?? '')),
+              ),
               Field(label: 'What happened', child: TextField(controller: what, minLines: 2, maxLines: 5, decoration: box(hint: 'How it was damaged or lost'), onChanged: (_) => setState(() {}))),
               Field(label: 'Cost', child: TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: s.cash(0)), onChanged: (_) => setState(() {}))),
               Field(label: 'Is it', child: Wrap(spacing: 8, children: [Toggle('Damaged', on: !lost, onTap: () => setState(() => lost = false)), Toggle('Lost', on: lost, onTap: () => setState(() => lost = true))])),
@@ -326,7 +331,10 @@ class ChargePage extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Field(label: 'Reason', child: TextField(controller: why, decoration: box(hint: 'Why'), onChanged: (_) => set(() {}))),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: WordSelect(label: 'Reason', value: why.text.isEmpty ? null : why.text, options: waiverReasons, onChanged: (v) => set(() => why.text = v ?? '')),
+              ),
               Field(label: 'Take off', hint: 'Leave empty to waive all of it', child: TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: s.cash(left)), onChanged: (_) => set(() {}))),
               SheetButtons(
                 primary: amount.text.trim().isEmpty ? 'Waive' : 'Reduce',
@@ -356,20 +364,26 @@ class ChargePage extends StatelessWidget {
     return sheet<void>(
       context,
       title: title,
-      builder: (x) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Field(label: 'Reason', child: TextField(controller: why, decoration: box(hint: 'Why'))),
-          SheetButtons(
-            primary: 'Cancel it',
-            danger: true,
-            onPrimary: () {
-              if (why.text.trim().isEmpty) return;
-              go(why.text.trim());
-              Navigator.of(x).pop();
-            },
-          ),
-        ],
+      builder: (x) => StatefulBuilder(
+        builder: (x, set) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: WordSelect(label: 'Reason', value: why.text.isEmpty ? null : why.text, options: waiverReasons, onChanged: (v) => set(() => why.text = v ?? '')),
+            ),
+            SheetButtons(
+              primary: 'Cancel it',
+              danger: true,
+              onPrimary: why.text.trim().isEmpty
+                  ? null
+                  : () {
+                      go(why.text.trim());
+                      Navigator.of(x).pop();
+                    },
+            ),
+          ],
+        ),
       ),
     );
   }

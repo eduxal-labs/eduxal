@@ -184,7 +184,8 @@ void main() {
     await tab(t, 'Stock');
     await t.tap(find.text('Paracetamol'));
     await t.pumpAndSettle();
-    expect(find.widgetWithText(TextField, 'Paracetamol'), findsOneWidget);
+    // the medicine is a select, showing the name of the item it was opened from
+    expect(find.widgetWithText(InputDecorator, 'Paracetamol'), findsOneWidget);
     // the button waits for a quantity and a price
     FilledButton ask() => t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ask'));
     expect(ask().onPressed, isNull);
