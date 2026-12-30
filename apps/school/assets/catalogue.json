@@ -86,6 +86,16 @@
    "id": 10,
    "name": "student",
    "description": "The student they are, their class and teachers"
+  },
+  {
+   "id": 11,
+   "name": "belongs",
+   "description": "Departments they are a member of"
+  },
+  {
+   "id": 12,
+   "name": "heads",
+   "description": "Departments they head, and the departments under them"
   }
  ],
  "conditions": [
@@ -123,6 +133,16 @@
    "relation": 10,
    "anchor": 4,
    "label": "only for the student they are"
+  },
+  {
+   "relation": 11,
+   "anchor": 5,
+   "label": "only in departments they belong to"
+  },
+  {
+   "relation": 12,
+   "anchor": 5,
+   "label": "only in departments they head, and those under them"
   }
  ],
  "guards": [
@@ -528,6 +548,48 @@
    "of": 147,
    "of_name": "idcard",
    "label": "I am author of an idcard"
+  },
+  {
+   "key": "joint_members.teacher.id",
+   "name": "teacher",
+   "of": 204,
+   "of_name": "joint_members",
+   "label": "I am teacher of a joint_member"
+  },
+  {
+   "key": "joint_members.teacher.joint",
+   "name": "teacher",
+   "of": 202,
+   "of_name": "joints",
+   "label": "I am teacher of a joint"
+  },
+  {
+   "key": "joint_members.teacher.subject",
+   "name": "teacher",
+   "of": 17,
+   "of_name": "subjects",
+   "label": "I am teacher of a subject"
+  },
+  {
+   "key": "dept_meetings.staff.id",
+   "name": "author",
+   "of": 207,
+   "of_name": "dept_meetings",
+   "label": "I am author of a dept_meeting"
+  },
+  {
+   "key": "dept_invites.user.meeting",
+   "name": "user",
+   "of": 64,
+   "of_name": "meetings",
+   "label": "I am user of a meeting"
+  },
+  {
+   "key": "dept_records.staff.id",
+   "name": "author",
+   "of": 211,
+   "of_name": "dept_records",
+   "label": "I am author of a dept_record"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -854,6 +916,12 @@
       "name": "created",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "colour",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -890,6 +958,13 @@
      "label": "Remove",
      "kind": "write",
      "message": "TeachersRemove"
+    },
+    {
+     "n": 5,
+     "key": "colour",
+     "label": "Change colour",
+     "kind": "write",
+     "message": "TeachersColour"
     }
    ]
   },
@@ -2110,6 +2185,36 @@
       "name": "position",
       "type": "int",
       "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "own",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "exams",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "colour",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "optional",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "pick",
+      "type": "id",
+      "nullable": true
      }
     ]
    },
@@ -2119,6 +2224,48 @@
      "key": "view",
      "label": "View",
      "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add a subject of the school",
+     "kind": "write",
+     "message": "SubjectsAdd"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit a subject of the school",
+     "kind": "write",
+     "message": "SubjectsEdit"
+    },
+    {
+     "n": 3,
+     "key": "remove",
+     "label": "Remove a subject of the school",
+     "kind": "write",
+     "message": "SubjectsRemove"
+    },
+    {
+     "n": 4,
+     "key": "setup",
+     "label": "Set compulsory and optional",
+     "kind": "write",
+     "message": "SubjectsSetup"
+    },
+    {
+     "n": 5,
+     "key": "copy",
+     "label": "Copy to other grades",
+     "kind": "write",
+     "message": "SubjectsCopy"
+    },
+    {
+     "n": 6,
+     "key": "spread",
+     "label": "Copy a subject of the school to other grades",
+     "kind": "write",
+     "message": "SubjectsSpread"
     }
    ]
   },
@@ -2538,6 +2685,12 @@
       "name": "adult",
       "type": "bool",
       "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "colour",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -2581,6 +2734,13 @@
      "label": "Close",
      "kind": "write",
      "message": "StreamsClose"
+    },
+    {
+     "n": 6,
+     "key": "colour",
+     "label": "Change colour",
+     "kind": "write",
+     "message": "StreamsColour"
     }
    ]
   },
@@ -2646,6 +2806,12 @@
       "name": "created",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "member",
+      "type": "id",
+      "nullable": true
      }
     ]
    },
@@ -3081,6 +3247,13 @@
      "key": "drafts",
      "label": "View draft slots",
      "kind": "read"
+    },
+    {
+     "n": 5,
+     "key": "mine",
+     "label": "View own lessons",
+     "kind": "read",
+     "conditional": true
     }
    ]
   },
@@ -12740,6 +12913,1063 @@
      "own": true
     }
    ]
+  },
+  {
+   "n": 200,
+   "name": "subject_groups",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "grade"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "grade",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "count",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "add",
+     "label": "Add a group",
+     "kind": "write",
+     "message": "SubjectGroupsAdd"
+    },
+    {
+     "n": 2,
+     "key": "edit",
+     "label": "Edit a group",
+     "kind": "write",
+     "message": "SubjectGroupsEdit"
+    },
+    {
+     "n": 3,
+     "key": "remove",
+     "label": "Remove a group",
+     "kind": "write",
+     "message": "SubjectGroupsRemove"
+    }
+   ]
+  },
+  {
+   "n": 201,
+   "name": "takes",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "subject"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "subject"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "choose",
+     "label": "Choose optional subjects",
+     "kind": "write",
+     "message": "TakesChoose"
+    }
+   ]
+  },
+  {
+   "n": 202,
+   "name": "joints",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "grade"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "grade",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "colour",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "weekly",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "doubles",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "make",
+     "label": "Make",
+     "kind": "write",
+     "message": "JointsMake"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "JointsEdit"
+    },
+    {
+     "n": 4,
+     "key": "classes",
+     "label": "Change classes",
+     "kind": "write",
+     "message": "JointsClasses"
+    },
+    {
+     "n": 5,
+     "key": "member",
+     "label": "Add or change a member",
+     "kind": "write",
+     "message": "JointsMember"
+    },
+    {
+     "n": 6,
+     "key": "unmember",
+     "label": "Remove a member",
+     "kind": "write",
+     "message": "JointsUnmember"
+    },
+    {
+     "n": 7,
+     "key": "assign",
+     "label": "Choose members for students",
+     "kind": "write",
+     "message": "JointsAssign"
+    },
+    {
+     "n": 8,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "JointsRemove"
+    },
+    {
+     "n": 9,
+     "key": "place",
+     "label": "Place a lesson",
+     "kind": "write",
+     "message": "JointsPlace"
+    }
+   ]
+  },
+  {
+   "n": 203,
+   "name": "joint_classes",
+   "table": {
+    "synced": true,
+    "pk": [
+     "joint",
+     "stream"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "stream"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "joint",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "stream",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 204,
+   "name": "joint_members",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "joint",
+      "subject",
+      "teacher"
+     ]
+    ],
+    "index": [
+     [
+      "joint"
+     ],
+     [
+      "teacher"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "joint",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "teacher",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "room",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 205,
+   "name": "joint_students",
+   "table": {
+    "synced": true,
+    "pk": [
+     "joint",
+     "student"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "student"
+     ],
+     [
+      "member"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "joint",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "member",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 206,
+   "name": "limit_times",
+   "table": {
+    "synced": true,
+    "pk": [
+     "rule",
+     "day"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "rule",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "day",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "periods",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "set",
+     "label": "Set a day",
+     "kind": "write",
+     "message": "LimitTimesSet"
+    },
+    {
+     "n": 2,
+     "key": "clear",
+     "label": "Clear a day",
+     "kind": "write",
+     "message": "LimitTimesClear"
+    }
+   ]
+  },
+  {
+   "n": 207,
+   "name": "dept_meetings",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "department",
+      "starts"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "department",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "title",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "starts",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "ends",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "place",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "agenda",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "scribe",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "plan",
+     "label": "Plan",
+     "kind": "write",
+     "message": "DeptMeetingsPlan"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "DeptMeetingsEdit"
+    },
+    {
+     "n": 4,
+     "key": "invite",
+     "label": "Change who is invited",
+     "kind": "write",
+     "message": "DeptMeetingsInvite"
+    },
+    {
+     "n": 5,
+     "key": "cancel",
+     "label": "Call off",
+     "kind": "write",
+     "message": "DeptMeetingsCancel"
+    },
+    {
+     "n": 6,
+     "key": "hold",
+     "label": "Mark as held",
+     "kind": "write",
+     "message": "DeptMeetingsHold"
+    },
+    {
+     "n": 7,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "DeptMeetingsDelete"
+    }
+   ]
+  },
+  {
+   "n": 208,
+   "name": "dept_invites",
+   "table": {
+    "synced": true,
+    "pk": [
+     "meeting",
+     "user"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "user"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "meeting",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "user",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "attendance",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "note",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "mark",
+     "label": "Take attendance",
+     "kind": "write",
+     "message": "DeptInvitesMark"
+    },
+    {
+     "n": 2,
+     "key": "apology",
+     "label": "Send an apology",
+     "kind": "write",
+     "message": "DeptInvitesApology",
+     "own": true
+    }
+   ]
+  },
+  {
+   "n": 209,
+   "name": "dept_minutes",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "meeting",
+      "version"
+     ]
+    ],
+    "index": [
+     [
+      "meeting"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "meeting",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "version",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "body",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "decisions",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "files",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "author",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "published",
+      "type": "time",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "drafts",
+     "label": "View drafts",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "save",
+     "label": "Save a draft",
+     "kind": "write",
+     "message": "DeptMinutesSave"
+    },
+    {
+     "n": 3,
+     "key": "publish",
+     "label": "Publish",
+     "kind": "write",
+     "message": "DeptMinutesPublish"
+    },
+    {
+     "n": 4,
+     "key": "discard",
+     "label": "Discard a draft",
+     "kind": "write",
+     "message": "DeptMinutesDiscard"
+    }
+   ]
+  },
+  {
+   "n": 210,
+   "name": "dept_tasks",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "meeting"
+     ],
+     [
+      "who"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "meeting",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "minutes",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "what",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "who",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "due",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "done",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "drafts",
+     "label": "View drafts",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "done",
+     "label": "Tick off",
+     "kind": "write",
+     "message": "DeptTasksDone"
+    }
+   ]
+  },
+  {
+   "n": 211,
+   "name": "dept_records",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "department"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "department",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "title",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "body",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "files",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "day",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "open",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List open records",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "all",
+     "label": "List all",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "DeptRecordsAdd"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "DeptRecordsEdit"
+    },
+    {
+     "n": 4,
+     "key": "remove",
+     "label": "Remove",
+     "kind": "write",
+     "message": "DeptRecordsRemove"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -12747,7 +13977,7 @@
   "CREATE TABLE IF NOT EXISTS \"users\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"phone\" TEXT NOT NULL, \"email\" TEXT, \"photo\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"memberships\" (\"user\" BLOB NOT NULL, \"owner\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"inviter\" BLOB, \"expires\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"user\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"staff\" (\"user\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"user\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"teachers\" (\"user\" BLOB NOT NULL, \"license\" TEXT, \"issuer\" TEXT, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"user\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"teachers\" (\"user\" BLOB NOT NULL, \"license\" TEXT, \"issuer\" TEXT, \"created\" INTEGER NOT NULL, \"colour\" INTEGER, PRIMARY KEY (\"user\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"departments\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"parent\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"assignments\" (\"staff\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"head\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"staff\", \"department\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"roles\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"locked\" INTEGER NOT NULL, \"enabled\" INTEGER NOT NULL, \"parent\" BLOB, \"source\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
@@ -12765,14 +13995,14 @@
   "CREATE INDEX IF NOT EXISTS \"transfers_student\" ON \"transfers\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"curriculums\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"ranking\" INTEGER NOT NULL, \"identifier\" TEXT, \"numeric\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"grades\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"subjects\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"subjects\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, \"own\" INTEGER, \"exams\" INTEGER, \"colour\" INTEGER, \"optional\" INTEGER, \"pick\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"topics\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"lessons\" (\"id\" BLOB NOT NULL, \"topic\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"minutes\" INTEGER, \"position\" INTEGER NOT NULL, \"content\" BLOB, \"unreviewed\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"formats\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"weight\" INTEGER NOT NULL, \"term\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"bands\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"terms\" (\"id\" BLOB NOT NULL, \"year\" INTEGER NOT NULL, \"number\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"year\", \"number\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, \"subject\" BLOB, \"kind\" INTEGER, \"adult\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"allocations\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"weekly\" INTEGER NOT NULL, \"doubles\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"stream\", \"subject\", \"teacher\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, \"subject\" BLOB, \"kind\" INTEGER, \"adult\" INTEGER, \"colour\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"allocations\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"weekly\" INTEGER NOT NULL, \"doubles\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"member\" BLOB, PRIMARY KEY (\"id\"), UNIQUE (\"stream\", \"subject\", \"teacher\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"allocations_teacher\" ON \"allocations\" (\"teacher\")",
   "CREATE TABLE IF NOT EXISTS \"schedules\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, \"base\" BLOB, \"days\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"periods\" (\"id\" BLOB NOT NULL, \"schedule\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"schedule\", \"position\")) WITHOUT ROWID",
@@ -12983,6 +14213,32 @@
   "CREATE INDEX IF NOT EXISTS \"test_runs_aset\" ON \"test_runs\" (\"aset\")",
   "CREATE TABLE IF NOT EXISTS \"run_marks\" (\"run\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"score\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"unsure\" INTEGER, \"points\" TEXT NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"run\", \"student\", \"question\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"set_flags\" (\"aset\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"reason\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"aset\", \"student\", \"question\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"unreviewed\" (\"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"question\", \"version\")) WITHOUT ROWID"
+  "CREATE TABLE IF NOT EXISTS \"unreviewed\" (\"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"question\", \"version\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"subject_groups\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"count\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"subject_groups_grade\" ON \"subject_groups\" (\"grade\")",
+  "CREATE TABLE IF NOT EXISTS \"takes\" (\"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"subject\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"takes_subject\" ON \"takes\" (\"subject\")",
+  "CREATE TABLE IF NOT EXISTS \"joints\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"colour\" INTEGER, \"weekly\" INTEGER NOT NULL, \"doubles\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"joints_grade\" ON \"joints\" (\"grade\")",
+  "CREATE TABLE IF NOT EXISTS \"joint_classes\" (\"joint\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"joint\", \"stream\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"joint_classes_stream\" ON \"joint_classes\" (\"stream\")",
+  "CREATE TABLE IF NOT EXISTS \"joint_members\" (\"id\" BLOB NOT NULL, \"joint\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"room\" TEXT, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"joint\", \"subject\", \"teacher\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"joint_members_joint\" ON \"joint_members\" (\"joint\")",
+  "CREATE INDEX IF NOT EXISTS \"joint_members_teacher\" ON \"joint_members\" (\"teacher\")",
+  "CREATE TABLE IF NOT EXISTS \"joint_students\" (\"joint\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"member\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"joint\", \"student\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"joint_students_student\" ON \"joint_students\" (\"student\")",
+  "CREATE INDEX IF NOT EXISTS \"joint_students_member\" ON \"joint_students\" (\"member\")",
+  "CREATE TABLE IF NOT EXISTS \"limit_times\" (\"rule\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"periods\" INTEGER, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"rule\", \"day\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"dept_meetings\" (\"id\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER, \"place\" TEXT, \"agenda\" TEXT, \"status\" INTEGER NOT NULL, \"scribe\" BLOB, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"dept_meetings_department_starts\" ON \"dept_meetings\" (\"department\", \"starts\")",
+  "CREATE TABLE IF NOT EXISTS \"dept_invites\" (\"meeting\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"attendance\" INTEGER NOT NULL, \"note\" TEXT, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"meeting\", \"user\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"dept_invites_user\" ON \"dept_invites\" (\"user\")",
+  "CREATE TABLE IF NOT EXISTS \"dept_minutes\" (\"id\" BLOB NOT NULL, \"meeting\" BLOB NOT NULL, \"version\" INTEGER NOT NULL, \"body\" TEXT NOT NULL, \"decisions\" TEXT, \"files\" TEXT, \"status\" INTEGER NOT NULL, \"author\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"published\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"meeting\", \"version\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"dept_minutes_meeting\" ON \"dept_minutes\" (\"meeting\")",
+  "CREATE TABLE IF NOT EXISTS \"dept_tasks\" (\"id\" BLOB NOT NULL, \"meeting\" BLOB NOT NULL, \"minutes\" BLOB NOT NULL, \"what\" TEXT NOT NULL, \"who\" BLOB NOT NULL, \"due\" INTEGER, \"done\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"dept_tasks_meeting\" ON \"dept_tasks\" (\"meeting\")",
+  "CREATE INDEX IF NOT EXISTS \"dept_tasks_who\" ON \"dept_tasks\" (\"who\")",
+  "CREATE TABLE IF NOT EXISTS \"dept_records\" (\"id\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"body\" TEXT, \"files\" TEXT, \"day\" INTEGER NOT NULL, \"open\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"dept_records_department\" ON \"dept_records\" (\"department\")"
  ]
 }

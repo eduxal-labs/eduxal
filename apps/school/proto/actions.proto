@@ -131,6 +131,18 @@ enum Resource {
   RESOURCE_PICKS = 144;
   RESOURCE_IDCARD = 147;
   RESOURCE_SPECIALTIES = 150;
+  RESOURCE_SUBJECT_GROUPS = 200;
+  RESOURCE_TAKES = 201;
+  RESOURCE_JOINTS = 202;
+  RESOURCE_JOINT_CLASSES = 203;
+  RESOURCE_JOINT_MEMBERS = 204;
+  RESOURCE_JOINT_STUDENTS = 205;
+  RESOURCE_LIMIT_TIMES = 206;
+  RESOURCE_DEPT_MEETINGS = 207;
+  RESOURCE_DEPT_INVITES = 208;
+  RESOURCE_DEPT_MINUTES = 209;
+  RESOURCE_DEPT_TASKS = 210;
+  RESOURCE_DEPT_RECORDS = 211;
 }
 
 // ---- users (0) ----
@@ -197,6 +209,7 @@ message StaffAdd {
   bool teacher = 5;
   optional string license = 6;
   optional string issuer = 7;
+  optional sint64 colour = 8;
 }
 message StaffTitle {
   bytes user = 1; // 12-byte id
@@ -215,6 +228,7 @@ message StaffImport {
     bool teacher = 5;
     optional string license = 6;
     optional string issuer = 7;
+    optional sint64 colour = 8;
   }
   repeated RowsItem rows = 1;
 }
@@ -226,12 +240,14 @@ enum TeachersAction {
   TEACHERS_REGISTER = 2; // Register as teacher
   TEACHERS_LICENSE = 3; // Edit licence
   TEACHERS_REMOVE = 4; // Remove
+  TEACHERS_COLOUR = 5; // Change colour
 }
 message TeachersRegister {
   bytes user = 1; // 12-byte id
   optional string license = 2;
   optional string issuer = 3;
   optional string title = 4;
+  optional sint64 colour = 5;
 }
 message TeachersLicense {
   bytes user = 1; // 12-byte id
@@ -241,6 +257,10 @@ message TeachersLicense {
 }
 message TeachersRemove {
   bytes user = 1; // 12-byte id
+}
+message TeachersColour {
+  bytes user = 1; // 12-byte id
+  optional sint64 colour = 2;
 }
 
 // ---- departments (4) ----
@@ -583,6 +603,45 @@ enum GradesAction {
 // ---- subjects (17) ----
 enum SubjectsAction {
   SUBJECTS_VIEW = 0; // View (read)
+  SUBJECTS_ADD = 1; // Add a subject of the school
+  SUBJECTS_EDIT = 2; // Edit a subject of the school
+  SUBJECTS_REMOVE = 3; // Remove a subject of the school
+  SUBJECTS_SETUP = 4; // Set compulsory and optional
+  SUBJECTS_COPY = 5; // Copy to other grades
+  SUBJECTS_SPREAD = 6; // Copy a subject of the school to other grades
+}
+message SubjectsAdd {
+  bytes id = 1; // 12-byte id
+  bytes grade = 2; // 12-byte id
+  string name = 3;
+  optional sint64 colour = 4;
+  bool exams = 5;
+}
+message SubjectsEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional sint64 colour = 3;
+  optional bool exams = 4;
+  repeated sint64 clear = 5; // field numbers of this message to empty
+}
+message SubjectsRemove {
+  bytes id = 1; // 12-byte id
+}
+message SubjectsSetup {
+  message SubjectsItem {
+    bytes id = 1; // 12-byte id
+    bool optional = 2;
+    optional bytes pick = 3; // 12-byte id
+  }
+  repeated SubjectsItem subjects = 1;
+}
+message SubjectsCopy {
+  bytes from = 1; // 12-byte id
+  repeated bytes to = 2; // 12-byte id
+}
+message SubjectsSpread {
+  bytes id = 1; // 12-byte id
+  repeated bytes to = 2; // 12-byte id
 }
 
 // ---- topics (18) ----
@@ -639,6 +698,7 @@ enum StreamsAction {
   STREAMS_RENAME = 3; // Rename
   STREAMS_SCHEDULE = 4; // Change schedule
   STREAMS_CLOSE = 5; // Close
+  STREAMS_COLOUR = 6; // Change colour
 }
 message StreamsCreate {
   bytes id = 1; // 12-byte id
@@ -646,6 +706,7 @@ message StreamsCreate {
   string name = 3;
   sint64 year = 4;
   optional bytes schedule = 5; // 12-byte id
+  optional sint64 colour = 6;
 }
 message StreamsRename {
   bytes id = 1; // 12-byte id
@@ -657,6 +718,10 @@ message StreamsSchedule {
 }
 message StreamsClose {
   bytes id = 1; // 12-byte id
+}
+message StreamsColour {
+  bytes id = 1; // 12-byte id
+  optional sint64 colour = 2;
 }
 
 // ---- allocations (24) ----
@@ -795,6 +860,7 @@ enum SlotsAction {
   SLOTS_MOVE = 2; // Move
   SLOTS_REMOVE = 3; // Remove
   SLOTS_DRAFTS = 4; // View draft slots (read)
+  SLOTS_MINE = 5; // View own lessons (read)
 }
 message SlotsAdd {
   bytes id = 1; // 12-byte id
@@ -2966,4 +3032,298 @@ message SpecialtiesSet {
     string name = 1;
   }
   repeated NamesItem names = 2;
+}
+
+// ---- subject_groups (200) ----
+enum SubjectGroupsAction {
+  SUBJECT_GROUPS_LIST = 0; // List (read)
+  SUBJECT_GROUPS_ADD = 1; // Add a group
+  SUBJECT_GROUPS_EDIT = 2; // Edit a group
+  SUBJECT_GROUPS_REMOVE = 3; // Remove a group
+}
+message SubjectGroupsAdd {
+  bytes id = 1; // 12-byte id
+  bytes grade = 2; // 12-byte id
+  string name = 3;
+  sint64 count = 4;
+}
+message SubjectGroupsEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional sint64 count = 3;
+}
+message SubjectGroupsRemove {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- takes (201) ----
+enum TakesAction {
+  TAKES_VIEW = 0; // View (read)
+  TAKES_CHOOSE = 1; // Choose optional subjects
+}
+message TakesChoose {
+  repeated bytes students = 1; // 12-byte id
+  repeated bytes add = 2; // 12-byte id
+  repeated bytes remove = 3; // 12-byte id
+}
+
+// ---- joints (202) ----
+enum JointsAction {
+  JOINTS_LIST = 0; // List (read)
+  JOINTS_VIEW = 1; // View (read)
+  JOINTS_MAKE = 2; // Make
+  JOINTS_EDIT = 3; // Edit
+  JOINTS_CLASSES = 4; // Change classes
+  JOINTS_MEMBER = 5; // Add or change a member
+  JOINTS_UNMEMBER = 6; // Remove a member
+  JOINTS_ASSIGN = 7; // Choose members for students
+  JOINTS_REMOVE = 8; // Remove
+  JOINTS_PLACE = 9; // Place a lesson
+}
+message JointsMake {
+  bytes id = 1; // 12-byte id
+  bytes grade = 2; // 12-byte id
+  string name = 3;
+  optional sint64 colour = 4;
+  sint64 weekly = 5;
+  sint64 doubles = 6;
+  repeated bytes classes = 7; // 12-byte id
+  message MembersItem {
+    bytes id = 1; // 12-byte id
+    bytes subject = 2; // 12-byte id
+    bytes teacher = 3; // 12-byte id
+    optional string room = 4;
+  }
+  repeated MembersItem members = 8;
+  message AllocsItem {
+    bytes id = 1; // 12-byte id
+    bytes stream = 2; // 12-byte id
+    bytes member = 3; // 12-byte id
+  }
+  repeated AllocsItem allocs = 9;
+}
+message JointsEdit {
+  bytes id = 1; // 12-byte id
+  optional string name = 2;
+  optional sint64 colour = 3;
+  optional sint64 weekly = 4;
+  optional sint64 doubles = 5;
+  repeated sint64 clear = 6; // field numbers of this message to empty
+}
+message JointsClasses {
+  bytes id = 1; // 12-byte id
+  repeated bytes classes = 2; // 12-byte id
+  message AllocsItem {
+    bytes id = 1; // 12-byte id
+    bytes stream = 2; // 12-byte id
+    bytes member = 3; // 12-byte id
+  }
+  repeated AllocsItem allocs = 3;
+}
+message JointsMember {
+  bytes id = 1; // 12-byte id
+  bytes member = 2; // 12-byte id
+  bytes subject = 3; // 12-byte id
+  bytes teacher = 4; // 12-byte id
+  optional string room = 5;
+  message AllocsItem {
+    bytes id = 1; // 12-byte id
+    bytes stream = 2; // 12-byte id
+    bytes member = 3; // 12-byte id
+  }
+  repeated AllocsItem allocs = 6;
+}
+message JointsUnmember {
+  bytes id = 1; // 12-byte id
+  bytes member = 2; // 12-byte id
+}
+message JointsAssign {
+  bytes id = 1; // 12-byte id
+  message RowsItem {
+    bytes student = 1; // 12-byte id
+    optional bytes member = 2; // 12-byte id
+  }
+  repeated RowsItem rows = 2;
+}
+message JointsRemove {
+  bytes id = 1; // 12-byte id
+}
+message JointsPlace {
+  bytes timetable = 1; // 12-byte id
+  bytes joint = 2; // 12-byte id
+  sint64 day = 3;
+  bytes period = 4; // 12-byte id
+  sint64 span = 5;
+  sint64 week = 6;
+  message SlotsItem {
+    bytes id = 1; // 12-byte id
+    bytes allocation = 2; // 12-byte id
+    optional string room = 3;
+  }
+  repeated SlotsItem slots = 7;
+}
+
+// ---- joint_classes (203) ----
+enum JointClassesAction {
+  JOINT_CLASSES_VIEW = 0; // View (read)
+}
+
+// ---- joint_members (204) ----
+enum JointMembersAction {
+  JOINT_MEMBERS_VIEW = 0; // View (read)
+}
+
+// ---- joint_students (205) ----
+enum JointStudentsAction {
+  JOINT_STUDENTS_VIEW = 0; // View (read)
+}
+
+// ---- limit_times (206) ----
+enum LimitTimesAction {
+  LIMIT_TIMES_VIEW = 0; // View (read)
+  LIMIT_TIMES_SET = 1; // Set a day
+  LIMIT_TIMES_CLEAR = 2; // Clear a day
+}
+message LimitTimesSet {
+  bytes rule = 1; // 12-byte id
+  sint64 day = 2;
+  optional sint64 periods = 3;
+}
+message LimitTimesClear {
+  bytes rule = 1; // 12-byte id
+  sint64 day = 2;
+}
+
+// ---- dept_meetings (207) ----
+enum DeptMeetingsAction {
+  DEPT_MEETINGS_LIST = 0; // List (read)
+  DEPT_MEETINGS_VIEW = 1; // View (read)
+  DEPT_MEETINGS_PLAN = 2; // Plan
+  DEPT_MEETINGS_EDIT = 3; // Edit
+  DEPT_MEETINGS_INVITE = 4; // Change who is invited
+  DEPT_MEETINGS_CANCEL = 5; // Call off
+  DEPT_MEETINGS_HOLD = 6; // Mark as held
+  DEPT_MEETINGS_DELETE = 7; // Delete
+}
+message DeptMeetingsPlan {
+  bytes id = 1; // 12-byte id
+  bytes department = 2; // 12-byte id
+  string title = 3;
+  sint64 starts = 4; // ms since 1970
+  optional sint64 ends = 5; // ms since 1970
+  optional string place = 6;
+  optional string agenda = 7;
+  optional bytes scribe = 8; // 12-byte id
+  repeated bytes extra = 9; // 12-byte id
+}
+message DeptMeetingsEdit {
+  bytes id = 1; // 12-byte id
+  optional string title = 2;
+  optional sint64 starts = 3; // ms since 1970
+  optional sint64 ends = 4; // ms since 1970
+  optional string place = 5;
+  optional string agenda = 6;
+  optional bytes scribe = 7; // 12-byte id
+  repeated sint64 clear = 8; // field numbers of this message to empty
+}
+message DeptMeetingsInvite {
+  bytes id = 1; // 12-byte id
+  repeated bytes add = 2; // 12-byte id
+  repeated bytes remove = 3; // 12-byte id
+}
+message DeptMeetingsCancel {
+  bytes id = 1; // 12-byte id
+}
+message DeptMeetingsHold {
+  bytes id = 1; // 12-byte id
+}
+message DeptMeetingsDelete {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- dept_invites (208) ----
+enum DeptInvitesAction {
+  DEPT_INVITES_LIST = 0; // List (read)
+  DEPT_INVITES_MARK = 1; // Take attendance
+  DEPT_INVITES_APOLOGY = 2; // Send an apology
+}
+message DeptInvitesMark {
+  bytes meeting = 1; // 12-byte id
+  message RowsItem {
+    bytes user = 1; // 12-byte id
+    sint64 attendance = 2;
+    optional string note = 3;
+  }
+  repeated RowsItem rows = 2;
+}
+message DeptInvitesApology {
+  bytes meeting = 1; // 12-byte id
+  optional string note = 2;
+}
+
+// ---- dept_minutes (209) ----
+enum DeptMinutesAction {
+  DEPT_MINUTES_LIST = 0; // List (read)
+  DEPT_MINUTES_DRAFTS = 1; // View drafts (read)
+  DEPT_MINUTES_SAVE = 2; // Save a draft
+  DEPT_MINUTES_PUBLISH = 3; // Publish
+  DEPT_MINUTES_DISCARD = 4; // Discard a draft
+}
+message DeptMinutesSave {
+  bytes id = 1; // 12-byte id
+  bytes meeting = 2; // 12-byte id
+  string body = 3;
+  optional string decisions = 4;
+  message TasksItem {
+    bytes id = 1; // 12-byte id
+    string what = 2;
+    bytes who = 3; // 12-byte id
+    optional sint64 due = 4; // ms since 1970
+  }
+  repeated TasksItem tasks = 5;
+}
+message DeptMinutesPublish {
+  bytes id = 1; // 12-byte id
+}
+message DeptMinutesDiscard {
+  bytes id = 1; // 12-byte id
+}
+
+// ---- dept_tasks (210) ----
+enum DeptTasksAction {
+  DEPT_TASKS_LIST = 0; // List (read)
+  DEPT_TASKS_DRAFTS = 1; // View drafts (read)
+  DEPT_TASKS_DONE = 2; // Tick off
+}
+message DeptTasksDone {
+  bytes id = 1; // 12-byte id
+  bool done = 2;
+}
+
+// ---- dept_records (211) ----
+enum DeptRecordsAction {
+  DEPT_RECORDS_LIST = 0; // List open records (read)
+  DEPT_RECORDS_ALL = 1; // List all (read)
+  DEPT_RECORDS_ADD = 2; // Add
+  DEPT_RECORDS_EDIT = 3; // Edit
+  DEPT_RECORDS_REMOVE = 4; // Remove
+}
+message DeptRecordsAdd {
+  bytes id = 1; // 12-byte id
+  bytes department = 2; // 12-byte id
+  string title = 3;
+  optional string body = 4;
+  sint64 day = 5; // ms since 1970
+  bool open = 6;
+}
+message DeptRecordsEdit {
+  bytes id = 1; // 12-byte id
+  optional string title = 2;
+  optional string body = 3;
+  optional sint64 day = 4; // ms since 1970
+  optional bool open = 5;
+  repeated sint64 clear = 6; // field numbers of this message to empty
+}
+message DeptRecordsRemove {
+  bytes id = 1; // 12-byte id
 }
