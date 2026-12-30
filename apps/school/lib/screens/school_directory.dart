@@ -11,6 +11,7 @@ import '../ui/kit.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office.dart' show openStudent, openPerson;
+import '../ui/lists.dart';
 import 'office_b_common.dart';
 
 class DirectoryPage extends StatefulWidget {
@@ -21,6 +22,11 @@ class DirectoryPage extends StatefulWidget {
   final bool inside;
   @override
   State<DirectoryPage> createState() => _DirectoryPageState();
+}
+
+String _classOf(SchoolCtx s, Map<String, Object?> r) {
+  final c = streamLabel(s.db, r['stream']);
+  return c.isEmpty ? 'No class' : c;
 }
 
 class _DirectoryPageState extends State<DirectoryPage> {
@@ -52,53 +58,77 @@ class _DirectoryPageState extends State<DirectoryPage> {
           decoration: box(hint: widget.staff ? 'Name or job title' : 'Name or admission number').copyWith(prefixIcon: const Icon(Icons.search)),
           onChanged: (v) => setState(() => q = v),
         );
-        final groups = <String, List<Map<String, Object?>>>{};
-        if (widget.staff) {
-          groups['${rows.length} staff'] = rows;
-        } else {
-          for (final r in rows) {
-            final cls = streamLabel(s.db, r['stream']);
-            groups.putIfAbsent(cls.isEmpty ? 'No class' : cls, () => []).add(r);
-          }
-        }
         final canView = s.access.anywhere(widget.staff ? 'staff' : 'students', 'view');
         final contact = s.access.anywhere('users', 'contact');
         final subtitle = widget.staff ? 'Everyone the school employs' : '${plural(rows.length, 'student')}${q.isEmpty ? '' : ' found'}';
         final title = widget.staff ? 'Staff' : 'Students';
         final body = <Widget>[
-          if (widget.inside) Heading(title, subtitle: subtitle),
-            const SizedBox(height: 14),
-            Align(
+          const SizedBox(height: 14),
+          ManagedList<Map<String, Object?>>(
+            id: widget.staff ? 'directory-staff' : 'directory-students',
+            what: widget.staff ? 'staff' : 'students',
+            search: Align(
               alignment: Alignment.centerLeft,
               child: SizedBox(width: isWide(context) ? 420 : double.infinity, child: search),
             ),
-            if (rows.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 22),
-                child: Note('Nobody matches.', tint: Tint.muted),
-              ),
-            for (final g in groups.entries)
-              Group(
-                title: widget.staff ? g.key : '${g.key} · ${g.value.length}',
+            specs: widget.staff
+                ? [
+                    FilterSpec('title', 'Job title', [for (final t in {for (final r in rows) '${r['title']}'}.where((t) => t.isNotEmpty).toList()..sort()) (t, t)]),
+                    const FilterSpec('who', 'Who', [('teacher', 'Teachers'), ('leave', 'On leave')]),
+                  ]
+                : [
+                    FilterSpec('class', 'Class', [for (final c in {for (final r in rows) _classOf(s, r)}.toList()..sort()) (c, c)]),
+                  ],
+            rowsFor: (f) => [
+              for (final r in rows)
+                if (widget.staff
+                    ? ((f['title'] == null || '${r['title']}' == f['title']) && (f['who'] == null || (f['who'] == 'teacher' ? r['teaches'] == 1 : r['status'] == 1)))
+                    : (f['class'] == null || _classOf(s, r) == f['class']))
+                  r,
+            ],
+            keyOf: (r) => hexOf(r['id']),
+            empty: const Padding(
+              padding: EdgeInsets.only(top: 22),
+              child: Note('Nobody matches.', tint: Tint.muted),
+            ),
+            builder: (context, shown, sel) {
+              final groups = <String, List<Map<String, Object?>>>{};
+              if (widget.staff) {
+                groups['${shown.length} staff'] = shown;
+              } else {
+                for (final r in shown) {
+                  groups.putIfAbsent(_classOf(s, r), () => []).add(r);
+                }
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final r in g.value)
-                    Item(
-                      icon: Icons.person_outline,
-                      leading: PersonPhoto(kind: widget.staff ? PersonKind.user : PersonKind.student, id: hexOf(r['id']), name: (r['name'] as String?) ?? '', size: 36),
-                      title: (r['name'] as String?) ?? '',
-                      tag: !widget.staff && s.access.children.contains(hexOf(r['id'])) ? 'Your child' : null,
-                      tagTint: Tint.teal,
-                      meta: widget.staff
-                          ? [
-                              (r['title'] as String?)?.isNotEmpty == true ? r['title'] : (r['teaches'] == 1 ? 'Teacher' : 'Staff'),
-                              if (r['status'] == 1) 'on leave',
-                              if (contact && (r['phone'] as String?)?.isNotEmpty == true) r['phone'],
-                            ].join(' · ')
-                          : 'Adm ${r['number']}',
-                      onTap: canView ? () => widget.staff ? openPerson(context, hexOf(r['id'])) : openStudent(context, hexOf(r['id'])) : null,
+                  for (final g in groups.entries)
+                    Group(
+                      title: widget.staff ? g.key : '${g.key} · ${g.value.length}',
+                      children: [
+                        for (final r in g.value)
+                          Item(
+                            icon: Icons.person_outline,
+                            leading: PersonPhoto(kind: widget.staff ? PersonKind.user : PersonKind.student, id: hexOf(r['id']), name: (r['name'] as String?) ?? '', size: 36),
+                            title: (r['name'] as String?) ?? '',
+                            tag: !widget.staff && s.access.children.contains(hexOf(r['id'])) ? 'Your child' : null,
+                            tagTint: Tint.teal,
+                            meta: widget.staff
+                                ? [
+                                    (r['title'] as String?)?.isNotEmpty == true ? r['title'] : (r['teaches'] == 1 ? 'Teacher' : 'Staff'),
+                                    if (r['status'] == 1) 'on leave',
+                                    if (contact && (r['phone'] as String?)?.isNotEmpty == true) r['phone'],
+                                  ].join(' · ')
+                                : 'Adm ${r['number']}',
+                            onTap: canView ? () => widget.staff ? openPerson(context, hexOf(r['id'])) : openStudent(context, hexOf(r['id'])) : null,
+                          ),
+                      ],
                     ),
                 ],
-              ),
+              );
+            },
+          ),
         ];
         return widget.inside ? SectionPage(children: body) : DrillPage(title: title, subtitle: subtitle, children: body);
       },

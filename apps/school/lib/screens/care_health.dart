@@ -12,6 +12,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import '../ui/select_field.dart';
 import 'care_logic.dart';
@@ -474,20 +475,30 @@ class _DispensaryPageState extends State<DispensaryPage> {
     );
   }
 
-  Widget _givenTab(SchoolCtx s, List<Map<String, Object?>> given) => Group(
-    title: '',
-    top: 12,
-    empty: 'Nothing given yet. Open a visit and give medicine.',
-    children: [
-      for (final d in given)
-        Item(
-          icon: Icons.healing_outlined,
-          tint: d['override'] != null ? Tint.red : Tint.teal,
-          title: '${d['name']} × ${d['qty']}',
-          meta: [d['sname'], if (d['dose'] != null) d['dose'], shortDate(d['given'] as int?), if (d['override'] != null) 'allergy reason: ${d['override']}'].join(' · '),
-          right: ((d['cost'] as int?) ?? 0) > 0 ? s.cash(d['cost'] as int?) : null,
-        ),
+  Widget _givenTab(SchoolCtx s, List<Map<String, Object?>> given) => ManagedList<Map<String, Object?>>(
+    id: 'medicine-given',
+    what: 'doses',
+    specs: [
+      FilterSpec('medicine', 'Medicine', [for (final n in {for (final d in given) '${d['name']}'}.toList()..sort()) (n, n)]),
+      const FilterSpec('why', 'Allergy', [('override', 'Given despite an allergy')]),
     ],
+    rowsFor: (f) => [for (final d in given) if ((f['medicine'] == null || '${d['name']}' == f['medicine']) && (f['why'] == null || d['override'] != null)) d],
+    keyOf: (d) => '${d['sname']}|${d['name']}|${d['given']}',
+    empty: const Group(title: '', top: 12, empty: 'Nothing given yet. Open a visit and give medicine.', children: []),
+    builder: (context, rows, sel) => Group(
+      title: '',
+      top: 12,
+      children: [
+        for (final d in rows)
+          Item(
+            icon: Icons.healing_outlined,
+            tint: d['override'] != null ? Tint.red : Tint.teal,
+            title: '${d['name']} × ${d['qty']}',
+            meta: [d['sname'], if (d['dose'] != null) d['dose'], shortDate(d['given'] as int?), if (d['override'] != null) 'allergy reason: ${d['override']}'].join(' · '),
+            right: ((d['cost'] as int?) ?? 0) > 0 ? s.cash(d['cost'] as int?) : null,
+          ),
+      ],
+    ),
   );
 
   Widget _stockTab(BuildContext context, SchoolCtx s, List<Map<String, Object?>> stock, bool canAsk) {
@@ -497,51 +508,67 @@ class _DispensaryPageState extends State<DispensaryPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (need > 0) Padding(padding: const EdgeInsets.only(top: 12), child: Note('$need ${need == 1 ? 'medicine needs' : 'medicines need'} attention.', tint: Tint.amber)),
-        Group(
-          title: '',
-          top: 12,
-          empty: 'No medicine in the dispensary store yet. The stock is kept in the stores records.',
-          children: [
-            for (final m in stock)
-              Builder(builder: (context) {
-                final rank = m['rank'] as int, soon = m['soon'] as int?;
-                final gone = soon != null && soon <= now;
-                return Item(
-                  icon: Icons.healing_outlined,
-                  tint: rank == 0 || rank == 1 ? Tint.red : rank == 2 ? Tint.amber : Tint.teal,
-                  title: '${m['name']}',
-                  tag: switch (rank) { 0 => 'Out', 1 => 'Low', 2 => gone ? 'Expired' : 'Expiring', _ => null },
-                  tagTint: rank == 2 ? Tint.amber : Tint.red,
-                  meta: [if (((m['low'] as int?) ?? 0) > 0) 'low at ${m['low']}', if (soon != null) '${gone ? 'expired' : 'expires'} ${shortDate(soon)}'].join(' · '),
-                  right: '${m['left']} ${m['unit']}',
-                  rightTint: rank <= 1 ? Tint.red : Tint.muted,
-                  onTap: canAsk ? () => openRestock(context, name: '${m['name']}', item: m['id'] as List<int>) : null,
-                );
-              }),
-          ],
+        ManagedList<Map<String, Object?>>(
+          id: 'medicine-stock',
+          what: 'medicines',
+          specs: [const FilterSpec('state', 'State', [('0', 'Out'), ('1', 'Low'), ('2', 'Expiring or expired'), ('ok', 'In order')])],
+          rowsFor: (f) => [for (final m in stock) if (f['state'] == null || (f['state'] == 'ok' ? (m['rank'] as int) >= 3 : '${m['rank']}' == f['state'])) m],
+          keyOf: (m) => hexOf(m['id']),
+          empty: const Group(title: '', top: 12, empty: 'No medicine in the dispensary store yet. The stock is kept in the stores records.', children: []),
+          builder: (context, rows, sel) => Group(
+            title: '',
+            top: 12,
+            children: [
+              for (final m in rows)
+                Builder(builder: (context) {
+                  final rank = m['rank'] as int, soon = m['soon'] as int?;
+                  final gone = soon != null && soon <= now;
+                  return Item(
+                    icon: Icons.healing_outlined,
+                    tint: rank == 0 || rank == 1 ? Tint.red : rank == 2 ? Tint.amber : Tint.teal,
+                    title: '${m['name']}',
+                    tag: switch (rank) { 0 => 'Out', 1 => 'Low', 2 => gone ? 'Expired' : 'Expiring', _ => null },
+                    tagTint: rank == 2 ? Tint.amber : Tint.red,
+                    meta: [if (((m['low'] as int?) ?? 0) > 0) 'low at ${m['low']}', if (soon != null) '${gone ? 'expired' : 'expires'} ${shortDate(soon)}'].join(' · '),
+                    right: '${m['left']} ${m['unit']}',
+                    rightTint: rank <= 1 ? Tint.red : Tint.muted,
+                    onTap: canAsk ? () => openRestock(context, name: '${m['name']}', item: m['id'] as List<int>) : null,
+                  );
+                }),
+            ],
+          ),
         ),
       ],
     );
   }
 
-  Widget _requestsTab(SchoolCtx s, List<Map<String, Object?>> asks) => Group(
-    title: '',
-    top: 12,
-    empty: 'No restock requests.',
-    children: [
-      for (final r in asks)
-        Builder(builder: (context) {
-          final st = r['pstatus'] as int?;
-          return Item(
-            icon: Icons.archive_outlined,
-            tint: st == 3 ? Tint.red : st != null && st >= 4 ? Tint.teal : Tint.amber,
-            title: '${r['name']} × ${r['qty']}',
-            meta: [if (r['who'] != null) r['who'], shortDate(r['created'] as int?), if (r['why'] != null) r['why']].join(' · '),
-            tag: st == null ? 'Asked' : purchaseStep(st),
-            tagTint: st == 3 ? Tint.red : st != null && st >= 4 ? Tint.teal : Tint.amber,
-          );
-        }),
+  Widget _requestsTab(SchoolCtx s, List<Map<String, Object?>> asks) => ManagedList<Map<String, Object?>>(
+    id: 'medicine-requests',
+    what: 'requests',
+    specs: [
+      FilterSpec('step', 'Step', [for (final st in {for (final r in asks) (r['pstatus'] as int?) ?? -1}.toList()..sort()) ('$st', st < 0 ? 'Asked' : purchaseStep(st))]),
     ],
+    rowsFor: (f) => [for (final r in asks) if (f['step'] == null || '${(r['pstatus'] as int?) ?? -1}' == f['step']) r],
+    keyOf: (r) => '${r['name']}|${r['created']}|${r['who']}',
+    empty: const Group(title: '', top: 12, empty: 'No restock requests.', children: []),
+    builder: (context, rows, sel) => Group(
+      title: '',
+      top: 12,
+      children: [
+        for (final r in rows)
+          Builder(builder: (context) {
+            final st = r['pstatus'] as int?;
+            return Item(
+              icon: Icons.archive_outlined,
+              tint: st == 3 ? Tint.red : st != null && st >= 4 ? Tint.teal : Tint.amber,
+              title: '${r['name']} × ${r['qty']}',
+              meta: [if (r['who'] != null) r['who'], shortDate(r['created'] as int?), if (r['why'] != null) r['why']].join(' · '),
+              tag: st == null ? 'Asked' : purchaseStep(st),
+              tagTint: st == 3 ? Tint.red : st != null && st >= 4 ? Tint.teal : Tint.amber,
+            );
+          }),
+      ],
+    ),
   );
 
   Widget _reportsTab(SchoolCtx s, List<Map<String, Object?>> visits, List<Map<String, Object?>> allDoses, List<Map<String, Object?>> terms) {

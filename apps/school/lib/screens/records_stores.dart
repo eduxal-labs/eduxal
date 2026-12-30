@@ -8,6 +8,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/filters.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'home_board.dart' show Mini;
 import 'records.dart';
@@ -52,22 +53,29 @@ class _StoresPageState extends State<StoresPage> {
           final stores = [for (final st in storesOf(s.db, all)) st];
           if (stores.isEmpty) return [_noStores(c, s)];
           return [
-            Group(
-              title: 'Stores',
-              count: stores.length,
-              children: [
-                for (final st in stores)
-                  Item(
-                    icon: RIcons.stock,
-                    title: st['name'] as String,
-                    meta: '${storeKinds[(st['kind'] as int).clamp(0, 5)]} · ${plural(s.db.count('SELECT count(*) FROM stock WHERE store = ? AND archived = 0', [st['id']]), 'item')}',
-                    onTap: () {
-                      // the Items tab, showing this store only
-                      FilterState.of(stockFilterId(all, null)).set('store', hexOf(st['id']));
-                      openRecordsTab(c, 'items');
-                    },
-                  ),
-              ],
+            ManagedList<Map<String, Object?>>(
+              id: 'stores-list',
+              what: 'stores',
+              specs: [FilterSpec('kind', 'Kind', [for (final k in {for (final st in stores) (st['kind'] as int).clamp(0, 5)}.toList()..sort()) ('$k', storeKinds[k])])],
+              rowsFor: (f) => [for (final st in stores) if (f['kind'] == null || '${(st['kind'] as int).clamp(0, 5)}' == f['kind']) st],
+              keyOf: (st) => hexOf(st['id']),
+              builder: (context, rows, sel) => Group(
+                title: 'Stores',
+                count: rows.length,
+                children: [
+                  for (final st in rows)
+                    Item(
+                      icon: RIcons.stock,
+                      title: st['name'] as String,
+                      meta: '${storeKinds[(st['kind'] as int).clamp(0, 5)]} · ${plural(s.db.count('SELECT count(*) FROM stock WHERE store = ? AND archived = 0', [st['id']]), 'item')}',
+                      onTap: () {
+                        // the Items tab, showing this store only
+                        FilterState.of(stockFilterId(all, null)).set('store', hexOf(st['id']));
+                        openRecordsTab(c, 'items');
+                      },
+                    ),
+                ],
+              ),
             ),
           ];
         case 'use':

@@ -13,6 +13,7 @@ import '../data/db.dart' show Rec;
 import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/photo.dart' show StudentPhoto;
 import '../ui/scope.dart';
@@ -200,54 +201,67 @@ class _StreamPageState extends State<StreamPage> {
         ];
         final subName = d.subject == null ? null : shortSubject(d.subject!.subjectName);
 
-        final students = wide
-            ? TableCard(
-                title: '',
-                top: 8,
-                cols: [
-                  const Col('Student', flex: 16),
-                  const Col('Adm', flex: 6),
-                  const Col('Attendance', flex: 10),
-                  if (subName != null) Col(subName, flex: 8),
-                  if (subName != null) const Col('Last result', flex: 11),
-                ],
-                rows: [
-                  for (final r in d.rows)
-                    [
-                      Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(r.p.name, style: Ex.text(size: 14, weight: FontWeight.w600)),
-                          if (r.p.mine) const Pill('Your child', tint: Tint.teal),
-                        ],
+        final students = ManagedList<_Row>(
+          id: 'class-students',
+          what: 'students',
+          specs: [
+            const FilterSpec('who', 'Who', [('mine', 'Your child'), ('low', 'Attendance under 80%')]),
+          ],
+          rowsFor: (f) => [
+            for (final r in d.rows)
+              if (f['who'] == null || (f['who'] == 'mine' ? r.p.mine : (r.att != null && r.att! < 0.8))) r,
+          ],
+          keyOf: (r) => r.p.id,
+          empty: Group(title: '', top: 6, empty: 'No students are placed here yet.', children: const []),
+          builder: (context, rows, sel) => wide
+              ? TableCard(
+                  title: '',
+                  top: 8,
+                  cols: [
+                    const Col('Student', flex: 16),
+                    const Col('Adm', flex: 6),
+                    const Col('Attendance', flex: 10),
+                    if (subName != null) Col(subName, flex: 8),
+                    if (subName != null) const Col('Last result', flex: 11),
+                  ],
+                  rows: [
+                    for (final r in rows)
+                      [
+                        Wrap(
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(r.p.name, style: Ex.text(size: 14, weight: FontWeight.w600)),
+                            if (r.p.mine) const Pill('Your child', tint: Tint.teal),
+                          ],
+                        ),
+                        '${r.p.number}',
+                        pct(r.att),
+                        if (subName != null) pct(r.mastery == null ? null : r.mastery! / 100),
+                        if (subName != null) r.last,
+                      ],
+                  ],
+                  empty: 'No students are placed here yet.',
+                  onTap: (i) => openStudent(context, rows[i].p.id, stream: stream),
+                )
+              : Group(
+                  title: '',
+                  top: 6,
+                  empty: 'No students are placed here yet.',
+                  children: [
+                    for (final r in rows)
+                      Item(
+                        icon: Icons.person_outline,
+                        leading: PersonPhoto(kind: PersonKind.student, id: r.p.id, name: r.p.name, size: 36),
+                        title: r.p.name,
+                        tag: r.p.mine ? 'Your child' : null,
+                        tagTint: Tint.teal,
+                        meta: ['Adm ${r.p.number}', 'attendance ${pct(r.att)}', if (subName != null && r.mastery != null) '$subName ${pct(r.mastery! / 100)}'].join(' · '),
+                        onTap: () => openStudent(context, r.p.id, stream: stream),
                       ),
-                      '${r.p.number}',
-                      pct(r.att),
-                      if (subName != null) pct(r.mastery == null ? null : r.mastery! / 100),
-                      if (subName != null) r.last,
-                    ],
-                ],
-                empty: 'No students are placed here yet.',
-                onTap: (i) => openStudent(context, d.rows[i].p.id, stream: stream),
-              )
-            : Group(
-                title: '',
-                top: 6,
-                empty: 'No students are placed here yet.',
-                children: [
-                  for (final r in d.rows)
-                    Item(
-                      icon: Icons.person_outline,
-                      leading: PersonPhoto(kind: PersonKind.student, id: r.p.id, name: r.p.name, size: 36),
-                      title: r.p.name,
-                      tag: r.p.mine ? 'Your child' : null,
-                      tagTint: Tint.teal,
-                      meta: ['Adm ${r.p.number}', 'attendance ${pct(r.att)}', if (subName != null && r.mastery != null) '$subName ${pct(r.mastery! / 100)}'].join(' · '),
-                      onTap: () => openStudent(context, r.p.id, stream: stream),
-                    ),
-                ],
-              );
+                  ],
+                ),
+        );
 
         final todo = Group(
           title: 'To do',
@@ -260,29 +274,43 @@ class _StreamPageState extends State<StreamPage> {
               Item(icon: Icons.document_scanner_outlined, tint: Tint.ink, title: 'Upload scans', meta: '${w.title} · due ${dueWords(w.due!)}', onTap: () => openScan(context, w.id)),
           ],
         );
-        final workGroup = Group(
-          title: 'Work this term',
-          count: d.work.isEmpty ? null : d.work.length,
-          empty: d.subjects.isEmpty ? null : 'No work set yet this term.',
-          children: [
-            for (final w in d.work)
-              Item(
-                icon: Icons.description_outlined,
-                tint: w.unsure > 0
-                    ? Tint.amber
-                    : w.got > 0
-                    ? Tint.teal
-                    : Tint.ink,
-                title: w.title,
-                meta: '${dayMonth(w.due ?? w.created)} · ${w.state}',
-                onTap: () => w.unsure > 0
-                    ? openReview(context, w.id)
-                    : w.got == 0 || w.problems > 0
-                    ? openScan(context, w.id)
-                    : openScores(context, w.id),
-                trailing: WorkMenu(id: w.id),
-              ),
+        final workGroup = ManagedList<Work>(
+          id: 'class-work',
+          what: 'work',
+          specs: [
+            const FilterSpec('kind', 'Kind', [('assessment', 'Assessments'), ('homework', 'Homework')]),
+            const FilterSpec('state', 'State', [('review', 'To review'), ('marks', 'Marks in'), ('none', 'No marks yet')]),
           ],
+          rowsFor: (f) => [
+            for (final w in d.work)
+              if ((f['kind'] == null || (f['kind'] == 'homework') == w.homework) && (f['state'] == null || (f['state'] == 'review' ? w.unsure > 0 : (f['state'] == 'marks' ? w.got > 0 : w.got == 0)))) w,
+          ],
+          keyOf: (w) => w.id,
+          empty: Group(title: 'Work this term', empty: d.subjects.isEmpty ? null : 'No work set yet this term.', children: const []),
+          builder: (context, rows, sel) => Group(
+            title: 'Work this term',
+            count: rows.isEmpty ? null : rows.length,
+            empty: d.subjects.isEmpty ? null : 'No work set yet this term.',
+            children: [
+              for (final w in rows)
+                Item(
+                  icon: Icons.description_outlined,
+                  tint: w.unsure > 0
+                      ? Tint.amber
+                      : w.got > 0
+                      ? Tint.teal
+                      : Tint.ink,
+                  title: w.title,
+                  meta: '${dayMonth(w.due ?? w.created)} · ${w.state}',
+                  onTap: () => w.unsure > 0
+                      ? openReview(context, w.id)
+                      : w.got == 0 || w.problems > 0
+                      ? openScan(context, w.id)
+                      : openScores(context, w.id),
+                  trailing: WorkMenu(id: w.id),
+                ),
+            ],
+          ),
         );
         final workTab = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (reviewing.isNotEmpty || problems > 0 || scans.isNotEmpty) todo, workGroup]);
 
