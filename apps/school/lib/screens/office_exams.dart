@@ -10,6 +10,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'academics.dart' show scopedTerm;
@@ -140,48 +141,117 @@ class ExamsArea extends StatelessWidget {
           children: [
             if (showExams) const RequestsRow(area: 'exams'),
             if (showExams)
-              Group(
-                title: 'Exams',
-                empty: 'No exams this term yet.',
-                trailing: s.access.anywhere('exams', 'create')
-                    ? PlusButton(
-                        tooltip: 'New exam',
-                        onPressed: () => newExam(context, term: termId, termName: term),
-                        make: Make('exams', context: {if (termId != null) 'term': termId.toString()}),
-                      )
-                    : null,
-                children: [
-                  for (final e in exams)
-                    Item(
-                      icon: Icons.description_outlined,
-                      tint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.ink,
-                      title: (e['name'] as String?) ?? 'Exam',
-                      meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}',
-                      right: examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
-                      rightTint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.muted,
-                      onTap: () => go(context, ExamPage(exam: hexOf(e['id']))),
+              ManagedList<Map<String, Object?>>(
+                id: 'exams',
+                what: 'exams',
+                specs: [FilterSpec('state', 'State', [for (var i = 0; i < examStates.length; i++) ('$i', examStates[i])])],
+                rowsFor: (f) => [for (final e in exams) if (f['state'] == null || '${(e['status'] as int?) ?? 0}' == f['state']) e],
+                keyOf: (e) => hexOf(e['id']),
+                actions: [
+                  if (s.access.anywhere('exams', 'delete'))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.trash2,
+                      label: 'Delete',
+                      danger: true,
+                      done: 'deleted',
+                      reason: (e) => ((e['status'] as int?) ?? 0) == 0 ? null : 'only a draft can be deleted',
+                      ask: BulkAsk(title: 'Delete these exams?', yes: 'Delete', names: (e) => (e['name'] as String?) ?? 'Exam'),
+                      run: (e) async {
+                        deleteExamNow(s, e['id'] as List<int>, (e['name'] as String?) ?? 'the exam');
+                        return null;
+                      },
                     ),
                 ],
-              ),
-            if (showGrades)
-              for (final ex in byExam.entries)
-                TableGroup(
-                  title: ex.key == 'Term report' ? 'Term reports by class' : '${ex.key} reports by class',
-                  cols: const [Col('Class', 2), Col('Results in', 2), Col('Comments', 2), Col('State', 3)],
-                  rows: [
-                    for (final x in ex.value)
-                      Row4(
-                        [x.cls, '${x.results} of ${x.students}', '${x.comments} of ${x.reports}', x.state],
-                        title: x.cls,
-                        meta: '${x.results}/${x.students} results · ${x.comments}/${x.reports} comments',
-                        right: x.state,
-                        rightTint: x.tint,
-                        icon: Icons.groups_outlined,
-                        tint: x.tint,
-                        onTap: () => go(context, ClassReportsPage(set: x)),
+                empty: Group(
+                  title: 'Exams',
+                  empty: 'No exams this term yet.',
+                  trailing: s.access.anywhere('exams', 'create') ? PlusButton(tooltip: 'New exam', onPressed: () => newExam(context, term: termId, termName: term), make: Make('exams', context: {if (termId != null) 'term': termId.toString()})) : null,
+                  children: const [],
+                ),
+                builder: (context, rows, sel) => Group(
+                  title: 'Exams',
+                  trailing: s.access.anywhere('exams', 'create')
+                      ? PlusButton(
+                          tooltip: 'New exam',
+                          onPressed: () => newExam(context, term: termId, termName: term),
+                          make: Make('exams', context: {if (termId != null) 'term': termId.toString()}),
+                        )
+                      : null,
+                  children: [
+                    for (final e in rows)
+                      SelectableItem(
+                        id: hexOf(e['id']),
+                        item: Item(
+                          icon: Icons.description_outlined,
+                          tint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.ink,
+                          title: (e['name'] as String?) ?? 'Exam',
+                          meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}',
+                          right: examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
+                          rightTint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.muted,
+                          onTap: () => go(context, ExamPage(exam: hexOf(e['id']))),
+                        ),
                       ),
                   ],
                 ),
+              ),
+            if (showGrades && sets.isNotEmpty)
+              ManagedList<ReportSet>(
+                id: 'report-sets',
+                what: 'classes',
+                specs: [
+                  FilterSpec('class', 'Class', [for (final c in {for (final x in sets) x.cls}) (c, c)]),
+                  FilterSpec('exam', 'Report', [for (final n in byExam.keys) (n, n)]),
+                  const FilterSpec('state', 'State', [('ready', 'Ready to publish'), ('published', 'Published'), ('waiting', 'Marks or comments to come')]),
+                ],
+                rowsFor: (f) => [
+                  for (final x in sets)
+                    if ((f['class'] == null || x.cls == f['class']) &&
+                        (f['exam'] == null || x.examName == f['exam']) &&
+                        (f['state'] == null || (f['state'] == 'ready' ? x.ready : (f['state'] == 'published' ? x.allPublished : (!x.ready && !x.allPublished)))))
+                      x,
+                ],
+                keyOf: (x) => '${hexOf(x.exam)}-${hexOf(x.stream)}',
+                actions: [
+                  if (canPublish)
+                    BulkAction<ReportSet>(
+                      icon: Icons.campaign_outlined,
+                      label: 'Publish',
+                      done: 'published',
+                      reason: (x) => x.ready ? null : (x.allPublished ? 'already published' : 'marks or comments still to come'),
+                      batch: (rows) async => await publishSets(context, rows) ? null : 'cancelled',
+                    ),
+                ],
+                builder: (context, rows, sel) {
+                  final by = <String, List<ReportSet>>{};
+                  for (final x in rows) {
+                    by.putIfAbsent(x.examName, () => []).add(x);
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final ex in by.entries)
+                        TableGroup(
+                          title: ex.key == 'Term report' ? 'Term reports by class' : '${ex.key} reports by class',
+                          cols: const [Col('Class', 2), Col('Results in', 2), Col('Comments', 2), Col('State', 3)],
+                          rows: [
+                            for (final x in ex.value)
+                              Row4(
+                                [x.cls, '${x.results} of ${x.students}', '${x.comments} of ${x.reports}', x.state],
+                                id: '${hexOf(x.exam)}-${hexOf(x.stream)}',
+                                title: x.cls,
+                                meta: '${x.results}/${x.students} results · ${x.comments}/${x.reports} comments',
+                                right: x.state,
+                                rightTint: x.tint,
+                                icon: Icons.groups_outlined,
+                                tint: x.tint,
+                                onTap: () => go(context, ClassReportsPage(set: x)),
+                              ),
+                          ],
+                        ),
+                    ],
+                  );
+                },
+              ),
             if (showGrades && byExam.isEmpty) const Group(title: 'Reports by class', empty: 'No reports have been made this term yet.', children: []),
           ],
         );
@@ -191,8 +261,8 @@ class ExamsArea extends StatelessWidget {
 }
 
 /// Publish a list of ready class report sets after a confirm that says guardians are told.
-Future<void> publishSets(BuildContext context, List<ReportSet> sets) async {
-  if (sets.isEmpty) return;
+Future<bool> publishSets(BuildContext context, List<ReportSet> sets) async {
+  if (sets.isEmpty) return false;
   final s = School.of(context);
   final count = sets.fold<int>(0, (a, x) => a + x.toPublish);
   final names = joinNames([for (final x in sets) x.cls]);
@@ -203,7 +273,7 @@ Future<void> publishSets(BuildContext context, List<ReportSet> sets) async {
     body: 'Who: $names · ${plural(count, 'student')}.\n\nGuardians are told and can see marks, rank and comments. You can unpublish later.',
     yes: 'Publish',
   );
-  if (!ok) return;
+  if (!ok) return false;
   final now = DateTime.now().millisecondsSinceEpoch;
   for (final x in sets) {
     s.sync.act(
@@ -219,6 +289,7 @@ Future<void> publishSets(BuildContext context, List<ReportSet> sets) async {
     );
   }
   done('${plural(count, 'report')} published. Guardians are being told.', offline: !s.sync.online);
+  return true;
 }
 
 /// Exam papers (bottom sheet / side panel).

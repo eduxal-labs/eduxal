@@ -11,6 +11,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart';
 import '../data/days.dart' show isSchoolDay;
+import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -52,19 +53,27 @@ Future<bool> confirmDelete(BuildContext context, {required String name, required
 
 String _list(List<String> parts) => parts.length <= 1 ? parts.join() : '${parts.take(parts.length - 1).join(', ')} and ${parts.last}';
 
-/// Deletes a term unless exams, fee structures, timetables or report cards use it. True when deleted.
-Future<bool> deleteTerm(BuildContext context, Term t) async {
-  final s = School.of(context);
-  final id = bytesOf(t.id);
-  final uses = <String>[
+/// What keeps a term from being deleted: exams, fee structures, timetables or report cards that use it (as words; empty when nothing does).
+List<String> termUses(Db db, String term) {
+  final id = bytesOf(term);
+  return [
     for (final (table, one, many) in [
       ('exams', 'exam', 'exams'),
       ('structures', 'fee structure', 'fee structures'),
       ('timetables', 'timetable', 'timetables'),
       ('reports', 'report card', 'report cards'),
     ])
-      if (s.db.count('SELECT count(*) FROM $table WHERE term = ?', [id]) case final n when n > 0) plural(n, one, many),
+      if (db.count('SELECT count(*) FROM $table WHERE term = ?', [id]) case final n when n > 0) plural(n, one, many),
   ];
+}
+
+/// terms.delete with its local change (the caller asked first, and checked [termUses]).
+void deleteTermNow(SchoolCtx s, Term t) => s.sync.act('terms', 'delete', TermsDelete(id: bytesOf(t.id)), what: 'Delete ${t.name}', local: (l) => l.remove('terms', {'id': bytesOf(t.id)}));
+
+/// Deletes a term unless exams, fee structures, timetables or report cards use it. True when deleted.
+Future<bool> deleteTerm(BuildContext context, Term t) async {
+  final s = School.of(context);
+  final uses = termUses(s.db, t.id);
   if (uses.isNotEmpty) {
     await inform(
       context,
@@ -76,13 +85,7 @@ Future<bool> deleteTerm(BuildContext context, Term t) async {
   }
   final ok = await confirm(context, title: 'Delete ${t.name} for good?', body: 'Nothing is kept by this term yet. This cannot be undone.', yes: 'Delete', danger: true);
   if (!ok || !context.mounted) return false;
-  s.sync.act(
-    'terms',
-    'delete',
-    TermsDelete(id: id),
-    what: 'Delete ${t.name}',
-    local: (l) => l.remove('terms', {'id': id}),
-  );
+  deleteTermNow(s, t);
   done('Term deleted.', offline: !s.sync.online);
   return true;
 }
@@ -504,6 +507,23 @@ Future<void> addSubject(BuildContext context, {required String stream, required 
     }),
   );
   done('Subject added.', offline: !s.sync.online);
+}
+
+/// What keeps a subject on its class: assessments and assignments already set (empty when nothing does).
+int subjectWork(Db db, String allocation) {
+  final id = bytesOf(allocation);
+  return db.count('SELECT count(*) FROM assessments WHERE allocation = ?', [id]) + db.count('SELECT count(*) FROM homeworks WHERE allocation = ?', [id]);
+}
+
+/// allocations.remove with its local change (the caller asked first and checked [subjectWork]).
+void removeSubjectNow(SchoolCtx s, String allocation, String name, String klass) {
+  final id = bytesOf(allocation);
+  s.sync.act('allocations', 'remove', AllocationsRemove(id: id), what: 'Remove $name from $klass', local: (l) => l.remove('allocations', {'id': id}));
+}
+
+/// allocations.teacher with its local change.
+void reassignNow(SchoolCtx s, String allocation, String teacher, String what) {
+  s.sync.act('allocations', 'teacher', AllocationsTeacher(id: bytesOf(allocation), teacher: bytesOf(teacher)), what: what, local: (l) => l.put('allocations', {'id': bytesOf(allocation), 'teacher': bytesOf(teacher)}));
 }
 
 /// Takes a subject off a class unless it already has work (then change the teacher instead).

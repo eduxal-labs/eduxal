@@ -16,6 +16,9 @@ import '../data/ids.dart';
 import '../data/people.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/selection.dart';
+import '../ui/managed_list.dart';
+import '../ui/filters.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'office.dart';
@@ -204,7 +207,53 @@ class _PeopleAreaState extends State<PeopleArea> {
       builder: (context, d) {
         final wide = isWide(context);
         void invite() => go(context, const InvitePage());
-        final invites = Group(title: 'Invites waiting', top: 18, empty: 'No invites waiting.', children: [for (final i in d.invites) _InviteItem(i)]);
+        final weekAgo = DateTime.now().millisecondsSinceEpoch - 7 * 86400000;
+        final titles = {for (final i in d.invites) if ((i.title ?? '').isNotEmpty) i.title!};
+        final invites = ManagedList<InviteRow>(
+          id: 'invites',
+          what: 'invites',
+          specs: [
+            const FilterSpec('sent', 'Sent', [('week', 'In the last 7 days'), ('old', 'More than 7 days ago')]),
+            if (titles.length > 1) FilterSpec('title', 'Job title', [for (final t in titles.toList()..sort()) (t, t)]),
+          ],
+          rowsFor: (f) => [
+            for (final i in d.invites)
+              if ((f['sent'] == null || (f['sent'] == 'week') == (i.created >= weekAgo)) && (f['title'] == null || i.title == f['title'])) i,
+          ],
+          keyOf: (i) => i.id,
+          actions: [
+            if (s.access.anywhere('memberships', 'resend'))
+              BulkAction<InviteRow>(
+                icon: LucideIcons.send,
+                label: 'Resend',
+                done: 'sent again',
+                reason: (i) => i.waiting ? 'still waiting to reach the school' : null,
+                ask: BulkAsk(title: 'Resend the invites?', yes: 'Resend', names: (i) => i.name),
+                run: (i) async {
+                  sendInviteAgain(s, i);
+                  return null;
+                },
+              ),
+            if (s.access.anywhere('memberships', 'cancel'))
+              BulkAction<InviteRow>(
+                icon: Icons.close,
+                label: 'Cancel',
+                danger: true,
+                done: 'cancelled',
+                ask: BulkAsk(title: 'Cancel these invites?', yes: 'Withdraw', names: (i) => i.name),
+                run: (i) async {
+                  withdrawInvite(s, i);
+                  return null;
+                },
+              ),
+          ],
+          builder: (context, rows, sel) => Group(
+            title: 'Invites waiting',
+            top: 18,
+            empty: 'No invites waiting.',
+            children: [for (final i in rows) SelectableItem(id: i.id, item: _inviteItem(context, i))],
+          ),
+        );
         final staff = wide
             ? Padding(
                 padding: const EdgeInsets.only(top: 18),
@@ -377,59 +426,45 @@ class _PeopleAreaState extends State<PeopleArea> {
   }
 }
 
-/// An invite waiting: who, when, Resend, and an × to cancel it. Stacked so it fits the rail.
-class _InviteItem extends StatelessWidget {
-  const _InviteItem(this.i);
-  final InviteRow i;
-  @override
-  Widget build(BuildContext context) {
-    final s = School.of(context);
-    final canResend = s.access.anywhere('memberships', 'resend') && !i.waiting;
-    final canCancel = s.access.anywhere('memberships', 'cancel');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(color: Tint.amber.bg, borderRadius: BorderRadius.circular(10)),
-            child: Icon(Icons.person_add_alt, size: 19, color: Tint.amber.fg),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(i.name, style: Ex.text(size: 14.5, weight: FontWeight.w600)),
-                    if (i.waiting) const Pill('Waiting to sync', tint: Tint.amber),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${phoneShort(i.phone)}${i.title == null || i.title!.isEmpty ? '' : ' · ${i.title}'}\nSent ${ago(i.created)}',
-                  style: Ex.text(size: 13, color: kMuted, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-          if (canResend) Tip(icon: LucideIcons.send, label: 'Resend the invite', size: 16, onPressed: () => resendInvite(context, i)),
-          if (canCancel)
-            IconButton(
-              tooltip: 'Cancel invite',
-              icon: const Icon(Icons.close, size: 20, color: kMuted),
-              onPressed: () => cancelInvite(context, i),
-            ),
-        ],
-      ),
-    );
-  }
+/// An invite waiting: who, when, Resend, and an × to cancel it.
+Item _inviteItem(BuildContext context, InviteRow i) {
+  final s = School.of(context);
+  final canResend = s.access.anywhere('memberships', 'resend') && !i.waiting;
+  final canCancel = s.access.anywhere('memberships', 'cancel');
+  return Item(
+    icon: Icons.person_add_alt,
+    tint: Tint.amber,
+    leading: PersonPhoto(kind: PersonKind.user, id: i.id, name: i.name, size: 36),
+    title: i.name,
+    waiting: i.waiting,
+    meta: '${phoneShort(i.phone)}${i.title == null || i.title!.isEmpty ? '' : ' · ${i.title}'} · Sent ${ago(i.created)}',
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (canResend) Tip(icon: LucideIcons.send, label: 'Resend the invite', size: 16, onPressed: () => resendInvite(context, i)),
+        if (canCancel) IconButton(tooltip: 'Cancel invite', icon: const Icon(Icons.close, size: 20, color: kMuted), onPressed: () => cancelInvite(context, i)),
+      ],
+    ),
+  );
 }
+
+/// memberships.resend with its local change (the caller asked first).
+void sendInviteAgain(SchoolCtx s, InviteRow i) => s.sync.act(
+  'memberships',
+  'resend',
+  MembershipsResend(user: bytesOf(i.id)),
+  what: 'Resend the invite to ${i.name}',
+  local: (l) => l.put('memberships', {'user': bytesOf(i.id), 'updated': DateTime.now().millisecondsSinceEpoch}),
+);
+
+/// memberships.cancel with its local change (the caller asked first).
+void withdrawInvite(SchoolCtx s, InviteRow i) => s.sync.act(
+  'memberships',
+  'cancel',
+  MembershipsCancel(user: bytesOf(i.id)),
+  what: 'Cancel the invite to ${i.name}',
+  local: (l) => l.remove('memberships', {'user': bytesOf(i.id)}),
+);
 
 Future<void> resendInvite(BuildContext context, InviteRow i) async {
   final s = School.of(context);
@@ -440,13 +475,7 @@ Future<void> resendInvite(BuildContext context, InviteRow i) async {
     yes: 'Resend',
   );
   if (!ok) return;
-  s.sync.act(
-    'memberships',
-    'resend',
-    MembershipsResend(user: bytesOf(i.id)),
-    what: 'Resend the invite to ${i.name}',
-    local: (l) => l.put('memberships', {'user': bytesOf(i.id), 'updated': DateTime.now().millisecondsSinceEpoch}),
-  );
+  sendInviteAgain(s, i);
   done('Invite sent again to ${i.name}.', offline: !s.sync.online);
 }
 
@@ -454,13 +483,7 @@ Future<void> cancelInvite(BuildContext context, InviteRow i) async {
   final s = School.of(context);
   final ok = await confirm(context, title: 'Cancel this invite?', body: '${i.name} will no longer be able to join with it.', yes: 'Withdraw', no: 'Keep', danger: true);
   if (!ok) return;
-  s.sync.act(
-    'memberships',
-    'cancel',
-    MembershipsCancel(user: bytesOf(i.id)),
-    what: 'Cancel the invite to ${i.name}',
-    local: (l) => l.remove('memberships', {'user': bytesOf(i.id)}),
-  );
+  withdrawInvite(s, i);
   done('Invite cancelled.', offline: !s.sync.online);
 }
 

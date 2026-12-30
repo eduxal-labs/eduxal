@@ -292,19 +292,7 @@ class ExamPage extends StatelessWidget {
     final s = School.of(context);
     final name = (e['name'] as String?) ?? 'the exam';
     if (!await confirm(context, title: 'Delete $name?', body: 'Its papers go too. Only a draft can be deleted.', yes: 'Delete', danger: true)) return;
-    final id = e['id'] as List<int>;
-    s.sync.act(
-      'exams',
-      'delete',
-      ExamsDelete(id: id),
-      what: 'Delete the exam $name',
-      local: (l) {
-        for (final p in s.db.select('SELECT id FROM papers WHERE exam = ?', [id])) {
-          l.remove('papers', {'id': p['id']});
-        }
-        l.remove('exams', {'id': id});
-      },
-    );
+    deleteExamNow(s, e['id'] as List<int>, name);
     done('$name deleted.', offline: !s.sync.online);
     if (context.mounted) Navigator.of(context).maybePop();
   }
@@ -608,4 +596,20 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
       ],
     );
   }
+}
+
+/// exams.delete with its local change: the exam and its papers (the caller asked first, and checked it is a draft).
+void deleteExamNow(SchoolCtx s, List<int> id, String name) {
+  s.sync.act(
+    'exams',
+    'delete',
+    ExamsDelete(id: id),
+    what: 'Delete the exam $name',
+    local: (l) {
+      for (final p in s.db.select('SELECT id FROM papers WHERE exam = ?', [id])) {
+        l.remove('papers', {'id': p['id']});
+      }
+      l.remove('exams', {'id': id});
+    },
+  );
 }

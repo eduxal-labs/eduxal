@@ -16,6 +16,11 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../timetable/bell_store.dart' show bellsForNewClass;
 import '../ui/kit.dart';
+import '../ui/lists.dart';
+import 'boarding_data.dart';
+import 'records_data.dart' show boardingOn;
+import 'records_kit.dart' show pickFrom;
+import 'students_actions.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import '../content/pages.dart' show LessonPage;
@@ -28,7 +33,7 @@ import 'office.dart' show openStudent;
 import 'office_a_common.dart' show PlusButton;
 import 'class_board.dart';
 import 'grades_class.dart';
-import 'specialties.dart' show chooseTeacher;
+import 'specialties.dart' show chooseTeacher, untrained;
 import 'grades_stats.dart';
 import 'work_edit.dart' show WorkMenu;
 
@@ -82,17 +87,7 @@ class GradesArea extends StatelessWidget {
         return SectionPage(
           fab: canAdd && grades.isNotEmpty && !isWide(context) ? AddFab(tooltip: 'Add a grade', onPressed: () => addGrade(context, year), make: const Make('grades')) : null,
           children: [
-            Heading(
-              'Grades',
-              trailing: canAdd && grades.isNotEmpty && isWide(context)
-                  ? MakeAnchor(
-                      make: const Make('grades'),
-                      onManual: () => addGrade(context, year),
-                      manualTip: 'Add a grade',
-                      builder: (c, press) => FilledButton.icon(onPressed: press, icon: const Icon(Icons.add, size: 18), label: const Text('Add')),
-                    )
-                  : null,
-            ),
+            ListPage(add: canAdd && grades.isNotEmpty ? AddAction('Add a grade', () => addGrade(context, year), make: const Make('grades'), icon: LucideIcons.layersPlus) : null, child: const SizedBox.shrink()),
             if (grades.isEmpty)
               EmptyPage(
                 icon: Icons.school_outlined,
@@ -366,9 +361,11 @@ class _StreamTab extends StatelessWidget {
     return SchoolWatch<({List<Map<String, Object?>> students, List<Map<String, Object?>> subjects, ClassBoardData board})>(
       tables: {...classTables, 'placements', 'students', 'subjects', 'allocations', 'users', 'streams'},
       query: (db, s) => (
-        students: db.select('SELECT st.id, st.name, st.number FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [
-          st,
-        ]),
+        students: db.select(
+          'SELECT st.id, st.name, st.number, st.photo, st.gender, $boarderSql AS boarder, (SELECT count(*) FROM guardians g JOIN memberships m ON m.user = g.user AND m.status = 1 WHERE g.student = st.id) AS inapp '
+          'FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name',
+          [st],
+        ),
         // only the subjects this class takes (added with +), not every subject of the grade
         subjects: db.select(
           'SELECT sub.id, sub.name, a.id AS allocation, a.weekly, u.name AS teacher FROM allocations a '
@@ -395,24 +392,80 @@ class _StreamTab extends StatelessWidget {
                 onAdd: onAddStudents,
                 make: Make('students', context: {'stream': stream}),
               )
-            : Group(
-                title: '',
-                top: 12,
-                trailing: onAddStudents != null && wide ? PlusButton(tooltip: 'Add students', onPressed: onAddStudents!, make: Make('students', context: {'stream': stream})) : null,
-                children: [
+            : ManagedList<Map<String, Object?>>(
+                id: 'class-students-$stream',
+                what: 'students',
+                specs: [
+                  const FilterSpec('gender', 'Gender', [('0', 'Boys'), ('1', 'Girls')]),
+                  if (boardingOn(s.db)) const FilterSpec('lodging', 'Day or boarding', [('day', 'Day scholars'), ('boarder', 'Boarders')]),
+                  const FilterSpec('app', 'Guardians', [('none', 'None in the app')]),
+                ],
+                rowsFor: (f) => [
                   for (final p in v.students)
-                    Item(
-                      icon: Icons.person_outline,
-                      leading: PersonPhoto(kind: PersonKind.student, id: hexOf(p['id']), name: (p['name'] as String?) ?? '', size: 36),
-                      title: (p['name'] as String?) ?? '',
-                      meta: 'Admission ${p['number']}',
-                      trailing: rowMenu([
-                        if (a.can('placements', 'move', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('move', 'Move', false),
-                        if (a.can('placements', 'end', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('out', 'Remove', true),
-                      ], (v) => v == 'move' ? moveToClass(context, stream, hexOf(p['id'])) : takeOutOfClass(context, stream, hexOf(p['id']))),
-                      onTap: () => office ? openStudent(context, hexOf(p['id'])) : classes.openStudent(context, hexOf(p['id']), stream: stream),
+                    if ((f['gender'] == null || '${p['gender']}' == f['gender']) &&
+                        (f['lodging'] == null || (f['lodging'] == 'boarder') == (p['boarder'] == 1)) &&
+                        (f['app'] != 'none' || p['inapp'] == 0))
+                      p,
+                ],
+                keyOf: (p) => hexOf(p['id']),
+                actions: [
+                  if (a.anywhere('placements', 'move'))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.arrowRightLeft,
+                      label: 'Move to a class',
+                      done: 'moved',
+                      reason: (p) => a.can('placements', 'move', [...classChain, (scope: Scope.student, object: hexOf(p['id']))]) ? null : 'you may not move ${(p['name'] as String).split(' ').first}',
+                      batch: (rows) async {
+                        final year = s.db.value('SELECT year FROM streams WHERE id = ?', [st]);
+                        final choices = [
+                          for (final r in s.db.select('SELECT s.id FROM streams s LEFT JOIN grades g ON g.id = s.grade WHERE s.closed IS NULL AND s.subject IS NULL AND s.year = ? AND s.id != ? ORDER BY g.position, s.name', [year, st])) hexOf(r['id']),
+                        ];
+                        if (choices.isEmpty) return 'there is no other class this year';
+                        final to = await pickFrom(context, title: 'Move to which class', items: [for (final c in choices) (c, streamName(s.db, c), null)]);
+                        if (to == null) return 'cancelled';
+                        for (final p in rows) {
+                          placeInClass(s, hexOf(p['id']), p['name'] as String, stream, to);
+                        }
+                        return null;
+                      },
+                    ),
+                  if (a.anywhere('placements', 'end'))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.logOut,
+                      label: 'Take out of the class',
+                      danger: true,
+                      done: 'taken out',
+                      reason: (p) => a.can('placements', 'end', [...classChain, (scope: Scope.student, object: hexOf(p['id']))]) ? null : 'you may not take ${(p['name'] as String).split(' ').first} out',
+                      ask: BulkAsk(title: 'Take out of $klass?', yes: 'Remove', names: (p) => p['name'] as String),
+                      run: (p) async {
+                        endPlacement(s, stream, hexOf(p['id']), p['name'] as String);
+                        return null;
+                      },
                     ),
                 ],
+                builder: (context, rows, sel) => Group(
+                  title: '',
+                  top: 12,
+                  empty: 'No student matches.',
+                  trailing: onAddStudents != null && wide ? PlusButton(tooltip: 'Add students', onPressed: onAddStudents!, make: Make('students', context: {'stream': stream})) : null,
+                  children: [
+                    for (final p in rows)
+                      SelectableItem(
+                        id: hexOf(p['id']),
+                        item: Item(
+                          icon: Icons.person_outline,
+                          leading: PersonPhoto(kind: PersonKind.student, id: hexOf(p['id']), name: (p['name'] as String?) ?? '', stamp: p['photo'] as int?, size: 36),
+                          title: (p['name'] as String?) ?? '',
+                          meta: 'Admission ${p['number']}',
+                          trailing: rowMenu([
+                            if (a.can('placements', 'move', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('move', 'Move', false),
+                            if (a.can('placements', 'end', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('out', 'Remove', true),
+                          ], (v) => v == 'move' ? moveToClass(context, stream, hexOf(p['id'])) : takeOutOfClass(context, stream, hexOf(p['id']))),
+                          onTap: () => office ? openStudent(context, hexOf(p['id'])) : classes.openStudent(context, hexOf(p['id']), stream: stream),
+                        ),
+                      ),
+                  ],
+                ),
               );
         final subjects = v.subjects.isEmpty
             ? EmptyPage(
@@ -426,27 +479,79 @@ class _StreamTab extends StatelessWidget {
                 onAdd: onAddSubject,
                 make: Make('subjects_teachers', context: {'stream': stream}),
               )
-            : Group(
-                title: '',
-                top: 12,
-                trailing: onAddSubject != null && wide ? PlusButton(tooltip: 'Add a subject', onPressed: onAddSubject!, make: Make('subjects_teachers', context: {'stream': stream})) : null,
-                children: [
+            : ManagedList<Map<String, Object?>>(
+                id: 'class-subjects-$stream',
+                what: 'subjects',
+                specs: const [FilterSpec('teacher', 'Teacher', [('none', 'No teacher yet'), ('set', 'Has a teacher')])],
+                rowsFor: (f) => [
                   for (final sub in v.subjects)
-                    Item(
-                      icon: Icons.menu_book_outlined,
-                      tint: sub['teacher'] == null ? Tint.amber : Tint.ink,
-                      title: (sub['name'] as String?) ?? '',
-                      meta: [sub['teacher'] ?? 'No teacher yet', if (((sub['weekly'] as int?) ?? 0) > 0) '${plural(sub['weekly'] as int, 'lesson')} a week'].join(' · '),
-                      trailing: rowMenu(
-                        [
-                          if (a.can('allocations', 'teacher', classChain)) ('teacher', 'Reassign', false),
-                          if (a.can('allocations', 'remove', classChain)) ('remove', 'Remove', true),
-                        ],
-                        (v) => v == 'teacher' ? assignTeacher(context, stream: stream, grade: grade, subject: hexOf(sub['id'])) : removeSubject(context, hexOf(sub['allocation'])),
-                      ),
-                      onTap: () => go(context, SubjectPage(allocation: hexOf(sub['allocation']))),
+                    if (f['teacher'] == null || (f['teacher'] == 'none') == (sub['teacher'] == null)) sub,
+                ],
+                keyOf: (sub) => hexOf(sub['allocation']),
+                actions: [
+                  if (a.can('allocations', 'teacher', classChain))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.userRoundPen,
+                      label: 'Reassign',
+                      done: 'reassigned',
+                      batch: (rows) async {
+                        final teachers = s.db.select('SELECT t.user, u.name FROM teachers t JOIN users u ON u.id = t.user LEFT JOIN staff sf ON sf.user = t.user WHERE sf.status IS NULL OR sf.status = 0 ORDER BY u.name');
+                        if (teachers.isEmpty) return 'the school has no teacher yet';
+                        final pick = await pickFrom(context, title: 'Who teaches these', items: [for (final t in teachers) (hexOf(t['user']), t['name'] as String, null)]);
+                        if (pick == null) return 'cancelled';
+                        // a teacher trained for other subjects is allowed, after a plain warning
+                        final notTrained = [for (final sub in rows) if (untrained(s.db, bytesOf(pick), sub['name'] as String)) sub['name'] as String];
+                        if (notTrained.isNotEmpty && context.mounted) {
+                          final yes = await confirm(context, title: 'Not trained for ${notTrained.take(3).join(', ')}${notTrained.length > 3 ? ' and ${notTrained.length - 3} more' : ''}', body: 'They are trained for other subjects. You can still choose them.', yes: 'Choose anyway');
+                          if (!yes) return 'cancelled';
+                        }
+                        final who = (s.db.value('SELECT name FROM users WHERE id = ?', [bytesOf(pick)]) as String?) ?? 'The teacher';
+                        for (final sub in rows) {
+                          reassignNow(s, hexOf(sub['allocation']), pick, '$who teaches ${sub['name']} in $klass');
+                        }
+                        return null;
+                      },
+                    ),
+                  if (a.can('allocations', 'remove', classChain))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.trash2,
+                      label: 'Remove',
+                      danger: true,
+                      done: 'removed',
+                      reason: (sub) => subjectWork(s.db, hexOf(sub['allocation'])) > 0 ? 'already has work: change its teacher instead' : null,
+                      ask: BulkAsk(title: 'Take these off $klass?', yes: 'Remove', names: (sub) => sub['name'] as String),
+                      run: (sub) async {
+                        removeSubjectNow(s, hexOf(sub['allocation']), sub['name'] as String, klass);
+                        return null;
+                      },
                     ),
                 ],
+                builder: (context, rows, sel) => Group(
+                  title: '',
+                  top: 12,
+                  empty: 'No subject matches.',
+                  trailing: onAddSubject != null && wide ? PlusButton(tooltip: 'Add a subject', onPressed: onAddSubject!, make: Make('subjects_teachers', context: {'stream': stream})) : null,
+                  children: [
+                    for (final sub in rows)
+                      SelectableItem(
+                        id: hexOf(sub['allocation']),
+                        item: Item(
+                          icon: Icons.menu_book_outlined,
+                          tint: sub['teacher'] == null ? Tint.amber : Tint.ink,
+                          title: (sub['name'] as String?) ?? '',
+                          meta: [sub['teacher'] ?? 'No teacher yet', if (((sub['weekly'] as int?) ?? 0) > 0) '${plural(sub['weekly'] as int, 'lesson')} a week'].join(' · '),
+                          trailing: rowMenu(
+                            [
+                              if (a.can('allocations', 'teacher', classChain)) ('teacher', 'Reassign', false),
+                              if (a.can('allocations', 'remove', classChain)) ('remove', 'Remove', true),
+                            ],
+                            (v) => v == 'teacher' ? assignTeacher(context, stream: stream, grade: grade, subject: hexOf(sub['id'])) : removeSubject(context, hexOf(sub['allocation'])),
+                          ),
+                          onTap: () => go(context, SubjectPage(allocation: hexOf(sub['allocation']))),
+                        ),
+                      ),
+                  ],
+                ),
               );
         final inner = switch (tab) {
           'subjects' => subjects,

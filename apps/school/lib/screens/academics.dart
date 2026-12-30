@@ -10,6 +10,9 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/access.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/selection.dart';
+import '../ui/managed_list.dart';
+import '../ui/filters.dart';
 import '../ui/scope.dart';
 import '../ui/tab_icons.dart';
 import '../ui/tabs_row.dart';
@@ -17,7 +20,7 @@ import 'children_data.dart' show Term, currentTerm;
 import 'office_a_terms.dart' show createTerm, editTerm;
 import 'office_terms.dart' show nextTermName;
 import 'grades.dart';
-import 'grades_class.dart' show deleteTerm;
+import 'grades_class.dart' show deleteTerm, deleteTermNow, termUses;
 import 'office_exams.dart';
 import 'office_terms.dart' show TermsArea;
 import 'places.dart' show termKeys;
@@ -164,17 +167,11 @@ class AcademicsScreen extends StatelessWidget {
         return SectionPage(
           fab: canCreate && terms.isNotEmpty && isWide(context) == false ? AddFab(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms')) : null,
           children: [
-            Heading(
-              'Academics',
-              trailing: canCreate && terms.isNotEmpty && isWide(context)
-                  ? MakeAnchor(
-                      make: const Make('terms'),
-                      onManual: () => createTerm(context),
-                      manualTip: 'Create a term',
-                      builder: (c, press) => Tip(icon: LucideIcons.calendarPlus, label: 'Create a term', onPressed: press),
-                    )
-                  : null,
-            ),
+            ListPage(
+              add: canCreate && terms.isNotEmpty ? AddAction('Create a term', () => createTerm(context), make: const Make('terms'), icon: LucideIcons.calendarPlus) : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             if (terms.isEmpty)
               EmptyPage(
                 icon: Icons.calendar_month_outlined,
@@ -208,21 +205,67 @@ class AcademicsScreen extends StatelessWidget {
                   ),
                 ]),
               ),
-            for (final y in byYear.entries) ...[
-              _YearDivider(y.key),
-              CardList([
-                for (final t in y.value)
-                  Item(
-                    icon: Icons.calendar_month_outlined,
-                    tint: t.id == cur ? Tint.teal : (t.ends < now ? Tint.muted : Tint.ink),
-                    title: t.name,
-                    tag: t.id == cur ? 'Current' : (t.starts > now ? 'Next' : null),
-                    tagTint: t.id == cur ? Tint.teal : Tint.amber,
-                    meta: '${date(t.starts)} to ${date(t.ends)}',
-                    onTap: () => openTerm(context, t),
-                  ),
-              ]),
-            ],
+            if (terms.isNotEmpty)
+              ManagedList<(int, Term)>(
+                id: 'terms',
+                what: 'terms',
+                specs: [
+                  FilterSpec('year', 'Year', [for (final y in byYear.keys) ('$y', '$y')]),
+                  const FilterSpec('when', 'When', [('now', 'Current'), ('next', 'Coming'), ('past', 'Over')]),
+                ],
+                rowsFor: (f) => [
+                  for (final r in rows)
+                    if ((f['year'] == null || '${r.$1}' == f['year']) &&
+                        (f['when'] == null || (f['when'] == 'now' ? r.$2.id == cur : (f['when'] == 'next' ? r.$2.starts > now : (r.$2.ends < now && r.$2.id != cur)))))
+                      r,
+                ],
+                keyOf: (r) => r.$2.id,
+                actions: [
+                  if (s.access.anywhere('terms', 'delete'))
+                    BulkAction<(int, Term)>(
+                      icon: LucideIcons.trash2,
+                      label: 'Delete',
+                      danger: true,
+                      done: 'deleted',
+                      reason: (r) {
+                        final uses = termUses(s.db, r.$2.id);
+                        return uses.isEmpty ? null : 'has ${uses.join(', ')}';
+                      },
+                      ask: BulkAsk(title: 'Delete these terms?', yes: 'Delete', names: (r) => r.$2.name),
+                      run: (r) async {
+                        deleteTermNow(s, r.$2);
+                        return null;
+                      },
+                    ),
+                ],
+                builder: (context, shown, sel) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final y in {for (final r in shown) r.$1}) ...[
+                      _YearDivider(y),
+                      CardList([
+                        for (final r in shown)
+                          if (r.$1 == y)
+                            SelectableItem(
+                              id: r.$2.id,
+                              item: Item(
+                                icon: Icons.calendar_month_outlined,
+                                tint: r.$2.id == cur ? Tint.teal : (r.$2.ends < now ? Tint.muted : Tint.ink),
+                                title: r.$2.name,
+                                tag: r.$2.id == cur ? 'Current' : (r.$2.starts > now ? 'Next' : null),
+                                tagTint: r.$2.id == cur ? Tint.teal : Tint.amber,
+                                meta: '${date(r.$2.starts)} to ${date(r.$2.ends)}',
+                                onTap: () => openTerm(context, r.$2),
+                              ),
+                            ),
+                      ]),
+                    ],
+                  ],
+                ),
+              ),
+                ],
+              ),
+            ),
           ],
         );
       },

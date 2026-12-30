@@ -98,3 +98,15 @@ void deleteStudent(SchoolCtx s, String student, String name) {
     },
   );
 }
+
+/// placements.end: the student leaves this class and is placed in none.
+void endPlacement(SchoolCtx s, String stream, String student, String name) {
+  final where = s.db.value('SELECT name FROM streams WHERE id = ?', [bytesOf(stream)]);
+  s.sync.act(
+    'placements',
+    'end',
+    PlacementsEnd(stream: bytesOf(stream), student: bytesOf(student)),
+    what: 'Take $name out of $where',
+    local: (l) => l.put('placements', {'stream': bytesOf(stream), 'student': bytesOf(student), 'left': _now()}),
+  );
+}

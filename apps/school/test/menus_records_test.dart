@@ -107,7 +107,7 @@ void main() {
         expect(find.text('Guardian 1'), findsOneWidget);
         expect(find.textContaining('Student 1 (7 Blue)'), findsOneWidget);
         expect(find.textContaining('Student 4 (7 Blue)'), findsOneWidget, reason: 'two children');
-        expect(label == 'wide' ? find.text('Yes') : find.textContaining('In the app'), findsWidgets, reason: 'in the app');
+        expect(find.textContaining('In the app'), findsWidgets, reason: 'in the app');
         expect(find.textContaining('0710 •••'), findsWidgets, reason: 'the head holds guardians.contact');
         // by a child's name
         await t.enterText(find.byType(TextField).first, 'Student 2');
