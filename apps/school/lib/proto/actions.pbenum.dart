@@ -259,6 +259,8 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(143, _omitEnumNames ? '' : 'RESOURCE_REVERSALS');
   static const Resource RESOURCE_PICKS =
       Resource._(144, _omitEnumNames ? '' : 'RESOURCE_PICKS');
+  static const Resource RESOURCE_ABSENCES =
+      Resource._(145, _omitEnumNames ? '' : 'RESOURCE_ABSENCES');
   static const Resource RESOURCE_IDCARD =
       Resource._(147, _omitEnumNames ? '' : 'RESOURCE_IDCARD');
   static const Resource RESOURCE_SPECIALTIES =
@@ -387,6 +389,7 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_SHARES,
     RESOURCE_REVERSALS,
     RESOURCE_PICKS,
+    RESOURCE_ABSENCES,
     RESOURCE_IDCARD,
     RESOURCE_SPECIALTIES,
   ];
@@ -1409,6 +1412,16 @@ class ResultsAction extends $pb.ProtobufEnum {
       ResultsAction._(10, _omitEnumNames ? '' : 'RESULTS_PIN');
   static const ResultsAction RESULTS_MARK =
       ResultsAction._(11, _omitEnumNames ? '' : 'RESULTS_MARK');
+  static const ResultsAction RESULTS_ACCEPT =
+      ResultsAction._(12, _omitEnumNames ? '' : 'RESULTS_ACCEPT');
+  static const ResultsAction RESULTS_LIST =
+      ResultsAction._(13, _omitEnumNames ? '' : 'RESULTS_LIST');
+  static const ResultsAction RESULTS_REPIN =
+      ResultsAction._(14, _omitEnumNames ? '' : 'RESULTS_REPIN');
+  static const ResultsAction RESULTS_PAGES =
+      ResultsAction._(15, _omitEnumNames ? '' : 'RESULTS_PAGES');
+  static const ResultsAction RESULTS_ABSENT =
+      ResultsAction._(16, _omitEnumNames ? '' : 'RESULTS_ABSENT');
 
   static const $core.List<ResultsAction> values = <ResultsAction>[
     RESULTS_VIEW,
@@ -1423,10 +1436,15 @@ class ResultsAction extends $pb.ProtobufEnum {
     RESULTS_REMARK,
     RESULTS_PIN,
     RESULTS_MARK,
+    RESULTS_ACCEPT,
+    RESULTS_LIST,
+    RESULTS_REPIN,
+    RESULTS_PAGES,
+    RESULTS_ABSENT,
   ];
 
   static final $core.List<ResultsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 11);
+      $pb.ProtobufEnum.$_initByValueList(values, 16);
   static ResultsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

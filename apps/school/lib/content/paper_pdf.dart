@@ -134,7 +134,8 @@ PdfColor _tone(double t) => PdfColor(0.08 + 0.92 * t, 0.10 + 0.90 * t, 0.29 + 0.
 
 /// Builds every student's paper into one PDF. [space] false makes the compact kind: only the questions, close together, to be answered in an
 /// exercise book. The page code is in the header, which needs the number of pages: the papers are laid out once to count them, then again.
-Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store, {Hand? hand, bool space = true}) async {
+/// [pagesOut] gets how many pages each student's paper came to (by student), so the school can know a missing page before the first scan.
+Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store, {Hand? hand, bool space = true, Map<String, int>? pagesOut}) async {
   final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
   final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
   final r = _Renderer(store, hand, !space);
@@ -189,7 +190,9 @@ Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, Content
   }
 
   await pass(const {});
-  return pass(Map.of(counts));
+  final out = await pass(Map.of(counts));
+  pagesOut?.addAll(counts);
+  return out;
 }
 
 /// The teacher's marking scheme: every question used on any paper once, with its answer and

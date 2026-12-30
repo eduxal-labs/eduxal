@@ -725,7 +725,7 @@ class _SubjectPageState extends State<SubjectPage> {
                 icon: homework ? Icons.assignment_outlined : Icons.description_outlined,
                 title: (w['title'] as String?) ?? '',
                 meta: [if (w['due'] != null) 'Due ${date(w['due'] as int)}', '${w['marks']} marks', '${w['got']} of $size results'].join(' · '),
-                onTap: () => classes.openScores(context, hexOf(w['id'])),
+                onTap: () => classes.openWork(context, hexOf(w['id'])),
                 trailing: WorkMenu(id: hexOf(w['id'])),
               ),
           ],

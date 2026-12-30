@@ -88,18 +88,20 @@ abstract final class SheetProblem {
   static const duplicate = 8;
   static const otherWork = 9;
   static const compact = 10;
+  static const oldPaper = 11;
 
   static String words(int? code) => switch (code) {
     unreadable => 'This page could not be read. Scan it again, flat and in good light.',
     noCode => 'The QR code at the top of the page could not be read (on older papers it is at the bottom). Scan the page again, flat and in good light.',
     questionMissing => 'A question\'s code is covered or did not print, so that question is not marked.',
     otherStudent => 'The code on the page is another student\'s.',
-    notYours => 'This is a paper from a class or subject you do not teach.',
+    notYours => 'This is a paper from a class or subject you may not scan for, so it was not put with its work.',
     unknown => 'The code is not from a paper of this school.',
     markingFailed => 'Marking did not go through.',
     duplicate => 'This page is in the scan twice. The first one is used.',
     otherWork => 'This page is from another assessment or homework, not this one. Scan it under its own work.',
     compact => 'This is a compact paper. It has no answer spaces, so there is nothing to scan: its answers are in exercise books.',
+    oldPaper => 'This page is from an earlier paper. The questions were changed after it was printed, so it is not marked. Print the new paper and scan that.',
     _ => 'This page needs a look.',
   };
 }

@@ -1,4 +1,4 @@
-// A student's own questions, the PDF switch, and what the scan page says about a paper that is not whole.
+// A student's own questions, the PDF switch, and what the work page says about a paper that is not whole.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,7 +7,8 @@ import 'package:eduxal_school/content/demo_content.dart';
 import 'package:eduxal_school/content/store.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/classes_papers.dart';
-import 'package:eduxal_school/screens/classes_scan.dart';
+import 'package:eduxal_school/work/state.dart' show ScanMark;
+import 'package:eduxal_school/work/work_page.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -138,13 +139,13 @@ void main() {
     expect(find.text('Make PDF'), findsOneWidget);
   });
 
-  group('the scan page', () {
-    Future<void> open(WidgetTester t, SchoolCtx s, {Size size = const Size(390, 1400), Brightness dark = Brightness.light}) async {
-      await pumpPage(t, s, ScanPage(item: item), size: size, settle: false, around: (app) => MediaQuery(data: MediaQueryData(size: size, platformBrightness: dark), child: app));
+  group('the work page, scanning', () {
+    Future<void> open(WidgetTester t, SchoolCtx s, {Size size = const Size(390, 1400), Brightness dark = Brightness.light, String tab = 'students'}) async {
+      await pumpPage(t, s, WorkPage(item: item, tab: tab), size: size, settle: false, around: (app) => MediaQuery(data: MediaQueryData(size: size, platformBrightness: dark), child: app));
       await t.pump(const Duration(milliseconds: 300));
     }
 
-    testWidgets('every student has a Questions button, and a paper that is not whole says what it lacks', (t) async {
+    testWidgets('every student has a Read button, and a paper that is not whole says what it lacks', (t) async {
       final s = await school();
       pin(s, 0, [0, 1, 2, 3]);
       // Student 1: page 2 of 3 not scanned. Student 2: all pages, but question 4 not on them. Student 3: whole.
@@ -155,11 +156,15 @@ void main() {
       sheet(s, 1, 2, 4 - 0, 4, [2]);
       ins(s.db, 'sheets', {'id': cid(990), 'scan': cid(991), 'item': cid(70), 'student': cid(102), 'page': 1, 'pages': 1, 'questions': 2, 'cuts': jsonEncode([[demoQuestion(0).$1, demoQuestion(0).$2], [demoQuestion(1).$1, demoQuestion(1).$2]]), 'status': 2, 'staff': cid(3), 'created': 1, 'updated': 1});
       await open(t, s);
-      expect(find.text('Questions'), findsNWidgets(30), reason: 'one for every student of the class');
-      expect(find.text('Page 2 of 3 is missing'), findsOneWidget);
-      expect(find.byKey(Key('scan-missing-${hexOf(cid(100))}')), findsOneWidget, reason: 'a way to scan the missing page');
-      expect(find.text('Not scanned yet'), findsWidgets);
-      expect(find.text('Marked'), findsWidgets);
+      expect(find.byTooltip('Read'), findsNWidgets(30), reason: 'one for every student of the class');
+      expect(find.textContaining('Page 2 of 3 is missing'), findsOneWidget);
+      expect(find.text('2 of 3'), findsOneWidget, reason: 'the scan mark says how many of the pages are here');
+      expect(find.textContaining('Still missing'), findsOneWidget, reason: 'and who still lacks which page, at the top');
+      expect(find.byTooltip('Scan'), findsOneWidget, reason: 'one scan icon at the top, none on the rows');
+      final marks = [for (final e in find.byType(ScanMarkView).evaluate()) (e.widget as ScanMarkView).row.mark];
+      expect(marks, hasLength(30));
+      expect(marks.where((m) => m == ScanMark.none), hasLength(27), reason: 'grey: nothing scanned yet');
+      expect(marks.where((m) => m == ScanMark.complete), hasLength(1), reason: 'green: all pages');
       expect(t.takeException(), isNull);
     });
 
@@ -169,14 +174,14 @@ void main() {
       sheet(s, 0, 1, 2, 4, [0, 1]);
       sheet(s, 0, 2, 2, 4, [null, 2]);
       await open(t, s);
-      expect(find.text('Question 4 is missing'), findsOneWidget);
+      expect(find.textContaining('Question 4 is missing'), findsOneWidget);
     });
 
     testWidgets('Mark says how many go on and how many wait', (t) async {
       final s = await school();
       sheet(s, 0, 1, 2, 2, [0]);
       sheet(s, 1, 1, 1, 1, [0]);
-      await open(t, s);
+      await open(t, s, tab: 'scans');
       await t.tap(find.text('Mark').first);
       await t.pump(const Duration(milliseconds: 100));
       expect(find.textContaining('1 paper going to be marked'), findsOneWidget);
@@ -188,7 +193,7 @@ void main() {
       final s = await school();
       sheet(s, 0, 1, 3, 4, [0, 1]);
       await open(t, s, size: const Size(1280, 800), dark: Brightness.dark);
-      expect(find.textContaining('Pages 2 and 3 of 3 are missing'), findsOneWidget);
+      expect(find.textContaining('Pages 2 and 3 of 3 are missing'), findsWidgets);
       expect(t.takeException(), isNull);
     });
   });

@@ -17,7 +17,7 @@ import 'unreviewed.dart';
 
 /// What a piece of work's papers are made from.
 class WorkSpec {
-  WorkSpec({required this.item, required this.title, required this.homework, required this.subject, required this.subjectName, required this.stream, required this.streamName, required this.topics, this.lesson, required this.marks, this.due, this.minutes});
+  WorkSpec({required this.item, required this.title, required this.homework, required this.subject, required this.subjectName, required this.stream, required this.streamName, required this.topics, this.lesson, required this.marks, this.due, this.minutes, this.shared = false, this.list});
   final String item;
   final String title;
   final bool homework;
@@ -32,6 +32,10 @@ class WorkSpec {
 
   /// How long the paper is given, printed at its top; none = no time limit.
   final int? minutes;
+
+  /// The same questions for every student, and the one list they all have (JSON, as in `picks`).
+  final bool shared;
+  final String? list;
 }
 
 /// The work as its class sees it, or null when this user does not teach it (or it is not on this device).
@@ -59,7 +63,7 @@ WorkSpec? workSpec(SchoolCtx s, String item) {
     }
   }
   if (topics.isEmpty || topics.any((t) => t.isEmpty)) return null;
-  return WorkSpec(item: item, title: w.title, homework: w.homework, subject: hexOf(subject), subjectName: w.subjectName, stream: w.stream, streamName: w.streamName, topics: topics, lesson: lesson, marks: w.marks, due: w.due, minutes: w.minutes);
+  return WorkSpec(item: item, title: w.title, homework: w.homework, subject: hexOf(subject), subjectName: w.subjectName, stream: w.stream, streamName: w.streamName, topics: topics, lesson: lesson, marks: w.marks, due: w.due, minutes: w.minutes, shared: w.shared, list: w.list);
 }
 
 /// The students placed in a class now, by name.
@@ -73,6 +77,19 @@ Map<String, List<Pinned>> pinsOf(Db db, String item) => {
   for (final r in db.select('SELECT student, list FROM picks WHERE item = ?', [bytesOf(item)])) hexOf(r['student']): parsePins(r['list'] as String? ?? '[]'),
 };
 
+/// The questions of these students: their own pins, and for work that is the same for everyone the one list for any who have none yet
+/// (a student who joined after the questions were accepted).
+Map<String, List<Pinned>> pinsFor(Db db, WorkSpec w, Iterable<String> students) {
+  final out = pinsOf(db, w.item);
+  final list = w.shared ? w.list : null;
+  if (list != null) {
+    for (final st in students) {
+      out.putIfAbsent(st, () => parsePins(list));
+    }
+  }
+  return out;
+}
+
 List<Pinned> parsePins(String json) => [
   for (final q in (jsonDecode(json) as List).cast<List>()) (question: '${q[0]}', version: '${q[1]}', lesson: q.length > 2 ? q[2] as String? : null),
 ];
@@ -83,6 +100,7 @@ String pinsJson(StudentPaper p) => jsonEncode([for (final q in p.questions) [q.i
 void pinPapers(SchoolCtx s, String item, String stream, Iterable<StudentPaper> papers) {
   // The school decides who may; this only spares an action that is sure to be refused.
   if (!s.access.anywhere('results', 'pin')) return;
+  if (workSpec(s, item)?.shared == true) return;
   final have = pinsOf(s.db, item);
   final fresh = [for (final p in papers) if (!have.containsKey(p.student) && p.questions.isNotEmpty) p];
   if (fresh.isEmpty) return;
@@ -117,7 +135,7 @@ Future<List<StudentPaper>> papersFor(SchoolCtx s, WorkSpec w, {Set<String>? only
     marks: w.marks,
     gaps: gaps,
     unreviewed: unreviewed ? (topic) => unreviewedOf(s, topic) : null,
-    pins: pinsOf(s.db, w.item),
+    pins: pinsFor(s.db, w, [for (final p in students) p.student]),
     incomplete: incomplete,
     strict: strict,
   );

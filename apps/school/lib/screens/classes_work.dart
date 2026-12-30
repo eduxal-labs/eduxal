@@ -1,9 +1,9 @@
 // Set new work in three steps: (1) what and who: assessment (one topic or lesson) or homework
-// (several topics), the class and subject (only allocations the user teaches), the topic from the
-// curriculum's topics and lessons; (2) questions, with a preview of what three different students
-// will get; (3) title, due date, then create and print (content/print_papers.dart builds each
-// student's paper and the marking scheme as PDFs on this device). Actions: assessments.create (AssessmentsCreate) or homeworks.set
-// (HomeworksSet), with the row written locally at once.
+// (several topics), the class and subject (whatever the school lets this user set work for), the topic from the
+// curriculum's topics and lessons; (2) questions: marks, time, own gaps, and whether every student gets the same
+// questions or each their own; (3) title and due date, then CHECK (work/check_page.dart). The work is made as a draft:
+// assessments.create (AssessmentsCreate) or homeworks.set (HomeworksSet), with the row written locally at once. Nothing is
+// printed, saved or downloaded by itself: papers are made only when someone asks for them on the work page.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
@@ -12,12 +12,14 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
 import '../content/paper_pdf.dart' show paperTime, suggestedMinutes;
-import '../content/print_papers.dart';
 
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../work/check_page.dart';
+import '../work/draft.dart';
+import '../work/work_page.dart';
 import 'classes_data.dart';
 import 'classes_ui.dart';
 
@@ -35,11 +37,11 @@ class _KindChoiceState extends State<KindChoice> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Line('For', 'A class and subject you teach'),
+      const Line('For', 'A class and subject you may set work for'),
       const SizedBox(height: 8),
       const GroupTitle('Kind'),
       const SizedBox(height: 8),
-      OptionTile(title: 'Assessment', meta: 'One topic or lesson. Each student gets questions on their own gaps.', on: _kind == 0, onTap: () => setState(() => _kind = 0)),
+      OptionTile(title: 'Assessment', meta: 'One topic or lesson. The same questions for everyone, or each student\'s own.', on: _kind == 0, onTap: () => setState(() => _kind = 0)),
       OptionTile(title: 'Homework', meta: 'Several topics or lessons, with a due date', on: _kind == 1, onTap: () => setState(() => _kind = 1)),
       const SizedBox(height: 8),
       Align(
@@ -55,8 +57,7 @@ class NewWorkPage extends StatefulWidget {
   final bool homework;
   final String? allocation;
 
-  /// The class and subject when opened from a subject page by someone who may set work there
-  /// without teaching it (a head of department, the principal).
+  /// The class and subject when opened from a subject page.
   final Taught? given;
 
   /// Step to open at (development screenshots).
@@ -102,6 +103,10 @@ class _NewWorkPageState extends State<NewWorkPage> {
 
   bool _gaps = true;
   bool _unreviewed = false;
+
+  /// The same questions for everyone: the default for an assessment; homework defaults to each student's own. Until the teacher chooses.
+  bool? _sameFor;
+  bool get _same => _sameFor ?? !_homework;
   final _title = TextEditingController();
   bool _titleEdited = false;
   late int _due = _defaultDue();
@@ -119,7 +124,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
     if (_loaded) return;
     _loaded = true;
     final s = School.of(context);
-    _classes = taught(s.db, s.access);
+    _classes = makeable(s.db, s.access);
     final given = widget.given;
     if (given != null && !_classes.any((c) => c.allocation == given.allocation)) _classes = [given, ..._classes];
     _class = _classes.where((t) => t.allocation == widget.allocation).firstOrNull ?? _classes.firstOrNull;
@@ -239,6 +244,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
     _create();
   }
 
+  /// Makes the work as a draft, writes it here at once, and opens CHECK: the questions as the students will see them. Nothing is printed.
   void _create() {
     final s = School.of(context);
     final c = _class!;
@@ -246,15 +252,16 @@ class _NewWorkPageState extends State<NewWorkPage> {
     final title = _title.text.trim().isEmpty ? 'New work' : _title.text.trim();
     final id = newId();
     final now = DateTime.now().millisecondsSinceEpoch;
+    final same = _same;
     if (_homework) {
       final items = [for (final t in _hwTopics) HomeworksSet_ItemsItem(item: bytesOf(t), kind: Int64(0))];
       s.sync.act(
         'homeworks',
         'set',
-        HomeworksSet(id: id, allocation: bytesOf(c.allocation), title: title, marks: Int64(_marks), due: Int64(_due), items: items, minutes: _minutes == 0 ? null : Int64(_minutes)),
-        what: 'Set $title for ${c.streamName}',
+        HomeworksSet(id: id, allocation: bytesOf(c.allocation), title: title, marks: Int64(_marks), due: Int64(_due), items: items, minutes: _minutes == 0 ? null : Int64(_minutes), shared: same, draft: true),
+        what: 'Started $title for ${c.streamName}',
         local: (l) {
-          l.put('homeworks', {'id': id, 'allocation': bytesOf(c.allocation), 'title': title, 'marks': _marks, 'due': _due, 'minutes': _minutes == 0 ? null : _minutes, 'created': now, 'updated': now});
+          l.put('homeworks', {'id': id, 'allocation': bytesOf(c.allocation), 'title': title, 'marks': _marks, 'due': _due, 'minutes': _minutes == 0 ? null : _minutes, 'shared': same ? 1 : 0, 'accepted': null, 'created': now, 'updated': now});
           for (final t in _hwTopics) {
             l.put('coverage', {'homework': id, 'item': bytesOf(t), 'kind': 0});
           }
@@ -266,8 +273,8 @@ class _NewWorkPageState extends State<NewWorkPage> {
       s.sync.act(
         'assessments',
         'create',
-        AssessmentsCreate(id: id, allocation: bytesOf(c.allocation), item: item, kind: Int64(kind), title: title, marks: Int64(_marks), due: Int64(_due), minutes: _minutes == 0 ? null : Int64(_minutes)),
-        what: 'Created $title for ${c.streamName}',
+        AssessmentsCreate(id: id, allocation: bytesOf(c.allocation), item: item, kind: Int64(kind), title: title, marks: Int64(_marks), due: Int64(_due), minutes: _minutes == 0 ? null : Int64(_minutes), shared: same, draft: true),
+        what: 'Started $title for ${c.streamName}',
         local: (l) {
           l.put('assessments', {
             'id': id,
@@ -278,6 +285,8 @@ class _NewWorkPageState extends State<NewWorkPage> {
             'marks': _marks,
             'minutes': _minutes == 0 ? null : _minutes,
             'due': _due,
+            'shared': same ? 1 : 0,
+            'accepted': null,
             'created': now,
             'updated': now,
           });
@@ -285,31 +294,15 @@ class _NewWorkPageState extends State<NewWorkPage> {
       );
     }
     setState(() => _touched = false);
-    done('$title created.', offline: !s.sync.online);
-    Navigator.of(context).pop();
-    // then the personal papers and the marking scheme, as PDFs to print
-    printPapers(
-      s,
-      item: hexOf(id),
-      title: title,
-      subject: c.subject,
-      subjectName: c.subjectName,
-      stream: c.stream,
-      streamName: c.streamName,
-      topics: _homework ? _hwTopics.toList() : [_topic!],
-      lesson: _homework ? null : _lesson,
-      marks: _marks,
-      minutes: _minutes == 0 ? null : _minutes,
-      gaps: _gaps,
-      due: longDay(_due),
-      unreviewed: _unreviewed && s.access.test,
-    );
+    final settings = DraftSettings(gaps: _gaps && !same, unreviewed: _unreviewed && s.access.test);
+    Draft.keep(s, hexOf(id), settings);
+    goReplace(context, CheckPage(item: hexOf(id), settings: settings, then: (c) => goReplace(c, WorkPage(item: hexOf(id)))));
   }
 
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    const steps = ['What and who', 'Questions', 'Print'];
+    const steps = ['What and who', 'Questions', 'Title and due'];
     final body = switch (_step) {
       1 => _step1(),
       2 => _step2(wide),
@@ -317,11 +310,11 @@ class _NewWorkPageState extends State<NewWorkPage> {
     };
     final rail = switch (_step) {
       1 => const [Note('Only classes and subjects you are allocated appear here.', tint: Tint.muted)],
-      2 => [_preview()],
+      2 => [_same ? const Note('One set of questions, chosen from the published questions at the topic\'s middle level. You check them next, and can swap any question.', tint: Tint.muted) : _preview()],
       _ => [
         Narrow(_papers()),
         const SizedBox(height: 16),
-        const Note('Printing needs a printer on this device or network. You can also save the PDF and print later.', tint: Tint.muted),
+        const Note('Next you check the questions, as the students will see them. Nothing is printed or saved until you ask for it.', tint: Tint.muted),
       ],
     };
     return PopScope(
@@ -332,7 +325,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       child: DrillPage(
         title: 'Set new work',
         subtitle: 'Step $_step of 3 · ${steps[_step - 1]}',
-        nav: StepNav(first: _step == 1, last: _step == 3, onPrevious: _back, onNext: _next, onSave: _next),
+        nav: StepNav(first: _step == 1, last: _step == 3, onPrevious: _back, onNext: _next, onSave: _next, save: 'Check the questions'),
         rail: wide ? rail : const [],
         children: [
           _Steps(step: _step),
@@ -523,13 +516,31 @@ class _NewWorkPageState extends State<NewWorkPage> {
             onChanged: (v) => setState(() => _picked = v ?? 0),
           ),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _gaps,
-          onChanged: (v) => setState(() => _gaps = v),
-          title: Text('Give each student questions on their own gaps', style: Ex.text(size: 15, weight: FontWeight.w600)),
-          subtitle: Text('Weaker topics from earlier work are mixed in', style: Ex.text(size: 13, color: kMuted)),
+        Field(
+          label: 'Questions',
+          hint: _same ? 'Every student gets the same questions, and a student who joins the class later does too.' : 'Each student gets questions pitched to them. You check each paper.',
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Segments<bool>(
+              key: const Key('questionsFor'),
+              items: const [(true, 'Same for everyone'), (false, 'Different for each student')],
+              value: _same,
+              expand: false,
+              onChanged: (v) => setState(() {
+                _sameFor = v;
+                _touched = true;
+              }),
+            ),
+          ),
         ),
+        if (!_same)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _gaps,
+            onChanged: (v) => setState(() => _gaps = v),
+            title: Text('Give each student questions on their own gaps', style: Ex.text(size: 15, weight: FontWeight.w600)),
+            subtitle: Text('Weaker topics from earlier work are mixed in', style: Ex.text(size: 13, color: kMuted)),
+          ),
         // Only a Test school may use questions nobody has reviewed; each one is marked "Not reviewed" on the paper.
         if (School.of(context).access.test)
           SwitchListTile(
@@ -632,8 +643,8 @@ class _NewWorkPageState extends State<NewWorkPage> {
       children: [
         Item(
           icon: Icons.description_outlined,
-          title: plural(n, 'personal paper'),
-          meta: 'Name and admission number on page 1, a QR code on every page and question, so scans sort themselves',
+          title: _same ? plural(n, 'paper', 'papers, all the same') : plural(n, 'personal paper'),
+          meta: 'Name and admission number on page 1, a QR code on every page and question, so scans sort themselves. Made when you ask.',
         ),
         const Item(icon: Icons.description_outlined, tint: Tint.muted, title: 'Marking scheme', meta: 'Answers and rubric points, for you'),
       ],

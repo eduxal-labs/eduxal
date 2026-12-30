@@ -141,6 +141,7 @@ const Resource$json = {
     {'1': 'RESOURCE_SHARES', '2': 142},
     {'1': 'RESOURCE_REVERSALS', '2': 143},
     {'1': 'RESOURCE_PICKS', '2': 144},
+    {'1': 'RESOURCE_ABSENCES', '2': 145},
     {'1': 'RESOURCE_IDCARD', '2': 147},
     {'1': 'RESOURCE_SPECIALTIES', '2': 150},
   ],
@@ -197,8 +198,8 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'RVNUT0NLUxCIARITCg5SRVNPVVJDRV9DQVNFUxCJARIYChNSRVNPVVJDRV9TVEFURU1FTlRTEI'
     'oBEhQKD1JFU09VUkNFX0xFVkVMUxCLARIWChFSRVNPVVJDRV9DT05UQUNUUxCMARIVChBSRVNP'
     'VVJDRV9EQU1BR0VTEI0BEhQKD1JFU09VUkNFX1NIQVJFUxCOARIXChJSRVNPVVJDRV9SRVZFUl'
-    'NBTFMQjwESEwoOUkVTT1VSQ0VfUElDS1MQkAESFAoPUkVTT1VSQ0VfSURDQVJEEJMBEhkKFFJF'
-    'U09VUkNFX1NQRUNJQUxUSUVTEJYB');
+    'NBTFMQjwESEwoOUkVTT1VSQ0VfUElDS1MQkAESFgoRUkVTT1VSQ0VfQUJTRU5DRVMQkQESFAoP'
+    'UkVTT1VSQ0VfSURDQVJEEJMBEhkKFFJFU09VUkNFX1NQRUNJQUxUSUVTEJYB');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -823,6 +824,11 @@ const ResultsAction$json = {
     {'1': 'RESULTS_REMARK', '2': 9},
     {'1': 'RESULTS_PIN', '2': 10},
     {'1': 'RESULTS_MARK', '2': 11},
+    {'1': 'RESULTS_ACCEPT', '2': 12},
+    {'1': 'RESULTS_LIST', '2': 13},
+    {'1': 'RESULTS_REPIN', '2': 14},
+    {'1': 'RESULTS_PAGES', '2': 15},
+    {'1': 'RESULTS_ABSENT', '2': 16},
   ],
 };
 
@@ -832,7 +838,9 @@ final $typed_data.Uint8List resultsActionDescriptor = $convert.base64Decode(
     'JFU1VMVFNfU0NPUkUQAhIUChBSRVNVTFRTX09WRVJSSURFEAMSEgoOUkVTVUxUU19SRVZJRVcQ'
     'BBISCg5SRVNVTFRTX0VYUE9SVBAFEhMKD1JFU1VMVFNfUkVMRUFTRRAGEhEKDVJFU1VMVFNfUE'
     'xBQ0UQBxITCg9SRVNVTFRTX0RJU0NBUkQQCBISCg5SRVNVTFRTX1JFTUFSSxAJEg8KC1JFU1VM'
-    'VFNfUElOEAoSEAoMUkVTVUxUU19NQVJLEAs=');
+    'VFNfUElOEAoSEAoMUkVTVUxUU19NQVJLEAsSEgoOUkVTVUxUU19BQ0NFUFQQDBIQCgxSRVNVTF'
+    'RTX0xJU1QQDRIRCg1SRVNVTFRTX1JFUElOEA4SEQoNUkVTVUxUU19QQUdFUxAPEhIKDlJFU1VM'
+    'VFNfQUJTRU5UEBA=');
 
 @$core.Deprecated('Use answersActionDescriptor instead')
 const AnswersAction$json = {
@@ -4016,10 +4024,14 @@ const AssessmentsCreate$json = {
       '10': 'minutes',
       '17': true
     },
+    {'1': 'shared', '3': 9, '4': 1, '5': 8, '9': 2, '10': 'shared', '17': true},
+    {'1': 'draft', '3': 10, '4': 1, '5': 8, '9': 3, '10': 'draft', '17': true},
   ],
   '8': [
     {'1': '_due'},
     {'1': '_minutes'},
+    {'1': '_shared'},
+    {'1': '_draft'},
   ],
 };
 
@@ -4028,8 +4040,9 @@ final $typed_data.Uint8List assessmentsCreateDescriptor = $convert.base64Decode(
     'ChFBc3Nlc3NtZW50c0NyZWF0ZRIOCgJpZBgBIAEoDFICaWQSHgoKYWxsb2NhdGlvbhgCIAEoDF'
     'IKYWxsb2NhdGlvbhISCgRpdGVtGAMgASgMUgRpdGVtEhIKBGtpbmQYBCABKBJSBGtpbmQSFAoF'
     'dGl0bGUYBSABKAlSBXRpdGxlEhQKBW1hcmtzGAYgASgSUgVtYXJrcxIVCgNkdWUYByABKBJIAF'
-    'IDZHVliAEBEh0KB21pbnV0ZXMYCCABKBJIAVIHbWludXRlc4gBAUIGCgRfZHVlQgoKCF9taW51'
-    'dGVz');
+    'IDZHVliAEBEh0KB21pbnV0ZXMYCCABKBJIAVIHbWludXRlc4gBARIbCgZzaGFyZWQYCSABKAhI'
+    'AlIGc2hhcmVkiAEBEhkKBWRyYWZ0GAogASgISANSBWRyYWZ0iAEBQgYKBF9kdWVCCgoIX21pbn'
+    'V0ZXNCCQoHX3NoYXJlZEIICgZfZHJhZnQ=');
 
 @$core.Deprecated('Use assessmentsEditDescriptor instead')
 const AssessmentsEdit$json = {
@@ -4049,12 +4062,14 @@ const AssessmentsEdit$json = {
       '10': 'minutes',
       '17': true
     },
+    {'1': 'shared', '3': 7, '4': 1, '5': 8, '9': 4, '10': 'shared', '17': true},
   ],
   '8': [
     {'1': '_title'},
     {'1': '_marks'},
     {'1': '_due'},
     {'1': '_minutes'},
+    {'1': '_shared'},
   ],
 };
 
@@ -4062,8 +4077,9 @@ const AssessmentsEdit$json = {
 final $typed_data.Uint8List assessmentsEditDescriptor = $convert.base64Decode(
     'Cg9Bc3Nlc3NtZW50c0VkaXQSDgoCaWQYASABKAxSAmlkEhkKBXRpdGxlGAIgASgJSABSBXRpdG'
     'xliAEBEhkKBW1hcmtzGAMgASgSSAFSBW1hcmtziAEBEhUKA2R1ZRgEIAEoEkgCUgNkdWWIAQES'
-    'FAoFY2xlYXIYBSADKBJSBWNsZWFyEh0KB21pbnV0ZXMYBiABKBJIA1IHbWludXRlc4gBAUIICg'
-    'ZfdGl0bGVCCAoGX21hcmtzQgYKBF9kdWVCCgoIX21pbnV0ZXM=');
+    'FAoFY2xlYXIYBSADKBJSBWNsZWFyEh0KB21pbnV0ZXMYBiABKBJIA1IHbWludXRlc4gBARIbCg'
+    'ZzaGFyZWQYByABKAhIBFIGc2hhcmVkiAEBQggKBl90aXRsZUIICgZfbWFya3NCBgoEX2R1ZUIK'
+    'CghfbWludXRlc0IJCgdfc2hhcmVk');
 
 @$core.Deprecated('Use assessmentsQuestionsDescriptor instead')
 const AssessmentsQuestions$json = {
@@ -4117,11 +4133,15 @@ const HomeworksSet$json = {
       '10': 'minutes',
       '17': true
     },
+    {'1': 'shared', '3': 8, '4': 1, '5': 8, '9': 2, '10': 'shared', '17': true},
+    {'1': 'draft', '3': 9, '4': 1, '5': 8, '9': 3, '10': 'draft', '17': true},
   ],
   '3': [HomeworksSet_ItemsItem$json],
   '8': [
     {'1': '_due'},
     {'1': '_minutes'},
+    {'1': '_shared'},
+    {'1': '_draft'},
   ],
 };
 
@@ -4140,8 +4160,9 @@ final $typed_data.Uint8List homeworksSetDescriptor = $convert.base64Decode(
     '9jYXRpb24SFAoFdGl0bGUYAyABKAlSBXRpdGxlEhQKBW1hcmtzGAQgASgSUgVtYXJrcxIVCgNk'
     'dWUYBSABKBJIAFIDZHVliAEBEj4KBWl0ZW1zGAYgAygLMiguZWR1eGFsLnNjaG9vbC52MS5Ib2'
     '1ld29ya3NTZXQuSXRlbXNJdGVtUgVpdGVtcxIdCgdtaW51dGVzGAcgASgSSAFSB21pbnV0ZXOI'
-    'AQEaMwoJSXRlbXNJdGVtEhIKBGl0ZW0YASABKAxSBGl0ZW0SEgoEa2luZBgCIAEoElIEa2luZE'
-    'IGCgRfZHVlQgoKCF9taW51dGVz');
+    'AQESGwoGc2hhcmVkGAggASgISAJSBnNoYXJlZIgBARIZCgVkcmFmdBgJIAEoCEgDUgVkcmFmdI'
+    'gBARozCglJdGVtc0l0ZW0SEgoEaXRlbRgBIAEoDFIEaXRlbRISCgRraW5kGAIgASgSUgRraW5k'
+    'QgYKBF9kdWVCCgoIX21pbnV0ZXNCCQoHX3NoYXJlZEIICgZfZHJhZnQ=');
 
 @$core.Deprecated('Use homeworksEditDescriptor instead')
 const HomeworksEdit$json = {
@@ -4170,6 +4191,7 @@ const HomeworksEdit$json = {
       '10': 'minutes',
       '17': true
     },
+    {'1': 'shared', '3': 8, '4': 1, '5': 8, '9': 5, '10': 'shared', '17': true},
   ],
   '8': [
     {'1': '_title'},
@@ -4177,6 +4199,7 @@ const HomeworksEdit$json = {
     {'1': '_due'},
     {'1': '_content'},
     {'1': '_minutes'},
+    {'1': '_shared'},
   ],
 };
 
@@ -4185,8 +4208,9 @@ final $typed_data.Uint8List homeworksEditDescriptor = $convert.base64Decode(
     'Cg1Ib21ld29ya3NFZGl0Eg4KAmlkGAEgASgMUgJpZBIZCgV0aXRsZRgCIAEoCUgAUgV0aXRsZY'
     'gBARIZCgVtYXJrcxgDIAEoEkgBUgVtYXJrc4gBARIVCgNkdWUYBCABKBJIAlIDZHVliAEBEh0K'
     'B2NvbnRlbnQYBSABKAxIA1IHY29udGVudIgBARIUCgVjbGVhchgGIAMoElIFY2xlYXISHQoHbW'
-    'ludXRlcxgHIAEoEkgEUgdtaW51dGVziAEBQggKBl90aXRsZUIICgZfbWFya3NCBgoEX2R1ZUIK'
-    'CghfY29udGVudEIKCghfbWludXRlcw==');
+    'ludXRlcxgHIAEoEkgEUgdtaW51dGVziAEBEhsKBnNoYXJlZBgIIAEoCEgFUgZzaGFyZWSIAQFC'
+    'CAoGX3RpdGxlQggKBl9tYXJrc0IGCgRfZHVlQgoKCF9jb250ZW50QgoKCF9taW51dGVzQgkKB1'
+    '9zaGFyZWQ=');
 
 @$core.Deprecated('Use homeworksDeleteDescriptor instead')
 const HomeworksDelete$json = {
@@ -4512,14 +4536,19 @@ const ResultsPin_PicksItem$json = {
   '2': [
     {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
     {'1': 'list', '3': 2, '4': 1, '5': 9, '10': 'list'},
+    {'1': 'pages', '3': 3, '4': 1, '5': 18, '9': 0, '10': 'pages', '17': true},
+  ],
+  '8': [
+    {'1': '_pages'},
   ],
 };
 
 /// Descriptor for `ResultsPin`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List resultsPinDescriptor = $convert.base64Decode(
     'CgpSZXN1bHRzUGluEhIKBGl0ZW0YASABKAxSBGl0ZW0SPAoFcGlja3MYAiADKAsyJi5lZHV4YW'
-    'wuc2Nob29sLnYxLlJlc3VsdHNQaW4uUGlja3NJdGVtUgVwaWNrcxo5CglQaWNrc0l0ZW0SGAoH'
-    'c3R1ZGVudBgBIAEoDFIHc3R1ZGVudBISCgRsaXN0GAIgASgJUgRsaXN0');
+    'wuc2Nob29sLnYxLlJlc3VsdHNQaW4uUGlja3NJdGVtUgVwaWNrcxpeCglQaWNrc0l0ZW0SGAoH'
+    'c3R1ZGVudBgBIAEoDFIHc3R1ZGVudBISCgRsaXN0GAIgASgJUgRsaXN0EhkKBXBhZ2VzGAMgAS'
+    'gSSABSBXBhZ2VziAEBQggKBl9wYWdlcw==');
 
 @$core.Deprecated('Use resultsMarkDescriptor instead')
 const ResultsMark$json = {
@@ -4532,6 +4561,128 @@ const ResultsMark$json = {
 /// Descriptor for `ResultsMark`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List resultsMarkDescriptor =
     $convert.base64Decode('CgtSZXN1bHRzTWFyaxISCgRpdGVtGAEgASgMUgRpdGVt');
+
+@$core.Deprecated('Use resultsAcceptDescriptor instead')
+const ResultsAccept$json = {
+  '1': 'ResultsAccept',
+  '2': [
+    {'1': 'item', '3': 1, '4': 1, '5': 12, '10': 'item'},
+    {'1': 'students', '3': 2, '4': 3, '5': 12, '10': 'students'},
+  ],
+};
+
+/// Descriptor for `ResultsAccept`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsAcceptDescriptor = $convert.base64Decode(
+    'Cg1SZXN1bHRzQWNjZXB0EhIKBGl0ZW0YASABKAxSBGl0ZW0SGgoIc3R1ZGVudHMYAiADKAxSCH'
+    'N0dWRlbnRz');
+
+@$core.Deprecated('Use resultsListDescriptor instead')
+const ResultsList$json = {
+  '1': 'ResultsList',
+  '2': [
+    {'1': 'item', '3': 1, '4': 1, '5': 12, '10': 'item'},
+    {'1': 'list', '3': 2, '4': 1, '5': 9, '10': 'list'},
+    {'1': 'locked', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'locked', '17': true},
+    {'1': 'pages', '3': 4, '4': 1, '5': 18, '9': 1, '10': 'pages', '17': true},
+  ],
+  '8': [
+    {'1': '_locked'},
+    {'1': '_pages'},
+  ],
+};
+
+/// Descriptor for `ResultsList`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsListDescriptor = $convert.base64Decode(
+    'CgtSZXN1bHRzTGlzdBISCgRpdGVtGAEgASgMUgRpdGVtEhIKBGxpc3QYAiABKAlSBGxpc3QSGw'
+    'oGbG9ja2VkGAMgASgJSABSBmxvY2tlZIgBARIZCgVwYWdlcxgEIAEoEkgBUgVwYWdlc4gBAUIJ'
+    'CgdfbG9ja2VkQggKBl9wYWdlcw==');
+
+@$core.Deprecated('Use resultsRepinDescriptor instead')
+const ResultsRepin$json = {
+  '1': 'ResultsRepin',
+  '2': [
+    {'1': 'item', '3': 1, '4': 1, '5': 12, '10': 'item'},
+    {
+      '1': 'picks',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.ResultsRepin.PicksItem',
+      '10': 'picks'
+    },
+  ],
+  '3': [ResultsRepin_PicksItem$json],
+};
+
+@$core.Deprecated('Use resultsRepinDescriptor instead')
+const ResultsRepin_PicksItem$json = {
+  '1': 'PicksItem',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'list', '3': 2, '4': 1, '5': 9, '10': 'list'},
+    {'1': 'pages', '3': 3, '4': 1, '5': 18, '9': 0, '10': 'pages', '17': true},
+    {'1': 'locked', '3': 4, '4': 1, '5': 9, '9': 1, '10': 'locked', '17': true},
+  ],
+  '8': [
+    {'1': '_pages'},
+    {'1': '_locked'},
+  ],
+};
+
+/// Descriptor for `ResultsRepin`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsRepinDescriptor = $convert.base64Decode(
+    'CgxSZXN1bHRzUmVwaW4SEgoEaXRlbRgBIAEoDFIEaXRlbRI+CgVwaWNrcxgCIAMoCzIoLmVkdX'
+    'hhbC5zY2hvb2wudjEuUmVzdWx0c1JlcGluLlBpY2tzSXRlbVIFcGlja3MahgEKCVBpY2tzSXRl'
+    'bRIYCgdzdHVkZW50GAEgASgMUgdzdHVkZW50EhIKBGxpc3QYAiABKAlSBGxpc3QSGQoFcGFnZX'
+    'MYAyABKBJIAFIFcGFnZXOIAQESGwoGbG9ja2VkGAQgASgJSAFSBmxvY2tlZIgBAUIICgZfcGFn'
+    'ZXNCCQoHX2xvY2tlZA==');
+
+@$core.Deprecated('Use resultsPagesDescriptor instead')
+const ResultsPages$json = {
+  '1': 'ResultsPages',
+  '2': [
+    {'1': 'item', '3': 1, '4': 1, '5': 12, '10': 'item'},
+    {
+      '1': 'pages',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.ResultsPages.PagesItem',
+      '10': 'pages'
+    },
+  ],
+  '3': [ResultsPages_PagesItem$json],
+};
+
+@$core.Deprecated('Use resultsPagesDescriptor instead')
+const ResultsPages_PagesItem$json = {
+  '1': 'PagesItem',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'pages', '3': 2, '4': 1, '5': 18, '10': 'pages'},
+  ],
+};
+
+/// Descriptor for `ResultsPages`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsPagesDescriptor = $convert.base64Decode(
+    'CgxSZXN1bHRzUGFnZXMSEgoEaXRlbRgBIAEoDFIEaXRlbRI+CgVwYWdlcxgCIAMoCzIoLmVkdX'
+    'hhbC5zY2hvb2wudjEuUmVzdWx0c1BhZ2VzLlBhZ2VzSXRlbVIFcGFnZXMaOwoJUGFnZXNJdGVt'
+    'EhgKB3N0dWRlbnQYASABKAxSB3N0dWRlbnQSFAoFcGFnZXMYAiABKBJSBXBhZ2Vz');
+
+@$core.Deprecated('Use resultsAbsentDescriptor instead')
+const ResultsAbsent$json = {
+  '1': 'ResultsAbsent',
+  '2': [
+    {'1': 'item', '3': 1, '4': 1, '5': 12, '10': 'item'},
+    {'1': 'students', '3': 2, '4': 3, '5': 12, '10': 'students'},
+    {'1': 'on', '3': 3, '4': 1, '5': 8, '10': 'on'},
+  ],
+};
+
+/// Descriptor for `ResultsAbsent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resultsAbsentDescriptor = $convert.base64Decode(
+    'Cg1SZXN1bHRzQWJzZW50EhIKBGl0ZW0YASABKAxSBGl0ZW0SGgoIc3R1ZGVudHMYAiADKAxSCH'
+    'N0dWRlbnRzEg4KAm9uGAMgASgIUgJvbg==');
 
 @$core.Deprecated('Use answersMarkDescriptor instead')
 const AnswersMark$json = {

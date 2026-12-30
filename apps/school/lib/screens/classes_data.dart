@@ -85,6 +85,19 @@ List<Taught> taught(Db db, Access a, {String? stream}) {
   return out;
 }
 
+/// The classes and subjects this user may make work for: whatever the school lets them, not only what they teach.
+List<Taught> makeable(Db db, Access a, {bool? homework}) {
+  final out = <Taught>[];
+  for (final r in db.select('SELECT id, stream, subject FROM allocations')) {
+    final stream = hexOf(r['stream']), subject = hexOf(r['subject']);
+    if (a.shut.contains(stream) || !mayMakeWork(a, slotChain(db, stream, subject), homework: homework)) continue;
+    final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [r['subject']]) as String?) ?? 'Subject';
+    out.add(Taught(hexOf(r['id']), stream, subject, sub, streamName(db, stream), streamSize(db, stream)));
+  }
+  out.sort((x, y) => x.label.compareTo(y.label));
+  return out;
+}
+
 /// One piece of work (assessment or homework) for an allocation the user teaches.
 class Work {
   Work({
@@ -99,6 +112,14 @@ class Work {
     required this.stream,
     required this.streamName,
     required this.subjectName,
+    this.subject = '',
+    this.grade,
+    this.shared = false,
+    this.accepted,
+    this.draft = false,
+    this.list,
+    this.pages,
+    this.absent = 0,
     required this.got,
     required this.unsure,
     required this.problems,
@@ -121,6 +142,24 @@ class Work {
   final String streamName;
   final String subjectName;
 
+  /// The subject and grade of the class, for asking the school what the user may do with this work.
+  final String subject;
+  final String? grade;
+
+  /// The same questions for every student (false: each student has their own).
+  final bool shared;
+
+  /// When the questions were accepted; none while it is a draft. A draft is only for its teachers.
+  final int? accepted;
+  final bool draft;
+
+  /// The one list of questions of work that is the same for everyone (JSON), and how many pages its paper has.
+  final String? list;
+  final int? pages;
+
+  /// Students marked absent.
+  final int absent;
+
   /// Students with a mark; answers the AI was unsure about; students whose marks are all the AI's; released ones.
   final int got;
   final int unsure;
@@ -133,11 +172,15 @@ class Work {
   final double? mean;
 
   int get kind => homework ? 1 : 0;
-  bool get waitingForScans => got == 0 && problems == 0 && reading == 0;
+
+  /// Where this work sits, for the school's permissions.
+  List<Place> get chain => [(scope: Scope.subject, object: subject), (scope: Scope.stream, object: stream), if (grade != null) (scope: Scope.grade, object: grade!)];
+  bool get waitingForScans => !draft && got == 0 && problems == 0 && reading == 0;
   bool get scansDue => waitingForScans && due != null && due! <= DateTime.now().millisecondsSinceEpoch + 86400000;
 
   /// What state it is in, in plain words.
   String get state {
+    if (draft) return 'Draft · questions not accepted yet';
     if (unsure > 0) return '$got marked · $unsure to review';
     if (problems > 0) return '$problems scanned ${problems == 1 ? 'page needs' : 'pages need'} you';
     if (reading > 0) return 'marking $reading scanned ${reading == 1 ? 'page' : 'pages'}';
@@ -186,29 +229,71 @@ String ordinal(int x) {
   return '$x${switch (x % 10) { 1 => 'st', 2 => 'nd', 3 => 'rd', _ => 'th' }}';
 }
 
-List<Work> works(Db db, Access a, {String? stream, String? only}) {
+/// A class's subject: one allocation.
+typedef Slot = ({String allocation, String stream, String subject});
+
+/// May this user see work of this class and subject? The school's own permission, the same everywhere work is listed or opened.
+bool mayListWork(Access a, List<Place> chain) => a.can('assessments', 'list', chain) || a.can('homeworks', 'list', chain) || a.can('assessments', 'view', chain) || a.can('homeworks', 'view', chain);
+
+/// May this user make work for this class and subject?
+bool mayMakeWork(Access a, List<Place> chain, {bool? homework}) =>
+    homework == null ? a.can('assessments', 'create', chain) || a.can('homeworks', 'set', chain) : homework ? a.can('homeworks', 'set', chain) : a.can('assessments', 'create', chain);
+
+/// The places a class's subject sits in, for the school's permissions: its subject, class and grade.
+List<Place> slotChain(Db db, String stream, String subject) {
+  final grade = db.value('SELECT grade FROM streams WHERE id = ?', [bytesOf(stream)]);
+  return [(scope: Scope.subject, object: subject), (scope: Scope.stream, object: stream), if (grade != null) (scope: Scope.grade, object: hexOf(grade))];
+}
+
+/// The classes and subjects whose work this user may see, by the school's permissions (one rule for listing, making and opening):
+/// with [everywhere] any class of the school; otherwise those of the user's own classes (taught, or held as class teacher or cover), or one
+/// [stream]. A class the school has deleted is left out.
+List<Slot> workSlots(Db db, Access a, {String? stream, bool everywhere = false}) {
+  final mine = {for (final t in a.liveTeaching) t.allocation};
+  final out = <Slot>[];
+  final rows = everywhere || stream != null
+      ? db.select(stream == null ? 'SELECT id, stream, subject FROM allocations' : 'SELECT id, stream, subject FROM allocations WHERE stream = ?', [if (stream != null) bytesOf(stream)])
+      : [
+          for (final st in a.streams) ...db.select('SELECT id, stream, subject FROM allocations WHERE stream = ?', [bytesOf(st)]),
+        ];
+  final seen = <String>{};
+  for (final r in rows) {
+    final slot = (allocation: hexOf(r['id']), stream: hexOf(r['stream']), subject: hexOf(r['subject']));
+    if (a.shut.contains(slot.stream) || !seen.add(slot.allocation)) continue;
+    final yours = mine.contains(slot.allocation);
+    final chain = slotChain(db, slot.stream, slot.subject);
+    // What the school lets this user see; the user's own classes unless a class or the whole school is asked for.
+    if ((yours || mayListWork(a, chain) || (a.streams.contains(slot.stream) && mayMakeWork(a, chain))) && (everywhere || stream != null || yours || a.streams.contains(slot.stream))) out.add(slot);
+  }
+  return out;
+}
+
+List<Work> works(Db db, Access a, {String? stream, String? only, bool everywhere = false}) {
   final out = <Work>[];
-  for (final t in a.liveTeaching) {
-    if (stream != null && t.stream != stream) continue;
+  for (final t in workSlots(db, a, stream: stream, everywhere: everywhere)) {
     final alloc = bytesOf(t.allocation);
     final sname = streamName(db, t.stream);
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
+    final grade = db.value('SELECT grade FROM streams WHERE id = ?', [bytesOf(t.stream)]);
     for (final w in db.select(
-      '''SELECT x.id, x.hw, x.title, x.marks, x.due, x.minutes, x.created,
+      '''SELECT x.id, x.hw, x.title, x.marks, x.due, x.minutes, x.created, x.shared, x.accepted, x.list, x.pages,
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.status > 0) AS got,
                 (SELECT count(*) FROM answers a WHERE a.item = x.id AND a.unsure IS NOT NULL) AS unsure,
                 (SELECT count(*) FROM sheets h WHERE h.item = x.id AND h.status = 3) AS problems,
                 (SELECT count(*) FROM sheets h WHERE h.item = x.id AND h.status IN (0, 1)) AS reading,
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.marker = 0 AND r.status > 0) AS ai,
                 (SELECT count(*) FROM results r WHERE r.item = x.id AND r.released IS NOT NULL) AS released,
+                (SELECT count(*) FROM absences b WHERE b.item = x.id AND NOT EXISTS (SELECT 1 FROM sheets h WHERE h.item = x.id AND h.student = b.student)) AS absent,
                 (SELECT avg(score) FROM results r WHERE r.item = x.id AND r.status > 0) AS mean
-         FROM (SELECT id, 0 AS hw, title, marks, due, minutes, created FROM assessments WHERE allocation = ?
-               UNION ALL SELECT id, 1 AS hw, title, marks, due, minutes, created FROM homeworks WHERE allocation = ?) x
+         FROM (SELECT id, 0 AS hw, title, marks, due, minutes, created, shared, accepted, list, pages FROM assessments WHERE allocation = ?
+               UNION ALL SELECT id, 1 AS hw, title, marks, due, minutes, created, shared, accepted, list, pages FROM homeworks WHERE allocation = ?) x
          ORDER BY coalesce(x.due, x.created) DESC''',
       [alloc, alloc],
     )) {
       final id = hexOf(w['id']);
       if (only != null && id != only) continue;
+      // A draft is a row whose mode was said and whose questions are not accepted; work from before drafts has neither and is accepted.
+      final draft = w['accepted'] == null && w['shared'] != null;
       out.add(Work(
         id: id,
         homework: w['hw'] == 1,
@@ -221,6 +306,14 @@ List<Work> works(Db db, Access a, {String? stream, String? only}) {
         stream: t.stream,
         streamName: sname,
         subjectName: sub,
+        subject: t.subject,
+        grade: grade == null ? null : hexOf(grade),
+        shared: w['shared'] == 1,
+        accepted: w['accepted'] as int?,
+        draft: draft,
+        list: w['list'] as String?,
+        pages: w['pages'] as int?,
+        absent: (w['absent'] as int?) ?? 0,
         got: w['got'] as int,
         unsure: w['unsure'] as int,
         problems: w['problems'] as int,
@@ -235,8 +328,34 @@ List<Work> works(Db db, Access a, {String? stream, String? only}) {
   return out;
 }
 
-/// One piece of work by id, if the user teaches it.
-Work? workById(Db db, Access a, String id) => works(db, a, only: id).firstOrNull;
+/// One piece of work by id, if the school lets this user see it (whoever teaches it, the head of the department, the principal, the owner ...).
+Work? workById(Db db, Access a, String id) {
+  final al = db.value('SELECT allocation FROM assessments WHERE id = ? UNION ALL SELECT allocation FROM homeworks WHERE id = ?', [bytesOf(id), bytesOf(id)]);
+  if (al == null) return null;
+  final slot = db.first('SELECT stream, subject FROM allocations WHERE id = ?', [al]);
+  if (slot == null) return null;
+  final stream = hexOf(slot['stream']), subject = hexOf(slot['subject']);
+  if (!mayListWork(a, slotChain(db, stream, subject)) && !a.liveTeaching.any((t) => t.allocation == hexOf(al))) return null;
+  // The row itself, whatever class it is in: the school only sent what this user may see.
+  return works(db, a, stream: stream, only: id, everywhere: true).firstOrNull;
+}
+
+/// What this user may do with one piece of work, action by action (the school decides again when it is done).
+class WorkRights {
+  WorkRights(Access a, Work w)
+    : scan = a.can('results', 'scan', w.chain),
+      score = a.can('results', 'score', w.chain),
+      review = a.can('answers', 'mark', w.chain),
+      release = a.can('results', 'release', w.chain),
+      edit = a.can(w.homework ? 'homeworks' : 'assessments', 'edit', w.chain),
+      delete = a.can(w.homework ? 'homeworks' : 'assessments', 'delete', w.chain),
+      questions = a.can('results', 'pin', w.chain) || a.can('results', 'repin', w.chain) || a.can(w.homework ? 'homeworks' : 'assessments', 'edit', w.chain),
+      accept = a.can('results', 'accept', w.chain),
+      absent = a.can('results', 'absent', w.chain),
+      see = mayListWork(a, w.chain);
+  final bool scan, score, review, release, edit, delete, questions, accept, absent, see;
+  bool get any => scan || score || review || release || edit || delete || questions || accept || absent;
+}
 
 /// Today's register for a stream: null when not taken.
 ({int created, String staff, int late, int absent})? registerToday(Db db, String stream) {

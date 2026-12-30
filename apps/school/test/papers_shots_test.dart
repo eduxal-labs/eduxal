@@ -10,7 +10,7 @@ import 'package:eduxal_school/content/demo_content.dart';
 import 'package:eduxal_school/content/store.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/classes_papers.dart';
-import 'package:eduxal_school/screens/classes_scan.dart';
+import 'package:eduxal_school/work/work_page.dart';
 import 'package:eduxal_school/ui/kit.dart' show forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
@@ -106,10 +106,10 @@ void main() {
   }
 
   for (final (label, size, dark) in [('phone', const Size(390, 844), false), ('phone-dark', const Size(390, 844), true), ('wide', const Size(1280, 800), false)]) {
-    testWidgets('$label: questions, the PDF choice, the scan page', (t) async {
+    testWidgets('$label: questions, the PDF choice, the work page', (t) async {
       await start(t, (_) => QuestionsPage(item: hexOf(cid(70)), student: hexOf(cid(100))), size: size, dark: dark);
       await snap(t, '$label-1-questions');
-      await start(t, (_) => ScanPage(item: hexOf(cid(70))), size: size, dark: dark);
+      await start(t, (_) => WorkPage(item: hexOf(cid(70)), tab: 'scans'), size: size, dark: dark);
       await snap(t, '$label-2-scan');
       await start(t, (_) => Builder(builder: (c) => Center(child: FilledButton(onPressed: () => askSpace(c, title: 'PDF of the papers'), child: const Text('Open')))), size: size, dark: dark);
       await t.tap(find.text('Open'));
