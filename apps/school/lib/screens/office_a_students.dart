@@ -40,6 +40,7 @@ import 'boarding_house.dart' show placeStudent;
 import 'records_data.dart' show boardingOn;
 import 'records_kit.dart' show RIcons, pickAction;
 import 'students_actions.dart';
+import 'student_edit.dart';
 import 'grades_class.dart' show confirmDelete;
 import 'office_b_common.dart' show inform;
 
@@ -437,7 +438,6 @@ class StudentPage extends StatelessWidget {
         final canDelete = a.can('students', 'delete', chain);
         final inApp = d.guardians.where((g) => g['member'] == 1).length;
         final canPhoto = a.can('students', 'photo', chain);
-        final canEdit = a.can('students', 'edit', chain);
         final canStatus = a.can('students', 'status', chain);
         final status = (st['status'] as int?) ?? 0;
         final canRelease = status == 0 && d.transfer?.open != true && a.can('transfers', 'release', chain);
@@ -569,7 +569,7 @@ class StudentPage extends StatelessWidget {
             if (canLodge) Tip(icon: RIcons.bed, label: 'Day or boarding', onPressed: () => _lodging(context, name, boarder, d.bed != null)),
             if (canPlaceBed) Tip(icon: LucideIcons.bedDouble, label: 'Place in a cube', onPressed: () => placeStudent(context, student, name)),
             if (mayShowIdCard(s, student, chain)) Tip(icon: LucideIcons.idCard, label: 'ID', onPressed: () => go(context, StudentIdPage(student: student))),
-            if (canEdit) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(context, st)),
+            if (mayEditStudent(s, student, current == null ? null : hexOf(current['stream']))) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => openStudentEdit(context, student)),
             if (canPhoto)
               Tip(
                 icon: Icons.photo_camera_outlined,
@@ -612,48 +612,6 @@ class StudentPage extends StatelessWidget {
                 child: page,
               )
             : page;
-      },
-    );
-  }
-
-  Future<void> _edit(BuildContext context, Map<String, Object?> st) async {
-    final s = School.of(context);
-    final name0 = st['name'] as String;
-    await openForm(
-      context,
-      title: 'Edit $name0',
-      submit: 'Save',
-      fields: [
-        FieldSpec('name', 'Full name', required: true, value: name0, max: 80),
-        FieldSpec('number', 'Admission number', type: FieldType.number, required: true, value: '${st['number']}'),
-        FieldSpec('gender', 'Gender', type: FieldType.select, required: true, value: '${st['gender']}', options: [for (final e in genders.entries) ('${e.key}', e.value)]),
-        FieldSpec('born', 'Date of birth', type: FieldType.date, value: st['born']),
-      ],
-      onSubmit: (v) async {
-        final name = v.text('name')!.trim();
-        final number = int.tryParse('${v.text('number')}'.trim());
-        if (number == null || number < 1 || number > 99999) throw ApiError(400, 'number', 'The admission number is a whole number from 1 to 99999.');
-        if (number != st['number'] && s.db.count('SELECT count(*) FROM students WHERE number = ?', [number]) > 0) {
-          throw ApiError(409, 'number_taken', 'Admission number $number is taken.');
-        }
-        final gender = int.parse(v.text('gender')!);
-        final born = v.ms('born');
-        s.sync.act(
-          'students',
-          'edit',
-          StudentsEdit(
-            id: bytesOf(student),
-            name: name == name0 ? null : name,
-            number: number == st['number'] ? null : Int64(number),
-            gender: gender == st['gender'] ? null : Int64(gender),
-            born: born == null || born == st['born'] ? null : Int64(born),
-            clear_6: [if (born == null && st['born'] != null) Int64(5)],
-          ),
-          what: 'Edit $name0\'s details',
-          local: (l) =>
-              l.put('students', {'id': bytesOf(student), 'name': name, 'number': number, 'gender': gender, 'born': born, 'updated': DateTime.now().millisecondsSinceEpoch}),
-        );
-        done('Details saved.', offline: !s.sync.online);
       },
     );
   }
