@@ -14,6 +14,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import '../ui/select_field.dart';
 import 'records_words.dart' show used;
@@ -171,7 +172,7 @@ class ExpensesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final rows = n.db.select('''SELECT e.*, c.name AS cname FROM expenses e LEFT JOIN categories c ON c.id = e.category
-        WHERE e.salary IS NULL OR 1 = 1 ORDER BY e.day DESC, e.created DESC LIMIT 100''');
+        WHERE e.salary IS NULL OR 1 = 1 ORDER BY e.day DESC, e.created DESC LIMIT 300''');
     if (rows.isEmpty) {
       return EmptyPage(
         icon: Icons.receipt_long_outlined,
@@ -189,21 +190,45 @@ class ExpensesTab extends StatelessWidget {
       Group(title: 'This month by category', top: 18, children: [
         for (final c in n.byCategory(month)) Item(icon: Icons.tag, title: c.name, right: s.cash(c.amount)),
       ]),
-      Group(title: 'Latest', top: 18, children: [
-        for (final e in rows)
-          Item(
-            icon: e['reverses'] != null ? Icons.undo : Icons.receipt_outlined,
-            tint: e['reverses'] != null || reversed.contains(hexOf(e['id'])) ? Tint.muted : Tint.amber,
-            title: '${e['payee']} · ${e['cname'] ?? ''}',
-            meta: '${when(e['day'] as int?)} · ${payMethod(e['method'])}${e['reference'] != null ? ' · ${e['reference']}' : ''}${e['reverses'] != null ? ' · reversal: ${e['reason']}' : reversed.contains(hexOf(e['id'])) ? ' · reversed' : ''}',
-            right: '${e['reverses'] != null ? '−' : ''}${s.cash(e['amount'] as int?)}',
-            waiting: e['staff'] == null,
-            onTap: () => go(context, ExpensePage(id: hexOf(e['id']))),
-            chevron: true,
-          ),
-      ]),
+      ManagedList<Map<String, Object?>>(
+        id: 'expenses',
+        what: 'expenses',
+        specs: [
+          FilterSpec('category', 'Category', [for (final c in {for (final e in rows) if (e['category'] != null) hexOf(e['category']): '${e['cname'] ?? ''}'}.entries) (c.key, c.value)]),
+          FilterSpec('method', 'How', [for (final m in payMethods) ('${m.$1}', m.$2)]),
+          FilterSpec('month', 'Month', [for (final m in {for (final e in rows) _monthOf(e['day'] as int?)}.toList()..sort((a, b) => b.compareTo(a))) ('$m', monthName(m))]),
+          const FilterSpec('state', 'State', [('plain', 'Kept'), ('reversed', 'Reversed'), ('reversal', 'Reversals')]),
+        ],
+        rowsFor: (f) => [
+          for (final e in rows)
+            if ((f['category'] == null || (e['category'] != null && hexOf(e['category']) == f['category'])) &&
+                (f['method'] == null || '${e['method']}' == f['method']) &&
+                (f['month'] == null || '${_monthOf(e['day'] as int?)}' == f['month']) &&
+                (f['state'] == null || (f['state'] == 'reversal' ? e['reverses'] != null : (f['state'] == 'reversed' ? reversed.contains(hexOf(e['id'])) : (e['reverses'] == null && !reversed.contains(hexOf(e['id'])))))))
+              e,
+        ],
+        keyOf: (e) => hexOf(e['id']),
+        builder: (context, shown, sel) => Group(title: 'Latest', top: 18, children: [
+          for (final e in shown)
+            Item(
+              icon: e['reverses'] != null ? Icons.undo : Icons.receipt_outlined,
+              tint: e['reverses'] != null || reversed.contains(hexOf(e['id'])) ? Tint.muted : Tint.amber,
+              title: '${e['payee']} · ${e['cname'] ?? ''}',
+              meta: '${when(e['day'] as int?)} · ${payMethod(e['method'])}${e['reference'] != null ? ' · ${e['reference']}' : ''}${e['reverses'] != null ? ' · reversal: ${e['reason']}' : reversed.contains(hexOf(e['id'])) ? ' · reversed' : ''}',
+              right: '${e['reverses'] != null ? '−' : ''}${s.cash(e['amount'] as int?)}',
+              waiting: e['staff'] == null,
+              onTap: () => go(context, ExpensePage(id: hexOf(e['id']))),
+              chevron: true,
+            ),
+        ]),
+      ),
     ]);
   }
+}
+
+int _monthOf(int? ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms ?? 0);
+  return d.year * 100 + d.month;
 }
 
 Future<void> addExpense(BuildContext context) async {

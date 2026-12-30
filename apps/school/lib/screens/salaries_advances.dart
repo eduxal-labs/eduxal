@@ -10,6 +10,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
@@ -35,11 +36,6 @@ class AdvancesTab extends StatelessWidget {
         rules: PayRules.of(db),
       ),
       builder: (context, d) {
-        final groups = {for (final g in advanceGroups) g: <Map<String, Object?>>[]};
-        for (final a in d.rows) {
-          final g = advanceState(a);
-          groups[g]?.add(a);
-        }
         // Someone who left with an advance still outstanding.
         final owing = [for (final a in d.rows) if (a['status'] == 2 && (a['left'] as int) > 0 && a['sstatus'] == 2) a];
         final canRules = s.access.anywhere('payrules', 'set');
@@ -70,20 +66,42 @@ class AdvancesTab extends StatelessWidget {
               Item(key: const Key('advances-back'), icon: Icons.undo, title: 'Taken back from pay', meta: 'Not an expense: it makes the next salaries smaller', right: s.cash(paidOut - owed)),
               Item(key: const Key('advances-left'), icon: Icons.hourglass_empty, tint: owed > 0 ? Tint.amber : Tint.teal, title: 'Still to be taken back', right: s.cash(owed)),
             ]),
-          for (final g in advanceGroups)
-            if (groups[g]!.isNotEmpty)
-              Group(title: '$g · ${groups[g]!.length}', top: 18, children: [
-                for (final a in groups[g]!)
-                  Item(
-                    key: ValueKey('advance-${hexOf(a['id'])}'),
-                    icon: Icons.request_quote_outlined,
-                    leading: userFace(a['user'], a['name']),
-                    tint: g == 'Refused' ? Tint.muted : Tint.ink,
-                    title: '${a['name'] ?? 'Staff'} · ${s.cash(a['amount'] as int?)}',
-                    meta: '${a['reason']} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left' : ''}',
-                    onTap: () => go(context, AdvancePage(id: hexOf(a['id']))),
-                  ),
-              ]),
+          if (d.rows.isNotEmpty)
+            ManagedList<Map<String, Object?>>(
+              id: 'advances',
+              what: 'advances',
+              specs: [
+                FilterSpec('state', 'State', [for (final g in advanceGroups) (g, g)]),
+                FilterSpec('who', 'Who', [for (final n in {for (final a in d.rows) '${a['name'] ?? 'Staff'}'}.toList()..sort()) (n, n)]),
+              ],
+              rowsFor: (f) => [
+                for (final a in d.rows)
+                  if ((f['state'] == null || advanceState(a) == f['state']) && (f['who'] == null || '${a['name'] ?? 'Staff'}' == f['who'])) a,
+              ],
+              keyOf: (a) => hexOf(a['id']),
+              builder: (context, shown, sel) {
+                final by = {for (final g in advanceGroups) g: <Map<String, Object?>>[]};
+                for (final a in shown) {
+                  by[advanceState(a)]?.add(a);
+                }
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final g in advanceGroups)
+                    if (by[g]!.isNotEmpty)
+                      Group(title: '$g · ${by[g]!.length}', top: 18, children: [
+                        for (final a in by[g]!)
+                          Item(
+                            key: ValueKey('advance-${hexOf(a['id'])}'),
+                            icon: Icons.request_quote_outlined,
+                            leading: userFace(a['user'], a['name']),
+                            tint: g == 'Refused' ? Tint.muted : Tint.ink,
+                            title: '${a['name'] ?? 'Staff'} · ${s.cash(a['amount'] as int?)}',
+                            meta: '${a['reason']} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left' : ''}',
+                            onTap: () => go(context, AdvancePage(id: hexOf(a['id']))),
+                          ),
+                      ]),
+                ]);
+              },
+            ),
           if (d.rows.isEmpty)
             EmptyPage(icon: Icons.request_quote_outlined, title: 'No advances yet', body: 'Staff ask for an advance on their own Pay tab in Finance. You see each request here, approve or refuse it, and pay it out. The runs take it back.'),
           Group(title: 'The school\'s limits', top: 18, children: [

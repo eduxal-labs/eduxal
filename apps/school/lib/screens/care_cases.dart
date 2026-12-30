@@ -12,6 +12,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'care_charges.dart' show DamageFormPage;
@@ -25,6 +26,11 @@ import 'office_discipline.dart' show decisions, openDecide;
 
 const _incidentSql = 'SELECT i.*, st.name AS sname FROM incidents i JOIN students st ON st.id = i.student';
 
+/// Closing and reopening a case, for the page and for several at once.
+void closeCaseNow(SchoolCtx s, List<int> id) => s.sync.act('cases', 'close', CasesClose(id: id), what: 'Closed the case', local: (l) => upd(l, s.db, 'cases', {'id': id, 'status': 1, 'updated': DateTime.now().millisecondsSinceEpoch}));
+
+void reopenCaseNow(SchoolCtx s, List<int> id) => s.sync.act('cases', 'reopen', CasesReopen(id: id), what: 'Reopened the case', local: (l) => upd(l, s.db, 'cases', {'id': id, 'status': 0, 'updated': DateTime.now().millisecondsSinceEpoch}));
+
 class CasesPage extends StatefulWidget {
   const CasesPage({super.key});
   @override
@@ -32,15 +38,13 @@ class CasesPage extends StatefulWidget {
 }
 
 class _CasesPageState extends State<CasesPage> {
-  bool open = true;
-
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<(List<Map<String, Object?>>, List<Map<String, Object?>>, List<Map<String, Object?>>)>(
       tables: const {'cases', 'incidents', 'students', 'levels'},
       query: (db, s) => (
-        db.select('SELECT * FROM cases WHERE status = ? ORDER BY happened DESC', [open ? 0 : 1]),
+        db.select('SELECT * FROM cases ORDER BY status, happened DESC'),
         db.select('$_incidentSql WHERE i.created > ?', [DateTime.now().millisecondsSinceEpoch - 365 * 86400000]),
         db.select('SELECT * FROM levels ORDER BY rank, name'),
       ),
@@ -53,23 +57,70 @@ class _CasesPageState extends State<CasesPage> {
           onAction: () => go(context, const CaseFormPage()),
           make: const Make('incidents'),
           children: [
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, children: [Toggle('Open', on: open, onTap: () => setState(() => open = true)), Toggle('Closed', on: !open, onTap: () => setState(() => open = false))]),
-            Group(
-              title: open ? 'Open cases' : 'Closed cases',
-              empty: open ? 'No open cases. Tap + to open one.' : 'No closed cases.',
-              trailing: s.access.anywhere('cases', 'open') ? PlusButton(tooltip: 'Open a case', make: const Make('incidents'), onPressed: () => go(context, const CaseFormPage())) : null,
-              children: [
+            ManagedList<Map<String, Object?>>(
+              id: 'cases',
+              what: 'cases',
+              specs: [
+                const FilterSpec('state', 'State', [('open', 'Open'), ('closed', 'Closed')]),
+                FilterSpec('category', 'Kind', [for (var i = 0; i < categories.length; i++) ('$i', categories[i])]),
+                FilterSpec('severity', 'How serious', [for (var i = 0; i < severities.length; i++) ('$i', severities[i])]),
+              ],
+              rowsFor: (f) => [
                 for (final c in cases)
-                  Item(
-                    icon: Icons.flag_outlined,
-                    tint: ((c['severity'] as int?) ?? 0) >= 2 ? Tint.red : Tint.ink,
-                    title: '${c['what']}',
-                    meta: '${categories[((c['category'] as int?) ?? 0).clamp(0, 4)]} · ${severities[((c['severity'] as int?) ?? 0).clamp(0, 3)]} · ${shortDate(c['happened'] as int?)}${c['place'] != null ? ' · ${c['place']}' : ''}',
-                    chevron: true,
-                    onTap: () => go(context, CasePage(id: c['id'] as List<int>)),
+                  if ((f['state'] == null || (f['state'] == 'open') == (((c['status'] as int?) ?? 0) == 0)) &&
+                      (f['category'] == null || '${(c['category'] as int?) ?? 0}' == f['category']) &&
+                      (f['severity'] == null || '${(c['severity'] as int?) ?? 0}' == f['severity']))
+                    c,
+              ],
+              keyOf: (c) => hexOf(c['id']),
+              actions: [
+                if (s.access.anywhere('cases', 'close'))
+                  BulkAction<Map<String, Object?>>(
+                    icon: Icons.check_circle_outline,
+                    label: 'Close',
+                    done: 'closed',
+                    reason: (c) => ((c['status'] as int?) ?? 0) != 0 ? 'already closed' : (c['decision'] == null ? 'no decision recorded yet' : null),
+                    run: (c) async {
+                      closeCaseNow(s, c['id'] as List<int>);
+                      return null;
+                    },
+                  ),
+                if (s.access.anywhere('cases', 'reopen'))
+                  BulkAction<Map<String, Object?>>(
+                    icon: Icons.undo,
+                    label: 'Reopen',
+                    done: 'reopened',
+                    reason: (c) => ((c['status'] as int?) ?? 0) == 0 ? 'already open' : null,
+                    run: (c) async {
+                      reopenCaseNow(s, c['id'] as List<int>);
+                      return null;
+                    },
                   ),
               ],
+              empty: Group(
+                title: 'Cases',
+                empty: 'No open cases. Tap + to open one.',
+                trailing: s.access.anywhere('cases', 'open') ? PlusButton(tooltip: 'Open a case', make: const Make('incidents'), onPressed: () => go(context, const CaseFormPage())) : null,
+                children: const [],
+              ),
+              builder: (context, rows, sel) => Group(
+                title: 'Cases',
+                trailing: s.access.anywhere('cases', 'open') ? PlusButton(tooltip: 'Open a case', make: const Make('incidents'), onPressed: () => go(context, const CaseFormPage())) : null,
+                children: [
+                  for (final c in rows)
+                    SelectableItem(
+                      id: hexOf(c['id']),
+                      item: Item(
+                        icon: ((c['status'] as int?) ?? 0) == 0 ? Icons.flag_outlined : Icons.check_circle_outline,
+                        tint: ((c['status'] as int?) ?? 0) != 0 ? Tint.muted : (((c['severity'] as int?) ?? 0) >= 2 ? Tint.red : Tint.ink),
+                        title: '${c['what']}',
+                        meta: '${((c['status'] as int?) ?? 0) == 0 ? 'Open' : 'Closed'} · ${categories[((c['category'] as int?) ?? 0).clamp(0, 4)]} · ${severities[((c['severity'] as int?) ?? 0).clamp(0, 3)]} · ${shortDate(c['happened'] as int?)}${c['place'] != null ? ' · ${c['place']}' : ''}',
+                        chevron: true,
+                        onTap: () => go(context, CasePage(id: c['id'] as List<int>)),
+                      ),
+                    ),
+                ],
+              ),
             ),
             Group(
               title: 'Repeated offences',

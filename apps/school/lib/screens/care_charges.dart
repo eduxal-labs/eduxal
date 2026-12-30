@@ -11,6 +11,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'care_logic.dart';
@@ -25,6 +26,12 @@ AreaSummary chargesSummary(SchoolCtx s) {
   return AreaSummary(waiting == 0 ? 'Nothing waiting for approval' : '${plural(waiting, 'charge')} to approve', s.access.anywhere('damages', 'approve') ? waiting : 0);
 }
 
+/// Approving a charge (invoices to the guardians), for the page and for several at once.
+void approveChargeNow(SchoolCtx s, List<int> id) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  s.sync.act('damages', 'approve', DamagesApprove(id: id), what: 'Approved a charge', local: (l) => upd(l, s.db, 'damages', {'id': id, 'state': 1, 'approver': s.meBytes, 'approved': now, 'updated': now}));
+}
+
 /// The Charges area: those waiting for approval first, then approved ones.
 class ChargesArea extends StatelessWidget {
   const ChargesArea({super.key});
@@ -34,13 +41,13 @@ class ChargesArea extends StatelessWidget {
     final s = School.of(context);
     return SchoolWatch<List<Map<String, Object?>>>(
       tables: const {'damages', 'shares'},
-      query: (db, s) => db.select('SELECT d.*, (SELECT count(*) FROM shares h WHERE h.damage = d.id) AS people FROM damages d ORDER BY d.created DESC'),
+      query: (db, s) => db.select('SELECT d.*, (SELECT count(*) FROM shares h WHERE h.damage = d.id) AS people FROM damages d ORDER BY d.state, d.created DESC'),
       builder: (context, rows) {
-        Widget row(Map<String, Object?> d) => Item(
+        Item row(Map<String, Object?> d) => Item(
           icon: Icons.rule_outlined,
           tint: d['state'] == 0 ? Tint.amber : d['state'] == 1 ? Tint.teal : Tint.muted,
           title: '${d['label']}',
-          meta: '${damageKinds[((d['kind'] as int?) ?? 4).clamp(0, 4)]} · ${d['loss'] == 1 ? 'lost' : 'damaged'} · ${plural((d['people'] as int?) ?? 0, 'student')}${d['fix'] == 1 ? ' · repaired' : d['fix'] == 2 ? ' · replaced' : ''}',
+          meta: '${d['state'] == 0 ? 'Waiting for approval' : d['state'] == 1 ? 'Approved' : 'Cancelled'} · ${damageKinds[((d['kind'] as int?) ?? 4).clamp(0, 4)]} · ${d['loss'] == 1 ? 'lost' : 'damaged'} · ${plural((d['people'] as int?) ?? 0, 'student')}${d['fix'] == 1 ? ' · repaired' : d['fix'] == 2 ? ' · replaced' : ''}',
           right: s.cash((d['cost'] as int?) ?? 0),
           chevron: true,
           onTap: () => go(context, ChargePage(id: d['id'] as List<int>)),
@@ -52,9 +59,46 @@ class ChargesArea extends StatelessWidget {
           make: const Make('damages'),
           children: [
             const SizedBox(height: 10),
-            Group(title: 'Waiting for approval', empty: 'Nothing waiting. Tap + to report damage.', trailing: s.access.anywhere('damages', 'report') ? PlusButton(tooltip: 'Report damage', make: const Make('damages'), onPressed: () => go(context, const DamageFormPage())) : null, children: [for (final d in rows.where((d) => d['state'] == 0)) row(d)]),
-            Group(title: 'Approved', empty: 'None yet.', children: [for (final d in rows.where((d) => d['state'] == 1)) row(d)]),
-            Group(title: 'Cancelled', children: [for (final d in rows.where((d) => d['state'] == 2)) row(d)]),
+            ManagedList<Map<String, Object?>>(
+              id: 'charges',
+              what: 'charges',
+              specs: [
+                const FilterSpec('state', 'State', [('0', 'Waiting for approval'), ('1', 'Approved'), ('2', 'Cancelled')]),
+                FilterSpec('kind', 'Kind', [for (var i = 0; i < damageKinds.length; i++) ('$i', damageKinds[i])]),
+                const FilterSpec('loss', 'Lost or damaged', [('1', 'Lost'), ('0', 'Damaged')]),
+              ],
+              rowsFor: (f) => [
+                for (final d in rows)
+                  if ((f['state'] == null || '${(d['state'] as int?) ?? 0}' == f['state']) &&
+                      (f['kind'] == null || '${(d['kind'] as int?) ?? 4}' == f['kind']) &&
+                      (f['loss'] == null || '${d['loss'] == 1 ? 1 : 0}' == f['loss']))
+                    d,
+              ],
+              keyOf: (d) => hexOf(d['id']),
+              actions: [
+                if (s.access.anywhere('damages', 'approve'))
+                  BulkAction<Map<String, Object?>>(
+                    icon: Icons.check_circle_outline,
+                    label: 'Approve',
+                    done: 'approved',
+                    reason: (d) => d['state'] != 0 ? 'not waiting for approval' : (sameId(d['staff'], s.meBytes) ? 'you reported it, someone else approves' : null),
+                    ask: BulkAsk(title: 'Approve these charges?', yes: 'Approve', names: (d) => '${d['label']}'),
+                    total: (rs) => s.cash(rs.fold<int>(0, (t, d) => t + ((d['cost'] as int?) ?? 0))),
+                    run: (d) async {
+                      approveChargeNow(s, d['id'] as List<int>);
+                      return null;
+                    },
+                  ),
+              ],
+              empty: Group(title: 'Charges', empty: 'Nothing waiting. Tap + to report damage.', trailing: s.access.anywhere('damages', 'report') ? PlusButton(tooltip: 'Report damage', make: const Make('damages'), onPressed: () => go(context, const DamageFormPage())) : null, children: const []),
+              builder: (context, rs, sel) => Group(
+                title: 'Charges',
+                trailing: s.access.anywhere('damages', 'report') ? PlusButton(tooltip: 'Report damage', make: const Make('damages'), onPressed: () => go(context, const DamageFormPage())) : null,
+                children: [
+                  for (final d in rs) SelectableItem(id: hexOf(d['id']), item: row(d)),
+                ],
+              ),
+            ),
           ],
         );
       },
@@ -315,8 +359,7 @@ class ChargePage extends StatelessWidget {
     final n = s.db.count('SELECT count(*) FROM shares WHERE damage = ?', [id]);
     final ok = await confirm(context, title: 'Approve this charge?', body: n == 0 ? 'Nobody is billed.' : 'Each of the $n guardians gets an invoice now and a notice on their phone.', yes: 'Approve');
     if (!ok) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    s.sync.act('damages', 'approve', DamagesApprove(id: id), what: 'Approved a charge', local: (l) => upd(l, s.db, 'damages', {'id': id, 'state': 1, 'approver': s.meBytes, 'approved': now, 'updated': now}));
+    approveChargeNow(s, id);
   }
 
   Future<void> _share(BuildContext context, Map<String, Object?> d, Map<String, Object?> h) {

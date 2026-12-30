@@ -11,6 +11,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/photo.dart';
 import '../ui/scope.dart';
@@ -97,27 +98,55 @@ class _StaffTabState extends State<StaffTab> {
             if (set < all.length) const Pill('Not set first', tint: Tint.amber),
           ]),
           const SizedBox(height: 8),
-          TextField(key: const Key('pay-search'), decoration: box(hint: 'Search name or job title').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => setState(() => _q = v)),
-          if (canSet && s.access.anywhere('pay', 'many'))
-            Group(title: 'Several at once', top: 18, children: [
-              Item(icon: Icons.groups_outlined, title: 'Set the same pay for several people', meta: 'For example everyone with one job title', chevron: true, onTap: () => go(context, BulkPayPage(people: all))),
-            ]),
-          if (shown.isEmpty)
-            const Padding(padding: EdgeInsets.all(18), child: Text('No one matches.'))
-          else
-            Group(title: 'Staff and teachers', top: 18, children: [
+          ManagedList<StaffPay>(
+            id: 'staff-pay',
+            what: 'people',
+            search: TextField(key: const Key('pay-search'), decoration: box(hint: 'Search name or job title').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => setState(() => _q = v)),
+            specs: [
+              FilterSpec('title', 'Job title', [for (final t in {for (final p in all) p.title}.where((t) => t.isNotEmpty).toList()..sort()) (t, t)]),
+              const FilterSpec('pay', 'Pay', [('set', 'Set'), ('none', 'Not set')]),
+            ],
+            rowsFor: (f) => [
               for (final p in shown)
-                Item(
-                  key: ValueKey('staff-${p.id}'),
-                  icon: Icons.person_outline,
-                  leading: UserPhoto(user: p.id, name: p.name, stamp: p.photo),
-                  title: p.name,
-                  meta: p.title,
-                  right: p.basic == null ? 'Not set' : s.cash(p.basic),
-                  rightTint: p.basic == null ? Tint.amber : Tint.ink,
-                  onTap: () => go(context, PayPage(user: p.user, name: p.name)),
+                if ((f['title'] == null || p.title == f['title']) && (f['pay'] == null || (f['pay'] == 'set') == (p.basic != null))) p,
+            ],
+            keyOf: (p) => p.id,
+            actions: [
+              if (canSet && s.access.anywhere('pay', 'many'))
+                BulkAction<StaffPay>(
+                  icon: Icons.groups_outlined,
+                  label: 'Same pay',
+                  done: 'set',
+                  batch: (rows) async {
+                    await go(context, BulkPayPage(people: rows));
+                    return null;
+                  },
                 ),
+            ],
+            builder: (context, rows, sel) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (canSet && s.access.anywhere('pay', 'many'))
+                Group(title: 'Several at once', top: 18, children: [
+                  Item(icon: Icons.groups_outlined, title: 'Set the same pay for several people', meta: 'For example everyone with one job title', chevron: true, onTap: () => go(context, BulkPayPage(people: all))),
+                ]),
+              Group(title: 'Staff and teachers', top: 18, children: [
+                for (final p in rows)
+                  SelectableItem(
+                    id: p.id,
+                    item: Item(
+                      key: ValueKey('staff-${p.id}'),
+                      icon: Icons.person_outline,
+                      leading: UserPhoto(user: p.id, name: p.name, stamp: p.photo),
+                      title: p.name,
+                      meta: p.title,
+                      right: p.basic == null ? 'Not set' : s.cash(p.basic),
+                      rightTint: p.basic == null ? Tint.amber : Tint.ink,
+                      onTap: () => go(context, PayPage(user: p.user, name: p.name)),
+                    ),
+                  ),
+              ]),
             ]),
+            empty: const Padding(padding: EdgeInsets.all(18), child: Text('No one matches.')),
+          ),
         ]);
       },
     );

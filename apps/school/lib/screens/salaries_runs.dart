@@ -14,6 +14,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../sync/school.dart' show Local;
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
@@ -52,17 +53,30 @@ class RunsTab extends StatelessWidget {
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (d.missing > 0) Padding(padding: const EdgeInsets.only(top: 14), child: Note('${people(d.missing)} ${d.missing == 1 ? 'has' : 'have'} no pay set and ${d.missing == 1 ? 'is' : 'are'} left out of new runs. Set it on the Staff tab.', tint: Tint.amber, icon: Icons.warning_amber_rounded)),
-          Group(title: 'Runs', top: 18, children: [
-            for (final r in d.runs)
-              Item(
-                key: ValueKey('run-${hexOf(r['id'])}'),
-                icon: Icons.event_note_outlined,
-                title: monthName(r['month'] as int),
-                meta: runStep(r['status']),
-                right: r['total'] == null ? null : s.cash(r['total'] as int?),
-                onTap: s.access.anywhere('runs', 'view') ? () => go(context, RunPage(id: hexOf(r['id']))) : null,
-              ),
-          ]),
+          ManagedList<Map<String, Object?>>(
+            id: 'runs',
+            what: 'runs',
+            specs: [
+              FilterSpec('state', 'Step', [for (final st in {for (final r in d.runs) (r['status'] as int?) ?? 0}.toList()..sort()) ('$st', runStep(st))]),
+              FilterSpec('year', 'Year', [for (final y in {for (final r in d.runs) (r['month'] as int) ~/ 100}.toList()..sort((a, b) => b.compareTo(a))) ('$y', '$y')]),
+            ],
+            rowsFor: (f) => [
+              for (final r in d.runs)
+                if ((f['state'] == null || '${(r['status'] as int?) ?? 0}' == f['state']) && (f['year'] == null || '${(r['month'] as int) ~/ 100}' == f['year'])) r,
+            ],
+            keyOf: (r) => hexOf(r['id']),
+            builder: (context, shown, sel) => Group(title: 'Runs', top: 18, children: [
+              for (final r in shown)
+                Item(
+                  key: ValueKey('run-${hexOf(r['id'])}'),
+                  icon: Icons.event_note_outlined,
+                  title: monthName(r['month'] as int),
+                  meta: runStep(r['status']),
+                  right: r['total'] == null ? null : s.cash(r['total'] as int?),
+                  onTap: s.access.anywhere('runs', 'view') ? () => go(context, RunPage(id: hexOf(r['id']))) : null,
+                ),
+            ]),
+          ),
         ]);
       },
     );
