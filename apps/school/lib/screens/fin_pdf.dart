@@ -336,6 +336,45 @@ Future<Uint8List> tablePdf({
   return doc.save();
 }
 
+/// Fee statements, one page for each student: what was charged and paid, in date order, with the balance after each line.
+Future<Uint8List> statementsPdf({
+  required Letterhead head,
+  required String title,
+  required List<({String name, String? number, String? className, int opening, int closing, List<List<String>> rows})> students,
+  required String Function(int?) cash,
+}) async {
+  final f = await _fonts();
+  final doc = pw.Document(theme: f.theme, title: f.t(title), author: f.t(head.name), creator: 'Eduxal');
+  pw.Widget cell(String t, int c, {bool bold = false, bool header = false}) => pw.Expanded(
+    flex: c == 1 ? 5 : c == 0 ? 3 : 3,
+    child: pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4), child: pw.Text(f.t(header ? t.toUpperCase() : t), textAlign: c >= 2 ? pw.TextAlign.right : pw.TextAlign.left, style: pw.TextStyle(fontSize: header ? 7.5 : 9.5, fontWeight: bold || header ? pw.FontWeight.bold : pw.FontWeight.normal, color: header ? _muted : _ink))),
+  );
+  pw.Widget row(List<String> cells, {bool header = false, bool bold = false}) => pw.Container(
+    decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: header || bold ? _ink : _line, width: header || bold ? 0.8 : 0.4))),
+    child: pw.Row(children: [for (var c = 0; c < 5; c++) cell(c < cells.length ? cells[c] : '', c, header: header, bold: bold)]),
+  );
+  for (final st in students) {
+    doc.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.fromLTRB(40, 36, 40, 36),
+      footer: (c) => pw.Text(f.t('Made with Eduxal on ${_date(DateTime.now().millisecondsSinceEpoch)}. Page ${c.pageNumber} of ${c.pagesCount}'), style: pw.TextStyle(fontSize: 7.5, color: _muted)),
+      build: (c) => [
+        _head(f, head, size: 11),
+        pw.SizedBox(height: 14),
+        pw.Text(f.t('FEE STATEMENT'), style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: _ink)),
+        pw.Text(f.t('${st.name}${st.number != null ? ' (no. ${st.number})' : ''}${st.className != null ? ', ${st.className}' : ''}'), style: pw.TextStyle(fontSize: 11, color: _muted)),
+        pw.SizedBox(height: 10),
+        row(['Date', 'Entry', 'Charged', 'Paid', 'Balance'], header: true),
+        if (st.opening != 0) row(['', 'Brought forward', '', '', cash(st.opening)]),
+        for (final r in st.rows) row(r),
+        row(['', st.closing > 0 ? 'Owed now' : st.closing < 0 ? 'In credit' : 'Nothing owed', '', '', cash(st.closing.abs())], bold: true),
+      ],
+    ));
+  }
+  if (students.isEmpty) doc.addPage(pw.Page(build: (c) => pw.Text(f.t('No students.'))));
+  return doc.save();
+}
+
 /// A purchase order: who it is for, the lines with prices and the total.
 Future<Uint8List> orderPdf({
   required Letterhead head,

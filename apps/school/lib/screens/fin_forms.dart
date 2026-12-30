@@ -2,6 +2,7 @@
 // asking in words before something is posted, approved, refunded, reversed or closed.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
@@ -59,3 +60,6 @@ int needCents(String? text, {String name = 'Amount'}) {
   if (c == null || c < 1) throw ApiError(0, 'bad_args', 'Type an amount above zero for "$name".');
   return c;
 }
+
+/// Choose one of a few things; null when closed. Options are (value, words).
+Future<String?> pickWord(BuildContext context, {required String title, required List<(String, String)> options}) => pickOne<String>(context, title: title, options: [for (final (v, w) in options) (v, w, null)]);

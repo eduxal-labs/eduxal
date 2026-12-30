@@ -247,13 +247,14 @@ class PayslipPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    return SchoolWatch<({Map<String, Object?>? slip, Map<String, Object?>? r, List<Map<String, Object?>> recs, List<Map<String, Object?>> charges})>(
-      tables: const {'payslips', 'runs', 'recoveries', 'advances', 'charges', 'users'},
+    return SchoolWatch<({Map<String, Object?>? slip, Map<String, Object?>? r, List<Map<String, Object?>> recs, List<Map<String, Object?>> charges, List<Map<String, Object?>> stat})>(
+      tables: const {'payslips', 'runs', 'recoveries', 'advances', 'charges', 'users', 'slip_stat'},
       query: (db, s) => (
         slip: db.first('SELECT * FROM payslips WHERE run = ? AND user = ?', [run, user]),
         r: db.first('SELECT * FROM runs WHERE id = ?', [run]),
         recs: db.select('SELECT rc.*, a.reason AS reason, a."left" AS "left", a.amount AS total FROM recoveries rc JOIN advances a ON a.id = rc.advance WHERE rc.run = ? AND rc.user = ? ORDER BY rc.created', [run, user]),
         charges: db.select('SELECT * FROM charges WHERE run = ? AND user = ? ORDER BY created', [run, user]),
+        stat: db.select('SELECT * FROM slip_stat WHERE run = ? AND user = ?', [run, user]),
       ),
       builder: (context, d) {
         final p = d.slip, r = d.r;
@@ -283,7 +284,9 @@ class PayslipPage extends StatelessWidget {
             group('Allowances', 0, Icons.add, Tint.teal),
             group('Deductions', 1, Icons.remove_circle_outline, Tint.amber),
             group('One-off charges', 2, Icons.rule_outlined, Tint.amber),
+            group('Statutory deductions', 4, Icons.account_balance_outlined, Tint.amber),
             group('Advances taken back', 3, Icons.request_quote_outlined, Tint.amber),
+            if (d.stat.isNotEmpty) Group(title: 'The school adds (not taken from the pay)', top: 18, children: [for (final e in d.stat) if ((e['employer'] as int? ?? 0) > 0) Item(icon: Icons.account_balance_outlined, tint: Tint.muted, title: '${e['code']}'.toUpperCase(), right: s.cash(e['employer'] as int?))]),
             Group(title: 'Net pay', top: 18, children: [
               Item(icon: Icons.account_balance_wallet_outlined, tint: Tint.teal, title: 'Paid to ${mine ? 'you' : name}', right: s.cash(p['net'] as int?), rightTint: Tint.teal),
               if (r['status'] == 2) Item(icon: Icons.event_available_outlined, title: p['expense'] == null ? 'Not paid' : 'Paid ${when(paidAt)}', meta: p['expense'] == null ? 'The payment was reversed' : '${payMethod(r['method'])}${r['reference'] != null ? ' · ${r['reference']}' : ''}'),

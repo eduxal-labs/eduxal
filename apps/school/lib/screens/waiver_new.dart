@@ -60,6 +60,7 @@ class _NewWaiverPageState extends State<NewWaiverPage> {
     final terms = s.db.select('SELECT id, name FROM terms ORDER BY starts DESC');
     final lines = [for (final r in s.db.select('SELECT DISTINCT name FROM fees ORDER BY name')) r['name'] as String];
     final kind = '${_v['kind']}';
+    final sponsors = s.db.select('SELECT id, name FROM sponsors WHERE closed = 0 ORDER BY name');
     Widget f(FieldSpec spec) => FieldInput(key: ValueKey(spec.name), spec: spec, value: _v[spec.name], onChanged: (v) => _set(spec.name, v));
     final money = FormCard(
       title: 'Waiver',
@@ -74,7 +75,10 @@ class _NewWaiverPageState extends State<NewWaiverPage> {
         f(FieldSpec('line', 'Comes off', type: FieldType.select, required: true, options: [('all', 'The whole invoice'), for (final l in lines) (l, l)])),
         f(const FieldSpec('lasts', 'Lasts', type: FieldType.select, required: true, options: waiverLengths)),
         f(FieldSpec('starts', 'From', type: FieldType.select, required: true, options: [for (final t in terms) (hexOf(t['id']), t['name'] as String)])),
-        if (kind == '2' || kind == '3') f(const FieldSpec('sponsor', 'Sponsor', max: 80)),
+        if (kind == '2' || kind == '3' || kind == '4') ...[
+          if (sponsors.isNotEmpty) f(FieldSpec('backer', 'Sponsor', type: FieldType.select, options: [('', 'No sponsor record'), for (final r in sponsors) (hexOf(r['id']), r['name'] as String)])),
+          if (sponsors.isEmpty || '${_v['backer'] ?? ''}'.isEmpty) f(const FieldSpec('sponsor', 'Sponsor named', max: 80)),
+        ],
         f(const FieldSpec('reason', 'Reason', type: FieldType.textarea, max: 500)),
       ],
     );
@@ -134,43 +138,34 @@ class _NewWaiverPageState extends State<NewWaiverPage> {
     final years = int.tryParse(lasts);
     final last = years == null || year == null ? null : year + years - 1;
     final ends = lasts == 'term' ? starts : null;
-    final line = text('line') == 'all' ? null : text('line'), sponsor = kind >= 2 ? text('sponsor') : null, reason = text('reason');
-    for (final h in _who) {
-      final id = newId();
+    final line = text('line') == 'all' ? null : text('line'), reason = text('reason');
+    final backer = kind >= 2 && text('backer') != null ? bytesOf(text('backer')!) : null;
+    final sponsor = kind >= 2 ? (backer != null ? (s.db.first('SELECT name FROM sponsors WHERE id = ?', [backer])?['name'] as String?) : text('sponsor')) : null;
+    // Awards for several students are asked for together (and approved by someone else); where the role has no such action, one request each, as before.
+    if (s.access.anywhere('waivers', 'award')) {
+      final entries = [for (final h in _who) (id: newId(), h: h)];
       s.sync.act(
         'waivers',
-        'create',
-        WaiversCreate(
-          id: id,
-          student: bytesOf(h.id),
-          kind: Int64(kind),
-          percent: percent == null ? null : Int64(percent),
-          amount: amount == null ? null : Int64(amount),
-          line: line,
-          sponsor: sponsor,
-          starts: starts,
-          ends: ends,
-          reason: reason,
-          last: last == null ? null : Int64(last),
-        ),
-        what: 'Asked for a waiver for ${h.name}',
-        local: (l) => l.put('waivers', {
-          'id': id,
-          'student': bytesOf(h.id),
-          'kind': kind,
-          'percent': percent,
-          'amount': amount,
-          'line': line,
-          'sponsor': sponsor,
-          'starts': starts,
-          'ends': ends,
-          'reason': reason ?? '',
-          'last': last,
-          'staff': null,
-          'created': DateTime.now().millisecondsSinceEpoch,
-          'ended': null,
-        }),
+        'award',
+        WaiversAward(batch: newId(), kind: Int64(kind), percent: percent == null ? null : Int64(percent), amount: amount == null ? null : Int64(amount), line: line, backer: backer, starts: starts, ends: ends, last: last == null ? null : Int64(last), reason: reason ?? waiverKinds[kind.clamp(0, 4)], entries: [for (final e in entries) WaiversAward_EntriesItem(id: e.id, student: bytesOf(e.h.id))]),
+        what: 'Asked for ${_who.length == 1 ? 'an award' : '${_who.length} awards'}',
+        local: (l) {
+          for (final e in entries) {
+            l.put('waivers', {'id': e.id, 'student': bytesOf(e.h.id), 'kind': kind, 'percent': percent, 'amount': amount, 'line': line, 'sponsor': sponsor, 'starts': starts, 'ends': ends, 'reason': reason ?? waiverKinds[kind.clamp(0, 4)], 'last': last, 'staff': null, 'created': DateTime.now().millisecondsSinceEpoch, 'ended': null, 'backer': backer, 'asker': s.meBytes});
+          }
+        },
       );
+    } else {
+      for (final h in _who) {
+        final id = newId();
+        s.sync.act(
+          'waivers',
+          'create',
+          WaiversCreate(id: id, student: bytesOf(h.id), kind: Int64(kind), percent: percent == null ? null : Int64(percent), amount: amount == null ? null : Int64(amount), line: line, sponsor: sponsor, starts: starts, ends: ends, reason: reason, last: last == null ? null : Int64(last), backer: backer),
+          what: 'Asked for a waiver for ${h.name}',
+          local: (l) => l.put('waivers', {'id': id, 'student': bytesOf(h.id), 'kind': kind, 'percent': percent, 'amount': amount, 'line': line, 'sponsor': sponsor, 'starts': starts, 'ends': ends, 'reason': reason ?? '', 'last': last, 'staff': null, 'created': DateTime.now().millisecondsSinceEpoch, 'ended': null}),
+        );
+      }
     }
     done('${_who.length == 1 ? 'Waiver' : '${_who.length} waivers'} added, waiting for approval.', offline: !s.sync.online);
     Navigator.of(context).pop(true);

@@ -28,6 +28,7 @@ Future<Uint8List> payslipPdf({
   int? paid,
   String? how,
   String? reference,
+  List<({String name, int amount})> employer = const [],
 }) async {
   final ink = PdfColor.fromInt(0xFF141A4A), muted = PdfColor.fromInt(0xFF6B7280), line = PdfColor.fromInt(0xFFE5E7EB), teal = PdfColor.fromInt(0xFF00897B);
   pw.ThemeData? theme;
@@ -68,15 +69,17 @@ Future<Uint8List> payslipPdf({
         section('Pay', [row('Basic pay', cash(slip['basic'] as int?))]),
         section('Allowances', of(0)),
         section('Deductions', of(1, minus: true)),
+        section('Statutory deductions', of(4, minus: true)),
         section('One-off charges', of(2, minus: true)),
         section('Advances taken back', of(3, minus: true)),
+        section('The school also pays (not taken from the pay)', [for (final e in employer) row(e.name, cash(e.amount))]),
         pw.SizedBox(height: 14),
         pw.Divider(color: ink),
         row('Net pay', cash(slip['net'] as int?), strong: true, color: teal),
         pw.SizedBox(height: 14),
         if (paid != null) pw.Text(t('Paid on ${DateFormat('d MMM y').format(DateTime.fromMillisecondsSinceEpoch(paid))}${how == null ? '' : ' by $how'}${reference == null || reference.isEmpty ? '' : ', reference $reference'}.'), style: pw.TextStyle(fontSize: 10, color: muted)),
         pw.Spacer(),
-        pw.Text(t('Made with Eduxal on ${DateFormat('d MMM y').format(DateTime.now())}. Eduxal records what the school paid; it works out no tax.'), style: pw.TextStyle(fontSize: 7.5, color: muted)),
+        pw.Text(t('Made with Eduxal on ${DateFormat('d MMM y').format(DateTime.now())}. ${lines.any((l) => l.kind == 4) ? 'Statutory deductions were worked out from the rates the school entered; check them with your accountant or KRA.' : 'Eduxal records what the school paid; it works out no tax.'}'), style: pw.TextStyle(fontSize: 7.5, color: muted)),
       ]),
     ),
   );
@@ -97,7 +100,8 @@ Future<void> savePayslipPdf(
 }) async {
   final s = School.of(context);
   try {
-    final bytes = await payslipPdf(school: school, name: name, month: month, slip: slip, lines: lines, cash: s.cash, paid: paid, how: how, reference: reference);
+    final employer = [for (final e in s.db.select('SELECT code, employer FROM slip_stat WHERE run = ? AND user = ?', [slip['run'], slip['user']])) if ((e['employer'] as int? ?? 0) > 0) (name: '${e['code']}'.toUpperCase(), amount: e['employer'] as int)];
+    final bytes = await payslipPdf(school: school, name: name, month: month, slip: slip, lines: lines, cash: s.cash, paid: paid, how: how, reference: reference, employer: employer);
     final file = 'payslip-${monthName(month)}-$name'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
     final path = await FilePicker.platform.saveFile(dialogTitle: 'Save the payslip', fileName: '$file.pdf', type: FileType.custom, allowedExtensions: const ['pdf'], bytes: bytes);
     if (path == null) return;

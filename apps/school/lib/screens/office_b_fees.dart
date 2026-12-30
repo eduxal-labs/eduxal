@@ -17,13 +17,13 @@ import '../ui/scope.dart';
 import 'office_b_common.dart';
 import 'fees_edit.dart';
 import 'fees_optional.dart';
-import 'fin_payments.dart' show openTake, openPayment, reversePayment;
+import 'fin_payments.dart' show openTake;
 export 'fin_payments.dart' show openPayment, reversePayment;
 
 const methods = ['Cash', 'M-Pesa', 'Bank deposit', 'Cheque', 'Card', 'Other'];
 String methodName(Object? m) => methods[((m as int?) ?? 0).clamp(0, 5)];
 
-const waiverKinds = ['Discount', 'School sponsorship', 'Bursary', 'Outside sponsor'];
+const waiverKinds = ['Discount', 'School sponsorship', 'Bursary', 'Outside sponsor', 'Scholarship'];
 
 /// An invoice that still has something to pay.
 class OpenInvoice {
@@ -163,9 +163,9 @@ String waiverLine(SchoolCtx s, Map<String, Object?> w, {bool kind = true}) {
       : '${cash(s, w['amount'] as int?)} off ${(w['line'] as String?)?.toLowerCase() ?? 'the invoice'}';
   return [
     what,
-    if (kind) waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 3)],
+    if (kind) waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 4)],
     if ((w['sponsor'] as String?)?.isNotEmpty == true) 'sponsor: ${w['sponsor']}',
-    if ((w['reason'] as String?)?.isNotEmpty == true && w['reason'] != waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 3)]) '${w['reason']}',
+    if ((w['reason'] as String?)?.isNotEmpty == true && w['reason'] != waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 4)]) '${w['reason']}',
   ].join(' · ');
 }
 

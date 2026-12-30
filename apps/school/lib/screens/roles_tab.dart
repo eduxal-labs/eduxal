@@ -40,6 +40,7 @@ const roleAreas = <(String, List<String>)>[
   ('Exams', ['exams', 'papers', 'results', 'answers', 'attempts', 'reports', 'lines', 'sheets']),
   ('Fees', ['structures', 'fees', 'choices', 'invoices', 'items', 'waivers', 'payments', 'settlements', 'requests', 'charges', 'reversals', 'picks']),
   ('Spending and pay', ['categories', 'expenses', 'purchases', 'needs', 'deliveries', 'pay', 'adjusts', 'runs', 'payslips', 'closings', 'tallies', 'advances', 'recoveries', 'payrules']),
+  ('Books and accounts', ['accounts', 'journals', 'jlines', 'mapping', 'counters', 'numbers', 'finrules', 'fin_limits', 'fyears', 'ledger', 'bankaccts', 'moves', 'recons', 'recon_lines', 'ticks', 'asks', 'repeats', 'budgets', 'budget_lines', 'amendments', 'suppliers', 'quotes', 'quote_lines', 'orders', 'sinvoices', 'spays', 'stat_rates', 'slip_stat', 'remits', 'sponsors', 'sponsor_pays', 'unmatched', 'refunds', 'printlog', 'statement_log']),
   ('Health and discipline', ['incidents', 'cases', 'statements', 'levels', 'conditions', 'visits', 'doses', 'restocks']),
   ('Notices', ['notices', 'targets', 'reads']),
   ('Facilities and stock', ['stores', 'stock', 'batches', 'movements', 'counts', 'assets', 'services', 'books', 'copies', 'loans', 'houses', 'housestaff', 'cubes', 'beds', 'rolls', 'leaves', 'menus', 'meals', 'labs', 'bookings', 'damages', 'shares']),

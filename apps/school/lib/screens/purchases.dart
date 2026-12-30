@@ -19,6 +19,7 @@ import 'records_words.dart';
 import 'fees_edit.dart' show centsOf, typedCash;
 import 'area_requests.dart' show requestAreas;
 import 'finance_data.dart';
+import 'fin_buy.dart' show QuotesPage, issueOrder;
 import 'classes_ui.dart' show OptionTile;
 import 'office_b_common.dart';
 
@@ -325,6 +326,8 @@ class PurchasePage extends StatelessWidget {
             if (draft && a.anywhere('purchases', 'discard')) Tip(icon: Icons.delete_outline, label: 'Withdraw', onPressed: () => _withdraw(context, p)),
             if (status == 1 && a.anywhere('purchases', 'approve') && !mine) Tip(icon: Icons.check, label: 'Approve', primary: true, onPressed: () => step('approve', PurchasesApprove(id: pid), 'Approved', 2)),
             if (status == 1 && a.anywhere('purchases', 'reject') && !mine) Tip(icon: Icons.close, label: 'Reject', onPressed: () => _reject(context, pid)),
+            if (status <= 2 && a.anywhere('quotes', 'list')) Tip(icon: Icons.request_quote_outlined, label: 'Quotations', onPressed: () => go(context, QuotesPage(purchase: id))),
+            if (status == 2 && a.anywhere('orders', 'issue')) Tip(icon: LucideIcons.shoppingCart, label: 'Order', onPressed: () => issueOrder(context, p)),
             if (status == 2 && a.anywhere('purchases', 'release')) Tip(icon: Icons.payments_outlined, label: 'Release', primary: true, onPressed: () => _release(context, pid)),
             if (status == 3 && a.anywhere('purchases', 'revise')) Tip(icon: Icons.edit_outlined, label: 'Revise', primary: true, onPressed: () => step('revise', PurchasesRevise(id: pid), 'Back to a draft', 0)),
             if ((status == 5 || status == 6) && a.anywhere('purchases', 'close')) Tip(icon: Icons.lock_outline, label: 'Close', primary: true, onPressed: () => _close(context, p)),

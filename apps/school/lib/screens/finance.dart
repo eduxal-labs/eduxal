@@ -7,7 +7,6 @@
 
 import '../data/access.dart' show Access;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
-import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
@@ -16,13 +15,9 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
 import '../ui/scope.dart';
-import '../ui/select_field.dart';
 import '../ui/nav.dart' show NavShows;
-import 'records_words.dart' show used;
-import 'fees_edit.dart' show centsOf, newStructure;
 import 'finance_data.dart';
 import 'office_b_common.dart';
-import 'office_fees.dart' show FeesIndex;
 import 'expense_page.dart';
 import 'finance_more.dart';
 import 'finance_requests.dart';
@@ -31,7 +26,7 @@ import 'fin_dashboard.dart';
 import 'fin_fees.dart';
 import 'fin_payments.dart';
 import 'fin_receipts.dart';
-import 'fin_spend.dart';
+import 'fin_spend.dart' show FinExpenditure, FinBudgets, addExpense;
 import 'fin_accounts.dart';
 import 'fin_bank.dart';
 import 'fin_payroll.dart';
@@ -41,15 +36,9 @@ import 'fin_reports.dart';
 import 'fin_periods.dart';
 import 'fin_settings.dart';
 import 'finance_settings.dart' show canSetFinanceSettings;
-import 'purchases.dart';
 import 'requests.dart';
 import 'staff_pay.dart';
-import 'salaries_advances.dart' show requestAdvance;
-import 'salaries.dart';
-import 'salaries_runs.dart' show newRun;
 
-const _day = 86400000;
-int _midnight(int ms) => (ms ~/ _day) * _day;
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
 /// The children of Finance, in the order of the sidebar and of More. Key, label, and what makes it open for someone.
@@ -260,7 +249,7 @@ class ExpensesTab extends StatelessWidget {
               icon: e['reverses'] != null ? Icons.undo : Icons.receipt_outlined,
               tint: e['reverses'] != null || reversed.contains(hexOf(e['id'])) ? Tint.muted : Tint.amber,
               title: '${e['payee']} · ${e['cname'] ?? ''}',
-              meta: '${when(e['day'] as int?)} · ${payMethod(e['method'])}${e['reference'] != null ? ' · ${e['reference']}' : ''}${e['reverses'] != null ? ' · reversal: ${e['reason']}' : reversed.contains(hexOf(e['id'])) ? ' · reversed' : ''}',
+              meta: '${when(e['day'] as int?)} · ${payMethod(e['method'])}${e['voucher'] != null ? ' · voucher ${e['voucher']}' : ''}${e['reference'] != null ? ' · ${e['reference']}' : ''}${e['reverses'] != null ? ' · reversal: ${e['reason']}' : reversed.contains(hexOf(e['id'])) ? ' · reversed' : ''}',
               right: '${e['reverses'] != null ? '−' : ''}${s.cash(e['amount'] as int?)}',
               waiting: e['staff'] == null,
               onTap: () => go(context, ExpensePage(id: hexOf(e['id']))),
@@ -275,43 +264,6 @@ class ExpensesTab extends StatelessWidget {
 int _monthOf(int? ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms ?? 0);
   return d.year * 100 + d.month;
-}
-
-Future<void> addExpense(BuildContext context) async {
-  final s = School.of(context);
-  final cats = s.db.select('SELECT id, name FROM categories ORDER BY builtin DESC, name');
-  final deps = s.db.select('SELECT id, name FROM departments ORDER BY name');
-  if (cats.isEmpty) return;
-  final id = newId();
-  final ok = await openForm(
-    context,
-    title: 'Add expense',
-    submit: 'Add',
-    fields: [
-      FieldSpec('category', 'Category', type: FieldType.select, required: true, value: hexOf(cats.first['id']), options: [for (final c in cats) (hexOf(c['id']), c['name'] as String)]),
-      FieldSpec('day', 'Date', type: FieldType.date, required: true, value: _midnight(_now())),
-      const FieldSpec('amount', 'Amount', type: FieldType.money, required: true),
-      wordField('payee', 'Paid to', required: true, allowOther: true, used: used(s.db, 'expenses', 'payee')),
-      FieldSpec('method', 'How', type: FieldType.select, required: true, value: '0', options: [for (final m in payMethods) ('${m.$1}', m.$2)]),
-      const FieldSpec('reference', 'Reference', max: 80),
-      if (deps.isNotEmpty) FieldSpec('department', 'Department', type: FieldType.select, options: [('', 'None'), for (final d in deps) (hexOf(d['id']), d['name'] as String)]),
-      const FieldSpec('note', 'Note', max: 500),
-    ],
-    onSubmit: (v) async {
-      final amount = centsOf(v.text('amount'));
-      if (amount == null || amount < 1) throw ApiError(0, 'bad_args', 'Type an amount above zero.');
-      final day = _midnight(v.ms('day')!);
-      final dep = v.text('department');
-      s.sync.act(
-        'expenses',
-        'post',
-        ExpensesPost(id: id, category: bytesOf(v.text('category')!), day: Int64(day), amount: Int64(amount), payee: v.text('payee')!, method: Int64(int.parse(v.text('method') ?? '0')), reference: v.text('reference'), department: dep == null ? null : bytesOf(dep), note: v.text('note')),
-        what: 'Added the expense for ${v.text('payee')}',
-        local: (l) => l.put('expenses', {'id': id, 'category': bytesOf(v.text('category')!), 'day': day, 'amount': amount, 'payee': v.text('payee'), 'method': int.parse(v.text('method') ?? '0'), 'reference': v.text('reference'), 'department': dep == null ? null : bytesOf(dep), 'note': v.text('note'), 'staff': s.meBytes, 'created': _now()}),
-      );
-    },
-  );
-  if (ok) done('Expense added.', offline: !s.sync.online);
 }
 
 Future<void> reverseExpense(BuildContext context, Map<String, Object?> e) async {

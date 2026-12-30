@@ -11,6 +11,8 @@ import '../ui/scope.dart';
 import 'file_queue.dart';
 import 'finance.dart' show reverseExpense;
 import 'finance_data.dart';
+import 'fin_kit.dart' show tipButton;
+import 'fin_spend.dart' show saveVoucher;
 import 'office_b_common.dart';
 
 class ExpensePage extends StatelessWidget {
@@ -42,6 +44,7 @@ class ExpensePage extends StatelessWidget {
           title: '${e['payee']}',
           subtitle: '${d.cat ?? ''} · ${when(e['day'] as int?)}',
           tools: [
+            tipButton('Payment voucher', Icons.receipt_long_outlined, () => saveVoucher(context, e)),
             if (canReverse) Tip(icon: Icons.undo, label: 'Reverse', onPressed: () => reverseExpense(context, e)),
           ],
           children: [
