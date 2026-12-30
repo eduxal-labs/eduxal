@@ -1,6 +1,5 @@
 // The 48 swatches that classes, teachers, subjects and joint subjects are coloured with: the Console and the School app share them.
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
