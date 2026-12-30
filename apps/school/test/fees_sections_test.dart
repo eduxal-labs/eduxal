@@ -57,9 +57,9 @@ void main() {
       final s = await school();
       await pumpPage(t, s, const FinanceScreen(tab: 'fees'), size: size);
       expect(find.text('Fees and payments'), findsNothing);
-      expect(financeTabs(s.access), isNot(contains('settings')));
+      expect(financeTabs(s.access), contains('fees'));
       for (final (key, name) in [('todo', 'Pending'), ('payments', 'Payments'), ('owing', 'Invoices'), ('waivers', 'Waivers'), ('structures', 'Structures')]) {
-        expect(find.text(name), findsOneWidget, reason: name);
+        expect(find.text(name), findsWidgets, reason: name); // Payments and Structures are also places of Finance
         await t.ensureVisible(find.byKey(ValueKey('fees-$key')));
         await t.tap(find.byKey(ValueKey('fees-$key')));
         await t.pumpAndSettle();

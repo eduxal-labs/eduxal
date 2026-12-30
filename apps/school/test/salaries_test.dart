@@ -629,9 +629,9 @@ void main() {
       expect(find.text('REJECTED · 1'), findsOneWidget);
     });
 
-    test('Finance has a Requests tab where Purchases was, and a plain staff member keeps their own Requests page', () async {
+    test('Finance has a Procurement tab where Purchases was, and a plain staff member keeps their own Requests page', () async {
       final s = await school();
-      expect(financeTabs(s.access), contains('requests'));
+      expect(financeTabs(s.access), contains('procurement'));
       expect(financeTabs(s.access), isNot(contains('purchases')));
       final p = await school(can: plain);
       expect(hasFinance(p.access), isFalse);

@@ -17,6 +17,10 @@ import 'academics.dart' show termSectionsFor;
 import 'finance.dart' show financeTabsOf;
 import 'finance_settings.dart' show canSetFinanceSettings;
 
+/// What each Finance place was called before the fourteen, so that people still find it by the old name.
+const _financeOld = {'dashboard': 'overview home', 'expenditure': 'expenses spending', 'payroll': 'salaries pay staff', 'procurement': 'requests purchases buying orders', 'scholarships': 'waivers bursaries sponsors', 'accounting': 'ledger journals books', 'periods': 'year end close months'};
+
+
 /// One tab of a menu: its key, one-word name and icon.
 class PlaceTab {
   const PlaceTab(this.key, this.label, this.icon);
@@ -220,7 +224,7 @@ List<({String title, String words, IconData icon, String key})> innerPages(Acces
     (title: 'Assignments', words: 'people roles who holds a role cover', icon: _roles.icon, key: 'people.roles.assignments'),
   ],
   for (final t in adminTabsFor(a)) (title: t.label, words: 'administration', icon: t.icon, key: 'admin.${t.key}'),
-  for (final (k, label) in financeTabsOf(a)) (title: label, words: 'finance money', icon: Icons.account_balance_wallet_outlined, key: 'finance.$k'),
+  for (final (k, label) in financeTabsOf(a)) (title: label, words: 'finance money ${_financeOld[k] ?? ''}', icon: Icons.account_balance_wallet_outlined, key: 'finance.$k'),
   for (final t in termSectionsFor(a)) (title: '${t.label} this term', words: 'academics term ${t.key}', icon: t.icon, key: t.key),
   (title: 'Inbox', words: 'notices announcements', icon: Icons.campaign_outlined, key: 'notices.inbox'),
   if (mayWriteNotices(a)) (title: 'Sent notices', words: 'notices announcements drafts readers write', icon: Icons.campaign_outlined, key: 'notices.sent'),

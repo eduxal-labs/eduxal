@@ -94,7 +94,7 @@ void main() {
         expect(hasFinance(s.access), isTrue);
         expect(hasPay(s.access), isTrue);
         await pumpPage(t, s, const FinanceScreen(), size: size);
-        for (final x in ['Overview', 'Fees', 'Expenses', 'Requests', 'Salaries', 'Pay']) {
+        for (final x in ['Dashboard', 'Fees', 'Expenditure', 'Payroll', 'Procurement', 'Settings', 'Pay']) {
           expect(find.text(x), findsWidgets, reason: x);
         }
         await pumpPage(t, s, const FinanceScreen(tab: 'pay'), size: size);
@@ -110,7 +110,7 @@ void main() {
         await pumpPage(t, s, const FinanceScreen(), size: size);
         expect(find.text('Pay'), findsWidgets);
         expect(find.text('Requests'), findsWidgets);
-        expect(find.text('Overview'), findsNothing);
+        expect(find.text('Dashboard'), findsNothing);
         expect(find.text('Fees'), findsNothing);
         expect(find.text('MY PAYSLIPS'), findsOneWidget, reason: 'opens on Pay');
         await t.tap(find.text('Requests').first);

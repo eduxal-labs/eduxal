@@ -1418,7 +1418,7 @@ message WaiversAward {
   bytes starts = 7; // 12-byte id
   optional bytes ends = 8; // 12-byte id
   optional sint64 last = 9;
-  string reason = 10;
+  optional string reason = 10;
   message EntriesItem {
     bytes id = 1; // 12-byte id
     bytes student = 2; // 12-byte id

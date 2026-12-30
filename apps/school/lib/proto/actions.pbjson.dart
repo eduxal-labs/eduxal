@@ -6182,7 +6182,15 @@ const WaiversAward$json = {
     {'1': 'starts', '3': 7, '4': 1, '5': 12, '10': 'starts'},
     {'1': 'ends', '3': 8, '4': 1, '5': 12, '9': 4, '10': 'ends', '17': true},
     {'1': 'last', '3': 9, '4': 1, '5': 18, '9': 5, '10': 'last', '17': true},
-    {'1': 'reason', '3': 10, '4': 1, '5': 9, '10': 'reason'},
+    {
+      '1': 'reason',
+      '3': 10,
+      '4': 1,
+      '5': 9,
+      '9': 6,
+      '10': 'reason',
+      '17': true
+    },
     {
       '1': 'entries',
       '3': 11,
@@ -6200,6 +6208,7 @@ const WaiversAward$json = {
     {'1': '_backer'},
     {'1': '_ends'},
     {'1': '_last'},
+    {'1': '_reason'},
   ],
 };
 
@@ -6218,11 +6227,11 @@ final $typed_data.Uint8List waiversAwardDescriptor = $convert.base64Decode(
     'QSHQoHcGVyY2VudBgDIAEoEkgAUgdwZXJjZW50iAEBEhsKBmFtb3VudBgEIAEoEkgBUgZhbW91'
     'bnSIAQESFwoEbGluZRgFIAEoCUgCUgRsaW5liAEBEhsKBmJhY2tlchgGIAEoDEgDUgZiYWNrZX'
     'KIAQESFgoGc3RhcnRzGAcgASgMUgZzdGFydHMSFwoEZW5kcxgIIAEoDEgEUgRlbmRziAEBEhcK'
-    'BGxhc3QYCSABKBJIBVIEbGFzdIgBARIWCgZyZWFzb24YCiABKAlSBnJlYXNvbhJECgdlbnRyaW'
-    'VzGAsgAygLMiouZWR1eGFsLnNjaG9vbC52MS5XYWl2ZXJzQXdhcmQuRW50cmllc0l0ZW1SB2Vu'
-    'dHJpZXMaNwoLRW50cmllc0l0ZW0SDgoCaWQYASABKAxSAmlkEhgKB3N0dWRlbnQYAiABKAxSB3'
-    'N0dWRlbnRCCgoIX3BlcmNlbnRCCQoHX2Ftb3VudEIHCgVfbGluZUIJCgdfYmFja2VyQgcKBV9l'
-    'bmRzQgcKBV9sYXN0');
+    'BGxhc3QYCSABKBJIBVIEbGFzdIgBARIbCgZyZWFzb24YCiABKAlIBlIGcmVhc29uiAEBEkQKB2'
+    'VudHJpZXMYCyADKAsyKi5lZHV4YWwuc2Nob29sLnYxLldhaXZlcnNBd2FyZC5FbnRyaWVzSXRl'
+    'bVIHZW50cmllcxo3CgtFbnRyaWVzSXRlbRIOCgJpZBgBIAEoDFICaWQSGAoHc3R1ZGVudBgCIA'
+    'EoDFIHc3R1ZGVudEIKCghfcGVyY2VudEIJCgdfYW1vdW50QgcKBV9saW5lQgkKB19iYWNrZXJC'
+    'BwoFX2VuZHNCBwoFX2xhc3RCCQoHX3JlYXNvbg==');
 
 @$core.Deprecated('Use waiversApproveManyDescriptor instead')
 const WaiversApproveMany$json = {

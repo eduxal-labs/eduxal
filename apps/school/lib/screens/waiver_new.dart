@@ -147,11 +147,11 @@ class _NewWaiverPageState extends State<NewWaiverPage> {
       s.sync.act(
         'waivers',
         'award',
-        WaiversAward(batch: newId(), kind: Int64(kind), percent: percent == null ? null : Int64(percent), amount: amount == null ? null : Int64(amount), line: line, backer: backer, starts: starts, ends: ends, last: last == null ? null : Int64(last), reason: reason ?? waiverKinds[kind.clamp(0, 4)], entries: [for (final e in entries) WaiversAward_EntriesItem(id: e.id, student: bytesOf(e.h.id))]),
+        WaiversAward(batch: newId(), kind: Int64(kind), percent: percent == null ? null : Int64(percent), amount: amount == null ? null : Int64(amount), line: line, backer: backer, starts: starts, ends: ends, last: last == null ? null : Int64(last), reason: reason, entries: [for (final e in entries) WaiversAward_EntriesItem(id: e.id, student: bytesOf(e.h.id))]),
         what: 'Asked for ${_who.length == 1 ? 'an award' : '${_who.length} awards'}',
         local: (l) {
           for (final e in entries) {
-            l.put('waivers', {'id': e.id, 'student': bytesOf(e.h.id), 'kind': kind, 'percent': percent, 'amount': amount, 'line': line, 'sponsor': sponsor, 'starts': starts, 'ends': ends, 'reason': reason ?? waiverKinds[kind.clamp(0, 4)], 'last': last, 'staff': null, 'created': DateTime.now().millisecondsSinceEpoch, 'ended': null, 'backer': backer, 'asker': s.meBytes});
+            l.put('waivers', {'id': e.id, 'student': bytesOf(e.h.id), 'kind': kind, 'percent': percent, 'amount': amount, 'line': line, 'sponsor': sponsor, 'starts': starts, 'ends': ends, 'reason': reason ?? '', 'last': last, 'staff': null, 'created': DateTime.now().millisecondsSinceEpoch, 'ended': null, 'backer': backer, 'asker': s.meBytes});
           }
         },
       );

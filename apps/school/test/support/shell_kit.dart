@@ -157,7 +157,7 @@ const _ask = [('purchases', 'create')];
 
 /// The twelve kinds of person every menu is checked for.
 const whos = <Who>[
-  Who('owner', owner: true, dests: ['people', 'academics', 'finance', 'notices', 'library', 'labs', 'kitchen', 'stores', 'equipment', 'admin'], people: ['students', 'staff', 'guardians', 'departments', 'roles'], admin: ['settings', 'health', 'discipline', 'history'], finance: ['overview', 'fees', 'expenses', 'requests', 'salaries'], academics: ['grades', 'exams', 'timetable']),
+  Who('owner', owner: true, dests: ['people', 'academics', 'finance', 'notices', 'library', 'labs', 'kitchen', 'stores', 'equipment', 'admin'], people: ['students', 'staff', 'guardians', 'departments', 'roles'], admin: ['settings', 'health', 'discipline', 'history'], finance: ['dashboard', 'fees', 'payments', 'receipts', 'expenditure', 'budgets', 'accounting', 'bank', 'payroll', 'scholarships', 'procurement', 'reports', 'periods', 'settings'], academics: ['grades', 'exams', 'timetable']),
   Who(
     'head',
     can: [
@@ -179,7 +179,7 @@ const whos = <Who>[
     dests: ['people', 'finance', 'notices', 'admin'],
     people: ['students', 'guardians'],
     admin: ['settings'],
-    finance: ['overview', 'fees', 'expenses', 'requests', 'salaries', 'pay'],
+    finance: ['dashboard', 'fees', 'expenditure', 'payroll', 'procurement', 'settings', 'pay'],
   ),
   Who('teacher', can: [('notices', 'list'), ('timetables', 'list'), ..._pay, ..._ask], me: {'staff', 'teacher'}, dests: ['classes', 'academics', 'finance', 'notices'], finance: ['pay', 'requests'], academics: ['grades']),
   Who('class teacher', can: [('notices', 'list'), ('students', 'list'), ('students', 'view'), ('guardians', 'list'), ('guardians', 'contact')], me: {'staff', 'teacher'}, dests: ['classes', 'people', 'academics', 'notices'], people: ['students', 'guardians'], academics: ['grades']),
