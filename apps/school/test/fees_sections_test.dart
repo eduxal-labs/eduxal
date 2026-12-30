@@ -277,20 +277,27 @@ void main() {
       StatefulBuilder(
         builder: (c, x) {
           set = x;
-          return SizedBox(width: 252, child: SideNav(dests: destsFor(s.access), section: section, onOpen: opened.add));
+          return SizedBox(width: 252, child: SideNav(nodes: navOf(s.access, hasCurrentTerm: false), section: section, onOpen: opened.add, onOpenChild: opened.add));
         },
       ),
       size: const Size(1280, 900),
     );
-    // People, Academics, Finance, Notices and Administration are plain rows that open directly; only the groups open and close
+    // People, Finance and Administration open and close with their tabs as rows inside; Notices is a plain row
     for (final x in ['People', 'Finance', 'Notices', 'Administration']) {
       expect(find.text(x), findsOneWidget, reason: x);
     }
     for (final k in ['people', 'finance', 'notices', 'admin']) {
       expect(find.byKey(ValueKey('nav-$k')), findsOneWidget, reason: k);
     }
+    await t.tap(find.text('Notices'));
+    expect(opened, ['notices'], reason: 'a single place opens straight away');
+    opened.clear();
     await t.tap(find.text('People'));
-    expect(opened, ['people'], reason: 'opens straight away, no accordion');
+    await t.pumpAndSettle();
+    expect(opened, ['people.students'], reason: 'opens on its first tab');
+    expect(find.text('Guardians'), findsOneWidget, reason: 'the tabs are rows inside');
+    await t.tap(find.text('Guardians'));
+    expect(opened.last, 'people.guardians');
     opened.clear();
     expect(find.text('Library'), findsNothing);
     expect(find.text('Stores'), findsNothing);

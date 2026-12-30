@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../data/takes.dart';
@@ -20,7 +21,8 @@ import 'joints_ui.dart';
 import 'office_b_common.dart' show Toggle;
 
 /// May this person set up subjects (add their own, say which are optional, make joint subjects)?
-bool maySetUpSubjects(SchoolCtx s) => s.access.anywhere('subjects', 'setup') || s.access.anywhere('subjects', 'add');
+bool maySetUpSubjects(SchoolCtx s) => mayManageSubjects(s.access);
+bool mayManageSubjects(Access a) => a.anywhere('subjects', 'setup') || a.anywhere('subjects', 'add');
 
 class SubjectRow {
   SubjectRow({
@@ -97,8 +99,11 @@ GradeData loadGrade(Db db, String? wanted) {
 }
 
 class SubjectsPage extends StatefulWidget {
-  const SubjectsPage({super.key, this.grade});
+  const SubjectsPage({super.key, this.grade, this.embedded = false});
   final String? grade;
+
+  /// Opened from the menu as a place of its own (no back button), not as a page on top of another.
+  final bool embedded;
   @override
   State<SubjectsPage> createState() => _SubjectsPageState();
 }
@@ -137,6 +142,7 @@ class _SubjectsPageState extends State<SubjectsPage> {
             if (x.optional) x,
         ];
         return DrillPage(
+          root: widget.embedded,
           title: 'Subjects',
           subtitle: g == null ? null : d.grades.firstWhere((x) => x.id == g).name,
           actions: [

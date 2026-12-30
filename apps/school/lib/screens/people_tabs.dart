@@ -32,6 +32,7 @@ import 'school_directory.dart';
 import 'specialties.dart';
 import 'records_kit.dart' show pickAction, pickFrom;
 import '../proto/actions.pb.dart';
+import '../ui/nav.dart' show NavShows;
 
 /// The People menu: its tabs, with Departments left out while there is none and no right to make one.
 class PeoplePlace extends StatelessWidget {
@@ -256,7 +257,9 @@ class _StaffPlaceState extends State<StaffPlace> {
           children: [
             // no title (the menu and the tabs say where one is): the tabs, the invites waiting, the filter and the add button share one row
             ListPage(
-              tabs: ConstrainedBox(
+              tabs: NavShows.has(context, 'people.staff')
+                  ? null
+                  : ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: wide ? 360 : double.infinity),
                 child: Segments<String>(
                   items: const [('subordinate', 'Subordinate'), ('teachers', 'Teachers')],

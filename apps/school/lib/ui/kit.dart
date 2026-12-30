@@ -588,9 +588,13 @@ class DrillPage extends StatelessWidget {
     this.fab,
     this.nav,
     this.make,
+    this.root = false,
   });
   final String title;
   final String? subtitle;
+
+  /// A place of the menu itself, not a page on top of another: no back button of its own on a wide screen.
+  final bool root;
 
   /// The maker the page belongs to: in a Test school its owner gets Generate next to the main action.
   final Make? make;
@@ -649,8 +653,7 @@ class DrillPage extends StatelessWidget {
       body: SectionPage(
         rail: rail,
         children: [
-          Align(alignment: Alignment.centerLeft, child: const BackSquare()),
-          const SizedBox(height: 6),
+          if (!root) ...[Align(alignment: Alignment.centerLeft, child: const BackSquare()), const SizedBox(height: 6)],
           Heading(
             title,
             subtitle: subtitle,

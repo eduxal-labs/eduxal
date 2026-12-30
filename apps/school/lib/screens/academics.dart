@@ -26,6 +26,7 @@ import 'office_terms.dart' show TermsArea;
 import 'places.dart' show termKeys;
 import 'school_timetable.dart' show TimetablePage;
 import '../data/db.dart';
+import '../ui/nav.dart' show NavShows;
 
 /// The term a section inside a term page shows.
 class TermScope extends InheritedWidget {
@@ -338,7 +339,9 @@ class _TermPageState extends State<TermPage> {
                   barPadding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
                   row: (c, ch) => TabsRow(
                     padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
-                    tabs: Segments<String>(items: [for (final x in sections) (x.key, x.label)], value: sections[at].key, expand: false, onChanged: (k) => setState(() => _key = k)),
+                    tabs: NavShows.has(context, 'academics') && widget.term.id == currentTerm(s.db)?.id
+                        ? null
+                        : Segments<String>(items: [for (final x in sections) (x.key, x.label)], value: sections[at].key, expand: false, onChanged: (k) => setState(() => _key = k)),
                     tools: ch.tools,
                     filter: ch.filter,
                     add: ch.add,
