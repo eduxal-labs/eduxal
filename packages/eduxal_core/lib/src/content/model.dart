@@ -6,7 +6,7 @@ import '../api/client.dart' show Json;
 
 /// An image or video file of a lesson.
 class Media {
-  Media(this.id, this.kind, this.type, {this.size, this.width, this.height, this.alt, this.seconds, this.poster, this.source});
+  Media(this.id, this.kind, this.type, {this.size, this.width, this.height, this.alt, this.seconds, this.poster, this.source, this.script = const [], this.silent});
   final String id;
   final String kind; // image | video
   final String type; // MIME
@@ -39,6 +39,29 @@ class Media {
         );
       }(),
   };
+}
+
+/// One line of a narrated video's words, from `at` seconds until the next line starts.
+class ScriptLine {
+  const ScriptLine(this.at, this.say);
+  final double at;
+  final String say;
+
+  /// Old or odd content is fine: anything that is not a list of { at, say } gives what could be read, in time order.
+  static List<ScriptLine> listOf(Object? v) {
+    if (v is! List) return const [];
+    final out = <ScriptLine>[];
+    for (final e in v) {
+      if (e is! Map) continue;
+      final at = e['at'], say = e['say'];
+      if (at is! num || say is! String || at < 0) continue;
+      out.add(ScriptLine(at.toDouble(), say));
+    }
+    out.sort((a, b) => a.at.compareTo(b.at));
+    return out;
+  }
+
+  Map<String, dynamic> toJson() => {'at': at, 'say': say};
 }
 
 /// The web address a lesson file came from, with its credit and licence when known.

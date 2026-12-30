@@ -15,6 +15,7 @@ import 'content_widgets.dart';
 import 'lesson_editor.dart';
 import 'jobs_widgets.dart';
 import 'lesson_questions.dart';
+import 'voice.dart';
 
 /// The lesson's facts, then its workspace.
 class LessonDetail extends StatelessWidget {
@@ -244,6 +245,40 @@ class _ContentTabState extends State<ContentTab> {
     await _changed();
   }
 
+  Future<void> _recordVoice(ItemData it, String videoId) async {
+    if (_busy) return;
+    final base = readLesson(it.draft?.obj('content') ?? it.liveDoc?.obj('content'), widget.lesson.str('name'));
+    if (it.sentBack && _status == 0) {
+      setState(() => _busy = true);
+      final ok = await startFix('lessons', _id);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _fixRound++;
+        if (ok) _fixing = true;
+      });
+      if (!ok) return;
+    }
+    final saved = await openVoice(
+      context,
+      lesson: _id,
+      media: videoId,
+      title: base.title,
+      canSubmit: _may('submit for review'),
+      inReview: _status == 1,
+      onSave: (joined, submit) async {
+        final doc = withVoice(base, videoId, joined);
+        final problem = lessonProblem(doc);
+        if (problem != null) throw problem;
+        await _save(doc, submit);
+      },
+    );
+    if (saved != true && _fixing) {
+      endFix('lessons', _id);
+      if (mounted) setState(() => _fixing = false);
+    }
+  }
+
   void _submit() => _act(() async {
     await api.submit('lessons', _id, _it!.latest!.str('version'));
     toast('Sent for review. Three approvals publish it.');
@@ -342,7 +377,11 @@ class _ContentTabState extends State<ContentTab> {
             style: Ex.mutedSmall,
           ),
           const SizedBox(height: 12),
-          ContentView(kind: 'lessons', content: v.obj('content'), title: name, lesson: _id),
+          // "Record voice" only on the newest version: it is the one a new version is made from.
+          VoiceHooks(
+            record: _may('edit') && _status != 3 && (!liveShown || it.draftV == null) ? (id) => _recordVoice(it, id) : null,
+            child: ContentView(kind: 'lessons', content: v.obj('content'), title: name, lesson: _id),
+          ),
         ],
       ],
     );

@@ -24,6 +24,7 @@ Section: education
 Priority: optional
 Architecture: amd64
 Depends: libgtk-3-0, zenity | kdialog
+Recommends: ffmpeg, pulseaudio-utils
 Maintainer: Eduxal <support@eduxal.com>
 Homepage: https://eduxal.com
 Description: Eduxal Console

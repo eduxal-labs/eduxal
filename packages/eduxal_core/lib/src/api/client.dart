@@ -13,6 +13,14 @@ import 'tokens.dart';
 
 typedef Json = Map<String, dynamic>;
 
+/// One file part of a multipart/form-data upload.
+class FormFile {
+  const FormFile(this.field, this.bytes, this.name);
+  final String field;
+  final Uint8List bytes;
+  final String name;
+}
+
 class ApiError implements Exception {
   ApiError(this.status, this.code, this.message, {this.data = const {}});
   final int status;
@@ -55,6 +63,14 @@ String errorText(Object? e) {
     if (inUse[e.code] != null) return inUse[e.code]!;
     if (e.code == 'submitted') return 'The applicant has already handed this trial in, so it stays.';
     if (e.code == 'credentials_rejected') return 'Safaricom rejected these keys. Check the consumer key, secret and passkey.';
+    // Joining a recorded voice to a lesson video (System voice route).
+    if (e.code == 'not_h264_mp4') return 'This video cannot be given a voice: it must be an MP4 with an H.264 picture.';
+    if (e.code == 'bad_clip') {
+      final l = e.data['line'];
+      return 'One recording could not be used${l is num ? ' (line ${l.toInt() + 1})' : ''}. Record it again.';
+    }
+    if (e.code == 'mixed_clips') return 'The recordings do not match each other. Record them all again on the same microphone.';
+    if (e.code == 'too_large') return 'The voice and video together are too big. Use fewer or shorter lines.';
     if (e.code == 'invalid_content') return 'Not saved: ${e.message}';
     if (e.code == 'last_admin') {
       return 'Not changed: nobody else could manage roles afterwards. Give another active staff member role management first.';
@@ -107,17 +123,26 @@ class ApiClient {
     return Uri.parse('$base$path').replace(queryParameters: q.isEmpty ? null : q);
   }
 
-  Future<http.Response> _send(String method, String path, {Map<String, Object?>? query, Object? body, Uint8List? raw, String? rawType, String? bearer}) {
-    final req = http.Request(method, uri(path, query));
-    if (bearer != null) req.headers['authorization'] = 'Bearer $bearer';
-    if (raw != null) {
-      req.bodyBytes = raw;
-      req.headers['content-type'] = rawType ?? 'application/octet-stream';
-    } else if (body != null) {
-      req.body = jsonEncode(body);
-      req.headers['content-type'] = 'application/json';
+  Future<http.Response> _send(String method, String path, {Map<String, Object?>? query, Object? body, Uint8List? raw, String? rawType, String? bearer, Map<String, String>? fields, List<FormFile>? form}) {
+    final http.BaseRequest req;
+    if (form != null) {
+      // Files are read once by a request, so a retry builds a new one; the content type is multipart's own.
+      req = http.MultipartRequest(method, uri(path, query))
+        ..fields.addAll(fields ?? const {})
+        ..files.addAll([for (final f in form) http.MultipartFile.fromBytes(f.field, f.bytes, filename: f.name)]);
+    } else {
+      final r = http.Request(method, uri(path, query));
+      if (raw != null) {
+        r.bodyBytes = raw;
+        r.headers['content-type'] = rawType ?? 'application/octet-stream';
+      } else if (body != null) {
+        r.body = jsonEncode(body);
+        r.headers['content-type'] = 'application/json';
+      }
+      req = r;
     }
-    return _http.send(req).then(http.Response.fromStream).timeout(const Duration(seconds: 45)).then((r) {
+    if (bearer != null) req.headers['authorization'] = 'Bearer $bearer';
+    return _http.send(req).then(http.Response.fromStream).timeout(Duration(seconds: form != null ? 300 : 45)).then((r) {
       if (!online.value) online.value = true;
       return r;
     }, onError: (Object e) {
@@ -176,18 +201,20 @@ class ApiClient {
     String? rawType,
     String? bearer,
     bool auth = true,
+    Map<String, String>? fields,
+    List<FormFile>? form,
   }) async {
     if (!auth || bearer != null) {
-      return _parse<T>(await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: bearer));
+      return _parse<T>(await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, fields: fields, form: form, bearer: bearer));
     }
     var t = tokens.value;
     if (t == null) throw ApiError(401, 'missing_token', 'sign in first');
     final write = method != 'GET' && method != 'HEAD';
     if (write && cache != null && !online.value) throw ApiError(0, 'offline', 'You are offline');
     if (t.expires > 0 && t.expires - DateTime.now().millisecondsSinceEpoch < 30000 && await refresh()) t = tokens.value!;
-    var res = await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: t.access);
+    var res = await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, fields: fields, form: form, bearer: t.access);
     if (res.statusCode == 401 && await refresh()) {
-      res = await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, bearer: tokens.value!.access);
+      res = await _send(method, path, query: query, body: body, raw: raw, rawType: rawType, fields: fields, form: form, bearer: tokens.value!.access);
     }
     final out = _parse<T>(res);
     if (write) onWrote?.call(method, path);

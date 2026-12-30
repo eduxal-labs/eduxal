@@ -182,6 +182,28 @@ class LessonDoc {
   final Map<String, Json> media;
 }
 
+/// The lesson with a video's voice swapped in (the voice contract): every video block that showed [videoId] shows
+/// the joined video instead, and its media entry becomes the joined video's (id, size, seconds, script, silent
+/// original) with the description, cover and source kept. Pass the current latest content as [base].
+LessonDoc withVoice(LessonDoc base, String videoId, Json joined) {
+  final id = '${joined['id']}';
+  const own = {'size', 'width', 'height', 'seconds', 'script', 'silent'};
+  final entry = <String, dynamic>{
+    for (final e in (base.media[videoId] ?? const <String, dynamic>{}).entries)
+      if (!own.contains(e.key)) e.key: e.value,
+    'kind': 'video',
+    'type': (joined['type'] as String?) ?? 'video/mp4',
+    for (final k in own)
+      if (joined[k] != null) k: joined[k],
+  };
+  return LessonDoc(
+    title: base.title,
+    objectives: base.objectives,
+    blocks: [for (final b in base.blocks) b.type == 'video' && b.media == videoId ? (b.copy()..media = id) : b],
+    media: {...base.media, id: entry},
+  );
+}
+
 /// Reads lesson JSON (old { sections } drafts are read as heading and text blocks).
 LessonDoc readLesson(Map<String, dynamic>? content, [String fallbackTitle = '']) {
   final c = content ?? const <String, dynamic>{};

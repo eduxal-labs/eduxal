@@ -2,6 +2,7 @@
 // Answers are plain JSON maps; field names and status numbers are documented next to each group
 // and in format_labels.dart. Ids are 24-char hex; times are Unix ms; money is integer cents.
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:eduxal_core/eduxal_core.dart';
@@ -369,6 +370,18 @@ class StaffApi {
   /// Uploads an image or video for a lesson and its questions: { id, kind, type, size }.
   Future<Json> uploadMedia(String lesson, Uint8List bytes, String mime) async =>
       await c.request<Json>('POST', '/system/lessons/$lesson/media', raw: bytes, rawType: mime);
+
+  /// The silent original of a narrated video and its script (times on the silent video): { silent, script | null }.
+  Future<Json> voiceInfo(String lesson, String media) async => (await c.request<Json?>('GET', '/system/lessons/$lesson/media/$media/voice')) ?? {};
+
+  /// Joins one recording per script line to the lesson's silent video (does not change the lesson):
+  /// { id, kind, type, size, width, height, seconds, silent, script, starts }.
+  Future<Json> joinVoice(String lesson, String media, List<Json> script, List<Uint8List> clips) async => await c.request<Json>(
+    'POST',
+    '/system/lessons/$lesson/media/$media/voice',
+    fields: {'script': jsonEncode(script)},
+    form: [for (var i = 0; i < clips.length; i++) FormFile('clip$i', clips[i], 'line$i.m4a')],
+  );
 
   /// A lesson's image or video. Files never change, so they are kept in memory once fetched.
   Future<Uint8List> media(String lesson, String id) {

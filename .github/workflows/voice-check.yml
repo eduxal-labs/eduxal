@@ -1,0 +1,51 @@
+# Analysis and tests only, for the branch claude/voice (lesson videos with a recorded voice). It builds nothing,
+# publishes nothing and touches no release. Run it by hand from any branch with "Run workflow".
+
+name: Voice check
+
+on:
+  push:
+    branches: ['claude/voice']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/eduxal_core } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  staff:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/staff } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  school:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/school } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      # filled_paper_test reads the QR codes back from the PDF with pdftoppm
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: flutter test

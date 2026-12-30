@@ -424,11 +424,41 @@ Future<Uint8List?> loadMedia(String lesson, String id) async {
   }
 }
 
-/// Videos open in the device's player (Console has no inline player).
+/// Lets a lesson video offer "Record voice" under it: set by the lesson page where the person may edit the lesson.
+class VoiceHooks extends InheritedWidget {
+  const VoiceHooks({super.key, required this.record, required super.child});
+  final void Function(String videoId)? record;
+  static void Function(String videoId)? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<VoiceHooks>()?.record;
+  @override
+  bool updateShouldNotify(VoiceHooks old) => old.record != record;
+}
+
 /// Lesson videos play in place (core LessonPlayer: the video's shape, at most 70% of the screen high, controls and
-/// full screen; Windows and Linux through fvp); the editor's own tiles stay posters (MediaVideo).
-Widget videoTile(BuildContext context, String lesson, cx.Media video, cx.Media? poster) =>
-    cx.LessonPlayer(key: ValueKey('video:${video.id}'), load: loadMedia, lesson: lesson, video: video, poster: poster);
+/// full screen; Windows and Linux through fvp); the editor's own tiles stay posters (MediaVideo). Where the person
+/// may edit the lesson, a "Record voice" button sits under the video.
+Widget videoTile(BuildContext context, String lesson, cx.Media video, cx.Media? poster) {
+  final player = cx.LessonPlayer(key: ValueKey('video:${video.id}'), load: loadMedia, lesson: lesson, video: video, poster: poster);
+  final record = VoiceHooks.of(context);
+  if (record == null) return player;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      player,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () => record(video.id),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            icon: const Icon(LucideIcons.mic, size: 18),
+            label: Text(video.narrated ? 'Record voice again' : 'Record voice'),
+          ),
+        ),
+      ),
+    ],
+  );
+}
 
 class LessonView extends StatelessWidget {
   const LessonView({super.key, required this.doc, this.other});
