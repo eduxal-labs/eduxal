@@ -164,14 +164,14 @@ void main() {
     testWidgets('the Add button of a wide page', (t) async {
       await setUpSchool(t);
       await pumpPage(t, s, area(), size: const Size(1280, 800));
-      await t.tap(find.text('Admit a student'));
+      await t.tap(find.byTooltip('Admit a student'));
       await t.pumpAndSettle();
       expect(find.text('Manual'), findsOneWidget);
       expect(find.text('Generate'), findsOneWidget);
       await t.tap(find.text('Manual'));
       await t.pumpAndSettle();
       expect(tapped, ['manual']);
-      await t.tap(find.text('Admit a student'));
+      await t.tap(find.byTooltip('Admit a student'));
       await t.pumpAndSettle();
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
@@ -222,7 +222,7 @@ void main() {
     testWidgets('offline, the choice still shows from what the school said before, and the sheet says it needs a connection', (t) async {
       await setUpSchool(t, online: false);
       await pumpPage(t, s, area(), size: const Size(1280, 800));
-      await t.tap(find.text('Admit a student'));
+      await t.tap(find.byTooltip('Admit a student'));
       await t.pumpAndSettle();
       await t.tap(find.text('Generate'));
       await t.pumpAndSettle();

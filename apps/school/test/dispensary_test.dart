@@ -224,13 +224,13 @@ void main() {
     expect(find.text('Paracetamol × 50'), findsOneWidget);
   });
 
-  testWidgets('wide: the same tabs in the page frame, with Restock at the top right', (t) async {
+  testWidgets('wide: the same tabs in the page frame, with Restock (an icon button) at the top right', (t) async {
     final s = await school();
     seed(s);
     await open(t, s, size: const Size(1280, 900));
     expect(find.text('Dispensary'), findsOneWidget);
     expect(find.text('Restock'), findsNothing);
     await tab(t, 'Stock');
-    expect(find.widgetWithText(FilledButton, 'Restock'), findsOneWidget);
+    expect(find.byTooltip('Restock'), findsOneWidget, reason: 'the + is an icon button with a tooltip, not a wordy button');
   });
 }

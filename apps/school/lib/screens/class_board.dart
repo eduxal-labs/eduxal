@@ -16,7 +16,8 @@ import '../ui/scope.dart';
 import 'children_data.dart' show todayUtc;
 import 'classes_data.dart';
 import 'grades_stats.dart' show gradeStats;
-import 'home_board.dart' show Mini, MiniRow, Tile, TileDeck;
+import 'home_board.dart' show Mini, Tile;
+import 'stats_strip.dart';
 
 /// The tab each class was left on while the app is open (key: the class's id).
 final Map<String, String> classTabMemory = {};
@@ -338,59 +339,14 @@ class ClassBoard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TileDeck(tiles: tiles, compact: !wide),
-        SizedBox(height: wide ? 14 : 6),
-        if (wide) MiniRow(minis: minis) else _Chips(minis: minis),
+        // every number, in one low strip; the full tiles and charts open from it
+        StatsStrip(tiles: tiles, minis: minis, title: 'Numbers of this class'),
         const SizedBox(height: 4),
       ],
     );
   }
 }
 
-/// The small numbers on a phone: one line of chips that scrolls sideways, so they take no height.
-class _Chips extends StatelessWidget {
-  const _Chips({required this.minis});
-  final List<Mini> minis;
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 36,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      itemCount: minis.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 8),
-      itemBuilder: (context, i) {
-        final m = minis[i];
-        return Semantics(
-          label: '${m.label}: ${m.value}',
-          button: m.onTap != null,
-          excludeSemantics: true,
-          child: Material(
-            color: Ex.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999), side: const BorderSide(color: kCardBorder)),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: m.onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(m.icon, size: 14, color: m.tint == Tint.muted ? kMuted : m.tint.fg),
-                    const SizedBox(width: 6),
-                    Text(m.value, style: Ex.text(size: 13.5, weight: FontWeight.w700)),
-                    const SizedBox(width: 5),
-                    Text(m.label, style: Ex.text(size: 12.5, color: kMuted)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    ),
-  );
-}
 
 /// What needs doing now, as short buttons above the tabs.
 typedef NowItem = ({String text, Tone tone, VoidCallback onTap});

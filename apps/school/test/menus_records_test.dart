@@ -252,7 +252,7 @@ void main() {
         expect(find.text('A draft'), findsOneWidget);
         expect(find.text('DRAFTS'), findsOneWidget);
         expect(find.textContaining('have read it'), findsOneWidget);
-        expect(label == 'wide' ? find.text('Write') : find.byTooltip('Write'), findsOneWidget);
+        expect(find.byTooltip('Write'), findsOneWidget);
         expect(t.takeException(), isNull);
       });
     }

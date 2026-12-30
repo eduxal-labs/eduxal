@@ -2,11 +2,12 @@
 // number: no data says 0, and a small class shows counts, not percentages.
 import 'package:eduxal_school/screens/class_board.dart';
 import 'package:eduxal_school/screens/classes_register.dart' show RegisterPage;
+import 'package:eduxal_school/screens/stats_strip.dart';
 import 'package:eduxal_school/screens/classes_stream.dart';
 import 'package:eduxal_school/screens/grades.dart';
 import 'package:eduxal_school/data/days.dart' show isSchoolDay;
 import 'package:eduxal_school/data/ids.dart' show hexOf;
-import 'package:eduxal_school/ui/kit.dart' show Segments;
+import 'package:eduxal_school/ui/kit.dart' show Segments, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,8 +22,17 @@ Future<void> open(WidgetTester t, SchoolCtx s, Widget page, {Size size = const S
 
 const phone = Size(390, 844), small = Size(320, 568), wide = Size(1280, 800), tall = Size(1280, 1800);
 
+/// The numbers are one low strip; the full tiles and charts (legends, sub lines) open from its Charts button.
+Future<void> charts(WidgetTester t) async {
+  await t.tap(find.byTooltip('Charts'));
+  await t.pumpAndSettle();
+}
+
 void main() {
-  setUp(classTabMemory.clear);
+  setUp(() {
+    classTabMemory.clear();
+    forgetOpenDialogs();
+  });
 
   group('the teacher', () {
     testWidgets('sees the board with every number, then the tabs they may use', (t) async {
@@ -32,9 +42,10 @@ void main() {
         expect(find.textContaining(x), findsWidgets, reason: x);
       }
       expect(find.text('30'), findsWidgets, reason: 'students');
+      expect(find.text('97%'), findsWidgets, reason: '29 of 30 are in today');
+      await charts(t);
       expect(find.textContaining('14 girls'), findsWidgets);
       expect(find.textContaining('16 boys'), findsWidgets);
-      expect(find.text('97%'), findsWidgets, reason: '29 of 30 are in today');
       // tabs: no Reports for a teacher with no report comments to write yet
       for (final x in ['Students', 'Work', 'Attendance', 'Lessons']) {
         expect(find.descendant(of: find.byType(Segments<String>), matching: find.text(x)), findsOneWidget, reason: x);
@@ -45,7 +56,8 @@ void main() {
     testWidgets('girls and boys are compared once each group is big enough, and the page says so in plain words', (t) async {
       final s = await classSchool();
       await open(t, s, StreamPage(stream: stream), size: wide);
-      expect(find.textContaining('Girls +'), findsOneWidget);
+      expect(find.textContaining('Girls +'), findsWidgets);
+      await charts(t);
       expect(find.textContaining('% girls'), findsWidgets);
     });
 
@@ -103,13 +115,20 @@ void main() {
       final s = await classSchool(girls: 2, boys: 2);
       await open(t, s, StreamPage(stream: stream), size: wide);
       expect(find.text('3 of 4'), findsWidgets);
-      expect(find.text('75%'), findsNothing);
+      // (a student's own attendance in the table below may be 75%: it is the class's numbers that stay counts)
+      final strip = find.descendant(of: find.byType(StatsStrip), matching: find.text('75%'));
+      expect(strip, findsNothing);
+      final before = find.text('75%').evaluate().length;
+      await charts(t);
+      expect(find.text('75%').evaluate().length, before, reason: 'the full tiles show no percentage of a small class either');
       expect(find.textContaining('Needs 3 girls and 3 boys'), findsOneWidget);
     });
 
     testWidgets('students of another gender are counted, not hidden', (t) async {
       final s = await classSchool(girls: 5, boys: 5, other: 2);
       await open(t, s, StreamPage(stream: stream), size: wide);
+      expect(find.text('Other'), findsWidgets, reason: 'the strip counts them: 2 Other');
+      await charts(t);
       expect(find.textContaining('2 other'), findsWidgets);
     });
 

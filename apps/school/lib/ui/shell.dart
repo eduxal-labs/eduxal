@@ -23,7 +23,9 @@ import '../data/db.dart';
 import '../session.dart';
 import '../sync/school.dart';
 import 'account.dart';
+import 'account_menu.dart';
 import 'kit.dart';
+import 'tab_icons.dart';
 import 'section_history.dart';
 import 'photo.dart' show MyPhoto;
 import 'logo.dart';
@@ -548,7 +550,7 @@ class _SchoolShellState extends State<SchoolShell> {
       bottomNavigationBar: single || inSchool || sections.length < 2
           ? null
           : CurveBar(
-              items: [for (final s in sections) (s.selectedIcon, s.label)],
+              items: [for (final s in sections) (lightTab(s.selectedIcon), s.label)],
               selected: idx,
               onSelected: (i) => _tab(sections[i].key),
             ),
@@ -588,7 +590,7 @@ class _SchoolShellState extends State<SchoolShell> {
                   else
                     const Spacer(),
                   const Divider(height: 1, color: kLine),
-                  _AccountTile(sync: _sync),
+                  AccountTile(sync: _sync),
                 ],
               ),
             ),
@@ -632,8 +634,6 @@ class _SchoolShellState extends State<SchoolShell> {
                           ),
                         ),
                       ),
-                      _SyncChip(sync: _sync),
-                      const SizedBox(width: 8),
                       NotificationsButton(ctx: ctx),
                     ],
                   ),
@@ -744,7 +744,7 @@ class _NavItem extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: selected || strong ? Ex.ink : kMuted),
+              Icon(lightTab(icon), size: 20, color: selected || strong ? Ex.ink : kMuted),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(label, style: Ex.text(size: 14.5, weight: selected || strong ? FontWeight.w700 : FontWeight.w500, color: selected || strong ? Ex.ink : kBody)),
@@ -799,62 +799,12 @@ class _SchoolSwitcher extends StatelessWidget {
   }
 }
 
-class _AccountTile extends StatelessWidget {
-  const _AccountTile({required this.sync});
-  final SchoolSync sync;
-  @override
-  Widget build(BuildContext context) {
-    final name = session.account.str('name');
-    return InkWell(
-      onTap: () => openAccount(context, school: School.of(context)),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            const MyPhoto(size: 36),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: Ex.text(size: 14, weight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-                  ListenableBuilder(
-                    listenable: sync,
-                    builder: (context, _) => Text(syncLine(sync), style: Ex.text(size: 12, color: kMuted)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 String syncLine(SchoolSync s) => switch (s.link) {
   Link.live => s.waiting > 0 ? 'Sending ${s.waiting}…' : 'Up to date',
   Link.syncing => 'Syncing…',
   Link.connecting => 'Connecting…',
   Link.offline => s.waiting > 0 ? 'Offline · ${s.waiting} waiting' : 'Offline',
 };
-
-class _SyncChip extends StatelessWidget {
-  const _SyncChip({required this.sync});
-  final SchoolSync sync;
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: sync,
-    builder: (context, _) {
-      final off = sync.link == Link.offline;
-      return TextButton.icon(
-        onPressed: () => openAccount(context, school: School.of(context)),
-        icon: Icon(off ? Icons.cloud_off : Icons.cloud_done_outlined, size: 18, color: off ? Tint.amber.fg : Tint.teal.fg),
-        label: Text(syncLine(sync), style: Ex.text(size: 13, weight: FontWeight.w600, color: off ? Tint.amber.fg : Tint.teal.fg)),
-      );
-    },
-  );
-}
 
 class _SyncAvatar extends StatelessWidget {
   const _SyncAvatar({required this.sync});

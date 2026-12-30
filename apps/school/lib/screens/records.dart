@@ -123,16 +123,10 @@ class _RecordsFrameState extends State<RecordsFrame> {
         onAction: now.onAdd == null ? null : () => now.onAdd!(context),
         make: now.make,
         tools: widget.tools,
+        // the tabs, the tools and the + share one row (a menu's page has no title of its own: the sidebar and the tabs say where it is)
+        tabs: tabs.length > 1 ? Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: !isWide(context), onChanged: (v) => setState(() => tab = v)) : null,
         children: [
           if (minis.isNotEmpty) ...[const SizedBox(height: 4), MiniRow(minis: minis), const SizedBox(height: 14)],
-          if (tabs.length > 1)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, onChanged: (v) => setState(() => tab = v)),
-              ),
-            ),
           if (asks && now.key == 'requests') AreaRequests(area: widget.area!) else ...widget.body(context, s, now.key),
           const SizedBox(height: 24),
         ],

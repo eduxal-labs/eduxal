@@ -72,6 +72,7 @@ Future<void> loadRealFonts() async {
   await load('packages/eduxal_core/Inter', ['../../packages/eduxal_core/fonts/Inter.ttf']);
   await load('packages/eduxal_core/PlusJakartaSans', ['../../packages/eduxal_core/fonts/PlusJakartaSans.ttf']);
   await load('packages/lucide_icons_flutter/Lucide', ['$home/.pub-cache/hosted/pub.dev/lucide_icons_flutter-4.0.5/assets/lucide.ttf']);
+  await load('packages/lucide_icons_flutter/Lucide300', ['$home/.pub-cache/hosted/pub.dev/lucide_icons_flutter-4.0.5/assets/build_font/LucideVariable-w300.ttf']);
   await load('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
   await load('Roboto', ['$flutterRoot/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf']);
 }

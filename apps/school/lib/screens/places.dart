@@ -8,6 +8,8 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart';
 import '../ui/kit.dart';
+import '../ui/tab_icons.dart';
+import '../ui/tabs_row.dart';
 import 'academics.dart' show termSectionsFor;
 import 'finance.dart' show financeTabsOf;
 import 'finance_settings.dart' show canSetFinanceSettings;
@@ -172,9 +174,9 @@ class _PlaceFrameState extends State<PlaceFrame> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
+          TabsRow(
             padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
-            child: Align(alignment: Alignment.centerLeft, child: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: false, onChanged: pick)),
+            tabs: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: false, onChanged: pick),
           ),
           Expanded(child: body),
         ],
@@ -183,7 +185,7 @@ class _PlaceFrameState extends State<PlaceFrame> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: body,
-      bottomNavigationBar: tabs.length < 2 ? null : CurveBar(items: [for (final t in tabs) (t.icon, t.label)], selected: tabs.indexOf(now), onSelected: (i) => pick(tabs[i].key)),
+      bottomNavigationBar: tabs.length < 2 ? null : CurveBar(items: [for (final t in tabs) (lightTab(t.icon), t.label)], selected: tabs.indexOf(now), onSelected: (i) => pick(tabs[i].key)),
     );
   }
 }

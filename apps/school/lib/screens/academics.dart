@@ -11,6 +11,8 @@ import '../data/access.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/tab_icons.dart';
+import '../ui/tabs_row.dart';
 import 'children_data.dart' show Term, currentTerm;
 import 'office_a_terms.dart' show createTerm, editTerm;
 import 'office_terms.dart' show nextTermName;
@@ -279,20 +281,17 @@ class _TermPageState extends State<TermPage> {
       child: KeyedSubtree(key: ValueKey(sections[at].key), child: _sectionPage(sections[at].key, s.access)),
     );
     if (isWide(context)) {
+      // the sections are the same row of tabs every other menu has (Segments at the top), not a rail of icons at the side
       return Scaffold(
         appBar: _bar(context),
-        body: Row(
+        body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (sections.length > 1)
-              NavigationRail(
-                selectedIndex: at,
-                labelType: NavigationRailLabelType.all,
-                backgroundColor: Ex.white,
-                onDestinationSelected: (n) => setState(() => _key = sections[n].key),
-                destinations: [for (final x in sections) NavigationRailDestination(icon: Icon(x.icon), label: Text(x.label))],
+              TabsRow(
+                padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
+                tabs: Segments<String>(items: [for (final x in sections) (x.key, x.label)], value: sections[at].key, expand: false, onChanged: (k) => setState(() => _key = k)),
               ),
-            if (sections.length > 1) const VerticalDivider(width: 1, color: kLine),
             Expanded(child: body),
           ],
         ),
@@ -304,7 +303,7 @@ class _TermPageState extends State<TermPage> {
         body: body,
         bottomNavigationBar: sections.length < 2
             ? null
-            : CurveBar(items: [for (final x in sections) (x.icon, x.label)], selected: at, onSelected: (n) => setState(() => _key = sections[n].key)),
+            : CurveBar(items: [for (final x in sections) (lightTab(x.icon), x.label)], selected: at, onSelected: (n) => setState(() => _key = sections[n].key)),
       ),
     );
   }

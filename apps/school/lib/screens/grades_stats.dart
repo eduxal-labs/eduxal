@@ -16,7 +16,8 @@ import '../ui/charts.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'children_data.dart' show todayUtc;
-import 'home_board.dart' show Tile, TileDeck, Mini, MiniRow, BoardTitle;
+import 'home_board.dart' show Tile, Mini, BoardTitle;
+import 'stats_strip.dart';
 
 const _amber = Color(0xFFE0A100);
 
@@ -189,7 +190,7 @@ class GradeStatsView extends StatelessWidget {
             ),
             picture: students == 0
                 ? null
-                : Row(children: [LegendDot(Ex.teal, '${g.girls} girls'), const SizedBox(width: 14), LegendDot(Ex.ink2, '${g.boys} boys')]),
+                : Wrap(spacing: 14, runSpacing: 2, children: [LegendDot(Ex.teal, '${g.girls} girls'), LegendDot(Ex.ink2, '${g.boys} boys')]),
           ),
           Tile(
             icon: LucideIcons.calendarCheck,
@@ -246,9 +247,8 @@ class GradeStatsView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 10),
-            TileDeck(tiles: tiles),
-            const SizedBox(height: 14),
-            MiniRow(minis: minis),
+            // every number, in one low strip; the full tiles and charts open from it
+            StatsStrip(tiles: tiles, minis: minis, title: 'Numbers of this grade'),
             if (streams.length > 1) ...[
               const BoardTitle('Classes compared'),
               for (var i = 0; i < ranked.length; i++) _ClassCard(rank: ranked[i].average == null ? null : i + 1, c: ranked[i], onTap: () => onOpen(ranked[i].id)),

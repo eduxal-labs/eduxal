@@ -12,6 +12,7 @@ import '../sync/school.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/search.dart' show openSearch;
+import '../ui/tabs_row.dart' show AddAction;
 
 /// An Office area's own page: heading, the main action (phone: fixed at the bottom; desktop:
 /// top right), lists, and on desktop a right rail.
@@ -62,14 +63,22 @@ class AreaPage extends StatelessWidget {
     // DrillPage / DestPage, already sit on a Scaffold and are left as they are.
     final loose = route is PageRoute && Scaffold.maybeOf(context) == null;
     final back = wide && route is PageRoute && !route.isFirst;
-    final body = _body(context, wide: wide, back: back);
+    final body = _body(context, wide: wide, back: back, named: loose || back);
     return loose ? _PushedFrame(title: title, wide: wide, child: body) : body;
   }
 
   /// The tools, and the Generate button when the page has no + of its own.
   List<Widget> get allTools => [...tools, if (make != null && action == null) MakeTool(make: make!)];
 
-  Widget _body(BuildContext context, {required bool wide, required bool back}) {
+  /// A create action is a round icon button with a tooltip; any other main action (publish, take) keeps its word.
+  Widget _addButton() {
+    if (icon == Icons.add) return AddAction(action!, onAction, make: make).tip();
+    return make == null
+        ? FilledButton.icon(onPressed: onAction, icon: Icon(icon, size: 18), label: Text(action!))
+        : MakeAnchor(make: make, onManual: onAction, manualTip: action, builder: (c, press) => FilledButton.icon(onPressed: press, icon: Icon(icon, size: 18), label: Text(action!)));
+  }
+
+  Widget _body(BuildContext context, {required bool wide, required bool back, required bool named}) {
     return SectionPage(
       rail: wide ? rail : const [],
       fab: action == null || !asFab ? null : AddFab(tooltip: action!, onPressed: onAction, make: make),
@@ -90,30 +99,49 @@ class AreaPage extends StatelessWidget {
             ],
           )
         else ...[
-          Heading(
-            title,
-            subtitle: subtitle,
-            trailing: allTools.isEmpty && !(wide && action != null)
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
-                      if (wide && action != null) ...[
-                        const SizedBox(width: 8),
-                        make == null
-                            ? FilledButton.icon(onPressed: onAction, icon: Icon(icon, size: 18), label: Text(action!))
-                            : MakeAnchor(make: make, onManual: onAction, manualTip: action, builder: (c, press) => FilledButton.icon(onPressed: press, icon: Icon(icon, size: 18), label: Text(action!))),
+          // A page inside a menu (the sidebar and the tabs say where one is) has no title of its own: its tabs, its tools and its
+          // add button (an icon button at the far right) share one row. A page opened by drilling in keeps its name and Back.
+          if (!named && wide)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (tabs != null || allTools.isNotEmpty || (wide && action != null))
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(alignment: Alignment.centerLeft, child: tabs == null ? const SizedBox.shrink() : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!)),
+                        ),
+                        for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                        if (wide && action != null) ...[const SizedBox(width: 8), _addButton()],
                       ],
-                    ],
-                  ),
-          ),
-          if (tabs != null) ...[
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!),
+                    ),
+                  if (subtitle != null && subtitle!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(subtitle!, style: Ex.text(size: 14.5, color: kMuted))),
+                ],
+              ),
+            )
+          else ...[
+            Heading(
+              title,
+              subtitle: subtitle,
+              trailing: allTools.isEmpty && !(wide && action != null)
+                  ? null
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                        if (wide && action != null) ...[const SizedBox(width: 8), _addButton()],
+                      ],
+                    ),
             ),
+            if (tabs != null) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!),
+              ),
+            ],
           ],
         ],
         const SizedBox(height: 6),
