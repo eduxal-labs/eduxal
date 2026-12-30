@@ -40,7 +40,7 @@ void main() {
       final a4 = await read(t, await make(full));
       expect(a4.size, '842x595', reason: 'A4 on its side');
       expect(a4.pages, greaterThanOrEqualTo(1));
-      for (final w in ['Monday', 'Friday', 'Form 4', 'Form 3', 'Blue', 'Green', 'Red', 'Mathematics', 'ABC', 'Break']) {
+      for (final w in ['Test School', 'Term 1', 'Monday', 'Friday', 'Form 4', 'Form 3', 'Blue', 'Green', 'Red', 'Mathematics', 'ABC', 'Break']) {
         expect(a4.text, contains(w), reason: 'Full prints $w');
       }
       expect(a4.text.contains('Lesson 1'), isFalse, reason: 'no lesson numbers');
