@@ -155,6 +155,16 @@ class AreaPage extends StatelessWidget {
                 child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!),
               ),
             ],
+            // A page with a name of its own, or a phone page with no tabs: the filter button and the bar for what is chosen have a row here.
+            ChromeRow(
+              chrome: chrome,
+              row: (c, ch) => ch.filter == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Align(alignment: Alignment.centerRight, child: ch.filter),
+                    ),
+            ),
           ],
         ],
         const SizedBox(height: 6),
