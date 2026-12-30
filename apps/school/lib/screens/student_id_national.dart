@@ -190,7 +190,7 @@ class NationalIdCard extends StatelessWidget {
                             ),
                             Positioned(
                               left: 34,
-                              top: _h - 56,
+                              top: _h - 46,
                               width: _w - 68,
                               height: 8,
                               child: CustomPaint(
@@ -274,9 +274,9 @@ Color _deepen(Color c) {
 
 TextStyle _label() => const TextStyle(
   fontFamily: _font,
-  fontSize: 10.5,
+  fontSize: 20,
   fontWeight: FontWeight.w600,
-  letterSpacing: 1.3,
+  letterSpacing: .5,
   color: _muted,
   height: 1.1,
 );
@@ -335,7 +335,7 @@ Widget _fit(
   TextStyle st,
   double width, {
   int maxLines = 1,
-  double min = 9,
+  double min = 20,
   TextAlign align = TextAlign.start,
 }) {
   final s = _fitSize(text, st, width, maxLines, min);
@@ -440,25 +440,28 @@ Widget _initialsText(NationalIdData d, _Pal p, double size) {
   );
 }
 
-Widget _cardTitle(_Pal p, double size) => Row(
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    Container(width: 36, height: 1.2, color: p.deep.withValues(alpha: .5)),
-    const SizedBox(width: 12),
-    Text(
-      'STUDENT IDENTITY CARD',
-      style: TextStyle(
-        fontFamily: _font,
-        fontSize: size,
-        fontWeight: FontWeight.w800,
-        letterSpacing: size * .26,
-        color: p.deep,
-        height: 1.1,
+Widget _cardTitle(_Pal p, double size) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(width: 30, height: 1.6, color: p.deep.withValues(alpha: .5)),
+      const SizedBox(width: 12),
+      Text(
+        'STUDENT IDENTITY CARD',
+        style: TextStyle(
+          fontFamily: _font,
+          fontSize: size,
+          fontWeight: FontWeight.w800,
+          letterSpacing: size * .12,
+          color: p.deep,
+          height: 1.1,
+        ),
       ),
-    ),
-    const SizedBox(width: 12),
-    Container(width: 36, height: 1.2, color: p.deep.withValues(alpha: .5)),
-  ],
+      const SizedBox(width: 12),
+      Container(width: 30, height: 1.6, color: p.deep.withValues(alpha: .5)),
+    ],
+  ),
 );
 
 Widget _rosetteSlot(_Pal p, double size) =>
@@ -481,29 +484,29 @@ List<Widget> _frontChildren(NationalIdData d, _Pal p) {
     if (_has(d.issued)) ('DATE OF ISSUE', d.issued!.trim()),
     if (_has(d.validUntil)) ('VALID UNTIL', d.validUntil!.trim()),
   ];
-  const inner = 388.0;
-  const cw = (inner - 18) / 2;
+  const inner = 400.0;
+  const cw = (inner - 16) / 2;
   final rows = <Widget>[
     Text('FULL NAMES', style: _label()),
-    const SizedBox(height: 4),
+    const SizedBox(height: 2),
     _fit(
       d.studentName.trim().toUpperCase(),
-      _value(23, w: FontWeight.w800),
+      _value(28, w: FontWeight.w800),
       inner,
       maxLines: 2,
-      min: 13,
+      min: 20,
     ),
   ];
   for (var i = 0; i < cells.length; i += 2) {
-    rows.add(const SizedBox(height: 13));
+    rows.add(const SizedBox(height: 10));
     Widget cell((String, String) c) => SizedBox(
       width: cw,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(c.$1, style: _label()),
-          const SizedBox(height: 3),
-          _fit(c.$2, _value(19), cw, min: 11),
+          const SizedBox(height: 1),
+          _fit(c.$2, _value(24), cw, maxLines: 2, min: 20),
         ],
       ),
     );
@@ -513,7 +516,7 @@ List<Widget> _frontChildren(NationalIdData d, _Pal p) {
         children: [
           cell(cells[i]),
           if (i + 1 < cells.length) ...[
-            const SizedBox(width: 18),
+            const SizedBox(width: 16),
             cell(cells[i + 1]),
           ],
         ],
@@ -555,38 +558,38 @@ List<Widget> _frontChildren(NationalIdData d, _Pal p) {
     // header
     _at(
       150,
-      22,
+      18,
       556,
-      104,
+      120,
       _Panel(
         pal: p,
         pad: const EdgeInsets.symmetric(horizontal: 14),
         child: _header(d, p, 528),
       ),
     ),
-    _at(40, 38, 84, 84, _logo(d, p, 84)),
-    _at(736, 38, 84, 84, _rosetteSlot(p, 84)),
+    _at(40, 33, 90, 90, _logo(d, p, 90)),
+    _at(726, 33, 90, 90, _rosetteSlot(p, 90)),
     // number line
-    _at(150, 134, 556, 34, _numberLine(d, p)),
-    // photo and signature
-    _at(36, 180, 176, 232, framed(photo)),
+    _at(150, 146, 556, 42, _numberLine(d, p)),
+    // photo (20 x 25 mm) and signature
+    _at(40, 194, 200, 250, framed(photo)),
     _at(
-      28,
-      420,
-      192,
-      56,
+      32,
+      448,
+      216,
+      38,
       _Panel(
         pal: p,
-        pad: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+        pad: const EdgeInsets.fromLTRB(10, 0, 10, 3),
         alpha: .45,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Container(height: 1.2, color: _ink.withValues(alpha: .75)),
-            const SizedBox(height: 4),
+            Container(height: 1.4, color: _ink.withValues(alpha: .75)),
+            const SizedBox(height: 2),
             Text(
-              "HOLDER'S SIGNATURE",
-              style: _label().copyWith(fontSize: 9, letterSpacing: 1.1),
+              'SIGNATURE',
+              style: _label().copyWith(fontSize: 20, letterSpacing: 0),
             ),
           ],
         ),
@@ -594,35 +597,35 @@ List<Widget> _frontChildren(NationalIdData d, _Pal p) {
     ),
     // details
     Positioned(
-      left: 236,
-      top: 178,
-      width: 420,
+      left: 262,
+      top: 194,
+      width: 440,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 298),
+        constraints: const BoxConstraints(maxHeight: 292),
         child: _Panel(
-        pal: p,
-        pad: const EdgeInsets.all(16),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: inner,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: rows,
+          pal: p,
+          pad: const EdgeInsets.all(20),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: inner,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: rows,
+              ),
             ),
           ),
         ),
       ),
     ),
-    ),
     // second small faded portrait
     if (d.photo != null)
       _at(
-        684,
-        196,
-        134,
-        176,
+        716,
+        208,
+        100,
+        125,
         Opacity(
           opacity: .34,
           child: ColorFiltered(
@@ -643,31 +646,30 @@ Widget _header(NationalIdData d, _Pal p, double w) {
       _fit(
         name,
         _value(
-          31,
+          30,
           color: p.deep,
           w: FontWeight.w800,
-        ).copyWith(letterSpacing: 1.2),
+        ).copyWith(letterSpacing: .6),
         w,
         maxLines: 2,
-        min: 14,
+        min: 22,
         align: TextAlign.center,
       ),
       if (hasMotto) ...[
-        const SizedBox(height: 3),
+        const SizedBox(height: 2),
         _fit(
           d.motto!.trim(),
           _value(
-            13.5,
+            20,
             color: _muted,
             w: FontWeight.w500,
           ).copyWith(fontStyle: FontStyle.italic),
           w,
-          min: 9,
           align: TextAlign.center,
         ),
       ],
-      const SizedBox(height: 8),
-      _cardTitle(p, 14),
+      const SizedBox(height: 6),
+      _cardTitle(p, 20),
     ],
   );
 }
@@ -688,10 +690,10 @@ Widget _numberLine(NationalIdData d, _Pal p) {
           Text(
             d.admissionNo.trim(),
             style: _value(
-              23,
+              28,
               color: p.deep,
               w: FontWeight.w800,
-            ).copyWith(letterSpacing: 2),
+            ).copyWith(letterSpacing: 1.5),
           ),
         ],
       ),
@@ -712,8 +714,8 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
     if (_has(d.issued)) ('DATE OF ISSUE', d.issued!.trim()),
     if (_has(d.validUntil)) ('VALID UNTIL', d.validUntil!.trim()),
   ];
-  const rowsInner = 456.0 - 32;
-  const labelW = 136.0;
+  const rowsInner = 400.0 - 32;
+  const labelW = 176.0;
   const valueW = rowsInner - labelW;
   final rowW = <Widget>[];
   for (var i = 0; i < rows.length; i++) {
@@ -723,18 +725,18 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
     if (isName) {
       rowW.add(
         Padding(
-          padding: const EdgeInsets.only(top: 1, bottom: 6),
+          padding: const EdgeInsets.only(top: 1, bottom: 5),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(r.$1, style: _label()),
-              const SizedBox(height: 3),
+              const SizedBox(height: 1),
               _fit(
                 r.$2,
-                _value(20, w: FontWeight.w800),
+                _value(24, w: FontWeight.w800),
                 rowsInner,
                 maxLines: 2,
-                min: 12,
+                min: 20,
               ),
             ],
           ),
@@ -744,7 +746,7 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
     }
     rowW.add(
       Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4.2),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
@@ -753,64 +755,47 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
               width: labelW,
               child: Text(r.$1, style: _label()),
             ),
-            _fit(
-              r.$2,
-              _value(isName ? 18 : 17),
-              valueW,
-              maxLines: isName ? 2 : 1,
-              min: isName ? 11 : 10.5,
-            ),
+            _fit(r.$2, _value(22), valueW, maxLines: 2, min: 20),
           ],
         ),
       ),
     );
   }
 
-  final hasQr = d.qr != null;
-  final foundW = hasQr ? 176.0 : 306.0;
   final found = <Widget>[
     Text('IF FOUND, RETURN TO', style: _label()),
-    const SizedBox(height: 5),
+    const SizedBox(height: 3),
     _fit(
       d.schoolName.trim(),
-      _value(16, color: p.deep, w: FontWeight.w800),
-      foundW - 28,
-      maxLines: 3,
-      min: 10,
+      _value(22, color: p.deep, w: FontWeight.w800),
+      346,
+      maxLines: 2,
+      min: 20,
     ),
     if (_has(d.address)) ...[
-      const SizedBox(height: 4),
+      const SizedBox(height: 3),
       _fit(
         d.address!.trim(),
-        _value(12, color: _ink, w: FontWeight.w500),
-        foundW - 28,
-        maxLines: 3,
-        min: 8,
+        _value(20, color: _ink, w: FontWeight.w500),
+        346,
+        maxLines: 2,
       ),
     ],
     if (_has(d.contact)) ...[
-      const SizedBox(height: 4),
+      const SizedBox(height: 3),
       _fit(
         d.contact!.trim(),
-        _value(12.5, color: _ink, w: FontWeight.w700),
-        foundW - 28,
-        maxLines: 2,
-        min: 8,
+        _value(20, color: _ink, w: FontWeight.w700),
+        346,
+        maxLines: 3,
       ),
     ],
-  ];
-
-  const conditions = [
-    'This card is the property of the school and cannot be passed to another person.',
-    'Carry it at school and on school business, and show it when asked.',
-    'Report a lost card to the school office at once.',
-    'This is a school card. Not a government document.',
   ];
 
   final barcode = _has(d.admissionNo)
       ? SizedBox(
-          width: 268,
-          height: 50,
+          width: 250,
+          height: 40,
           child: CustomPaint(
             painter: _BarsPainter(Barcode.code128(), d.admissionNo.trim()),
           ),
@@ -820,71 +805,72 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
   return [
     _at(
       150,
-      22,
+      18,
       556,
-      64,
+      88,
       _Panel(
         pal: p,
         pad: const EdgeInsets.symmetric(horizontal: 14),
         child: _backHeader(d, p, 528),
       ),
     ),
-    _at(40, 26, 56, 56, _logo(d, p, 56)),
-    _at(764, 26, 56, 56, _rosetteSlot(p, 56)),
+    _at(40, 24, 76, 76, _logo(d, p, 76)),
+    _at(740, 24, 76, 76, _rosetteSlot(p, 76)),
     // details in rows
     Positioned(
       left: 36,
-      top: 98,
-      width: 456,
+      top: 118,
+      width: 400,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 258),
+        constraints: const BoxConstraints(maxHeight: 266),
         child: _Panel(
-        pal: p,
-        pad: const EdgeInsets.all(16),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: rowsInner,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: rowW,
+          pal: p,
+          pad: const EdgeInsets.all(16),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: rowsInner,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: rowW,
+              ),
             ),
           ),
         ),
       ),
-    ),
     ),
     // if found
     Positioned(
-      left: 508,
-      top: 100,
-      width: foundW,
+      left: 452,
+      top: 118,
+      width: 374,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 128),
+        constraints: const BoxConstraints(maxHeight: 160),
         child: _Panel(
-        pal: p,
-        pad: const EdgeInsets.all(14),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: foundW - 28,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: found,
+          pal: p,
+          pad: const EdgeInsets.all(14),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 346,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: found,
+              ),
             ),
           ),
         ),
       ),
     ),
-    ),
-    if (hasQr)
+    // the code, and what the card is
+    if (d.qr != null)
       _at(
-        700,
-        100,
-        120,
-        120,
+        452,
+        286,
+        128,
+        128,
         DecoratedBox(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -894,38 +880,36 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
           child: ClipRRect(borderRadius: BorderRadius.circular(6), child: d.qr),
         ),
       ),
-    // conditions
     _at(
-      508,
-      238,
-      312,
-      108,
+      594,
+      282,
+      232,
+      136,
       _Panel(
         pal: p,
-        pad: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        pad: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.topLeft,
           child: SizedBox(
-            width: 284,
+            width: 212,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('CONDITIONS OF USE', style: _label()),
-                const SizedBox(height: 4),
-                for (var i = 0; i < conditions.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      '${i + 1}.  ${conditions[i]}',
-                      style: const TextStyle(
-                        fontFamily: _font,
-                        fontSize: 10.5,
-                        color: _ink,
-                        height: 1.22,
-                      ),
-                    ),
+                Text(
+                  'CONDITIONS OF USE',
+                  style: _label().copyWith(letterSpacing: 0),
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  'A school card. Property of the school. Not a government document.',
+                  style: TextStyle(
+                    fontFamily: _font,
+                    fontSize: 20,
+                    color: _ink,
+                    height: 1.15,
                   ),
+                ),
               ],
             ),
           ),
@@ -936,20 +920,20 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
     if (barcode != null)
       _at(
         36,
-        366,
-        300,
+        394,
+        290,
         92,
         _Panel(
           pal: p,
-          pad: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          pad: const EdgeInsets.fromLTRB(16, 6, 16, 4),
           alpha: .95,
           child: Column(
             children: [
               barcode,
-              const SizedBox(height: 5),
+              const SizedBox(height: 2),
               Text(
                 d.admissionNo.trim(),
-                style: _value(12.5).copyWith(letterSpacing: 3),
+                style: _value(22).copyWith(letterSpacing: 3),
               ),
             ],
           ),
@@ -957,22 +941,22 @@ List<Widget> _backChildren(NationalIdData d, _Pal p) {
       ),
     // principal's signature
     _at(
-      508,
-      366,
-      312,
-      92,
+      452,
+      424,
+      374,
+      62,
       _Panel(
         pal: p,
-        pad: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        pad: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         alpha: .45,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Container(height: 1.2, color: _ink.withValues(alpha: .75)),
-            const SizedBox(height: 5),
+            Container(height: 1.4, color: _ink.withValues(alpha: .75)),
+            const SizedBox(height: 3),
             Text(
               "PRINCIPAL'S SIGNATURE",
-              style: _label().copyWith(fontSize: 9, letterSpacing: 1.1),
+              style: _label().copyWith(letterSpacing: 0),
             ),
           ],
         ),
@@ -986,14 +970,14 @@ Widget _backHeader(NationalIdData d, _Pal p, double w) => Column(
   children: [
     _fit(
       d.schoolName.trim().toUpperCase(),
-      _value(20, color: p.deep, w: FontWeight.w800).copyWith(letterSpacing: 1),
+      _value(24, color: p.deep, w: FontWeight.w800).copyWith(letterSpacing: .5),
       w,
       maxLines: 2,
-      min: 10,
+      min: 20,
       align: TextAlign.center,
     ),
-    const SizedBox(height: 5),
-    _cardTitle(p, 12),
+    const SizedBox(height: 3),
+    _cardTitle(p, 20),
   ],
 );
 

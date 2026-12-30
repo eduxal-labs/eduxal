@@ -21,27 +21,54 @@ const idDesigns = <({int n, String name, String note})>[
   (n: 1, name: 'Modern', note: 'A colour panel with a round photo'),
   (n: 2, name: 'Bold', note: 'Full colour with a big name'),
   (n: 3, name: 'Clean', note: 'White and quiet, thin lines'),
-  (n: 4, name: 'National style', note: 'Laid out like a national ID card, as a school card'),
+  (
+    n: 4,
+    name: 'National style',
+    note: 'Laid out like a national ID card, as a school card',
+  ),
+  (
+    n: 5,
+    name: 'Diagonal',
+    note: 'A slanted band of colour with the photo on it',
+  ),
+  (n: 6, name: 'Portrait', note: 'The photo runs the full height of the card'),
+  (n: 7, name: 'Waves', note: 'Soft waves of the school colours'),
+  (
+    n: 8,
+    name: 'Dark',
+    note: 'A dark card with fine lines in the second colour',
+  ),
+  (n: 9, name: 'Crest', note: 'A pattern made from the school logo'),
 ];
 
 /// The most designs a card can ask for; an unknown number (from a newer app) shows as the first.
 int idDesignOf(int? n) => n != null && n >= 0 && n < idDesigns.length ? n : 0;
 
-/// Card size in millimetres (bank card, ISO 7810 ID-1).
-const idCardMmWide = 85.6, idCardMmHigh = 54.0;
+/// Card size in millimetres (bank card, ISO/IEC 7810 ID-1), and its corner radius.
+const idCardMmWide = 85.60, idCardMmHigh = 53.98, idCardMmRadius = 3.18;
 
-/// The drawing size of a card face; everything is drawn at this size and scaled.
-const idCardWide = 856.0, idCardHigh = 540.0;
+/// The drawing size of a card face (a tenth of a millimetre to the unit); everything is drawn at this size and scaled.
+const idCardWide = 856.0, idCardHigh = 539.8, idCardRadius = 31.8;
+
+/// A real bank card seen on a screen at 96 pixels to the inch: 85.60 mm is about 324 logical pixels. A card is never drawn larger than this
+/// (a little under 340 at most), and on a screen narrower than it the card is as wide as the room allows.
+const idCardScreenWide = 324.0;
+
+/// The width a card takes on screen in [room] pixels: its real size, or what fits.
+double idCardScreenWidth(double room) =>
+    room.isFinite ? room.clamp(0.0, idCardScreenWide) : idCardScreenWide;
 
 // ---- colours ----
 
 const _paper = Color(0xFFFFFFFF);
 const _ink = Color(0xFF111827);
 
-double _lin(double v) => v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+double _lin(double v) =>
+    v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
 
 /// WCAG relative luminance, 0 (black) to 1 (white).
-double luminance(Color c) => 0.2126 * _lin(c.r) + 0.7152 * _lin(c.g) + 0.0722 * _lin(c.b);
+double luminance(Color c) =>
+    0.2126 * _lin(c.r) + 0.7152 * _lin(c.g) + 0.0722 * _lin(c.b);
 
 /// WCAG contrast ratio between two colours, 1 to 21.
 double contrast(Color a, Color b) {
@@ -77,8 +104,10 @@ Color inkOnDark(Color c, Color bg, {double need = 4.5}) {
   return out;
 }
 
-Color darker(Color c, [double by = 0.25]) => Color.lerp(c, const Color(0xFF000000), by)!;
-Color lighter(Color c, [double by = 0.5]) => Color.lerp(c, const Color(0xFFFFFFFF), by)!;
+Color darker(Color c, [double by = 0.25]) =>
+    Color.lerp(c, const Color(0xFF000000), by)!;
+Color lighter(Color c, [double by = 0.5]) =>
+    Color.lerp(c, const Color(0xFFFFFFFF), by)!;
 
 /// What the colour check says about one colour chosen by the school.
 class ColorCheck {
@@ -95,11 +124,21 @@ class ColorCheck {
 ColorCheck checkColor(Color c) {
   final r = contrast(c, _paper);
   if (r >= 4.5) return ColorCheck(r, true, 'Reads well on white.');
-  if (luminance(c) > 0.5) return ColorCheck(r, false, 'Pale: used as a fill, with dark writing on it. Text in this colour is darkened.');
-  return ColorCheck(r, false, 'Text in this colour is adjusted so it reads well.');
+  if (luminance(c) > 0.5)
+    return ColorCheck(
+      r,
+      false,
+      'Pale: used as a fill, with dark writing on it. Text in this colour is darkened.',
+    );
+  return ColorCheck(
+    r,
+    false,
+    'Text in this colour is adjusted so it reads well.',
+  );
 }
 
-String hexOfColor(Color c) => (c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+String hexOfColor(Color c) =>
+    (c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
 
 Color? colorOfHex(String s) {
   final t = s.trim().replaceFirst('#', '');
@@ -112,18 +151,26 @@ List<Color> colorsOf(String? stored) => [
   for (final p in (stored ?? '').split(',')) ?colorOfHex(p),
 ].take(3).toList();
 
-String colorsText(List<Color> colors) => colors.take(3).map(hexOfColor).join(',');
+String colorsText(List<Color> colors) =>
+    colors.take(3).map(hexOfColor).join(',');
 
 /// The colours of a school that has chosen none: its mark's colour with a warm yellow.
-List<Color> defaultIdColors(String schoolName) => [schoolMarkColor(schoolName), const Color(0xFFF2B705)];
+List<Color> defaultIdColors(String schoolName) => [
+  schoolMarkColor(schoolName),
+  const Color(0xFFF2B705),
+];
 
 /// The three colours a design draws with, whatever number the school chose: a missing second colour is a tint of the first,
 /// a missing third a deeper shade of it. The first colour leads.
 class IdColors {
   IdColors(List<Color> chosen)
     : main = chosen.isEmpty ? const Color(0xFF1F4E8C) : chosen[0],
-      second = chosen.length > 1 ? chosen[1] : lighter(chosen.isEmpty ? const Color(0xFF1F4E8C) : chosen[0], 0.55),
-      third = chosen.length > 2 ? chosen[2] : darker(chosen.isEmpty ? const Color(0xFF1F4E8C) : chosen[0], 0.35);
+      second = chosen.length > 1
+          ? chosen[1]
+          : lighter(chosen.isEmpty ? const Color(0xFF1F4E8C) : chosen[0], 0.55),
+      third = chosen.length > 2
+          ? chosen[2]
+          : darker(chosen.isEmpty ? const Color(0xFF1F4E8C) : chosen[0], 0.35);
   final Color main, second, third;
 
   /// Writing on the main colour, on the second, on the third.
@@ -143,7 +190,12 @@ class IdColors {
 
 /// What the school chose for its cards: design number, colours, the line for the back. `chosen` is false until the school sets one.
 class IdSetting {
-  const IdSetting({required this.design, required this.colors, this.contact, this.chosen = false});
+  const IdSetting({
+    required this.design,
+    required this.colors,
+    this.contact,
+    this.chosen = false,
+  });
   final int design;
   final List<Color> colors;
   final String? contact;
@@ -152,7 +204,12 @@ class IdSetting {
   IdColors get palette => IdColors(colors);
 
   @override
-  bool operator ==(Object other) => other is IdSetting && other.design == design && colorsText(other.colors) == colorsText(colors) && other.contact == contact && other.chosen == chosen;
+  bool operator ==(Object other) =>
+      other is IdSetting &&
+      other.design == design &&
+      colorsText(other.colors) == colorsText(colors) &&
+      other.contact == contact &&
+      other.chosen == chosen;
   @override
   int get hashCode => Object.hash(design, colorsText(colors), contact, chosen);
 }
@@ -163,7 +220,8 @@ IdSetting readIdSetting(Db db, String schoolName) {
   try {
     r = db.first('SELECT design, colors, contact FROM idcard LIMIT 1');
   } catch (_) {}
-  if (r == null) return IdSetting(design: 0, colors: defaultIdColors(schoolName));
+  if (r == null)
+    return IdSetting(design: 0, colors: defaultIdColors(schoolName));
   final cs = colorsOf(r['colors'] as String?);
   final contact = (r['contact'] as String?)?.trim();
   return IdSetting(
@@ -177,11 +235,14 @@ IdSetting readIdSetting(Db db, String schoolName) {
 // ---- the code on the back ----
 
 /// What the QR code holds: this school's id and the student's id, both opaque. The app recognises it by its start.
-String idCardCode(String school, String student) => 'eduxal://card/$school/$student';
+String idCardCode(String school, String student) =>
+    'eduxal://card/$school/$student';
 
 /// The school and student of a scanned code, or null when it is not one of ours.
 ({String school, String student})? parseIdCardCode(String? code) {
-  final m = RegExp(r'^eduxal://card/([0-9a-f]{24})/([0-9a-f]{24})$').firstMatch((code ?? '').trim());
+  final m = RegExp(
+    r'^eduxal://card/([0-9a-f]{24})/([0-9a-f]{24})$',
+  ).firstMatch((code ?? '').trim());
   return m == null ? null : (school: m.group(1)!, student: m.group(2)!);
 }
 
@@ -223,20 +284,53 @@ class IdCard {
     if (validUntil != null) ('Valid until', validUntil!),
   ];
 
-  IdCard withContact(String? c) => IdCard(school: school, logo: logo, name: name, number: number, code: code, photo: photo, klass: klass, born: born, sex: sex, validUntil: validUntil, contact: c);
+  IdCard withContact(String? c) => IdCard(
+    school: school,
+    logo: logo,
+    name: name,
+    number: number,
+    code: code,
+    photo: photo,
+    klass: klass,
+    born: born,
+    sex: sex,
+    validUntil: validUntil,
+    contact: c,
+  );
 }
 
 /// The card's text facts for one student from the device's data (no pictures). Null when the student is not on this device.
-IdCard? readIdCard(Db db, {required String schoolId, required String schoolName, required String student, String? contact}) {
-  final st = db.first('SELECT name, number, gender, born FROM students WHERE id = ?', [bytesOf(student)]);
+IdCard? readIdCard(
+  Db db, {
+  required String schoolId,
+  required String schoolName,
+  required String student,
+  String? contact,
+}) {
+  final st = db.first(
+    'SELECT name, number, gender, born FROM students WHERE id = ?',
+    [bytesOf(student)],
+  );
   if (st == null) return null;
-  final place = db.first('SELECT stream FROM placements WHERE student = ? AND "left" IS NULL ORDER BY joined DESC LIMIT 1', [bytesOf(student)]);
+  final place = db.first(
+    'SELECT stream FROM placements WHERE student = ? AND "left" IS NULL ORDER BY joined DESC LIMIT 1',
+    [bytesOf(student)],
+  );
   final now = DateTime.now().millisecondsSinceEpoch;
   // Valid until the end of the school year that is running (or the next one to start): the last term's last day. No terms, no date.
   Object? until;
   try {
-    final year = db.value('SELECT year FROM terms WHERE starts <= ? AND ends >= ? ORDER BY starts LIMIT 1', [now, now]) ?? db.value('SELECT year FROM terms WHERE ends >= ? ORDER BY starts LIMIT 1', [now]);
-    if (year != null) until = db.value('SELECT max(ends) FROM terms WHERE year = ?', [year]);
+    final year =
+        db.value(
+          'SELECT year FROM terms WHERE starts <= ? AND ends >= ? ORDER BY starts LIMIT 1',
+          [now, now],
+        ) ??
+        db.value(
+          'SELECT year FROM terms WHERE ends >= ? ORDER BY starts LIMIT 1',
+          [now],
+        );
+    if (year != null)
+      until = db.value('SELECT max(ends) FROM terms WHERE year = ?', [year]);
   } catch (_) {}
   final gender = st['gender'];
   final born = st['born'] as int?;
@@ -247,7 +341,11 @@ IdCard? readIdCard(Db db, {required String schoolId, required String schoolName,
     code: idCardCode(schoolId, student),
     klass: place == null ? null : streamName(db, hexOf(place['stream'])),
     born: born == null || born == 0 ? null : date(born),
-    sex: gender == 1 ? 'Female' : gender == 0 ? 'Male' : null,
+    sex: gender == 1
+        ? 'Female'
+        : gender == 0
+        ? 'Male'
+        : null,
     validUntil: until is int && until > 0 ? date(until) : null,
     contact: contact,
   );
@@ -255,18 +353,38 @@ IdCard? readIdCard(Db db, {required String schoolId, required String schoolName,
 
 /// The card with its pictures: the student's photo and the school's logo, from this device's copies (or fetched once when online).
 /// A picture that is not there, or cannot be had offline, is left out and the card shows initials instead.
-Future<IdCard?> loadIdCard(Db db, {required String schoolId, required String schoolName, required String student, String? contact, SchoolSync? sync}) async {
-  final card = readIdCard(db, schoolId: schoolId, schoolName: schoolName, student: student, contact: contact);
+Future<IdCard?> loadIdCard(
+  Db db, {
+  required String schoolId,
+  required String schoolName,
+  required String student,
+  String? contact,
+  SchoolSync? sync,
+}) async {
+  final card = readIdCard(
+    db,
+    schoolId: schoolId,
+    schoolName: schoolName,
+    student: student,
+    contact: contact,
+  );
   if (card == null) return null;
   Uint8List? photo, logo;
   try {
     // a photo waiting on this device (or just sent) is the one on the card
-    final own = sync == null ? (false, null) : await ownStudentPhoto(sync, student);
+    final own = sync == null
+        ? (false, null)
+        : await ownStudentPhoto(sync, student);
     if (own.$1) {
       photo = own.$2;
     } else {
-      final stamp = db.value('SELECT photo FROM students WHERE id = ?', [bytesOf(student)]) as int?;
-      if (stamp != null && stamp != 0) photo = await studentPhotoBytes(schoolId, student, stamp);
+      final stamp =
+          db.value('SELECT photo FROM students WHERE id = ?', [
+                bytesOf(student),
+              ])
+              as int?;
+      if (stamp != null && stamp != 0)
+        photo = await studentPhotoBytes(schoolId, student, stamp);
     }
   } catch (_) {}
   logo = await schoolLogoBytes(schoolId);
