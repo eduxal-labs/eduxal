@@ -582,7 +582,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
     final c = _class;
     final rows = <List<Object?>>[];
     if (c != null) {
-      final ranked = [for (final p in pupils(s.db, s.access, c.stream)) (p, mastery(s.db, c.subject, student: p.id) ?? 50)]..sort((a, b) => a.$2.compareTo(b.$2));
+      final ranked = [for (final p in pupils(s.db, s.access, c.stream, allocation: c.allocation)) (p, mastery(s.db, c.subject, student: p.id) ?? 50)]..sort((a, b) => a.$2.compareTo(b.$2));
       final pick = ranked.isEmpty ? <(Pupil, double)>[] : {ranked.first, ranked[ranked.length ~/ 2], ranked.last}.toList();
       final focus = _homework ? 'questions across the chosen topics' : _focusName;
       for (final (p, m) in pick) {

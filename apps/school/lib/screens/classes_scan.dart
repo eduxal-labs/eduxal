@@ -251,7 +251,7 @@ const scanTypes = ['jpg', 'jpeg', 'png', 'heic', 'webp', 'pdf'];
 void sampleSheets(SchoolCtx s, String item) {
   if (sheetsFor(s, item).isNotEmpty) return;
   final w = workById(s.db, s.access, item);
-  final kids = w == null ? const <Pupil>[] : pupils(s.db, s.access, w.stream);
+  final kids = w == null ? const <Pupil>[] : pupils(s.db, s.access, w.stream, allocation: w.allocation, item: w.id);
   final now = DateTime.now().millisecondsSinceEpoch;
   saveSheets(s, item, [
     Sheet('/nowhere/2.jpg', 'IMG_2202.jpg', 12000, now - 50000, 'Too small to read · scan again'),

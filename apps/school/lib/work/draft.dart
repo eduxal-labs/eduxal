@@ -258,7 +258,7 @@ class Draft extends ChangeNotifier {
     try {
       _restore();
       work = workById(s.db, s.access, work.id) ?? work;
-      final students = classPicks(s.db, work.stream, work.streamName);
+      final students = classPicks(s.db, work.stream, work.streamName, item: work.id);
       final lists = <String, List<Pinned>>{};
       final locks = <String, Set<String>>{};
       final accepted = <String, bool>{};
@@ -361,7 +361,7 @@ class Draft extends ChangeNotifier {
         general.add('Few questions in $name: only ${pool.length} published.');
       }
     }
-    final students = same ? classPicks(s.db, work.stream, work.streamName) : const <Pick>[];
+    final students = same ? classPicks(s.db, work.stream, work.streamName, item: work.id, kept: false) : const <Pick>[];
     for (final p in papers) {
       final w = <String>[];
       final m = p.marks;
@@ -583,7 +583,7 @@ class Draft extends ChangeNotifier {
         final table = w.homework ? 'homeworks' : 'assessments';
         if (same) {
           l.put(table, {'id': item, 'accepted': now, 'updated': now});
-          for (final p in classPicks(s.db, w.stream, w.streamName)) {
+          for (final p in classPicks(s.db, w.stream, w.streamName, item: w.id, kept: false)) {
             final list = s.db.first('SELECT list FROM $table WHERE id = ?', [item])?['list'];
             if (list != null) l.put('picks', {'student': bytesOf(p.student), 'item': item, 'list': list, 'created': now, 'accepted': now, 'updated': now});
           }
@@ -591,7 +591,7 @@ class Draft extends ChangeNotifier {
           for (final k in keys) {
             l.put('picks', {'student': bytesOf(k), 'item': item, 'accepted': now, 'updated': now});
           }
-          final every = classPicks(s.db, w.stream, w.streamName).every((p) => keys.contains(p.student) || s.db.first('SELECT accepted FROM picks WHERE student = ? AND item = ?', [bytesOf(p.student), item])?['accepted'] != null);
+          final every = classPicks(s.db, w.stream, w.streamName, item: w.id, kept: false).every((p) => keys.contains(p.student) || s.db.first('SELECT accepted FROM picks WHERE student = ? AND item = ?', [bytesOf(p.student), item])?['accepted'] != null);
           if (every) l.put(table, {'id': item, 'accepted': now, 'updated': now});
         }
       },

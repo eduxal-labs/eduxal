@@ -219,4 +219,13 @@ abstract final class Icons {
   static const IconData chat_bubble_outline = LucideIcons.messageSquare;
   static const IconData print_outlined = LucideIcons.printer;
   static const IconData event_available_outlined = LucideIcons.calendarCheck;
+  // Timetable, subjects and departments
+  static const IconData palette_outlined = LucideIcons.palette;
+  static const IconData grid_on_outlined = LucideIcons.layoutGrid;
+  static const IconData table_view_outlined = LucideIcons.table;
+  static const IconData book_outlined = LucideIcons.bookOpen;
+  static const IconData join_outlined = LucideIcons.merge;
+  static const IconData tune_outlined = LucideIcons.slidersHorizontal;
+  static const IconData clock_outlined = LucideIcons.clock3;
+  static const IconData task_outlined = LucideIcons.listTodo;
 }

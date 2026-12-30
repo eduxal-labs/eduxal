@@ -43,6 +43,7 @@ import 'students_actions.dart';
 import 'student_edit.dart';
 import 'grades_class.dart' show confirmDelete;
 import 'office_b_common.dart' show inform;
+import 'subjects.dart' show StudentSubjects;
 
 const genders = {1: 'Girl', 0: 'Boy'};
 const studentStatus = {0: 'Active', 1: 'Transferred', 2: 'Graduated', 3: 'Left'};
@@ -614,7 +615,7 @@ class StudentPage extends StatelessWidget {
             ('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
           ],
           detailRows: detailRows,
-          children: [?transferGroup(context, d.transfer, chain), QueuedPhotos(under: 'students/$student/photo', title: 'Photo on this device'), guardians, history, recordsOfStudent(context, student)],
+          children: [?transferGroup(context, d.transfer, chain), QueuedPhotos(under: 'students/$student/photo', title: 'Photo on this device'), guardians, history, StudentSubjects(student: student), recordsOfStudent(context, student)],
         );
         return release
             ? After(

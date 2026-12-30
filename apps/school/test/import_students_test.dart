@@ -100,4 +100,12 @@ void main() {
     expect(why(utf8.encode('{"a": '), 'a.json'), contains('not complete'));
     expect(why(utf8.encode('{"a": 1}'), 'a.json'), contains('No list'));
   });
+
+  test('a column of optional subjects is read as a list of names', () {
+    final t = text('Name,Gender,Optional subjects\nAmina Ali,F,"Music, French"\nBrian Kip,M,\nCarol Wanjiru,F,Art; Music\n');
+    expect(guess(t)[StudentField.subjects], isA<FromColumn>());
+    final rows = read(t);
+    expect(rows.map((r) => r.subjects), [['Music', 'French'], <String>[], ['Art', 'Music']]);
+    expect(rows.every((r) => r.ready), isTrue);
+  });
 }

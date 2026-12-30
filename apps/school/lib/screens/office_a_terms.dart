@@ -18,6 +18,8 @@ import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'office_a_common.dart';
 import 'office_terms.dart';
+import '../ui/swatches.dart';
+import 'records_kit.dart' show pickAction;
 
 const _day = 86400000;
 
@@ -280,6 +282,32 @@ Future<void> addClass(BuildContext context) async {
 Future<void> editClass(BuildContext context, String id) async {
   final s = School.of(context);
   final label = streamName(s.db, id);
+  final mayRename = s.access.anywhere('streams', 'rename');
+  final mayColour = s.access.anywhere('streams', 'colour');
+  if (mayColour) {
+    var what = 'rename';
+    if (mayRename) {
+      final pick = await pickAction(context, title: label, actions: const [('rename', 'Rename'), ('colour', 'Change colour')]);
+      if (pick == null || !context.mounted) return;
+      what = pick;
+    } else {
+      what = 'colour';
+    }
+    if (what == 'colour') {
+      final all = Colours.of(s.db).stream;
+      final v = await pickColour(context, value: all[id], taken: {for (final e in all.entries) if (e.key != id) e.value}, title: 'Colour of $label');
+      if (v == null) return;
+      s.sync.act(
+        'streams',
+        'colour',
+        StreamsColour(id: bytesOf(id), colour: Int64(v)),
+        what: 'Change the colour of $label',
+        local: (l) => l.put('streams', {'id': bytesOf(id), 'colour': v}),
+      );
+      done('Colour saved.', offline: !s.sync.online);
+      return;
+    }
+  }
   await openForm(
     context,
     title: 'Rename $label',

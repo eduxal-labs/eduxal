@@ -55,7 +55,7 @@ Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, bool gaps = 
   final withScheme = scheme ?? only == null;
   final store = contentStoreFor(s.id);
   try {
-    if (classPicks(s.db, w.stream, w.streamName).isEmpty) {
+    if (classPicks(s.db, w.stream, w.streamName, item: w.item).isEmpty) {
       toast('There are no students in ${w.streamName} yet.', bad: true);
       return;
     }

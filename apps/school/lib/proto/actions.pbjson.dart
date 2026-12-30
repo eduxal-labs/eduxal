@@ -144,6 +144,18 @@ const Resource$json = {
     {'1': 'RESOURCE_ABSENCES', '2': 145},
     {'1': 'RESOURCE_IDCARD', '2': 147},
     {'1': 'RESOURCE_SPECIALTIES', '2': 150},
+    {'1': 'RESOURCE_SUBJECT_GROUPS', '2': 200},
+    {'1': 'RESOURCE_TAKES', '2': 201},
+    {'1': 'RESOURCE_JOINTS', '2': 202},
+    {'1': 'RESOURCE_JOINT_CLASSES', '2': 203},
+    {'1': 'RESOURCE_JOINT_MEMBERS', '2': 204},
+    {'1': 'RESOURCE_JOINT_STUDENTS', '2': 205},
+    {'1': 'RESOURCE_LIMIT_TIMES', '2': 206},
+    {'1': 'RESOURCE_DEPT_MEETINGS', '2': 207},
+    {'1': 'RESOURCE_DEPT_INVITES', '2': 208},
+    {'1': 'RESOURCE_DEPT_MINUTES', '2': 209},
+    {'1': 'RESOURCE_DEPT_TASKS', '2': 210},
+    {'1': 'RESOURCE_DEPT_RECORDS', '2': 211},
   ],
 };
 
@@ -199,7 +211,13 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'oBEhQKD1JFU09VUkNFX0xFVkVMUxCLARIWChFSRVNPVVJDRV9DT05UQUNUUxCMARIVChBSRVNP'
     'VVJDRV9EQU1BR0VTEI0BEhQKD1JFU09VUkNFX1NIQVJFUxCOARIXChJSRVNPVVJDRV9SRVZFUl'
     'NBTFMQjwESEwoOUkVTT1VSQ0VfUElDS1MQkAESFgoRUkVTT1VSQ0VfQUJTRU5DRVMQkQESFAoP'
-    'UkVTT1VSQ0VfSURDQVJEEJMBEhkKFFJFU09VUkNFX1NQRUNJQUxUSUVTEJYB');
+    'UkVTT1VSQ0VfSURDQVJEEJMBEhkKFFJFU09VUkNFX1NQRUNJQUxUSUVTEJYBEhwKF1JFU09VUk'
+    'NFX1NVQkpFQ1RfR1JPVVBTEMgBEhMKDlJFU09VUkNFX1RBS0VTEMkBEhQKD1JFU09VUkNFX0pP'
+    'SU5UUxDKARIbChZSRVNPVVJDRV9KT0lOVF9DTEFTU0VTEMsBEhsKFlJFU09VUkNFX0pPSU5UX0'
+    '1FTUJFUlMQzAESHAoXUkVTT1VSQ0VfSk9JTlRfU1RVREVOVFMQzQESGQoUUkVTT1VSQ0VfTElN'
+    'SVRfVElNRVMQzgESGwoWUkVTT1VSQ0VfREVQVF9NRUVUSU5HUxDPARIaChVSRVNPVVJDRV9ERV'
+    'BUX0lOVklURVMQ0AESGgoVUkVTT1VSQ0VfREVQVF9NSU5VVEVTENEBEhgKE1JFU09VUkNFX0RF'
+    'UFRfVEFTS1MQ0gESGgoVUkVTT1VSQ0VfREVQVF9SRUNPUkRTENMB');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -268,6 +286,7 @@ const TeachersAction$json = {
     {'1': 'TEACHERS_REGISTER', '2': 2},
     {'1': 'TEACHERS_LICENSE', '2': 3},
     {'1': 'TEACHERS_REMOVE', '2': 4},
+    {'1': 'TEACHERS_COLOUR', '2': 5},
   ],
 };
 
@@ -275,7 +294,7 @@ const TeachersAction$json = {
 final $typed_data.Uint8List teachersActionDescriptor = $convert.base64Decode(
     'Cg5UZWFjaGVyc0FjdGlvbhIRCg1URUFDSEVSU19MSVNUEAASEQoNVEVBQ0hFUlNfVklFVxABEh'
     'UKEVRFQUNIRVJTX1JFR0lTVEVSEAISFAoQVEVBQ0hFUlNfTElDRU5TRRADEhMKD1RFQUNIRVJT'
-    'X1JFTU9WRRAE');
+    'X1JFTU9WRRAEEhMKD1RFQUNIRVJTX0NPTE9VUhAF');
 
 @$core.Deprecated('Use departmentsActionDescriptor instead')
 const DepartmentsAction$json = {
@@ -507,12 +526,20 @@ const SubjectsAction$json = {
   '1': 'SubjectsAction',
   '2': [
     {'1': 'SUBJECTS_VIEW', '2': 0},
+    {'1': 'SUBJECTS_ADD', '2': 1},
+    {'1': 'SUBJECTS_EDIT', '2': 2},
+    {'1': 'SUBJECTS_REMOVE', '2': 3},
+    {'1': 'SUBJECTS_SETUP', '2': 4},
+    {'1': 'SUBJECTS_COPY', '2': 5},
+    {'1': 'SUBJECTS_SPREAD', '2': 6},
   ],
 };
 
 /// Descriptor for `SubjectsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
-final $typed_data.Uint8List subjectsActionDescriptor =
-    $convert.base64Decode('Cg5TdWJqZWN0c0FjdGlvbhIRCg1TVUJKRUNUU19WSUVXEAA=');
+final $typed_data.Uint8List subjectsActionDescriptor = $convert.base64Decode(
+    'Cg5TdWJqZWN0c0FjdGlvbhIRCg1TVUJKRUNUU19WSUVXEAASEAoMU1VCSkVDVFNfQUREEAESEQ'
+    'oNU1VCSkVDVFNfRURJVBACEhMKD1NVQkpFQ1RTX1JFTU9WRRADEhIKDlNVQkpFQ1RTX1NFVFVQ'
+    'EAQSEQoNU1VCSkVDVFNfQ09QWRAFEhMKD1NVQkpFQ1RTX1NQUkVBRBAG');
 
 @$core.Deprecated('Use topicsActionDescriptor instead')
 const TopicsAction$json = {
@@ -588,6 +615,7 @@ const StreamsAction$json = {
     {'1': 'STREAMS_RENAME', '2': 3},
     {'1': 'STREAMS_SCHEDULE', '2': 4},
     {'1': 'STREAMS_CLOSE', '2': 5},
+    {'1': 'STREAMS_COLOUR', '2': 6},
   ],
 };
 
@@ -595,7 +623,7 @@ const StreamsAction$json = {
 final $typed_data.Uint8List streamsActionDescriptor = $convert.base64Decode(
     'Cg1TdHJlYW1zQWN0aW9uEhAKDFNUUkVBTVNfTElTVBAAEhAKDFNUUkVBTVNfVklFVxABEhIKDl'
     'NUUkVBTVNfQ1JFQVRFEAISEgoOU1RSRUFNU19SRU5BTUUQAxIUChBTVFJFQU1TX1NDSEVEVUxF'
-    'EAQSEQoNU1RSRUFNU19DTE9TRRAF');
+    'EAQSEQoNU1RSRUFNU19DTE9TRRAFEhIKDlNUUkVBTVNfQ09MT1VSEAY=');
 
 @$core.Deprecated('Use allocationsActionDescriptor instead')
 const AllocationsAction$json = {
@@ -680,13 +708,15 @@ const SlotsAction$json = {
     {'1': 'SLOTS_MOVE', '2': 2},
     {'1': 'SLOTS_REMOVE', '2': 3},
     {'1': 'SLOTS_DRAFTS', '2': 4},
+    {'1': 'SLOTS_MINE', '2': 5},
   ],
 };
 
 /// Descriptor for `SlotsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List slotsActionDescriptor = $convert.base64Decode(
     'CgtTbG90c0FjdGlvbhIOCgpTTE9UU19WSUVXEAASDQoJU0xPVFNfQUREEAESDgoKU0xPVFNfTU'
-    '9WRRACEhAKDFNMT1RTX1JFTU9WRRADEhAKDFNMT1RTX0RSQUZUUxAE');
+    '9WRRACEhAKDFNMT1RTX1JFTU9WRRADEhAKDFNMT1RTX0RSQUZUUxAEEg4KClNMT1RTX01JTkUQ'
+    'BQ==');
 
 @$core.Deprecated('Use progressActionDescriptor instead')
 const ProgressAction$json = {
@@ -2117,6 +2147,202 @@ const SpecialtiesAction$json = {
 final $typed_data.Uint8List specialtiesActionDescriptor = $convert
     .base64Decode('ChFTcGVjaWFsdGllc0FjdGlvbhITCg9TUEVDSUFMVElFU19TRVQQAA==');
 
+@$core.Deprecated('Use subjectGroupsActionDescriptor instead')
+const SubjectGroupsAction$json = {
+  '1': 'SubjectGroupsAction',
+  '2': [
+    {'1': 'SUBJECT_GROUPS_LIST', '2': 0},
+    {'1': 'SUBJECT_GROUPS_ADD', '2': 1},
+    {'1': 'SUBJECT_GROUPS_EDIT', '2': 2},
+    {'1': 'SUBJECT_GROUPS_REMOVE', '2': 3},
+  ],
+};
+
+/// Descriptor for `SubjectGroupsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List subjectGroupsActionDescriptor = $convert.base64Decode(
+    'ChNTdWJqZWN0R3JvdXBzQWN0aW9uEhcKE1NVQkpFQ1RfR1JPVVBTX0xJU1QQABIWChJTVUJKRU'
+    'NUX0dST1VQU19BREQQARIXChNTVUJKRUNUX0dST1VQU19FRElUEAISGQoVU1VCSkVDVF9HUk9V'
+    'UFNfUkVNT1ZFEAM=');
+
+@$core.Deprecated('Use takesActionDescriptor instead')
+const TakesAction$json = {
+  '1': 'TakesAction',
+  '2': [
+    {'1': 'TAKES_VIEW', '2': 0},
+    {'1': 'TAKES_CHOOSE', '2': 1},
+  ],
+};
+
+/// Descriptor for `TakesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List takesActionDescriptor = $convert.base64Decode(
+    'CgtUYWtlc0FjdGlvbhIOCgpUQUtFU19WSUVXEAASEAoMVEFLRVNfQ0hPT1NFEAE=');
+
+@$core.Deprecated('Use jointsActionDescriptor instead')
+const JointsAction$json = {
+  '1': 'JointsAction',
+  '2': [
+    {'1': 'JOINTS_LIST', '2': 0},
+    {'1': 'JOINTS_VIEW', '2': 1},
+    {'1': 'JOINTS_MAKE', '2': 2},
+    {'1': 'JOINTS_EDIT', '2': 3},
+    {'1': 'JOINTS_CLASSES', '2': 4},
+    {'1': 'JOINTS_MEMBER', '2': 5},
+    {'1': 'JOINTS_UNMEMBER', '2': 6},
+    {'1': 'JOINTS_ASSIGN', '2': 7},
+    {'1': 'JOINTS_REMOVE', '2': 8},
+    {'1': 'JOINTS_PLACE', '2': 9},
+  ],
+};
+
+/// Descriptor for `JointsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List jointsActionDescriptor = $convert.base64Decode(
+    'CgxKb2ludHNBY3Rpb24SDwoLSk9JTlRTX0xJU1QQABIPCgtKT0lOVFNfVklFVxABEg8KC0pPSU'
+    '5UU19NQUtFEAISDwoLSk9JTlRTX0VESVQQAxISCg5KT0lOVFNfQ0xBU1NFUxAEEhEKDUpPSU5U'
+    'U19NRU1CRVIQBRITCg9KT0lOVFNfVU5NRU1CRVIQBhIRCg1KT0lOVFNfQVNTSUdOEAcSEQoNSk'
+    '9JTlRTX1JFTU9WRRAIEhAKDEpPSU5UU19QTEFDRRAJ');
+
+@$core.Deprecated('Use jointClassesActionDescriptor instead')
+const JointClassesAction$json = {
+  '1': 'JointClassesAction',
+  '2': [
+    {'1': 'JOINT_CLASSES_VIEW', '2': 0},
+  ],
+};
+
+/// Descriptor for `JointClassesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List jointClassesActionDescriptor =
+    $convert.base64Decode(
+        'ChJKb2ludENsYXNzZXNBY3Rpb24SFgoSSk9JTlRfQ0xBU1NFU19WSUVXEAA=');
+
+@$core.Deprecated('Use jointMembersActionDescriptor instead')
+const JointMembersAction$json = {
+  '1': 'JointMembersAction',
+  '2': [
+    {'1': 'JOINT_MEMBERS_VIEW', '2': 0},
+  ],
+};
+
+/// Descriptor for `JointMembersAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List jointMembersActionDescriptor =
+    $convert.base64Decode(
+        'ChJKb2ludE1lbWJlcnNBY3Rpb24SFgoSSk9JTlRfTUVNQkVSU19WSUVXEAA=');
+
+@$core.Deprecated('Use jointStudentsActionDescriptor instead')
+const JointStudentsAction$json = {
+  '1': 'JointStudentsAction',
+  '2': [
+    {'1': 'JOINT_STUDENTS_VIEW', '2': 0},
+  ],
+};
+
+/// Descriptor for `JointStudentsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List jointStudentsActionDescriptor =
+    $convert.base64Decode(
+        'ChNKb2ludFN0dWRlbnRzQWN0aW9uEhcKE0pPSU5UX1NUVURFTlRTX1ZJRVcQAA==');
+
+@$core.Deprecated('Use limitTimesActionDescriptor instead')
+const LimitTimesAction$json = {
+  '1': 'LimitTimesAction',
+  '2': [
+    {'1': 'LIMIT_TIMES_VIEW', '2': 0},
+    {'1': 'LIMIT_TIMES_SET', '2': 1},
+    {'1': 'LIMIT_TIMES_CLEAR', '2': 2},
+  ],
+};
+
+/// Descriptor for `LimitTimesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List limitTimesActionDescriptor = $convert.base64Decode(
+    'ChBMaW1pdFRpbWVzQWN0aW9uEhQKEExJTUlUX1RJTUVTX1ZJRVcQABITCg9MSU1JVF9USU1FU1'
+    '9TRVQQARIVChFMSU1JVF9USU1FU19DTEVBUhAC');
+
+@$core.Deprecated('Use deptMeetingsActionDescriptor instead')
+const DeptMeetingsAction$json = {
+  '1': 'DeptMeetingsAction',
+  '2': [
+    {'1': 'DEPT_MEETINGS_LIST', '2': 0},
+    {'1': 'DEPT_MEETINGS_VIEW', '2': 1},
+    {'1': 'DEPT_MEETINGS_PLAN', '2': 2},
+    {'1': 'DEPT_MEETINGS_EDIT', '2': 3},
+    {'1': 'DEPT_MEETINGS_INVITE', '2': 4},
+    {'1': 'DEPT_MEETINGS_CANCEL', '2': 5},
+    {'1': 'DEPT_MEETINGS_HOLD', '2': 6},
+    {'1': 'DEPT_MEETINGS_DELETE', '2': 7},
+  ],
+};
+
+/// Descriptor for `DeptMeetingsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List deptMeetingsActionDescriptor = $convert.base64Decode(
+    'ChJEZXB0TWVldGluZ3NBY3Rpb24SFgoSREVQVF9NRUVUSU5HU19MSVNUEAASFgoSREVQVF9NRU'
+    'VUSU5HU19WSUVXEAESFgoSREVQVF9NRUVUSU5HU19QTEFOEAISFgoSREVQVF9NRUVUSU5HU19F'
+    'RElUEAMSGAoUREVQVF9NRUVUSU5HU19JTlZJVEUQBBIYChRERVBUX01FRVRJTkdTX0NBTkNFTB'
+    'AFEhYKEkRFUFRfTUVFVElOR1NfSE9MRBAGEhgKFERFUFRfTUVFVElOR1NfREVMRVRFEAc=');
+
+@$core.Deprecated('Use deptInvitesActionDescriptor instead')
+const DeptInvitesAction$json = {
+  '1': 'DeptInvitesAction',
+  '2': [
+    {'1': 'DEPT_INVITES_LIST', '2': 0},
+    {'1': 'DEPT_INVITES_MARK', '2': 1},
+    {'1': 'DEPT_INVITES_APOLOGY', '2': 2},
+  ],
+};
+
+/// Descriptor for `DeptInvitesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List deptInvitesActionDescriptor = $convert.base64Decode(
+    'ChFEZXB0SW52aXRlc0FjdGlvbhIVChFERVBUX0lOVklURVNfTElTVBAAEhUKEURFUFRfSU5WSV'
+    'RFU19NQVJLEAESGAoUREVQVF9JTlZJVEVTX0FQT0xPR1kQAg==');
+
+@$core.Deprecated('Use deptMinutesActionDescriptor instead')
+const DeptMinutesAction$json = {
+  '1': 'DeptMinutesAction',
+  '2': [
+    {'1': 'DEPT_MINUTES_LIST', '2': 0},
+    {'1': 'DEPT_MINUTES_DRAFTS', '2': 1},
+    {'1': 'DEPT_MINUTES_SAVE', '2': 2},
+    {'1': 'DEPT_MINUTES_PUBLISH', '2': 3},
+    {'1': 'DEPT_MINUTES_DISCARD', '2': 4},
+  ],
+};
+
+/// Descriptor for `DeptMinutesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List deptMinutesActionDescriptor = $convert.base64Decode(
+    'ChFEZXB0TWludXRlc0FjdGlvbhIVChFERVBUX01JTlVURVNfTElTVBAAEhcKE0RFUFRfTUlOVV'
+    'RFU19EUkFGVFMQARIVChFERVBUX01JTlVURVNfU0FWRRACEhgKFERFUFRfTUlOVVRFU19QVUJM'
+    'SVNIEAMSGAoUREVQVF9NSU5VVEVTX0RJU0NBUkQQBA==');
+
+@$core.Deprecated('Use deptTasksActionDescriptor instead')
+const DeptTasksAction$json = {
+  '1': 'DeptTasksAction',
+  '2': [
+    {'1': 'DEPT_TASKS_LIST', '2': 0},
+    {'1': 'DEPT_TASKS_DRAFTS', '2': 1},
+    {'1': 'DEPT_TASKS_DONE', '2': 2},
+  ],
+};
+
+/// Descriptor for `DeptTasksAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List deptTasksActionDescriptor = $convert.base64Decode(
+    'Cg9EZXB0VGFza3NBY3Rpb24SEwoPREVQVF9UQVNLU19MSVNUEAASFQoRREVQVF9UQVNLU19EUk'
+    'FGVFMQARITCg9ERVBUX1RBU0tTX0RPTkUQAg==');
+
+@$core.Deprecated('Use deptRecordsActionDescriptor instead')
+const DeptRecordsAction$json = {
+  '1': 'DeptRecordsAction',
+  '2': [
+    {'1': 'DEPT_RECORDS_LIST', '2': 0},
+    {'1': 'DEPT_RECORDS_ALL', '2': 1},
+    {'1': 'DEPT_RECORDS_ADD', '2': 2},
+    {'1': 'DEPT_RECORDS_EDIT', '2': 3},
+    {'1': 'DEPT_RECORDS_REMOVE', '2': 4},
+  ],
+};
+
+/// Descriptor for `DeptRecordsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List deptRecordsActionDescriptor = $convert.base64Decode(
+    'ChFEZXB0UmVjb3Jkc0FjdGlvbhIVChFERVBUX1JFQ09SRFNfTElTVBAAEhQKEERFUFRfUkVDT1'
+    'JEU19BTEwQARIUChBERVBUX1JFQ09SRFNfQUREEAISFQoRREVQVF9SRUNPUkRTX0VESVQQAxIX'
+    'ChNERVBUX1JFQ09SRFNfUkVNT1ZFEAQ=');
+
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {
   '1': 'MembershipsInvite',
@@ -2241,11 +2467,21 @@ const StaffAdd$json = {
       '17': true
     },
     {'1': 'issuer', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'issuer', '17': true},
+    {
+      '1': 'colour',
+      '3': 8,
+      '4': 1,
+      '5': 18,
+      '9': 3,
+      '10': 'colour',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_email'},
     {'1': '_license'},
     {'1': '_issuer'},
+    {'1': '_colour'},
   ],
 };
 
@@ -2254,7 +2490,8 @@ final $typed_data.Uint8List staffAddDescriptor = $convert.base64Decode(
     'CghTdGFmZkFkZBIUCgVwaG9uZRgBIAEoCVIFcGhvbmUSEgoEbmFtZRgCIAEoCVIEbmFtZRIZCg'
     'VlbWFpbBgDIAEoCUgAUgVlbWFpbIgBARIUCgV0aXRsZRgEIAEoCVIFdGl0bGUSGAoHdGVhY2hl'
     'chgFIAEoCFIHdGVhY2hlchIdCgdsaWNlbnNlGAYgASgJSAFSB2xpY2Vuc2WIAQESGwoGaXNzdW'
-    'VyGAcgASgJSAJSBmlzc3VlcogBAUIICgZfZW1haWxCCgoIX2xpY2Vuc2VCCQoHX2lzc3Vlcg==');
+    'VyGAcgASgJSAJSBmlzc3VlcogBARIbCgZjb2xvdXIYCCABKBJIA1IGY29sb3VyiAEBQggKBl9l'
+    'bWFpbEIKCghfbGljZW5zZUIJCgdfaXNzdWVyQgkKB19jb2xvdXI=');
 
 @$core.Deprecated('Use staffTitleDescriptor instead')
 const StaffTitle$json = {
@@ -2318,22 +2555,33 @@ const StaffImport_RowsItem$json = {
       '17': true
     },
     {'1': 'issuer', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'issuer', '17': true},
+    {
+      '1': 'colour',
+      '3': 8,
+      '4': 1,
+      '5': 18,
+      '9': 3,
+      '10': 'colour',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_email'},
     {'1': '_license'},
     {'1': '_issuer'},
+    {'1': '_colour'},
   ],
 };
 
 /// Descriptor for `StaffImport`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List staffImportDescriptor = $convert.base64Decode(
     'CgtTdGFmZkltcG9ydBI6CgRyb3dzGAEgAygLMiYuZWR1eGFsLnNjaG9vbC52MS5TdGFmZkltcG'
-    '9ydC5Sb3dzSXRlbVIEcm93cxrcAQoIUm93c0l0ZW0SFAoFcGhvbmUYASABKAlSBXBob25lEhIK'
+    '9ydC5Sb3dzSXRlbVIEcm93cxqEAgoIUm93c0l0ZW0SFAoFcGhvbmUYASABKAlSBXBob25lEhIK'
     'BG5hbWUYAiABKAlSBG5hbWUSGQoFZW1haWwYAyABKAlIAFIFZW1haWyIAQESFAoFdGl0bGUYBC'
     'ABKAlSBXRpdGxlEhgKB3RlYWNoZXIYBSABKAhSB3RlYWNoZXISHQoHbGljZW5zZRgGIAEoCUgB'
-    'UgdsaWNlbnNliAEBEhsKBmlzc3VlchgHIAEoCUgCUgZpc3N1ZXKIAQFCCAoGX2VtYWlsQgoKCF'
-    '9saWNlbnNlQgkKB19pc3N1ZXI=');
+    'UgdsaWNlbnNliAEBEhsKBmlzc3VlchgHIAEoCUgCUgZpc3N1ZXKIAQESGwoGY29sb3VyGAggAS'
+    'gSSANSBmNvbG91cogBAUIICgZfZW1haWxCCgoIX2xpY2Vuc2VCCQoHX2lzc3VlckIJCgdfY29s'
+    'b3Vy');
 
 @$core.Deprecated('Use teachersRegisterDescriptor instead')
 const TeachersRegister$json = {
@@ -2351,11 +2599,21 @@ const TeachersRegister$json = {
     },
     {'1': 'issuer', '3': 3, '4': 1, '5': 9, '9': 1, '10': 'issuer', '17': true},
     {'1': 'title', '3': 4, '4': 1, '5': 9, '9': 2, '10': 'title', '17': true},
+    {
+      '1': 'colour',
+      '3': 5,
+      '4': 1,
+      '5': 18,
+      '9': 3,
+      '10': 'colour',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_license'},
     {'1': '_issuer'},
     {'1': '_title'},
+    {'1': '_colour'},
   ],
 };
 
@@ -2363,7 +2621,8 @@ const TeachersRegister$json = {
 final $typed_data.Uint8List teachersRegisterDescriptor = $convert.base64Decode(
     'ChBUZWFjaGVyc1JlZ2lzdGVyEhIKBHVzZXIYASABKAxSBHVzZXISHQoHbGljZW5zZRgCIAEoCU'
     'gAUgdsaWNlbnNliAEBEhsKBmlzc3VlchgDIAEoCUgBUgZpc3N1ZXKIAQESGQoFdGl0bGUYBCAB'
-    'KAlIAlIFdGl0bGWIAQFCCgoIX2xpY2Vuc2VCCQoHX2lzc3VlckIICgZfdGl0bGU=');
+    'KAlIAlIFdGl0bGWIAQESGwoGY29sb3VyGAUgASgSSANSBmNvbG91cogBAUIKCghfbGljZW5zZU'
+    'IJCgdfaXNzdWVyQggKBl90aXRsZUIJCgdfY29sb3Vy');
 
 @$core.Deprecated('Use teachersLicenseDescriptor instead')
 const TeachersLicense$json = {
@@ -2405,6 +2664,31 @@ const TeachersRemove$json = {
 /// Descriptor for `TeachersRemove`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List teachersRemoveDescriptor =
     $convert.base64Decode('Cg5UZWFjaGVyc1JlbW92ZRISCgR1c2VyGAEgASgMUgR1c2Vy');
+
+@$core.Deprecated('Use teachersColourDescriptor instead')
+const TeachersColour$json = {
+  '1': 'TeachersColour',
+  '2': [
+    {'1': 'user', '3': 1, '4': 1, '5': 12, '10': 'user'},
+    {
+      '1': 'colour',
+      '3': 2,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'colour',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_colour'},
+  ],
+};
+
+/// Descriptor for `TeachersColour`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List teachersColourDescriptor = $convert.base64Decode(
+    'Cg5UZWFjaGVyc0NvbG91chISCgR1c2VyGAEgASgMUgR1c2VyEhsKBmNvbG91chgCIAEoEkgAUg'
+    'Zjb2xvdXKIAQFCCQoHX2NvbG91cg==');
 
 @$core.Deprecated('Use departmentsCreateDescriptor instead')
 const DepartmentsCreate$json = {
@@ -3371,6 +3655,140 @@ final $typed_data.Uint8List curriculumsRankingDescriptor = $convert.base64Decode
     'ChJDdXJyaWN1bHVtc1JhbmtpbmcSDgoCaWQYASABKAxSAmlkEhgKB3JhbmtpbmcYAiABKAhSB3'
     'Jhbmtpbmc=');
 
+@$core.Deprecated('Use subjectsAddDescriptor instead')
+const SubjectsAdd$json = {
+  '1': 'SubjectsAdd',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'grade', '3': 2, '4': 1, '5': 12, '10': 'grade'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'colour',
+      '3': 4,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'colour',
+      '17': true
+    },
+    {'1': 'exams', '3': 5, '4': 1, '5': 8, '10': 'exams'},
+  ],
+  '8': [
+    {'1': '_colour'},
+  ],
+};
+
+/// Descriptor for `SubjectsAdd`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectsAddDescriptor = $convert.base64Decode(
+    'CgtTdWJqZWN0c0FkZBIOCgJpZBgBIAEoDFICaWQSFAoFZ3JhZGUYAiABKAxSBWdyYWRlEhIKBG'
+    '5hbWUYAyABKAlSBG5hbWUSGwoGY29sb3VyGAQgASgSSABSBmNvbG91cogBARIUCgVleGFtcxgF'
+    'IAEoCFIFZXhhbXNCCQoHX2NvbG91cg==');
+
+@$core.Deprecated('Use subjectsEditDescriptor instead')
+const SubjectsEdit$json = {
+  '1': 'SubjectsEdit',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'name', '17': true},
+    {
+      '1': 'colour',
+      '3': 3,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'colour',
+      '17': true
+    },
+    {'1': 'exams', '3': 4, '4': 1, '5': 8, '9': 2, '10': 'exams', '17': true},
+    {'1': 'clear', '3': 5, '4': 3, '5': 18, '10': 'clear'},
+  ],
+  '8': [
+    {'1': '_name'},
+    {'1': '_colour'},
+    {'1': '_exams'},
+  ],
+};
+
+/// Descriptor for `SubjectsEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectsEditDescriptor = $convert.base64Decode(
+    'CgxTdWJqZWN0c0VkaXQSDgoCaWQYASABKAxSAmlkEhcKBG5hbWUYAiABKAlIAFIEbmFtZYgBAR'
+    'IbCgZjb2xvdXIYAyABKBJIAVIGY29sb3VyiAEBEhkKBWV4YW1zGAQgASgISAJSBWV4YW1ziAEB'
+    'EhQKBWNsZWFyGAUgAygSUgVjbGVhckIHCgVfbmFtZUIJCgdfY29sb3VyQggKBl9leGFtcw==');
+
+@$core.Deprecated('Use subjectsRemoveDescriptor instead')
+const SubjectsRemove$json = {
+  '1': 'SubjectsRemove',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `SubjectsRemove`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectsRemoveDescriptor =
+    $convert.base64Decode('Cg5TdWJqZWN0c1JlbW92ZRIOCgJpZBgBIAEoDFICaWQ=');
+
+@$core.Deprecated('Use subjectsSetupDescriptor instead')
+const SubjectsSetup$json = {
+  '1': 'SubjectsSetup',
+  '2': [
+    {
+      '1': 'subjects',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.SubjectsSetup.SubjectsItem',
+      '10': 'subjects'
+    },
+  ],
+  '3': [SubjectsSetup_SubjectsItem$json],
+};
+
+@$core.Deprecated('Use subjectsSetupDescriptor instead')
+const SubjectsSetup_SubjectsItem$json = {
+  '1': 'SubjectsItem',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'optional', '3': 2, '4': 1, '5': 8, '10': 'optional'},
+    {'1': 'pick', '3': 3, '4': 1, '5': 12, '9': 0, '10': 'pick', '17': true},
+  ],
+  '8': [
+    {'1': '_pick'},
+  ],
+};
+
+/// Descriptor for `SubjectsSetup`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectsSetupDescriptor = $convert.base64Decode(
+    'Cg1TdWJqZWN0c1NldHVwEkgKCHN1YmplY3RzGAEgAygLMiwuZWR1eGFsLnNjaG9vbC52MS5TdW'
+    'JqZWN0c1NldHVwLlN1YmplY3RzSXRlbVIIc3ViamVjdHMaXAoMU3ViamVjdHNJdGVtEg4KAmlk'
+    'GAEgASgMUgJpZBIaCghvcHRpb25hbBgCIAEoCFIIb3B0aW9uYWwSFwoEcGljaxgDIAEoDEgAUg'
+    'RwaWNriAEBQgcKBV9waWNr');
+
+@$core.Deprecated('Use subjectsCopyDescriptor instead')
+const SubjectsCopy$json = {
+  '1': 'SubjectsCopy',
+  '2': [
+    {'1': 'from', '3': 1, '4': 1, '5': 12, '10': 'from'},
+    {'1': 'to', '3': 2, '4': 3, '5': 12, '10': 'to'},
+  ],
+};
+
+/// Descriptor for `SubjectsCopy`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectsCopyDescriptor = $convert.base64Decode(
+    'CgxTdWJqZWN0c0NvcHkSEgoEZnJvbRgBIAEoDFIEZnJvbRIOCgJ0bxgCIAMoDFICdG8=');
+
+@$core.Deprecated('Use subjectsSpreadDescriptor instead')
+const SubjectsSpread$json = {
+  '1': 'SubjectsSpread',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'to', '3': 2, '4': 3, '5': 12, '10': 'to'},
+  ],
+};
+
+/// Descriptor for `SubjectsSpread`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectsSpreadDescriptor = $convert.base64Decode(
+    'Cg5TdWJqZWN0c1NwcmVhZBIOCgJpZBgBIAEoDFICaWQSDgoCdG8YAiADKAxSAnRv');
+
 @$core.Deprecated('Use termsCreateDescriptor instead')
 const TermsCreate$json = {
   '1': 'TermsCreate',
@@ -3450,9 +3868,19 @@ const StreamsCreate$json = {
       '10': 'schedule',
       '17': true
     },
+    {
+      '1': 'colour',
+      '3': 6,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'colour',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_schedule'},
+    {'1': '_colour'},
   ],
 };
 
@@ -3460,7 +3888,8 @@ const StreamsCreate$json = {
 final $typed_data.Uint8List streamsCreateDescriptor = $convert.base64Decode(
     'Cg1TdHJlYW1zQ3JlYXRlEg4KAmlkGAEgASgMUgJpZBIUCgVncmFkZRgCIAEoDFIFZ3JhZGUSEg'
     'oEbmFtZRgDIAEoCVIEbmFtZRISCgR5ZWFyGAQgASgSUgR5ZWFyEh8KCHNjaGVkdWxlGAUgASgM'
-    'SABSCHNjaGVkdWxliAEBQgsKCV9zY2hlZHVsZQ==');
+    'SABSCHNjaGVkdWxliAEBEhsKBmNvbG91chgGIAEoEkgBUgZjb2xvdXKIAQFCCwoJX3NjaGVkdW'
+    'xlQgkKB19jb2xvdXI=');
 
 @$core.Deprecated('Use streamsRenameDescriptor instead')
 const StreamsRename$json = {
@@ -3511,6 +3940,31 @@ const StreamsClose$json = {
 /// Descriptor for `StreamsClose`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List streamsCloseDescriptor =
     $convert.base64Decode('CgxTdHJlYW1zQ2xvc2USDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use streamsColourDescriptor instead')
+const StreamsColour$json = {
+  '1': 'StreamsColour',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {
+      '1': 'colour',
+      '3': 2,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'colour',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_colour'},
+  ],
+};
+
+/// Descriptor for `StreamsColour`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List streamsColourDescriptor = $convert.base64Decode(
+    'Cg1TdHJlYW1zQ29sb3VyEg4KAmlkGAEgASgMUgJpZBIbCgZjb2xvdXIYAiABKBJIAFIGY29sb3'
+    'VyiAEBQgkKB19jb2xvdXI=');
 
 @$core.Deprecated('Use allocationsAllocateDescriptor instead')
 const AllocationsAllocate$json = {
@@ -9556,3 +10010,769 @@ final $typed_data.Uint8List specialtiesSetDescriptor = $convert.base64Decode(
     'Cg5TcGVjaWFsdGllc1NldBISCgR1c2VyGAEgASgMUgR1c2VyEkAKBW5hbWVzGAIgAygLMiouZW'
     'R1eGFsLnNjaG9vbC52MS5TcGVjaWFsdGllc1NldC5OYW1lc0l0ZW1SBW5hbWVzGh8KCU5hbWVz'
     'SXRlbRISCgRuYW1lGAEgASgJUgRuYW1l');
+
+@$core.Deprecated('Use subjectGroupsAddDescriptor instead')
+const SubjectGroupsAdd$json = {
+  '1': 'SubjectGroupsAdd',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'grade', '3': 2, '4': 1, '5': 12, '10': 'grade'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'count', '3': 4, '4': 1, '5': 18, '10': 'count'},
+  ],
+};
+
+/// Descriptor for `SubjectGroupsAdd`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectGroupsAddDescriptor = $convert.base64Decode(
+    'ChBTdWJqZWN0R3JvdXBzQWRkEg4KAmlkGAEgASgMUgJpZBIUCgVncmFkZRgCIAEoDFIFZ3JhZG'
+    'USEgoEbmFtZRgDIAEoCVIEbmFtZRIUCgVjb3VudBgEIAEoElIFY291bnQ=');
+
+@$core.Deprecated('Use subjectGroupsEditDescriptor instead')
+const SubjectGroupsEdit$json = {
+  '1': 'SubjectGroupsEdit',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'name', '17': true},
+    {'1': 'count', '3': 3, '4': 1, '5': 18, '9': 1, '10': 'count', '17': true},
+  ],
+  '8': [
+    {'1': '_name'},
+    {'1': '_count'},
+  ],
+};
+
+/// Descriptor for `SubjectGroupsEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectGroupsEditDescriptor = $convert.base64Decode(
+    'ChFTdWJqZWN0R3JvdXBzRWRpdBIOCgJpZBgBIAEoDFICaWQSFwoEbmFtZRgCIAEoCUgAUgRuYW'
+    '1liAEBEhkKBWNvdW50GAMgASgSSAFSBWNvdW50iAEBQgcKBV9uYW1lQggKBl9jb3VudA==');
+
+@$core.Deprecated('Use subjectGroupsRemoveDescriptor instead')
+const SubjectGroupsRemove$json = {
+  '1': 'SubjectGroupsRemove',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `SubjectGroupsRemove`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List subjectGroupsRemoveDescriptor = $convert
+    .base64Decode('ChNTdWJqZWN0R3JvdXBzUmVtb3ZlEg4KAmlkGAEgASgMUgJpZA==');
+
+@$core.Deprecated('Use takesChooseDescriptor instead')
+const TakesChoose$json = {
+  '1': 'TakesChoose',
+  '2': [
+    {'1': 'students', '3': 1, '4': 3, '5': 12, '10': 'students'},
+    {'1': 'add', '3': 2, '4': 3, '5': 12, '10': 'add'},
+    {'1': 'remove', '3': 3, '4': 3, '5': 12, '10': 'remove'},
+  ],
+};
+
+/// Descriptor for `TakesChoose`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List takesChooseDescriptor = $convert.base64Decode(
+    'CgtUYWtlc0Nob29zZRIaCghzdHVkZW50cxgBIAMoDFIIc3R1ZGVudHMSEAoDYWRkGAIgAygMUg'
+    'NhZGQSFgoGcmVtb3ZlGAMgAygMUgZyZW1vdmU=');
+
+@$core.Deprecated('Use jointsMakeDescriptor instead')
+const JointsMake$json = {
+  '1': 'JointsMake',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'grade', '3': 2, '4': 1, '5': 12, '10': 'grade'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'colour',
+      '3': 4,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'colour',
+      '17': true
+    },
+    {'1': 'weekly', '3': 5, '4': 1, '5': 18, '10': 'weekly'},
+    {'1': 'doubles', '3': 6, '4': 1, '5': 18, '10': 'doubles'},
+    {'1': 'classes', '3': 7, '4': 3, '5': 12, '10': 'classes'},
+    {
+      '1': 'members',
+      '3': 8,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.JointsMake.MembersItem',
+      '10': 'members'
+    },
+    {
+      '1': 'allocs',
+      '3': 9,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.JointsMake.AllocsItem',
+      '10': 'allocs'
+    },
+  ],
+  '3': [JointsMake_MembersItem$json, JointsMake_AllocsItem$json],
+  '8': [
+    {'1': '_colour'},
+  ],
+};
+
+@$core.Deprecated('Use jointsMakeDescriptor instead')
+const JointsMake_MembersItem$json = {
+  '1': 'MembersItem',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'subject', '3': 2, '4': 1, '5': 12, '10': 'subject'},
+    {'1': 'teacher', '3': 3, '4': 1, '5': 12, '10': 'teacher'},
+    {'1': 'room', '3': 4, '4': 1, '5': 9, '9': 0, '10': 'room', '17': true},
+  ],
+  '8': [
+    {'1': '_room'},
+  ],
+};
+
+@$core.Deprecated('Use jointsMakeDescriptor instead')
+const JointsMake_AllocsItem$json = {
+  '1': 'AllocsItem',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'stream', '3': 2, '4': 1, '5': 12, '10': 'stream'},
+    {'1': 'member', '3': 3, '4': 1, '5': 12, '10': 'member'},
+  ],
+};
+
+/// Descriptor for `JointsMake`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jointsMakeDescriptor = $convert.base64Decode(
+    'CgpKb2ludHNNYWtlEg4KAmlkGAEgASgMUgJpZBIUCgVncmFkZRgCIAEoDFIFZ3JhZGUSEgoEbm'
+    'FtZRgDIAEoCVIEbmFtZRIbCgZjb2xvdXIYBCABKBJIAFIGY29sb3VyiAEBEhYKBndlZWtseRgF'
+    'IAEoElIGd2Vla2x5EhgKB2RvdWJsZXMYBiABKBJSB2RvdWJsZXMSGAoHY2xhc3NlcxgHIAMoDF'
+    'IHY2xhc3NlcxJCCgdtZW1iZXJzGAggAygLMiguZWR1eGFsLnNjaG9vbC52MS5Kb2ludHNNYWtl'
+    'Lk1lbWJlcnNJdGVtUgdtZW1iZXJzEj8KBmFsbG9jcxgJIAMoCzInLmVkdXhhbC5zY2hvb2wudj'
+    'EuSm9pbnRzTWFrZS5BbGxvY3NJdGVtUgZhbGxvY3MacwoLTWVtYmVyc0l0ZW0SDgoCaWQYASAB'
+    'KAxSAmlkEhgKB3N1YmplY3QYAiABKAxSB3N1YmplY3QSGAoHdGVhY2hlchgDIAEoDFIHdGVhY2'
+    'hlchIXCgRyb29tGAQgASgJSABSBHJvb22IAQFCBwoFX3Jvb20aTAoKQWxsb2NzSXRlbRIOCgJp'
+    'ZBgBIAEoDFICaWQSFgoGc3RyZWFtGAIgASgMUgZzdHJlYW0SFgoGbWVtYmVyGAMgASgMUgZtZW'
+    '1iZXJCCQoHX2NvbG91cg==');
+
+@$core.Deprecated('Use jointsEditDescriptor instead')
+const JointsEdit$json = {
+  '1': 'JointsEdit',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'name', '17': true},
+    {
+      '1': 'colour',
+      '3': 3,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'colour',
+      '17': true
+    },
+    {
+      '1': 'weekly',
+      '3': 4,
+      '4': 1,
+      '5': 18,
+      '9': 2,
+      '10': 'weekly',
+      '17': true
+    },
+    {
+      '1': 'doubles',
+      '3': 5,
+      '4': 1,
+      '5': 18,
+      '9': 3,
+      '10': 'doubles',
+      '17': true
+    },
+    {'1': 'clear', '3': 6, '4': 3, '5': 18, '10': 'clear'},
+  ],
+  '8': [
+    {'1': '_name'},
+    {'1': '_colour'},
+    {'1': '_weekly'},
+    {'1': '_doubles'},
+  ],
+};
+
+/// Descriptor for `JointsEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jointsEditDescriptor = $convert.base64Decode(
+    'CgpKb2ludHNFZGl0Eg4KAmlkGAEgASgMUgJpZBIXCgRuYW1lGAIgASgJSABSBG5hbWWIAQESGw'
+    'oGY29sb3VyGAMgASgSSAFSBmNvbG91cogBARIbCgZ3ZWVrbHkYBCABKBJIAlIGd2Vla2x5iAEB'
+    'Eh0KB2RvdWJsZXMYBSABKBJIA1IHZG91Ymxlc4gBARIUCgVjbGVhchgGIAMoElIFY2xlYXJCBw'
+    'oFX25hbWVCCQoHX2NvbG91ckIJCgdfd2Vla2x5QgoKCF9kb3VibGVz');
+
+@$core.Deprecated('Use jointsClassesDescriptor instead')
+const JointsClasses$json = {
+  '1': 'JointsClasses',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'classes', '3': 2, '4': 3, '5': 12, '10': 'classes'},
+    {
+      '1': 'allocs',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.JointsClasses.AllocsItem',
+      '10': 'allocs'
+    },
+  ],
+  '3': [JointsClasses_AllocsItem$json],
+};
+
+@$core.Deprecated('Use jointsClassesDescriptor instead')
+const JointsClasses_AllocsItem$json = {
+  '1': 'AllocsItem',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'stream', '3': 2, '4': 1, '5': 12, '10': 'stream'},
+    {'1': 'member', '3': 3, '4': 1, '5': 12, '10': 'member'},
+  ],
+};
+
+/// Descriptor for `JointsClasses`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jointsClassesDescriptor = $convert.base64Decode(
+    'Cg1Kb2ludHNDbGFzc2VzEg4KAmlkGAEgASgMUgJpZBIYCgdjbGFzc2VzGAIgAygMUgdjbGFzc2'
+    'VzEkIKBmFsbG9jcxgDIAMoCzIqLmVkdXhhbC5zY2hvb2wudjEuSm9pbnRzQ2xhc3Nlcy5BbGxv'
+    'Y3NJdGVtUgZhbGxvY3MaTAoKQWxsb2NzSXRlbRIOCgJpZBgBIAEoDFICaWQSFgoGc3RyZWFtGA'
+    'IgASgMUgZzdHJlYW0SFgoGbWVtYmVyGAMgASgMUgZtZW1iZXI=');
+
+@$core.Deprecated('Use jointsMemberDescriptor instead')
+const JointsMember$json = {
+  '1': 'JointsMember',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'member', '3': 2, '4': 1, '5': 12, '10': 'member'},
+    {'1': 'subject', '3': 3, '4': 1, '5': 12, '10': 'subject'},
+    {'1': 'teacher', '3': 4, '4': 1, '5': 12, '10': 'teacher'},
+    {'1': 'room', '3': 5, '4': 1, '5': 9, '9': 0, '10': 'room', '17': true},
+    {
+      '1': 'allocs',
+      '3': 6,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.JointsMember.AllocsItem',
+      '10': 'allocs'
+    },
+  ],
+  '3': [JointsMember_AllocsItem$json],
+  '8': [
+    {'1': '_room'},
+  ],
+};
+
+@$core.Deprecated('Use jointsMemberDescriptor instead')
+const JointsMember_AllocsItem$json = {
+  '1': 'AllocsItem',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'stream', '3': 2, '4': 1, '5': 12, '10': 'stream'},
+    {'1': 'member', '3': 3, '4': 1, '5': 12, '10': 'member'},
+  ],
+};
+
+/// Descriptor for `JointsMember`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jointsMemberDescriptor = $convert.base64Decode(
+    'CgxKb2ludHNNZW1iZXISDgoCaWQYASABKAxSAmlkEhYKBm1lbWJlchgCIAEoDFIGbWVtYmVyEh'
+    'gKB3N1YmplY3QYAyABKAxSB3N1YmplY3QSGAoHdGVhY2hlchgEIAEoDFIHdGVhY2hlchIXCgRy'
+    'b29tGAUgASgJSABSBHJvb22IAQESQQoGYWxsb2NzGAYgAygLMikuZWR1eGFsLnNjaG9vbC52MS'
+    '5Kb2ludHNNZW1iZXIuQWxsb2NzSXRlbVIGYWxsb2NzGkwKCkFsbG9jc0l0ZW0SDgoCaWQYASAB'
+    'KAxSAmlkEhYKBnN0cmVhbRgCIAEoDFIGc3RyZWFtEhYKBm1lbWJlchgDIAEoDFIGbWVtYmVyQg'
+    'cKBV9yb29t');
+
+@$core.Deprecated('Use jointsUnmemberDescriptor instead')
+const JointsUnmember$json = {
+  '1': 'JointsUnmember',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'member', '3': 2, '4': 1, '5': 12, '10': 'member'},
+  ],
+};
+
+/// Descriptor for `JointsUnmember`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jointsUnmemberDescriptor = $convert.base64Decode(
+    'Cg5Kb2ludHNVbm1lbWJlchIOCgJpZBgBIAEoDFICaWQSFgoGbWVtYmVyGAIgASgMUgZtZW1iZX'
+    'I=');
+
+@$core.Deprecated('Use jointsAssignDescriptor instead')
+const JointsAssign$json = {
+  '1': 'JointsAssign',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {
+      '1': 'rows',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.JointsAssign.RowsItem',
+      '10': 'rows'
+    },
+  ],
+  '3': [JointsAssign_RowsItem$json],
+};
+
+@$core.Deprecated('Use jointsAssignDescriptor instead')
+const JointsAssign_RowsItem$json = {
+  '1': 'RowsItem',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {
+      '1': 'member',
+      '3': 2,
+      '4': 1,
+      '5': 12,
+      '9': 0,
+      '10': 'member',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_member'},
+  ],
+};
+
+/// Descriptor for `JointsAssign`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jointsAssignDescriptor = $convert.base64Decode(
+    'CgxKb2ludHNBc3NpZ24SDgoCaWQYASABKAxSAmlkEjsKBHJvd3MYAiADKAsyJy5lZHV4YWwuc2'
+    'Nob29sLnYxLkpvaW50c0Fzc2lnbi5Sb3dzSXRlbVIEcm93cxpMCghSb3dzSXRlbRIYCgdzdHVk'
+    'ZW50GAEgASgMUgdzdHVkZW50EhsKBm1lbWJlchgCIAEoDEgAUgZtZW1iZXKIAQFCCQoHX21lbW'
+    'Jlcg==');
+
+@$core.Deprecated('Use jointsRemoveDescriptor instead')
+const JointsRemove$json = {
+  '1': 'JointsRemove',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `JointsRemove`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jointsRemoveDescriptor =
+    $convert.base64Decode('CgxKb2ludHNSZW1vdmUSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use jointsPlaceDescriptor instead')
+const JointsPlace$json = {
+  '1': 'JointsPlace',
+  '2': [
+    {'1': 'timetable', '3': 1, '4': 1, '5': 12, '10': 'timetable'},
+    {'1': 'joint', '3': 2, '4': 1, '5': 12, '10': 'joint'},
+    {'1': 'day', '3': 3, '4': 1, '5': 18, '10': 'day'},
+    {'1': 'period', '3': 4, '4': 1, '5': 12, '10': 'period'},
+    {'1': 'span', '3': 5, '4': 1, '5': 18, '10': 'span'},
+    {'1': 'week', '3': 6, '4': 1, '5': 18, '10': 'week'},
+    {
+      '1': 'slots',
+      '3': 7,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.JointsPlace.SlotsItem',
+      '10': 'slots'
+    },
+  ],
+  '3': [JointsPlace_SlotsItem$json],
+};
+
+@$core.Deprecated('Use jointsPlaceDescriptor instead')
+const JointsPlace_SlotsItem$json = {
+  '1': 'SlotsItem',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'allocation', '3': 2, '4': 1, '5': 12, '10': 'allocation'},
+    {'1': 'room', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'room', '17': true},
+  ],
+  '8': [
+    {'1': '_room'},
+  ],
+};
+
+/// Descriptor for `JointsPlace`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jointsPlaceDescriptor = $convert.base64Decode(
+    'CgtKb2ludHNQbGFjZRIcCgl0aW1ldGFibGUYASABKAxSCXRpbWV0YWJsZRIUCgVqb2ludBgCIA'
+    'EoDFIFam9pbnQSEAoDZGF5GAMgASgSUgNkYXkSFgoGcGVyaW9kGAQgASgMUgZwZXJpb2QSEgoE'
+    'c3BhbhgFIAEoElIEc3BhbhISCgR3ZWVrGAYgASgSUgR3ZWVrEj0KBXNsb3RzGAcgAygLMicuZW'
+    'R1eGFsLnNjaG9vbC52MS5Kb2ludHNQbGFjZS5TbG90c0l0ZW1SBXNsb3RzGl0KCVNsb3RzSXRl'
+    'bRIOCgJpZBgBIAEoDFICaWQSHgoKYWxsb2NhdGlvbhgCIAEoDFIKYWxsb2NhdGlvbhIXCgRyb2'
+    '9tGAMgASgJSABSBHJvb22IAQFCBwoFX3Jvb20=');
+
+@$core.Deprecated('Use limitTimesSetDescriptor instead')
+const LimitTimesSet$json = {
+  '1': 'LimitTimesSet',
+  '2': [
+    {'1': 'rule', '3': 1, '4': 1, '5': 12, '10': 'rule'},
+    {'1': 'day', '3': 2, '4': 1, '5': 18, '10': 'day'},
+    {
+      '1': 'periods',
+      '3': 3,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'periods',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_periods'},
+  ],
+};
+
+/// Descriptor for `LimitTimesSet`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List limitTimesSetDescriptor = $convert.base64Decode(
+    'Cg1MaW1pdFRpbWVzU2V0EhIKBHJ1bGUYASABKAxSBHJ1bGUSEAoDZGF5GAIgASgSUgNkYXkSHQ'
+    'oHcGVyaW9kcxgDIAEoEkgAUgdwZXJpb2RziAEBQgoKCF9wZXJpb2Rz');
+
+@$core.Deprecated('Use limitTimesClearDescriptor instead')
+const LimitTimesClear$json = {
+  '1': 'LimitTimesClear',
+  '2': [
+    {'1': 'rule', '3': 1, '4': 1, '5': 12, '10': 'rule'},
+    {'1': 'day', '3': 2, '4': 1, '5': 18, '10': 'day'},
+  ],
+};
+
+/// Descriptor for `LimitTimesClear`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List limitTimesClearDescriptor = $convert.base64Decode(
+    'Cg9MaW1pdFRpbWVzQ2xlYXISEgoEcnVsZRgBIAEoDFIEcnVsZRIQCgNkYXkYAiABKBJSA2RheQ'
+    '==');
+
+@$core.Deprecated('Use deptMeetingsPlanDescriptor instead')
+const DeptMeetingsPlan$json = {
+  '1': 'DeptMeetingsPlan',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'department', '3': 2, '4': 1, '5': 12, '10': 'department'},
+    {'1': 'title', '3': 3, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'starts', '3': 4, '4': 1, '5': 18, '10': 'starts'},
+    {'1': 'ends', '3': 5, '4': 1, '5': 18, '9': 0, '10': 'ends', '17': true},
+    {'1': 'place', '3': 6, '4': 1, '5': 9, '9': 1, '10': 'place', '17': true},
+    {'1': 'agenda', '3': 7, '4': 1, '5': 9, '9': 2, '10': 'agenda', '17': true},
+    {
+      '1': 'scribe',
+      '3': 8,
+      '4': 1,
+      '5': 12,
+      '9': 3,
+      '10': 'scribe',
+      '17': true
+    },
+    {'1': 'extra', '3': 9, '4': 3, '5': 12, '10': 'extra'},
+  ],
+  '8': [
+    {'1': '_ends'},
+    {'1': '_place'},
+    {'1': '_agenda'},
+    {'1': '_scribe'},
+  ],
+};
+
+/// Descriptor for `DeptMeetingsPlan`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMeetingsPlanDescriptor = $convert.base64Decode(
+    'ChBEZXB0TWVldGluZ3NQbGFuEg4KAmlkGAEgASgMUgJpZBIeCgpkZXBhcnRtZW50GAIgASgMUg'
+    'pkZXBhcnRtZW50EhQKBXRpdGxlGAMgASgJUgV0aXRsZRIWCgZzdGFydHMYBCABKBJSBnN0YXJ0'
+    'cxIXCgRlbmRzGAUgASgSSABSBGVuZHOIAQESGQoFcGxhY2UYBiABKAlIAVIFcGxhY2WIAQESGw'
+    'oGYWdlbmRhGAcgASgJSAJSBmFnZW5kYYgBARIbCgZzY3JpYmUYCCABKAxIA1IGc2NyaWJliAEB'
+    'EhQKBWV4dHJhGAkgAygMUgVleHRyYUIHCgVfZW5kc0IICgZfcGxhY2VCCQoHX2FnZW5kYUIJCg'
+    'dfc2NyaWJl');
+
+@$core.Deprecated('Use deptMeetingsEditDescriptor instead')
+const DeptMeetingsEdit$json = {
+  '1': 'DeptMeetingsEdit',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'title', '17': true},
+    {
+      '1': 'starts',
+      '3': 3,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'starts',
+      '17': true
+    },
+    {'1': 'ends', '3': 4, '4': 1, '5': 18, '9': 2, '10': 'ends', '17': true},
+    {'1': 'place', '3': 5, '4': 1, '5': 9, '9': 3, '10': 'place', '17': true},
+    {'1': 'agenda', '3': 6, '4': 1, '5': 9, '9': 4, '10': 'agenda', '17': true},
+    {
+      '1': 'scribe',
+      '3': 7,
+      '4': 1,
+      '5': 12,
+      '9': 5,
+      '10': 'scribe',
+      '17': true
+    },
+    {'1': 'clear', '3': 8, '4': 3, '5': 18, '10': 'clear'},
+  ],
+  '8': [
+    {'1': '_title'},
+    {'1': '_starts'},
+    {'1': '_ends'},
+    {'1': '_place'},
+    {'1': '_agenda'},
+    {'1': '_scribe'},
+  ],
+};
+
+/// Descriptor for `DeptMeetingsEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMeetingsEditDescriptor = $convert.base64Decode(
+    'ChBEZXB0TWVldGluZ3NFZGl0Eg4KAmlkGAEgASgMUgJpZBIZCgV0aXRsZRgCIAEoCUgAUgV0aX'
+    'RsZYgBARIbCgZzdGFydHMYAyABKBJIAVIGc3RhcnRziAEBEhcKBGVuZHMYBCABKBJIAlIEZW5k'
+    'c4gBARIZCgVwbGFjZRgFIAEoCUgDUgVwbGFjZYgBARIbCgZhZ2VuZGEYBiABKAlIBFIGYWdlbm'
+    'RhiAEBEhsKBnNjcmliZRgHIAEoDEgFUgZzY3JpYmWIAQESFAoFY2xlYXIYCCADKBJSBWNsZWFy'
+    'QggKBl90aXRsZUIJCgdfc3RhcnRzQgcKBV9lbmRzQggKBl9wbGFjZUIJCgdfYWdlbmRhQgkKB1'
+    '9zY3JpYmU=');
+
+@$core.Deprecated('Use deptMeetingsInviteDescriptor instead')
+const DeptMeetingsInvite$json = {
+  '1': 'DeptMeetingsInvite',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'add', '3': 2, '4': 3, '5': 12, '10': 'add'},
+    {'1': 'remove', '3': 3, '4': 3, '5': 12, '10': 'remove'},
+  ],
+};
+
+/// Descriptor for `DeptMeetingsInvite`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMeetingsInviteDescriptor = $convert.base64Decode(
+    'ChJEZXB0TWVldGluZ3NJbnZpdGUSDgoCaWQYASABKAxSAmlkEhAKA2FkZBgCIAMoDFIDYWRkEh'
+    'YKBnJlbW92ZRgDIAMoDFIGcmVtb3Zl');
+
+@$core.Deprecated('Use deptMeetingsCancelDescriptor instead')
+const DeptMeetingsCancel$json = {
+  '1': 'DeptMeetingsCancel',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `DeptMeetingsCancel`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMeetingsCancelDescriptor =
+    $convert.base64Decode('ChJEZXB0TWVldGluZ3NDYW5jZWwSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use deptMeetingsHoldDescriptor instead')
+const DeptMeetingsHold$json = {
+  '1': 'DeptMeetingsHold',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `DeptMeetingsHold`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMeetingsHoldDescriptor =
+    $convert.base64Decode('ChBEZXB0TWVldGluZ3NIb2xkEg4KAmlkGAEgASgMUgJpZA==');
+
+@$core.Deprecated('Use deptMeetingsDeleteDescriptor instead')
+const DeptMeetingsDelete$json = {
+  '1': 'DeptMeetingsDelete',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `DeptMeetingsDelete`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMeetingsDeleteDescriptor =
+    $convert.base64Decode('ChJEZXB0TWVldGluZ3NEZWxldGUSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use deptInvitesMarkDescriptor instead')
+const DeptInvitesMark$json = {
+  '1': 'DeptInvitesMark',
+  '2': [
+    {'1': 'meeting', '3': 1, '4': 1, '5': 12, '10': 'meeting'},
+    {
+      '1': 'rows',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.DeptInvitesMark.RowsItem',
+      '10': 'rows'
+    },
+  ],
+  '3': [DeptInvitesMark_RowsItem$json],
+};
+
+@$core.Deprecated('Use deptInvitesMarkDescriptor instead')
+const DeptInvitesMark_RowsItem$json = {
+  '1': 'RowsItem',
+  '2': [
+    {'1': 'user', '3': 1, '4': 1, '5': 12, '10': 'user'},
+    {'1': 'attendance', '3': 2, '4': 1, '5': 18, '10': 'attendance'},
+    {'1': 'note', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'note', '17': true},
+  ],
+  '8': [
+    {'1': '_note'},
+  ],
+};
+
+/// Descriptor for `DeptInvitesMark`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptInvitesMarkDescriptor = $convert.base64Decode(
+    'Cg9EZXB0SW52aXRlc01hcmsSGAoHbWVldGluZxgBIAEoDFIHbWVldGluZxI+CgRyb3dzGAIgAy'
+    'gLMiouZWR1eGFsLnNjaG9vbC52MS5EZXB0SW52aXRlc01hcmsuUm93c0l0ZW1SBHJvd3MaYAoI'
+    'Um93c0l0ZW0SEgoEdXNlchgBIAEoDFIEdXNlchIeCgphdHRlbmRhbmNlGAIgASgSUgphdHRlbm'
+    'RhbmNlEhcKBG5vdGUYAyABKAlIAFIEbm90ZYgBAUIHCgVfbm90ZQ==');
+
+@$core.Deprecated('Use deptInvitesApologyDescriptor instead')
+const DeptInvitesApology$json = {
+  '1': 'DeptInvitesApology',
+  '2': [
+    {'1': 'meeting', '3': 1, '4': 1, '5': 12, '10': 'meeting'},
+    {'1': 'note', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'note', '17': true},
+  ],
+  '8': [
+    {'1': '_note'},
+  ],
+};
+
+/// Descriptor for `DeptInvitesApology`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptInvitesApologyDescriptor = $convert.base64Decode(
+    'ChJEZXB0SW52aXRlc0Fwb2xvZ3kSGAoHbWVldGluZxgBIAEoDFIHbWVldGluZxIXCgRub3RlGA'
+    'IgASgJSABSBG5vdGWIAQFCBwoFX25vdGU=');
+
+@$core.Deprecated('Use deptMinutesSaveDescriptor instead')
+const DeptMinutesSave$json = {
+  '1': 'DeptMinutesSave',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'meeting', '3': 2, '4': 1, '5': 12, '10': 'meeting'},
+    {'1': 'body', '3': 3, '4': 1, '5': 9, '10': 'body'},
+    {
+      '1': 'decisions',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '9': 0,
+      '10': 'decisions',
+      '17': true
+    },
+    {
+      '1': 'tasks',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.DeptMinutesSave.TasksItem',
+      '10': 'tasks'
+    },
+  ],
+  '3': [DeptMinutesSave_TasksItem$json],
+  '8': [
+    {'1': '_decisions'},
+  ],
+};
+
+@$core.Deprecated('Use deptMinutesSaveDescriptor instead')
+const DeptMinutesSave_TasksItem$json = {
+  '1': 'TasksItem',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'what', '3': 2, '4': 1, '5': 9, '10': 'what'},
+    {'1': 'who', '3': 3, '4': 1, '5': 12, '10': 'who'},
+    {'1': 'due', '3': 4, '4': 1, '5': 18, '9': 0, '10': 'due', '17': true},
+  ],
+  '8': [
+    {'1': '_due'},
+  ],
+};
+
+/// Descriptor for `DeptMinutesSave`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMinutesSaveDescriptor = $convert.base64Decode(
+    'Cg9EZXB0TWludXRlc1NhdmUSDgoCaWQYASABKAxSAmlkEhgKB21lZXRpbmcYAiABKAxSB21lZX'
+    'RpbmcSEgoEYm9keRgDIAEoCVIEYm9keRIhCglkZWNpc2lvbnMYBCABKAlIAFIJZGVjaXNpb25z'
+    'iAEBEkEKBXRhc2tzGAUgAygLMisuZWR1eGFsLnNjaG9vbC52MS5EZXB0TWludXRlc1NhdmUuVG'
+    'Fza3NJdGVtUgV0YXNrcxpgCglUYXNrc0l0ZW0SDgoCaWQYASABKAxSAmlkEhIKBHdoYXQYAiAB'
+    'KAlSBHdoYXQSEAoDd2hvGAMgASgMUgN3aG8SFQoDZHVlGAQgASgSSABSA2R1ZYgBAUIGCgRfZH'
+    'VlQgwKCl9kZWNpc2lvbnM=');
+
+@$core.Deprecated('Use deptMinutesPublishDescriptor instead')
+const DeptMinutesPublish$json = {
+  '1': 'DeptMinutesPublish',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `DeptMinutesPublish`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMinutesPublishDescriptor =
+    $convert.base64Decode('ChJEZXB0TWludXRlc1B1Ymxpc2gSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use deptMinutesDiscardDescriptor instead')
+const DeptMinutesDiscard$json = {
+  '1': 'DeptMinutesDiscard',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `DeptMinutesDiscard`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMinutesDiscardDescriptor =
+    $convert.base64Decode('ChJEZXB0TWludXRlc0Rpc2NhcmQSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use deptTasksDoneDescriptor instead')
+const DeptTasksDone$json = {
+  '1': 'DeptTasksDone',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'done', '3': 2, '4': 1, '5': 8, '10': 'done'},
+  ],
+};
+
+/// Descriptor for `DeptTasksDone`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptTasksDoneDescriptor = $convert.base64Decode(
+    'Cg1EZXB0VGFza3NEb25lEg4KAmlkGAEgASgMUgJpZBISCgRkb25lGAIgASgIUgRkb25l');
+
+@$core.Deprecated('Use deptRecordsAddDescriptor instead')
+const DeptRecordsAdd$json = {
+  '1': 'DeptRecordsAdd',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'department', '3': 2, '4': 1, '5': 12, '10': 'department'},
+    {'1': 'title', '3': 3, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'body', '3': 4, '4': 1, '5': 9, '9': 0, '10': 'body', '17': true},
+    {'1': 'day', '3': 5, '4': 1, '5': 18, '10': 'day'},
+    {'1': 'open', '3': 6, '4': 1, '5': 8, '10': 'open'},
+  ],
+  '8': [
+    {'1': '_body'},
+  ],
+};
+
+/// Descriptor for `DeptRecordsAdd`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptRecordsAddDescriptor = $convert.base64Decode(
+    'Cg5EZXB0UmVjb3Jkc0FkZBIOCgJpZBgBIAEoDFICaWQSHgoKZGVwYXJ0bWVudBgCIAEoDFIKZG'
+    'VwYXJ0bWVudBIUCgV0aXRsZRgDIAEoCVIFdGl0bGUSFwoEYm9keRgEIAEoCUgAUgRib2R5iAEB'
+    'EhAKA2RheRgFIAEoElIDZGF5EhIKBG9wZW4YBiABKAhSBG9wZW5CBwoFX2JvZHk=');
+
+@$core.Deprecated('Use deptRecordsEditDescriptor instead')
+const DeptRecordsEdit$json = {
+  '1': 'DeptRecordsEdit',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'title', '17': true},
+    {'1': 'body', '3': 3, '4': 1, '5': 9, '9': 1, '10': 'body', '17': true},
+    {'1': 'day', '3': 4, '4': 1, '5': 18, '9': 2, '10': 'day', '17': true},
+    {'1': 'open', '3': 5, '4': 1, '5': 8, '9': 3, '10': 'open', '17': true},
+    {'1': 'clear', '3': 6, '4': 3, '5': 18, '10': 'clear'},
+  ],
+  '8': [
+    {'1': '_title'},
+    {'1': '_body'},
+    {'1': '_day'},
+    {'1': '_open'},
+  ],
+};
+
+/// Descriptor for `DeptRecordsEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptRecordsEditDescriptor = $convert.base64Decode(
+    'Cg9EZXB0UmVjb3Jkc0VkaXQSDgoCaWQYASABKAxSAmlkEhkKBXRpdGxlGAIgASgJSABSBXRpdG'
+    'xliAEBEhcKBGJvZHkYAyABKAlIAVIEYm9keYgBARIVCgNkYXkYBCABKBJIAlIDZGF5iAEBEhcK'
+    'BG9wZW4YBSABKAhIA1IEb3BlbogBARIUCgVjbGVhchgGIAMoElIFY2xlYXJCCAoGX3RpdGxlQg'
+    'cKBV9ib2R5QgYKBF9kYXlCBwoFX29wZW4=');
+
+@$core.Deprecated('Use deptRecordsRemoveDescriptor instead')
+const DeptRecordsRemove$json = {
+  '1': 'DeptRecordsRemove',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `DeptRecordsRemove`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptRecordsRemoveDescriptor =
+    $convert.base64Decode('ChFEZXB0UmVjb3Jkc1JlbW92ZRIOCgJpZBgBIAEoDFICaWQ=');

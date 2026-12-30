@@ -189,7 +189,7 @@ Future<void> sortOut(BuildContext context, SchoolCtx s, Work w, Rec sheet, {requ
 
 /// Whose page it is, and which page of their paper.
 Future<void> _place(BuildContext context, SchoolCtx s, Work w, Rec sheet) async {
-  final kids = pupils(s.db, s.access, w.stream);
+  final kids = pupils(s.db, s.access, w.stream, allocation: w.allocation, item: w.id);
   final item = bytesOf(w.id);
   final has = {for (final r in s.db.select('SELECT DISTINCT student FROM sheets WHERE item = ? AND student IS NOT NULL', [item])) hexOf(r['student'])};
   final student = await pickOne<String>(

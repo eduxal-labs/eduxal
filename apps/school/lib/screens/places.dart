@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart';
+import '../ui/nav.dart' show NavShows;
+import 'subjects.dart' show mayManageSubjects;
 import '../ui/kit.dart';
 import '../ui/tab_icons.dart';
 import '../ui/managed_list.dart';
@@ -89,6 +91,7 @@ PlaceLink? resolveKey(String key, Access a, Set<String> dests) {
   final dots = key.split('.');
   if (dots.length > 1 && const {'people', 'admin', 'finance', 'notices', 'academics'}.contains(dots[0])) {
     final dest = dots[0];
+    if (dest == 'academics' && dots[1] == 'subjects') return mayManageSubjects(a) ? checked(_at('academics', 'subjects')) : null;
     if (dest == 'academics') return termKeys.contains(dots[1]) ? checked(_at('academics', null, null, null, dots[1])) : null;
     if (dest == 'notices') return checked(_at('notices', null, dots[1]));
     return checked(_at(dest, dots[1], dots.length > 2 ? dots[2] : null));
@@ -182,7 +185,9 @@ class _PlaceFrameState extends State<PlaceFrame> {
               barPadding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
               row: (c, ch) => TabsRow(
                 padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
-                tabs: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: false, onChanged: pick),
+                tabs: NavShows.has(context, widget.dest)
+                    ? null
+                    : Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: false, onChanged: pick),
                 tools: ch.tools,
                 filter: ch.filter,
                 add: ch.add,
@@ -196,7 +201,9 @@ class _PlaceFrameState extends State<PlaceFrame> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: body,
-      bottomNavigationBar: tabs.length < 2 ? null : CurveBar(items: [for (final t in tabs) (lightTab(t.icon), t.label)], selected: tabs.indexOf(now), onSelected: (i) => pick(tabs[i].key)),
+      bottomNavigationBar: tabs.length < 2
+          ? null
+          : CurveBar(items: [for (final t in tabs) (lightTab(t.icon), t.label)], selected: tabs.indexOf(now), onSelected: (i) => pick(tabs[i].key)),
     );
   }
 }

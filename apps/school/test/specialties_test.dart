@@ -48,7 +48,8 @@ void main() {
       expect(find.textContaining('English, Mathematics'), findsWidgets, reason: 'what they are trained to teach');
       expect(find.textContaining('Physics'), findsWidgets);
       expect(find.textContaining('No classes yet'), findsNothing, reason: 'rows no longer say what classes they teach');
-      expect(find.text('Staff'), findsOneWidget, reason: 'only the name of the tab: no title above the list');
+      // the name of the tab on a phone; on a wide screen the tabs are rows of the sidebar. Either way no title above the list
+      expect(find.text('Staff'), size.width > 1000 ? findsNothing : findsOneWidget, reason: 'only the name of the tab: no title above the list');
       expect(t.takeException(), isNull);
     });
   }

@@ -30,11 +30,15 @@ import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
-import '../screens/grades_class.dart' show addSubject;
-import '../screens/office_a_common.dart' show hm, narrow, PlusButton;
+import '../screens/grades_class.dart' show addSubject, removeSubjectNow, subjectWork;
+import '../screens/joints_ui.dart';
+import '../screens/specialties.dart' show chooseTeacher, untrained;
+import '../screens/subjects.dart' show addOwnSubject;
+import '../ui/swatches.dart';
+import '../screens/office_a_common.dart' show narrow, PlusButton;
 import '../screens/academics.dart' show scopedTerm;
 import '../screens/office_a_terms.dart' show createTerm;
-import '../screens/office_b_common.dart' show Field, PickField, Toggle;
+import '../screens/office_b_common.dart' show Field, PickField;
 import '../screens/office_days.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
@@ -46,9 +50,8 @@ import 'bell_step.dart';
 import 'bell_store.dart';
 import 'generate_page.dart';
 import 'limits.dart';
+import 'rules_page.dart';
 import 'solver.dart';
-
-const _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 const _steps = ['Days and bell times', 'Who teaches what', 'Lessons a week', 'Double lessons', 'Times and rules', 'Review'];
 
@@ -137,7 +140,13 @@ _Data _read(Db db) {
   for (final r in db.select('SELECT id, base, days FROM schedules WHERE base IS NOT NULL')) {
     final ps = [
       for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [r['id']]))
-        TtPeriod(hexOf(p['id']), kind: (p['kind'] as int?) ?? 0, position: (p['position'] as int?) ?? 0, starts: (p['starts'] as int?) ?? 0, ends: (p['ends'] as int?) ?? 0),
+        TtPeriod(
+          hexOf(p['id']),
+          kind: (p['kind'] as int?) ?? 0,
+          position: (p['position'] as int?) ?? 0,
+          starts: (p['starts'] as int?) ?? 0,
+          ends: (p['ends'] as int?) ?? 0,
+        ),
     ];
     final m = variants.putIfAbsent(hexOf(r['base']), () => {});
     for (var day = 1; day <= 7; day++) {
@@ -148,7 +157,13 @@ _Data _read(Db db) {
     final id = hexOf(r['id']);
     final ps = [
       for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [r['id']]))
-        TtPeriod(hexOf(p['id']), kind: (p['kind'] as int?) ?? 0, position: (p['position'] as int?) ?? 0, starts: (p['starts'] as int?) ?? 0, ends: (p['ends'] as int?) ?? 0),
+        TtPeriod(
+          hexOf(p['id']),
+          kind: (p['kind'] as int?) ?? 0,
+          position: (p['position'] as int?) ?? 0,
+          starts: (p['starts'] as int?) ?? 0,
+          ends: (p['ends'] as int?) ?? 0,
+        ),
     ];
     periods[id] = ps;
     schedules[id] = ((r['name'] as String?) ?? 'Bell times', ps.where((p) => p.kind == 0).length);
@@ -199,7 +214,8 @@ _Data _read(Db db) {
   }
   return _Data(
     [
-      for (final t in db.select('SELECT id, name FROM terms WHERE ends > ? ORDER BY starts', [DateTime.now().millisecondsSinceEpoch])) (hexOf(t['id']), t['name'] as String),
+      for (final t in db.select('SELECT id, name FROM terms WHERE ends > ? ORDER BY starts', [DateTime.now().millisecondsSinceEpoch]))
+        (hexOf(t['id']), t['name'] as String),
     ],
     readDays(db),
     db.count('SELECT count(*) FROM timetables WHERE status = 1') > 0,
@@ -238,7 +254,8 @@ Map<String, int> suggestWeekly(int capacity, List<({String id, int set, bool hea
 bool _ruleBlocks(List<Limit> rules, int day, int position) {
   var anyOnly = false, inOnly = false;
   for (final r in rules) {
-    final hit = r.weekdays.contains(day) && (r.positions == null || r.positions!.contains(position));
+    final ps = r.positionsOn(day);
+    final hit = r.weekdays.contains(day) && (ps == null || ps.contains(position));
     if (r.never) {
       if (hit) return true;
     } else {
@@ -467,18 +484,6 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     return d.classes.firstWhere((c) => c.schedule == sch);
   }
 
-  /// The lesson periods of the bell times most of a teacher's classes follow.
-  List<TtPeriod> _teacherPeriods(_Data d, String t) {
-    final counts = <String, int>{};
-    for (final a in d.allocs.values.where((a) => a.teacher == t)) {
-      final c = d.classes.firstWhere((c) => c.id == a.stream);
-      if (c.schedule != null && c.lessonsADay > 0) counts[c.schedule!] = (counts[c.schedule!] ?? 0) + 1;
-    }
-    if (counts.isEmpty) return const [];
-    final sch = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
-    return d.classes.firstWhere((c) => c.schedule == sch).periods.where((p) => p.kind == 0).toList();
-  }
-
   // ---------- making it ----------
 
   Future<void> _make(_Data d) async {
@@ -516,7 +521,21 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return SchoolWatch(
-      tables: const {'settings', 'terms', 'streams', 'grades', 'schedules', 'periods', 'slots', 'timetables', 'allocations', 'subjects', 'users', 'teachers', 'limits'},
+      tables: const {
+        'settings',
+        'terms',
+        'streams',
+        'grades',
+        'schedules',
+        'periods',
+        'slots',
+        'timetables',
+        'allocations',
+        'subjects',
+        'users',
+        'teachers',
+        'limits',
+      },
       query: (db, s) => _read(db),
       builder: (context, d) {
         // rules can change on another device too
@@ -576,9 +595,14 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   String _setWords(_Data d, int i) => switch (i) {
     1 => 'Set: every class has its subjects and teachers.',
     2 =>
-      _suggested(d) == 0 ? 'Set: every subject has its lessons a week.' : '${plural(_suggested(d), 'subject')} use a suggested number. They are saved when you make the timetable.',
+      _suggested(d) == 0
+          ? 'Set: every subject has its lessons a week.'
+          : '${plural(_suggested(d), 'subject')} use a suggested number. They are saved when you make the timetable.',
     3 => 'Optional. Doubles go only where the bell times have two lessons in a row.',
-    4 => limits!.isEmpty ? 'Optional. Add a rule when a teacher is away or a subject has its times.' : 'Set: ${plural(limits!.length, 'rule')}, all of them can be kept.',
+    4 =>
+      limits!.isEmpty
+          ? 'Optional. Add a rule when a teacher is away or a subject has its times.'
+          : 'Set: ${plural(limits!.length, 'rule')}, all of them can be kept.',
     _ => '',
   };
 
@@ -589,14 +613,13 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     return [
       BellStep(
         c: bell,
-        top: Group(
-          title: 'Teaching days',
-          top: 0,
-          children: [teachingDaysItem(context, d.days)],
-        ),
+        top: Group(title: 'Teaching days', top: 0, children: [teachingDaysItem(context, d.days)]),
       ),
       if (missing.isNotEmpty && bell.grade != null && !bell.changed && !bell.can)
-        Padding(padding: const EdgeInsets.only(top: 14), child: Note(missing.join(' '), tint: Tint.amber, icon: Icons.warning_amber_rounded)),
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Note(missing.join(' '), tint: Tint.amber, icon: Icons.warning_amber_rounded),
+        ),
     ];
   }
 
@@ -612,37 +635,208 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
 
   // ---------- 3 who teaches what ----------
 
+  /// Who teaches which subject in which class, right here: add, change the teacher or the lessons a week, remove. These are the school's real
+  /// assignments (the same as under Classes): a change here is a change there. The teachers trained for a subject come first.
   List<Widget> _teachStep(BuildContext context, _Data d) {
     final can = s.access.anywhere('allocations', 'allocate');
+    final colours = Colours.of(s.db);
+    final grades = {
+      for (final c in d.classes)
+        if (c.grade != null) c.grade!: c.gradeName,
+    };
     return [
-      Group(
-        title: 'Classes',
-        children: [
-          for (final c in d.classes)
-            Item(
-              icon: Icons.groups_outlined,
-              tint: c.allocs.isEmpty ? Tint.amber : Tint.ink,
-              title: c.name,
-              meta: [
-                c.allocs.isEmpty ? 'No subjects yet' : plural(c.allocs.length, 'subject'),
-                if (c.untaught.isNotEmpty) '${c.untaught.length} of the curriculum not taught: ${c.untaught.take(2).join(', ')}${c.untaught.length > 2 ? '…' : ''}',
-              ].join(' · '),
-              trailing: can && c.grade != null && c.untaught.isNotEmpty
-                  ? PlusButton(
+      const Note('These are the school\'s own teaching assignments, the same as under Classes: what you change here is changed there.', tint: Tint.muted),
+      for (final c in d.classes)
+        Group(
+          title: c.name,
+          top: 18,
+          empty: 'No subject yet.',
+          trailing: can && c.grade != null
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (s.access.anywhere('subjects', 'add'))
+                      Tip(
+                        icon: Icons.palette_outlined,
+                        label: 'Own',
+                        hint: 'Add a subject of the school, like Swimming',
+                        size: 18,
+                        onPressed: () => _ownSubject(context, c),
+                      ),
+                    const SizedBox(width: 6),
+                    PlusButton(
                       tooltip: 'Add a subject',
                       onPressed: () => addSubject(context, stream: c.id, grade: c.grade!),
                       make: Make('subjects_teachers', context: {'stream': c.id}),
-                    )
-                  : null,
+                    ),
+                  ],
+                )
+              : null,
+          children: [
+            for (final a in c.allocs)
+              Item(
+                icon: Icons.book_outlined,
+                leading: SwatchDot(colours.subject[a.subject], size: 28),
+                title: a.subjectName,
+                meta: [
+                  a.teacherName,
+                  if (a.weekly > 0) '${a.weekly} a week${a.doubles > 0 ? ', ${a.doubles} double${a.doubles == 1 ? '' : 's'}' : ''}',
+                  if (untrained(s.db, bytesOf(a.teacher), a.subjectName)) 'Not trained for it',
+                ].join(' · '),
+                tint: untrained(s.db, bytesOf(a.teacher), a.subjectName) ? Tint.amber : Tint.ink,
+                chevron: can,
+                onTap: can ? () => _allocation(context, c, a) : null,
+              ),
+            for (final j in _jointsOf(c.id))
+              Item(
+                icon: Icons.join_outlined,
+                leading: SwatchDot(colours.joint[j.$1], size: 28),
+                title: j.$2,
+                meta: 'Joint subject · its lessons are set once for all its classes',
+                chevron: true,
+                onTap: () => go(context, JointPage(id: j.$1)),
+              ),
+          ],
+        ),
+      if (can && grades.isNotEmpty)
+        for (final g in grades.entries)
+          if (s.access.anywhere('joints', 'make'))
+            Group(
+              title: 'Joint subjects · ${g.value}',
+              top: 18,
+              children: [
+                for (final j in loadJoints(s.db, g.key))
+                  Item(
+                    icon: Icons.join_outlined,
+                    leading: SwatchDot(j.colour, size: 28),
+                    title: j.name,
+                    meta: '${j.classes.map((c) => c.name).join(', ')} · ${j.members.length} members',
+                    chevron: true,
+                    onTap: () => go(context, JointPage(id: j.id)),
+                  ),
+                Item(
+                  icon: Icons.add,
+                  title: 'Make a joint subject',
+                  meta: 'One lesson for several classes and teachers at once',
+                  tint: Tint.teal,
+                  onTap: () => go(context, JointEditPage(grade: g.key)),
+                ),
+              ],
             ),
-        ],
-      ),
     ];
+  }
+
+  List<(String, String)> _jointsOf(String stream) => [
+    for (final r in s.db.select('SELECT j.id, j.name FROM joint_classes jc JOIN joints j ON j.id = jc.joint WHERE jc.stream = ? ORDER BY j.name', [
+      bytesOf(stream),
+    ]))
+      (hexOf(r['id']), (r['name'] as String?) ?? ''),
+  ];
+
+  /// A subject of the school's own (Swimming, Prep) added to a class's grade, and given a teacher for this class.
+  Future<void> _ownSubject(BuildContext context, _Class c) async {
+    await addOwnSubject(context, c.grade!);
+    if (context.mounted) setState(() {});
+  }
+
+  /// One teaching assignment: the teacher, the lessons a week and the doubles, or take it away.
+  Future<void> _allocation(BuildContext context, _Class c, _Alloc a) async {
+    var weekly = a.weekly, doubles = a.doubles;
+    await openSheet<void>(
+      context,
+      title: '${a.subjectName} · ${c.name}',
+      builder: (sc) => StatefulBuilder(
+        builder: (sc, set) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Item(
+              icon: Icons.person_outline,
+              title: a.teacherName,
+              meta: 'Who teaches it. Tap to choose another.',
+              chevron: true,
+              onTap: () async {
+                final t = await chooseTeacher(sc, subject: a.subjectName, current: a.teacher, title: 'Who teaches it');
+                if (t == null || t == a.teacher) return;
+                final who = s.db.value('SELECT name FROM users WHERE id = ?', [bytesOf(t)]) as String? ?? 'The teacher';
+                s.sync.act(
+                  'allocations',
+                  'teacher',
+                  AllocationsTeacher(id: bytesOf(a.id), teacher: bytesOf(t)),
+                  what: '$who teaches ${a.subjectName} in ${c.name}',
+                  local: (l) => l.put('allocations', {'id': bytesOf(a.id), 'teacher': bytesOf(t)}),
+                );
+                if (sc.mounted) Navigator.of(sc).pop();
+              },
+            ),
+            if (s.access.anywhere('allocations', 'load')) ...[
+              Item(
+                icon: Icons.schedule,
+                title: 'Lessons a week',
+                trailing: _Count(
+                  value: weekly,
+                  max: 40,
+                  onChanged: (v) => set(() {
+                    weekly = v;
+                    if (doubles * 2 > weekly) doubles = weekly ~/ 2;
+                  }),
+                ),
+              ),
+              Item(
+                icon: Icons.view_agenda_outlined,
+                title: 'Of them doubles',
+                trailing: _Count(value: doubles, max: weekly ~/ 2, onChanged: (v) => set(() => doubles = v)),
+              ),
+              if (weekly != a.weekly || doubles != a.doubles)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: FilledButton(
+                    onPressed: () {
+                      s.sync.act(
+                        'allocations',
+                        'load',
+                        AllocationsLoad(id: bytesOf(a.id), weekly: Int64(weekly), doubles: Int64(doubles)),
+                        what: 'Lessons a week of ${a.subjectName} in ${c.name}',
+                        local: (l) => l.put('allocations', {'id': bytesOf(a.id), 'weekly': weekly, 'doubles': doubles}),
+                      );
+                      Navigator.of(sc).pop();
+                    },
+                    child: const Text('Save the lessons'),
+                  ),
+                ),
+            ],
+            if (s.access.anywhere('allocations', 'remove'))
+              Item(
+                icon: Icons.delete_outline,
+                tint: Tint.red,
+                title: 'Take this subject away from the class',
+                onTap: () async {
+                  final work = subjectWork(s.db, a.id);
+                  if (work > 0) {
+                    toast('${c.name} already has work set in ${a.subjectName}. Change the teacher instead.', bad: true);
+                    return;
+                  }
+                  final yes = await confirm(
+                    sc,
+                    title: 'Take ${a.subjectName} away from ${c.name}?',
+                    body: 'Its lessons leave the timetables that are drafts.',
+                    yes: 'Take away',
+                    danger: true,
+                  );
+                  if (!yes) return;
+                  removeSubjectNow(s, a.id, a.subjectName, c.name);
+                  if (sc.mounted) Navigator.of(sc).pop();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ---------- 4 lessons a week, 5 doubles ----------
 
-  _Class? _picked(_Data d) => d.classes.where((c) => c.id == klass).firstOrNull ?? d.classes.where((c) => c.allocs.isNotEmpty).firstOrNull ?? d.classes.firstOrNull;
+  _Class? _picked(_Data d) =>
+      d.classes.where((c) => c.id == klass).firstOrNull ?? d.classes.where((c) => c.allocs.isNotEmpty).firstOrNull ?? d.classes.firstOrNull;
 
   Widget _classPicker(BuildContext context, _Data d, _Class c, List<Widget> tools) {
     final picker = Field(
@@ -872,8 +1066,13 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       'caps',
       SettingsCaps(load: Int64(l), lessons: Int64(n)),
       what: 'Daily limits: ${l == 0 ? 'no limit' : l} a teacher, ${n == 0 ? 'no limit' : n} a class',
-      local: (x) =>
-          x.put('settings', {'id': bytesOf(s.id), 'days': d.days, 'load': l == 0 ? null : l, 'lessons': n == 0 ? null : n, 'updated': DateTime.now().millisecondsSinceEpoch}),
+      local: (x) => x.put('settings', {
+        'id': bytesOf(s.id),
+        'days': d.days,
+        'load': l == 0 ? null : l,
+        'lessons': n == 0 ? null : n,
+        'updated': DateTime.now().millisecondsSinceEpoch,
+      }),
     );
   }
 
@@ -911,145 +1110,18 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
         seen.putIfAbsent(a.subject, () => (a.subjectName, c.gradeName));
       }
     }
-    return pickOne<String>(context, title: 'Which subject?', options: [for (final e in seen.entries) (e.key, e.value.$1, e.value.$2.isEmpty ? null : e.value.$2)]);
-  }
-
-  /// The lesson periods a rule's times are picked from: the bell times of the teacher's or the subject's classes.
-  List<TtPeriod> _rulePeriods(_Data d, Limit l) {
-    if (l.teacher != null) return _teacherPeriods(d, l.teacher!);
-    final c = d.classes.where((c) => c.periods.isNotEmpty && (l.stream == null ? c.allocs.any((a) => a.subject == l.subject) : c.id == l.stream)).firstOrNull;
-    return (c ?? d.classes.where((c) => c.periods.isNotEmpty).firstOrNull)?.periods.where((p) => p.kind == 0).toList() ?? const [];
-  }
-
-  Future<void> _editRule(BuildContext context, _Data d, Limit start) async {
-    var l = start;
-    final fresh = start.id.isEmpty;
-    await openSheet<void>(
+    return pickOne<String>(
       context,
-      title: fresh ? 'New rule' : 'Edit rule',
-      action: 'Save',
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) {
-          final ps = _rulePeriods(d, l);
-          final classes = l.subject == null ? const <_Class>[] : d.classes.where((x) => x.allocs.any((a) => a.subject == l.subject)).toList();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Field(
-                label: l.forTeacher ? 'Teacher' : 'Subject',
-                child: PickField(
-                  value: limitWho(s.db, l.copyWith()).split(' · ').first,
-                  onTap: () async {
-                    final v = l.forTeacher ? await _pickTeacher(c, d) : await _pickSubject(c, d);
-                    if (v != null)
-                      set(
-                        () => l = l.forTeacher
-                            ? l.copyWith(teacher: v)
-                            : Limit(id: l.id, subject: v, mode: l.mode, days: l.days, periods: l.periods, strong: l.strong, created: l.created),
-                      );
-                  },
-                ),
-              ),
-              if (!l.forTeacher && classes.length > 1)
-                Field(
-                  label: 'In',
-                  child: PickField(
-                    value: l.stream == null ? 'Every class of ${classes.first.gradeName.isEmpty ? 'the grade' : classes.first.gradeName}' : streamName(s.db, l.stream!),
-                    onTap: () async {
-                      final v = await pickOne<String>(c, title: 'Which classes?', options: [('', 'Every class', null), for (final x in classes) (x.id, x.name, null)]);
-                      if (v != null) {
-                        set(
-                          () => l = Limit(
-                            id: l.id,
-                            subject: l.subject,
-                            stream: v.isEmpty ? null : v,
-                            mode: l.mode,
-                            days: l.days,
-                            periods: l.periods,
-                            strong: l.strong,
-                            created: l.created,
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                ),
-              _label('When'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Toggle(l.forTeacher ? 'Away at these times' : 'Never at these times', on: l.never, onTap: () => set(() => l = l.copyWith(mode: 0))),
-                  Toggle('Only at these times', on: !l.never, onTap: () => set(() => l = l.copyWith(mode: 1))),
-                ],
-              ),
-              _label('Days'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final day in d.weekdays)
-                    Toggle(
-                      _dayNames[day - 1].substring(0, 3),
-                      on: l.weekdays.contains(day),
-                      onTap: () => set(() => l = l.copyWith(days: l.days ^ (1 << (day - 1)))),
-                    ),
-                ],
-              ),
-              _label('Lessons'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Toggle('All day', on: l.periods == null, onTap: () => set(() => l = l.periods == null ? l.copyWith(periods: 0) : l.copyWith(wholeDay: true))),
-                  if (l.periods != null)
-                    for (final p in ps)
-                      Toggle(
-                        hm(p.starts),
-                        on: (l.positions ?? const {}).contains(p.position),
-                        onTap: () => set(() => l = l.copyWith(periods: l.periods! ^ Limit.bit(p.position))),
-                      ),
-                ],
-              ),
-              _label('How strict'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Toggle('Must', on: l.strong, onTap: () => set(() => l = l.copyWith(strong: true))),
-                  Toggle('Try', on: !l.strong, onTap: () => set(() => l = l.copyWith(strong: false))),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l.strong
-                    ? 'Must: never broken. A lesson with no time left is listed for you to place by hand.'
-                    : 'Try: kept whenever the other lessons allow, broken only when nothing else fits.',
-                style: Ex.text(size: 14, color: kMuted),
-              ),
-            ],
-          );
-        },
-      ),
-      onAction: (c) async {
-        if (l.days == 0) return toast('Pick at least one day.', bad: true);
-        if (l.periods == 0) return toast('Pick the lessons, or All day.', bad: true);
-        if (fresh) {
-          store.add(
-            Limit(id: hexOf(newId()), teacher: l.teacher, subject: l.subject, grade: l.grade, stream: l.stream, mode: l.mode, days: l.days, periods: l.periods, strong: l.strong),
-          );
-        } else {
-          store.edit(l.copyWith());
-        }
-        setState(() => limits = store.all());
-      },
+      title: 'Which subject?',
+      options: [for (final e in seen.entries) (e.key, e.value.$1, e.value.$2.isEmpty ? null : e.value.$2)],
     );
   }
 
-  Widget _label(String t) => Padding(
-    padding: const EdgeInsets.only(top: 14, bottom: 8),
-    child: Text(t, style: Ex.text(size: 14, weight: FontWeight.w700)),
-  );
+  /// A teacher's or a subject's rules: one page with a tab for each teaching day (rules_page.dart).
+  Future<void> _editRule(BuildContext context, _Data d, Limit start) async {
+    await go(context, RulesPage(teacher: start.teacher, subject: start.subject, grade: start.grade, stream: start.stream));
+    if (mounted) setState(() => limits = store.all());
+  }
 
   /// Rules that leave too few periods: a teacher's lessons against the periods their rules allow, a
   /// subject's lessons in each class against the periods its rules allow, and a teacher's rules
@@ -1217,7 +1289,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
         ),
       Group(
         title: 'The draft',
-        trailing: scoped == null && s.access.anywhere('terms', 'create') ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms')) : null,
+        trailing: scoped == null && s.access.anywhere('terms', 'create')
+            ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms'))
+            : null,
         children: [
           Item(
             icon: Icons.event_outlined,

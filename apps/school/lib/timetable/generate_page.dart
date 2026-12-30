@@ -21,6 +21,7 @@ import '../screens/office_b_common.dart' show Field, PickField;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
+import 'joint_solver.dart';
 import 'limits.dart';
 import 'solver.dart';
 
@@ -37,8 +38,11 @@ class GenAlloc {
 }
 
 class GenData {
-  GenData(this.input, this.streams, this.allocs, this.teachers);
+  GenData(this.input, this.streams, this.allocs, this.teachers, [this.joints = const []]);
   final TtInput input;
+
+  /// The joint subjects: placed first, once for all their classes and teachers (joint_solver.dart).
+  final List<TtJoint> joints;
 
   /// Open classes in school order: id -> name.
   final Map<String, String> streams;
@@ -80,7 +84,13 @@ GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = co
   final bySchedule = <String, List<TtPeriod>>{};
   List<TtPeriod> periodsOf(Object sch) => [
     for (final p in db.select('SELECT id, kind, position, starts, ends FROM periods WHERE schedule = ? ORDER BY position, starts', [sch]))
-      TtPeriod(hexOf(p['id']), kind: (p['kind'] as int?) ?? 0, position: (p['position'] as int?) ?? 0, starts: (p['starts'] as int?) ?? 0, ends: (p['ends'] as int?) ?? 0),
+      TtPeriod(
+        hexOf(p['id']),
+        kind: (p['kind'] as int?) ?? 0,
+        position: (p['position'] as int?) ?? 0,
+        starts: (p['starts'] as int?) ?? 0,
+        ends: (p['ends'] as int?) ?? 0,
+      ),
   ];
   // short-day bell times: full schedule -> weekday -> the stand-in's periods
   final shortDays = <String, Map<int, List<TtPeriod>>>{};
@@ -122,8 +132,40 @@ GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = co
             'SELECT sl.allocation, sl.day, sl.period, sl.span, a.stream FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = ? AND sl.week = 0',
             [bytesOf(keepFrom)],
           ))
-            TtPlacement(stream: hexOf(r['stream']), day: (r['day'] as int?) ?? 1, period: hexOf(r['period']), span: (r['span'] as int?) ?? 1, allocation: hexOf(r['allocation'])),
+            TtPlacement(
+              stream: hexOf(r['stream']),
+              day: (r['day'] as int?) ?? 1,
+              period: hexOf(r['period']),
+              span: (r['span'] as int?) ?? 1,
+              allocation: hexOf(r['allocation']),
+            ),
         ];
+  // joint subjects: one lesson for all their classes and teachers; the weekly lessons and doubles belong to the whole
+  final joints = <TtJoint>[];
+  if (db.hasTable('joints')) {
+    final byMember = <String, List<TtAllocation>>{};
+    for (final a in ttAllocs) {
+      final m = db.value('SELECT member FROM allocations WHERE id = ?', [bytesOf(a.id)]);
+      if (m != null) (byMember[hexOf(m)] ??= []).add(a);
+    }
+    for (final j in db.select('SELECT id, name, weekly, doubles FROM joints ORDER BY name')) {
+      final members = [
+        for (final m in db.select('SELECT id FROM joint_members WHERE joint = ?', [j['id']])) ...?byMember[hexOf(m['id'])],
+      ];
+      if (members.isEmpty) continue;
+      joints.add(
+        TtJoint(
+          id: hexOf(j['id']),
+          name: (j['name'] as String?) ?? 'Joint subject',
+          weekly: (j['weekly'] as int?) ?? 0,
+          doubles: (j['doubles'] as int?) ?? 0,
+          allocations: members,
+          classNames: streams,
+          teacherNames: teachers,
+        ),
+      );
+    }
+  }
   return GenData(
     TtInput(
       streams: ttStreams,
@@ -138,6 +180,7 @@ GenData loadGenData(Db db, {String? keepFrom, Map<String, (int, int)> loads = co
     streams,
     allocs,
     teachers,
+    joints,
   );
 }
 
@@ -173,14 +216,29 @@ String saveGenerated(SchoolCtx s, {required String term, required String name, r
       name: name,
       slots: [
         for (final i in items)
-          TimetablesGenerate_SlotsItem(id: i.id, day: Int64(i.p.day), period: bytesOf(i.p.period), span: Int64(i.p.span), week: Int64.ZERO, allocation: bytesOf(i.p.allocation)),
+          TimetablesGenerate_SlotsItem(
+            id: i.id,
+            day: Int64(i.p.day),
+            period: bytesOf(i.p.period),
+            span: Int64(i.p.span),
+            week: Int64.ZERO,
+            allocation: bytesOf(i.p.allocation),
+          ),
       ],
     ),
     what: 'Save the timetable draft $name (${items.length} lessons)',
     local: (l) {
       l.put('timetables', {'id': id, 'term': bytesOf(term), 'name': name, 'status': 0, 'staff': s.meBytes, 'created': now, 'updated': now});
       for (final i in items) {
-        l.put('slots', {'id': i.id, 'timetable': id, 'day': i.p.day, 'period': bytesOf(i.p.period), 'span': i.p.span, 'week': 0, 'allocation': bytesOf(i.p.allocation)});
+        l.put('slots', {
+          'id': i.id,
+          'timetable': id,
+          'day': i.p.day,
+          'period': bytesOf(i.p.period),
+          'span': i.p.span,
+          'week': 0,
+          'allocation': bytesOf(i.p.allocation),
+        });
       }
     },
   );
@@ -227,7 +285,7 @@ class _GeneratePageState extends State<GeneratePage> {
       error = null;
     });
     try {
-      final r = await solveInBackground(_withSeed(d.input, seed));
+      final r = await solveJointsInBackground(_withSeed(d.input, seed), d.joints);
       if (!mounted) return;
       setState(() {
         result = r;
@@ -284,7 +342,11 @@ class _GeneratePageState extends State<GeneratePage> {
               children: [
                 const SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 3.5)),
                 const SizedBox(height: 22),
-                Text('Placing ${plural(lessons, 'lesson')} for ${plural(d.streams.length, 'class', 'classes')}…', style: Ex.heading(size: 17), textAlign: TextAlign.center),
+                Text(
+                  'Placing ${plural(lessons, 'lesson')} for ${plural(d.streams.length, 'class', 'classes')}…',
+                  style: Ex.heading(size: 17),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 6),
                 Text(
                   'No teacher in two places, one lesson per class at a time. This takes a few seconds.',
@@ -394,7 +456,11 @@ class _GeneratePageState extends State<GeneratePage> {
     }
     final rows = [
       for (final t in d.teachers.keys)
-        (t, perDay[t]?.values.fold<int>(0, (a, b) => a + b) ?? 0, perDay[t]?.entries.fold<MapEntry<int, int>?>(null, (a, b) => a == null || b.value > a.value ? b : a)),
+        (
+          t,
+          perDay[t]?.values.fold<int>(0, (a, b) => a + b) ?? 0,
+          perDay[t]?.entries.fold<MapEntry<int, int>?>(null, (a, b) => a == null || b.value > a.value ? b : a),
+        ),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
     return Group(
       title: 'Each teacher’s week',
@@ -426,7 +492,11 @@ class _GeneratePageState extends State<GeneratePage> {
     final teacherIds = d.teachers.keys.toList()..sort((a, b) => d.teachers[a]!.compareTo(d.teachers[b]!));
     final st = streamIds.contains(stream) ? stream : streamIds.firstOrNull;
     final te = teacherIds.contains(teacher) ? teacher : teacherIds.firstOrNull;
-    final switcher = Segments<bool>(items: const [(false, 'By class'), (true, 'By teacher')], value: byTeacher, onChanged: (v) => setState(() => byTeacher = v));
+    final switcher = Segments<bool>(
+      items: const [(false, 'By class'), (true, 'By teacher')],
+      value: byTeacher,
+      onChanged: (v) => setState(() => byTeacher = v),
+    );
     final picker = Field(
       label: byTeacher ? 'Teacher' : 'Class',
       child: PickField(
@@ -506,12 +576,15 @@ class _GeneratePageState extends State<GeneratePage> {
       final first = d.anyPeriod[p.period];
       if (first == null) continue;
       // same period, or the row its time overlaps (another bell schedule)
-      final row = rows.where((x) => x.id == p.period).firstOrNull ?? rows.where((x) => x.kind == 0 && x.starts < first.ends && first.starts < x.ends).firstOrNull;
+      final row =
+          rows.where((x) => x.id == p.period).firstOrNull ?? rows.where((x) => x.kind == 0 && x.starts < first.ends && first.starts < x.ends).firstOrNull;
       if (row == null) continue;
       // classes with their own times can put two of a teacher's lessons (one after the other) in one row of these: both show
       final key = '${p.day}:${row.id}', have = cells[key];
       final who = d.streams[p.stream] ?? '';
-      cells[key] = have == null ? _Cell(a.subject, who, p.span, a.subject, p.kept) : _Cell('${have.title}, ${a.subject}', '${have.sub}, $who', max(have.span, p.span), have.subject, have.kept && p.kept);
+      cells[key] = have == null
+          ? _Cell(a.subject, who, p.span, a.subject, p.kept)
+          : _Cell('${have.title}, ${a.subject}', '${have.sub}, $who', max(have.span, p.span), have.subject, have.kept && p.kept);
     }
     return _WeekGrid(periods: rows, days: d.input.days, cells: cells, wide: wide, colorOf: _colorFor);
   }
@@ -667,7 +740,8 @@ class _WeekGrid extends StatelessWidget {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () => toast('${c.title} · ${c.sub} · ${hm(p.starts)}${c.span == 2 ? ' · double lesson' : ''}${c.kept ? ' · kept from the published timetable' : ''}'),
+        onTap: () =>
+            toast('${c.title} · ${c.sub} · ${hm(p.starts)}${c.span == 2 ? ' · double lesson' : ''}${c.kept ? ' · kept from the published timetable' : ''}'),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: wide ? 8 : 4, vertical: 4),
           child: Column(

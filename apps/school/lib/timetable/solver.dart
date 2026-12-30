@@ -91,19 +91,26 @@ class TtAway {
 /// class when narrowed). `never` true: no lesson at these times; false: lessons only at these times.
 /// `positions` are bell period positions (null = the whole day). `strong` false = try to keep it.
 class TtLimit {
-  const TtLimit({required this.allocations, required this.never, required this.days, this.positions, this.strong = true, this.words = 'a rule'});
+  const TtLimit({required this.allocations, required this.never, required this.days, this.positions, this.byDay = const {}, this.strong = true, this.words = 'a rule'});
   final Set<String> allocations;
   final bool never;
 
   /// Weekdays, 1 = Monday.
   final Set<int> days;
   final Set<int>? positions;
+
+  /// The rule's own times on a weekday, where they differ from [positions] (null = the whole day).
+  final Map<int, Set<int>?> byDay;
   final bool strong;
 
   /// The rule in plain words, for "why it found no place".
   final String words;
 
-  bool covers(int day, int position) => days.contains(day) && (positions == null || positions!.contains(position));
+  bool covers(int day, int position) {
+    if (!days.contains(day)) return false;
+    final ps = byDay.containsKey(day) ? byDay[day] : positions;
+    return ps == null || ps.contains(position);
+  }
 }
 
 enum TtReason { noBellTimes, noDoubleRoom, classFull, teacherFull, noCommonFree, rules }

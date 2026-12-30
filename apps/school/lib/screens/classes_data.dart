@@ -3,6 +3,7 @@
 // else is plain queries on registers, attendance, assessments, homeworks, results, reports, lines
 // and progress. Nothing here writes.
 
+import '../data/takes.dart';
 import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
@@ -33,7 +34,12 @@ String streamName(Db db, String hex) {
   return '${digits ?? g} ${r['name']}'.trim();
 }
 
-int streamSize(Db db, String hex) => db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]);
+/// How many students a class has; with an [allocation], how many of them are taught in it (optional and joint subjects).
+int streamSize(Db db, String hex, {String? allocation}) {
+  final takes = allocation == null ? null : takersOf(db, allocation);
+  if (takes == null) return db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]);
+  return db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]).where((r) => takes(hexOf(r['student']))).length;
+}
 
 /// Short subject name for lines like "Maths · 40 students".
 String shortSubject(String name) => switch (name) {
@@ -54,7 +60,20 @@ class Pupil {
   final bool mine;
 }
 
-List<Pupil> pupils(Db db, Access a, String stream) => [
+/// The students of a class; with an [allocation], those taught in it; with a piece of work too ([item]), also whoever has a paper, a page, a mark or an absence of it, so nothing is hidden.
+List<Pupil> pupils(Db db, Access a, String stream, {String? allocation, String? item}) {
+  final takes = item != null ? workStudentsOf(db, item) : (allocation == null ? null : takersOf(db, allocation));
+  if (takes == null) return _pupils(db, a, stream);
+  return [
+    for (final p in _pupils(db, a, stream))
+      if (takes(p.id)) p,
+  ];
+}
+
+/// May this subject have marks? (A subject the school made without exams never has.)
+bool subjectHasExams(Db db, String subject) => db.count('SELECT count(*) FROM subjects s WHERE s.id = ? AND NOT ${withExams('s')}', [bytesOf(subject)]) == 0;
+
+List<Pupil> _pupils(Db db, Access a, String stream) => [
   for (final r in db.select(
     'SELECT st.id, st.name, st.number, st.gender FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name',
     [bytesOf(stream)],
@@ -79,7 +98,7 @@ List<Taught> taught(Db db, Access a, {String? stream}) {
   for (final t in a.liveTeaching) {
     if (stream != null && t.stream != stream) continue;
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
-    out.add(Taught(t.allocation, t.stream, t.subject, sub, streamName(db, t.stream), streamSize(db, t.stream)));
+    out.add(Taught(t.allocation, t.stream, t.subject, sub, streamName(db, t.stream), streamSize(db, t.stream, allocation: t.allocation)));
   }
   out.sort((x, y) => x.label.compareTo(y.label));
   return out;
@@ -91,9 +110,9 @@ List<Taught> makeable(Db db, Access a, {bool? homework}) {
   if (!_makesAnywhere(a)) return out;
   for (final r in db.select('SELECT id, stream, subject FROM allocations')) {
     final stream = hexOf(r['stream']), subject = hexOf(r['subject']);
-    if (a.shut.contains(stream) || !mayMakeWork(a, slotChain(db, stream, subject), homework: homework)) continue;
+    if (a.shut.contains(stream) || !subjectHasExams(db, subject) || !mayMakeWork(a, slotChain(db, stream, subject), homework: homework)) continue;
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [r['subject']]) as String?) ?? 'Subject';
-    out.add(Taught(hexOf(r['id']), stream, subject, sub, streamName(db, stream), streamSize(db, stream)));
+    out.add(Taught(hexOf(r['id']), stream, subject, sub, streamName(db, stream), streamSize(db, stream, allocation: hexOf(r['id']))));
   }
   out.sort((x, y) => x.label.compareTo(y.label));
   return out;
@@ -106,7 +125,8 @@ bool mayMakeAny(Db db, Access a) =>
     _makesAnywhere(a) &&
     db.select('SELECT stream, subject FROM allocations').any((r) {
       final stream = hexOf(r['stream']);
-      return !a.shut.contains(stream) && mayMakeWork(a, slotChain(db, stream, hexOf(r['subject'])));
+      final subject = hexOf(r['subject']);
+      return !a.shut.contains(stream) && subjectHasExams(db, subject) && mayMakeWork(a, slotChain(db, stream, subject));
     });
 
 /// One piece of work (assessment or homework) for an allocation the user teaches.

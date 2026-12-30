@@ -18,7 +18,6 @@ import 'package:eduxal_school/screens/roles_tab.dart';
 import 'package:eduxal_school/screens/staff_pay.dart';
 import 'package:eduxal_school/screens/today.dart' show TodayScreen;
 import 'package:eduxal_school/data/access.dart' show Grant, Scope;
-import 'package:eduxal_school/ui/kit.dart' show Segments;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/shell.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,13 +148,18 @@ void main() {
     }
   });
 
-  shellTest('on a wide screen the tabs are a row at the top and the sidebar rows open directly', (t) async {
+  shellTest('on a wide screen the tabs are rows of the sidebar and the sidebar rows open directly', (t) async {
     await pumpShell(t, schoolOf(owner, full: true).id, size: wide);
     await follow(t, 'people');
-    expect(find.byType(Segments<String>), findsWidgets);
-    for (final x in ['Students', 'Staff', 'Guardians', 'Departments', 'Roles']) {
+    for (final x in ['Students', 'Teachers', 'Subordinate staff', 'Guardians', 'Departments', 'Roles']) {
       expect(find.text(x), findsWidgets, reason: x);
     }
+    expect(find.byKey(const ValueKey('nav-people.guardians')), findsOneWidget, reason: 'the tabs are rows inside People');
+    await t.tap(find.byKey(const ValueKey('nav-people.guardians')));
+    await t.pumpAndSettle();
+    expect(find.byType(GuardiansPlace), findsOneWidget);
+    await follow(t, 'teachers');
+    expect(find.text('Subordinate'), findsNothing, reason: 'the sidebar shows the parts, the page leaves out its own row');
     // a click on a sidebar row opens it, whatever is open
     for (final (row, page) in [('Administration', AdminPlace), ('Notices', NoticesPlace), ('Finance', FinanceScreen), ('Academics', AcademicsScreen), ('People', PeoplePlace)]) {
       await t.tap(find.descendant(of: find.byKey(ValueKey('nav-${{'Administration': 'admin', 'Notices': 'notices', 'Finance': 'finance', 'Academics': 'academics', 'People': 'people'}[row]}')), matching: find.text(row)));

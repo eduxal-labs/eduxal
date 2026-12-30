@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../data/days.dart';
 import '../data/db.dart';
+import '../data/takes.dart';
 import '../data/identifiers.dart';
 import '../data/answers.dart';
 import '../data/ids.dart';
@@ -545,9 +546,10 @@ class Week {
 /// The published timetable for the child's class.
 Week weekOf(Db db, Kid k) {
   if (k.stream == null) return Week(const [], const [], '');
-  final rows = db.select(
+  final takes = Takes.of(db);
+  final all = db.select(
     '''
-    SELECT sl.day, sl.period, sl.span, sl.room, p.starts, p.ends, p.schedule, sub.name AS subject, u.name AS teacher, t.name AS tname
+    SELECT sl.day, sl.period, sl.span, sl.room, p.starts, p.ends, p.schedule, a.subject AS sid, a.member, sub.name AS subject, u.name AS teacher, t.name AS tname
     FROM slots sl
     JOIN timetables t ON t.id = sl.timetable AND t.status = 1
     JOIN periods p ON p.id = sl.period
@@ -558,6 +560,8 @@ Week weekOf(Db db, Kid k) {
     ORDER BY sl.day, p.starts''',
     [bytesOf(k.stream!)],
   );
+  // only the subjects this child takes (compulsory ones, the optional ones chosen, and the member of a joint subject they chose)
+  final rows = [for (final r in all) if (r['sid'] == null || takes.attends(k.id, hexOf(r['sid']), r['member'] == null ? null : hexOf(r['member']))) r];
   // the bell times the lessons sit in (a class whose bell times changed since still has its lessons in the old ones)
   final own = scheduleOfLessons(db, [for (final r in rows) r['period']]);
   final schedule = own != null ? bytesOf(own) : (k.schedule != null ? bytesOf(k.schedule!) : null);

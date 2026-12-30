@@ -65,6 +65,7 @@ class SchoolApi {
   Future<Uint8List> noticeFile(String school, String notice, String file) => c.bytes('/schools/$school/files/notices/$notice/$file');
   /// A school file by its path under files/ (receipts, case evidence).
   Future<void> putFile(String school, String path, Uint8List bytes, String mime) => c.request<Object?>('PUT', '/schools/$school/files/$path', raw: bytes, rawType: mime);
+  Future<void> deleteFile(String school, String path) => c.request<Object?>('DELETE', '/schools/$school/files/$path');
   Future<Uint8List> getFile(String school, String path) => c.bytes('/schools/$school/files/$path');
   Future<Uint8List> scan(String school, String scan) => c.bytes('/schools/$school/files/scans/$scan');
 

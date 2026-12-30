@@ -514,6 +514,9 @@ class _SubjectSheetState extends State<_SubjectSheet> with SheetForm {
   final _gone = <_PaperDraft>[];
   bool _own = false;
   bool _wasOwn = false;
+
+  /// The colour of the subject (a swatch, 0 to 47) that schools show it in; null: each school gives it one.
+  late int? _colour = widget.subject?.n('colour');
   bool _loading = false;
   bool _dirty = false;
 
@@ -575,13 +578,15 @@ class _SubjectSheetState extends State<_SubjectSheet> with SheetForm {
           'name': name,
           if (bodies.isNotEmpty) 'formats': [for (final b in bodies) b..removeWhere((k, v) => v == null)],
           'bands': _own ? 'own' : 'curriculum',
+          if (_colour != null) 'colour': _colour,
         },
       );
       toast('${r.str('name')} added');
       return;
     }
     final id = widget.subject!.str('id');
-    if (name != widget.subject!.str('name')) await api.updateNode('subjects', id, {'name': name});
+    final changes = {if (name != widget.subject!.str('name')) 'name': name, if (_colour != null && _colour != widget.subject!.n('colour')) 'colour': _colour};
+    if (changes.isNotEmpty) await api.updateNode('subjects', id, changes);
     for (final p in _gone.where((p) => p.id != null)) {
       try {
         await api.deleteFormat(p.id!);
@@ -633,6 +638,14 @@ class _SubjectSheetState extends State<_SubjectSheet> with SheetForm {
               maxLength: 80,
               decoration: const InputDecoration(hintText: 'Mathematics', counterText: ''),
             ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const FieldLabel('Colour'),
+            SwatchGrid(value: _colour, onPicked: (i) => setState(() => (_colour = i, _dirty = true))),
+            const Hint('Schools show the subject in this colour on timetables and lists. Without one, each school picks its own.'),
           ],
         ),
         if (_loading)

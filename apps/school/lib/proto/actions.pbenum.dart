@@ -265,6 +265,30 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(147, _omitEnumNames ? '' : 'RESOURCE_IDCARD');
   static const Resource RESOURCE_SPECIALTIES =
       Resource._(150, _omitEnumNames ? '' : 'RESOURCE_SPECIALTIES');
+  static const Resource RESOURCE_SUBJECT_GROUPS =
+      Resource._(200, _omitEnumNames ? '' : 'RESOURCE_SUBJECT_GROUPS');
+  static const Resource RESOURCE_TAKES =
+      Resource._(201, _omitEnumNames ? '' : 'RESOURCE_TAKES');
+  static const Resource RESOURCE_JOINTS =
+      Resource._(202, _omitEnumNames ? '' : 'RESOURCE_JOINTS');
+  static const Resource RESOURCE_JOINT_CLASSES =
+      Resource._(203, _omitEnumNames ? '' : 'RESOURCE_JOINT_CLASSES');
+  static const Resource RESOURCE_JOINT_MEMBERS =
+      Resource._(204, _omitEnumNames ? '' : 'RESOURCE_JOINT_MEMBERS');
+  static const Resource RESOURCE_JOINT_STUDENTS =
+      Resource._(205, _omitEnumNames ? '' : 'RESOURCE_JOINT_STUDENTS');
+  static const Resource RESOURCE_LIMIT_TIMES =
+      Resource._(206, _omitEnumNames ? '' : 'RESOURCE_LIMIT_TIMES');
+  static const Resource RESOURCE_DEPT_MEETINGS =
+      Resource._(207, _omitEnumNames ? '' : 'RESOURCE_DEPT_MEETINGS');
+  static const Resource RESOURCE_DEPT_INVITES =
+      Resource._(208, _omitEnumNames ? '' : 'RESOURCE_DEPT_INVITES');
+  static const Resource RESOURCE_DEPT_MINUTES =
+      Resource._(209, _omitEnumNames ? '' : 'RESOURCE_DEPT_MINUTES');
+  static const Resource RESOURCE_DEPT_TASKS =
+      Resource._(210, _omitEnumNames ? '' : 'RESOURCE_DEPT_TASKS');
+  static const Resource RESOURCE_DEPT_RECORDS =
+      Resource._(211, _omitEnumNames ? '' : 'RESOURCE_DEPT_RECORDS');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -392,12 +416,23 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_ABSENCES,
     RESOURCE_IDCARD,
     RESOURCE_SPECIALTIES,
+    RESOURCE_SUBJECT_GROUPS,
+    RESOURCE_TAKES,
+    RESOURCE_JOINTS,
+    RESOURCE_JOINT_CLASSES,
+    RESOURCE_JOINT_MEMBERS,
+    RESOURCE_JOINT_STUDENTS,
+    RESOURCE_LIMIT_TIMES,
+    RESOURCE_DEPT_MEETINGS,
+    RESOURCE_DEPT_INVITES,
+    RESOURCE_DEPT_MINUTES,
+    RESOURCE_DEPT_TASKS,
+    RESOURCE_DEPT_RECORDS,
   ];
 
-  static final $core.List<Resource?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 150);
-  static Resource? valueOf($core.int value) =>
-      value < 0 || value >= _byValue.length ? null : _byValue[value];
+  static final $core.Map<$core.int, Resource> _byValue =
+      $pb.ProtobufEnum.initByValue(values);
+  static Resource? valueOf($core.int value) => _byValue[value];
 
   const Resource._(super.value, super.name);
 }
@@ -513,6 +548,8 @@ class TeachersAction extends $pb.ProtobufEnum {
       TeachersAction._(3, _omitEnumNames ? '' : 'TEACHERS_LICENSE');
   static const TeachersAction TEACHERS_REMOVE =
       TeachersAction._(4, _omitEnumNames ? '' : 'TEACHERS_REMOVE');
+  static const TeachersAction TEACHERS_COLOUR =
+      TeachersAction._(5, _omitEnumNames ? '' : 'TEACHERS_COLOUR');
 
   static const $core.List<TeachersAction> values = <TeachersAction>[
     TEACHERS_LIST,
@@ -520,10 +557,11 @@ class TeachersAction extends $pb.ProtobufEnum {
     TEACHERS_REGISTER,
     TEACHERS_LICENSE,
     TEACHERS_REMOVE,
+    TEACHERS_COLOUR,
   ];
 
   static final $core.List<TeachersAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
   static TeachersAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -899,13 +937,31 @@ class GradesAction extends $pb.ProtobufEnum {
 class SubjectsAction extends $pb.ProtobufEnum {
   static const SubjectsAction SUBJECTS_VIEW =
       SubjectsAction._(0, _omitEnumNames ? '' : 'SUBJECTS_VIEW');
+  static const SubjectsAction SUBJECTS_ADD =
+      SubjectsAction._(1, _omitEnumNames ? '' : 'SUBJECTS_ADD');
+  static const SubjectsAction SUBJECTS_EDIT =
+      SubjectsAction._(2, _omitEnumNames ? '' : 'SUBJECTS_EDIT');
+  static const SubjectsAction SUBJECTS_REMOVE =
+      SubjectsAction._(3, _omitEnumNames ? '' : 'SUBJECTS_REMOVE');
+  static const SubjectsAction SUBJECTS_SETUP =
+      SubjectsAction._(4, _omitEnumNames ? '' : 'SUBJECTS_SETUP');
+  static const SubjectsAction SUBJECTS_COPY =
+      SubjectsAction._(5, _omitEnumNames ? '' : 'SUBJECTS_COPY');
+  static const SubjectsAction SUBJECTS_SPREAD =
+      SubjectsAction._(6, _omitEnumNames ? '' : 'SUBJECTS_SPREAD');
 
   static const $core.List<SubjectsAction> values = <SubjectsAction>[
     SUBJECTS_VIEW,
+    SUBJECTS_ADD,
+    SUBJECTS_EDIT,
+    SUBJECTS_REMOVE,
+    SUBJECTS_SETUP,
+    SUBJECTS_COPY,
+    SUBJECTS_SPREAD,
   ];
 
   static final $core.List<SubjectsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 0);
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
   static SubjectsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -1020,6 +1076,8 @@ class StreamsAction extends $pb.ProtobufEnum {
       StreamsAction._(4, _omitEnumNames ? '' : 'STREAMS_SCHEDULE');
   static const StreamsAction STREAMS_CLOSE =
       StreamsAction._(5, _omitEnumNames ? '' : 'STREAMS_CLOSE');
+  static const StreamsAction STREAMS_COLOUR =
+      StreamsAction._(6, _omitEnumNames ? '' : 'STREAMS_COLOUR');
 
   static const $core.List<StreamsAction> values = <StreamsAction>[
     STREAMS_LIST,
@@ -1028,10 +1086,11 @@ class StreamsAction extends $pb.ProtobufEnum {
     STREAMS_RENAME,
     STREAMS_SCHEDULE,
     STREAMS_CLOSE,
+    STREAMS_COLOUR,
   ];
 
   static final $core.List<StreamsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 5);
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
   static StreamsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -1172,6 +1231,8 @@ class SlotsAction extends $pb.ProtobufEnum {
       SlotsAction._(3, _omitEnumNames ? '' : 'SLOTS_REMOVE');
   static const SlotsAction SLOTS_DRAFTS =
       SlotsAction._(4, _omitEnumNames ? '' : 'SLOTS_DRAFTS');
+  static const SlotsAction SLOTS_MINE =
+      SlotsAction._(5, _omitEnumNames ? '' : 'SLOTS_MINE');
 
   static const $core.List<SlotsAction> values = <SlotsAction>[
     SLOTS_VIEW,
@@ -1179,10 +1240,11 @@ class SlotsAction extends $pb.ProtobufEnum {
     SLOTS_MOVE,
     SLOTS_REMOVE,
     SLOTS_DRAFTS,
+    SLOTS_MINE,
   ];
 
   static final $core.List<SlotsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
   static SlotsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -3520,6 +3582,312 @@ class SpecialtiesAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const SpecialtiesAction._(super.value, super.name);
+}
+
+/// ---- subject_groups (200) ----
+class SubjectGroupsAction extends $pb.ProtobufEnum {
+  static const SubjectGroupsAction SUBJECT_GROUPS_LIST =
+      SubjectGroupsAction._(0, _omitEnumNames ? '' : 'SUBJECT_GROUPS_LIST');
+  static const SubjectGroupsAction SUBJECT_GROUPS_ADD =
+      SubjectGroupsAction._(1, _omitEnumNames ? '' : 'SUBJECT_GROUPS_ADD');
+  static const SubjectGroupsAction SUBJECT_GROUPS_EDIT =
+      SubjectGroupsAction._(2, _omitEnumNames ? '' : 'SUBJECT_GROUPS_EDIT');
+  static const SubjectGroupsAction SUBJECT_GROUPS_REMOVE =
+      SubjectGroupsAction._(3, _omitEnumNames ? '' : 'SUBJECT_GROUPS_REMOVE');
+
+  static const $core.List<SubjectGroupsAction> values = <SubjectGroupsAction>[
+    SUBJECT_GROUPS_LIST,
+    SUBJECT_GROUPS_ADD,
+    SUBJECT_GROUPS_EDIT,
+    SUBJECT_GROUPS_REMOVE,
+  ];
+
+  static final $core.List<SubjectGroupsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static SubjectGroupsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SubjectGroupsAction._(super.value, super.name);
+}
+
+/// ---- takes (201) ----
+class TakesAction extends $pb.ProtobufEnum {
+  static const TakesAction TAKES_VIEW =
+      TakesAction._(0, _omitEnumNames ? '' : 'TAKES_VIEW');
+  static const TakesAction TAKES_CHOOSE =
+      TakesAction._(1, _omitEnumNames ? '' : 'TAKES_CHOOSE');
+
+  static const $core.List<TakesAction> values = <TakesAction>[
+    TAKES_VIEW,
+    TAKES_CHOOSE,
+  ];
+
+  static final $core.List<TakesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static TakesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const TakesAction._(super.value, super.name);
+}
+
+/// ---- joints (202) ----
+class JointsAction extends $pb.ProtobufEnum {
+  static const JointsAction JOINTS_LIST =
+      JointsAction._(0, _omitEnumNames ? '' : 'JOINTS_LIST');
+  static const JointsAction JOINTS_VIEW =
+      JointsAction._(1, _omitEnumNames ? '' : 'JOINTS_VIEW');
+  static const JointsAction JOINTS_MAKE =
+      JointsAction._(2, _omitEnumNames ? '' : 'JOINTS_MAKE');
+  static const JointsAction JOINTS_EDIT =
+      JointsAction._(3, _omitEnumNames ? '' : 'JOINTS_EDIT');
+  static const JointsAction JOINTS_CLASSES =
+      JointsAction._(4, _omitEnumNames ? '' : 'JOINTS_CLASSES');
+  static const JointsAction JOINTS_MEMBER =
+      JointsAction._(5, _omitEnumNames ? '' : 'JOINTS_MEMBER');
+  static const JointsAction JOINTS_UNMEMBER =
+      JointsAction._(6, _omitEnumNames ? '' : 'JOINTS_UNMEMBER');
+  static const JointsAction JOINTS_ASSIGN =
+      JointsAction._(7, _omitEnumNames ? '' : 'JOINTS_ASSIGN');
+  static const JointsAction JOINTS_REMOVE =
+      JointsAction._(8, _omitEnumNames ? '' : 'JOINTS_REMOVE');
+  static const JointsAction JOINTS_PLACE =
+      JointsAction._(9, _omitEnumNames ? '' : 'JOINTS_PLACE');
+
+  static const $core.List<JointsAction> values = <JointsAction>[
+    JOINTS_LIST,
+    JOINTS_VIEW,
+    JOINTS_MAKE,
+    JOINTS_EDIT,
+    JOINTS_CLASSES,
+    JOINTS_MEMBER,
+    JOINTS_UNMEMBER,
+    JOINTS_ASSIGN,
+    JOINTS_REMOVE,
+    JOINTS_PLACE,
+  ];
+
+  static final $core.List<JointsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 9);
+  static JointsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const JointsAction._(super.value, super.name);
+}
+
+/// ---- joint_classes (203) ----
+class JointClassesAction extends $pb.ProtobufEnum {
+  static const JointClassesAction JOINT_CLASSES_VIEW =
+      JointClassesAction._(0, _omitEnumNames ? '' : 'JOINT_CLASSES_VIEW');
+
+  static const $core.List<JointClassesAction> values = <JointClassesAction>[
+    JOINT_CLASSES_VIEW,
+  ];
+
+  static final $core.List<JointClassesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static JointClassesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const JointClassesAction._(super.value, super.name);
+}
+
+/// ---- joint_members (204) ----
+class JointMembersAction extends $pb.ProtobufEnum {
+  static const JointMembersAction JOINT_MEMBERS_VIEW =
+      JointMembersAction._(0, _omitEnumNames ? '' : 'JOINT_MEMBERS_VIEW');
+
+  static const $core.List<JointMembersAction> values = <JointMembersAction>[
+    JOINT_MEMBERS_VIEW,
+  ];
+
+  static final $core.List<JointMembersAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static JointMembersAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const JointMembersAction._(super.value, super.name);
+}
+
+/// ---- joint_students (205) ----
+class JointStudentsAction extends $pb.ProtobufEnum {
+  static const JointStudentsAction JOINT_STUDENTS_VIEW =
+      JointStudentsAction._(0, _omitEnumNames ? '' : 'JOINT_STUDENTS_VIEW');
+
+  static const $core.List<JointStudentsAction> values = <JointStudentsAction>[
+    JOINT_STUDENTS_VIEW,
+  ];
+
+  static final $core.List<JointStudentsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static JointStudentsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const JointStudentsAction._(super.value, super.name);
+}
+
+/// ---- limit_times (206) ----
+class LimitTimesAction extends $pb.ProtobufEnum {
+  static const LimitTimesAction LIMIT_TIMES_VIEW =
+      LimitTimesAction._(0, _omitEnumNames ? '' : 'LIMIT_TIMES_VIEW');
+  static const LimitTimesAction LIMIT_TIMES_SET =
+      LimitTimesAction._(1, _omitEnumNames ? '' : 'LIMIT_TIMES_SET');
+  static const LimitTimesAction LIMIT_TIMES_CLEAR =
+      LimitTimesAction._(2, _omitEnumNames ? '' : 'LIMIT_TIMES_CLEAR');
+
+  static const $core.List<LimitTimesAction> values = <LimitTimesAction>[
+    LIMIT_TIMES_VIEW,
+    LIMIT_TIMES_SET,
+    LIMIT_TIMES_CLEAR,
+  ];
+
+  static final $core.List<LimitTimesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static LimitTimesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const LimitTimesAction._(super.value, super.name);
+}
+
+/// ---- dept_meetings (207) ----
+class DeptMeetingsAction extends $pb.ProtobufEnum {
+  static const DeptMeetingsAction DEPT_MEETINGS_LIST =
+      DeptMeetingsAction._(0, _omitEnumNames ? '' : 'DEPT_MEETINGS_LIST');
+  static const DeptMeetingsAction DEPT_MEETINGS_VIEW =
+      DeptMeetingsAction._(1, _omitEnumNames ? '' : 'DEPT_MEETINGS_VIEW');
+  static const DeptMeetingsAction DEPT_MEETINGS_PLAN =
+      DeptMeetingsAction._(2, _omitEnumNames ? '' : 'DEPT_MEETINGS_PLAN');
+  static const DeptMeetingsAction DEPT_MEETINGS_EDIT =
+      DeptMeetingsAction._(3, _omitEnumNames ? '' : 'DEPT_MEETINGS_EDIT');
+  static const DeptMeetingsAction DEPT_MEETINGS_INVITE =
+      DeptMeetingsAction._(4, _omitEnumNames ? '' : 'DEPT_MEETINGS_INVITE');
+  static const DeptMeetingsAction DEPT_MEETINGS_CANCEL =
+      DeptMeetingsAction._(5, _omitEnumNames ? '' : 'DEPT_MEETINGS_CANCEL');
+  static const DeptMeetingsAction DEPT_MEETINGS_HOLD =
+      DeptMeetingsAction._(6, _omitEnumNames ? '' : 'DEPT_MEETINGS_HOLD');
+  static const DeptMeetingsAction DEPT_MEETINGS_DELETE =
+      DeptMeetingsAction._(7, _omitEnumNames ? '' : 'DEPT_MEETINGS_DELETE');
+
+  static const $core.List<DeptMeetingsAction> values = <DeptMeetingsAction>[
+    DEPT_MEETINGS_LIST,
+    DEPT_MEETINGS_VIEW,
+    DEPT_MEETINGS_PLAN,
+    DEPT_MEETINGS_EDIT,
+    DEPT_MEETINGS_INVITE,
+    DEPT_MEETINGS_CANCEL,
+    DEPT_MEETINGS_HOLD,
+    DEPT_MEETINGS_DELETE,
+  ];
+
+  static final $core.List<DeptMeetingsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
+  static DeptMeetingsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DeptMeetingsAction._(super.value, super.name);
+}
+
+/// ---- dept_invites (208) ----
+class DeptInvitesAction extends $pb.ProtobufEnum {
+  static const DeptInvitesAction DEPT_INVITES_LIST =
+      DeptInvitesAction._(0, _omitEnumNames ? '' : 'DEPT_INVITES_LIST');
+  static const DeptInvitesAction DEPT_INVITES_MARK =
+      DeptInvitesAction._(1, _omitEnumNames ? '' : 'DEPT_INVITES_MARK');
+  static const DeptInvitesAction DEPT_INVITES_APOLOGY =
+      DeptInvitesAction._(2, _omitEnumNames ? '' : 'DEPT_INVITES_APOLOGY');
+
+  static const $core.List<DeptInvitesAction> values = <DeptInvitesAction>[
+    DEPT_INVITES_LIST,
+    DEPT_INVITES_MARK,
+    DEPT_INVITES_APOLOGY,
+  ];
+
+  static final $core.List<DeptInvitesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static DeptInvitesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DeptInvitesAction._(super.value, super.name);
+}
+
+/// ---- dept_minutes (209) ----
+class DeptMinutesAction extends $pb.ProtobufEnum {
+  static const DeptMinutesAction DEPT_MINUTES_LIST =
+      DeptMinutesAction._(0, _omitEnumNames ? '' : 'DEPT_MINUTES_LIST');
+  static const DeptMinutesAction DEPT_MINUTES_DRAFTS =
+      DeptMinutesAction._(1, _omitEnumNames ? '' : 'DEPT_MINUTES_DRAFTS');
+  static const DeptMinutesAction DEPT_MINUTES_SAVE =
+      DeptMinutesAction._(2, _omitEnumNames ? '' : 'DEPT_MINUTES_SAVE');
+  static const DeptMinutesAction DEPT_MINUTES_PUBLISH =
+      DeptMinutesAction._(3, _omitEnumNames ? '' : 'DEPT_MINUTES_PUBLISH');
+  static const DeptMinutesAction DEPT_MINUTES_DISCARD =
+      DeptMinutesAction._(4, _omitEnumNames ? '' : 'DEPT_MINUTES_DISCARD');
+
+  static const $core.List<DeptMinutesAction> values = <DeptMinutesAction>[
+    DEPT_MINUTES_LIST,
+    DEPT_MINUTES_DRAFTS,
+    DEPT_MINUTES_SAVE,
+    DEPT_MINUTES_PUBLISH,
+    DEPT_MINUTES_DISCARD,
+  ];
+
+  static final $core.List<DeptMinutesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static DeptMinutesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DeptMinutesAction._(super.value, super.name);
+}
+
+/// ---- dept_tasks (210) ----
+class DeptTasksAction extends $pb.ProtobufEnum {
+  static const DeptTasksAction DEPT_TASKS_LIST =
+      DeptTasksAction._(0, _omitEnumNames ? '' : 'DEPT_TASKS_LIST');
+  static const DeptTasksAction DEPT_TASKS_DRAFTS =
+      DeptTasksAction._(1, _omitEnumNames ? '' : 'DEPT_TASKS_DRAFTS');
+  static const DeptTasksAction DEPT_TASKS_DONE =
+      DeptTasksAction._(2, _omitEnumNames ? '' : 'DEPT_TASKS_DONE');
+
+  static const $core.List<DeptTasksAction> values = <DeptTasksAction>[
+    DEPT_TASKS_LIST,
+    DEPT_TASKS_DRAFTS,
+    DEPT_TASKS_DONE,
+  ];
+
+  static final $core.List<DeptTasksAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static DeptTasksAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DeptTasksAction._(super.value, super.name);
+}
+
+/// ---- dept_records (211) ----
+class DeptRecordsAction extends $pb.ProtobufEnum {
+  static const DeptRecordsAction DEPT_RECORDS_LIST =
+      DeptRecordsAction._(0, _omitEnumNames ? '' : 'DEPT_RECORDS_LIST');
+  static const DeptRecordsAction DEPT_RECORDS_ALL =
+      DeptRecordsAction._(1, _omitEnumNames ? '' : 'DEPT_RECORDS_ALL');
+  static const DeptRecordsAction DEPT_RECORDS_ADD =
+      DeptRecordsAction._(2, _omitEnumNames ? '' : 'DEPT_RECORDS_ADD');
+  static const DeptRecordsAction DEPT_RECORDS_EDIT =
+      DeptRecordsAction._(3, _omitEnumNames ? '' : 'DEPT_RECORDS_EDIT');
+  static const DeptRecordsAction DEPT_RECORDS_REMOVE =
+      DeptRecordsAction._(4, _omitEnumNames ? '' : 'DEPT_RECORDS_REMOVE');
+
+  static const $core.List<DeptRecordsAction> values = <DeptRecordsAction>[
+    DEPT_RECORDS_LIST,
+    DEPT_RECORDS_ALL,
+    DEPT_RECORDS_ADD,
+    DEPT_RECORDS_EDIT,
+    DEPT_RECORDS_REMOVE,
+  ];
+
+  static final $core.List<DeptRecordsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static DeptRecordsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DeptRecordsAction._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

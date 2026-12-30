@@ -1,247 +1,358 @@
-// A published timetable, one class at a time. Phone: one day as a list (today first). Desktop:
-// the week as a grid of bell periods by weekdays.
+// A timetable, in four views: Full (everything on one page: a row for each day, inside it each grade, inside it each class), Grades (a tab for each
+// grade, its classes inside), Teacher (one teacher's lessons) and Subject (one subject's lessons). The times run along the top, in bold, the days
+// down the left, in bold; lessons are soft colour gradients of their teacher, subject and class (or plain, as chosen on screen). Every view prints
+// to a PDF. Someone who may read the whole school's timetable sees all four; a teacher without that sees only their own lessons.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
-import '../data/db.dart';
 import '../data/ids.dart';
+import '../session.dart';
+import '../timetable/tt_data.dart';
+import '../timetable/tt_grid.dart';
+import '../timetable/tt_pdf.dart';
+import '../timetable/tt_views.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
-import '../timetable/bell_store.dart' show scheduleOfLessons;
-import 'office_a_terms.dart' show rowPeriod;
 import 'office_b_common.dart';
-import 'today.dart' show hm;
 
-const _days = dayNames;
-
-class _Cell {
-  const _Cell(this.subject, this.teacher, this.room, this.span);
-  final String subject;
-  final String teacher;
-  final String? room;
-  final int span;
-}
-
-class _Grid {
-  _Grid(this.name, this.streams, this.periods, this.cells);
-  final String name;
-  final List<(String, String)> streams;
-  final List<Map<String, Object?>> periods;
-
-  /// day (1..5) -> period id hex -> lesson
-  final Map<int, Map<String, _Cell>> cells;
-}
-
-_Grid _load(Db db, String timetable, String? stream) {
-  final t = db.first('SELECT t.name, tm.name AS term FROM timetables t LEFT JOIN terms tm ON tm.id = t.term WHERE t.id = ?', [bytesOf(timetable)]);
-  final streams = [
-    for (final r in db.select(
-      '''SELECT DISTINCT a.stream FROM slots sl JOIN allocations a ON a.id = sl.allocation JOIN streams s ON s.id = a.stream JOIN grades g ON g.id = s.grade
-         WHERE sl.timetable = ? ORDER BY g.position, s.name''',
-      [bytesOf(timetable)],
-    ))
-      (hexOf(r['stream']), streamLabel(db, r['stream'])),
-  ];
-  final st = stream ?? (streams.isEmpty ? null : streams.first.$1);
-  if (st == null) return _Grid((t?['name'] as String?) ?? 'Timetable', streams, const [], const {});
-  final lessons = db.select(
-    '''SELECT sl.day, sl.period, sl.span, sl.room, sub.name AS subject, u.name AS teacher
-       FROM slots sl JOIN allocations a ON a.id = sl.allocation LEFT JOIN subjects sub ON sub.id = a.subject LEFT JOIN users u ON u.id = a.teacher
-       WHERE sl.timetable = ? AND a.stream = ? AND sl.week = 0''',
-    [bytesOf(timetable), bytesOf(st)],
-  );
-  // the grid is made from the bell times the lessons sit in (a class whose bell times changed since still has its lessons in
-  // the old ones); a class with no lessons in this timetable shows the bell times it follows now
-  final own = scheduleOfLessons(db, [for (final r in lessons) r['period']]);
-  final schedule = own != null ? bytesOf(own) : db.value('SELECT schedule FROM streams WHERE id = ?', [bytesOf(st)]);
-  final periods = schedule == null
-      ? db.select('SELECT DISTINCT p.* FROM periods p JOIN slots sl ON sl.period = p.id WHERE sl.timetable = ? ORDER BY p.starts', [bytesOf(timetable)])
-      : db.select('SELECT * FROM periods WHERE schedule = ? ORDER BY position', [schedule]);
-  final cells = <int, Map<String, _Cell>>{};
-  for (final r in lessons) {
-    (cells[(r['day'] as int?) ?? 0] ??= {})[rowPeriod(db, r['period'], schedule)] = _Cell(
-      (r['subject'] as String?) ?? 'Lesson',
-      (r['teacher'] as String?) ?? '',
-      r['room'] as String?,
-      (r['span'] as int?) ?? 1,
-    );
+/// What the person chose last (the view, colour or plain), kept on this device. Nothing is kept where there is no device store (a test).
+String? _pref(String k) {
+  try {
+    return session.user.get(k);
+  } catch (_) {
+    return null;
   }
-  return _Grid((t?['name'] as String?) ?? 'Timetable', streams, periods, cells);
 }
+
+void _setPref(String k, String? v) {
+  try {
+    session.user.put(k, v);
+  } catch (_) {}
+}
+
+/// May this person read the whole school's timetable (all four views), and not only their own lessons?
+bool mayReadWholeTimetable(SchoolCtx s, {bool draft = false}) => s.access.wholeTimetable(draft: draft);
 
 class TimetablePage extends StatefulWidget {
   const TimetablePage({super.key, required this.id, this.stream});
   final String id;
+
+  /// A class to start on (its grade, in the Grades view).
   final String? stream;
   @override
   State<TimetablePage> createState() => _TimetablePageState();
 }
 
 class _TimetablePageState extends State<TimetablePage> {
-  String? stream;
-  int day = nextSchoolDay(DateTime.now()).weekday;
-  bool picked = false;
+  TtViewKind kind = TtViewKind.full;
+  bool colour = true;
+  String? grade, teacher, subject;
+
+  /// Whose lessons someone without the whole timetable looks at: null their own, or one of their children (or the student they are).
+  String? who;
+  int? day;
+  bool _ready = false;
+
+  String _key(String k) => 'tt:$k';
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (picked) return;
-    picked = true;
+    if (_ready) return;
+    _ready = true;
     final s = School.of(context);
-    stream = widget.stream;
-    if (stream == null && s.access.children.isNotEmpty) {
-      final p = s.db.first('SELECT stream FROM placements WHERE student = ? AND "left" IS NULL', [bytesOf(s.access.children.first)]);
-      if (p != null) stream = hexOf(p['stream']);
+    final saved = _pref(_key('view${s.id}'));
+    kind = TtViewKind.values.where((v) => v.name == saved).firstOrNull ?? TtViewKind.full;
+    colour = _pref(_key('colour${s.id}')) != 'plain';
+    final today = nextSchoolDay(DateTime.now()).weekday;
+    day = today;
+    if (widget.stream != null) {
+      kind = TtViewKind.grades;
+      final g = s.db.value('SELECT grade FROM streams WHERE id = ?', [bytesOf(widget.stream!)]);
+      grade = g == null ? null : hexOf(g);
     }
-    stream ??= s.access.classStreams.keys.firstOrNull ?? s.access.liveTeaching.map((t) => t.stream).firstOrNull;
+  }
+
+  void _setKind(SchoolCtx s, TtViewKind k) {
+    setState(() => kind = k);
+    _setPref(_key('view${s.id}'), k.name);
+  }
+
+  void _setColour(SchoolCtx s, bool on) {
+    setState(() => colour = on);
+    _setPref(_key('colour${s.id}'), on ? 'colour' : 'plain');
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = School.of(context);
     final wide = isWide(context);
-    return SchoolWatch<_Grid>(
-      tables: const {'slots', 'periods', 'timetables', 'allocations'},
-      query: (db, s) {
-        final g = _load(db, widget.id, stream);
-        if (stream != null && !g.streams.any((x) => x.$1 == stream)) return _load(db, widget.id, null);
-        return g;
+    return SchoolWatch<TtBook>(
+      tables: const {
+        'slots',
+        'periods',
+        'timetables',
+        'allocations',
+        'streams',
+        'subjects',
+        'teachers',
+        'users',
+        'joints',
+        'joint_members',
+        'joint_classes',
+        'joint_students',
+        'takes',
+        'placements',
+        'students',
+        'grades',
+        'settings',
       },
-      builder: (context, g) {
-        final current = g.streams.where((x) => x.$1 == stream).firstOrNull ?? g.streams.firstOrNull;
-        final chooser = Field(
-          label: 'Class',
-          child: PickField(
-            value: current?.$2,
-            onTap: () async {
-              final v = await pickOne<String>(context, title: 'Choose a class', options: [for (final x in g.streams) (x.$1, x.$2, null)]);
-              if (v != null) setState(() => stream = v);
-            },
-          ),
+      query: (db, s) => TtBook.load(db, widget.id, weekdays: teachingWeekdays(readDays(db))),
+      builder: (context, full) {
+        final whole = mayReadWholeTimetable(s, draft: full.status == 0);
+        // someone who may not read the whole timetable sees their own lessons and nothing else
+        final students = whole ? const <({String id, String name, String stream})>[] : _students(s);
+        final own = whole ? full : full.only(teacher: s.me);
+        final kid = students.where((x) => x.id == who).firstOrNull ?? (own.lessons.isEmpty ? students.firstOrNull : null);
+        final book = kid == null ? own : TtBook.load(s.db, widget.id, weekdays: teachingWeekdays(readDays(s.db)), student: kid.id);
+        final grades = book.grades;
+        final teachers = book.teachersWithLessons, subjects = book.subjectsWithLessons;
+        final g = grades.any((x) => x.id == grade) ? grade : grades.firstOrNull?.id;
+        final t = teachers.contains(teacher) ? teacher : (teachers.contains(s.me) ? s.me : teachers.firstOrNull);
+        final sub = subjects.contains(subject) ? subject : subjects.firstOrNull;
+        final shownKind = whole ? kind : (kid == null ? TtViewKind.teacher : TtViewKind.grades);
+        final today = teachingWeekdays(readDays(s.db));
+        final oneDay = !wide && kid == null && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades);
+        final d = today.contains(day) ? day : today.firstOrNull;
+        final layout = kid != null ? studentLayout(book, kid.stream) : switch (shownKind) {
+          TtViewKind.full => fullLayout(book, onlyDay: oneDay ? d : null, narrow: oneDay),
+          TtViewKind.grades => g == null ? null : gradeLayout(book, g, onlyDay: oneDay ? d : null, narrow: oneDay),
+          TtViewKind.teacher => t == null ? null : teacherLayout(book, whole ? t : s.me),
+          TtViewKind.subject => sub == null ? null : subjectLayout(book, sub),
+        };
+        final title = whole ? book.name : (kid == null || kid.id == s.access.self ? 'My lessons' : kid.name);
+        final controls = _controls(
+          context,
+          s,
+          book,
+          whole: whole,
+          kid: kid,
+          students: students,
+          teaches: own.lessons.isNotEmpty,
+          kind: shownKind,
+          grades: grades,
+          teachers: teachers,
+          subjects: subjects,
+          grade: g,
+          teacher: t,
+          subject: sub,
+          oneDay: oneDay,
+          days: today,
+          day: d,
+          layout: layout,
         );
-        return DrillPage(
-          title: current == null ? g.name : '${current.$2} timetable',
-          subtitle: '${g.name} · published',
-          children: [
-            const SizedBox(height: 14),
-            if (g.streams.isEmpty) const Note('This timetable has no lessons on this device.', tint: Tint.muted),
-            if (g.streams.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SizedBox(width: wide ? 320 : double.infinity, child: chooser),
+        final body = layout == null || layout.rows.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Note('This timetable has no lessons here on this device.', tint: Tint.muted),
+              )
+            : TtGrid(
+                key: ValueKey('${shownKind.name}-${g ?? ''}-${t ?? ''}-${sub ?? ''}-${oneDay ? d : 0}-${kid?.id ?? ''}'),
+                book: book,
+                layout: layout,
+                kind: shownKind,
+                colour: colour,
+                onTap: (l) => showLesson(context, book, l),
+              );
+        final subtitle =
+            '${book.termName ?? 'Timetable'}${book.status == 1
+                ? ' · published'
+                : book.status == 0
+                ? ' · draft'
+                : ''}';
+        if (!wide) {
+          return Scaffold(
+            appBar: AppBar(
+              leadingWidth: 68,
+              leading: Navigator.of(context).canPop()
+                  ? const Padding(
+                      padding: EdgeInsets.only(left: 14),
+                      child: Center(child: BackSquare()),
+                    )
+                  : null,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Ex.heading(size: 17), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(subtitle, style: Ex.text(size: 12.5, color: kMuted)),
+                ],
               ),
-            if (g.streams.isNotEmpty && wide) _week(g),
-            if (g.streams.isNotEmpty && !wide) ..._day(g),
-          ],
+            ),
+            body: Column(
+              children: [
+                controls,
+                Expanded(child: body),
+              ],
+            ),
+          );
+        }
+        return Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(28, 18, 28, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Align(alignment: Alignment.centerLeft, child: BackSquare()),
+                const SizedBox(height: 6),
+                Heading(title, subtitle: subtitle),
+                const SizedBox(height: 12),
+                controls,
+                const SizedBox(height: 10),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: kCardBorder),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: body,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
   }
 
-  List<Widget> _day(_Grid g) => [
-    Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [for (final d in teachingWeekdays()) Toggle(_days[d - 1].substring(0, 3), on: day == d, onTap: () => setState(() => day = d))],
-    ),
-    Group(
-      title: day == DateTime.now().weekday ? 'Today · ${_days[day - 1]}' : _days[day - 1],
-      top: 16,
-      children: [
-        for (final p in g.periods)
-          if (p['kind'] != 0)
-            Item(
-              icon: Icons.free_breakfast_outlined,
-              tint: Tint.muted,
-              title: (p['name'] as String?) ?? 'Break',
-              meta: '${hm((p['starts'] as int?) ?? 0)} to ${hm((p['ends'] as int?) ?? 0)}',
-            )
-          else if (g.cells[day]?[hexOf(p['id'])] case final c?)
-            Item(
-              icon: Icons.schedule,
-              tint: Tint.ink,
-              title: c.subject,
-              meta: [hm((p['starts'] as int?) ?? 0), if (c.teacher.isNotEmpty) c.teacher, if (c.room != null) c.room!].join(' · '),
-            )
-          else
-            Item(icon: Icons.schedule, tint: Tint.muted, title: 'Free', meta: hm((p['starts'] as int?) ?? 0)),
-      ],
-    ),
+  /// The students this person sees the timetable of: their children, or themselves. With the class each is in now.
+  List<({String id, String name, String stream})> _students(SchoolCtx s) => [
+    for (final id in {...s.access.children, ?s.access.self})
+      if (s.db.first('SELECT st.name, p.stream FROM students st JOIN placements p ON p.student = st.id AND p."left" IS NULL WHERE st.id = ? LIMIT 1', [bytesOf(id)])
+          case final r?)
+        (id: id, name: (r['name'] as String?) ?? '', stream: hexOf(r['stream'])),
   ];
 
-  Widget _week(_Grid g) {
-    final today = DateTime.now().weekday;
-    Widget head(String t, {bool on = false}) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: Text(
-        t,
-        style: Ex.text(size: 12.5, weight: FontWeight.w700, color: on ? Ex.tealInk : kMuted),
-      ),
+  Widget _controls(
+    BuildContext context,
+    SchoolCtx s,
+    TtBook book, {
+    required bool whole,
+    required ({String id, String name, String stream})? kid,
+    required List<({String id, String name, String stream})> students,
+    required bool teaches,
+    required TtViewKind kind,
+    required List<({String id, String name})> grades,
+    required List<String> teachers,
+    required List<String> subjects,
+    required String? grade,
+    required String? teacher,
+    required String? subject,
+    required bool oneDay,
+    required List<int> days,
+    required int? day,
+    required TtLayout? layout,
+  }) {
+    final wide = isWide(context);
+    Widget pick(String? value, String placeholder, Future<void> Function() onTap) => SizedBox(
+      width: wide ? 320 : double.infinity,
+      child: PickField(value: value, placeholder: placeholder, onTap: onTap),
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Ex.white,
-          border: Border.all(color: kCardBorder),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Table(
-          columnWidths: const {0: FixedColumnWidth(96)},
-          border: const TableBorder(
-            horizontalInside: BorderSide(color: kLine),
-            verticalInside: BorderSide(color: kLine),
-          ),
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          children: [
-            TableRow(
-              decoration: const BoxDecoration(color: Color(0xFFF7F6F1)),
-              children: [
-                head('Time'),
-                for (final d in teachingWeekdays()) head(_days[d - 1], on: d == today),
-              ],
-            ),
-            for (final p in g.periods)
-              TableRow(
-                decoration: p['kind'] != 0 ? BoxDecoration(color: Tint.muted.bg) : null,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Text('${hm((p['starts'] as int?) ?? 0)}\n${hm((p['ends'] as int?) ?? 0)}', style: Ex.text(size: 12.5, color: kMuted, height: 1.3)),
+      padding: EdgeInsets.fromLTRB(wide ? 0 : 14, wide ? 0 : 10, wide ? 0 : 14, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (whole)
+                Expanded(
+                  child: Segments<TtViewKind>(
+                    items: const [(TtViewKind.full, 'Full'), (TtViewKind.grades, 'Grades'), (TtViewKind.teacher, 'Teacher'), (TtViewKind.subject, 'Subject')],
+                    value: kind,
+                    onChanged: (k) => _setKind(s, k),
                   ),
-                  for (final d in teachingWeekdays())
+                )
+              else
+                const Spacer(),
+              const SizedBox(width: 8),
+              Tip(icon: colour ? Icons.palette_outlined : Icons.grid_on_outlined, label: colour ? 'Plain' : 'Colour', onPressed: () => _setColour(s, !colour)),
+              const SizedBox(width: 8),
+              Tip(
+                icon: Icons.print_outlined,
+                label: 'Print',
+                onPressed: layout == null || layout.rows.isEmpty
+                    ? null
+                    : () => printTimetable(
+                        context,
+                        book,
+                        kind: kind,
+                        grade: grade,
+                        teacher: whole ? teacher : s.me,
+                        subject: subject,
+                        days: days,
+                        school: s.name,
+                        whole: whole,
+                        sections: kid == null || layout.rows.isEmpty ? null : [TtSection(kid.name, layout, kind)],
+                      ),
+              ),
+            ],
+          ),
+          if (!whole && students.length + (teaches ? 1 : 0) > 1) ...[
+            const SizedBox(height: 10),
+            Segments<String>(
+              items: [if (teaches) ('', 'My lessons'), for (final x in students) (x.id, x.name)],
+              value: kid?.id ?? '',
+              expand: false,
+              onChanged: (v) => setState(() => who = v),
+            ),
+          ],
+          if (whole && kind == TtViewKind.grades && grades.length > 1) ...[
+            const SizedBox(height: 10),
+            Segments<String>(
+              items: [for (final g in grades) (g.id, g.name)],
+              value: grade ?? grades.first.id,
+              expand: false,
+              onChanged: (v) => setState(() => this.grade = v),
+            ),
+          ],
+          if (whole && kind == TtViewKind.teacher) ...[
+            const SizedBox(height: 10),
+            pick(teacher == null ? null : book.teacherName(teacher), 'Choose a teacher', () async {
+              final v = await pickOne<String>(context, title: 'Choose a teacher', options: [for (final t in teachers) (t, book.teacherName(t), null)]);
+              if (v != null) setState(() => this.teacher = v);
+            }),
+          ],
+          if (whole && kind == TtViewKind.subject) ...[
+            const SizedBox(height: 10),
+            pick(subject == null ? null : book.subjectName(subject), 'Choose a subject', () async {
+              final v = await pickOne<String>(context, title: 'Choose a subject', options: [for (final x in subjects) (x, book.subjectName(x), null)]);
+              if (v != null) setState(() => this.subject = v);
+            }),
+          ],
+          if (oneDay && days.length > 1) ...[
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final d in days)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      child: p['kind'] != 0
-                          ? Text((p['name'] as String?) ?? '', style: Ex.text(size: 12.5, color: kMuted))
-                          : switch (g.cells[d]?[hexOf(p['id'])]) {
-                              final c? => Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    c.subject,
-                                    style: Ex.text(size: 13.5, weight: FontWeight.w600),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    [if (c.teacher.isNotEmpty) c.teacher, if (c.room != null) c.room!].join(' · '),
-                                    style: Ex.text(size: 12, color: kMuted),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                              null => Text('—', style: Ex.text(size: 13, color: Ex.faint)),
-                            },
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Toggle(dayNames[d - 1].substring(0, 3), on: day == d, onTap: () => setState(() => this.day = d)),
                     ),
                 ],
               ),
+            ),
           ],
-        ),
+          const SizedBox(height: 6),
+        ],
       ),
     );
   }

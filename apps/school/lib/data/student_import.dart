@@ -15,7 +15,8 @@ enum StudentField {
   lodging('Day or boarding', 'Day or boarder; only where the school has boarding'),
   guardian('Guardian\'s name', null),
   guardianPhone('Guardian\'s phone', 'They get an invitation, as when you add a guardian yourself'),
-  kind('Guardian\'s relationship', 'Mother, father, guardian or other');
+  kind('Guardian\'s relationship', 'Mother, father, guardian or other'),
+  subjects('Optional subjects', 'The names of the optional subjects they take, separated by commas');
 
   const StudentField(this.label, this.hint, {this.required = false});
   final String label;
@@ -60,6 +61,7 @@ const _names = <StudentField, List<String>>{
   ],
   StudentField.gender: ['gender', 'sex', 'boygirl', 'mf', 'studentgender', 'jinsia'],
   StudentField.lodging: ['dayorboarding', 'dayboarding', 'dayorboarder', 'dayboarder', 'boardingstatus', 'boarding', 'boarder', 'lodging', 'residence'],
+  StudentField.subjects: ['optionalsubjects', 'subjectschosen', 'chosensubjects', 'electives', 'optionals', 'electivesubjects', 'subjectstaken', 'optionalsubject'],
   StudentField.born: ['dateofbirth', 'dob', 'birthdate', 'birthday', 'born', 'studentdob'],
   StudentField.phone: ['studentphone', 'studentsphone', 'studentphonenumber', 'learnerphone', 'studentmobile', 'phone', 'phonenumber', 'phoneno', 'mobile', 'telephone'],
   StudentField.name: [
@@ -183,6 +185,9 @@ class ImportRow {
   /// 0 a day scholar, 1 a boarder, null when the file does not say.
   int? lodging;
 
+  /// The names of the optional subjects in the file (matched to the grade's subjects when added).
+  List<String> subjects = const [];
+
   /// Why it is left out; empty when it can be added.
   final problems = <String>[];
 
@@ -277,6 +282,7 @@ List<ImportRow> readStudents(
       r.lodging = lodgingOf(lg);
       if (r.lodging == null) r.notes.add('Day or boarding "$lg" was not understood');
     }
+    r.subjects = [for (final x in get(StudentField.subjects).split(RegExp(r'[,;/\n]'))) if (x.trim().isNotEmpty) x.trim()];
     r.guardian = get(StudentField.guardian);
     r.kind = kindOf(get(StudentField.kind));
     final gp = get(StudentField.guardianPhone);

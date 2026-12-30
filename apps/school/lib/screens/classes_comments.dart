@@ -301,7 +301,7 @@ class _ScoresPageState extends State<ScoresPage> {
     final s = School.of(context);
     _w = workById(s.db, s.access, widget.item);
     if (_w == null) return;
-    _kids = pupils(s.db, s.access, _w!.stream);
+    _kids = pupils(s.db, s.access, _w!.stream, allocation: _w!.allocation, item: widget.item);
     for (final r in s.db.select('SELECT student, score FROM results WHERE item = ?', [bytesOf(widget.item)])) {
       _before[hexOf(r['student'])] = (r['score'] as int?) ?? 0;
     }

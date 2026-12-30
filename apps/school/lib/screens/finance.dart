@@ -17,6 +17,7 @@ import '../ui/kit.dart';
 import '../ui/lists.dart';
 import '../ui/scope.dart';
 import '../ui/select_field.dart';
+import '../ui/nav.dart' show NavShows;
 import 'records_words.dart' show used;
 import 'fees_edit.dart' show centsOf, newStructure;
 import 'finance_data.dart';
@@ -114,7 +115,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
             _ => null,
           },
           make: switch (tab) { 'expenses' => const Make('expenses'), 'requests' => const Make('purchases'), 'salaries' => const Make('payroll'), 'fees' => const Make('structures'), _ => null },
-          tabs: tabs.length < 2 ? null : Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
+          tabs: tabs.length < 2 || NavShows.has(context, 'finance') ? null : Segments<String>(items: tabs, value: tab, onChanged: (v) => setState(() => _tab = v)),
           children: [
             TabBody(
               id: tab,

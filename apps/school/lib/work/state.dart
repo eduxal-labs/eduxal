@@ -6,6 +6,7 @@ import '../content/paper_state.dart';
 import '../content/pins.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../data/takes.dart';
 import '../screens/classes_data.dart';
 import '../screens/office_a_common.dart' show waitingIds;
 
@@ -141,7 +142,12 @@ class WorkState {
 /// The marks of a paper that is made for nobody in particular are out of the work's marks.
 WorkState workState(Db db, Work w, {int waitingUploads = 0, int failedUploads = 0}) {
   final item = bytesOf(w.id);
-  final present = db.select('SELECT st.id, st.name, st.number, st.photo FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [bytesOf(w.stream)]);
+  // Those who take the subject (a joint subject's member), and whoever has a paper, a page, a mark or an absence of it, though they stopped taking it.
+  final takes = workStudentsOf(db, w.id);
+  final present = [
+    for (final r in db.select('SELECT st.id, st.name, st.number, st.photo FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [bytesOf(w.stream)]))
+      if (takes == null || takes(hexOf(r['id']))) r,
+  ];
   final results = {for (final r in db.select('SELECT student, score, status, released FROM results WHERE item = ?', [item])) hexOf(r['student']): r};
   final unsure = {for (final r in db.select('SELECT student, count(*) AS n FROM answers WHERE item = ? AND unsure IS NOT NULL GROUP BY student', [item])) hexOf(r['student']): r['n'] as int};
   final sheets = <String, List<Map<String, Object?>>>{};

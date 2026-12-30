@@ -48,6 +48,8 @@ import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
 import '../screens/finance.dart';
 import '../screens/file_queue.dart';
+import '../screens/subjects.dart' show SubjectsPage;
+import 'nav.dart';
 import '../screens/office.dart';
 import '../screens/mpesa.dart' show ChannelsPage;
 import '../screens/office_fees.dart' show FeesArea;
@@ -61,7 +63,7 @@ class Section {
   final IconData selectedIcon;
 }
 
-const _accessTables = {'_ready', 'keeping', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers', 'streams', 'staff', 'timetables', 'slots'};
+const _accessTables = {'_ready', 'terms', 'keeping', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers', 'streams', 'staff', 'timetables', 'slots'};
 
 const _areaIcons = {
   'people': Icons.badge_outlined,
@@ -132,9 +134,8 @@ const _priority = ['lessons', 'online', 'children', 'classes', 'people', 'academ
 /// The destinations that hold tabs and have a bottom bar of their own on phones.
 const tabbedDests = {'people', 'admin'};
 
-/// The groups of the phone's More page, and the groups the desktop sidebar opens and closes (the rest are plain rows).
+/// The groups of the phone's More page (Notices comes last, after them).
 const moreGroups = ['Family', 'Teaching', 'School', 'Facilities', 'Stock'];
-const _sideGroups = {'Teaching', 'Facilities', 'Stock'};
 
 /// Every destination this person may open, in priority order (Home not included).
 List<Dest> destsFor(Access a) {
@@ -154,6 +155,30 @@ List<Dest> destsFor(Access a) {
         k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
 }
+
+/// The menu as a tree (sidebar and More), from what this person may open.
+List<NavNode> navOf(Access a, {required bool hasCurrentTerm}) {
+  final all = destsFor(a);
+  ({String key, String label, IconData icon}) pick(Dest d) => (key: d.key, label: d.label, icon: d.icon);
+  List<({String key, String label, IconData icon})> inGroup(String g) => [for (final d in all) if (d.group == g) pick(d)];
+  final kids = all.where((d) => d.key == 'children').firstOrNull;
+  final online = all.where((d) => d.key == 'online').firstOrNull;
+  return navFor(
+    a,
+    hasCurrentTerm: hasCurrentTerm,
+    teaching: inGroup('Teaching'),
+    facilities: inGroup('Facilities'),
+    stock: inGroup('Stock'),
+    children: kids == null ? null : pick(kids),
+    online: online == null ? null : pick(online),
+  );
+}
+
+/// The menus whose tabs the sidebar shows as its own rows (so the pages inside leave their row of tabs out).
+Set<String> navShown(List<NavNode> nodes) => {
+  for (final n in nodes)
+    if (n.group && const {'people', 'academics', 'finance', 'admin'}.contains(n.key)) ...[n.key, if (n.key == 'people') 'people.staff'],
+};
 
 /// The phone bar: Home, up to three destinations, and More when anything is left over.
 List<Section> sectionsFor(Access a) {
@@ -189,7 +214,7 @@ Widget destPage(String key, {PlaceAt? at}) => switch (key) {
   'notices' => NoticesPlace(sub: at?.sub),
   'more' => const MorePage(),
   'today' => const TodayScreen(),
-  'academics' => const AcademicsScreen(),
+  'academics' => at?.tab == 'subjects' ? const SubjectsPage(embedded: true) : const AcademicsScreen(),
   'finance' => FinanceScreen(at: at),
   'fees/todo' => const FeesArea(tab: 'todo', only: true),
   'fees/structures' => const FeesArea(tab: 'structures', only: true),
@@ -269,6 +294,10 @@ class _SchoolShellState extends State<SchoolShell> {
   /// The tab asked for in the menu now open (People, Administration, Finance, Notices); cleared by a tap on the bar or sidebar.
   PlaceAt? _at;
 
+  /// The place marked inside the open sidebar menu (people.students ...), and the menu tree of this build.
+  String? _childKey;
+  List<NavNode> _nodes = const [];
+
   /// Set each build: this person has only Home (no bar).
   bool _single = false;
 
@@ -293,6 +322,7 @@ class _SchoolShellState extends State<SchoolShell> {
   void _tab(String key) {
     _history.tab();
     _at = null;
+    _childKey = null;
     if (key == _section) {
       _content.currentState?.popUntil((r) => r.isFirst);
       return;
@@ -356,11 +386,17 @@ class _SchoolShellState extends State<SchoolShell> {
         Navigator.of(context).push(route);
       } else {
         if (_section != 'academics') _select('academics');
-        _afterFrame(() => _content.currentState?.push(route));
+        _childKey = 'academics.${link.section}';
+        _afterFrame(() {
+          _content.currentState?.popUntil((r) => r.isFirst);
+          _content.currentState?.push(route);
+          if (mounted) setState(() {});
+        });
       }
       return;
     }
     final dest = link.section != null ? 'academics' : link.dest;
+    _childKey = link.section != null ? 'academics.${link.section}' : link.tab == null ? null : link.tab == 'staff' && link.sub != null ? '${link.dest}.staff.${link.sub}' : '${link.dest}.${link.tab}';
     final at = link.tab != null || link.sub != null || link.arg != null ? PlaceAt(tab: link.tab, sub: link.sub, arg: link.arg) : null;
     final onTop = ModalRoute.of(context)?.isCurrent ?? true;
     // someone with no bar (a guardian, staff with no role) has only Home: a menu they may open comes as a page of its own
@@ -428,6 +464,7 @@ class _SchoolShellState extends State<SchoolShell> {
         _single = single;
         final valid = {'today', 'more', for (final d in destsFor(access)) d.key};
         _barKeys = {for (final x in sections) x.key};
+        _nodes = navOf(access, hasCurrentTerm: currentTerm(_sync.db) != null);
         // a role or cover that ends while the app is open: say so once, by name
         // (only between downloads: during a fresh download the rows are still arriving)
         final settled = _sync.ready != null && !_sync.downloading && !_sync.resetting;
@@ -587,7 +624,7 @@ class _SchoolShellState extends State<SchoolShell> {
                   const SizedBox(height: 8),
                   if (!single)
                     Expanded(
-                      child: SideNav(dests: destsFor(ctx.access), section: _section, onOpen: _tab),
+                      child: SideNav(nodes: _nodes, section: _section, childKey: _childKey, onOpen: _tab, onOpenChild: _select),
                     )
                   else
                     const Spacer(),
@@ -642,7 +679,7 @@ class _SchoolShellState extends State<SchoolShell> {
                 ),
                 _OfflineBar(sync: _sync),
           const StorageBar(),
-                Expanded(child: _nested(ctx, page)),
+                Expanded(child: NavShows(dests: navShown(_nodes), child: _nested(ctx, page))),
               ],
             ),
           ),
@@ -664,27 +701,30 @@ String _currency(String? country) => switch (country) {
   _ => 'KSh',
 };
 
-const _groupIcons = {
-  'Family': Icons.family_restroom_outlined,
-  'Teaching': Icons.menu_book_outlined,
-  'Facilities': LucideIcons.library,
-  'Stock': LucideIcons.package,
-};
-
-/// The desktop sidebar: Home, then each destination as a row that opens directly. Only Teaching (when it has several places),
-/// Facilities and Stock open and close; the one holding the open page starts open.
+/// The desktop sidebar: Home, then each menu of [navOf] as a row. A menu with several places (People, Academics, Finance, Administration,
+/// Teaching, Facilities, Stock) opens and closes, one at a time, with its places as the rows inside; the one holding the open page starts open.
+/// [onOpen] gets a destination (people, lessons ...), [onOpenChild] a place inside one (people.students, finance.pay, academics.timetable ...).
 class SideNav extends StatefulWidget {
-  const SideNav({super.key, required this.dests, required this.section, required this.onOpen});
-  final List<Dest> dests;
+  const SideNav({super.key, required this.nodes, required this.section, required this.onOpen, this.onOpenChild, this.childKey});
+  final List<NavNode> nodes;
   final String section;
+
+  /// The place shown inside the open menu (null: the first).
+  final String? childKey;
   final void Function(String key) onOpen;
+  final void Function(String key)? onOpenChild;
   @override
   State<SideNav> createState() => _SideNavState();
 }
 
 class _SideNavState extends State<SideNav> {
   late String? _open = _holding;
-  String? get _holding => widget.dests.where((d) => d.key == widget.section).firstOrNull?.group;
+
+  /// The menu holding the open page: a group whose destination, or one of whose children, is the open section.
+  String? get _holding => widget.nodes
+      .where((n) => n.group && (n.key == widget.section || n.dest == widget.section || n.children.any((c) => c.key == widget.section)))
+      .firstOrNull
+      ?.key;
 
   @override
   void didUpdateWidget(covariant SideNav old) {
@@ -692,36 +732,62 @@ class _SideNavState extends State<SideNav> {
     if (old.section != widget.section) _open = _holding ?? _open;
   }
 
+  bool _selectedChild(NavNode group, NavNode c) {
+    final k = widget.childKey;
+    if (k != null && group.children.any((x) => x.key == k)) return c.key == k;
+    if (widget.section == c.key) return true;
+    return group.children.every((x) => x.key != widget.section) && identical(group.children.first, c) && _holding == group.key;
+  }
+
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.only(bottom: 12),
     children: [
-      _NavItem(icon: widget.section == 'today' ? Icons.home : Icons.home_outlined, label: 'Home', selected: widget.section == 'today', onTap: () => widget.onOpen('today')),
-      for (final g in moreGroups)
-        if ([for (final d in widget.dests) if (d.group == g) d] case final inside when inside.isNotEmpty)
-          if (inside.length == 1 || !_sideGroups.contains(g))
-            for (final d in inside) _NavItem(key: ValueKey('nav-${d.key}'), icon: d.icon, label: d.label, selected: widget.section == d.key, onTap: () => widget.onOpen(d.key))
-          else ...[
-            _NavItem(
-              key: ValueKey('nav-$g'),
-              icon: _groupIcons[g] ?? Icons.grid_view_outlined,
-              label: g,
-              selected: false,
-              open: _open == g,
-              // the section of the open page stays marked when it is closed
-              strong: _holding == g,
-              onTap: () => setState(() => _open = _open == g ? null : g),
-            ),
-            if (_open == g)
-              for (final d in inside)
-                Padding(
-                  padding: const EdgeInsets.only(left: 18),
-                  child: _NavItem(icon: d.icon, label: d.label, selected: widget.section == d.key, onTap: () => widget.onOpen(d.key)),
+      _NavItem(
+        icon: widget.section == 'today' ? Icons.home : Icons.home_outlined,
+        label: 'Home',
+        selected: widget.section == 'today',
+        onTap: () => widget.onOpen('today'),
+      ),
+      for (final n in widget.nodes)
+        if (!n.group)
+          _NavItem(key: ValueKey('nav-${n.key}'), icon: n.icon, label: n.label, selected: widget.section == n.key, onTap: () => widget.onOpen(n.key))
+        else ...[
+          _NavItem(
+            key: ValueKey('nav-${n.key == 'teaching' || n.key == 'facilities' || n.key == 'stock' ? n.label : n.key}'),
+            icon: n.icon,
+            label: n.label,
+            selected: false,
+            open: _open == n.key,
+            // the section of the open page stays marked when it is closed
+            strong: _holding == n.key,
+            onTap: () {
+              final opening = _open != n.key;
+              setState(() => _open = opening ? n.key : null);
+              // a menu of places opens on its first place at once (unless it holds the open page); Teaching, Facilities and Stock only open and close
+              if (opening && _holding != n.key && !const {'teaching', 'facilities', 'stock'}.contains(n.key)) {
+                final first = n.children.first.key;
+                first.contains('.') && widget.onOpenChild != null ? widget.onOpenChild!(first) : widget.onOpen(first);
+              }
+            },
+          ),
+          if (_open == n.key)
+            for (final c in n.children)
+              Padding(
+                padding: const EdgeInsets.only(left: 18),
+                child: _NavItem(
+                  key: ValueKey('nav-${c.key}'),
+                  icon: c.icon,
+                  label: c.label,
+                  selected: _selectedChild(n, c),
+                  onTap: () => c.key.contains('.') && widget.onOpenChild != null ? widget.onOpenChild!(c.key) : widget.onOpen(c.key),
                 ),
-          ],
+              ),
+        ],
     ],
   );
 }
+
 
 class _NavItem extends StatelessWidget {
   const _NavItem({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.open, this.strong = false});
@@ -939,18 +1005,32 @@ class MorePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final dests = moreDestsFor(s.access);
+    // the same groups in the same order as the sidebar; Notices last
+    final nodes = navOf(s.access, hasCurrentTerm: currentTerm(s.db) != null);
+    final order = <String>[
+      for (final n in nodes)
+        if (const {'teaching', 'facilities', 'stock'}.contains(n.key)) ...[for (final c in n.children) c.key] else n.dest,
+    ];
+    final left = moreDestsFor(s.access);
+    final dests = [
+      for (final k in order)
+        for (final d in left)
+          if (d.key == k && k != 'notices') d,
+    ];
+    final notices = left.where((d) => d.key == 'notices').toList();
     return SchoolWatch<Map<String, AreaSummary>>(
       tables: const {'students', 'invoices', 'payments', 'visits', 'incidents', 'notices', 'memberships', 'roles', 'terms', 'exams', ...recordTables},
-      query: (db, s) => {for (final d in dests) d.key: areaSummary(s, d.key)},
+      query: (db, s) => {
+        for (final d in [...dests, ...notices]) d.key: areaSummary(s, d.key),
+      },
       builder: (context, sums) => SectionPage(
         children: [
-          for (final g in moreGroups)
+          for (final g in [...moreGroups, ''])
             Group(
               title: g,
               top: g == moreGroups.firstWhere((x) => dests.any((d) => d.group == x), orElse: () => g) ? 6 : 22,
               children: [
-                for (final d in dests.where((d) => d.group == g))
+                for (final d in g.isEmpty ? notices : dests.where((d) => d.group == g))
                   Item(
                     icon: d.icon,
                     title: d.label,
