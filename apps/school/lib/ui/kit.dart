@@ -441,8 +441,11 @@ class Tiles extends StatelessWidget {
 
 /// Page heading inside a school section.
 class Heading extends StatelessWidget {
-  const Heading(this.title, {super.key, this.subtitle, this.trailing, this.keepOnPhone = false});
+  const Heading(this.title, {super.key, this.subtitle, this.trailing, this.keepOnPhone = false, this.quiet = false});
   final String title;
+
+  /// The page is named by the sidebar (or the app bar): its title is not said again on wide screens either; a subtitle and tools stay.
+  final bool quiet;
 
   /// Show the title on phones too (when nothing else on screen names it, e.g. a child's name).
   final bool keepOnPhone;
@@ -452,7 +455,7 @@ class Heading extends StatelessWidget {
   Widget build(BuildContext context) {
     // Phones: the app bar (or the selected tab) already names the page, so no second big title;
     // a short fact under it (a date, a class) stays as one small line.
-    if (!isWide(context) && !keepOnPhone) {
+    if (quiet || (!isWide(context) && !keepOnPhone)) {
       final sub = subtitle ?? '';
       if (sub.isEmpty && trailing == null) return const SizedBox.shrink();
       // only icon buttons and no words: they go up into the app bar, never a line of their own
@@ -1096,12 +1099,14 @@ class Segments<T> extends StatelessWidget {
         final room = box.maxWidth.isFinite ? box.maxWidth - 8 : double.infinity;
         // a row that does not fit first tightens its padding, then its type; it scrolls only as a
         // last resort (same steps as core FilterTabs in the Console)
+        final scaler = MediaQuery.textScalerOf(context);
         var label = Ex.text(size: 14, weight: FontWeight.w600);
         List<double> measure(TextStyle st, double pad) => [
           for (final it in items)
             (TextPainter(
                   text: TextSpan(text: it.$2, style: st),
                   textDirection: TextDirection.ltr,
+                  textScaler: scaler,
                   maxLines: 1,
                 )..layout()).width +
                 pad,

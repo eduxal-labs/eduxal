@@ -484,7 +484,7 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 }
 
 /// Big type makes a tile taller, so nothing is cut off (1 at normal size).
-double _grow(BuildContext context) => (MediaQuery.textScalerOf(context).scale(14) / 14 - 1).clamp(0.0, 1.5) * 70;
+double _grow(BuildContext context) => (MediaQuery.textScalerOf(context).scale(14) / 14 - 1).clamp(0.0, 1.5) * 74;
 
 /// The big tiles: a carousel on phones (the next one peeks in), a grid on desktop.
 class TileDeck extends StatefulWidget {
@@ -703,18 +703,18 @@ class _MiniCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: m.onTap,
         child: Padding(
-          padding: EdgeInsets.all(stacked ? 12 : 14),
+          padding: EdgeInsets.all(stacked ? 11 : 14),
           child: Flex(
             direction: stacked ? Axis.vertical : Axis.horizontal,
             crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               Container(
-                width: stacked ? 32 : 38,
-                height: stacked ? 32 : 38,
+                width: stacked ? 28 : 38,
+                height: stacked ? 28 : 38,
                 decoration: BoxDecoration(color: m.tint == Tint.muted ? const Color(0xFFEEF0F4) : tone.bg, borderRadius: BorderRadius.circular(stacked ? 10 : 12)),
-                child: Icon(m.icon, size: stacked ? 16 : 18, color: m.tint == Tint.muted ? kMuted : tone.fg),
+                child: Icon(m.icon, size: stacked ? 15 : 18, color: m.tint == Tint.muted ? kMuted : tone.fg),
               ),
-              SizedBox(width: 12, height: stacked ? 10 : 0),
+              SizedBox(width: 12, height: stacked ? 6 : 0),
               _flex(
                 stacked,
                 Column(

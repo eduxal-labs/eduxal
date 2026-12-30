@@ -305,7 +305,7 @@ class _PeopleAreaState extends State<PeopleArea> {
                 onAdd: canInvite ? invite : null,
                 make: const Make('staff'),
               );
-        if (none && !widget.only) return SectionPage(children: [AreaHead('People'), nobody]);
+        if (none && !widget.only) return SectionPage(children: [AreaHead('People', quiet: true), nobody]);
         final rawTab = _tab;
         final showDepts = d.departments.isNotEmpty || s.access.anywhere('departments', 'create');
         final tabs = <(String, String)>[
@@ -405,6 +405,7 @@ class _PeopleAreaState extends State<PeopleArea> {
           children: [
             AreaHead(
               'People',
+              quiet: true,
               more: tools,
             ),
             const SizedBox(height: 8),

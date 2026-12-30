@@ -36,10 +36,10 @@ class _ManagePageState extends State<ManagePage> {
   Widget build(BuildContext context) {
     final a = School.of(context).access;
     // whoever only pays people (a bursar) has nothing else to do here
-    if (!a.anywhere('settings', 'online')) return const SectionPage(children: [Heading('Online classes'), SizedBox(height: 6), TeacherPay()]);
+    if (!a.anywhere('settings', 'online')) return const SectionPage(children: [Heading('Online classes', quiet: true), SizedBox(height: 6), TeacherPay()]);
     return SectionPage(
       children: [
-        Heading('Online classes', trailing: _tab == _Tab.lessons ? const MakeTool(make: Make('meetings')) : null),
+        Heading('Online classes', quiet: true, trailing: _tab == _Tab.lessons ? const MakeTool(make: Make('meetings')) : null),
         const SizedBox(height: 6),
         Segments<_Tab>(
           items: [

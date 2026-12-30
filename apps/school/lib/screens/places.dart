@@ -179,6 +179,7 @@ class _PlaceFrameState extends State<PlaceFrame> {
           children: [
             ChromeRow(
               chrome: chrome,
+              barPadding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
               row: (c, ch) => TabsRow(
                 padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
                 tabs: Segments<String>(items: [for (final t in tabs) (t.key, t.label)], value: now.key, expand: false, onChanged: pick),

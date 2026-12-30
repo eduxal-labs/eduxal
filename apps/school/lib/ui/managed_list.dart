@@ -120,8 +120,11 @@ class _ChromeHostState extends State<ChromeHost> {
 /// The tabs row of a page, following what the list inside registered: the filter button in its slot, and while something is selected the
 /// selection bar instead of [row]. [row] gets the chrome: its filter button, tools and add button go in the row.
 class ChromeRow extends StatelessWidget {
-  const ChromeRow({super.key, required this.chrome, required this.row});
+  const ChromeRow({super.key, required this.chrome, required this.row, this.barPadding = EdgeInsets.zero});
   final PageChrome chrome;
+
+  /// Room around the selection bar (the row has its own, as the tabs row does).
+  final EdgeInsetsGeometry barPadding;
   final Widget Function(BuildContext context, PageChrome chrome) row;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -132,7 +135,10 @@ class ChromeRow extends StatelessWidget {
         listenable: sel ?? chrome,
         builder: (context, _) => AnimatedSwitcher(
           duration: const Duration(milliseconds: 160),
-          child: chrome.bar(context) ?? KeyedSubtree(key: const ValueKey('row'), child: row(context, chrome)),
+          child: switch (chrome.bar(context)) {
+            final bar? => Padding(key: const ValueKey('bar'), padding: barPadding, child: bar),
+            _ => KeyedSubtree(key: const ValueKey('row'), child: row(context, chrome)),
+          },
         ),
       );
     },
