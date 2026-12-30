@@ -3,6 +3,7 @@
 // every saved version, and AI checks (jobs_widgets.dart). Each action is checked against the caller's roles
 // on the lesson's chain (curriculum > grade > subject > topic > lesson); a question adds itself to it.
 
+import 'package:eduxal_core/content.dart' as cx;
 import 'package:eduxal_core/eduxal_core.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -266,6 +267,7 @@ class _ContentTabState extends State<ContentTab> {
       title: base.title,
       canSubmit: _may('submit for review'),
       inReview: _status == 1,
+      words: cx.ScriptLine.listOf(base.media[videoId]?['script']),
       onSave: (joined, submit) async {
         final doc = withVoice(base, videoId, joined);
         final problem = lessonProblem(doc);

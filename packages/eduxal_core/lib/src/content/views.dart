@@ -22,6 +22,15 @@ typedef MediaLoader = Future<Uint8List?> Function(String lesson, String media);
 /// Builds a lesson video (apps play it their own way); without one the poster shows.
 typedef VideoBuilder = Widget Function(BuildContext context, String lesson, Media video, Media? poster);
 
+/// The lesson's title for the videos below it: a video without its own cover shows it on the drawn thumbnail.
+class VideoTitle extends InheritedWidget {
+  const VideoTitle({super.key, required this.title, required super.child});
+  final String title;
+  static String? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<VideoTitle>()?.title;
+  @override
+  bool updateShouldNotify(VideoTitle old) => old.title != title;
+}
+
 // the apps' shared look: cards, hairlines and tints
 const _border = Color(0xFFEAECF0);
 const _muted = Color(0xFF5B6075);
@@ -404,8 +413,9 @@ class LessonView extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  video?.call(context, id, lesson.media[b.media]!, lesson.media[lesson.media[b.media]!.poster]) ??
-                      (lesson.media[lesson.media[b.media]!.poster] != null
+                  video != null
+                      ? VideoTitle(title: lesson.title, child: video!(context, id, lesson.media[b.media]!, lesson.media[lesson.media[b.media]!.poster]))
+                      : (lesson.media[lesson.media[b.media]!.poster] != null
                           ? ContentImage(load: load, lesson: id, media: lesson.media[lesson.media[b.media]!.poster]!)
                           : const AspectRatio(
                               aspectRatio: 16 / 9,

@@ -118,6 +118,12 @@ void main() {
       expect(find.text('With voice'), findsOneWidget);
     });
 
+    testWidgets('the lesson title comes before the description', (t) async {
+      await _host(t, VideoTitle(title: 'Shear', child: _player(FakePlayer(), video: _video(alt: 'Silent captioned animation'))));
+      expect(find.text('Shear'), findsOneWidget);
+      expect(find.text('Silent captioned animation'), findsNothing);
+    });
+
     testWidgets('fits a 320 px phone with large text', (t) async {
       await _host(t, _player(FakePlayer(), title: 'A very long lesson video title that goes on and on', video: _video(silent: _id)), w: 320, h: 568, text: 2);
       expect(t.takeException(), isNull);

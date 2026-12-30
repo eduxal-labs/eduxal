@@ -45,9 +45,10 @@ Future<bool?> openVoice(
   required bool canSubmit,
   required Future<void> Function(Json joined, bool submit) onSave,
   bool inReview = false,
+  List<cx.ScriptLine> words = const [],
 }) => Navigator.of(context, rootNavigator: true).push<bool>(
   MaterialPageRoute(
-    builder: (_) => VoicePage(lesson: lesson, media: media, title: title, canSubmit: canSubmit, onSave: onSave, inReview: inReview),
+    builder: (_) => VoicePage(lesson: lesson, media: media, title: title, canSubmit: canSubmit, onSave: onSave, inReview: inReview, words: words),
   ),
 );
 
@@ -71,6 +72,7 @@ class VoicePage extends StatefulWidget {
     required this.canSubmit,
     required this.onSave,
     this.inReview = false,
+    this.words = const [],
     this.api = const LiveVoiceApi(),
     this.mic,
     this.open = cx.openPlayer,
@@ -81,6 +83,9 @@ class VoicePage extends StatefulWidget {
   final bool canSubmit;
   final Future<void> Function(Json joined, bool submit) onSave;
   final bool inReview;
+
+  /// Words prepared for a video nobody has narrated yet (its times are this video's own).
+  final List<cx.ScriptLine> words;
   final VoiceApi api;
   final VoiceMic Function()? mic;
   final cx.PlayerOpener open;
@@ -146,7 +151,8 @@ class _VoicePageState extends State<VoicePage> {
     try {
       final info = await widget.api.info(widget.lesson, widget.media);
       final silent = (info['silent'] is String && (info['silent'] as String).isNotEmpty) ? info['silent'] as String : widget.media;
-      final script = cx.ScriptLine.listOf(info['script']);
+      var script = cx.ScriptLine.listOf(info['script']);
+      if (script.isEmpty && silent == widget.media) script = widget.words;
       final bytes = await widget.api.bytes(widget.lesson, silent);
       cx.PlayerHandle p;
       try {

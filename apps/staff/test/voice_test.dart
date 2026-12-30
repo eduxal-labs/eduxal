@@ -92,8 +92,9 @@ final List<Json> _three = [
 ];
 
 class Rig {
-  Rig({FakeVoiceApi? api, this.canSubmit = false}) : api = api ?? FakeVoiceApi(script: _three);
+  Rig({FakeVoiceApi? api, this.canSubmit = false, this.words = const []}) : api = api ?? FakeVoiceApi(script: _three);
   final FakeVoiceApi api;
+  final List<cx.ScriptLine> words;
   final mic = FakeMic();
   final players = <FakePlayer>[];
   final opened = <String>[];
@@ -108,6 +109,7 @@ class Rig {
     media: _video,
     title: 'Fractions',
     canSubmit: canSubmit,
+    words: words,
     api: api,
     mic: () => mic,
     open: (m, b, d) async {
@@ -441,6 +443,16 @@ void main() {
   });
 
   group('a video without a script', () {
+    testWidgets('words prepared in the lesson fill the lines; those of a narrated video do not', (t) async {
+      const words = [cx.ScriptLine(0, 'Look at the square.'), cx.ScriptLine(5.8, 'Now we shear it.')];
+      await _show(t, Rig(api: FakeVoiceApi(silent: _video), words: words));
+      expect(find.text('0 of 2 recorded'), findsOneWidget);
+      expect(find.text('Look at the square.'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await _show(t, Rig(api: FakeVoiceApi(), words: words));
+      expect(find.text('0 of 1 recorded'), findsOneWidget);
+    });
+
     testWidgets('one empty line; lines are added and set from the video position', (t) async {
       final rig = Rig(api: FakeVoiceApi());
       await _show(t, rig);

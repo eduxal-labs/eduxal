@@ -18,7 +18,7 @@ import 'package:video_player/video_player.dart';
 import '../theme.dart';
 import 'model.dart';
 import 'player_file.dart' if (dart.library.io) 'player_file_io.dart';
-import 'views.dart' show ContentImage, MediaLoader;
+import 'views.dart' show ContentImage, MediaLoader, VideoTitle;
 
 /// What the player needs from a playing video. The real one wraps video_player; tests give a fake.
 abstract class PlayerHandle implements Listenable {
@@ -219,7 +219,7 @@ class _LessonPlayerState extends State<LessonPlayer> with WidgetsBindingObserver
             lesson: widget.lesson,
             video: v,
             poster: widget.poster,
-            title: widget.title,
+            title: widget.title ?? VideoTitle.of(context),
             loading: _loading,
             note: _note,
             onPlay: _loading ? null : _play,
