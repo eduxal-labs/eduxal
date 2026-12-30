@@ -1,7 +1,6 @@
 // The menu tree (sidebar of a wide screen, groups of More on a phone): what each kind of person gets, in which order, and that every
 // row opens something and every old key still lands somewhere.
 import 'package:eduxal_school/screens/places.dart';
-import 'package:eduxal_school/ui/nav.dart';
 import 'package:eduxal_school/ui/shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 
