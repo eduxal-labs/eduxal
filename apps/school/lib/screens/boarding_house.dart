@@ -11,6 +11,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/filters.dart';
 import '../ui/kit.dart';
+import '../ui/paging.dart';
 import '../ui/managed_list.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
@@ -731,11 +732,15 @@ class _AddToCubeState extends State<_AddToCube> {
   bool _moving = false;
   final _chosen = <String, Candidate>{};
 
+  /// How many rows are shown: a page at a time, from the whole list of boarders.
+  int _shown = pageSize;
+
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
     final free = widget.cube.freeBeds;
-    final list = candidatesFor(s.db, widget.cube, moving: _moving, q: _q);
+    final list = candidatesFor(s.db, widget.cube, moving: _moving, q: _q, limit: _shown);
+    final all = candidateCount(s.db, widget.cube, moving: _moving, q: _q);
     final full = _chosen.length >= free;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -749,16 +754,21 @@ class _AddToCubeState extends State<_AddToCube> {
               children: [
                 Toggle('Without a place', on: !_moving, onTap: () => setState(() {
                   _moving = false;
+                  _shown = pageSize;
                   _chosen.clear();
                 })),
                 Toggle('Move here', on: _moving, onTap: () => setState(() {
                   _moving = true;
+                  _shown = pageSize;
                   _chosen.clear();
                 })),
               ],
             ),
           ),
-        TextField(decoration: box(hint: 'Name or admission number').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => setState(() => _q = v)),
+        TextField(decoration: box(hint: 'Name or admission number').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => setState(() {
+          _q = v;
+          _shown = pageSize;
+        })),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -776,7 +786,7 @@ class _AddToCubeState extends State<_AddToCube> {
               style: Ex.text(size: 14, color: kMuted),
             ),
           ),
-        for (final c in list.take(120))
+        for (final c in list)
           () {
             final on = _chosen.containsKey(c.id);
             final blocked = !on && full;
@@ -813,7 +823,7 @@ class _AddToCubeState extends State<_AddToCube> {
               ),
             );
           }(),
-        if (list.length > 120) Padding(padding: const EdgeInsets.all(8), child: Text('Showing 120. Search to narrow the list.', style: Ex.text(size: 13, color: kMuted))),
+        if (all > list.length) ShowMore(shown: list.length, label: 'Show more · ${all - list.length} left', onPressed: () => setState(() => _shown += pageSize)),
         SheetButtons(
           primary: _chosen.isEmpty ? 'Add' : 'Add ${_chosen.length}',
           onPrimary: _chosen.isEmpty ? null : () => Navigator.of(context).pop((students: _chosen.values.toList(), move: _moving)),

@@ -129,6 +129,7 @@ enum Resource {
   RESOURCE_SHARES = 142;
   RESOURCE_REVERSALS = 143;
   RESOURCE_PICKS = 144;
+  RESOURCE_ABSENCES = 145;
   RESOURCE_IDCARD = 147;
   RESOURCE_SPECIALTIES = 150;
   RESOURCE_SUBJECT_GROUPS = 200;
@@ -993,6 +994,8 @@ message AssessmentsCreate {
   sint64 marks = 6;
   optional sint64 due = 7; // ms since 1970
   optional sint64 minutes = 8;
+  optional bool shared = 9;
+  optional bool draft = 10;
 }
 message AssessmentsEdit {
   bytes id = 1; // 12-byte id
@@ -1001,6 +1004,7 @@ message AssessmentsEdit {
   optional sint64 due = 4; // ms since 1970
   repeated sint64 clear = 5; // field numbers of this message to empty
   optional sint64 minutes = 6;
+  optional bool shared = 7;
 }
 message AssessmentsQuestions {
   bytes id = 1; // 12-byte id
@@ -1030,6 +1034,8 @@ message HomeworksSet {
   }
   repeated ItemsItem items = 6;
   optional sint64 minutes = 7;
+  optional bool shared = 8;
+  optional bool draft = 9;
 }
 message HomeworksEdit {
   bytes id = 1; // 12-byte id
@@ -1039,6 +1045,7 @@ message HomeworksEdit {
   optional bytes content = 5; // 12-byte id
   repeated sint64 clear = 6; // field numbers of this message to empty
   optional sint64 minutes = 7;
+  optional bool shared = 8;
 }
 message HomeworksDelete {
   bytes id = 1; // 12-byte id
@@ -1127,6 +1134,11 @@ enum ResultsAction {
   RESULTS_REMARK = 9; // Read and mark again
   RESULTS_PIN = 10; // Keep the questions of papers
   RESULTS_MARK = 11; // Mark the papers
+  RESULTS_ACCEPT = 12; // Accept the questions
+  RESULTS_LIST = 13; // Set the questions for everyone
+  RESULTS_REPIN = 14; // Change the questions of papers
+  RESULTS_PAGES = 15; // Keep the page counts of papers
+  RESULTS_ABSENT = 16; // Say who was absent
 }
 message ResultsScan {
   bytes student = 1; // 12-byte id
@@ -1167,11 +1179,45 @@ message ResultsPin {
   message PicksItem {
     bytes student = 1; // 12-byte id
     string list = 2;
+    optional sint64 pages = 3;
   }
   repeated PicksItem picks = 2;
 }
 message ResultsMark {
   bytes item = 1; // 12-byte id
+}
+message ResultsAccept {
+  bytes item = 1; // 12-byte id
+  repeated bytes students = 2; // 12-byte id
+}
+message ResultsList {
+  bytes item = 1; // 12-byte id
+  string list = 2;
+  optional string locked = 3;
+  optional sint64 pages = 4;
+}
+message ResultsRepin {
+  bytes item = 1; // 12-byte id
+  message PicksItem {
+    bytes student = 1; // 12-byte id
+    string list = 2;
+    optional sint64 pages = 3;
+    optional string locked = 4;
+  }
+  repeated PicksItem picks = 2;
+}
+message ResultsPages {
+  bytes item = 1; // 12-byte id
+  message PagesItem {
+    bytes student = 1; // 12-byte id
+    sint64 pages = 2;
+  }
+  repeated PagesItem pages = 2;
+}
+message ResultsAbsent {
+  bytes item = 1; // 12-byte id
+  repeated bytes students = 2; // 12-byte id
+  bool on = 3;
 }
 
 // ---- answers (38) ----

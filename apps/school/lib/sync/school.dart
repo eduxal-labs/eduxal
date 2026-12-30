@@ -373,7 +373,8 @@ class SchoolSync extends ChangeNotifier {
         _rollback(c);
         final why = _withSwitchHint(r.error, r.message, plainReason(r.error, r.message));
         db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [r.error, why, c['id']]);
-        refused.add((((jsonDecode((c['values'] as String?) ?? '{}') as Map)['what'] as String?) ?? 'A change', why));
+        final v = jsonDecode((c['values'] as String?) ?? '{}') as Map;
+        if (v['quiet'] != true) refused.add(((v['what'] as String?) ?? 'A change', why));
       }
       db.touch({'changes'});
     }
@@ -420,7 +421,9 @@ class SchoolSync extends ChangeNotifier {
   /// Does one user operation: writes its local effect now and queues it for the school.
   /// `what` is how the user would say it ("Took the 7 Blue register"), shown if the school refuses.
   /// Returns true when it went out at once, false when it waits for the connection.
-  bool act(String table, String action, GeneratedMessage? args, {required String what, void Function(Local l)? local}) {
+  ///
+  /// [quiet]: a refusal is not announced by itself (a caller that sent several parts says once how it went; the rows are still put back).
+  bool act(String table, String action, GeneratedMessage? args, {required String what, void Function(Local l)? local, bool quiet = false}) {
     final res = _cat.table(table);
     final act = res?.action(action);
     assert(res != null && act != null, 'unknown action $table.$action');
@@ -437,7 +440,7 @@ class SchoolSync extends ChangeNotifier {
         newId(),
         res?.id ?? -1,
         act?.id ?? -1,
-        jsonEncode({'what': what, 'resource': table, 'name': action, 'args': base64.encode(args?.writeToBuffer() ?? const []), 'undo': l.undo}),
+        jsonEncode({'what': what, 'resource': table, 'name': action, 'args': base64.encode(args?.writeToBuffer() ?? const []), 'undo': l.undo, if (quiet) 'quiet': true}),
         DateTime.now().millisecondsSinceEpoch,
       ]);
       db.touch({...l.touched, 'changes'});

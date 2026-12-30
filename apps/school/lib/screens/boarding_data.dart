@@ -145,26 +145,38 @@ class Candidate {
   final String? fromId;
 }
 
-/// Students who can go into [cube] (not those who sleep there already): boarders of the right sex. [moving] lists those who sleep
-/// elsewhere (Move here), otherwise those without a place.
-List<Candidate> candidatesFor(Db db, CubeInfo cube, {required bool moving, String q = ''}) {
+/// The conditions that make a student a candidate for a cube, in SQL, so every boarder is looked at (never only the first few hundred by name):
+/// boarders of the right sex; with [moving] those who sleep in another cube, otherwise those with no bed.
+String _candidateWhere(bool moving) => '''
+         st.status = 0 AND $boarderSql = 1
+         AND (st.name LIKE ? OR CAST(st.number AS TEXT) LIKE ?)
+         AND (? = 0 OR st.gender = ? - 1)
+         AND ${moving ? 'EXISTS (SELECT 1 FROM beds bm WHERE bm.student = st.id AND bm."left" IS NULL AND bm.cube != ?)' : 'NOT $hasBedSql'}''';
+
+List<Object?> _candidateArgs(CubeInfo cube, bool moving, String q) {
   final like = '%${q.trim()}%';
-  return [
-    for (final r in db.select(
-      '''SELECT st.id, st.name, st.number, st.photo, st.gender,
+  return [like, like, cube.forG, cube.forG, if (moving) bytesOf(cube.id)];
+}
+
+/// How many students can go into [cube] under this search: all of them, whatever the list shows.
+int candidateCount(Db db, CubeInfo cube, {required bool moving, String q = ''}) =>
+    db.count('SELECT count(*) FROM students st WHERE ${_candidateWhere(moving)}', _candidateArgs(cube, moving, q));
+
+/// Students who can go into [cube] (not those who sleep there already): boarders of the right sex. [moving] lists those who sleep
+/// elsewhere (Move here), otherwise those without a place. Searched and paged in SQL over every boarder, [limit] rows from [offset].
+List<Candidate> candidatesFor(Db db, CubeInfo cube, {required bool moving, String q = '', int limit = 100, int offset = 0}) => [
+  for (final r in db.select(
+    '''SELECT st.id, st.name, st.number, st.photo, st.gender,
            (SELECT s2.name FROM placements pl JOIN streams s2 ON s2.id = pl.stream WHERE pl.student = st.id AND pl."left" IS NULL LIMIT 1) AS klass,
            (SELECT h.name || ' · ' || c.name FROM beds b JOIN cubes c ON c.id = b.cube JOIN houses h ON h.id = c.house WHERE b.student = st.id AND b."left" IS NULL LIMIT 1) AS sleeps,
            (SELECT b.cube FROM beds b WHERE b.student = st.id AND b."left" IS NULL LIMIT 1) AS sleeps_in
          FROM students st
-         WHERE st.status = 0 AND $boarderSql = 1
-           AND (st.name LIKE ? OR CAST(st.number AS TEXT) LIKE ?)
-         ORDER BY st.name LIMIT 400''',
-      [like, like],
-    ))
-      if (fitsFor(cube.forG, r['gender'] as int) && (moving ? (r['sleeps_in'] != null && hexOf(r['sleeps_in']) != cube.id) : r['sleeps_in'] == null))
-        Candidate(hexOf(r['id']), r['name'] as String, (r['number'] as int?) ?? 0, (r['klass'] as String?) ?? '', r['photo'] as int?, r['sleeps'] as String?, r['sleeps_in'] == null ? null : hexOf(r['sleeps_in'])),
-  ];
-}
+         WHERE ${_candidateWhere(moving)}
+         ORDER BY st.name, st.id LIMIT ? OFFSET ?''',
+    [..._candidateArgs(cube, moving, q), limit, offset],
+  ))
+    Candidate(hexOf(r['id']), r['name'] as String, (r['number'] as int?) ?? 0, (r['klass'] as String?) ?? '', r['photo'] as int?, r['sleeps'] as String?, r['sleeps_in'] == null ? null : hexOf(r['sleeps_in'])),
+];
 
 /// Students who are boarders and have no bed: what the "No bed" count and filter show.
 int boardersWithoutBed(Db db) => db.count('SELECT count(*) FROM students st WHERE st.status = 0 AND $boarderSql = 1 AND NOT $hasBedSql');

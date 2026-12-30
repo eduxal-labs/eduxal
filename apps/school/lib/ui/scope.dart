@@ -57,6 +57,14 @@ Future<T?> go<T>(BuildContext context, Widget page) {
   return nav.push<T>(MaterialPageRoute(builder: (_) => wrapped));
 }
 
+/// Replaces the screen being shown by another (the step that made something is done: its next page takes its place, so Back does not return to it).
+Future<T?> goReplace<T, R>(BuildContext context, Widget page) {
+  final ctx = School.maybeOf(context);
+  final wrapped = ctx == null ? page : School(ctx: ctx, child: page);
+  final nav = Navigator.of(context, rootNavigator: !isWide(context));
+  return nav.pushReplacement<T, R>(MaterialPageRoute(builder: (_) => wrapped));
+}
+
 /// Watches tables of the open school and rebuilds with `query`'s result.
 class SchoolWatch<T> extends StatelessWidget {
   const SchoolWatch({super.key, required this.tables, required this.query, required this.builder});

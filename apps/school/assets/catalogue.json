@@ -3667,6 +3667,36 @@
       "name": "minutes",
       "type": "int",
       "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "shared",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "accepted",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "list",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 14,
+      "name": "locked",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 15,
+      "name": "pages",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -3779,6 +3809,36 @@
      {
       "n": 8,
       "name": "minutes",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "shared",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "accepted",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "list",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "locked",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "pages",
       "type": "int",
       "nullable": true
      }
@@ -4243,6 +4303,41 @@
      "label": "Mark the papers",
      "kind": "write",
      "message": "ResultsMark"
+    },
+    {
+     "n": 12,
+     "key": "accept",
+     "label": "Accept the questions",
+     "kind": "write",
+     "message": "ResultsAccept"
+    },
+    {
+     "n": 13,
+     "key": "list",
+     "label": "Set the questions for everyone",
+     "kind": "write",
+     "message": "ResultsList"
+    },
+    {
+     "n": 14,
+     "key": "repin",
+     "label": "Change the questions of papers",
+     "kind": "write",
+     "message": "ResultsRepin"
+    },
+    {
+     "n": 15,
+     "key": "pages",
+     "label": "Keep the page counts of papers",
+     "kind": "write",
+     "message": "ResultsPages"
+    },
+    {
+     "n": 16,
+     "key": "absent",
+     "label": "Say who was absent",
+     "kind": "write",
+     "message": "ResultsAbsent"
     }
    ]
   },
@@ -13054,6 +13149,81 @@
       "name": "created",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "accepted",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "pages",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "locked",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "was",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "updated",
+      "type": "time",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": []
+  },
+  {
+   "n": 145,
+   "name": "absences",
+   "follows": "results",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "item"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "item"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "created",
+      "type": "time",
+      "nullable": false
      }
     ]
    },
@@ -17909,9 +18079,9 @@
   "CREATE INDEX IF NOT EXISTS \"progress_item\" ON \"progress\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"registers\" (\"stream\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"stream\", \"day\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"attendance\" (\"student\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"reason\" TEXT, \"staff\" BLOB NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"day\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"assessments\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"minutes\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"assessments\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"minutes\" INTEGER, \"shared\" INTEGER, \"accepted\" INTEGER, \"list\" TEXT, \"locked\" TEXT, \"pages\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"assessments_allocation\" ON \"assessments\" (\"allocation\")",
-  "CREATE TABLE IF NOT EXISTS \"homeworks\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"minutes\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"homeworks\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"minutes\" INTEGER, \"shared\" INTEGER, \"accepted\" INTEGER, \"list\" TEXT, \"locked\" TEXT, \"pages\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"homeworks_allocation\" ON \"homeworks\" (\"allocation\")",
   "CREATE TABLE IF NOT EXISTS \"coverage\" (\"homework\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, PRIMARY KEY (\"homework\", \"item\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"exams\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
@@ -18090,8 +18260,10 @@
   "CREATE INDEX IF NOT EXISTS \"shares_student\" ON \"shares\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"reversals\" (\"id\" BLOB NOT NULL, \"damage\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"amount\" INTEGER NOT NULL, \"reason\" TEXT NOT NULL, \"staff\" BLOB NOT NULL, \"item\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"reversals_damage\" ON \"reversals\" (\"damage\")",
-  "CREATE TABLE IF NOT EXISTS \"picks\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"list\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"picks\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"list\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, \"accepted\" INTEGER, \"pages\" INTEGER, \"locked\" TEXT, \"was\" TEXT, \"updated\" INTEGER, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"picks_item\" ON \"picks\" (\"item\")",
+  "CREATE TABLE IF NOT EXISTS \"absences\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"absences_item\" ON \"absences\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"idcard\" (\"id\" BLOB NOT NULL, \"design\" INTEGER NOT NULL, \"colors\" TEXT, \"updated\" INTEGER NOT NULL, \"staff\" BLOB, \"contact\" TEXT, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"specialties\" (\"teacher\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"teacher\", \"name\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"specialties_teacher\" ON \"specialties\" (\"teacher\")",

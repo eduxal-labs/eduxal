@@ -318,11 +318,7 @@ class _StreamPageState extends State<StreamPage> {
                       : Tint.ink,
                   title: w.title,
                   meta: '${dayMonth(w.due ?? w.created)} · ${w.state}',
-                  onTap: () => w.unsure > 0
-                      ? openReview(context, w.id)
-                      : w.got == 0 || w.problems > 0
-                      ? openScan(context, w.id)
-                      : openScores(context, w.id),
+                  onTap: () => openWork(context, w.id),
                   trailing: WorkMenu(id: w.id),
                 )),
             ],
@@ -418,7 +414,7 @@ class _StreamPageState extends State<StreamPage> {
   }
 
   Future<void> _pickScores(BuildContext context, List<Work> list) async {
-    if (list.length == 1) return openScores(context, list.first.id);
+    if (list.length == 1) return openScoresPage(context, list.first.id);
     final id = await openSheet<String>(
       context,
       title: 'Enter scores for',
@@ -429,7 +425,7 @@ class _StreamPageState extends State<StreamPage> {
         ],
       ),
     );
-    if (id != null && context.mounted) openScores(context, id);
+    if (id != null && context.mounted) openScoresPage(context, id);
   }
 }
 

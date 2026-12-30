@@ -9,6 +9,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/paging.dart';
 import '../ui/lists.dart';
 import '../ui/scope.dart';
 import '../ui/select_field.dart';
@@ -167,7 +168,9 @@ List<Widget> equipmentList(BuildContext context, SchoolCtx s, {List<Map<String, 
             },
           ),
       ],
-      builder: (context, shown, sel) => Column(
+      builder: (context, all, sel) => Paged<Map<String, Object?>>(
+        rows: all,
+        build: (shown) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var st = 0; st < assetStates.length; st++)
@@ -189,6 +192,7 @@ List<Widget> equipmentList(BuildContext context, SchoolCtx s, {List<Map<String, 
                 ],
               ),
         ],
+      ),
       ),
     ),
   ];

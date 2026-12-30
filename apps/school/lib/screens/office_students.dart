@@ -289,12 +289,15 @@ List<BulkAction<StudentRow>> studentBulk(BuildContext context, SchoolCtx s, {req
           }
           final go = [for (final r in change) if (!stay.contains(r.id)) r.id];
           if (go.isEmpty) return 'you may not free their beds';
-          setLodging(s, go, l, free: true);
+          // sent in groups of at most 500 (the school takes no more at once); a group it refuses is put back and counted, once, below
+          final rep = await setLodgingMany(s, go, l, free: true);
           final same = rows.length - change.length;
-          return {
+          final out = {
             if (same > 0) (l == 1 ? 'already boarders' : 'already day scholars'): same,
             if (stay.isNotEmpty) 'you may not free their beds': stay.length,
+            if (rep.refused > 0) 'the school did not take them: ${rep.why}': rep.refused,
           };
+          return out.isEmpty ? null : out;
         },
       ),
     BulkAction<StudentRow>(

@@ -28,6 +28,7 @@ Item personItem({
   Widget? trailing,
   bool waiting = false,
   double size = 38,
+  Widget? footer,
 }) => Item(
   icon: Icons.person_outline,
   title: name,
@@ -39,6 +40,7 @@ Item personItem({
   onTap: onTap,
   trailing: trailing,
   waiting: waiting,
+  footer: footer,
   leading: PersonPhoto(kind: kind, id: id, name: name, stamp: photo, size: size),
 );
 

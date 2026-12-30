@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
+import '../data/access.dart' show Place, Scope;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../sync/school.dart';
@@ -296,6 +297,59 @@ int uninvoiced(Db db, Map<String, Object?> st) {
 int perStudent(Db db, Object? structure) =>
     (db.value('SELECT coalesce(sum(CASE WHEN optional = 0 THEN amount END), sum(amount)) FROM fees WHERE structure = ?', [structure]) as int?) ?? 0;
 
+/// Where a structure sits, for the school's permissions: its grades, its class, or the whole school.
+List<Place> structurePlaces(Map<String, Object?> st) => switch (st['resource']) {
+  1 => [for (final g in structureGrades(st)) (scope: Scope.grade, object: hexOf(g))],
+  2 => [(scope: Scope.stream, object: hexOf(st['object']))],
+  _ => const [],
+};
+
+/// structures.publish with its local change (the caller asked first). [to]: the students chosen, for a structure that is not required.
+void publishStructureNow(SchoolCtx s, Map<String, Object?> st, Set<String> to) => s.sync.act(
+  'structures',
+  'publish',
+  StructuresPublish(id: st['id'] as List<int>, students: [for (final x in to) bytesOf(x)]),
+  what: 'Published ${st['name']}',
+  local: (l) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final left = to.isEmpty ? const <String>{} : takers(s.db, st['id']).difference(to);
+    upd(l, s.db, 'structures', {'id': st['id'], 'status': 1, 'updated': now});
+    for (final f in to.isEmpty ? const <Map<String, Object?>>[] : st['lines'] as List<Map<String, Object?>>) {
+      for (final x in to) {
+        l.put('choices', {'student': bytesOf(x), 'fee': f['id'], 'created': now});
+      }
+      for (final x in left) {
+        l.remove('choices', {'student': bytesOf(x), 'fee': f['id']});
+      }
+    }
+  },
+);
+
+/// structures.close with its local change (the caller asked first). A draft is closed the same way: it is discarded.
+void closeStructureNow(SchoolCtx s, Map<String, Object?> st) => s.sync.act(
+  'structures',
+  'close',
+  StructuresClose(id: st['id'] as List<int>),
+  what: 'Closed ${st['name']}',
+  local: (l) => upd(l, s.db, 'structures', {'id': st['id'], 'status': 2}),
+);
+
+/// Why this structure cannot be published or closed from the list, or null: the same rules its own page applies.
+String? structurePublishProblem(SchoolCtx s, Map<String, Object?> st) {
+  if (st['status'] != 0) return 'not a draft';
+  if (st['needs'] == 1) return 'needs a term first';
+  if (s.db.count('SELECT count(*) FROM fees WHERE structure = ?', [st['id']]) == 0) return 'no amount set yet';
+  if (chosenOnly(s.db, st['id'])) return 'is for chosen students: publish it on its own page';
+  return null;
+}
+
+/// The same structure as its own page has it, for the actions that need its lines.
+Map<String, Object?> structureWithLines(Db db, Map<String, Object?> st) => {
+  ...st,
+  'lines': db.select('SELECT * FROM fees WHERE structure = ? ORDER BY position', [st['id']]),
+  'applies': appliesTo(db, st),
+};
+
 class StructurePage extends StatelessWidget {
   const StructurePage({super.key, required this.id});
   final String id;
@@ -472,25 +526,7 @@ class StructurePage extends StatelessWidget {
       yes: 'Publish',
     );
     if (!ok) return;
-    s.sync.act(
-      'structures',
-      'publish',
-      StructuresPublish(id: st['id'] as List<int>, students: [for (final x in to) bytesOf(x)]),
-      what: 'Published ${st['name']}',
-      local: (l) {
-        final now = DateTime.now().millisecondsSinceEpoch;
-        final left = to.isEmpty ? const <String>{} : takers(s.db, st['id']).difference(to);
-        upd(l, s.db, 'structures', {'id': st['id'], 'status': 1, 'updated': now});
-        for (final f in to.isEmpty ? const <Map<String, Object?>>[] : st['lines'] as List<Map<String, Object?>>) {
-          for (final x in to) {
-            l.put('choices', {'student': bytesOf(x), 'fee': f['id'], 'created': now});
-          }
-          for (final x in left) {
-            l.remove('choices', {'student': bytesOf(x), 'fee': f['id']});
-          }
-        }
-      },
-    );
+    publishStructureNow(s, st, to);
     done('Published. Invoices are being made.', offline: !s.sync.online);
   }
 
@@ -538,13 +574,7 @@ class StructurePage extends StatelessWidget {
       danger: true,
     );
     if (!ok) return;
-    s.sync.act(
-      'structures',
-      'close',
-      StructuresClose(id: st['id'] as List<int>),
-      what: 'Closed ${st['name']}',
-      local: (l) => upd(l, s.db, 'structures', {'id': st['id'], 'status': 2}),
-    );
+    closeStructureNow(s, st);
     done(st['status'] == 0 ? 'Draft discarded.' : 'Structure closed.', offline: !s.sync.online);
   }
 

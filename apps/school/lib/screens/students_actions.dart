@@ -1,9 +1,12 @@
 // What can be done to a student, as plain functions the student's own page AND the bulk actions on the list both call, so the same action,
 // the same local change and the same history happen whichever way it is done. No asking here: the caller asks first.
 
+import 'dart:convert';
+
 import 'package:fixnum/fixnum.dart';
 
 import '../data/access.dart';
+import '../data/catalogue.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/scope.dart';
@@ -51,7 +54,7 @@ void placeInClass(SchoolCtx s, String student, String name, String? from, String
 
 /// Day scholar (0) or boarder (1) for these students, in ONE action. [free]: a boarder with a bed who becomes a day scholar gives the bed up
 /// (the caller asked first). Returns how many beds were freed.
-int setLodging(SchoolCtx s, List<String> students, int lodging, {bool free = false}) {
+int setLodging(SchoolCtx s, List<String> students, int lodging, {bool free = false, bool quiet = false}) {
   final now = _now();
   final beds = <String, List<int>>{};
   for (final id in students) {
@@ -69,8 +72,73 @@ int setLodging(SchoolCtx s, List<String> students, int lodging, {bool free = fal
         if (lodging == 0 && free && beds[id] != null) l.put('beds', {'id': beds[id], 'left': now});
       }
     },
+    quiet: quiet,
   );
   return lodging == 0 && free ? beds.length : 0;
+}
+
+/// The most students the school takes in one day-or-boarding change.
+const lodgingGroup = 500;
+
+/// How a change of many students went: how many the school took, how many it refused (and the first reason), and how many wait for a connection.
+class LodgingReport {
+  const LodgingReport({required this.changed, required this.refused, this.why, required this.waiting});
+  final int changed;
+  final int refused;
+  final String? why;
+  final int waiting;
+}
+
+/// A change on its way to the school: its id here, and how many students it holds.
+typedef LodgingSent = (List<int>, int);
+
+/// Sends day scholar or boarder for any number of students in groups of at most [lodgingGroup] (the school refuses more at once). A refusal
+/// of a group puts its students back on this device and is not announced by itself: [lodgingReport] says how it all went, once.
+List<LodgingSent> sendLodging(SchoolCtx s, List<String> students, int lodging, {bool free = false}) {
+  final sent = <LodgingSent>[];
+  for (var i = 0; i < students.length; i += lodgingGroup) {
+    final group = students.sublist(i, i + lodgingGroup > students.length ? students.length : i + lodgingGroup);
+    setLodging(s, group, lodging, free: free, quiet: true);
+    final r = s.db.first('SELECT id FROM changes WHERE "table" = ? ORDER BY created DESC, rowid DESC LIMIT 1', [Catalogue.current?.table('students')?.id ?? -1]);
+    if (r != null) sent.add((r['id'] as List<int>, group.length));
+  }
+  return sent;
+}
+
+/// How the groups went: the students the school took, those it refused (with the first reason), and those still waiting for a connection.
+LodgingReport lodgingReport(SchoolCtx s, List<LodgingSent> sent) {
+  var changed = 0, refused = 0, waiting = 0;
+  String? why;
+  for (final (id, n) in sent) {
+    final c = s.db.first('SELECT status, error FROM changes WHERE id = ?', [id]);
+    switch (c?['status']) {
+      case 3:
+        refused += n;
+        why ??= (c?['error'] as String?) ?? 'the school did not take it';
+      case 0 || 1:
+        waiting += n;
+      default:
+        changed += n;
+    }
+  }
+  return LodgingReport(changed: changed, refused: refused, why: why, waiting: waiting);
+}
+
+/// [sendLodging], then waits (while online) for the school's answers, and says how it went.
+Future<LodgingReport> setLodgingMany(SchoolCtx s, List<String> students, int lodging, {bool free = false, Duration wait = const Duration(seconds: 20)}) async {
+  final sent = sendLodging(s, students, lodging, free: free);
+  final end = DateTime.now().add(wait);
+  while (s.sync.online && DateTime.now().isBefore(end)) {
+    final open = [for (final (id, _) in sent) if (s.db.first('SELECT status FROM changes WHERE id = ?', [id])?['status'] case final int st when st < 2) id];
+    if (open.isEmpty) break;
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+  }
+  // A group that is still on its way is not in this report: if the school refuses it later, that is said then, like any other change.
+  for (final (id, _) in sent) {
+    final c = s.db.first('SELECT "values" FROM changes WHERE id = ? AND status < 2', [id]);
+    if (c != null) s.db.execute('UPDATE changes SET "values" = ? WHERE id = ?', [jsonEncode((jsonDecode(c['values'] as String) as Map)..remove('quiet')), id]);
+  }
+  return lodgingReport(s, sent);
 }
 
 /// Deletes a wrong admission (the caller checked that it has no records) with what hangs on it, shown on this device at once.

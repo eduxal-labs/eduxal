@@ -26,6 +26,7 @@ import 'classes_scan.dart';
 import 'classes_stream.dart';
 import 'classes_ui.dart';
 import 'classes_work.dart';
+import '../work/work_page.dart';
 import 'exam_marks.dart';
 
 class ClassesScreen extends StatelessWidget {
@@ -285,7 +286,7 @@ class _Overview {
       rows,
       marking,
       comments,
-      a.liveTeaching.isNotEmpty && (a.anywhere('assessments', 'create') || a.anywhere('homeworks', 'set')),
+      mayMakeAny(db, a),
       due,
       all.fold(0, (x, w) => x + w.unsure),
       students,
@@ -302,8 +303,11 @@ void openRegister(BuildContext context, String stream) => go(context, RegisterPa
 /// Review AI marks for an assessment, homework or paper.
 void openReview(BuildContext context, String item, {String? student}) => go(context, ReviewPage(item: item, student: student));
 
-/// Scan papers for an assessment or homework.
-void openScan(BuildContext context, String item) => go(context, ScanPage(item: item));
+/// An assessment or homework: its page, for whoever the school lets see it.
+void openWork(BuildContext context, String item, {String? tab}) => go(context, WorkPage(item: item, tab: tab));
+
+/// Scan papers for an assessment or homework (its page, on the Scans tab).
+void openScan(BuildContext context, String item) => go(context, WorkPage(item: item, tab: 'scans'));
 
 /// Write report comments for a stream.
 void openComments(BuildContext context, String stream) => go(context, CommentsPage(stream: stream));
@@ -315,7 +319,10 @@ void openStream(BuildContext context, String stream) => go(context, StreamPage(s
 void openStudent(BuildContext context, String student, {String? stream}) => go(context, StudentPage(student: student, stream: stream));
 
 /// Enter scores by hand for an assessment or homework.
-void openScores(BuildContext context, String item) => go(context, ScoresPage(item: item));
+void openScoresPage(BuildContext context, String item) => go(context, ScoresPage(item: item));
+
+/// The work page of an assessment or homework (where scores by hand are one of its menu entries).
+void openScores(BuildContext context, String item) => go(context, WorkPage(item: item));
 
 /// Set new work: asks assessment or homework, then the three steps.
 Future<void> openNewWork(BuildContext context, {String? allocation}) async {
@@ -363,12 +370,12 @@ void dev(BuildContext c, SchoolCtx s, String key) {
       open(const NewWorkPage(homework: true));
     case 'scan':
       final w = all.where((w) => w.scansDue).firstOrNull ?? all.where((w) => w.waitingForScans).firstOrNull;
-      if (w != null) open(ScanPage(item: w.id));
+      if (w != null) open(WorkPage(item: w.id, tab: 'scans'));
     case 'scan-sample':
       final w = all.where((w) => w.scansDue).firstOrNull ?? all.where((w) => w.waitingForScans).firstOrNull;
       if (w == null) return;
       sampleSheets(s, w.id);
-      open(ScanPage(item: w.id));
+      open(WorkPage(item: w.id, tab: 'scans'));
     case 'review':
       final w = all.where((w) => w.unsure > 0).firstOrNull;
       if (w != null) open(ReviewPage(item: w.id));
