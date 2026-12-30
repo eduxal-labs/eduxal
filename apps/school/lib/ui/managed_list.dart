@@ -147,6 +147,8 @@ class ChromeRow extends StatelessWidget {
 
 /// A searchable, filterable list with bulk actions. [rowsFor] gives the rows that match the search and the filters now (the page applies
 /// them, in SQL or in memory); [builder] draws them, wrapping each row's [Item] in a [SelectableItem] with the key [keyOf] says.
+final _noFilters = FilterState.of('(none)');
+
 class ManagedList<T> extends StatefulWidget {
   const ManagedList({
     super.key,
@@ -191,6 +193,7 @@ class _ManagedListState<T> extends State<ManagedList<T>> {
   late FilterState _filters = FilterState.of(widget.id);
   PageChrome? _chrome;
   List<T> _rows = const [];
+  int _all = 0;
 
   @override
   void didUpdateWidget(covariant ManagedList<T> old) {
@@ -209,7 +212,8 @@ class _ManagedListState<T> extends State<ManagedList<T>> {
 
   Widget _bar(BuildContext context) => SelectionBar<T>(key: const ValueKey('selection'), controller: _selection, actions: widget.actions, rows: _chosen);
 
-  Widget? _filterButton() => widget.specs.isEmpty ? null : FilterButton(state: _filters, specs: widget.specs);
+  /// A filter button only where there is something to filter: three rows or more, or a filter already on (to take it off).
+  Widget? _filterButton() => widget.specs.isEmpty || (_all < 3 && !_filters.on) ? null : FilterButton(state: _filters, specs: widget.specs);
 
   @override
   Widget build(BuildContext context) {
@@ -222,6 +226,7 @@ class _ManagedListState<T> extends State<ManagedList<T>> {
       listenable: _filters,
       builder: (context, _) {
         _rows = widget.rowsFor(_filters);
+        _all = _filters.on ? widget.rowsFor(_noFilters).length : _rows.length;
         sel.visible = [for (final r in _rows) widget.keyOf(r)];
         sel.keepOnly(sel.visible);
         final chrome = ChromeScope.maybeOf(context);

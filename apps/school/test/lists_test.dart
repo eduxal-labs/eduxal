@@ -20,7 +20,8 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart' show idOf;
-import 'support/shell_kit.dart' show insertRow;
+import 'support/shell_kit.dart';
+import 'package:eduxal_school/screens/home_board.dart' show MiniRow;
 
 Future<SchoolCtx> school() async {
   SharedPreferences.setMockInitialValues({});
@@ -194,4 +195,22 @@ void main() {
     expect(s.db.value('SELECT state FROM damages WHERE id = ?', [idOf(10)]), 1);
     expect(s.db.value('SELECT state FROM damages WHERE id = ?', [idOf(11)]), 1);
   });
+
+  // The number strips of the facilities pages are low, so the tabs and the first rows show without scrolling (E).
+  for (final (label, size, high) in [('wide 1280x720', const Size(1280, 720), 88.0), ('phone 390x844', const Size(390, 844), 120.0), ('phone 320, text size 2', const Size(320, 640), 150.0)]) {
+    for (final key in ['library', 'labs', 'boarding', 'kitchen', 'stores', 'equipment']) {
+      shellTest('the number strip of $key is low, $label', (t) async {
+        const who = Who('owner', owner: true, me: {'staff'}, boarding: true, dests: [], people: [], admin: [], finance: [], academics: []);
+        await pumpShell(t, schoolOf(who, full: true).id, size: size, text: size.width == 320 ? 2 : 1);
+        School.of(t.element(find.byType(Scaffold).first)).openSection(key);
+        for (var i = 0; i < 5; i++) {
+          await t.pump(const Duration(milliseconds: 400));
+        }
+        final strip = t.getRect(find.byType(MiniRow));
+        expect(strip.height, lessThanOrEqualTo(high), reason: 'a low strip');
+        expect(strip.bottom, lessThan(size.height * 0.5));
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
 }
