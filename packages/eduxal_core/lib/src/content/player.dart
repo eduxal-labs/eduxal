@@ -811,6 +811,8 @@ class _BarState extends State<_Bar> {
       slider: true,
       label: 'Progress',
       value: '${_clock(_at(now))} of ${_clock(widget.duration)}',
+      increasedValue: '${_clock(_at(_frac(widget.position + const Duration(seconds: _jump))))}',
+      decreasedValue: '${_clock(_at(_frac(widget.position - const Duration(seconds: _jump))))}',
       onIncrease: () => widget.onSeek(_at(_frac(widget.position + const Duration(seconds: _jump)))),
       onDecrease: () => widget.onSeek(_at(_frac(widget.position - const Duration(seconds: _jump)))),
       child: LayoutBuilder(
