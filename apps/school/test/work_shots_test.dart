@@ -11,7 +11,6 @@ import 'package:eduxal_school/screens/classes_work.dart';
 import 'package:eduxal_school/ui/kit.dart' show forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/work/check_page.dart';
-import 'package:eduxal_school/work/draft.dart';
 import 'package:eduxal_school/work/work_page.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';

@@ -1,11 +1,9 @@
 // Long lists draw a page of rows at a time (lib/ui/paging.dart), also the books, copies, equipment and unpaid students; the filters and
 // "All" in a selection still cover every row, not only the page.
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/office_fees.dart';
 import 'package:eduxal_school/screens/records_equipment.dart';
 import 'package:eduxal_school/screens/records_library.dart';
 import 'package:eduxal_school/ui/filters.dart';
-import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/selection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

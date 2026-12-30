@@ -2,7 +2,6 @@
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/boarding_data.dart';
 import 'package:eduxal_school/screens/boarding_house.dart' show addToCube;
-import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
