@@ -18,6 +18,21 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart';
 
+/// What the person chose last (the view, colour or plain), kept on this device. Nothing is kept where there is no device store (a test).
+String? _pref(String k) {
+  try {
+    return session.user.get(k);
+  } catch (_) {
+    return null;
+  }
+}
+
+void _setPref(String k, String? v) {
+  try {
+    session.user.put(k, v);
+  } catch (_) {}
+}
+
 /// May this person read the whole school's timetable (all four views), and not only their own lessons?
 bool mayReadWholeTimetable(SchoolCtx s, {bool draft = false}) => s.access.owner || s.access.can('slots', draft ? 'drafts' : 'view');
 
@@ -46,9 +61,9 @@ class _TimetablePageState extends State<TimetablePage> {
     if (_ready) return;
     _ready = true;
     final s = School.of(context);
-    final saved = session.user.get(_key('view${s.id}'));
+    final saved = _pref(_key('view${s.id}'));
     kind = TtViewKind.values.where((v) => v.name == saved).firstOrNull ?? TtViewKind.full;
-    colour = session.user.get(_key('colour${s.id}')) != 'plain';
+    colour = _pref(_key('colour${s.id}')) != 'plain';
     final today = nextSchoolDay(DateTime.now()).weekday;
     day = today;
     if (widget.stream != null) {
@@ -60,12 +75,12 @@ class _TimetablePageState extends State<TimetablePage> {
 
   void _setKind(SchoolCtx s, TtViewKind k) {
     setState(() => kind = k);
-    session.user.put(_key('view${s.id}'), k.name);
+    _setPref(_key('view${s.id}'), k.name);
   }
 
   void _setColour(SchoolCtx s, bool on) {
     setState(() => colour = on);
-    session.user.put(_key('colour${s.id}'), on ? 'colour' : 'plain');
+    _setPref(_key('colour${s.id}'), on ? 'colour' : 'plain');
   }
 
   @override

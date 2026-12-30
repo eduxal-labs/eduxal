@@ -102,6 +102,7 @@ class TtBook {
     required this.days,
     required this.subjectGrades,
     this.variants = const {},
+    this.mainSchedule = const {},
   });
   final String id;
   final String name;
@@ -121,6 +122,9 @@ class TtBook {
 
   /// A full schedule -> the schedules that stand in for it on some days: (schedule, weekday bitmask).
   final Map<String, List<(String, int)>> variants;
+
+  /// A class -> the bell times its lessons here sit in (not those it follows now, when they were changed since).
+  final Map<String, String> mainSchedule;
 
   static String _s(Object? v) => hexOf(v);
 
@@ -230,6 +234,16 @@ class TtBook {
     for (final r in db.select('SELECT id, base, days FROM schedules WHERE base IS NOT NULL')) {
       (variants[_s(r['base'])] ??= []).add((_s(r['id']), (r['days'] as int?) ?? 0));
     }
+    // the bell times a class's lessons sit in: the full schedule, whether a lesson is in it or in one that stands in for it
+    final baseOf = {for (final e in variants.entries) for (final v in e.value) v.$1: e.key};
+    final mainSchedule = <String, String>{};
+    for (final l in out) {
+      for (final st in l.streams) {
+        for (final sch in l.schedules) {
+          mainSchedule.putIfAbsent(st, () => baseOf[sch] ?? sch);
+        }
+      }
+    }
     final teacherNames = {
       for (final r in db.select('SELECT u.id, u.name FROM users u JOIN teachers t ON t.user = u.id')) _s(r['id']): (r['name'] as String?) ?? '',
     };
@@ -249,6 +263,7 @@ class TtBook {
       days: weekdays ?? const [1, 2, 3, 4, 5],
       subjectGrades: {for (final r in subjects) _s(r['id']): _s(r['grade'])},
       variants: variants,
+      mainSchedule: mainSchedule,
     );
   }
 
@@ -271,11 +286,12 @@ class TtBook {
     days: days,
     subjectGrades: subjectGrades,
     variants: variants,
+    mainSchedule: mainSchedule,
   );
 
   /// The times (start, end) a class has on a day: the bell times it follows, or those that stand in for them that day (a short Friday).
   Set<(int, int)> intervalsOf(String stream, int day) {
-    final base = streams[stream]?.schedule;
+    final base = mainSchedule[stream] ?? streams[stream]?.schedule;
     if (base == null) return const {};
     var schedule = base;
     for (final v in variants[base] ?? const <(String, int)>[]) {
@@ -336,7 +352,7 @@ class TtBook {
       used.addAll(l.schedules);
     }
     for (final id in streamIds) {
-      final sch = streams[id]?.schedule;
+      final sch = mainSchedule[id] ?? streams[id]?.schedule;
       if (sch != null) used.add(sch);
     }
     if (used.isEmpty) used.addAll({for (final p in periods.values) p.schedule});

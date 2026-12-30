@@ -55,6 +55,8 @@ abstract final class Rel {
   static const member = 8;
   static const colleague = 9;
   static const student = 10;
+  static const belongs = 11;
+  static const heads = 12;
 }
 
 /// What one relationship covers for this user. `universal` true = everything, false = nothing
@@ -338,6 +340,22 @@ class Access {
             addStreams(f, classStreams.keys);
           case Rel.department:
             f.departments.addAll([for (final r in db.select('SELECT department FROM assignments WHERE staff = ? AND head = 1', [me])) hexOf(r['department'])]);
+          case Rel.belongs:
+            f.departments.addAll([for (final r in db.select('SELECT department FROM assignments WHERE staff = ?', [me])) hexOf(r['department'])]);
+          case Rel.heads:
+            // the departments they head, and every one beneath them
+            final parent = {for (final r in db.select('SELECT id, parent FROM departments WHERE parent IS NOT NULL')) hexOf(r['id']): hexOf(r['parent'])};
+            final mine = {for (final r in db.select('SELECT department FROM assignments WHERE staff = ? AND head = 1', [me])) hexOf(r['department'])};
+            f.departments.addAll(mine);
+            for (final d in parent.keys) {
+              String? up = d;
+              for (var n = 0; up != null && n < 20; n++, up = parent[up]) {
+                if (mine.contains(up)) {
+                  f.departments.add(d);
+                  break;
+                }
+              }
+            }
           case Rel.teacher:
             f.universal = db.count('SELECT count(*) FROM teachers t JOIN staff s ON s.user = t.user WHERE t.user = ? AND s.status <> 2', [me]) > 0;
           case Rel.staff:
@@ -470,6 +488,13 @@ class Access {
           (!g.storeLimit || (store != null && g.storeKinds.contains(store))) &&
           (!g.routed || pathFacts(g.path!).on(chain)),
     );
+  }
+
+  /// Like [can], but only lines with no row guard (a line for the author of a row, or for the person named on it, does not count): what a
+  /// person may do to any row of the place, not only to rows that name them.
+  bool canFully(String table, String action, [List<Place> chain = const []]) {
+    if (owner) return true;
+    return _for(table, action).any((g) => g.guard == null && (g.scope == Scope.school || chain.any((c) => c.scope == g.scope && c.object == g.object)) && (g.rule == null || relation(g.rule!).on(chain)) && (!g.routed || pathFacts(g.path!).on(chain)));
   }
 
   /// Holds `action` on `resource` over the whole school, unconditionally or with the same

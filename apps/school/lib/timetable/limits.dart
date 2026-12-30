@@ -25,7 +25,7 @@ import '../ui/scope.dart';
 import 'solver.dart';
 
 class Limit {
-  Limit({required this.id, this.teacher, this.subject, this.grade, this.stream, this.mode = 0, required this.days, this.periods, this.strong = true, int? created, int? updated})
+  Limit({required this.id, this.teacher, this.subject, this.grade, this.stream, this.mode = 0, required this.days, this.periods, this.strong = true, this.perDay = const {}, int? created, int? updated})
     : created = created ?? DateTime.now().millisecondsSinceEpoch,
       updated = updated ?? DateTime.now().millisecondsSinceEpoch;
 
@@ -44,10 +44,20 @@ class Limit {
   /// Bell period positions (1..30) as a bitmask, bit position - 1; null = the whole day.
   final int? periods;
   final bool strong;
+
+  /// Times of its own on a weekday (1 = Monday), where they differ from [periods]: a bitmask, null = the whole day.
+  final Map<int, int?> perDay;
   final int created;
   final int updated;
 
   bool get never => mode == 0;
+
+  /// The times on a weekday: this day's own, or the rule's.
+  int? periodsOn(int day) => perDay.containsKey(day) ? perDay[day] : periods;
+  Set<int>? positionsOn(int day) {
+    final p = periodsOn(day);
+    return p == null ? null : {for (var b = 0; b < 30; b++) if (p & (1 << b) != 0) b + 1};
+  }
   bool get forTeacher => teacher != null;
 
   /// Weekdays, 1 = Monday.
@@ -67,7 +77,7 @@ class Limit {
   static int daysOf(Iterable<int> weekdays) => weekdays.fold(0, (m, d) => m | (1 << (d - 1)));
   static int? periodsOf(Iterable<int>? positions) => positions?.fold<int>(0, (m, p) => m | bit(p));
 
-  Limit copyWith({String? teacher, String? subject, String? grade, String? stream, int? mode, int? days, int? periods, bool wholeDay = false, bool? strong}) => Limit(
+  Limit copyWith({String? teacher, String? subject, String? grade, String? stream, int? mode, int? days, int? periods, bool wholeDay = false, bool? strong, Map<int, int?>? perDay}) => Limit(
     id: id,
     teacher: teacher ?? this.teacher,
     subject: subject ?? this.subject,
@@ -77,6 +87,7 @@ class Limit {
     days: days ?? this.days,
     periods: wholeDay ? null : (periods ?? this.periods),
     strong: strong ?? this.strong,
+    perDay: perDay ?? this.perDay,
     created: created,
   );
 
@@ -95,7 +106,7 @@ class Limit {
   };
 
   /// Also reads a synced `limits` row (ids as bytes, strong as 0/1).
-  factory Limit.fromRow(Map<String, Object?> r) {
+  factory Limit.fromRow(Map<String, Object?> r, {Map<int, int?> perDay = const {}}) {
     String? id(Object? v) => v == null ? null : hexOf(v);
     return Limit(
       id: hexOf(r['id']),
@@ -107,6 +118,7 @@ class Limit {
       days: (r['days'] as int?) ?? 0,
       periods: r['periods'] as int?,
       strong: r['strong'] == true || r['strong'] == 1,
+      perDay: perDay,
       created: r['created'] as int?,
       updated: r['updated'] as int?,
     );
@@ -124,6 +136,7 @@ class Limit {
     never: never,
     days: weekdays,
     positions: positions,
+    byDay: {for (final e in perDay.entries) e.key: e.value == null ? null : positionsOn(e.key)},
     strong: strong,
     words: words,
   );
@@ -162,7 +175,33 @@ class SyncedLimits implements LimitStore {
   final SchoolCtx s;
 
   @override
-  List<Limit> all() => [for (final r in s.db.select('SELECT * FROM limits ORDER BY created')) Limit.fromRow(r)];
+  List<Limit> all() {
+    // each rule's own times on a weekday, where it has them
+    final own = <String, Map<int, int?>>{};
+    if (s.db.hasTable('limit_times')) {
+      for (final r in s.db.select('SELECT rule, day, periods FROM limit_times')) {
+        (own[hexOf(r['rule'])] ??= {})[(r['day'] as int?) ?? 0] = r['periods'] as int?;
+      }
+    }
+    return [for (final r in s.db.select('SELECT * FROM limits ORDER BY created')) Limit.fromRow(r, perDay: own[hexOf(r['id'])] ?? const {})];
+  }
+
+  /// A rule's own times on one weekday (null periods: the whole day), here first and then at the school.
+  void setDay(String rule, int day, int? periods, {required String what}) => s.sync.act(
+    'limit_times',
+    'set',
+    LimitTimesSet(rule: bytesOf(rule), day: Int64(day), periods: periods == null ? null : Int64(periods)),
+    what: what,
+    local: (x) => x.put('limit_times', {'rule': bytesOf(rule), 'day': day, 'periods': periods, 'created': DateTime.now().millisecondsSinceEpoch}),
+  );
+
+  void clearDay(String rule, int day, {required String what}) => s.sync.act(
+    'limit_times',
+    'clear',
+    LimitTimesClear(rule: bytesOf(rule), day: Int64(day)),
+    what: what,
+    local: (x) => x.remove('limit_times', {'rule': bytesOf(rule), 'day': day}),
+  );
 
   static List<int>? _b(String? hex) => hex == null ? null : bytesOf(hex);
 
@@ -333,6 +372,7 @@ String limitWhen(Db db, Limit l) {
   final teaching = teachingWeekdays(readDays(db));
   final every = teaching.isNotEmpty && teaching.every(days.contains);
   final ps = l.positions?.toList()?..sort();
+  if (l.perDay.isNotEmpty) return '${every ? 'every day' : days.map((d) => _dayLong[d - 1]).join(', ')}, with times of their own each day';
   if (ps == null) return every ? 'every day' : days.map((d) => _dayLong[d - 1]).join(', ');
   final times = [
     for (final p in ps)
