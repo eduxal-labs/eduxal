@@ -365,6 +365,15 @@ void endWaiverNow(SchoolCtx s, Map<String, Object?> w, String who) => s.sync.act
   local: (l) => upd(l, s.db, 'waivers', {'id': w['id'], 'ended': DateTime.now().millisecondsSinceEpoch}),
 );
 
+/// waivers.delete with its local change, for a waiver nobody approved yet (the caller asked first).
+void deleteWaiverNow(SchoolCtx s, Map<String, Object?> w, String who) => s.sync.act(
+  'waivers',
+  'delete',
+  WaiversDelete(id: w['id'] as List<int>),
+  what: 'Deleted a waiver for $who',
+  local: (l) => l.remove('waivers', {'id': w['id']}),
+);
+
 Future<void> approveWaiver(BuildContext context, Map<String, Object?> w, String who) async {
   final s = School.of(context);
   final ok = await confirm(context, title: 'Approve this waiver?', body: 'It comes off $who\'s open invoices, and guardians see the new balance.', yes: 'Approve');
@@ -379,13 +388,7 @@ Future<void> endWaiver(BuildContext context, Map<String, Object?> w, String who)
   if (w['staff'] == null) {
     final ok = await confirm(context, title: 'Delete this waiver?', body: 'It was never approved, so no invoice changes.', yes: 'Delete', danger: true);
     if (!ok) return;
-    s.sync.act(
-      'waivers',
-      'delete',
-      WaiversDelete(id: w['id'] as List<int>),
-      what: 'Deleted a waiver for $who',
-      local: (l) => l.remove('waivers', {'id': w['id']}),
-    );
+    deleteWaiverNow(s, w, who);
     done('Waiver deleted.', offline: !s.sync.online);
     return;
   }

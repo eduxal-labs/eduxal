@@ -12,10 +12,12 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
+import '../ui/paging.dart';
 import '../ui/scope.dart';
 import 'office.dart';
 import 'office_a_common.dart' show devGo;
 import 'office_b_common.dart';
+import 'fees_optional.dart' show structureStudents;
 import 'office_b_fees.dart';
 import 'academics.dart' show scopedTerm;
 import 'mpesa.dart';
@@ -213,6 +215,7 @@ class _FeesAreaState extends State<FeesArea> {
                         id: hexOf(r['id']),
                         item: Item(
                           icon: Icons.sms_failed_outlined,
+                          leading: studentFace(r['student'], r['sname']),
                           tint: Tint.red,
                           title: '${cash(s, r['amount'] as int?)} · ${r['sname'] ?? 'a student'}',
                           meta: '${r['status'] == 4 ? 'No answer' : requestResult(r['result'] as String?)} · ${r['phone']} · ${ago(r['updated'] as int?)}',
@@ -247,6 +250,7 @@ class _FeesAreaState extends State<FeesArea> {
               for (final p in rows)
                 Row4(
                   [(p['sname'] as String?) ?? '—', cash(s, p['amount'] as int?), methodName(p['method']), p['status'] == 2 ? 'Reversed' : when(p['paid'] as int?)],
+                  leading: studentFace(p['student'], p['sname'], size: 34),
                   title: (p['sname'] as String?) ?? 'Payment',
                   meta: '${methodName(p['method'])} · ${when(p['paid'] as int?)}${p['status'] == 2 ? ' · reversed' : ''}',
                   right: cash(s, p['amount'] as int?),
@@ -279,6 +283,35 @@ class _FeesAreaState extends State<FeesArea> {
                     if (f['state'] == null || (f['state'] == 'needs' ? st['needs'] == 1 : '${(st['status'] as int?) ?? 0}' == f['state'])) st,
                 ],
                 keyOf: (st) => hexOf(st['id']),
+                actions: [
+                  // The same per-row functions the structure's own page runs, so permissions, the offline queue and the history are the same.
+                  if (s.access.anywhere('structures', 'publish'))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.send,
+                      label: 'Publish',
+                      done: 'published',
+                      reason: (st) => structurePublishProblem(s, st) ?? (s.access.can('structures', 'publish', structurePlaces(st)) ? null : 'you may not publish it'),
+                      ask: BulkAsk(title: 'Publish these fee structures? An invoice is made for every student each applies to, guardians see them, and they cannot be edited afterwards.', yes: 'Publish', names: (st) => '${st['name']}: ${appliesTo(d.db, st)}, ${cash(s, perStudent(d.db, st['id']))} each'),
+                      total: (rows) => cash(s, [for (final st in rows) perStudent(d.db, st['id']) * structureStudents(d.db, st).length].fold<int>(0, (a, b) => a + b)),
+                      run: (st) async {
+                        publishStructureNow(s, structureWithLines(d.db, st), const {});
+                        return null;
+                      },
+                    ),
+                  if (s.access.anywhere('structures', 'close'))
+                    BulkAction<Map<String, Object?>>(
+                      icon: LucideIcons.circleStop,
+                      label: 'Close',
+                      danger: true,
+                      done: 'closed',
+                      reason: (st) => ((st['status'] as int?) ?? 0) >= 2 ? 'already closed' : (s.access.can('structures', 'close', structurePlaces(st)) ? null : 'you may not close it'),
+                      ask: BulkAsk(title: 'Close these fee structures? No more invoices are made from them, also not for students who join later. Drafts are discarded. Invoices already made stay.', yes: 'Close', names: (st) => '${st['name']}: ${structureState(st['status'])}'),
+                      run: (st) async {
+                        closeStructureNow(s, st);
+                        return null;
+                      },
+                    ),
+                ],
                 builder: (context, rows, sel) => TableGroup(
                   title: 'Fee structures',
                   top: 18,
@@ -288,6 +321,7 @@ class _FeesAreaState extends State<FeesArea> {
                     for (final st in rows)
                       Row4(
                         [(st['name'] as String?) ?? '', appliesTo(d.db, st), cash(s, perStudent(d.db, st['id'])), st['needs'] == 1 ? 'Needs a term' : structureState(st['status'])],
+                        id: hexOf(st['id']),
                         title: (st['name'] as String?) ?? '',
                         meta: '${appliesTo(d.db, st)} · ${cash(s, perStudent(d.db, st['id']))} per student',
                         right: st['needs'] == 1 ? 'Needs a term' : structureState(st['status']),
@@ -360,7 +394,9 @@ class _FeesAreaState extends State<FeesArea> {
                       },
                     ),
                 ],
-                builder: (context, rows, sel) => TableGroup(
+                builder: (context, all, sel) => Paged<Owing>(
+                  rows: all,
+                  build: (rows) => TableGroup(
                   title: 'Unpaid',
                   top: 18,
                   cols: const [Col('Student', 3), Col('Class', 2), Col('Owes', 2), Col('Invoice', 2)],
@@ -370,6 +406,7 @@ class _FeesAreaState extends State<FeesArea> {
                       Row4(
                         [o.name, o.stream == null ? 'No class' : streamName(d.db, o.stream!), cash(s, o.balance), sentWords(o.sent)],
                         id: o.student,
+                        leading: studentFace(bytesOf(o.student), o.name, size: 34),
                         title: o.name,
                         meta: '${o.stream == null ? 'No class' : streamName(d.db, o.stream!)} · ${sentWords(o.sent)}${o.inApp == 0 ? ' · no guardian in the app' : ''}',
                         right: cash(s, o.balance),
@@ -379,6 +416,7 @@ class _FeesAreaState extends State<FeesArea> {
                         onTap: () => openStudentFees(context, o.student),
                       ),
                   ],
+                  ),
                 ),
               );
         return AreaPage(
@@ -457,6 +495,7 @@ Widget waiversSection(BuildContext context, FeesData d, bool canWaive) {
     final what = waiverLine(s, w, kind: w['ended'] != null), lasts = waiverLasts(d.db, w), name = (w['sname'] as String?) ?? '';
     return Row4(
       [name, what, lasts, state],
+      leading: studentFace(w['student'], name, size: 34),
       id: w['ended'] == null ? hexOf(w['id']) : null,
       title: name,
       meta: '$what · $lasts',
@@ -499,6 +538,19 @@ Widget waiversSection(BuildContext context, FeesData d, bool canWaive) {
           ask: BulkAsk(title: 'Approve these waivers? They come off open invoices, and guardians see the new balance.', yes: 'Approve', names: (w) => '${w['sname']}: ${waiverLine(s, w)}'),
           run: (w) async {
             approveWaiverNow(s, w, '${w['sname']}');
+            return null;
+          },
+        ),
+      if (s.access.anywhere('waivers', 'delete'))
+        BulkAction<Map<String, Object?>>(
+          icon: LucideIcons.trash2,
+          label: 'Delete',
+          danger: true,
+          done: 'deleted',
+          reason: (w) => w['ended'] != null ? 'already ended, it stays on record' : (w['staff'] != null ? 'in force: end it instead' : null),
+          ask: BulkAsk(title: 'Delete these waivers? They were never approved, so no invoice changes.', yes: 'Delete', names: (w) => '${w['sname']}: ${waiverLine(s, w)}'),
+          run: (w) async {
+            deleteWaiverNow(s, w, '${w['sname']}');
             return null;
           },
         ),

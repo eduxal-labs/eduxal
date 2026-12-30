@@ -492,6 +492,7 @@ class _DispensaryPageState extends State<DispensaryPage> {
         for (final d in rows)
           Item(
             icon: Icons.healing_outlined,
+            leading: studentFace(d['student'], d['sname']),
             tint: d['override'] != null ? Tint.red : Tint.teal,
             title: '${d['name']} × ${d['qty']}',
             meta: [d['sname'], if (d['dose'] != null) d['dose'], shortDate(d['given'] as int?), if (d['override'] != null) 'allergy reason: ${d['override']}'].join(' · '),

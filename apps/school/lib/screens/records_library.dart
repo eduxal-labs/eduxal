@@ -8,6 +8,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/paging.dart';
 import 'records_words.dart';
 import '../ui/lists.dart';
 import '../ui/scope.dart';
@@ -82,7 +83,9 @@ List<Widget> booksList(BuildContext context, SchoolCtx s) {
     ];
   }
   final a = s.access;
-  final counts = {for (final b in books) hexOf(b['id']): copyCounts(s.db, b['id']!)};
+  // counted when a row is drawn or a filter needs it, not for every book up front
+  final cache = <String, ({int total, int shelf, int out, int lost, int damaged})>{};
+  ({int total, int shelf, int out, int lost, int damaged}) count(Map<String, Object?> b) => cache.putIfAbsent(hexOf(b['id']), () => copyCounts(s.db, b['id']!));
   return [
     ManagedList<Map<String, Object?>>(
       id: 'books',
@@ -98,7 +101,7 @@ List<Widget> booksList(BuildContext context, SchoolCtx s) {
           if ((f['subject'] == null || b['subject'] == f['subject']) &&
               (f['category'] == null || b['category'] == f['category']) &&
               (f['shelf'] == null || b['shelf'] == f['shelf']) &&
-              (f['avail'] == null || (f['avail'] == 'in' ? counts[hexOf(b['id'])]!.shelf > 0 : (f['avail'] == 'none' ? counts[hexOf(b['id'])]!.shelf == 0 : counts[hexOf(b['id'])]!.out > 0))))
+              (f['avail'] == null || (f['avail'] == 'in' ? count(b).shelf > 0 : (f['avail'] == 'none' ? count(b).shelf == 0 : count(b).out > 0))))
             b,
       ],
       keyOf: (b) => hexOf(b['id']),
@@ -146,17 +149,19 @@ List<Widget> booksList(BuildContext context, SchoolCtx s) {
             },
           ),
       ],
-      builder: (context, rows, sel) => Group(
+      builder: (context, rows, sel) => Paged<Map<String, Object?>>(
+        rows: rows,
+        build: (shown) => Group(
         title: 'Books',
         count: rows.length,
         empty: 'No book matches.',
         children: [
-          for (final b in rows)
+          for (final b in shown)
             SelectableItem(
               id: hexOf(b['id']),
               item: () {
                 // Total, Available and Loaned; lost or damaged only when there are some
-                final n = counts[hexOf(b['id'])]!;
+                final n = count(b);
                 return Item(
                   icon: RIcons.book,
                   title: b['title'] as String,
@@ -171,6 +176,7 @@ List<Widget> booksList(BuildContext context, SchoolCtx s) {
               }(),
             ),
         ],
+      ),
       ),
     ),
   ];
@@ -345,12 +351,14 @@ class BookPage extends StatelessWidget {
                   },
                 ),
             ],
-            builder: (context, rows, sel) => Group(
+            builder: (context, rows, sel) => Paged<Map<String, Object?>>(
+              rows: rows,
+              build: (shown) => Group(
               title: 'Copies',
               count: rows.length,
               empty: 'No copies yet.',
               children: [
-                for (final c in rows)
+                for (final c in shown)
                   SelectableItem(
                     id: hexOf(c['id']),
                     item: Item(
@@ -363,6 +371,7 @@ class BookPage extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
             ),
           ),
         ],
