@@ -289,23 +289,19 @@ class _VoicePageState extends State<VoicePage> {
 
   Future<void> _stop() async {
     final i = _active;
-    debugPrint('voice: stop phase=$_phase active=$i');
     if (i == null || _phase != _Phase.rec) return;
     _timer?.cancel();
     final secs = _ticks / 10;
     // The microphone stops first, so no more than the tap is recorded.
     final taken = _mic.stop();
     _partEnd = null;
-    final cleanup = Future.wait<void>([
-      Future.sync(() => _levelSub?.cancel()),
-      Future.sync(() => _video?.pause()),
-    ]);
+    unawaited(_levelSub?.cancel());
     _levelSub = null;
+    unawaited(_video?.pause());
     String? warn;
     Uint8List? bytes;
     try {
       bytes = await taken;
-      await cleanup;
     } on MicException catch (e) {
       warn = micMessage(e.problem);
     } catch (_) {

@@ -9,6 +9,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -457,7 +458,15 @@ class _ScreenState extends State<_Screen> {
   }
 
   void _tick() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // A player can report from inside a frame (when the page is being taken down, it is paused): wait for the next.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
   }
 
   void _later() {
@@ -573,19 +582,24 @@ class _ScreenState extends State<_Screen> {
             final wide = box.maxWidth >= 520;
             return MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.3,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (d) {
-                  _tapX = d.localPosition.dx;
-                  _node.requestFocus();
-                },
-                onDoubleTapDown: (d) => _tapX = d.localPosition.dx,
-                onDoubleTap: () => _doubleTap(box.maxWidth),
-                onTap: shown ? _toggle : _show,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
                     ColoredBox(color: Colors.black, child: c.view()),
+                    // Taps on the picture itself (the buttons are above it, so they act at once): tap shows the
+                    // controls or pauses, a double tap on the left or right side jumps.
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (d) {
+                          _tapX = d.localPosition.dx;
+                          _node.requestFocus();
+                        },
+                        onDoubleTapDown: (d) => _tapX = d.localPosition.dx,
+                        onDoubleTap: () => _doubleTap(box.maxWidth),
+                        onTap: shown ? _toggle : _show,
+                      ),
+                    ),
                     if (_flash != null)
                       IgnorePointer(
                         child: Align(
@@ -622,9 +636,11 @@ class _ScreenState extends State<_Screen> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            const DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54], stops: [0.5, 1]),
+                            const IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54], stops: [0.5, 1]),
+                                ),
                               ),
                             ),
                             Column(
@@ -653,8 +669,7 @@ class _ScreenState extends State<_Screen> {
                           ),
                         ),
                       ),
-                  ],
-                ),
+                ],
               ),
             );
           },
