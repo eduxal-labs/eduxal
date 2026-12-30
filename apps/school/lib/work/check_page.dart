@@ -271,7 +271,7 @@ class _CheckPageState extends State<CheckPage> {
               IconBtn(icon: LucideIcons.undo2, label: 'Undo swap', onPressed: d.canUndo ? _undo : null),
               const SizedBox(width: 6),
             ],
-            IconBtn(icon: _rubric ? LucideIcons.eyeOff : LucideIcons.eye, label: _rubric ? 'Hide answers' : 'Show answers', onPressed: one == null ? null : () => setState(() => _rubric = !_rubric)),
+            if (one != null) IconBtn(icon: _rubric ? LucideIcons.eyeOff : LucideIcons.eye, label: _rubric ? 'Hide answers' : 'Show answers', onPressed: () => setState(() => _rubric = !_rubric)),
           ];
           final title = d.same ? 'Check' : (one?.name ?? 'Check');
           final sub = d.same ? '${w.title} · ${w.streamName} · same for everyone' : (one == null ? '${w.title} · ${w.streamName} · different for each student' : '${w.title} · ${one.number.isEmpty ? '' : 'Adm ${one.number} · '}${one.entries.length} questions · ${one.marks} marks');
@@ -350,26 +350,22 @@ class _CheckPageState extends State<CheckPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text('Question ${i + 1}', style: Ex.text(size: 14.5, weight: FontWeight.w700)),
-                          Pill('${e.marks} ${e.marks == 1 ? 'mark' : 'marks'}'),
-                          if (e.meta != null) Pill(difficultyWords(e.difficulty)),
-                          if (_topicName(s, e) != null) Pill(_topicName(s, e)!, tint: Tint.muted),
-                          if (e.unreviewed) const Pill('Not reviewed', tint: Tint.amber),
-                          if (p.locked.contains(e.id)) const Pill('Kept', tint: Tint.teal),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (e.meta != null) Pill(difficultyWords(e.difficulty)),
+                            if (_topicName(s, e) != null) Pill(_topicName(s, e)!, tint: Tint.muted),
+                            if (e.unreviewed) const Pill('Not reviewed', tint: Tint.amber),
+                            if (p.locked.contains(e.id)) const Pill('Kept', tint: Tint.teal),
+                          ],
+                        ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
+                    const SizedBox(width: 8),
                     if (!widget.readOnly) ...[
                       IconBtn(icon: LucideIcons.shuffle, label: 'Swap', hint: 'Swap question ${i + 1}', onPressed: () => _swap(p, i)),
                       const SizedBox(width: 6),

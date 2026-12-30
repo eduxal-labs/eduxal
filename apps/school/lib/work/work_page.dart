@@ -315,7 +315,7 @@ class _WorkPageState extends State<WorkPage> {
               for (final m in more)
                 PopupMenuItem(
                   value: m.$1,
-                  child: Row(children: [Icon(m.$3, size: 18, color: m.$1 == 'delete' ? Ex.redInk : Ex.ink), const SizedBox(width: 10), Text(m.$2, style: Ex.text(size: 14.5, color: m.$1 == 'delete' ? Ex.redInk : Ex.ink))]),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(m.$3, size: 18, color: m.$1 == 'delete' ? Ex.redInk : Ex.ink), const SizedBox(width: 10), Flexible(child: Text(m.$2, style: Ex.text(size: 14.5, color: m.$1 == 'delete' ? Ex.redInk : Ex.ink)))]),
                 ),
             ],
             child: const SizedBox(
@@ -502,7 +502,7 @@ class _WorkPageState extends State<WorkPage> {
             onSelected: (v) => menu.firstWhere((m) => m.$1 == v).$4(),
             itemBuilder: (_) => [
               for (final m in menu)
-                PopupMenuItem(value: m.$1, child: Row(children: [Icon(m.$3, size: 18, color: Ex.ink), const SizedBox(width: 10), Text(m.$2, style: Ex.text(size: 14.5))])),
+                PopupMenuItem(value: m.$1, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(m.$3, size: 18, color: Ex.ink), const SizedBox(width: 10), Flexible(child: Text(m.$2, style: Ex.text(size: 14.5)))])),
             ],
             child: const SizedBox(width: 44, height: 44, child: Center(child: Icon(LucideIcons.ellipsisVertical, size: 19, color: Ex.ink))),
           );
@@ -512,14 +512,25 @@ class _WorkPageState extends State<WorkPage> {
       name: r.name,
       photo: r.photo,
       meta: [if (r.number > 0) 'Adm ${r.number}', if (r.unsure > 0) '${plural(r.unsure, 'mark')} to review', ?r.message].join(' · '),
-      right: wide ? r.scoreWords : null,
-      rightTint: r.unsure > 0 ? Tint.amber : Tint.ink,
       tag: wide ? null : r.scoreWords,
       tagTint: r.unsure > 0 ? Tint.amber : Tint.teal,
       waiting: r.waiting,
       onTap: readable ? () => openQuestions(context, item, r.id) : null,
+      // On wide screens every row's tools sit in one column of the same width, so the rows line up.
       trailing: wide
-          ? Row(mainAxisSize: MainAxisSize.min, children: [if (!w.draft) ...[read, const SizedBox(width: 6), print, const SizedBox(width: 10)], mark, ?menuButton])
+          ? SizedBox(
+              width: 330,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  SizedBox(width: 64, child: Text(r.scoreWords ?? '', textAlign: TextAlign.right, style: Ex.text(size: 13.5, weight: FontWeight.w700, color: r.unsure > 0 ? Tint.amber.fg : Ex.ink))),
+                  const SizedBox(width: 10),
+                  if (!w.draft) ...[read, const SizedBox(width: 6), print, const SizedBox(width: 10)],
+                  SizedBox(width: 64, child: Center(child: mark)),
+                  menuButton ?? const SizedBox(width: 44),
+                ],
+              ),
+            )
           : Row(mainAxisSize: MainAxisSize.min, children: [mark, ?menuButton]),
       footer: wide || w.draft
           ? null

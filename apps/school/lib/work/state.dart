@@ -176,7 +176,7 @@ WorkState workState(Db db, Work w, {int waitingUploads = 0, int failedUploads = 
         ? ScanMark.busy
         : mine.isEmpty
         ? (scored ? ScanMark.complete : ScanMark.none)
-        : (state.complete && (of == 0 || missing.isEmpty) ? ScanMark.complete : ScanMark.partial);
+        : (of > 0 ? (missing.isEmpty ? ScanMark.complete : ScanMark.partial) : (state.complete ? ScanMark.complete : ScanMark.partial));
     rows.add(StudentRow(
       id: id,
       name: (p['name'] as String?) ?? '',
