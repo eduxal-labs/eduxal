@@ -379,7 +379,7 @@ class _ScoresPageState extends State<ScoresPage> {
         title: 'Enter scores by hand',
         children: [
           SizedBox(height: 16),
-          Note('This work is not one you teach.', tint: Tint.muted),
+          Note('This work is not on this device, or you may not open it.', tint: Tint.muted),
         ],
       );
     }

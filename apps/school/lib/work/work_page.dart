@@ -512,8 +512,10 @@ class _WorkPageState extends State<WorkPage> {
       name: r.name,
       photo: r.photo,
       meta: [if (r.number > 0) 'Adm ${r.number}', if (r.unsure > 0) '${plural(r.unsure, 'mark')} to review', ?r.message].join(' · '),
-      right: r.scoreWords,
+      right: wide ? r.scoreWords : null,
       rightTint: r.unsure > 0 ? Tint.amber : Tint.ink,
+      tag: wide ? null : r.scoreWords,
+      tagTint: r.unsure > 0 ? Tint.amber : Tint.teal,
       waiting: r.waiting,
       onTap: readable ? () => openQuestions(context, item, r.id) : null,
       trailing: wide
@@ -523,7 +525,7 @@ class _WorkPageState extends State<WorkPage> {
           ? null
           : Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Row(children: [read, const SizedBox(width: 8), print]),
+              child: Wrap(spacing: 8, runSpacing: 4, children: [read, print]),
             ),
     );
   }

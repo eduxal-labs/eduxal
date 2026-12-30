@@ -6,6 +6,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:file_picker/file_picker.dart';
@@ -73,11 +75,11 @@ Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, bool gaps = 
       final pdf = await buildPapers(info, made, store, space: space, pagesOut: counts);
       // The school keeps how many pages each printed paper has, so a missing page is known before the first scan.
       if (space) tellPages(s, w, counts);
-      if (!await _save('Save the papers for $one', '$name.pdf', pdf)) return;
+      if (!await saveFile('Save the papers for $one', '$name.pdf', pdf)) return;
     }
     if (withScheme) {
       final sheet = await buildScheme(info, made, store);
-      if (!await _save('Save the marking scheme', '$name-marking-scheme.pdf', sheet)) return;
+      if (!await saveFile('Save the marking scheme', '$name-marking-scheme.pdf', sheet)) return;
     }
     if (!papers) return done('Marking scheme saved.');
     done(space ? 'Papers saved. Print them on A4 at 100% (actual size) so the answer spaces and QR codes come out right.' : 'Papers saved. They have no answer spaces: the answers go in an exercise book.');
@@ -114,6 +116,10 @@ void tellPages(SchoolCtx s, WorkSpec w, Map<String, int> counts) {
     },
   );
 }
+
+/// Where a finished PDF goes: asks where to save it. Tests put their own here, to see that nothing is saved unless someone asked.
+@visibleForTesting
+Future<bool> Function(String title, String file, Uint8List bytes) saveFile = _save;
 
 Future<bool> _save(String title, String file, Uint8List bytes) async {
   final path = await FilePicker.platform.saveFile(dialogTitle: title, fileName: file, type: FileType.custom, allowedExtensions: const ['pdf'], bytes: bytes);
