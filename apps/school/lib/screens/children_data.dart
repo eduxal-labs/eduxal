@@ -459,7 +459,8 @@ String methodName(int m) => switch (m) {
   1 => 'M-Pesa',
   2 => 'Bank',
   3 => 'Cheque',
-  4 => 'Sponsor',
+  4 => 'Card',
+  5 => 'Other',
   _ => 'Payment',
 };
 

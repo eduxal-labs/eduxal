@@ -15,6 +15,9 @@ bool hasFinance(Access a) =>
     a.officeAreas.any((x) => x.key == 'fees') ||
     a.anywhere('expenses', 'list') ||
     a.anywhere('tallies', 'view') ||
+    a.anywhere('ledger', 'dashboard') ||
+    a.anywhere('ledger', 'view') ||
+    a.anywhere('ledger', 'reports') ||
     a.anywhere('runs', 'list') ||
     a.anywhere('purchases', 'approve') ||
     a.anywhere('purchases', 'release') ||
