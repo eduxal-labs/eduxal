@@ -15,6 +15,7 @@ import '../content/pages.dart';
 import '../data/access.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'area_requests.dart' show RequestsRow;
 import 'classes_comments.dart';
@@ -40,81 +41,154 @@ class ClassesScreen extends StatelessWidget {
         query: (db, s) => _Overview.load(s),
         builder: (context, v) {
           final wide = isWide(context);
-          final streams = Group(
-            title: 'My classes',
-            empty: 'You have no classes at this school yet.',
-            children: [
-              if (v.canSetWork && wide)
-                Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework for a class you teach', onTap: () => openNewWork(context)),
+          final streams = ManagedList<_StreamRow>(
+            id: 'my-classes',
+            what: 'classes',
+            specs: [
+              const FilterSpec('state', 'Needs', [('due', 'Register due'), ('review', 'To review'), ('scans', 'Scans due'), ('done', 'Register taken')]),
+              const FilterSpec('role', 'I am', [('cover', 'Covering'), ('own', 'On my own classes')]),
+            ],
+            rowsFor: (f) => [
               for (final r in v.streams)
-                Item(
-                  icon: Icons.menu_book_outlined,
-                  tint: r.cover != null ? Tint.amber : Tint.ink,
-                  title: r.name,
-                  tag: r.cover != null ? 'Cover' : null,
-                  tagTint: Tint.amber,
-                  meta: r.meta,
-                  right: r.state,
-                  rightTint: r.stateTint,
-                  onTap: () => openStream(context, r.id),
-                ),
+                if (_needs(r, f['state']) && (f['role'] == null || (f['role'] == 'cover') == (r.cover != null)))
+                  r,
             ],
+            keyOf: (r) => r.id,
+            empty: Group(
+              title: 'My classes',
+              empty: 'You have no classes at this school yet.',
+              children: [
+                if (v.canSetWork && wide) Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework for a class you teach', onTap: () => openNewWork(context)),
+              ],
+            ),
+            builder: (context, rows, sel) => Group(
+              title: 'My classes',
+              empty: 'You have no classes at this school yet.',
+              children: [
+                if (v.canSetWork && wide)
+                  Item(icon: Icons.add, tint: Tint.teal, title: 'Set new work', meta: 'Assessment or homework for a class you teach', onTap: () => openNewWork(context)),
+                for (final r in rows)
+                  Item(
+                    icon: Icons.menu_book_outlined,
+                    tint: r.cover != null ? Tint.amber : Tint.ink,
+                    title: r.name,
+                    tag: r.cover != null ? 'Cover' : null,
+                    tagTint: Tint.amber,
+                    meta: r.meta,
+                    right: r.state,
+                    rightTint: r.stateTint,
+                    onTap: () => openStream(context, r.id),
+                  ),
+              ],
+            ),
           );
-          final marking = Group(
-            title: 'Marking',
-            top: wide ? 0 : 22,
-            empty: 'Nothing to mark right now.',
-            children: [
+          final marking = ManagedList<Work>(
+            id: 'my-marking',
+            what: 'work',
+            specs: [
+              FilterSpec('class', 'Class', [for (final n in {for (final w in v.marking) w.streamName}) (n, n)]),
+              const FilterSpec('state', 'Needs', [('review', 'Review'), ('scan', 'Scans')]),
+            ],
+            rowsFor: (f) => [
               for (final w in v.marking)
-                Item(
-                  icon: w.unsure > 0 ? Icons.rate_review_outlined : Icons.document_scanner_outlined,
-                  tint: w.unsure > 0 ? Tint.amber : Tint.ink,
-                  title: w.title,
-                  meta: [w.streamName, w.state, if ((sheets[w.id] ?? 0) > 0) '${plural(sheets[w.id]!, 'sheet')} to upload'].join(' · '),
-                  onTap: () => w.unsure > 0 ? openReview(context, w.id) : openScan(context, w.id),
-                ),
+                if ((f['class'] == null || w.streamName == f['class']) && (f['state'] == null || (f['state'] == 'review') == (w.unsure > 0))) w,
             ],
+            keyOf: (w) => w.id,
+            empty: Group(title: 'Marking', top: wide ? 0 : 22, empty: 'Nothing to mark right now.', children: const []),
+            builder: (context, rows, sel) => Group(
+              title: 'Marking',
+              top: wide ? 0 : 22,
+              empty: 'Nothing to mark right now.',
+              children: [
+                for (final w in rows)
+                  Item(
+                    icon: w.unsure > 0 ? Icons.rate_review_outlined : Icons.document_scanner_outlined,
+                    tint: w.unsure > 0 ? Tint.amber : Tint.ink,
+                    title: w.title,
+                    meta: [w.streamName, w.state, if ((sheets[w.id] ?? 0) > 0) '${plural(sheets[w.id]!, 'sheet')} to upload'].join(' · '),
+                    onTap: () => w.unsure > 0 ? openReview(context, w.id) : openScan(context, w.id),
+                  ),
+              ],
+            ),
           );
-          final exams = Group(
-            title: 'Exam marks',
-            children: [
-              for (final p in papersToMark(s))
-                Item(
-                  icon: Icons.fact_check_outlined,
-                  tint: p.entered >= p.students ? Tint.teal : Tint.amber,
-                  title: p.title,
-                  meta: '${p.streamName} · ${p.entered} of ${p.students} marks in',
-                  onTap: () => go(context, PaperMarksPage(paper: p.paper, stream: p.stream)),
-                ),
+          final papers = papersToMark(s);
+          final exams = ManagedList<dynamic>(
+            id: 'my-exam-marks',
+            what: 'papers',
+            specs: [
+              FilterSpec('class', 'Class', [for (final n in {for (final p in papers) p.streamName}) (n, n)]),
+              const FilterSpec('state', 'Marks', [('in', 'All in'), ('left', 'Still to enter')]),
             ],
+            rowsFor: (f) => [
+              for (final p in papers)
+                if ((f['class'] == null || p.streamName == f['class']) && (f['state'] == null || (f['state'] == 'in') == (p.entered >= p.students))) p,
+            ],
+            keyOf: (p) => '${p.paper}-${p.stream}',
+            builder: (context, rows, sel) => Group(
+              title: 'Exam marks',
+              children: [
+                for (final p in rows)
+                  Item(
+                    icon: Icons.fact_check_outlined,
+                    tint: p.entered >= p.students ? Tint.teal : Tint.amber,
+                    title: p.title,
+                    meta: '${p.streamName} · ${p.entered} of ${p.students} marks in',
+                    onTap: () => go(context, PaperMarksPage(paper: p.paper, stream: p.stream)),
+                  ),
+              ],
+            ),
           );
-          final comments = Group(
-            title: 'Report comments',
-            children: [
+          final comments = ManagedList<_Comments>(
+            id: 'my-comments',
+            what: 'classes',
+            specs: [
+              FilterSpec('class', 'Class', [for (final n in {for (final c in v.comments) c.streamName}) (n, n)]),
+              const FilterSpec('state', 'Comments', [('missing', 'Still to write'), ('done', 'All written')]),
+            ],
+            rowsFor: (f) => [
               for (final c in v.comments)
-                Item(
-                  icon: Icons.edit_note,
-                  tint: c.missing > 0 ? Tint.amber : Tint.teal,
-                  title: '${c.streamName} · ${c.title}',
-                  meta: '${c.written} of ${c.total} written',
-                  onTap: () => openComments(context, c.stream),
-                ),
+                if ((f['class'] == null || c.streamName == f['class']) && (f['state'] == null || (f['state'] == 'missing') == (c.missing > 0))) c,
             ],
+            keyOf: (c) => '${c.stream}-${c.title}',
+            builder: (context, rows, sel) => Group(
+              title: 'Report comments',
+              children: [
+                for (final c in rows)
+                  Item(
+                    icon: Icons.edit_note,
+                    tint: c.missing > 0 ? Tint.amber : Tint.teal,
+                    title: '${c.streamName} · ${c.title}',
+                    meta: '${c.written} of ${c.total} written',
+                    onTap: () => openComments(context, c.stream),
+                  ),
+              ],
+            ),
           );
-          return SectionPage(
+          return NoChrome(child: SectionPage(
             fab: v.canSetWork && !wide ? AddFab(tooltip: 'Set new work', onPressed: () => openNewWork(context), make: const Make('assessments')) : null,
             rail: wide ? [Narrow(marking), Narrow(exams), Narrow(comments)] : const [],
             children: [
-              const Heading('Classes'),
               streams,
               if (!wide) ...[marking, exams, comments],
               const RequestsRow(area: 'classes'),
             ],
-          );
+          ));
         },
       ),
     );
   }
+}
+
+/// Whether a class row is in the "Needs" filter ([need] null: no filter).
+bool _needs(_StreamRow r, String? need) {
+  final st = r.state ?? '';
+  return switch (need) {
+    null => true,
+    'due' => st == 'Register due',
+    'review' => st.endsWith('to review'),
+    'scans' => st == 'Scans due',
+    _ => st.startsWith('Taken'),
+  };
 }
 
 class _StreamRow {
