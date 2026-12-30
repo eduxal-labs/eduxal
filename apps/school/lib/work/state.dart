@@ -46,6 +46,7 @@ class StudentRow {
     this.released = false,
     this.waiting = false,
     this.hasPaper = true,
+    this.stopped = false,
     this.pages = const [],
     this.message,
   });
@@ -64,6 +65,9 @@ class StudentRow {
   final int of;
   final List<int> missing;
   final List<int> pages;
+
+  /// Does not take the subject (any more) but has a paper, a page, a mark or an absence of this work, so is still here.
+  final bool stopped;
 
   /// What the paper still lacks, in plain words ("Page 2 of 3 is missing"), or null.
   final String? message;
@@ -144,6 +148,7 @@ WorkState workState(Db db, Work w, {int waitingUploads = 0, int failedUploads = 
   final item = bytesOf(w.id);
   // Those who take the subject (a joint subject's member), and whoever has a paper, a page, a mark or an absence of it, though they stopped taking it.
   final takes = workStudentsOf(db, w.id);
+  final stoppedBy = takersOfWork(db, w.id);
   final present = [
     for (final r in db.select('SELECT st.id, st.name, st.number, st.photo FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [bytesOf(w.stream)]))
       if (takes == null || takes(hexOf(r['id']))) r,
@@ -201,6 +206,7 @@ WorkState workState(Db db, Work w, {int waitingUploads = 0, int failedUploads = 
       released: res?['released'] != null,
       waiting: waiting.contains(id),
       hasPaper: w.shared ? (w.list != null) : pins.containsKey(id),
+      stopped: stoppedBy != null && !stoppedBy(id),
     ));
   }
   final here = rows.where((r) => !r.absent).toList();

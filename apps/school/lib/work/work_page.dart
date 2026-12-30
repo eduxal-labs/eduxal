@@ -512,7 +512,7 @@ class _WorkPageState extends State<WorkPage> {
       id: r.id,
       name: r.name,
       photo: r.photo,
-      meta: [if (r.number > 0) 'Adm ${r.number}', if (r.unsure > 0) '${plural(r.unsure, 'mark')} to review', ?r.message].join(' · '),
+      meta: [if (r.number > 0) 'Adm ${r.number}', if (r.stopped) 'Stopped the subject', if (r.unsure > 0) '${plural(r.unsure, 'mark')} to review', ?r.message].join(' · '),
       tag: wide ? null : r.scoreWords,
       tagTint: r.unsure > 0 ? Tint.amber : Tint.teal,
       waiting: r.waiting,
