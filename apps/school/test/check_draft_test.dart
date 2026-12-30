@@ -77,6 +77,24 @@ void main() {
   setUp(() => contentStoreFor = (_) => Bank(bank));
   tearDown(() => contentStoreFor = ContentStore.new);
 
+  test('a student who stops the subject while the work is a draft is not waited for', () async {
+    final s = await school(shared: false);
+    s.db.execute('UPDATE subjects SET optional = 1 WHERE id = ?', [cid(30)]);
+    for (final i in [0, 1, 2]) {
+      ins(s.db, 'takes', {'student': cid(100 + i), 'subject': cid(30), 'created': 1});
+    }
+    expect((await draftOf(s)).papers.length, 3);
+    s.db.execute('DELETE FROM takes WHERE student = ?', [cid(102)]);
+    final d = await draftOf(s);
+    expect([for (final p in d.papers) p.name], ['Student 1', 'Student 2']);
+    for (final p in d.papers) {
+      d.accept(only: {p.key});
+    }
+    expect(d.papers.every((p) => p.accepted), isTrue);
+    expect(workById(s.db, s.access, item)!.draft, isFalse, reason: 'ready once those who take it are accepted');
+    expect(s.db.count('SELECT count(*) FROM picks WHERE item = ?', [cid(70)]), 3, reason: 'and nothing was taken away');
+  });
+
   group('the same questions for everyone', () {
     test('one list, out of the work\'s marks, written to the school at once', () async {
       final s = await school();

@@ -35,8 +35,8 @@ String streamName(Db db, String hex) {
 }
 
 /// How many students a class has; with an [allocation], how many of them are taught in it (optional and joint subjects).
-int streamSize(Db db, String hex, {String? allocation}) {
-  final takes = allocation == null ? null : takersOf(db, allocation);
+int streamSize(Db db, String hex, {String? allocation, Takes Function()? all}) {
+  final takes = allocation == null ? null : takersOf(db, allocation, all: all);
   if (takes == null) return db.count('SELECT count(*) FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]);
   return db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(hex)]).where((r) => takes(hexOf(r['student']))).length;
 }
@@ -95,10 +95,12 @@ class Taught {
 
 List<Taught> taught(Db db, Access a, {String? stream}) {
   final out = <Taught>[];
+  Takes? choices;
+  Takes all() => choices ??= Takes.of(db);
   for (final t in a.liveTeaching) {
     if (stream != null && t.stream != stream) continue;
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [bytesOf(t.subject)]) as String?) ?? 'Subject';
-    out.add(Taught(t.allocation, t.stream, t.subject, sub, streamName(db, t.stream), streamSize(db, t.stream, allocation: t.allocation)));
+    out.add(Taught(t.allocation, t.stream, t.subject, sub, streamName(db, t.stream), streamSize(db, t.stream, allocation: t.allocation, all: all)));
   }
   out.sort((x, y) => x.label.compareTo(y.label));
   return out;
@@ -107,12 +109,14 @@ List<Taught> taught(Db db, Access a, {String? stream}) {
 /// The classes and subjects this user may make work for: whatever the school lets them, not only what they teach.
 List<Taught> makeable(Db db, Access a, {bool? homework}) {
   final out = <Taught>[];
+  Takes? choices;
+  Takes all() => choices ??= Takes.of(db);
   if (!_makesAnywhere(a)) return out;
   for (final r in db.select('SELECT id, stream, subject FROM allocations')) {
     final stream = hexOf(r['stream']), subject = hexOf(r['subject']);
     if (a.shut.contains(stream) || !subjectHasExams(db, subject) || !mayMakeWork(a, slotChain(db, stream, subject), homework: homework)) continue;
     final sub = (db.value('SELECT name FROM subjects WHERE id = ?', [r['subject']]) as String?) ?? 'Subject';
-    out.add(Taught(hexOf(r['id']), stream, subject, sub, streamName(db, stream), streamSize(db, stream, allocation: hexOf(r['id']))));
+    out.add(Taught(hexOf(r['id']), stream, subject, sub, streamName(db, stream), streamSize(db, stream, allocation: hexOf(r['id']), all: all)));
   }
   out.sort((x, y) => x.label.compareTo(y.label));
   return out;

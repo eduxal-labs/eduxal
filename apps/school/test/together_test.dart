@@ -76,6 +76,32 @@ void main() {
     expect(names(pupils(s.db, s.access, stream, allocation: alloc, item: item)), ['Student 1', 'Student 2', 'Student 3', 'Student 4']);
   });
 
+  test('one who stopped with only a paper is not waited for; what they handed in counts', () async {
+    final s = await optionalSchool();
+    final w = workById(s.db, s.access, item)!;
+    // Student 4 does not take it (any more) but has a paper; the three who do have their marks.
+    ins(s.db, 'picks', {'student': cid(103), 'item': cid(70), 'list': '[["aa","bb"]]', 'created': 1, 'accepted': 1, 'updated': 1});
+    for (final i in [0, 1, 2]) {
+      ins(s.db, 'results', {'student': cid(100 + i), 'item': cid(70), 'kind': 0, 'score': 10, 'status': 1, 'updated': 1});
+    }
+    var st = workState(s.db, w);
+    expect(st.rows.length, 4, reason: 'still shown');
+    expect(st.progress.present, 3);
+    expect(st.status, WorkStatus.done, reason: 'nobody else is waited for');
+    expect(st.rows.where((r) => Show.matches(Show.notScanned, r)), isEmpty);
+    ins(s.db, 'results', {'student': cid(103), 'item': cid(70), 'kind': 0, 'score': 20, 'status': 1, 'updated': 1});
+    st = workState(s.db, w);
+    expect(st.progress.present, 4);
+    expect(st.progress.average, 12.5, reason: 'a mark they have counts');
+  });
+
+  test('every class of the school is offered with how many take the subject there', () async {
+    final s = await optionalSchool();
+    ins(s.db, 'subjects', {'id': cid(33), 'grade': cid(10), 'name': 'English', 'position': 2});
+    ins(s.db, 'allocations', {'id': cid(41), 'stream': cid(20), 'subject': cid(33), 'teacher': bytesOf(me), 'weekly': 4, 'doubles': 0});
+    expect({for (final t in makeable(s.db, s.access)) t.subjectName: t.size}, {'Mathematics': 3, 'English': 5});
+  });
+
   testWidgets('the work page shows the three, "x of 3", and an absent mark for a taker only', (t) async {
     final s = await optionalSchool();
     ins(s.db, 'absences', {'student': cid(101), 'item': cid(70), 'staff': cid(3), 'created': 1});

@@ -258,7 +258,8 @@ class Draft extends ChangeNotifier {
     try {
       _restore();
       work = workById(s.db, s.access, work.id) ?? work;
-      final students = classPicks(s.db, work.stream, work.streamName, item: work.id);
+      // While nothing is accepted nobody has a paper yet: a draft is for those who take the subject, so one who stopped does not wait to be accepted.
+      final students = classPicks(s.db, work.stream, work.streamName, item: work.id, kept: !work.draft);
       final lists = <String, List<Pinned>>{};
       final locks = <String, Set<String>>{};
       final accepted = <String, bool>{};

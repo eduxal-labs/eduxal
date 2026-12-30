@@ -175,6 +175,7 @@ class _WorkPageState extends State<WorkPage> {
       _ => Tint.ink,
     };
     final complete = st.rows.where((r) => r.mark == ScanMark.complete && !r.hasScore || (r.hasScore && !r.absent)).length;
+    final away = st.rows.where((r) => r.absent).length;
     Widget stat(String label, String value, {Tint? t}) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -225,7 +226,7 @@ class _WorkPageState extends State<WorkPage> {
                 child: LinearProgressIndicator(value: p.present == 0 ? 0 : p.marked / p.present, minHeight: 5, backgroundColor: const Color(0xFFE9EBF1), color: Ex.teal),
               ),
               const SizedBox(height: 6),
-              Text('$complete of ${p.present} complete${st.progress.present < st.rows.length ? ' · ${plural(st.rows.length - st.progress.present, 'student')} absent' : ''}', key: const Key('complete'), style: Ex.text(size: 12.5, color: kMuted)),
+              Text('$complete of ${p.present} complete${away > 0 ? ' · ${plural(away, 'student')} absent' : ''}', key: const Key('complete'), style: Ex.text(size: 12.5, color: kMuted)),
             ],
           ],
         ],
