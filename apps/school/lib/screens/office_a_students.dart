@@ -561,6 +561,7 @@ class StudentPage extends StatelessWidget {
             if (flagged > 0) (text: 'A curriculum number is not a whole number', tone: Tone.wait),
           ],
           actions: [
+            if (mayEditStudent(s, student, current == null ? null : hexOf(current['stream']))) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => openStudentEdit(context, student)),
             if (canMove)
               Tip(
                 icon: Icons.swap_horiz,
@@ -580,7 +581,6 @@ class StudentPage extends StatelessWidget {
             if (canLodge) Tip(icon: RIcons.bed, label: 'Day or boarding', onPressed: () => _lodging(context, name, boarder, d.bed != null)),
             if (canPlaceBed) Tip(icon: LucideIcons.bedDouble, label: 'Place in a cube', onPressed: () => placeStudent(context, student, name)),
             if (mayShowIdCard(s, student, chain)) Tip(icon: LucideIcons.idCard, label: 'ID', onPressed: () => go(context, StudentIdPage(student: student))),
-            if (mayEditStudent(s, student, current == null ? null : hexOf(current['stream']))) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => openStudentEdit(context, student)),
             if (canPhoto)
               Tip(
                 icon: Icons.photo_camera_outlined,

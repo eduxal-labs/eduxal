@@ -9,6 +9,8 @@ import 'package:http/testing.dart';
 import 'dart:typed_data';
 import 'package:eduxal_school/proto/sync.pb.dart' as pb;
 import 'package:eduxal_school/screens/file_queue.dart' show pendingFor;
+import 'package:eduxal_school/screens/office_a_students.dart' show StudentPage;
+import 'package:eduxal_school/screens/office_students.dart' show StudentRow, studentBulk, studentRows;
 import 'package:eduxal_school/screens/student_edit.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/ui/scope.dart';
@@ -199,6 +201,32 @@ void main() {
     await rest(t);
   });
 
+  testWidgets('the edit icon on the student\'s page and Edit in the row\'s menu open the same page', (t) async {
+    final s = await school(t);
+    await pumpPage(t, s, StudentPage(student: hexOf(idOf(50))), size: const Size(1280, 900));
+    // the first actions are words, the rest wait in the ⋯ menu
+    if (find.text('Edit').evaluate().isEmpty) {
+      await t.tap(find.byTooltip('More').first);
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Edit').last);
+    await t.pumpAndSettle();
+    expect(find.byType(StudentEditPage), findsOneWidget);
+    // the row's menu: one student at a time
+    BuildContext? ctx;
+    await pumpPage(t, s, Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox();
+    }));
+    final edit = studentBulk(ctx!, s, boarding: true).first;
+    expect(edit.label, 'Edit');
+    final row = StudentRowFor.of(s);
+    expect(edit.reason(row), isNull);
+    final nobody = await school(t, owner: false);
+    expect(studentBulk(ctx!, nobody, boarding: true).first.reason(row), isNotNull, reason: 'someone who may change nothing is not offered it');
+    await rest(t);
+  });
+
   testWidgets('without permission nothing is offered', (t) async {
     final s = await school(t, owner: false);
     await open(t, s);
@@ -206,6 +234,10 @@ void main() {
     expect(find.text('Grace Achieng', skipOffstage: false), findsNothing);
     await rest(t);
   });
+}
+
+class StudentRowFor {
+  static StudentRow of(SchoolCtx s) => studentRows(s.db).single;
 }
 
 int sync_changeNo(Uint8List id) => ByteData.sublistView(id, 4).getUint64(0);
