@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'dart:typed_data';
 import 'package:eduxal_school/proto/sync.pb.dart' as pb;
+import 'package:eduxal_school/screens/file_queue.dart' show pendingFor;
 import 'package:eduxal_school/screens/student_edit.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/ui/scope.dart';
@@ -184,6 +185,18 @@ void main() {
     expect(mayEditStudent(s, hexOf(idOf(50)), null), isTrue);
     final nobody = await school(t, owner: false);
     expect(mayEditStudent(nobody, hexOf(idOf(50)), null), isFalse);
+  });
+
+  testWidgets('the photo is taken away from the same Save, offline, and the picture goes at once', (t) async {
+    final s = await school(t);
+    s.db.execute('UPDATE students SET photo = 99');
+    await open(t, s);
+    await t.tap(find.text('Remove').first);
+    await t.pumpAndSettle();
+    await save(t);
+    expect(pendingFor(s.sync, 'students/${hexOf(idOf(50))}/photo')!.remove, isTrue);
+    expect(sent(s), isEmpty, reason: 'a photo is a file, not an action');
+    await rest(t);
   });
 
   testWidgets('without permission nothing is offered', (t) async {

@@ -9,6 +9,8 @@ import 'package:flutter/painting.dart';
 
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../screens/file_queue.dart' show ownStudentPhoto;
+import '../sync/school.dart' show SchoolSync;
 import '../ui/logo.dart';
 import '../ui/photo.dart';
 import '../ui/summary.dart' show streamName;
@@ -253,13 +255,19 @@ IdCard? readIdCard(Db db, {required String schoolId, required String schoolName,
 
 /// The card with its pictures: the student's photo and the school's logo, from this device's copies (or fetched once when online).
 /// A picture that is not there, or cannot be had offline, is left out and the card shows initials instead.
-Future<IdCard?> loadIdCard(Db db, {required String schoolId, required String schoolName, required String student, String? contact}) async {
+Future<IdCard?> loadIdCard(Db db, {required String schoolId, required String schoolName, required String student, String? contact, SchoolSync? sync}) async {
   final card = readIdCard(db, schoolId: schoolId, schoolName: schoolName, student: student, contact: contact);
   if (card == null) return null;
   Uint8List? photo, logo;
   try {
-    final stamp = db.value('SELECT photo FROM students WHERE id = ?', [bytesOf(student)]) as int?;
-    if (stamp != null && stamp != 0) photo = await studentPhotoBytes(schoolId, student, stamp);
+    // a photo waiting on this device (or just sent) is the one on the card
+    final own = sync == null ? (false, null) : await ownStudentPhoto(sync, student);
+    if (own.$1) {
+      photo = own.$2;
+    } else {
+      final stamp = db.value('SELECT photo FROM students WHERE id = ?', [bytesOf(student)]) as int?;
+      if (stamp != null && stamp != 0) photo = await studentPhotoBytes(schoolId, student, stamp);
+    }
   } catch (_) {}
   logo = await schoolLogoBytes(schoolId);
   return IdCard(

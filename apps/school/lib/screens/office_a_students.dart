@@ -26,7 +26,7 @@ import '../idcard/idcard_view.dart' show StudentIdPage, mayShowIdCard;
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'fees_optional.dart';
-import 'file_queue.dart' show queuePhoto;
+import 'file_queue.dart' show QueuedPhotos, FileUp, choosePhoto, pendingFor, queueChanged, queuePhoto;
 import 'office_a_common.dart';
 import 'invoices_send.dart' show owing, sendOne;
 import 'student_signin.dart';
@@ -237,7 +237,7 @@ class _AdmitPageState extends State<AdmitPage> {
   final _off = <String, String>{};
 
   Future<void> _pickPhoto() async {
-    final p = await pickPortrait();
+    final p = await choosePhoto(context, title: 'Photo of the student', max: 720);
     if (p == null || !mounted) return;
     setState(() {
       _photo = p;
@@ -399,6 +399,14 @@ class StudentPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final id = bytesOf(student);
+    // a photo waiting on this device changes the page too, though no row of the school did
+    return ValueListenableBuilder<int>(
+      valueListenable: queueChanged,
+      builder: (context, _, _) => _page(context, s, id),
+    );
+  }
+
+  Widget _page(BuildContext context, SchoolCtx s, List<int> id) {
     return SchoolWatch(
       tables: {...studentTables, 'beds', 'cubes', 'houses', 'keeping'},
       query: (db, s) => (
@@ -438,6 +446,8 @@ class StudentPage extends StatelessWidget {
         final canDelete = a.can('students', 'delete', chain);
         final inApp = d.guardians.where((g) => g['member'] == 1).length;
         final canPhoto = a.can('students', 'photo', chain);
+        final waitingPhoto = pendingFor(s.sync, 'students/$student/photo');
+        final hasPhoto = waitingPhoto != null ? !waitingPhoto.remove : st['photo'] != null;
         final canStatus = a.can('students', 'status', chain);
         final status = (st['status'] as int?) ?? 0;
         final canRelease = status == 0 && d.transfer?.open != true && a.can('transfers', 'release', chain);
@@ -543,6 +553,7 @@ class StudentPage extends StatelessWidget {
           ),
           attention: [
             if (balance > 0) (text: '${s.cash(balance)} owed to the school', tone: Tone.bad),
+            if (waitingPhoto != null) (text: waitingPhoto.up == FileUp.failed ? 'Photo not sent' : 'Photo waiting to be sent', tone: waitingPhoto.up == FileUp.failed ? Tone.bad : Tone.wait),
             if (current == null && status == 0) (text: 'Not placed in a class', tone: Tone.wait),
             if (boarding && status == 0 && boarder && d.bed == null) (text: 'Boarder with no bed yet', tone: Tone.wait),
             if (d.guardians.isEmpty && d.pending.isEmpty) (text: 'No guardian yet', tone: Tone.wait),
@@ -573,10 +584,10 @@ class StudentPage extends StatelessWidget {
             if (canPhoto)
               Tip(
                 icon: Icons.photo_camera_outlined,
-                label: st['photo'] == null ? 'Add a photo' : 'Change photo',
+                label: hasPhoto ? 'Change photo' : 'Add a photo',
                 onPressed: () => changeStudentPhoto(context, student: student, name: name),
               ),
-            if (canPhoto && st['photo'] != null)
+            if (canPhoto && hasPhoto)
               Tip(
                 icon: LucideIcons.imageOff,
                 label: 'Remove',
@@ -603,7 +614,7 @@ class StudentPage extends StatelessWidget {
             ('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
           ],
           detailRows: detailRows,
-          children: [?transferGroup(context, d.transfer, chain), guardians, history, recordsOfStudent(context, student)],
+          children: [?transferGroup(context, d.transfer, chain), QueuedPhotos(under: 'students/$student/photo', title: 'Photo on this device'), guardians, history, recordsOfStudent(context, student)],
         );
         return release
             ? After(

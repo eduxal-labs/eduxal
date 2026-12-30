@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/access.dart' show Place, Scope;
 import '../data/ids.dart';
+import '../screens/file_queue.dart' show queueChanged;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'idcard_data.dart';
@@ -225,6 +226,11 @@ class _StudentIdPageState extends State<StudentIdPage> {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
+    // a photo waiting on this device (or taken away) is on the card at once
+    return ValueListenableBuilder<int>(valueListenable: queueChanged, builder: (context, queued, _) => _watch(context, s, queued));
+  }
+
+  Widget _watch(BuildContext context, SchoolCtx s, int queued) {
     return SchoolWatch<(IdSetting, IdCard?)>(
       tables: const {'idcard', 'students', 'placements', 'streams', 'terms'},
       query: (db, s) {
@@ -237,10 +243,10 @@ class _StudentIdPageState extends State<StudentIdPage> {
           return const DrillPage(title: 'Student ID', children: [Note('This student is no longer on this device.', tint: Tint.muted)]);
         }
         // The pictures are fetched once per change of the facts; the card shows at once with initials and fills in.
-        final key = '${text.name}|${text.number}|${text.klass}|${text.born}|${text.validUntil}|${text.contact}';
+        final key = '${text.name}|${text.number}|${text.klass}|${text.born}|${text.validUntil}|${text.contact}|$queued';
         if (key != _key) {
           _key = key;
-          _card = loadIdCard(s.db, schoolId: s.id, schoolName: s.name, student: widget.student, contact: text.contact);
+          _card = loadIdCard(s.db, schoolId: s.id, schoolName: s.name, student: widget.student, contact: text.contact, sync: s.sync);
         }
         return FutureBuilder<IdCard?>(
           future: _card,
@@ -289,7 +295,7 @@ Future<void> printClassIdCards(BuildContext context, String stream, String class
   for (final r in rows) {
     final id = hexOf(r['student']);
     if (!s.access.can('students', 'view', [(scope: Scope.student, object: id), (scope: Scope.stream, object: stream)])) continue;
-    final c = await loadIdCard(s.db, schoolId: s.id, schoolName: s.name, student: id, contact: setting.contact);
+    final c = await loadIdCard(s.db, schoolId: s.id, schoolName: s.name, student: id, contact: setting.contact, sync: s.sync);
     if (c != null) cards.add(c);
   }
   if (!context.mounted) return;

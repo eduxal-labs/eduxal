@@ -450,7 +450,11 @@ class SchoolSync extends ChangeNotifier {
     return false;
   }
 
-  bool get online => _ch != null && link != Link.offline;
+  bool get online => forceOnline ?? (_ch != null && link != Link.offline);
+
+  /// Tests: pretend the school is (or is not) reachable.
+  @visibleForTesting
+  bool? forceOnline;
 
   /// [online] as a listenable that changes only when it flips: screens rebuild on it (School).
   final onlineNow = ValueNotifier<bool>(demoMode);

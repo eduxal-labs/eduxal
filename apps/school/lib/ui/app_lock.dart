@@ -14,6 +14,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../env.dart';
+import '../screens/file_queue.dart' show flushFiles, waitingEverywhere;
 import '../session.dart';
 import 'kit.dart';
 
@@ -204,15 +205,17 @@ class _LockScreenState extends State<_LockScreen> {
   }
 
   Future<void> _signOut() async {
+    final photos = waitingEverywhere(session.user);
     final ok = await confirm(
       context,
       title: 'Sign out of Eduxal?',
-      body: 'This removes your schools from this device. Sign in again with your phone number to get them back.',
+      body: 'This removes your schools from this device. Sign in again with your phone number to get them back.${photos == 0 ? '' : '\n\n${plural(photos, 'photo or file', 'photos and files')} on this device ${photos == 1 ? 'has' : 'have'} not reached the school yet and ${photos == 1 ? 'is' : 'are'} lost if you sign out now.'}',
       yes: 'Logout',
       danger: true,
     );
     if (ok) {
       AppLock.turnOff();
+      await flushFiles(session.user, const Duration(seconds: 8));
       await session.signOut();
     }
   }

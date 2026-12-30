@@ -4,6 +4,9 @@
 // move, students.lodging, identifiers, students.account or release, guardians.flags, unlink and link), all from the one Save, so it
 // works offline like the rest. A refusal names the part that was refused, and only that part is put back.
 
+import 'dart:async' show unawaited;
+import 'dart:typed_data' show Uint8List;
+
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:eduxal_school/ui/icons.dart';
 import 'package:fixnum/fixnum.dart';
@@ -13,10 +16,12 @@ import '../data/identifiers.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/find_person.dart';
+import '../ui/photo.dart' show StudentPhoto, studentPhotoAtSchool;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart' show streamName;
 import 'boarding_data.dart';
+import 'file_queue.dart' show choosePhoto, pendingFor, queuePhoto, queueRemoval;
 import 'office_a_common.dart';
 import 'office_a_students.dart' show classChoices, genders, guardianKinds, linkGuardian, pendingLinks;
 import 'records_data.dart' show boardingOn;
@@ -63,6 +68,7 @@ bool mayEditStudent(SchoolCtx s, String student, String? stream) {
   return a.can('students', 'edit', chain) ||
       a.can('placements', st == null ? 'place' : 'move', chain) ||
       a.can('students', 'lodging', chain) ||
+      a.can('students', 'photo', chain) ||
       a.can('identifiers', 'edit', chain) ||
       a.can('identifiers', 'add', chain) ||
       a.can('students', 'account', chain) ||
@@ -102,6 +108,8 @@ class _StudentEditPageState extends State<StudentEditPage> {
   Found? _newPhone;
   bool _phoneChange = false;
   bool _phoneRemove = false;
+  Uint8List? _newPhoto; // a picture chosen here, kept when saved
+  bool _dropPhoto = false;
   Found? _g; // a guardian being added
   final _gv = <String, Object?>{'kind': '0', 'fees': true, 'pickup': true};
 
@@ -144,6 +152,16 @@ class _StudentEditPageState extends State<StudentEditPage> {
     }
   }
 
+  Future<void> _pickPhoto() async {
+    final p = await choosePhoto(context, title: 'Photo of ${_st['name']}', max: 720);
+    if (p == null || !mounted) return;
+    setState(() {
+      _newPhoto = p;
+      _dropPhoto = false;
+      _dirty = true;
+    });
+  }
+
   void _set(String k, Object? v) => setState(() {
     _v[k] = v;
     _dirty = true;
@@ -168,7 +186,43 @@ class _StudentEditPageState extends State<StudentEditPage> {
     final name0 = _st['name'] as String;
     Widget f(FieldSpec spec) => FieldInput(spec: spec, value: _v[spec.name], onChanged: (v) => _set(spec.name, v));
 
+    final canPhoto = a.can('students', 'photo', chain);
+    final waiting = pendingFor(s.sync, 'students/${widget.student}/photo');
+    final hasPhoto = !_dropPhoto && (_newPhoto != null || (waiting != null ? !waiting.remove : studentPhotoAtSchool(s, widget.student)));
     final details = <Widget>[
+      if (canPhoto)
+        Row(
+          children: [
+            SizedBox(
+              width: 72,
+              height: 72,
+              child: _newPhoto != null
+                  ? ClipOval(child: Image.memory(_newPhoto!, width: 72, height: 72, fit: BoxFit.cover))
+                  : _dropPhoto
+                  ? Face(name0, size: 72)
+                  : StudentPhoto(student: widget.student, name: name0, size: 72),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _pickPhoto,
+                    icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                    label: Text(hasPhoto ? 'Change photo' : 'Add a photo'),
+                  ),
+                  if (hasPhoto) TextButton(onPressed: () => setState(() {
+                    _newPhoto = null;
+                    _dropPhoto = true;
+                    _dirty = true;
+                  }), child: const Text('Remove')),
+                ],
+              ),
+            ),
+          ],
+        ),
       if (canEdit) ...[
         f(const FieldSpec('name', 'Full name', required: true, max: 80)),
         f(FieldSpec('gender', 'Gender', type: FieldType.select, required: true, options: [for (final e in genders.entries) ('${e.key}', e.value)])),
@@ -413,6 +467,18 @@ class _StudentEditPageState extends State<StudentEditPage> {
     final chain = studentChain(student, _stream0);
     final out = <_Part>[];
     void bad(String m) => toast(m, bad: true);
+
+    // photo: kept on this device, shown at once, sent when the school is online
+    if (a.can('students', 'photo', chain)) {
+      final path = 'students/$student/photo';
+      if (_newPhoto != null) {
+        final bytes = _newPhoto!;
+        out.add(_Part('Photo of $name0', () => unawaited(queuePhoto(s.sync, path, bytes))));
+      } else if (_dropPhoto) {
+        final onServer = studentPhotoAtSchool(s, student);
+        out.add(_Part('Remove the photo of $name0', () => unawaited(queueRemoval(s.sync, path, onServer: onServer))));
+      }
+    }
 
     // details
     if (a.can('students', 'edit', chain)) {
