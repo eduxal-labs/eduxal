@@ -6,9 +6,12 @@ import 'db.dart';
 import 'ids.dart';
 
 class Takes {
-  Takes._(this._optional, this._takes, this._streams, this._jointsOf, this._jointClasses, this._memberOf, this._members);
+  Takes._(this._optional, this._takes, this._streams, this._jointsOf, this._jointClasses, this._memberOf, this._members, this._enrolled);
 
   final Map<String, bool> _optional;
+
+  /// student|subject of the classes that have one subject (the online school): being in the class is taking it.
+  final Set<String> _enrolled;
   final Set<String> _takes;
   final Map<String, Set<String>> _streams;
   final Map<String, Set<String>> _jointsOf;
@@ -37,6 +40,10 @@ class Takes {
     for (final r in db.select('SELECT student, stream FROM placements WHERE "left" IS NULL')) {
       (streams[hexOf(r['student'])] ??= {}).add(hexOf(r['stream']));
     }
+    final enrolled = <String>{
+      for (final r in db.select('SELECT p.student, s.subject FROM placements p JOIN streams s ON s.id = p.stream WHERE p."left" IS NULL AND s.subject IS NOT NULL'))
+        '${hexOf(r['student'])}|${hexOf(r['subject'])}',
+    };
     if (db.hasTable('joints')) {
       for (final r in db.select('SELECT id, joint, subject FROM joint_members')) {
         (jointsOf[hexOf(r['subject'])] ??= {}).add(hexOf(r['joint']));
@@ -49,12 +56,12 @@ class Takes {
         memberOf['${hexOf(r['joint'])}|${hexOf(r['student'])}'] = hexOf(r['member']);
       }
     }
-    return Takes._(optional, takes, streams, jointsOf, jointClasses, memberOf, members);
+    return Takes._(optional, takes, streams, jointsOf, jointClasses, memberOf, members, enrolled);
   }
 
   /// Does this student take this subject (now)?
   bool takes(String student, String subject) {
-    if (!_optional.containsKey(subject)) return true;
+    if (!_optional.containsKey(subject) || _enrolled.contains('$student|$subject')) return true;
     final mine = _streams[student] ?? const <String>{};
     for (final joint in _jointsOf[subject] ?? const <String>{}) {
       if (!mine.any((s) => (_jointClasses[joint] ?? const <String>{}).contains(s))) continue;
@@ -67,6 +74,18 @@ class Takes {
     return _takes.contains('$student|$subject');
   }
 
+  /// Is this student in this member of a joint subject? With two teachers for one subject each has their own students.
+  bool inMember(String student, String member) {
+    for (final e in _members.entries) {
+      if (!e.value.any((m) => m.$1 == member)) continue;
+      return e.value.length == 1 || _memberOf['${e.key}|$student'] == member;
+    }
+    return false;
+  }
+
+  /// Is a lesson (or any allocation) of this subject one the student sits in? [member]: the joint subject's member it belongs to.
+  bool attends(String student, String subject, String? member) => member == null ? takes(student, subject) : inMember(student, member);
+
   /// Is this subject one that students choose (or a member of a joint subject)?
   bool chosen(String subject) => _optional[subject] == true || (_jointsOf[subject]?.isNotEmpty ?? false);
 
@@ -78,3 +97,24 @@ class Takes {
     return inside && !_memberOf.containsKey('$joint|$student');
   }
 }
+
+/// Who, of a class, is taught in this allocation: null when that is the whole class (a compulsory subject outside any joint subject).
+bool Function(String student)? takersOf(Db db, String allocation) {
+  final a = db.first('SELECT subject, member FROM allocations WHERE id = ?', [bytesOf(allocation)]);
+  if (a == null) return null;
+  final subject = hexOf(a['subject']), takes = Takes.of(db);
+  if (a['member'] != null) {
+    final member = hexOf(a['member']);
+    return (st) => takes.inMember(st, member);
+  }
+  return takes.chosen(subject) ? (st) => takes.takes(st, subject) : null;
+}
+
+/// The same for a piece of work (an assessment or homework).
+bool Function(String student)? takersOfWork(Db db, String item) {
+  final a = db.value('SELECT allocation FROM assessments WHERE id = ? UNION ALL SELECT allocation FROM homeworks WHERE id = ?', [bytesOf(item), bytesOf(item)]);
+  return a == null ? null : takersOf(db, hexOf(a));
+}
+
+/// SQL: this subject row (alias [t]) may have exams, marks and report cards (only a subject the school made itself can be without).
+String withExams(String t) => '(coalesce($t.own, 0) = 0 OR coalesce($t.exams, 1) = 1)';

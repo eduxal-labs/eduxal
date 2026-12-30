@@ -7,7 +7,9 @@ import 'package:eduxal_school/screens/department_work.dart';
 import 'package:eduxal_school/screens/office_departments.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter/painting.dart' show Offset, Size;
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/foundation.dart' show Key;
+import 'package:eduxal_school/ui/scope.dart' show go;
+import 'package:material_ui/material_ui.dart' show Builder, SizedBox, Text, TextButton, TextField;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
@@ -180,5 +182,77 @@ void main() {
         expect(text, contains(w), reason: w);
       }
     });
+  });
+
+  test('the files of minutes and records are read from the school\'s list, with or without a name', () {
+    final f = deptFilesOf('[{"id":"a1","type":"application/pdf","size":3,"time":1,"name":"Plan \\"A\\".pdf"},{"id":"b2","type":"image/png","size":3,"time":1}]');
+    expect([for (final x in f) x.name], ['Plan "A".pdf', 'File 2']);
+    expect([for (final x in f) x.picture], [false, true]);
+    expect(deptFilesOf(null), isEmpty);
+    expect(deptFilesOf('not json'), isEmpty);
+  });
+
+  testWidgets('publishing asks first, leaving with unsaved minutes asks, and a draft changed by somebody else is not written over unasked', (t) async {
+    await startShellTests(t);
+    final s = await school();
+    MinutesVersion draft() => MinutesVersion(hexOf(idOf(531)), 2, 'The timetable was agreed. Music is optional.', null, 0, hexOf(idOf(510)), null, const []);
+    int queued() => s.db.count('SELECT count(*) FROM changes WHERE status = 0');
+    await pumpPage(t, s, Builder(builder: (c) => TextButton(onPressed: () => go(c, MinutesPage(meeting: hexOf(idOf(521)), from: draft())), child: const Text('open'))), size: const Size(1280, 1400));
+    Future<void> open() async {
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+    }
+
+    await open();
+    await t.tap(find.text('Publish to those invited'));
+    await t.pumpAndSettle();
+    expect(find.text('Publish the minutes?'), findsOneWidget);
+    await t.tap(find.text('Cancel').last);
+    await t.pumpAndSettle();
+    expect(queued(), 0, reason: 'nothing is sent without a yes');
+    await t.enterText(find.byType(TextField).first, 'Mine');
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await t.tap(find.text('Keep').last);
+    await t.pumpAndSettle();
+    // meanwhile the head changed the same draft
+    s.db.execute('UPDATE dept_minutes SET body = ? WHERE id = ?', ['Theirs', idOf(531)]);
+    await t.tap(find.text('Save the draft'));
+    await t.pumpAndSettle();
+    expect(find.text('Somebody else changed this draft'), findsOneWidget);
+    await t.tap(find.text('Cancel').last);
+    await t.pumpAndSettle();
+    expect(s.db.value('SELECT body FROM dept_minutes WHERE id = ?', [idOf(531)]), 'Theirs');
+    await t.tap(find.text('Save the draft'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Use mine'));
+    await t.pumpAndSettle();
+    expect(s.db.value('SELECT body FROM dept_minutes WHERE id = ?', [idOf(531)]), 'Mine');
+    expect(find.text('open'), findsOneWidget, reason: 'saved: back without asking');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('who is invited can be changed later; those whose attendance is written down stay', (t) async {
+    await startShellTests(t);
+    final s = await school();
+    insertRow(s.db, 'users', {'id': idOf(515), 'name': 'Dora Staff', 'phone': '+254700000199'});
+    insertRow(s.db, 'staff', {'user': idOf(515), 'title': 'Bursar', 'status': 0, 'created': 1, 'updated': 1});
+    await pumpPage(t, s, MeetingPage(id: hexOf(idOf(521))), size: const Size(1280, 1800));
+    await t.tap(find.byTooltip('Change who is invited'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('multi_who')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dora Staff').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('multi_who')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save').last);
+    await t.pumpAndSettle();
+    expect(s.db.count('SELECT count(*) FROM dept_invites WHERE meeting = ?', [idOf(521)]), 4);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
   });
 }

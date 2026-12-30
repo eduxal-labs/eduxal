@@ -10,6 +10,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/access.dart';
 import '../data/identifiers.dart';
 import '../data/ids.dart';
 import '../data/student_import.dart';
@@ -76,7 +77,7 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
   /// The fields this class has: the official number only when its curriculum asks for one, guardians only for who may add them.
   List<StudentField> _fields(SchoolCtx s, CurriculumNumber? cn) => [
     for (final f in StudentField.values)
-      if (f == StudentField.subjects ? _optionalOf(s).isNotEmpty : f == StudentField.learner ? cn != null : (f == StudentField.lodging ? boardingOn(s.db) : (!_guardians.contains(f) || s.access.anywhere('guardians', 'link')))) f,
+      if (f == StudentField.subjects ? s.access.can('takes', 'choose', [(scope: Scope.stream, object: widget.stream)]) && _optionalOf(s).isNotEmpty : f == StudentField.learner ? cn != null : (f == StudentField.lodging ? boardingOn(s.db) : (!_guardians.contains(f) || s.access.anywhere('guardians', 'link')))) f,
   ];
   /// The optional subjects of this class's grade: id and name.
   List<(String, String)> _optionalOf(SchoolCtx s) => [

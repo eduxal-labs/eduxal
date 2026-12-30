@@ -46,7 +46,7 @@ Future<void> printPapers(
 Future<void> printWork(SchoolCtx s, WorkSpec w, {Set<String>? only, bool gaps = true, String? due, bool unreviewed = false, bool space = true}) async {
   final store = contentStoreFor(s.id);
   try {
-    if (classPicks(s.db, w.stream, w.streamName).isEmpty) {
+    if (classPicks(s.db, w.stream, w.streamName, item: w.item).isEmpty) {
       toast('There are no students in ${w.streamName} yet.', bad: true);
       return;
     }

@@ -27,7 +27,26 @@ class TtSection {
   final TtViewKind kind;
 }
 
+/// Bold words. The app's fonts are variable ones, and a PDF draws those at their lightest, so the strokes of the letters are drawn too.
+class _Bold extends pw.SingleChildWidget {
+  _Bold(pw.Text text) : _size = text.text.style?.fontSize ?? 10, super(child: text);
+  final double _size;
+
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    if (!_unicode) return paintChild(context);
+    context.canvas
+      ..saveContext()
+      ..setStrokeColor(PdfColors.black)
+      ..setLineWidth(_size * 0.05);
+    paintChild(context);
+    context.canvas.restoreContext();
+  }
+}
+
 bool _unicode = false;
+PdfTextRenderingMode? get _strokes => _unicode ? PdfTextRenderingMode.fillAndStroke : null;
 String _latin(String s) => _unicode
     ? s.replaceAll(RegExp(r'[\u{10000}-\u{10FFFF}\u{2600}-\u{27BF}\u{FE0F}]', unicode: true), '')
     : s
@@ -121,19 +140,19 @@ Future<Uint8List> timetablePdf(
           build: (c) => pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(
+              _Bold(pw.Text(
                 _latin(school),
-                style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: muted),
-              ),
+                style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, renderingMode: _strokes, color: muted),
+              )),
               pw.SizedBox(height: 2),
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
                   pw.Expanded(
-                    child: pw.Text(
+                    child: _Bold(pw.Text(
                       _latin(sec.title),
-                      style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: ink),
-                    ),
+                      style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, renderingMode: _strokes, color: ink),
+                    )),
                   ),
                   pw.Text(
                     _latin([if (book.termName != null) book.termName!, book.name, if (pages.length > 1) 'page ${pi + 1} of ${pages.length}'].join('  ·  ')),
@@ -159,10 +178,10 @@ Future<Uint8List> timetablePdf(
                         decoration: pw.BoxDecoration(
                           border: pw.Border(right: pw.BorderSide(color: line, width: 0.4)),
                         ),
-                        child: pw.Text(
+                        child: _Bold(pw.Text(
                           _latin(lay.leftTitles[i]),
-                          style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, color: ink),
-                        ),
+                          style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, renderingMode: _strokes, color: ink),
+                        )),
                       ),
                     for (final col in lay.cols)
                       pw.Container(
@@ -175,14 +194,14 @@ Future<Uint8List> timetablePdf(
                         child: pw.Column(
                           mainAxisAlignment: pw.MainAxisAlignment.center,
                           children: [
-                            pw.Text(
+                            _Bold(pw.Text(
                               hm(col.starts),
-                              style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, color: ink),
-                            ),
-                            pw.Text(
+                              style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, renderingMode: _strokes, color: ink),
+                            )),
+                            _Bold(pw.Text(
                               hm(col.ends),
-                              style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, color: ink),
-                            ),
+                              style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, renderingMode: _strokes, color: ink),
+                            )),
                             if (!col.lesson && col.name != null)
                               pw.Text(
                                 _latin(col.name!),
@@ -268,11 +287,11 @@ pw.Widget _row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             mainAxisAlignment: pw.MainAxisAlignment.center,
             children: [
-              pw.Text(
+              _Bold(pw.Text(
                 _latin(lines[0]),
                 maxLines: 2,
-                style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, color: ink),
-              ),
+                style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, renderingMode: _strokes, color: ink),
+              )),
               if (lines.length > 1 && lines[1].isNotEmpty)
                 pw.Text(
                   _latin(lines[1]),
@@ -315,11 +334,11 @@ pw.Widget _row(
                 decoration: pw.BoxDecoration(
                   border: pw.Border(right: pw.BorderSide(color: line, width: 0.4)),
                 ),
-                child: pw.Text(
+                child: _Bold(pw.Text(
                   _latin(r.labels[i]),
                   maxLines: 2,
-                  style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, color: i == 1 && r.labels.length == 3 ? muted : ink),
-                ),
+                  style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, renderingMode: _strokes, color: i == 1 && r.labels.length == 3 ? muted : ink),
+                )),
               ),
             for (final col in cols)
               pw.Container(
@@ -392,6 +411,9 @@ Future<void> printTimetable(
   required List<int> days,
   required String school,
   required bool whole,
+
+  /// What to print instead of the view's own sections (a student's week).
+  List<TtSection>? sections,
 }) async {
   var colour = true, a3 = false, all = false;
   final go = await openSheet<bool>(
@@ -445,7 +467,7 @@ Future<void> printTimetable(
     final bytes = await timetablePdf(
       book,
       school: school,
-      sections: sectionsToPrint(book, kind: kind, grade: grade, teacher: teacher, subject: subject, all: all),
+      sections: sections ?? sectionsToPrint(book, kind: kind, grade: grade, teacher: teacher, subject: subject, all: all),
       colour: colour,
       format: a3 ? PdfPageFormat.a3 : PdfPageFormat.a4,
     );

@@ -128,7 +128,7 @@ class TtBook {
 
   static String _s(Object? v) => hexOf(v);
 
-  /// Loads one timetable. [lessonsOf] narrows the lessons (a teacher's own, a student's subjects).
+  /// Loads one timetable; with a [student], only the lessons of the subjects they take.
   static TtBook load(Db db, String id, {List<int>? weekdays, String? student}) {
     final tt = db.first('SELECT t.name, t.status, tm.name AS term FROM timetables t LEFT JOIN terms tm ON tm.id = t.term WHERE t.id = ?', [bytesOf(id)]);
     final streams = <String, TtStream>{
@@ -192,7 +192,7 @@ class TtBook {
       final a = alloc[_s(r['allocation'])];
       final p = periods[_s(r['period'])];
       if (a == null || p == null) continue;
-      if (student != null && !takes!.takes(student, a.subject)) continue;
+      if (student != null && !takes!.attends(student, a.subject, a.member)) continue;
       final span = (r['span'] as int?) ?? 1;
       var end = p.ends;
       final list = bySchedule[p.schedule] ?? const [];

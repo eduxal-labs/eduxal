@@ -119,7 +119,10 @@ class _NewWorkPageState extends State<NewWorkPage> {
     if (_loaded) return;
     _loaded = true;
     final s = School.of(context);
-    _classes = taught(s.db, s.access);
+    _classes = [
+      for (final c in taught(s.db, s.access))
+        if (subjectHasExams(s.db, c.subject)) c,
+    ];
     final given = widget.given;
     if (given != null && !_classes.any((c) => c.allocation == given.allocation)) _classes = [given, ..._classes];
     _class = _classes.where((t) => t.allocation == widget.allocation).firstOrNull ?? _classes.firstOrNull;
@@ -551,7 +554,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
     final c = _class;
     final rows = <List<Object?>>[];
     if (c != null) {
-      final ranked = [for (final p in pupils(s.db, s.access, c.stream)) (p, mastery(s.db, c.subject, student: p.id) ?? 50)]..sort((a, b) => a.$2.compareTo(b.$2));
+      final ranked = [for (final p in pupils(s.db, s.access, c.stream, allocation: c.allocation)) (p, mastery(s.db, c.subject, student: p.id) ?? 50)]..sort((a, b) => a.$2.compareTo(b.$2));
       final pick = ranked.isEmpty ? <(Pupil, double)>[] : {ranked.first, ranked[ranked.length ~/ 2], ranked.last}.toList();
       final focus = _homework ? 'questions across the chosen topics' : _focusName;
       for (final (p, m) in pick) {

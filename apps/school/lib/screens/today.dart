@@ -183,7 +183,7 @@ List<Lesson> myDay(Db db, Set<String> allocations) {
   final out = <Lesson>[];
   final rows = db.select(
     '''
-    SELECT sl.allocation, sl.span, sl.room, p.starts, p.ends, p.position, p.schedule, sub.name AS subject, st.id AS stream, st.name AS sname, g.name AS grade
+    SELECT sl.allocation, a.member, sl.span, sl.room, p.starts, p.ends, p.position, p.schedule, sub.name AS subject, st.id AS stream, st.name AS sname, g.name AS grade
     FROM slots sl
     JOIN timetables t ON t.id = sl.timetable AND t.status = 1
     JOIN periods p ON p.id = sl.period
@@ -195,6 +195,8 @@ List<Lesson> myDay(Db db, Set<String> allocations) {
     ORDER BY p.starts''',
     [wd],
   );
+  // a joint lesson has a slot in each of its classes: for its teacher it is one lesson, with all the classes in its name
+  final joint = <String, int>{};
   for (final r in rows) {
     if (!allocations.contains(hexOf(r['allocation']))) continue;
     var ends = (r['ends'] as int?) ?? 0;
@@ -209,6 +211,15 @@ List<Lesson> myDay(Db db, Set<String> allocations) {
     }
     final g = (r['grade'] as String?) ?? '';
     final stream = '${RegExp(r'\d+').firstMatch(g)?.group(0) ?? g} ${r['sname'] ?? ''}'.trim();
+    if (r['member'] != null) {
+      final key = '${hexOf(r['member'])}|${r['starts']}', at = joint[key];
+      if (at != null) {
+        final l = out[at];
+        out[at] = Lesson('${l.title}, $stream', l.starts, l.ends, l.room, l.stream);
+        continue;
+      }
+      joint[key] = out.length;
+    }
     out.add(Lesson('${r['subject'] ?? 'Lesson'} · $stream', (r['starts'] as int?) ?? 0, ends, r['room'] as String?, hexOf(r['stream'])));
   }
   return out;

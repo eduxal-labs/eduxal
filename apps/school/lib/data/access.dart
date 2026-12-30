@@ -497,6 +497,16 @@ class Access {
     return _for(table, action).any((g) => g.guard == null && (g.scope == Scope.school || chain.any((c) => c.scope == g.scope && c.object == g.object)) && (g.rule == null || relation(g.rule!).on(chain)) && (!g.routed || pathFacts(g.path!).on(chain)));
   }
 
+  /// May read the timetable of the whole school. A line that comes only with being a teacher, a guardian, a student or a class's teacher does
+  /// not count: they see their own lessons (schools made before this still give every teacher that line).
+  bool wholeTimetable({bool draft = false}) {
+    if (owner) return true;
+    const everyone = {Rel.staff, Rel.member, Rel.colleague};
+    return _for('slots', draft ? 'drafts' : 'view').any(
+      (g) => g.guard == null && !g.routed && g.scope == Scope.school && (g.rule == null || (everyone.contains(g.rule) && relation(g.rule!).on(const []))),
+    );
+  }
+
   /// Holds `action` on `resource` over the whole school, unconditionally or with the same
   /// condition and guard, so they may put it on a role or hand on a role that has it (the
   /// school's own rule).

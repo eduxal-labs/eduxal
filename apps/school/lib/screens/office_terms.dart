@@ -197,7 +197,9 @@ class TermsArea extends StatelessWidget {
                 },
               ),
           ],
-          builder: (context, rows, sel) => Group(
+          builder: (context, rows, sel) {
+            final colours = Colours.of(s.db).stream;
+            return Group(
             title: 'Classes',
             top: wide ? 0 : 22,
             empty: 'No classes yet.',
@@ -206,14 +208,15 @@ class TermsArea extends StatelessWidget {
               for (final c in rows)
                 SelectableItem(id: hexOf(c['id']), item: Item(
                   icon: Icons.groups_outlined,
-                  leading: SwatchDot(Colours.of(s.db).stream[hexOf(c['id'])], size: 26),
+                  leading: SwatchDot(colours[hexOf(c['id'])], size: 26),
                   title: streamName(s.db, hexOf(c['id'])),
                   waiting: d.waitStreams.contains(hexOf(c['id'])),
                   meta: '${plural(c['n'] as int, 'student')} · ${c['bells'] ?? 'no bell times'}',
                   onTap: a.anywhere('streams', 'rename') || a.anywhere('streams', 'colour') ? () => editClass(context, hexOf(c['id'])) : null,
                 )),
             ],
-          ),
+          );
+          },
           empty: Group(
             title: 'Classes',
             top: wide ? 0 : 22,

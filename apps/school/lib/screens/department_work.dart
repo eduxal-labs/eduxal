@@ -3,6 +3,7 @@
 // Records (notes and files of the department, for its members or open to staff) and Requests (what the department has asked finance for: the
 // school's purchases, with the department filled in). Written on this device first and sent to the school, like everything else.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -25,7 +26,7 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_a_common.dart' show PlusButton;
-import 'office_b_common.dart' show Toggle;
+import 'finance_data.dart' show purchaseSteps;
 import 'purchases.dart' show PurchasePage;
 
 const _states = ['Invited', 'Present', 'Absent', 'Apology'];
@@ -218,7 +219,7 @@ class MinutesVersion {
   final int status;
   final String author;
   final int? published;
-  final List<String> files;
+  final List<DeptFile> files;
 }
 
 class TaskRow {
@@ -255,7 +256,7 @@ class MeetingPage extends StatelessWidget {
               (r['status'] as int?) ?? 0,
               hexOf(r['author']),
               r['published'] as int?,
-              noticeFilesOf(r['files']),
+              deptFilesOf(r['files']),
             ),
         ];
         final latest = versions.where((v) => v.status == 1).firstOrNull;
@@ -355,6 +356,9 @@ class MeetingPage extends StatelessWidget {
               title: 'Invited',
               count: d.invites.length,
               top: 22,
+              trailing: status != 2 && s.access.canFully('dept_meetings', 'invite', [_at(dept)])
+                  ? PlusButton(tooltip: 'Change who is invited', onPressed: () => _invited(context, s, d.invites))
+                  : null,
               children: [
                 for (final i in d.invites)
                   Item(
@@ -407,12 +411,7 @@ class MeetingPage extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 10),
                   child: _card('Decisions', rich.RichView(latest.decisions!, style: Ex.text(size: 14.5, color: kBody, height: 1.5))),
                 ),
-              if (latest.files.isNotEmpty)
-                Group(
-                  title: 'Files',
-                  top: 14,
-                  children: [for (final f in latest.files) Item(icon: Icons.attach_file, title: f, onTap: null)],
-                ),
+              if (latest.files.isNotEmpty) DeptFiles(kind: 'minutes', of: latest.id, files: latest.files, may: false, top: 14),
               if (writes && draft == null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -506,6 +505,7 @@ class MeetingPage extends StatelessWidget {
           ),
           rich.RichView(v.decisions!, style: Ex.text(size: 14.5, color: kBody, height: 1.5)),
         ],
+        if (v.files.isNotEmpty) DeptFiles(kind: 'minutes', of: v.id, files: v.files, may: false, top: 14),
       ],
     ),
   );
@@ -539,6 +539,52 @@ class MeetingPage extends StatelessWidget {
       what: 'Write down attendance: ${_states[v]}',
       local: (l) => l.put('dept_invites', {'meeting': bytesOf(id), 'user': user, 'attendance': v, 'updated': now}),
     );
+  }
+
+  /// Who else is invited, and who is taken off the list (not those whose attendance is written down).
+  Future<void> _invited(BuildContext context, SchoolCtx s, List<Map<String, Object?>> invites) async {
+    final now = {for (final i in invites) hexOf(i['user'])};
+    final fixed = {
+      for (final i in invites)
+        if ((i['attendance'] as int?) != 0) hexOf(i['user']),
+    };
+    final staff = {
+      for (final i in invites)
+        if (!fixed.contains(hexOf(i['user']))) hexOf(i['user']): (i['name'] as String?) ?? 'Someone',
+      for (final r in s.db.select('SELECT st.user, u.name FROM staff st JOIN users u ON u.id = st.user WHERE st.status <> 2 ORDER BY u.name'))
+        if (!fixed.contains(hexOf(r['user']))) hexOf(r['user']): (r['name'] as String?) ?? '',
+    };
+    if (staff.isEmpty) return toast('Everyone on the staff is invited, and their attendance is written down.');
+    final ok = await openForm(
+      context,
+      title: 'Who is invited',
+      intro: 'People you add are told. Somebody whose attendance is written down stays on the list.',
+      submit: 'Save',
+      fields: [
+        FieldSpec('who', 'Invited', type: FieldType.multi, options: [for (final e in staff.entries) (e.key, e.value)], value: now.difference(fixed).join(',')),
+      ],
+      onSubmit: (v) async {
+        final want = v.many('who').toSet();
+        final add = want.difference(now), remove = now.difference(fixed).difference(want);
+        if (add.isEmpty && remove.isEmpty) return;
+        s.sync.act(
+          'dept_meetings',
+          'invite',
+          DeptMeetingsInvite(id: bytesOf(id), add: [for (final u in add) bytesOf(u)], remove: [for (final u in remove) bytesOf(u)]),
+          what: 'Change who is invited',
+          local: (l) {
+            final t = DateTime.now().millisecondsSinceEpoch;
+            for (final u in add) {
+              l.put('dept_invites', {'meeting': bytesOf(id), 'user': bytesOf(u), 'attendance': 0, 'created': t, 'updated': t});
+            }
+            for (final u in remove) {
+              l.remove('dept_invites', {'meeting': bytesOf(id), 'user': bytesOf(u)});
+            }
+          },
+        );
+      },
+    );
+    if (ok) done('Saved.', offline: !s.sync.online);
   }
 
   Future<void> _apology(BuildContext context, SchoolCtx s) async {
@@ -677,14 +723,104 @@ class MeetingPage extends StatelessWidget {
   }
 }
 
-List<String> noticeFilesOf(Object? json) {
+/// A file of the minutes or of a record, as the school lists it.
+typedef DeptFile = ({String id, String name, bool picture});
+
+List<DeptFile> deptFilesOf(Object? json) {
   if (json is! String || json.isEmpty) return const [];
-  final out = <String>[];
-  final re = RegExp(r'"name":"([^"]*)"');
-  for (final m in re.allMatches(json)) {
-    out.add(m.group(1)!);
+  try {
+    return [
+      for (final (i, x) in (jsonDecode(json) as List).indexed)
+        if (x is Map && x['id'] is String)
+          (
+            id: x['id'] as String,
+            name: (x['name'] as String?)?.trim().isNotEmpty == true ? x['name'] as String : 'File ${i + 1}',
+            picture: '${x['type']}'.startsWith('image/'),
+          ),
+    ];
+  } catch (_) {
+    return const [];
   }
-  return out;
+}
+
+/// The files of the minutes ([kind] minutes) or of a record (records): tap one to see or save it; whoever may write adds and removes them.
+class DeptFiles extends StatelessWidget {
+  const DeptFiles({super.key, required this.kind, required this.of, required this.files, required this.may, this.top = 22});
+  final String kind;
+  final String of;
+  final List<DeptFile> files;
+  final bool may;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return Group(
+      title: 'Files',
+      top: top,
+      empty: 'No file.',
+      trailing: may ? PlusButton(tooltip: 'Add a file', icon: Icons.attach_file, onPressed: () => _add(s)) : null,
+      children: [
+        for (final f in files)
+          Item(
+            icon: f.picture ? Icons.image_outlined : Icons.attach_file,
+            title: f.name,
+            onTap: () => _open(context, s, f),
+            trailing: may ? Tip(icon: Icons.delete_outline, label: 'Remove', size: 16, danger: true, onPressed: () => _remove(context, s, f)) : null,
+          ),
+      ],
+    );
+  }
+
+  Future<void> _open(BuildContext context, SchoolCtx s, DeptFile f) async {
+    if (!s.sync.online) return toast('Opening a file needs a connection.', bad: true);
+    try {
+      final bytes = await api.getFile(s.id, 'departments/$kind/$of/${f.id}');
+      if (!context.mounted) return;
+      if (f.picture) {
+        return await openSheet<void>(
+          context,
+          title: f.name,
+          builder: (c) => ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 520),
+            child: InteractiveViewer(child: Image.memory(bytes, fit: BoxFit.contain)),
+          ),
+        );
+      }
+      final path = await FilePicker.platform.saveFile(dialogTitle: 'Save ${f.name}', fileName: f.name, bytes: bytes);
+      if (path == null) return;
+      final out = File(path);
+      if (!await out.exists() || await out.length() == 0) await out.writeAsBytes(bytes);
+      done('Saved ${f.name}.');
+    } catch (e) {
+      toast('The file could not be fetched: ${errorText(e)}', bad: true);
+    }
+  }
+
+  Future<void> _add(SchoolCtx s) async {
+    if (!s.sync.online) return toast('Files are sent over a connection. Try again when you are online.', bad: true);
+    final r = await FilePicker.platform.pickFiles(withData: true, type: FileType.custom, allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'webp']);
+    final f = r?.files.firstOrNull;
+    if (f == null || f.bytes == null) return;
+    final mime = switch ((f.extension ?? '').toLowerCase()) { 'pdf' => 'application/pdf', 'png' => 'image/png', 'webp' => 'image/webp', _ => 'image/jpeg' };
+    try {
+      await api.putFile(s.id, 'departments/$kind/$of/${hexOf(newId())}?name=${Uri.encodeComponent(f.name)}', f.bytes!, mime);
+      done('File added.');
+    } catch (e) {
+      toast('The file was not sent: ${errorText(e)}', bad: true);
+    }
+  }
+
+  Future<void> _remove(BuildContext context, SchoolCtx s, DeptFile f) async {
+    if (!s.sync.online) return toast('Removing a file needs a connection.', bad: true);
+    if (!await confirm(context, title: 'Remove ${f.name}?', body: 'The file goes for everyone.', yes: 'Remove', danger: true)) return;
+    try {
+      await api.deleteFile(s.id, 'departments/$kind/$of/${f.id}');
+      done('File removed.');
+    } catch (e) {
+      toast('The file was not removed: ${errorText(e)}', bad: true);
+    }
+  }
 }
 
 // ---------- writing the minutes ----------
@@ -713,7 +849,19 @@ class _MinutesPageState extends State<MinutesPage> {
   late final String id = widget.from != null && widget.from!.status == 0 ? widget.from!.id : hexOf(newId());
   late final List<_Task> tasks = [];
   String? error;
-  bool loaded = false;
+  bool loaded = false, touched = false;
+
+  /// The tasks changed, or the words did: leaving asks first.
+  bool get _dirty => touched || body.text != (widget.from?.body ?? '') || decisions.text != (widget.from?.decisions ?? '');
+
+  @override
+  void initState() {
+    super.initState();
+    body.addListener(_typed);
+    decisions.addListener(_typed);
+  }
+
+  void _typed() => setState(() {});
 
   @override
   void dispose() {
@@ -764,6 +912,7 @@ class _MinutesPageState extends State<MinutesPage> {
     );
     if (!ok) return;
     setState(() {
+      touched = true;
       if (t == null) {
         tasks.add(_Task(hexOf(newId()), what, who, due));
       } else {
@@ -775,10 +924,35 @@ class _MinutesPageState extends State<MinutesPage> {
     });
   }
 
-  void _save(SchoolCtx s, {required bool publish}) {
+  Future<void> _save(SchoolCtx s, {required bool publish}) async {
     final text = body.text.trim();
     if (text.isEmpty) return setState(() => error = 'Write the minutes first.');
     if (tasks.any((t) => t.who == null)) return setState(() => error = 'Every task needs a person.');
+    // the head and whoever writes the minutes may both have the draft open: never write over the other's words unasked
+    final from = widget.from;
+    if (from != null && from.status == 0) {
+      final held = s.db.first('SELECT body, decisions, status FROM dept_minutes WHERE id = ?', [bytesOf(from.id)]);
+      if (held == null || held['status'] != 0) return setState(() => error = 'This draft was published or discarded by somebody else. Copy your words and start from the meeting again.');
+      if (held['body'] != from.body || held['decisions'] != from.decisions) {
+        final yes = await confirm(
+          context,
+          title: 'Somebody else changed this draft',
+          body: 'It was changed since you opened it. Yours would take the place of theirs.',
+          yes: 'Use mine',
+          danger: true,
+        );
+        if (!yes || !mounted) return;
+      }
+    }
+    if (publish) {
+      final yes = await confirm(
+        context,
+        title: 'Publish the minutes?',
+        body: 'Everyone invited is told and can read them. Published minutes are changed only as a new version.',
+        yes: 'Publish',
+      );
+      if (!yes || !mounted) return;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     final version = widget.from != null && widget.from!.status == 0
         ? widget.from!.version
@@ -837,13 +1011,13 @@ class _MinutesPageState extends State<MinutesPage> {
       );
     }
     done(publish ? 'Published. Everyone invited is told.' : 'Draft saved. Only you and the head see it.', offline: !s.sync.online);
-    Navigator.of(context).maybePop();
+    // what was typed is kept now: leave without asking
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final dept = hexOf(s.db.value('SELECT department FROM dept_meetings WHERE id = ?', [bytesOf(widget.meeting)]) ?? <int>[]);
     final people = [
       for (final r in s.db.select('SELECT i.user, u.name FROM dept_invites i JOIN users u ON u.id = i.user WHERE i.meeting = ? ORDER BY u.name', [
         bytesOf(widget.meeting),
@@ -860,9 +1034,15 @@ class _MinutesPageState extends State<MinutesPage> {
         }
       }
     }
-    void unused() => dept;
-    unused();
-    return DrillPage(
+    final draft = widget.from?.status == 0 ? widget.from : null;
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (did, _) async {
+        if (did) return;
+        final leave = await confirm(context, title: 'Leave without saving?', body: 'What you wrote here will be lost.', yes: 'Leave', no: 'Keep', danger: true);
+        if (leave && context.mounted) Navigator.of(context).pop();
+      },
+      child: DrillPage(
       title: widget.from?.status == 1 ? 'A new version' : 'Minutes',
       subtitle: widget.from?.status == 1 ? 'Version ${widget.from!.version + 1}, from version ${widget.from!.version}' : 'A draft, until you publish it',
       children: [
@@ -913,11 +1093,25 @@ class _MinutesPageState extends State<MinutesPage> {
                   people.where((p) => p.id == t.who).firstOrNull?.name ?? 'Choose a person',
                   if (t.due != null) 'by ${DateFormat('d MMM').format(DateTime.fromMillisecondsSinceEpoch(t.due!))}',
                 ].join(' · '),
-                trailing: Tip(icon: Icons.delete_outline, label: 'Remove', size: 16, danger: true, onPressed: () => setState(() => tasks.remove(t))),
+                trailing: Tip(icon: Icons.delete_outline, label: 'Remove', size: 16, danger: true, onPressed: () => setState(() {
+                    touched = true;
+                    tasks.remove(t);
+                  })),
                 onTap: () => _task(s, people, t),
               ),
           ],
         ),
+        if (draft == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: Note('To add files, save the draft and open it again.', tint: Tint.muted),
+          )
+        else
+          SchoolWatch<List<DeptFile>>(
+            tables: const {'dept_minutes'},
+            query: (db, s) => deptFilesOf(db.value('SELECT files FROM dept_minutes WHERE id = ?', [bytesOf(draft.id)])),
+            builder: (context, files) => DeptFiles(kind: 'minutes', of: draft.id, files: files, may: true),
+          ),
         const SizedBox(height: 18),
         Wrap(
           spacing: 10,
@@ -928,6 +1122,7 @@ class _MinutesPageState extends State<MinutesPage> {
           ],
         ),
       ],
+    ),
     );
   }
 }
@@ -1278,7 +1473,7 @@ class RecordPage extends StatelessWidget {
         }
         final dept = hexOf(r['department']);
         final may = s.access.canFully('dept_records', 'edit', [_at(dept)]);
-        final files = noticeFilesOf(r['files']);
+        final files = deptFilesOf(r['files']);
         return DrillPage(
           title: (r['title'] as String?) ?? '',
           subtitle:
@@ -1290,32 +1485,11 @@ class RecordPage extends StatelessWidget {
           children: [
             const SizedBox(height: 12),
             if ((r['body'] as String?)?.isNotEmpty == true) rich.RichView(r['body'] as String, style: Ex.text(size: 15, color: kBody, height: 1.5)),
-            Group(
-              title: 'Files',
-              top: 22,
-              empty: 'No file.',
-              trailing: may ? PlusButton(tooltip: 'Add a file', icon: Icons.attach_file, onPressed: () => _attach(context, s)) : null,
-              children: [for (final f in files) Item(icon: Icons.attach_file, title: f, onTap: null)],
-            ),
+            DeptFiles(kind: 'records', of: id, files: files, may: may),
           ],
         );
       },
     );
-  }
-
-  Future<void> _attach(BuildContext context, SchoolCtx s) async {
-    if (!s.sync.online) return toast('Files are sent over a connection. Try again when you are online.', bad: true);
-    final r = await FilePicker.platform.pickFiles(withData: true, type: FileType.custom, allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'webp']);
-    final f = r?.files.firstOrNull;
-    if (f == null || f.bytes == null) return;
-    final ext = (f.extension ?? '').toLowerCase();
-    final mime = ext == 'pdf' ? 'application/pdf' : (ext == 'png' ? 'image/png' : (ext == 'webp' ? 'image/webp' : 'image/jpeg'));
-    try {
-      await api.putFile(s.id, 'departments/records/$id/${hexOf(newId())}?name=${Uri.encodeComponent(f.name)}', f.bytes!, mime);
-      done('File added.');
-    } catch (e) {
-      toast('The file was not sent: ${errorText(e)}', bad: true);
-    }
   }
 
   Future<void> _remove(BuildContext context, SchoolCtx s, Map<String, Object?> r) async {
@@ -1350,7 +1524,6 @@ class DepartmentRequests extends StatelessWidget {
         [bytesOf(dept)],
       ),
       builder: (context, rows) {
-        const words = ['Draft', 'Asked', 'Approved', 'Turned down', 'Money released', 'Part received', 'Received', 'Closed'];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1365,7 +1538,7 @@ class DepartmentRequests extends StatelessWidget {
                     icon: Icons.request_quote_outlined,
                     title: '#${r['number']} ${r['title']}',
                     meta: [
-                      words[(r['status'] as int?) ?? 0],
+                      purchaseSteps[(r['status'] as int?) ?? 0],
                       (r['who'] as String?) ?? '',
                       if ((r['total'] as int?) != 0) s.cash(r['total'] as int?),
                     ].where((x) => x.isNotEmpty).join(' · '),
@@ -1422,10 +1595,3 @@ class DepartmentRequests extends StatelessWidget {
     if (ok) toast('Started. Add what you need and send it.');
   }
 }
-
-/// A row of toggles for the pages above that choose among a few things.
-Widget chips(List<(String, String)> items, Set<String> chosen, void Function(String) toggle) => Wrap(
-  spacing: 6,
-  runSpacing: 6,
-  children: [for (final i in items) Toggle(i.$2, on: chosen.contains(i.$1), onTap: () => toggle(i.$1))],
-);

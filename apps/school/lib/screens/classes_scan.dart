@@ -442,7 +442,7 @@ class _ScanPageState extends State<ScanPage> {
   /// Whose page it is, and which page of their paper.
   Future<void> _place(Rec sheet, Work w) async {
     final s = School.of(context);
-    final kids = pupils(s.db, s.access, w.stream);
+    final kids = pupils(s.db, s.access, w.stream, allocation: w.allocation, item: w.id);
     final done = {
       for (final r in s.db.select('SELECT DISTINCT student FROM sheets WHERE item = ? AND student IS NOT NULL', [bytesOf(widget.item)])) hexOf(r['student']),
     };
@@ -515,7 +515,7 @@ class _ScanPageState extends State<ScanPage> {
           builder: (context, v) {
             final (w, sheets, unsure) = v;
             final wide = isWide(context);
-            final size = w == null ? 0 : streamSize(s.db, w.stream);
+            final size = w == null ? 0 : streamSize(s.db, w.stream, allocation: w.allocation);
             final kids = {
               for (final h in sheets)
                 if (h['student'] != null) hexOf(h['student']),
@@ -789,7 +789,7 @@ class _ScanPageState extends State<ScanPage> {
   /// Every student of the class, with where their paper is: not scanned, pages missing (and a way to scan them), being marked, marked.
   List<Widget> _students(Work w, Map<String, List<Rec>> papers, Map<String, int> unsure) {
     final s = School.of(context);
-    final kids = pupils(s.db, s.access, w.stream);
+    final kids = pupils(s.db, s.access, w.stream, allocation: w.allocation, item: w.id);
     final pins = pinsOf(s.db, widget.item);
     final ids = {for (final k in kids) k.id};
     return [
@@ -893,7 +893,7 @@ class _ScanPageState extends State<ScanPage> {
 void sampleSheets(SchoolCtx s, String item) {
   if (sheetsFor(s, item).isNotEmpty) return;
   final w = workById(s.db, s.access, item);
-  final kids = w == null ? const <Pupil>[] : pupils(s.db, s.access, w.stream);
+  final kids = w == null ? const <Pupil>[] : pupils(s.db, s.access, w.stream, allocation: w.allocation, item: w.id);
   final now = DateTime.now().millisecondsSinceEpoch;
   _saveSheets(s, item, [
     Sheet('/nowhere/2.jpg', 'IMG_2202.jpg', 12000, now - 50000, 'Too small to read · scan again'),
