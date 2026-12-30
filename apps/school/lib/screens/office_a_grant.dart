@@ -144,15 +144,18 @@ Future<void> takeRole(
     danger: true,
   );
   if (!ok) return;
-  s.sync.act(
-    'relations',
-    'revoke',
-    RelationsRevoke(role: bytesOf(role), scope: Int64(scope), object: bytesOf(object), kind: Int64(kind), holder: bytesOf(holder)),
-    what: 'Remove $roleName from $holderName',
-    local: (l) => l.remove('relations', {'role': bytesOf(role), 'resource': scope, 'object': bytesOf(object), 'kind': kind, 'holder': bytesOf(holder)}),
-  );
+  revokeRole(s, role: role, roleName: roleName, scope: scope, object: object, kind: kind, holder: holder, holderName: holderName);
   done('$roleName removed from $holderName.', offline: !s.sync.online);
 }
+
+/// relations.revoke with its local change (the caller asked first, and checked that it does not lock anyone out).
+void revokeRole(SchoolCtx s, {required String role, required String roleName, required int scope, required String object, required int kind, required String holder, required String holderName}) => s.sync.act(
+  'relations',
+  'revoke',
+  RelationsRevoke(role: bytesOf(role), scope: Int64(scope), object: bytesOf(object), kind: Int64(kind), holder: bytesOf(holder)),
+  what: 'Remove $roleName from $holderName',
+  local: (l) => l.remove('relations', {'role': bytesOf(role), 'resource': scope, 'object': bytesOf(object), 'kind': kind, 'holder': bytesOf(holder)}),
+);
 
 class GrantPage extends StatefulWidget {
   const GrantPage({super.key, this.role, this.holder, this.department, this.everyone = false});

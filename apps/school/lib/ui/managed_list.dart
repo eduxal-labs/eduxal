@@ -81,10 +81,20 @@ class PageChrome extends ChangeNotifier {
 
 class ChromeScope extends InheritedWidget {
   const ChromeScope({super.key, required this.chrome, required super.child});
-  final PageChrome chrome;
+
+  /// Null: a page that holds several lists keeps each one's filter button and selection bar with its own list.
+  final PageChrome? chrome;
   static PageChrome? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<ChromeScope>()?.chrome;
   @override
   bool updateShouldNotify(ChromeScope old) => old.chrome != chrome;
+}
+
+/// Inside this the lists keep their filter button and selection bar to themselves (a page with more than one list).
+class NoChrome extends StatelessWidget {
+  const NoChrome({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ChromeScope(chrome: null, child: child);
 }
 
 /// A page with a tabs row owns one [PageChrome] and gives it to what is inside; [row] builds the tabs row from what the list registered.

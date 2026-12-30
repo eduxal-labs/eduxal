@@ -9,7 +9,10 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../ui/filters.dart';
 import '../ui/kit.dart';
+import '../ui/managed_list.dart';
+import '../ui/selection.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'grades_class.dart' show confirmDelete;
@@ -75,20 +78,70 @@ class DepartmentsTab extends StatelessWidget {
         make: const Make('departments'),
       );
     }
-    return Group(
-      title: plural(rows.length, 'department'),
-      top: 18,
-      children: [
+    final a = s.access;
+    return ManagedList<DeptRow>(
+      id: 'departments',
+      what: 'departments',
+      specs: const [
+        FilterSpec('level', 'Level', [('top', 'On their own'), ('under', 'Under another')]),
+        FilterSpec('head', 'Head', [('has', 'Has a head'), ('none', 'No head yet')]),
+      ],
+      rowsFor: (f) => [
         for (final d in rows)
-          Item(
-            icon: departmentIcon,
-            title: d.parent == null ? d.name : departmentPath(s.db, d.id),
-            meta: [plural(d.members, 'member'), if (d.head != null) 'Head: ${d.head}'].join(' · '),
-            onTap: () => go(context, DepartmentPage(id: d.id)),
+          if ((f['level'] == null || (f['level'] == 'top') == (d.parent == null)) && (f['head'] == null || (f['head'] == 'has') == (d.head != null))) d,
+      ],
+      keyOf: (d) => d.id,
+      actions: [
+        if (a.anywhere('departments', 'delete'))
+          BulkAction<DeptRow>(
+            icon: LucideIcons.trash2,
+            label: 'Delete',
+            danger: true,
+            done: 'deleted',
+            reason: (d) => rows.any((x) => x.parent == d.id) ? 'has departments under it' : null,
+            ask: BulkAsk(title: 'Delete these departments?', yes: 'Delete', names: (d) => d.name),
+            run: (d) async {
+              deleteDepartment(s, d.id, d.name);
+              return null;
+            },
           ),
       ],
+      builder: (context, shown, sel) => Group(
+        title: plural(shown.length, 'department'),
+        top: 18,
+        empty: 'No department matches.',
+        children: [
+          for (final d in shown)
+            SelectableItem(
+              id: d.id,
+              item: Item(
+                icon: departmentIcon,
+                title: d.parent == null ? d.name : departmentPath(s.db, d.id),
+                meta: [plural(d.members, 'member'), if (d.head != null) 'Head: ${d.head}'].join(' · '),
+                onTap: () => go(context, DepartmentPage(id: d.id)),
+              ),
+            ),
+        ],
+      ),
     );
   }
+}
+
+/// Deletes a department (the caller asked first): its members leave it and the roles given through it end, as the engine does.
+void deleteDepartment(SchoolCtx s, String id, String name) {
+  final members = s.db.select('SELECT staff FROM assignments WHERE department = ?', [bytesOf(id)]);
+  s.sync.act(
+    'departments',
+    'delete',
+    DepartmentsDelete(id: bytesOf(id)),
+    what: 'Delete the $name department',
+    local: (l) {
+      for (final m in members) {
+        l.remove('assignments', {'staff': m['staff'], 'department': bytesOf(id)});
+      }
+      l.remove('departments', {'id': bytesOf(id)});
+    },
+  );
 }
 
 /// One department: its members (with the head), what sits under it, and edit / move / delete.
@@ -144,41 +197,76 @@ class DepartmentPage extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(d['description'] as String, style: Ex.text(size: 14, color: kMuted)),
               ),
-            Group(
-              title: 'Members',
-              count: x.members.length,
-              top: 18,
-              empty: 'Nobody in this department yet.',
-              trailing: canAdd ? PlusButton(tooltip: 'Add someone to $name', icon: LucideIcons.userPlus, onPressed: () => _addMember(context, name)) : null,
-              children: [
-                for (final m in x.members)
-                  Item(
-                    icon: Icons.person_outline,
-                    leading: PersonPhoto(kind: PersonKind.user, id: hexOf(m['staff']), name: m['name'] as String, size: 36),
-                    title: m['name'] as String,
-                    tag: m['head'] == 1 ? 'Head' : null,
-                    tagTint: Tint.teal,
-                    meta: (m['title'] as String?) ?? 'Staff',
-                    onTap: () => go(context, PersonPage(user: hexOf(m['staff']))),
-                    trailing: canHead || canRemove
-                        ? Tip(
-                            icon: Icons.more_horiz,
-                            label: 'Head or remove',
-                            size: 16,
-                            onPressed: () => departmentMember(
-                              context,
-                              user: hexOf(m['staff']),
-                              name: m['name'] as String,
-                              dept: id,
-                              deptName: name,
-                              head: m['head'] == 1,
-                              canHead: canHead,
-                              canRemove: canRemove,
-                            ),
-                          )
-                        : null,
+            ManagedList<Map<String, Object?>>(
+              id: 'department-members',
+              what: 'members',
+              rowsFor: (f) => x.members,
+              keyOf: (m) => hexOf(m['staff']),
+              actions: [
+                if (canRemove)
+                  BulkAction<Map<String, Object?>>(
+                    icon: Icons.person_remove_outlined,
+                    label: 'Take out',
+                    danger: true,
+                    done: 'taken out',
+                    ask: BulkAsk(title: 'Take out of $name?', yes: 'Take out', names: (m) => m['name'] as String),
+                    run: (m) async {
+                      s.sync.act(
+                        'assignments',
+                        'remove',
+                        AssignmentsRemove(staff: m['staff'] as List<int>, department: bytesOf(id)),
+                        what: 'Take ${m['name']} out of $name',
+                        local: (l) => l.remove('assignments', {'staff': m['staff'], 'department': bytesOf(id)}),
+                      );
+                      return null;
+                    },
                   ),
               ],
+              empty: Group(
+                title: 'Members',
+                top: 18,
+                empty: 'Nobody in this department yet.',
+                trailing: canAdd ? PlusButton(tooltip: 'Add someone to $name', icon: LucideIcons.userPlus, onPressed: () => _addMember(context, name)) : null,
+                children: const [],
+              ),
+              builder: (context, members, sel) => Group(
+                title: 'Members',
+                count: members.length,
+                top: 18,
+                trailing: canAdd ? PlusButton(tooltip: 'Add someone to $name', icon: LucideIcons.userPlus, onPressed: () => _addMember(context, name)) : null,
+                children: [
+                  for (final m in members)
+                    SelectableItem(
+                      id: hexOf(m['staff']),
+                      item: Item(
+                        icon: Icons.person_outline,
+                        leading: PersonPhoto(kind: PersonKind.user, id: hexOf(m['staff']), name: m['name'] as String, size: 36),
+                        title: m['name'] as String,
+                        tag: m['head'] == 1 ? 'Head' : null,
+                        tagTint: Tint.teal,
+                        meta: (m['title'] as String?) ?? 'Staff',
+                        onTap: () => go(context, PersonPage(user: hexOf(m['staff']))),
+                        trailing: canHead || canRemove
+                            ? Tip(
+                                icon: Icons.more_horiz,
+                                label: 'Head or remove',
+                                size: 16,
+                                onPressed: () => departmentMember(
+                                  context,
+                                  user: hexOf(m['staff']),
+                                  name: m['name'] as String,
+                                  dept: id,
+                                  deptName: name,
+                                  head: m['head'] == 1,
+                                  canHead: canHead,
+                                  canRemove: canRemove,
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
             ),
             if (x.under.isNotEmpty || a.anywhere('departments', 'create'))
               Group(

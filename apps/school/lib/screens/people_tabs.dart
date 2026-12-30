@@ -4,13 +4,17 @@
 import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../data/people.dart';
+import '../ui/filters.dart';
 import '../ui/kit.dart';
+import '../ui/managed_list.dart';
+import '../ui/selection.dart';
 import '../ui/paging.dart';
 import '../ui/person_row.dart';
 import '../ui/tabs_row.dart';
@@ -26,6 +30,8 @@ import 'places.dart';
 import 'roles_tab.dart';
 import 'school_directory.dart';
 import 'specialties.dart';
+import 'records_kit.dart' show pickAction, pickFrom;
+import '../proto/actions.pb.dart';
 
 /// The People menu: its tabs, with Departments left out while there is none and no right to make one.
 class PeoplePlace extends StatelessWidget {
@@ -133,6 +139,25 @@ class _StaffPlaceState extends State<StaffPlace> {
       tables: {...peopleTables, 'specialties'},
       query: (db, s) {
         final photos0 = photos(db), specs0 = specs(db);
+        final deptsBy = <String, List<String>>{};
+        for (final r in db.select('SELECT staff, department FROM assignments')) {
+          (deptsBy[hexOf(r['staff'])] ??= []).add(hexOf(r['department']));
+        }
+        // roles held by the person, or by a department they are in
+        final rolesBy = <String, Set<String>>{};
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        for (final r in db.select('SELECT re.role, re.kind, re.holder FROM relations re JOIN roles ro ON ro.id = re.role WHERE ro.enabled = 1 AND (re.expires IS NULL OR re.expires > ?)', [nowMs])) {
+          final role = hexOf(r['role']), holder = hexOf(r['holder']);
+          if (r['kind'] == 0) {
+            (rolesBy[holder] ??= {}).add(role);
+          } else {
+            for (final e in deptsBy.entries) {
+              if (e.value.contains(holder)) (rolesBy[e.key] ??= {}).add(role);
+            }
+          }
+        }
+        List<String> dp(String id) => deptsBy[id] ?? const [];
+        List<String> rl(String id) => [...?rolesBy[id]];
         if (keep) {
           final d = peopleData(db);
           final teachers = {for (final t in d.teacherRows) t.id};
@@ -144,7 +169,7 @@ class _StaffPlaceState extends State<StaffPlace> {
               // a teacher with no staff row still is a teacher
               for (final t in d.teacherRows)
                 if (!d.staff.any((p) => p.id == t.id)) _Person(t.id, t.name, '', t.status, true, '', t.waiting),
-            ].map((p) => p.teacher ? p.withMeta(byId[p.id]!.teaches.isEmpty ? 'No classes yet' : byId[p.id]!.teaches, byId[p.id]!.license) : p).map((p) => p.withExtra(photos0[p.id], specs0[p.id] ?? const [])).toList(),
+            ].map((p) => p.teacher ? p.withMeta(byId[p.id]!.teaches.isEmpty ? 'No classes yet' : byId[p.id]!.teaches, byId[p.id]!.license) : p).map((p) => p.withExtra(photos0[p.id], specs0[p.id] ?? const [], depts: dp(p.id), roleIds: rl(p.id))).toList(),
             invites: d.invites.length,
           );
         }
@@ -155,7 +180,7 @@ class _StaffPlaceState extends State<StaffPlace> {
                  FROM users u LEFT JOIN staff st ON st.user = u.id
                  WHERE (st.user IS NOT NULL AND st.status != 2) OR u.id IN ($ownersWithoutStaff) ORDER BY u.name''',
             ))
-              _Person(hexOf(r['id']), r['name'] as String, (r['title'] as String?) ?? '', (r['status'] as int?) ?? 0, r['teaches'] == 1, '', false, phone: (r['phone'] as String?) ?? '').withExtra(photos0[hexOf(r['id'])], specs0[hexOf(r['id'])] ?? const []),
+              _Person(hexOf(r['id']), r['name'] as String, (r['title'] as String?) ?? '', (r['status'] as int?) ?? 0, r['teaches'] == 1, '', false, phone: (r['phone'] as String?) ?? '').withExtra(photos0[hexOf(r['id'])], specs0[hexOf(r['id'])] ?? const [], depts: dp(hexOf(r['id'])), roleIds: rl(hexOf(r['id']))),
           ],
           invites: 0,
         );
@@ -166,8 +191,6 @@ class _StaffPlaceState extends State<StaffPlace> {
         bool match(_Person p) => q.isEmpty || p.name.toLowerCase().contains(q) || p.title.toLowerCase().contains(q) || p.roles.toLowerCase().contains(q);
         final teachers = _sub == 'teachers';
         final all = [for (final p in d.people) if (p.teacher == teachers) p];
-        final rows = [for (final p in all) if (match(p)) p];
-        final shown = rows.take(_shown).toList();
         void open(_Person p) => keep ? openPersonPage(context, p.id) : (canView ? openPerson(context, p.id) : null);
         final (String? addLabel, VoidCallback? add) = !canInvite || !keep
             ? (null, null)
@@ -183,100 +206,56 @@ class _StaffPlaceState extends State<StaffPlace> {
             _shown = pageSize;
           }),
         );
-        Widget list() {
-          if (all.isEmpty) {
-            return teachers
-                ? EmptyPage(
-                    icon: LucideIcons.graduationCap,
-                    title: 'No teachers yet',
-                    body: canInvite && keep ? 'Add a teacher by their phone number, or open someone on the staff and make them a teacher.' : 'Teachers show here once the school adds them.',
-                    addIcon: LucideIcons.userPlus,
-                    addLabel: 'Add a teacher',
-                    onAdd: canInvite && keep ? () => go(context, const InvitePage(teacher: true)) : null,
-                    make: const Make('teachers'),
-                  )
-                : EmptyPage(
-                    icon: Icons.badge_outlined,
-                    title: 'No staff yet',
-                    body: canInvite && keep ? 'Add teachers and staff by their phone number. They see this school once they accept.' : 'Staff show here once the school adds them.',
-                    addIcon: LucideIcons.userPlus,
-                    addLabel: 'Add someone',
-                    onAdd: canInvite && keep ? () => go(context, const InvitePage()) : null,
-                    make: const Make('staff'),
-                  );
-          }
-          if (rows.isEmpty) return const Padding(padding: EdgeInsets.only(top: 22), child: Note('Nobody matches.', tint: Tint.muted));
-          final more = rows.length > shown.length ? ShowMore(shown: shown.length, onPressed: () => setState(() => _shown += pageSize)) : null;
-          if (wide && keep) {
-            return Padding(
-              padding: const EdgeInsets.only(top: 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ATable(
-                    columns: teachers ? const [('Name', 14), ('Specialties', 18), ('Licence', 10), ('Status', 6)] : const [('Name', 14), ('Title', 10), ('Roles', 18), ('Status', 6)],
-                    rows: [
-                      for (final p in shown)
-                        ARow(
-                          teachers
-                              ? [
-                                  _withPhoto(p, nameCell(p.name, waiting: p.waiting)),
-                                  cell(p.specialties.isEmpty ? 'None set' : specialtyWords(p.specialties), muted: p.specialties.isEmpty),
-                                  cell(p.license ?? 'Not given', muted: p.license == null),
-                                  cell(staffStatus[p.status] ?? 'Active', tint: p.status == 0 ? null : Tint.amber),
-                                ]
-                              : [
-                                  _withPhoto(p, nameCell(p.name, waiting: p.waiting)),
-                                  cell(p.title, muted: true),
-                                  cell(p.roles),
-                                  cell(staffStatus[p.status] ?? 'Active', tint: p.status == 0 ? null : Tint.amber),
-                                ],
-                          onTap: () => open(p),
-                        ),
-                    ],
-                  ),
-                  ?more,
-                ],
-              ),
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Group(
-                title: teachers ? plural(rows.length, 'teacher') : '${plural(rows.length, 'member')} of staff',
-                top: 18,
-                children: [
-                  for (final p in shown)
-                    Item(
-                      icon: teachers ? LucideIcons.graduationCap : Icons.person_outline,
-                      leading: PersonPhoto(kind: PersonKind.user, id: p.id, name: p.name, stamp: p.photo, size: 36),
-                      title: p.name,
-                      waiting: p.waiting,
-                      tag: p.status == 0 ? null : staffStatus[p.status],
-                      tagTint: Tint.amber,
-                      meta: keep
-                          ? (teachers ? (p.specialties.isEmpty ? 'No specialties set' : specialtyWords(p.specialties)) : (p.title.isEmpty ? p.roles : '${p.title} · ${p.roles}'))
-                          : [
-                              p.title.isNotEmpty ? p.title : (p.teacher ? 'Teacher' : 'Staff'),
-                              if (p.teacher && p.specialties.isNotEmpty) specialtyWords(p.specialties),
-                              if (p.status == 1) 'on leave',
-                              if (contact && p.phone.isNotEmpty) p.phone,
-                            ].join(' · '),
-                      onTap: keep || canView ? () => open(p) : null,
-                    ),
-                ],
-              ),
-              ?more,
-            ],
-          );
-        }
-
+        final depts = [for (final r in s.db.select('SELECT id, name FROM departments ORDER BY name')) (hexOf(r['id']), r['name'] as String)];
+        final roleChoices = [for (final r in s.db.select('SELECT id, name FROM roles WHERE enabled = 1 ORDER BY name')) (hexOf(r['id']), r['name'] as String)];
+        final specs = teachers
+            ? [
+                FilterSpec('specialty', 'Specialty', [for (final n in subjectNames(s.db)) (n, n)]),
+                FilterSpec('status', 'Status', [for (final e in staffStatus.entries) ('${e.key}', e.value)]),
+                const FilterSpec('classes', 'Classes', [('none', 'Teach no class yet')]),
+              ]
+            : [
+                if (depts.isNotEmpty) FilterSpec('dept', 'Department', depts),
+                if (roleChoices.isNotEmpty) FilterSpec('role', 'Role', roleChoices),
+                FilterSpec('status', 'Status', [for (final e in staffStatus.entries) ('${e.key}', e.value)]),
+              ];
+        List<_Person> rowsFor(FilterState f) => [
+          for (final p in all)
+            if (match(p) &&
+                (f['status'] == null || '${p.status}' == f['status']) &&
+                (f['dept'] == null || p.depts.contains(f['dept'])) &&
+                (f['role'] == null || p.roleIds.contains(f['role'])) &&
+                (f['specialty'] == null || p.specialties.contains(f['specialty'])) &&
+                (f['classes'] != 'none' || p.teaches.isEmpty || p.teaches == 'No classes yet'))
+              p,
+        ];
+        Widget? emptyPage() => all.isNotEmpty
+            ? null
+            : teachers
+            ? EmptyPage(
+                icon: LucideIcons.graduationCap,
+                title: 'No teachers yet',
+                body: canInvite && keep ? 'Add a teacher by their phone number, or open someone on the staff and make them a teacher.' : 'Teachers show here once the school adds them.',
+                addIcon: LucideIcons.userPlus,
+                addLabel: 'Add a teacher',
+                onAdd: canInvite && keep ? () => go(context, const InvitePage(teacher: true)) : null,
+                make: const Make('teachers'),
+              )
+            : EmptyPage(
+                icon: Icons.badge_outlined,
+                title: 'No staff yet',
+                body: canInvite && keep ? 'Add teachers and staff by their phone number. They see this school once they accept.' : 'Staff show here once the school adds them.',
+                addIcon: LucideIcons.userPlus,
+                addLabel: 'Add someone',
+                onAdd: canInvite && keep ? () => go(context, const InvitePage()) : null,
+                make: const Make('staff'),
+              );
+        final actions = keep ? _staffBulk(context, s, teachers: teachers) : <BulkAction<_Person>>[];
         return SectionPage(
           fab: add == null ? null : areaFab(context, addLabel, add, make: make),
           children: [
-            // no title (the menu and the tabs say where one is): the tabs, the invites waiting and the add button share one row
-            TabsRow(
+            // no title (the menu and the tabs say where one is): the tabs, the invites waiting, the filter and the add button share one row
+            ListPage(
               tabs: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: wide ? 360 : double.infinity),
                 child: Segments<String>(
@@ -288,19 +267,58 @@ class _StaffPlaceState extends State<StaffPlace> {
                   }),
                 ),
               ),
-              tools: [if (wide && invitesButton != null) invitesButton],
+              tools: [?invitesButton],
               add: add == null ? null : AddAction(addLabel!, add, make: make, icon: LucideIcons.userPlus),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: wide ? 420 : double.infinity, child: search)),
+              child: TabBody(
+                id: _sub,
+                child: ManagedList<_Person>(
+                  key: ValueKey('staff-$_sub'),
+                  id: 'staff-$_sub',
+                  what: teachers ? 'teachers' : 'staff',
+                  specs: specs,
+                  actions: actions,
+                  search: Align(alignment: Alignment.centerLeft, child: SizedBox(width: wide ? 420 : double.infinity, child: search)),
+                  rowsFor: rowsFor,
+                  keyOf: (p) => p.id,
+                  empty: emptyPage(),
+                  builder: (context, rows, sel) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Group(
+                        title: teachers ? plural(rows.length, 'teacher') : '${plural(rows.length, 'member')} of staff',
+                        top: 18,
+                        empty: 'Nobody matches.',
+                        children: [
+                          for (final p in rows.take(_shown))
+                            SelectableItem(
+                              id: p.id,
+                              item: personItem(
+                                kind: PersonKind.user,
+                                id: p.id,
+                                name: p.name,
+                                photo: p.photo,
+                                waiting: p.waiting,
+                                tag: p.status == 0 ? null : staffStatus[p.status],
+                                tagTint: Tint.amber,
+                                meta: keep
+                                    ? (teachers ? [if (p.specialties.isEmpty) 'No specialties set' else specialtyWords(p.specialties), if (p.license != null) p.license!].join(' · ') : (p.title.isEmpty ? p.roles : '${p.title} · ${p.roles}'))
+                                    : [
+                                        p.title.isNotEmpty ? p.title : (p.teacher ? 'Teacher' : 'Staff'),
+                                        if (p.teacher && p.specialties.isNotEmpty) specialtyWords(p.specialties),
+                                        if (p.status == 1) 'on leave',
+                                        if (contact && p.phone.isNotEmpty) p.phone,
+                                      ].join(' · '),
+                                onTap: keep || canView ? () => open(p) : null,
+                              ),
+                            ),
+                          if (rows.length > _shown) ShowMore(shown: _shown, onPressed: () => setState(() => _shown += pageSize)),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                if (!wide && invitesButton != null) ...[const SizedBox(width: 8), invitesButton],
-              ],
+              ),
             ),
-            TabBody(id: _sub, child: list()),
           ],
         );
       },
@@ -308,8 +326,77 @@ class _StaffPlaceState extends State<StaffPlace> {
   }
 }
 
+/// What can be done to several staff at once: the same actions a person's page has, for those this person may do them to.
+List<BulkAction<_Person>> _staffBulk(BuildContext context, SchoolCtx s, {required bool teachers}) {
+  final a = s.access;
+  return [
+    if (a.anywhere('staff', 'status'))
+      BulkAction<_Person>(
+        icon: Icons.event_busy_outlined,
+        label: 'Status',
+        done: 'changed',
+        batch: (rows) async {
+          final to = await pickAction(context, title: 'These people are', actions: [for (final e in staffStatus.entries) ('${e.key}', e.value)]);
+          if (to == null) return 'cancelled';
+          final t = int.parse(to);
+          var n = 0;
+          for (final p in rows) {
+            if (p.status == t) continue;
+            s.sync.act(
+              'staff',
+              'status',
+              StaffStatus(user: bytesOf(p.id), status: Int64(t)),
+              what: 'Mark ${p.name} as ${staffStatus[t]!.toLowerCase()}',
+              local: (l) => l.put('staff', {'user': bytesOf(p.id), 'status': t, 'updated': DateTime.now().millisecondsSinceEpoch}),
+            );
+            n++;
+          }
+          return n == 0 ? 'already ${staffStatus[t]!.toLowerCase()}' : null;
+        },
+      ),
+    if (teachers && a.anywhere('staff', 'title'))
+      BulkAction<_Person>(
+        icon: LucideIcons.bookPlus,
+        label: 'Add a specialty',
+        done: 'changed',
+        batch: (rows) async {
+          final names = subjectNames(s.db);
+          if (names.isEmpty) return 'the school has no subjects yet';
+          final pick = await pickFrom(context, title: 'Add a subject they are trained for', items: [for (final n in names) (n, n, null)]);
+          if (pick == null) return 'cancelled';
+          var n = 0;
+          for (final p in rows) {
+            if (p.specialties.contains(pick)) continue;
+            saveSpecialties(s.sync, p.id, p.name, [...p.specialties, pick]);
+            n++;
+          }
+          return n == 0 ? 'already trained for it' : null;
+        },
+      ),
+    if (a.anywhere('memberships', 'revoke'))
+      BulkAction<_Person>(
+        icon: Icons.person_remove_outlined,
+        label: 'Remove',
+        danger: true,
+        done: 'removed',
+        reason: (p) => p.id == s.me ? 'that is you' : (s.db.count('SELECT count(*) FROM memberships WHERE user = ? AND owner = 1', [bytesOf(p.id)]) > 0 ? 'owners are not removed here' : null),
+        ask: BulkAsk(title: 'Remove from ${s.name}?', yes: 'Remove', names: (p) => p.name),
+        run: (p) async {
+          s.sync.act(
+            'memberships',
+            'revoke',
+            MembershipsRevoke(user: bytesOf(p.id)),
+            what: 'Remove ${p.name} from the school',
+            local: (l) => l.put('memberships', {'user': bytesOf(p.id), 'status': 3, 'updated': DateTime.now().millisecondsSinceEpoch}),
+          );
+          return null;
+        },
+      ),
+  ];
+}
+
 class _Person {
-  const _Person(this.id, this.name, this.title, this.status, this.teacher, this.roles, this.waiting, {this.phone = '', this.teaches = '', this.license, this.photo, this.specialties = const []});
+  const _Person(this.id, this.name, this.title, this.status, this.teacher, this.roles, this.waiting, {this.phone = '', this.teaches = '', this.license, this.photo, this.specialties = const [], this.depts = const [], this.roleIds = const []});
   final String id;
   final String name;
   final String title;
@@ -324,8 +411,13 @@ class _Person {
   /// users.photo (when the photo was set), and the subjects they are trained to teach.
   final int? photo;
   final List<String> specialties;
-  _Person withMeta(String teaches, String? license) => _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license, photo: photo, specialties: specialties);
-  _Person withExtra(int? photo, List<String> specialties) => _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license, photo: photo, specialties: specialties);
+
+  /// The departments they belong to, and the roles they hold (ids): what the filters look at.
+  final List<String> depts;
+  final List<String> roleIds;
+  _Person withMeta(String teaches, String? license) => _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license, photo: photo, specialties: specialties, depts: depts, roleIds: roleIds);
+  _Person withExtra(int? photo, List<String> specialties, {List<String> depts = const [], List<String> roleIds = const []}) =>
+      _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license, photo: photo, specialties: specialties, depts: depts, roleIds: roleIds);
 }
 
 /// A small pill button with the number of invites waiting; opens their list.
@@ -366,18 +458,22 @@ class GuardiansPlace extends StatefulWidget {
 }
 
 class _Kid {
-  const _Kid(this.id, this.name, this.klass);
+  const _Kid(this.id, this.name, this.klass, [this.stream]);
   final String id;
   final String name;
   final String klass;
+  final String? stream;
 }
 
 class _Guardian {
-  _Guardian(this.id, this.name, this.phone, this.inApp);
+  _Guardian(this.id, this.name, this.phone, this.inApp, [this.invited = false]);
   final String id;
   final String name;
   final String phone;
   final bool inApp;
+
+  /// Invited to the app and has not accepted yet.
+  final bool invited;
   final kids = <_Kid>[];
 }
 
@@ -395,25 +491,21 @@ class _GuardiansPlaceState extends State<GuardiansPlace> {
       query: (db, s) {
         final by = <String, _Guardian>{};
         for (final r in db.select(
-          'SELECT u.id, u.name, u.phone, EXISTS (SELECT 1 FROM memberships m WHERE m.user = u.id AND m.status = 1) AS inapp FROM users u WHERE u.id IN (SELECT user FROM guardians) ORDER BY u.name',
+          'SELECT u.id, u.name, u.phone, EXISTS (SELECT 1 FROM memberships m WHERE m.user = u.id AND m.status = 1) AS inapp, EXISTS (SELECT 1 FROM memberships m WHERE m.user = u.id AND m.status = 0) AS invited FROM users u WHERE u.id IN (SELECT user FROM guardians) ORDER BY u.name',
         )) {
-          by[hexOf(r['id'])] = _Guardian(hexOf(r['id']), (r['name'] as String?) ?? '', (r['phone'] as String?) ?? '', r['inapp'] == 1);
+          by[hexOf(r['id'])] = _Guardian(hexOf(r['id']), (r['name'] as String?) ?? '', (r['phone'] as String?) ?? '', r['inapp'] == 1, r['invited'] == 1);
         }
         for (final r in db.select(
           'SELECT g.user, st.id, st.name, (SELECT pl.stream FROM placements pl WHERE pl.student = st.id AND pl."left" IS NULL LIMIT 1) AS stream FROM guardians g JOIN students st ON st.id = g.student ORDER BY st.name',
         )) {
-          by[hexOf(r['user'])]?.kids.add(_Kid(hexOf(r['id']), (r['name'] as String?) ?? '', r['stream'] == null ? '' : streamLabel(db, r['stream'])));
+          by[hexOf(r['user'])]?.kids.add(_Kid(hexOf(r['id']), (r['name'] as String?) ?? '', r['stream'] == null ? '' : streamLabel(db, r['stream']), r['stream'] == null ? null : hexOf(r['stream'])));
         }
         return by.values.toList();
       },
       builder: (context, all) {
         final wide = isWide(context);
         final q = _q.trim().toLowerCase();
-        final rows = [
-          for (final g in all)
-            if (q.isEmpty || g.name.toLowerCase().contains(q) || g.kids.any((k) => k.name.toLowerCase().contains(q))) g,
-        ];
-        final shown = rows.take(_shown).toList();
+        bool match(_Guardian g) => q.isEmpty || g.name.toLowerCase().contains(q) || g.kids.any((k) => k.name.toLowerCase().contains(q));
         Future<void> open(_Guardian g) async {
           if (g.kids.isEmpty) return;
           var id = g.kids.first.id;
@@ -433,61 +525,78 @@ class _GuardiansPlaceState extends State<GuardiansPlace> {
             _shown = pageSize;
           }),
         );
-        final more = rows.length > shown.length ? ShowMore(shown: shown.length, onPressed: () => setState(() => _shown += pageSize)) : null;
+        final classes = <String, String>{
+          for (final g in all)
+            for (final k in g.kids)
+              if (k.stream != null) k.stream!: k.klass,
+        };
+        final byClass = classes.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+        final specs = [
+          FilterSpec('app', 'In the app', const [('yes', 'In the app'), ('invited', 'Invited, not yet in'), ('no', 'Not in the app')]),
+          if (byClass.isNotEmpty) FilterSpec('class', 'Child\'s class', [for (final e in byClass) (e.key, e.value)]),
+        ];
+        List<_Guardian> rowsFor(FilterState f) => [
+          for (final g in all)
+            if (match(g) &&
+                (f['app'] == null || (f['app'] == 'yes' ? g.inApp : (f['app'] == 'invited' ? (g.invited && !g.inApp) : !g.inApp))) &&
+                (f['class'] == null || g.kids.any((k) => k.stream == f['class'])))
+              g,
+        ];
         return SectionPage(
           children: [
-            Heading('Guardians', subtitle: all.isEmpty ? null : '${plural(all.length, 'guardian')}${all.where((g) => g.inApp).isEmpty ? '' : ' · ${all.where((g) => g.inApp).length} in the app'}'),
-            const SizedBox(height: 10),
-            Align(alignment: Alignment.centerLeft, child: SizedBox(width: wide ? 420 : double.infinity, child: search)),
-            if (all.isEmpty)
-              const EmptyPage(icon: LucideIcons.heartHandshake, title: 'No guardians yet', body: 'Guardians show here once they are linked to a student.')
-            else if (rows.isEmpty)
-              const Padding(padding: EdgeInsets.only(top: 22), child: Note('Nobody matches.', tint: Tint.muted))
-            else if (wide)
-              Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ATable(
-                      columns: [('Name', 14), if (contact) ('Phone', 10), ('Children', 20), ('In the app', 6)],
-                      rows: [
-                        for (final g in shown)
-                          ARow([
-                            nameCell(g.name),
-                            if (contact) cell(g.phone.isEmpty ? '—' : phoneShort(g.phone), muted: true),
-                            cell(kids(g), muted: g.kids.isEmpty),
-                            cell(g.inApp ? 'Yes' : 'Not yet', tint: g.inApp ? Tint.teal : Tint.amber),
-                          ], leading: userFace(g.id, g.name), onTap: canOpen && g.kids.isNotEmpty ? () => open(g) : null),
+            ListPage(
+              child: all.isEmpty
+                  ? const EmptyPage(icon: LucideIcons.heartHandshake, title: 'No guardians yet', body: 'Guardians show here once they are linked to a student.')
+                  : ManagedList<_Guardian>(
+                      id: 'guardians',
+                      what: 'guardians',
+                      specs: specs,
+                      search: Align(alignment: Alignment.centerLeft, child: SizedBox(width: wide ? 420 : double.infinity, child: search)),
+                      rowsFor: rowsFor,
+                      keyOf: (g) => g.id,
+                      actions: [
+                        if (s.access.anywhere('memberships', 'resend'))
+                          BulkAction<_Guardian>(
+                            icon: LucideIcons.send,
+                            label: 'Resend the invite',
+                            reason: (g) => g.inApp ? 'already in the app' : (g.invited ? null : 'no invite is waiting'),
+                            ask: BulkAsk(title: 'Resend the invites?', yes: 'Resend', names: (g) => g.name),
+                            done: 'sent again',
+                            run: (g) async {
+                              s.sync.act(
+                                'memberships',
+                                'resend',
+                                MembershipsResend(user: bytesOf(g.id)),
+                                what: 'Resend the invite to ${g.name}',
+                                local: (l) => l.put('memberships', {'user': bytesOf(g.id), 'updated': DateTime.now().millisecondsSinceEpoch}),
+                              );
+                              return null;
+                            },
+                          ),
                       ],
+                      builder: (context, rows, sel) => Group(
+                        title: '${plural(rows.length, 'guardian')}${rows.length == all.length && all.any((g) => g.inApp) ? ' · ${all.where((g) => g.inApp).length} in the app' : ''}',
+                        top: 18,
+                        empty: 'Nobody matches.',
+                        children: [
+                          for (final g in rows.take(_shown))
+                            SelectableItem(
+                              id: g.id,
+                              item: personItem(
+                                kind: PersonKind.user,
+                                id: g.id,
+                                name: g.name,
+                                tag: g.inApp ? 'In the app' : null,
+                                tagTint: Tint.teal,
+                                meta: [kids(g), if (contact && g.phone.isNotEmpty) phoneShort(g.phone)].join(' · '),
+                                onTap: canOpen && g.kids.isNotEmpty ? () => open(g) : null,
+                              ),
+                            ),
+                          if (rows.length > _shown) ShowMore(shown: _shown, onPressed: () => setState(() => _shown += pageSize)),
+                        ],
+                      ),
                     ),
-                    ?more,
-                  ],
-                ),
-              )
-            else
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Group(
-                    title: plural(rows.length, 'guardian'),
-                    top: 18,
-                    children: [
-                      for (final g in shown)
-                        Item(
-                          icon: Icons.person_outline,
-                          leading: PersonPhoto(kind: PersonKind.user, id: g.id, name: g.name, size: 36),
-                          title: g.name,
-                          tag: g.inApp ? 'In the app' : null,
-                          tagTint: Tint.teal,
-                          meta: [kids(g), if (contact && g.phone.isNotEmpty) phoneShort(g.phone)].join(' · '),
-                          onTap: canOpen && g.kids.isNotEmpty ? () => open(g) : null,
-                        ),
-                    ],
-                  ),
-                  ?more,
-                ],
-              ),
+            ),
           ],
         );
       },
@@ -506,19 +615,14 @@ class DepartmentsPlace extends StatelessWidget {
       tables: peopleTables,
       query: (db, s) => departmentsOf(db),
       builder: (context, rows) {
-        final wide = isWide(context);
         final add = canDept && rows.isNotEmpty;
         return SectionPage(
           fab: add ? areaFab(context, 'Create a department', () => createDepartment(context), make: const Make('departments')) : null,
           children: [
-            AreaHead(
-              'Departments',
-              more: [
-                if (wide && add)
-                  MakeAnchor(make: const Make('departments'), onManual: () => createDepartment(context), manualTip: 'Create a department', builder: (c, press) => Tip(icon: departmentAddIcon, label: 'Create a department', primary: true, onPressed: press)),
-              ],
+            ListPage(
+              add: add ? AddAction('Create a department', () => createDepartment(context), make: const Make('departments'), icon: departmentAddIcon) : null,
+              child: DepartmentsTab(rows: rows),
             ),
-            DepartmentsTab(rows: rows),
           ],
         );
       },
@@ -535,12 +639,3 @@ Map<String, List<String>> specs(Db db) {
   }
   return out;
 }
-
-/// The photo (or the initials) in front of a name in a table.
-Widget _withPhoto(_Person p, Widget name) => Row(
-  children: [
-    PersonPhoto(kind: PersonKind.user, id: p.id, name: p.name, stamp: p.photo, size: 30),
-    const SizedBox(width: 10),
-    Expanded(child: name),
-  ],
-);

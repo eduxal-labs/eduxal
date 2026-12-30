@@ -170,19 +170,22 @@ Future<String?> cloneRole(BuildContext context, String id, String name, List<(in
   return ok ? hexOf(copy) : null;
 }
 
+/// Turns a role on or off, on this device at once and sent to the school (the caller asked first where it takes things away).
+void setRoleOn(SchoolCtx s, String id, String name, bool enable) => s.sync.act(
+  'roles',
+  'enable',
+  RolesEnable(id: bytesOf(id), enabled: enable),
+  what: '${enable ? 'Turn on' : 'Turn off'} the role $name',
+  local: (l) => l.put('roles', {'id': bytesOf(id), 'enabled': enable ? 1 : 0}),
+);
+
 /// Turns a role off or on (`on` is what it is now: true asks, because turning off takes things away).
 Future<void> toggleRole(BuildContext context, String id, String name, bool on) async {
   final s = School.of(context);
   if (on && refuseLockout(s, role: id, gone: true)) return;
   // only turning it off asks: that is what takes things away
   if (on && !await confirm(context, title: 'Turn $name off?', body: 'Everyone holding it loses what it allows at once, until you turn it on again. Who holds it is kept.', yes: 'Disable', danger: true)) return;
-  s.sync.act(
-    'roles',
-    'enable',
-    RolesEnable(id: bytesOf(id), enabled: !on),
-    what: '${on ? 'Turn off' : 'Turn on'} the role $name',
-    local: (l) => l.put('roles', {'id': bytesOf(id), 'enabled': on ? 0 : 1}),
-  );
+  setRoleOn(s, id, name, !on);
   tellIfRefused(s.sync, 'The school did not allow that. $name is ${on ? 'on' : 'off'} again.');
   done('$name is ${on ? 'off' : 'on'}.', offline: !s.sync.online);
 }
@@ -204,6 +207,13 @@ Future<bool> deleteRole(BuildContext context, String id, String name, int holder
     danger: true,
   );
   if (!ok || !context.mounted) return false;
+  deleteRoleNow(s, id, name);
+  done('$name deleted.', offline: !s.sync.online);
+  return true;
+}
+
+/// Deletes a role on this device at once and sends it (the caller asked first).
+void deleteRoleNow(SchoolCtx s, String id, String name) {
   final rid = bytesOf(id);
   s.sync.act(
     'roles',
@@ -220,6 +230,4 @@ Future<bool> deleteRole(BuildContext context, String id, String name, int holder
       l.remove('roles', {'id': rid});
     },
   );
-  done('$name deleted.', offline: !s.sync.online);
-  return true;
 }

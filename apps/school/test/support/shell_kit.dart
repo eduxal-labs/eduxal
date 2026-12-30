@@ -11,6 +11,7 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/schema.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/sync/school.dart';
+import 'package:eduxal_school/ui/filters.dart' show FilterState;
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme, forgetOpenDialogs;
 import 'package:eduxal_school/ui/shell.dart';
 import 'package:flutter/services.dart';
@@ -295,6 +296,8 @@ void insertRow(Db db, String table, Map<String, Object?> row) {
 /// A test of the shell: the session is started for it, and when it is over the shell is taken down and the clock run on, so no
 /// timer of a page (a toast, a retry) is left running.
 void shellTest(String name, Future<void> Function(WidgetTester t) body) => testWidgets(name, (t) async {
+  // what a list's filters held in an earlier test is forgotten
+  FilterState.forgetAll();
   await startShellTests(t);
   await body(t);
   await t.pumpWidget(const SizedBox());

@@ -6,6 +6,7 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/office_a_grant.dart' show giveRole;
 import 'package:eduxal_school/screens/roles_tab.dart';
 import 'package:eduxal_school/ui/scope.dart';
+import 'package:eduxal_school/ui/filters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -38,6 +39,7 @@ Finder act(String table, String action) => find.byKey(ValueKey('act-$table-$acti
 Finder switchOf(String table, String action) => find.descendant(of: act(table, action), matching: find.byType(Switch));
 
 void main() {
+  setUp(FilterState.forgetAll);
   group('Permissions: a switch for each action', () {
     for (final size in [const Size(390, 844), const Size(1280, 800)]) {
       shellTest('on adds the line, off removes it, at ${size.width.toInt()}', (t) async {
@@ -279,7 +281,9 @@ void main() {
       await t.enterText(find.byType(TextField).first, '');
       await t.pumpAndSettle();
       // filter by role
-      await t.tap(find.text('All roles'));
+      await t.tap(find.byTooltip('Filter'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(InputDecorator, 'Role'));
       await t.pumpAndSettle();
       await t.tap(find.text('Bursar').last);
       await t.pumpAndSettle();
@@ -290,7 +294,7 @@ void main() {
 
     shellTest('taking a role away asks first, removes the holding and sends it; a lockout is refused', (t) async {
       final s = ownerCtx();
-      await pumpPage(t, s, const AssignmentsTab());
+      await pumpPage(t, s, const AssignmentsTab(), size: const Size(390, 1400));
       final before = s.db.count('SELECT count(*) FROM relations WHERE role = ?', [idOf(160)]);
       expect(before, 1);
       await t.tap(find.byTooltip('Remove').last);
