@@ -8,7 +8,6 @@
 // the app in main() (the customer app uses fvp).
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -646,7 +645,7 @@ class _ScreenState extends State<_Screen> {
                       ),
                     ),
                     if (v.isBuffering)
-                      const IgnorePointer(
+                      IgnorePointer(
                         child: Center(
                           child: Semantics(
                             label: 'Buffering',

@@ -1,7 +1,5 @@
 // The lesson player: controls, keys, words, thumbnail, and the old behaviours (fallback, pausing in the
 // background, full screen), with a fake player. Every layout is also tried on a 320 px phone with large text.
-import 'dart:typed_data';
-
 import 'package:eduxal_core/content.dart';
 import 'package:eduxal_core/eduxal_core.dart' show eduxalTheme;
 import 'package:eduxal_core/testing.dart';

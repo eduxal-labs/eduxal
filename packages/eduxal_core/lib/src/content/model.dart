@@ -17,6 +17,15 @@ class Media {
   final int? seconds;
   final String? poster;
 
+  /// The words of a narrated video: one line per picture, `at` in seconds on this video (empty when none).
+  final List<ScriptLine> script;
+
+  /// The untouched silent video a narrated one was made from (24-hex id); null when the video has no voice.
+  final String? silent;
+
+  /// A video with a voice recorded for it.
+  bool get narrated => silent != null;
+
   /// Where a file taken from the web came from, for reviewers: { url, credit?, licence? } (System fills it in).
   final MediaSource? source;
   bool get isSvg => type == 'image/svg+xml';
@@ -36,6 +45,8 @@ class Media {
           seconds: (v['seconds'] as num?)?.toInt(),
           poster: v['poster'] as String?,
           source: MediaSource.of(v['source']),
+          script: ScriptLine.listOf(v['script']),
+          silent: v['silent'] is String && (v['silent'] as String).isNotEmpty ? v['silent'] as String : null,
         );
       }(),
   };
