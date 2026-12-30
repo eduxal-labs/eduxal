@@ -95,6 +95,9 @@ enum Resource {
   RESOURCE_RECOVERIES = 85;
   RESOURCE_CHARGES = 86;
   RESOURCE_PAYRULES = 87;
+  RESOURCE_OWN_QUESTIONS = 90;
+  RESOURCE_OWN_VERSIONS = 91;
+  RESOURCE_COMMENTS = 92;
   RESOURCE_STORES = 110;
   RESOURCE_STOCK = 111;
   RESOURCE_BATCHES = 112;
@@ -127,6 +130,7 @@ enum Resource {
   RESOURCE_REVERSALS = 143;
   RESOURCE_PICKS = 144;
   RESOURCE_IDCARD = 147;
+  RESOURCE_SPECIALTIES = 150;
 }
 
 // ---- users (0) ----
@@ -380,6 +384,7 @@ enum StudentsAction {
   STUDENTS_IMPORT = 8; // Import from file
   STUDENTS_ACCOUNT = 9; // Set sign-in phone
   STUDENTS_RELEASE = 10; // Remove sign-in
+  STUDENTS_LODGING = 11; // Day or boarding
 }
 message StudentsAdmit {
   bytes id = 1; // 12-byte id
@@ -390,6 +395,7 @@ message StudentsAdmit {
   optional bytes stream = 6; // 12-byte id
   optional string phone = 7;
   optional string identifier = 8;
+  optional sint64 lodging = 9;
 }
 message StudentsEdit {
   bytes id = 1; // 12-byte id
@@ -420,6 +426,7 @@ message StudentsImport {
     optional bytes stream = 6; // 12-byte id
     optional string phone = 7;
     optional string identifier = 8;
+    optional sint64 lodging = 9;
   }
   repeated RowsItem rows = 1;
 }
@@ -430,6 +437,14 @@ message StudentsAccount {
 }
 message StudentsRelease {
   bytes id = 1; // 12-byte id
+}
+message StudentsLodging {
+  message StudentsItem {
+    bytes id = 1; // 12-byte id
+  }
+  repeated StudentsItem students = 1;
+  sint64 lodging = 2;
+  bool free = 3;
 }
 
 // ---- identifiers (10) ----
@@ -2179,6 +2194,63 @@ message PayrulesSet {
   sint64 months = 3;
 }
 
+// ---- own_questions (90) ----
+enum OwnQuestionsAction {
+  OWN_QUESTIONS_LIST = 0; // List (read)
+  OWN_QUESTIONS_VIEW = 1; // View (read)
+  OWN_QUESTIONS_ADD = 2; // Add
+  OWN_QUESTIONS_EDIT = 3; // Edit
+  OWN_QUESTIONS_ARCHIVE = 4; // Archive
+  OWN_QUESTIONS_RESTORE = 5; // Restore
+  OWN_QUESTIONS_DELETE = 6; // Delete
+  OWN_QUESTIONS_USE = 7; // Put on work
+}
+message OwnQuestionsAdd {
+  bytes id = 1; // 12-byte id
+  bytes lesson = 2; // 12-byte id
+  sint64 kind = 3;
+  sint64 difficulty = 4;
+  bytes version = 5; // 12-byte id
+  string body = 6;
+}
+message OwnQuestionsEdit {
+  bytes id = 1; // 12-byte id
+  bytes version = 2; // 12-byte id
+  string body = 3;
+  optional sint64 kind = 4;
+  optional sint64 difficulty = 5;
+}
+message OwnQuestionsArchive {
+  bytes id = 1; // 12-byte id
+}
+message OwnQuestionsRestore {
+  bytes id = 1; // 12-byte id
+}
+message OwnQuestionsDelete {
+  bytes id = 1; // 12-byte id
+}
+message OwnQuestionsUse {
+  bytes id = 1; // 12-byte id
+  bytes version = 2; // 12-byte id
+}
+
+// ---- comments (92) ----
+enum CommentsAction {
+  COMMENTS_LIST = 0; // List (read)
+  COMMENTS_VIEW = 1; // View (read)
+  COMMENTS_SEND = 2; // Send
+}
+message CommentsSend {
+  bytes id = 1; // 12-byte id
+  sint64 kind = 2;
+  bytes lesson = 3; // 12-byte id
+  bytes item = 4; // 12-byte id
+  bytes version = 5; // 12-byte id
+  optional string part = 6;
+  sint64 reason = 7;
+  string body = 8;
+}
+
 // ---- stores (110) ----
 enum StoresAction {
   STORES_LIST = 0; // List (read)
@@ -2308,6 +2380,7 @@ enum AssetsAction {
   ASSETS_ADD = 1; // Add
   ASSETS_EDIT = 2; // Edit
   ASSETS_STATUS = 3; // Set status
+  ASSETS_MANY = 4; // Add several
 }
 message AssetsAdd {
   bytes id = 1; // 12-byte id
@@ -2333,6 +2406,17 @@ message AssetsStatus {
   bytes id = 1; // 12-byte id
   sint64 status = 2;
   optional string note = 3;
+}
+message AssetsMany {
+  string name = 1;
+  optional string prefix = 2;
+  sint64 count = 3;
+  string category = 4;
+  optional string place = 5;
+  sint64 condition = 6;
+  optional sint64 cost = 7; // cents
+  optional sint64 bought = 8; // ms since 1970
+  optional string note = 9;
 }
 
 // ---- services (116) ----
@@ -2372,6 +2456,7 @@ message BooksEdit {
   optional string subject = 4;
   optional string category = 5;
   optional string shelf = 6;
+  optional string isbn = 7;
 }
 
 // ---- copies (118) ----
@@ -2380,6 +2465,8 @@ enum CopiesAction {
   COPIES_ADD = 1; // Add
   COPIES_SHELVE = 2; // Shelve
   COPIES_MEND = 3; // Mend
+  COPIES_MAKE = 4; // Add copies
+  COPIES_WITHDRAW = 5; // Withdraw copies
 }
 message CopiesAdd {
   bytes id = 1; // 12-byte id
@@ -2393,6 +2480,16 @@ message CopiesShelve {
 }
 message CopiesMend {
   bytes id = 1; // 12-byte id
+}
+message CopiesMake {
+  bytes book = 1; // 12-byte id
+  sint64 count = 2;
+  optional string prefix = 3;
+  optional string shelf = 4;
+}
+message CopiesWithdraw {
+  bytes book = 1; // 12-byte id
+  sint64 count = 2;
 }
 
 // ---- loans (119) ----
@@ -2436,6 +2533,13 @@ message HousesAdd {
   bytes id = 1; // 12-byte id
   string name = 2;
   sint64 gender = 3;
+  message CubesItem {
+    bytes id = 1; // 12-byte id
+    string name = 2;
+    sint64 capacity = 3;
+    optional sint64 gender = 4;
+  }
+  repeated CubesItem cubes = 4;
 }
 message HousesEdit {
   bytes id = 1; // 12-byte id
@@ -2470,11 +2574,13 @@ message CubesAdd {
   bytes house = 2; // 12-byte id
   string name = 3;
   sint64 capacity = 4;
+  optional sint64 gender = 5;
 }
 message CubesEdit {
   bytes id = 1; // 12-byte id
   optional string name = 2;
   optional sint64 capacity = 3;
+  optional sint64 gender = 4;
 }
 
 // ---- beds (123) ----
@@ -2483,6 +2589,7 @@ enum BedsAction {
   BEDS_PLACE = 1; // Place
   BEDS_MOVE = 2; // Move
   BEDS_END = 3; // End
+  BEDS_FILL = 4; // Place several
 }
 message BedsPlace {
   bytes id = 1; // 12-byte id
@@ -2497,6 +2604,16 @@ message BedsMove {
 }
 message BedsEnd {
   bytes student = 1; // 12-byte id
+}
+message BedsFill {
+  bytes cube = 1; // 12-byte id
+  bytes term = 2; // 12-byte id
+  bool move = 3;
+  message StudentsItem {
+    bytes id = 1; // 12-byte id
+    bytes student = 2; // 12-byte id
+  }
+  repeated StudentsItem students = 4;
 }
 
 // ---- rolls (124) ----
@@ -2837,4 +2954,16 @@ message IdcardSet {
   optional string contact = 3;
 }
 message IdcardReset {
+}
+
+// ---- specialties (150) ----
+enum SpecialtiesAction {
+  SPECIALTIES_SET = 0; // Set specialties
+}
+message SpecialtiesSet {
+  bytes user = 1; // 12-byte id
+  message NamesItem {
+    string name = 1;
+  }
+  repeated NamesItem names = 2;
 }

@@ -60,6 +60,8 @@ class Item extends StatelessWidget {
     this.trailing,
     this.danger = false,
     this.chevron = false,
+    this.onLongPress,
+    this.selected = false,
   });
 
   final IconData icon;
@@ -93,6 +95,36 @@ class Item extends StatelessWidget {
 
   /// Shows a chevron (only on settings-style rows such as the profile page; lists have none).
   final bool chevron;
+
+  /// A long press (phones start a selection with it; see selection.dart).
+  final VoidCallback? onLongPress;
+
+  /// The row is selected: a calm tint behind it.
+  final bool selected;
+
+  /// The same row with other taps, lead or selection state (what [SelectableItem] does).
+  Item copyWith({VoidCallback? onTap, VoidCallback? onLongPress, Widget? leading, bool? selected}) => Item(
+    key: key,
+    icon: icon,
+    title: title,
+    tint: tint,
+    meta: meta,
+    tag: tag,
+    tagTint: tagTint,
+    waiting: waiting,
+    right: right,
+    rightTint: rightTint,
+    action: action,
+    primary: primary,
+    onAction: onAction,
+    onTap: onTap ?? this.onTap,
+    leading: leading ?? this.leading,
+    trailing: trailing,
+    danger: danger,
+    chevron: chevron,
+    onLongPress: onLongPress ?? this.onLongPress,
+    selected: selected ?? this.selected,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -198,8 +230,8 @@ class Item extends StatelessWidget {
             ),
           );
     return Material(
-      color: Colors.transparent,
-      child: InkWell(onTap: onTap, child: body),
+      color: selected ? Ex.tealSoft : Colors.transparent,
+      child: InkWell(onTap: onTap, onLongPress: onLongPress, child: body),
     );
   }
 }

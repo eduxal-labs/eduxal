@@ -1419,6 +1419,12 @@
       "name": "user",
       "type": "id",
       "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "lodging",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -1496,6 +1502,13 @@
      "label": "Remove sign-in",
      "kind": "write",
      "message": "StudentsRelease"
+    },
+    {
+     "n": 11,
+     "key": "lodging",
+     "label": "Day or boarding",
+     "kind": "write",
+     "message": "StudentsLodging"
     }
    ]
   },
@@ -2200,6 +2213,12 @@
       "n": 5,
       "name": "content",
       "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "unreviewed",
+      "type": "bool",
       "nullable": true
      }
     ]
@@ -9358,6 +9377,331 @@
    ]
   },
   {
+   "n": 90,
+   "name": "own_questions",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "lesson"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "lesson",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "difficulty",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "version",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "author",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "stem",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "used",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "add",
+     "label": "Add",
+     "kind": "write",
+     "message": "OwnQuestionsAdd"
+    },
+    {
+     "n": 3,
+     "key": "edit",
+     "label": "Edit",
+     "kind": "write",
+     "message": "OwnQuestionsEdit"
+    },
+    {
+     "n": 4,
+     "key": "archive",
+     "label": "Archive",
+     "kind": "write",
+     "message": "OwnQuestionsArchive"
+    },
+    {
+     "n": 5,
+     "key": "restore",
+     "label": "Restore",
+     "kind": "write",
+     "message": "OwnQuestionsRestore"
+    },
+    {
+     "n": 6,
+     "key": "delete",
+     "label": "Delete",
+     "kind": "write",
+     "message": "OwnQuestionsDelete"
+    },
+    {
+     "n": 7,
+     "key": "use",
+     "label": "Put on work",
+     "kind": "write",
+     "message": "OwnQuestionsUse"
+    }
+   ]
+  },
+  {
+   "n": 91,
+   "name": "own_versions",
+   "table": {
+    "synced": false,
+    "pk": [
+     "question",
+     "version"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "question",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "version",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "body",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "author",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": []
+  },
+  {
+   "n": 92,
+   "name": "comments",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "item"
+     ],
+     [
+      "sender"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "lesson",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "version",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "part",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "reason",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "body",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "sender",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "state",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "reply",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "test",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "delivered",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 13,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 14,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "send",
+     "label": "Send",
+     "kind": "write",
+     "message": "CommentsSend"
+    }
+   ]
+  },
+  {
    "n": 110,
    "name": "stores",
    "table": {
@@ -9954,6 +10298,13 @@
      "label": "Set status",
      "kind": "write",
      "message": "AssetsStatus"
+    },
+    {
+     "n": 4,
+     "key": "many",
+     "label": "Add several",
+     "kind": "write",
+     "message": "AssetsMany"
     }
    ]
   },
@@ -10212,6 +10563,20 @@
      "label": "Mend",
      "kind": "write",
      "message": "CopiesMend"
+    },
+    {
+     "n": 4,
+     "key": "make",
+     "label": "Add copies",
+     "kind": "write",
+     "message": "CopiesMake"
+    },
+    {
+     "n": 5,
+     "key": "withdraw",
+     "label": "Withdraw copies",
+     "kind": "write",
+     "message": "CopiesWithdraw"
     }
    ]
   },
@@ -10530,6 +10895,12 @@
       "name": "created",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "gender",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -10647,6 +11018,13 @@
      "label": "End",
      "kind": "write",
      "message": "BedsEnd"
+    },
+    {
+     "n": 4,
+     "key": "fill",
+     "label": "Place several",
+     "kind": "write",
+     "message": "BedsFill"
     }
    ]
   },
@@ -12314,6 +12692,54 @@
      "message": "IdcardReset"
     }
    ]
+  },
+  {
+   "n": 150,
+   "name": "specialties",
+   "follows": "teachers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "teacher",
+     "name"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "teacher"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "teacher",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "set",
+     "label": "Set specialties",
+     "kind": "write",
+     "message": "SpecialtiesSet",
+     "own": true
+    }
+   ]
   }
  ],
  "internal": [],
@@ -12328,7 +12754,7 @@
   "CREATE TABLE IF NOT EXISTS \"permissions\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"guard\" INTEGER, \"anchor\" INTEGER, \"relation\" INTEGER, \"path\" TEXT, PRIMARY KEY (\"role\", \"resource\", \"action\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"relations\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"holder\" BLOB NOT NULL, \"grantor\" BLOB, \"expires\" INTEGER, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"role\", \"resource\", \"object\", \"kind\", \"holder\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"relations_kind_holder\" ON \"relations\" (\"kind\", \"holder\")",
-  "CREATE TABLE IF NOT EXISTS \"students\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"number\" INTEGER NOT NULL, \"gender\" INTEGER NOT NULL, \"born\" INTEGER, \"photo\" INTEGER, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"user\" BLOB, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"students\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"number\" INTEGER NOT NULL, \"gender\" INTEGER NOT NULL, \"born\" INTEGER, \"photo\" INTEGER, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"user\" BLOB, \"lodging\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"identifiers\" (\"student\" BLOB NOT NULL, \"scheme\" TEXT NOT NULL, \"value\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"scheme\"), UNIQUE (\"scheme\", \"value\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"guardians\" (\"student\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"primary\" INTEGER NOT NULL, \"fees\" INTEGER NOT NULL, \"pickup\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"user\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"guardians_user\" ON \"guardians\" (\"user\")",
@@ -12341,7 +12767,7 @@
   "CREATE TABLE IF NOT EXISTS \"grades\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"subjects\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"topics\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"lessons\" (\"id\" BLOB NOT NULL, \"topic\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"minutes\" INTEGER, \"position\" INTEGER NOT NULL, \"content\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"lessons\" (\"id\" BLOB NOT NULL, \"topic\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"minutes\" INTEGER, \"position\" INTEGER NOT NULL, \"content\" BLOB, \"unreviewed\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"formats\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"weight\" INTEGER NOT NULL, \"term\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"bands\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"terms\" (\"id\" BLOB NOT NULL, \"year\" INTEGER NOT NULL, \"number\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"year\", \"number\")) WITHOUT ROWID",
@@ -12476,6 +12902,12 @@
   "CREATE INDEX IF NOT EXISTS \"charges_month\" ON \"charges\" (\"month\")",
   "CREATE INDEX IF NOT EXISTS \"charges_run\" ON \"charges\" (\"run\")",
   "CREATE TABLE IF NOT EXISTS \"payrules\" (\"id\" BLOB NOT NULL, \"cap\" INTEGER NOT NULL, \"open\" INTEGER NOT NULL, \"months\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"own_questions\" (\"id\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"difficulty\" INTEGER NOT NULL, \"version\" BLOB NOT NULL, \"status\" INTEGER NOT NULL, \"author\" BLOB NOT NULL, \"stem\" TEXT NOT NULL, \"used\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"own_questions_lesson\" ON \"own_questions\" (\"lesson\")",
+  "CREATE TABLE IF NOT EXISTS \"own_versions\" (\"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"body\" TEXT NOT NULL, \"author\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"question\", \"version\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"comments\" (\"id\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"lesson\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"part\" TEXT, \"reason\" INTEGER NOT NULL, \"body\" TEXT NOT NULL, \"sender\" BLOB NOT NULL, \"state\" INTEGER NOT NULL, \"reply\" TEXT, \"test\" INTEGER NOT NULL, \"delivered\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"comments_item\" ON \"comments\" (\"item\")",
+  "CREATE INDEX IF NOT EXISTS \"comments_sender\" ON \"comments\" (\"sender\")",
   "CREATE TABLE IF NOT EXISTS \"stores\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"stock\" (\"id\" BLOB NOT NULL, \"store\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"unit\" TEXT NOT NULL, \"low\" INTEGER NOT NULL, \"balance\" INTEGER NOT NULL, \"unitcost\" INTEGER, \"hazard\" TEXT, \"note\" TEXT, \"archived\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"store\", \"name\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"stock_store\" ON \"stock\" (\"store\")",
@@ -12500,7 +12932,7 @@
   "CREATE INDEX IF NOT EXISTS \"loans_state\" ON \"loans\" (\"state\")",
   "CREATE TABLE IF NOT EXISTS \"houses\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"gender\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"housestaff\" (\"house\" BLOB NOT NULL, \"user\" BLOB NOT NULL, \"role\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"house\", \"user\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"cubes\" (\"id\" BLOB NOT NULL, \"house\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"capacity\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"house\", \"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"cubes\" (\"id\" BLOB NOT NULL, \"house\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"capacity\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"gender\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"house\", \"name\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"cubes_house\" ON \"cubes\" (\"house\")",
   "CREATE TABLE IF NOT EXISTS \"beds\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"cube\" BLOB NOT NULL, \"term\" BLOB NOT NULL, \"joined\" INTEGER NOT NULL, \"left\" INTEGER, \"user\" BLOB NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"beds_student\" ON \"beds\" (\"student\")",
@@ -12537,6 +12969,8 @@
   "CREATE TABLE IF NOT EXISTS \"picks\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"list\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"picks_item\" ON \"picks\" (\"item\")",
   "CREATE TABLE IF NOT EXISTS \"idcard\" (\"id\" BLOB NOT NULL, \"design\" INTEGER NOT NULL, \"colors\" TEXT, \"updated\" INTEGER NOT NULL, \"staff\" BLOB, \"contact\" TEXT, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"specialties\" (\"teacher\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"teacher\", \"name\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"specialties_teacher\" ON \"specialties\" (\"teacher\")",
   "CREATE TABLE IF NOT EXISTS \"gen_runs\" (\"id\" BLOB NOT NULL, \"seed\" INTEGER NOT NULL, \"plan\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"step\" INTEGER NOT NULL, \"made\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"gen_rows\" (\"tbl\" INTEGER NOT NULL, \"key\" TEXT NOT NULL, \"run\" BLOB NOT NULL, PRIMARY KEY (\"tbl\", \"key\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"gen_rows_run\" ON \"gen_rows\" (\"run\")",

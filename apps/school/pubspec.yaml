@@ -12,6 +12,7 @@ dependencies:
   eduxal_core:
     path: ../../packages/eduxal_core
   material_ui: ^1.14.0
+  lucide_icons_flutter: ^4.0.5
   intl: ^0.20.2
   shared_preferences: ^2.3.3
   url_launcher: ^6.3.1
