@@ -107,18 +107,25 @@ List<Widget> menuList(BuildContext context, SchoolCtx s) {
 List<Widget> mealsList(BuildContext context, SchoolCtx s) {
   final meals = s.db.select('SELECT * FROM meals ORDER BY day DESC, meal DESC LIMIT 14');
   return [
-    Group(
-      title: 'Meals served',
-      empty: 'No meals recorded yet.',
-      children: [
-        for (final m in meals)
-          Item(
-            icon: RIcons.meal,
-            title: '${mealNames[(m['meal'] as int).clamp(0, 3)]} · ${dayLabel(m['day'] as int)}',
-            meta: '${m['served']} served · ${m['wasted']} wasted',
-            right: s.cash(s.db.value('SELECT coalesce(sum(cost), 0) FROM movements WHERE refkind = 0 AND ref = ?', [m['id']]) as int?),
-          ),
-      ],
+    ManagedList<Map<String, Object?>>(
+      id: 'meals-served',
+      what: 'meals',
+      specs: [FilterSpec('meal', 'Meal', [for (var i = 0; i < mealNames.length; i++) ('$i', mealNames[i])])],
+      rowsFor: (f) => [for (final m in meals) if (f['meal'] == null || '${(m['meal'] as int).clamp(0, 3)}' == f['meal']) m],
+      keyOf: (m) => hexOf(m['id']),
+      empty: const Group(title: 'Meals served', empty: 'No meals recorded yet.', children: []),
+      builder: (context, rows, sel) => Group(
+        title: 'Meals served',
+        children: [
+          for (final m in rows)
+            Item(
+              icon: RIcons.meal,
+              title: '${mealNames[(m['meal'] as int).clamp(0, 3)]} · ${dayLabel(m['day'] as int)}',
+              meta: '${m['served']} served · ${m['wasted']} wasted',
+              right: s.cash(s.db.value('SELECT coalesce(sum(cost), 0) FROM movements WHERE refkind = 0 AND ref = ?', [m['id']]) as int?),
+            ),
+        ],
+      ),
     ),
   ];
 }

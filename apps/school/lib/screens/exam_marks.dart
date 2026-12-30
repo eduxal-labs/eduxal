@@ -16,6 +16,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../testing/answer_tools.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'classes_data.dart' show patch, streamName;
@@ -190,42 +191,78 @@ class ExamPage extends StatelessWidget {
           details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('Status', examStates[status])],
           children: [
             AnswerTools(items: {exam, for (final p in papers) hexOf(p['id'])}),
-            Group(
-              title: 'Papers',
-              count: papers.isEmpty ? null : papers.length,
-              empty: canAdd ? 'No papers yet. Add one for each grade and subject.' : 'No papers.',
-              trailing: canAdd
-                  ? PlusButton(
-                      tooltip: 'Add a paper',
-                      onPressed: () => addPaper(context, exam: e),
-                      make: Make('exams', context: {'exam': exam}),
-                    )
-                  : null,
-              children: [
+            ManagedList<Map<String, Object?>>(
+              id: 'exam-papers',
+              what: 'papers',
+              specs: [
+                FilterSpec('grade', 'Grade', [for (final g in {for (final p in papers) '${p['grade_name'] ?? ''}'}.where((g) => g.isNotEmpty)) (g, g)]),
+                FilterSpec('subject', 'Subject', [for (final x in {for (final p in papers) '${p['subject_name'] ?? ''}'}.where((g) => g.isNotEmpty).toList()..sort()) (x, x)]),
+              ],
+              rowsFor: (f) => [
                 for (final p in papers)
-                  Item(
-                    icon: Icons.article_outlined,
-                    tint: Tint.muted,
-                    title: '${p['grade_name'] ?? ''} · ${p['subject_name'] ?? ''}',
-                    meta: ['${p['marks']} marks', if (p['date'] != null) longDate(p['date'] as int), if (status >= 2) '${p['got']} of ${p['kids']} marks in'].join(' · '),
-                    onTap: status >= 2 && markableStreams(s, p).isNotEmpty ? () => _openMarks(context, p) : null,
-                    trailing: a.anywhere('papers', 'edit') || (status == 0 && a.anywhere('papers', 'remove'))
-                        ? PopupMenuButton<String>(
-                            tooltip: 'More',
-                            icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
-                            onSelected: (v) => v == 'edit' ? editPaper(context, p) : _removePaper(context, p),
-                            itemBuilder: (_) => [
-                              if (a.anywhere('papers', 'edit')) const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              if (status == 0 && a.anywhere('papers', 'remove'))
-                                PopupMenuItem(
-                                  value: 'remove',
-                                  child: Text('Remove', style: Ex.text(size: 15, color: Ex.redInk)),
-                                ),
-                            ],
-                          )
-                        : null,
+                  if ((f['grade'] == null || '${p['grade_name']}' == f['grade']) && (f['subject'] == null || '${p['subject_name']}' == f['subject'])) p,
+              ],
+              keyOf: (p) => hexOf(p['id']),
+              actions: [
+                if (status == 0 && a.anywhere('papers', 'remove'))
+                  BulkAction<Map<String, Object?>>(
+                    icon: Icons.delete_outline,
+                    label: 'Remove',
+                    danger: true,
+                    done: 'removed',
+                    reason: (p) => ((p['got'] as int?) ?? s.db.count('SELECT count(*) FROM results WHERE item = ?', [p['id']])) > 0 ? 'it has marks in' : null,
+                    ask: BulkAsk(title: 'Remove these papers?', yes: 'Remove', names: (p) => '${p['grade_name'] ?? ''} ${p['subject_name'] ?? ''}'.trim()),
+                    run: (p) async {
+                      s.sync.act('papers', 'remove', PapersRemove(id: p['id'] as List<int>), what: 'Remove the ${p['grade_name'] ?? ''} ${p['subject_name'] ?? ''} paper', local: (l) => l.remove('papers', {'id': p['id']}));
+                      return null;
+                    },
                   ),
               ],
+              empty: Group(
+                title: 'Papers',
+                empty: canAdd ? 'No papers yet. Add one for each grade and subject.' : 'No papers.',
+                trailing: canAdd ? PlusButton(tooltip: 'Add a paper', onPressed: () => addPaper(context, exam: e), make: Make('exams', context: {'exam': exam})) : null,
+                children: const [],
+              ),
+              builder: (context, rows, sel) => Group(
+                title: 'Papers',
+                count: rows.isEmpty ? null : rows.length,
+                trailing: canAdd
+                    ? PlusButton(
+                        tooltip: 'Add a paper',
+                        onPressed: () => addPaper(context, exam: e),
+                        make: Make('exams', context: {'exam': exam}),
+                      )
+                    : null,
+                children: [
+                  for (final p in rows)
+                    SelectableItem(
+                      id: hexOf(p['id']),
+                      item: Item(
+                        icon: Icons.article_outlined,
+                        tint: Tint.muted,
+                        title: '${p['grade_name'] ?? ''} · ${p['subject_name'] ?? ''}',
+                        meta: ['${p['marks']} marks', if (p['date'] != null) longDate(p['date'] as int), if (status >= 2) '${p['got']} of ${p['kids']} marks in'].join(' · '),
+                        onTap: status >= 2 && markableStreams(s, p).isNotEmpty ? () => _openMarks(context, p) : null,
+                        trailing: a.anywhere('papers', 'edit') || (status == 0 && a.anywhere('papers', 'remove'))
+                            ? PopupMenuButton<String>(
+                                tooltip: 'More',
+                                icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
+                                onSelected: (v) => v == 'edit' ? editPaper(context, p) : _removePaper(context, p),
+                                itemBuilder: (_) => [
+                                  if (a.anywhere('papers', 'edit')) const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                                  if (status == 0 && a.anywhere('papers', 'remove'))
+                                    PopupMenuItem(
+                                      value: 'remove',
+                                      child: Text('Remove', style: Ex.text(size: 15, color: Ex.redInk)),
+                                    ),
+                                ],
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
             note,

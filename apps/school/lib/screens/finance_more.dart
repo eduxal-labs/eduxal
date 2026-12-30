@@ -8,6 +8,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'finance.dart' show monthName;
 import 'finance_data.dart';
@@ -53,17 +54,30 @@ class ClosingsPage extends StatelessWidget {
           if (rows.isEmpty)
             EmptyPage(icon: Icons.lock_outline, title: 'Nothing closed yet', body: 'Close a month when its books are checked. Nothing can be posted in it after.', addIcon: canClose ? Icons.add : null, addLabel: canClose ? 'Close' : null, onAdd: canClose ? () => closePeriod(context) : null)
           else
-            Group(title: 'Periods', top: 18, children: [
-              for (final c in rows)
-                Item(
-                  icon: c['reopened'] == null ? Icons.lock_outline : Icons.history,
-                  tint: c['reopened'] == null ? Tint.ink : Tint.muted,
-                  title: c['kind'] == 0 ? '${c['tname'] ?? 'Term'}' : monthName((c['month'] as int?) ?? 0),
-                  meta: c['reopened'] == null ? 'Closed ${when(c['closed'] as int?)}${c['cname'] == null ? '' : ' by ${c['cname']}'}' : 'Reopened ${when(c['reopened'] as int?)} · ${c['reason'] ?? ''}',
-                  action: c['reopened'] == null && canReopen ? 'Reopen' : null,
-                  onAction: () => reopenPeriod(context, c),
-                ),
-            ]),
+            ManagedList<Map<String, Object?>>(
+              id: 'closed-periods',
+              what: 'periods',
+              specs: [
+                const FilterSpec('state', 'State', [('closed', 'Closed'), ('reopened', 'Reopened')]),
+                const FilterSpec('kind', 'Kind', [('0', 'Terms'), ('1', 'Months')]),
+              ],
+              rowsFor: (f) => [
+                for (final c in rows)
+                  if ((f['state'] == null || (f['state'] == 'reopened') == (c['reopened'] != null)) && (f['kind'] == null || '${c['kind']}' == f['kind'])) c,
+              ],
+              keyOf: (c) => hexOf(c['id']),
+              builder: (context, shown, sel) => Group(title: 'Periods', top: 18, children: [
+                for (final c in shown)
+                  Item(
+                    icon: c['reopened'] == null ? Icons.lock_outline : Icons.history,
+                    tint: c['reopened'] == null ? Tint.ink : Tint.muted,
+                    title: c['kind'] == 0 ? '${c['tname'] ?? 'Term'}' : monthName((c['month'] as int?) ?? 0),
+                    meta: c['reopened'] == null ? 'Closed ${when(c['closed'] as int?)}${c['cname'] == null ? '' : ' by ${c['cname']}'}' : 'Reopened ${when(c['reopened'] as int?)} · ${c['reason'] ?? ''}',
+                    action: c['reopened'] == null && canReopen ? 'Reopen' : null,
+                    onAction: () => reopenPeriod(context, c),
+                  ),
+              ]),
+            ),
         ],
       ),
     );

@@ -66,18 +66,31 @@ List<Widget> labsList(BuildContext context, SchoolCtx s) {
     ];
   }
   return [
-    Group(
-      title: 'Labs',
-      count: labs.length,
-      children: [
-        for (final l in labs)
-          Item(
-            icon: RIcons.lab,
-            title: l['name'] as String,
-            meta: [if (l['place'] != null) l['place'], if (l['store'] != null) 'Has a store', _next(s, l)].whereType<String>().join(' · '),
-            onTap: () => go(context, LabPage(lab: hexOf(l['id']))),
-          ),
+    ManagedList<Map<String, Object?>>(
+      id: 'labs-list',
+      what: 'labs',
+      specs: [
+        FilterSpec('place', 'Place', [for (final p in {for (final l in labs) if (l['place'] != null) '${l['place']}'}.toList()..sort()) (p, p)]),
+        const FilterSpec('store', 'Store', [('has', 'Has a store'), ('none', 'No store')]),
       ],
+      rowsFor: (f) => [
+        for (final l in labs)
+          if ((f['place'] == null || '${l['place']}' == f['place']) && (f['store'] == null || (f['store'] == 'has') == (l['store'] != null))) l,
+      ],
+      keyOf: (l) => hexOf(l['id']),
+      builder: (context, rows, sel) => Group(
+        title: 'Labs',
+        count: rows.length,
+        children: [
+          for (final l in rows)
+            Item(
+              icon: RIcons.lab,
+              title: l['name'] as String,
+              meta: [if (l['place'] != null) l['place'], if (l['store'] != null) 'Has a store', _next(s, l)].whereType<String>().join(' · '),
+              onTap: () => go(context, LabPage(lab: hexOf(l['id']))),
+            ),
+        ],
+      ),
     ),
   ];
 }

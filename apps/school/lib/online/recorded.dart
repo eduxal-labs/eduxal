@@ -94,7 +94,10 @@ class RecordedRow extends StatelessWidget {
   final String? student;
   final Widget? trailing;
   @override
-  Widget build(BuildContext context) => Item(
+  Widget build(BuildContext context) => item(context);
+
+  /// The row itself, for a list that wraps it to be chosen.
+  Item item(BuildContext context) => Item(
     icon: LucideIcons.circlePlay,
     tint: Tint.teal,
     title: r.topic.isEmpty ? subject.name : r.topic,

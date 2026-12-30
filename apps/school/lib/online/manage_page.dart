@@ -11,6 +11,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../screens/specialties.dart' show chooseTeacher;
 import '../ui/scope.dart';
 import 'class_page.dart' show chooseTopic;
@@ -66,7 +67,7 @@ class _ManagePageState extends State<ManagePage> {
   }
 }
 
-Widget _column(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+Widget _column(List<Widget> children) => NoChrome(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children));
 
 // ---------- classes ----------
 
@@ -115,29 +116,46 @@ class _Classes extends StatelessWidget {
       ],
     ),
     builder: (context, v) => _column([
-      Group(
-        title: 'Classes',
-        empty: 'None yet. A class is made as soon as enough students and a teacher share the same free times.',
-        children: [
-          for (final c in v.all)
-            Item(
-              icon: Icons.groups_outlined,
-              tint: c.teacher.isEmpty ? Tint.amber : Tint.teal,
-              title: c.name,
-              tag: c.adult ? 'Adults' : c.subject.gradeName,
-              meta: [
-                lessonWords(c.times),
-                c.teacher.isNotEmpty
-                    ? c.teacher
-                    : c.asked.isNotEmpty
-                    ? 'offered to ${c.asked}'
-                    : 'needs a teacher',
-                if (c.kind == 1) 'revision',
-              ].join(' · '),
-              right: plural(c.size, 'student'),
-              onTap: () => _open(context, c),
-            ),
+      ManagedList<_Class>(
+        id: 'online-classes',
+        what: 'classes',
+        specs: [
+          FilterSpec('subject', 'Subject', [for (final x in {for (final c in v.all) c.subject.name}.toList()..sort()) (x, x)]),
+          FilterSpec('grade', 'Grade', [for (final x in {for (final c in v.all) c.adult ? 'Adults' : c.subject.gradeName}.where((x) => x.isNotEmpty)) (x, x)]),
+          const FilterSpec('teacher', 'Teacher', [('has', 'Has a teacher'), ('asked', 'Offered to a teacher'), ('none', 'Needs a teacher')]),
         ],
+        rowsFor: (f) => [
+          for (final c in v.all)
+            if ((f['subject'] == null || c.subject.name == f['subject']) &&
+                (f['grade'] == null || (c.adult ? 'Adults' : c.subject.gradeName) == f['grade']) &&
+                (f['teacher'] == null || (f['teacher'] == 'has' ? c.teacher.isNotEmpty : (f['teacher'] == 'asked' ? c.teacher.isEmpty && c.asked.isNotEmpty : c.teacher.isEmpty && c.asked.isEmpty))))
+              c,
+        ],
+        keyOf: (c) => c.id,
+        empty: const Group(title: 'Classes', empty: 'None yet. A class is made as soon as enough students and a teacher share the same free times.', children: []),
+        builder: (context, rows, sel) => Group(
+          title: 'Classes',
+          children: [
+            for (final c in rows)
+              Item(
+                icon: Icons.groups_outlined,
+                tint: c.teacher.isEmpty ? Tint.amber : Tint.teal,
+                title: c.name,
+                tag: c.adult ? 'Adults' : c.subject.gradeName,
+                meta: [
+                  lessonWords(c.times),
+                  c.teacher.isNotEmpty
+                      ? c.teacher
+                      : c.asked.isNotEmpty
+                      ? 'offered to ${c.asked}'
+                      : 'needs a teacher',
+                  if (c.kind == 1) 'revision',
+                ].join(' · '),
+                right: plural(c.size, 'student'),
+                onTap: () => _open(context, c),
+              ),
+          ],
+        ),
       ),
       Group(
         title: 'Waiting for a class',
@@ -221,39 +239,87 @@ class _Lessons extends StatelessWidget {
     tables: onlineTables,
     query: (db, s) => (coming: lessonsOf(db, limit: 100), taught: recordedHere(s, limit: 60)),
     builder: (context, v) => _column([
-      Group(
-        title: 'Coming lessons',
-        empty: 'None yet.',
-        children: [
+      ManagedList<Lesson>(
+        id: 'online-coming',
+        what: 'lessons',
+        specs: [
+          FilterSpec('subject', 'Subject', [for (final x in {for (final l in v.coming) l.subject.name}.toList()..sort()) (x, x)]),
+          FilterSpec('teacher', 'Teacher', [for (final x in {for (final l in v.coming) if (l.teacherName.isNotEmpty) l.teacherName}.toList()..sort()) (x, x)]),
+        ],
+        rowsFor: (f) => [
           for (final l in v.coming)
-            LessonRow(
-              l,
-              trailing: l.open()
-                  ? null
-                  : IconButton(
-                      tooltip: 'Change this lesson',
-                      onPressed: () => _change(context, l),
-                      icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted),
-                    ),
-            ),
+            if ((f['subject'] == null || l.subject.name == f['subject']) && (f['teacher'] == null || l.teacherName == f['teacher'])) l,
         ],
+        keyOf: (l) => l.id,
+        empty: const Group(title: 'Coming lessons', empty: 'None yet.', children: []),
+        builder: (context, rows, sel) => Group(
+          title: 'Coming lessons',
+          children: [
+            for (final l in rows)
+              LessonRow(
+                l,
+                trailing: l.open()
+                    ? null
+                    : IconButton(
+                        tooltip: 'Change this lesson',
+                        onPressed: () => _change(context, l),
+                        icon: const Icon(LucideIcons.ellipsisVertical, size: 19, color: kMuted),
+                      ),
+              ),
+          ],
+        ),
       ),
-      Group(
-        title: 'Recorded',
-        children: [
-          for (final (r, subject) in v.taught)
-            RecordedRow(
-              r,
-              subject: subject,
-              trailing: School.of(context).access.anywhere('meetings', 'cancel')
-                  ? IconButton(
-                      tooltip: 'Delete this recording',
-                      onPressed: () => _erase(context, r),
-                      icon: const Icon(Icons.delete_outline, size: 19, color: kMuted),
-                    )
-                  : null,
+      ManagedList<(Recorded, Subject)>(
+        id: 'online-recorded',
+        what: 'recordings',
+        specs: [
+          FilterSpec('subject', 'Subject', [for (final x in {for (final r in v.taught) r.$2.full}.toList()..sort()) (x, x)]),
+        ],
+        rowsFor: (f) => [
+          for (final r in v.taught)
+            if (f['subject'] == null || r.$2.full == f['subject']) r,
+        ],
+        keyOf: (r) => r.$1.id,
+        actions: [
+          if (School.of(context).access.anywhere('meetings', 'cancel'))
+            BulkAction<(Recorded, Subject)>(
+              icon: Icons.delete_outline,
+              label: 'Delete',
+              danger: true,
+              done: 'deleted',
+              reason: (r) => School.of(context).sync.online ? null : 'needs a connection',
+              ask: BulkAsk(title: 'Delete these recordings?', yes: 'Delete', names: (r) => r.$1.topic.isEmpty ? 'A lesson' : r.$1.topic),
+              run: (r) async {
+                final s = School.of(context);
+                try {
+                  await api.c.delete('/schools/${s.id}/recordings/${r.$1.id}');
+                  return null;
+                } on ApiError catch (e) {
+                  return e.message;
+                }
+              },
             ),
         ],
+        builder: (context, rows, sel) => Group(
+          title: 'Recorded',
+          children: [
+            for (final (r, subject) in rows)
+              SelectableItem(
+                id: r.id,
+                item: RecordedRow(
+                  r,
+                  subject: subject,
+                  trailing: School.of(context).access.anywhere('meetings', 'cancel')
+                      ? IconButton(
+                          tooltip: 'Delete this recording',
+                          onPressed: () => _erase(context, r),
+                          icon: const Icon(Icons.delete_outline, size: 19, color: kMuted),
+                        )
+                      : null,
+                ).item(context),
+              ),
+          ],
+        ),
       ),
     ]),
   );
