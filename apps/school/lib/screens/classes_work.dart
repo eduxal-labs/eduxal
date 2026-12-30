@@ -519,37 +519,57 @@ class _NewWorkPageState extends State<NewWorkPage> {
         Field(
           label: 'Questions',
           hint: _same ? 'Every student gets the same questions, and a student who joins the class later does too.' : 'Each student gets questions pitched to them. You check each paper.',
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Segments<bool>(
-              key: const Key('questionsFor'),
-              items: const [(true, 'Same for everyone'), (false, 'Different for each student')],
-              value: _same,
-              expand: false,
-              onChanged: (v) => setState(() {
-                _sameFor = v;
-                _touched = true;
-              }),
-            ),
+          child: Column(
+            key: const Key('questionsFor'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OptionTile(
+                key: const Key('sameFor'),
+                title: 'Same for everyone',
+                meta: 'One set of questions for the whole class',
+                on: _same,
+                onTap: () => setState(() {
+                  _sameFor = true;
+                  _touched = true;
+                }),
+              ),
+              OptionTile(
+                key: const Key('differentFor'),
+                title: 'Different for each student',
+                meta: 'Pitched to each student, with questions on their own gaps',
+                on: !_same,
+                onTap: () => setState(() {
+                  _sameFor = false;
+                  _touched = true;
+                }),
+              ),
+            ],
           ),
         ),
         if (!_same)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _gaps,
-            onChanged: (v) => setState(() => _gaps = v),
-            title: Text('Give each student questions on their own gaps', style: Ex.text(size: 15, weight: FontWeight.w600)),
-            subtitle: Text('Weaker topics from earlier work are mixed in', style: Ex.text(size: 13, color: kMuted)),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              key: const Key('ownGaps'),
+              contentPadding: EdgeInsets.zero,
+              value: _gaps,
+              onChanged: (v) => setState(() => _gaps = v),
+              title: Text('Give each student questions on their own gaps', style: Ex.text(size: 15, weight: FontWeight.w600)),
+              subtitle: Text('Weaker topics from earlier work are mixed in', style: Ex.text(size: 13, color: kMuted)),
+            ),
           ),
         // Only a Test school may use questions nobody has reviewed; each one is marked "Not reviewed" on the paper.
         if (School.of(context).access.test)
-          SwitchListTile(
-            key: const Key('includeUnreviewed'),
-            contentPadding: EdgeInsets.zero,
-            value: _unreviewed,
-            onChanged: (v) => setState(() => _unreviewed = v),
-            title: Text('Include unreviewed questions', style: Ex.text(size: 15, weight: FontWeight.w600)),
-            subtitle: Text('Test school only. Each one is labelled “Not reviewed” on the paper.', style: Ex.text(size: 13, color: kMuted)),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              key: const Key('includeUnreviewed'),
+              contentPadding: EdgeInsets.zero,
+              value: _unreviewed,
+              onChanged: (v) => setState(() => _unreviewed = v),
+              title: Text('Include unreviewed questions', style: Ex.text(size: 15, weight: FontWeight.w600)),
+              subtitle: Text('Test school only. Each one is labelled “Not reviewed” on the paper.', style: Ex.text(size: 13, color: kMuted)),
+            ),
           ),
       ],
     ),

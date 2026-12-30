@@ -508,7 +508,8 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
       '''SELECT x.id, x.title, x.due, (SELECT count(*) FROM answers a WHERE a.item = x.id AND a.unsure IS NOT NULL) AS unsure,
                 (SELECT count(*) FROM sheets h WHERE h.item = x.id AND h.status = 3) AS problems,
                 (SELECT count(*) FROM results r WHERE r.item = x.id) + (SELECT count(*) FROM sheets h WHERE h.item = x.id) AS got
-         FROM (SELECT id, title, due FROM assessments WHERE allocation = ? UNION ALL SELECT id, title, due FROM homeworks WHERE allocation = ?) x''',
+         FROM (SELECT id, title, due FROM assessments WHERE allocation = ? AND NOT (accepted IS NULL AND shared IS NOT NULL)
+               UNION ALL SELECT id, title, due FROM homeworks WHERE allocation = ? AND NOT (accepted IS NULL AND shared IS NOT NULL)) x''',
       [alloc, alloc],
     )) {
       final name = _stream(db, t.stream);

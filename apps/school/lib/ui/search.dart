@@ -20,6 +20,7 @@ import '../screens/office_a_students.dart' show AdmitPage;
 import '../screens/office_a_terms.dart' show createTerm;
 import '../screens/office_b_fees.dart' show openRecord;
 import '../screens/office_b_notices.dart' show WriteNoticePage;
+import '../screens/classes_data.dart' as cls;
 import '../screens/office_discipline.dart' show IncidentPage;
 import '../screens/office_health.dart' show VisitPage;
 import 'kit.dart';
@@ -53,6 +54,11 @@ List<Hit> search(SchoolCtx s, String q) {
   for (final r in db.select('SELECT id, title FROM notices WHERE published IS NOT NULL AND (title LIKE ? OR body LIKE ?) ORDER BY published DESC LIMIT 10', [like, like])) {
     out.add(Hit(Icons.campaign_outlined, r['title'] as String? ?? 'Notice', 'Notice', (c) => school.openNotice(c, hexOf(r['id']))));
   }
+  // Assessments and homework, by the school's one rule: whatever this person may see opens.
+  for (final r in db.select('SELECT id FROM assessments WHERE title LIKE ? UNION ALL SELECT id FROM homeworks WHERE title LIKE ? LIMIT 10', [like, like])) {
+    final w = cls.workById(db, s.access, hexOf(r['id']));
+    if (w != null) out.add(Hit(w.homework ? Icons.assignment_outlined : Icons.description_outlined, w.title, '${w.homework ? 'Homework' : 'Assessment'} · ${w.streamName} · ${cls.shortSubject(w.subjectName)}${w.draft ? ' · Draft' : ''}', (c) => classes.openWork(c, w.id)));
+  }
   final ql = q.toLowerCase();
   final a = s.access;
   // Actions: what this person may do, found by their words or the plain words people use for them
@@ -61,7 +67,7 @@ List<Hit> search(SchoolCtx s, String q) {
     if (a.hasChildren) ('Pay fees', 'mpesa money', Icons.account_balance_wallet_outlined, (c) => children.openPay(c)),
     for (final st in a.classStreams.keys)
       if (a.can('registers', 'take', [(scope: Scope.stream, object: st)])) ('Take register · ${streamName(db, st)}', 'attendance roll call absent late', Icons.fact_check_outlined, (c) => classes.openRegister(c, st)),
-    if (a.teaching.isNotEmpty && (a.anywhere('assessments', 'create') || a.anywhere('homeworks', 'set'))) ('Set new work', 'assessment homework test quiz assignment', Icons.add, (c) => classes.openNewWork(c)),
+    if (a.anywhere('assessments', 'create') || a.anywhere('homeworks', 'set')) ('Set new work', 'assessment homework test quiz assignment', Icons.add, (c) => classes.openNewWork(c)),
     if (a.anywhere('students', 'admit')) ('Admit a student', 'new student enrol enroll admission', Icons.person_add_alt, (c) => go(c, const AdmitPage())),
     if (a.anywhere('memberships', 'invite')) ('Invite someone', 'add staff teacher invite member', Icons.person_add_alt, (c) => go(c, const InvitePage())),
     if (a.anywhere('payments', 'cash') || a.anywhere('payments', 'bank')) ('Record a payment', 'cash bank cheque fees receipt', Icons.payments_outlined, (c) => openRecord(c)),

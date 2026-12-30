@@ -286,7 +286,7 @@ class _Overview {
       rows,
       marking,
       comments,
-      a.liveTeaching.isNotEmpty && (a.anywhere('assessments', 'create') || a.anywhere('homeworks', 'set')),
+      makeable(db, a).isNotEmpty,
       due,
       all.fold(0, (x, w) => x + w.unsure),
       students,
