@@ -3,7 +3,7 @@
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/timetable/limits.dart';
 import 'package:eduxal_school/timetable/rules_page.dart';
-import 'package:flutter/material.dart' show Scrollable;
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter/painting.dart' show Offset, Size;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';

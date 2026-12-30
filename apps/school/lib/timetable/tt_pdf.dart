@@ -15,7 +15,6 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../screens/office_a_common.dart' show hm;
 import '../ui/kit.dart';
-import '../ui/swatches.dart';
 import 'tt_data.dart';
 import 'tt_grid.dart' show cellLines;
 import 'tt_views.dart';
@@ -177,11 +176,11 @@ Future<Uint8List> timetablePdf(
                           mainAxisAlignment: pw.MainAxisAlignment.center,
                           children: [
                             pw.Text(
-                              '${hm(col.starts)}',
+                              hm(col.starts),
                               style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, color: ink),
                             ),
                             pw.Text(
-                              '${hm(col.ends)}',
+                              hm(col.ends),
                               style: pw.TextStyle(fontSize: font, fontWeight: pw.FontWeight.bold, color: ink),
                             ),
                             if (!col.lesson && col.name != null)
@@ -375,7 +374,7 @@ List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? gra
             ];
       return [for (final g in gs) TtSection(g.name, gradeLayout(b, g.id), kind)];
     case TtViewKind.teacher:
-      final ts = all ? b.teachersWithLessons : [if (teacher != null) teacher];
+      final ts = all ? b.teachersWithLessons : [?teacher];
       return [for (final t in ts) TtSection(b.teacherName(t), teacherLayout(b, t), kind)];
     case TtViewKind.subject:
       return [if (subject != null) TtSection(b.subjectName(subject), subjectLayout(b, subject), kind)];

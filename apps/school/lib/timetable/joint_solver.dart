@@ -230,8 +230,9 @@ String? _blocked(
 String _words(TtJoint j, int span, bool noTime, Map<String, int> why) {
   final what = '${j.name}${span == 2 ? ' (a double)' : ''}';
   final classes = j.streams.map((s) => j.classNames[s] ?? 'a class').join(', ');
-  if (noTime)
+  if (noTime) {
     return '$what has no time when all its classes ($classes) have ${span == 2 ? 'two lessons in a row' : 'a lesson'} that start together. Look at the bell times of those classes.';
+  }
   if (why.isEmpty) return '$what found no place.';
   final top = why.entries.reduce((a, b) => b.value > a.value ? b : a).key.split(':');
   String t(String id) => j.teacherNames[id] ?? 'a teacher';

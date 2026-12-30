@@ -13,6 +13,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../data/takes.dart';
 import '../proto/actions.pb.dart';
 import '../timetable/bell_store.dart' show bellsForNewClass;
 import '../ui/kit.dart';
@@ -35,6 +36,7 @@ import 'grades_class.dart';
 import 'specialties.dart' show chooseTeacher, specialtiesOf, specialtyWords, untrained;
 import 'grades_stats.dart';
 import 'work_edit.dart' show WorkMenu;
+import 'subjects.dart' show TakesGridPage;
 
 /// The year a term page is about (streams are per year); outside a term, this year.
 int _yearOf(BuildContext context, Db db) {
@@ -555,6 +557,9 @@ class _StreamTab extends StatelessWidget {
                           onTap: () => go(context, SubjectPage(allocation: hexOf(sub['allocation']))),
                         ),
                       ),
+                    // the optional subjects of the grade and who takes them: a grid of students by subjects
+                    if (a.anywhere('takes', 'choose') && s.db.count('SELECT count(*) FROM subjects WHERE optional = 1 AND grade = ?', [bytesOf(grade)]) > 0)
+                      Item(icon: Icons.tune_outlined, title: 'Who takes what', meta: 'The optional subjects of each student', chevron: true, onTap: () => go(context, TakesGridPage(stream: stream))),
                   ],
                 ),
               );
@@ -818,9 +823,21 @@ class _SubjectPageState extends State<SubjectPage> {
   return (mean: (r?['m'] as num?)?.toDouble(), started: (r?['n'] as int?) ?? 0, mastered: (r?['hi'] as int?) ?? 0, struggling: (r?['lo'] as int?) ?? 0);
 }
 
-List<Object?> _studentsOf(Db db, String stream) => [
-  for (final r in db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(stream)])) r['student'],
-];
+/// The students of a class; with a subject, topic or lesson, only those who take that subject (the optional and joint ones).
+List<Object?> _studentsOf(Db db, String stream, [Object? of]) {
+  Object? subject;
+  if (of != null) {
+    subject = db.value(
+      'SELECT coalesce((SELECT id FROM subjects WHERE id = ?), (SELECT subject FROM topics WHERE id = ?), (SELECT t.subject FROM lessons l JOIN topics t ON t.id = l.topic WHERE l.id = ?))',
+      [of, of, of],
+    );
+  }
+  final takes = subject == null ? null : Takes.of(db);
+  return [
+    for (final r in db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(stream)]))
+      if (takes == null || takes.takes(hexOf(r['student']), hexOf(subject))) r['student'],
+  ];
+}
 
 Tint _masteryTint(double? m) => m == null ? Tint.muted : (m >= 80 ? Tint.teal : (m >= 50 ? Tint.ink : Tint.red));
 String _pct(double? m) => m == null ? 'Not started' : '${m.round()}%';
@@ -833,7 +850,7 @@ class _Topics extends StatelessWidget {
   Widget build(BuildContext context) => SchoolWatch<List<(String, String, int, double?)>>(
     tables: const {'topics', 'lessons', 'progress', 'placements'},
     query: (db, s) {
-      final kids = _studentsOf(db, stream);
+      final kids = _studentsOf(db, stream, bytesOf(subject));
       return [
         for (final t in db.select('SELECT id, name FROM topics WHERE subject = ? ORDER BY position', [bytesOf(subject)]))
           (hexOf(t['id']), (t['name'] as String?) ?? '', db.count('SELECT count(*) FROM lessons WHERE topic = ?', [t['id']]), _classMastery(db, kids, t['id']).mean),
@@ -876,7 +893,7 @@ class _ClassTopicPageState extends State<ClassTopicPage> {
     return SchoolWatch<({String name, List<(String, String, double?)> lessons})>(
       tables: const {'topics', 'lessons', 'progress', 'placements'},
       query: (db, s) {
-        final kids = _studentsOf(db, widget.stream);
+        final kids = _studentsOf(db, widget.stream, id);
         return (
           name: (db.value('SELECT name FROM topics WHERE id = ?', [id]) as String?) ?? 'Topic',
           lessons: [
@@ -1001,7 +1018,7 @@ class _Mastery extends StatelessWidget {
   Widget build(BuildContext context) => SchoolWatch<({double? mean, int started, int mastered, int struggling, int size, List<(String, String, int?)> rows})>(
     tables: const {'progress', 'placements', 'students'},
     query: (db, s) {
-      final kids = _studentsOf(db, stream);
+      final kids = _studentsOf(db, stream, bytesOf(item));
       final m = _classMastery(db, kids, bytesOf(item));
       final rows = [
         for (final r in db.select(
@@ -1010,7 +1027,7 @@ class _Mastery extends StatelessWidget {
           'ORDER BY pr.mastery IS NULL, pr.mastery, st.name',
           [bytesOf(item), bytesOf(stream)],
         ))
-          (hexOf(r['id']), (r['name'] as String?) ?? '', r['mastery'] as int?),
+          if (kids.any((k) => hexOf(k) == hexOf(r['id']))) (hexOf(r['id']), (r['name'] as String?) ?? '', r['mastery'] as int?),
       ];
       return (mean: m.mean, started: m.started, mastered: m.mastered, struggling: m.struggling, size: kids.length, rows: rows);
     },

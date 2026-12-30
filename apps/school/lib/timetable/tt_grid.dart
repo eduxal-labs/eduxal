@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../screens/office_a_common.dart' show hm;
 import '../ui/kit.dart';
-import '../ui/swatches.dart';
 import 'tt_data.dart';
 import 'tt_views.dart';
 
@@ -36,12 +35,13 @@ List<String> cellLines(TtBook b, TtLesson l, TtViewKind kind, {String? stream}) 
       ];
     case TtViewKind.full:
     case TtViewKind.grades:
-      if (l.isJoint)
+      if (l.isJoint) {
         return [
           title,
           shortList(subjects),
           [shortList(teachers), if (week.isNotEmpty) week].where((x) => x.isNotEmpty).join(' · '),
         ];
+      }
       return [
         title,
         teachers.join(', '),

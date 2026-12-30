@@ -56,8 +56,9 @@ List<NavNode> navFor(
       ] else
         NavNode('people.${t.key}', t.label, t.icon),
   ];
-  if (people.isNotEmpty)
+  if (people.isNotEmpty) {
     out.add(people.length == 1 ? NavNode('people', 'People', Icons.groups_outlined) : NavNode('people', 'People', Icons.groups_outlined, people));
+  }
   // Academics: Terms, and the timetable, exams and grades of the current term, and the subjects
   if (hasAcademics(a)) {
     final sections = onlyPublishedTimetables(a) || !hasCurrentTerm ? const [] : termSectionsFor(a);
@@ -79,12 +80,13 @@ List<NavNode> navFor(
   }
   // Administration: Settings, Health, Discipline, History
   final admin = adminTabsFor(a);
-  if (admin.isNotEmpty)
+  if (admin.isNotEmpty) {
     out.add(
       admin.length == 1
           ? const NavNode('admin', 'Administration', Icons.account_balance_outlined)
           : NavNode('admin', 'Administration', Icons.account_balance_outlined, [for (final t in admin) NavNode('admin.${t.key}', t.label, t.icon)]),
     );
+  }
   if (facilities.length == 1) {
     out.add(leaf(facilities.first));
   } else if (facilities.length > 1) {

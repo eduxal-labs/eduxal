@@ -18,7 +18,6 @@ import 'package:eduxal_school/screens/roles_tab.dart';
 import 'package:eduxal_school/screens/staff_pay.dart';
 import 'package:eduxal_school/screens/today.dart' show TodayScreen;
 import 'package:eduxal_school/data/access.dart' show Grant, Scope;
-import 'package:eduxal_school/ui/kit.dart' show Segments;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/shell.dart';
 import 'package:flutter_test/flutter_test.dart';

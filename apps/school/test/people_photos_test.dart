@@ -30,7 +30,8 @@ void main() {
         await pumpShell(t, school.id, size: size);
         School.of(t.element(find.byType(Scaffold).first)).openSection('people');
         await settle(t);
-        for (final tab in tabs) {
+        // on a wide screen the tabs are rows of the sidebar (Teachers, Subordinate staff), and the link already opens on the staff
+        for (final tab in size.width > 1000 ? [for (final x in tabs) if (x != 'Staff' && x != 'Subordinate') x] : tabs) {
           await t.tap(find.text(tab).last);
           await settle(t);
         }

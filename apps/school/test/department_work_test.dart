@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/department_work.dart';
 import 'package:eduxal_school/screens/office_departments.dart';
-import 'package:flutter/material.dart' show Scrollable;
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter/painting.dart' show Offset, Size;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';

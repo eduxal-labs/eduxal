@@ -22,7 +22,12 @@ final List<Color> swatches = [for (var i = 0; i < swatchCount; i++) _hsl(_hues[i
 Color swatch(int? i) => swatches[(i ?? 0).clamp(0, swatchCount - 1)];
 
 /// Text or an icon on a swatch: white on the dark ones, near black on the light ones.
-Color onSwatch(Color c) => c.computeLuminance() > 0.34 ? const Color(0xFF14172B) : Colors.white;
+Color onSwatch(Color c) {
+  const dark = Color(0xFF14172B);
+  final l = c.computeLuminance() + 0.05;
+  // whichever of white and near black has the better contrast on this colour
+  return (1.05 / l) >= (l / (dark.computeLuminance() + 0.05)) ? Colors.white : dark;
+}
 
 /// The same swatch as a soft tint (a lesson cell, a chip): the colour at [amount] over white, so dark ink stays readable on it.
 Color swatchTint(int? i, [double amount = 0.22]) => Color.lerp(Colors.white, swatch(i), amount)!;

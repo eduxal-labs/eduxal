@@ -5,8 +5,10 @@ import 'dart:convert';
 
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/takes.dart';
+import 'package:eduxal_school/screens/exam_marks.dart' show PaperMarksPage;
 import 'package:eduxal_school/screens/subjects.dart';
 import 'package:flutter/painting.dart' show Size;
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
@@ -92,6 +94,26 @@ void main() {
     }
     final empty = await memorySchool();
     await pumpPage(t, empty, const SubjectsPage());
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the marks of a paper are asked only of those who take the subject; a dropped subject with a mark still shows it', (t) async {
+    await startShellTests(t);
+    final s = await school();
+    final english = hexOf(Ids.english);
+    setOptional(s.sync, [(english, true, null)], what: 'English is optional');
+    chooseSubjects(s.sync, [hexOf(idOf(302))], remove: [english]); // Brian dropped it
+    insertRow(s.db, 'exams', {'id': idOf(260), 'name': 'End of term', 'term': Ids.term, 'starts': now0, 'ends': now0, 'status': 2, 'created': now0, 'updated': now0});
+    insertRow(s.db, 'papers', {'id': idOf(261), 'exam': idOf(260), 'grade': Ids.form4, 'subject': Ids.english, 'marks': 100});
+    await pumpPage(t, s, PaperMarksPage(paper: hexOf(idOf(261)), stream: hexOf(Ids.blue)));
+    expect(find.text('Amina'), findsOneWidget);
+    expect(find.text('Carol'), findsOneWidget);
+    expect(find.text('Brian'), findsNothing, reason: 'Brian does not take English now');
+    // with an old mark he is still there, so the mark is not hidden
+    insertRow(s.db, 'results', {'student': idOf(302), 'item': idOf(261), 'kind': 2, 'score': 55, 'status': 1, 'updated': now0});
+    await t.pumpWidget(const SizedBox());
+    await pumpPage(t, s, PaperMarksPage(paper: hexOf(idOf(261)), stream: hexOf(Ids.blue)));
+    expect(find.text('Brian'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }
