@@ -62,8 +62,8 @@ void main() {
     });
   }
 
-  Future<void> show(WidgetTester t, SchoolCtx s, String id, Size size, String name, {double text = 1, String? view, String? kind, bool edit = false, String? stream}) async {
-    session.user.put('tt:colour${s.id}', null);
+  Future<void> show(WidgetTester t, SchoolCtx s, String id, Size size, String name, {double text = 1, String? view, String? kind, bool edit = false, String? stream, bool plain = false}) async {
+    session.user.put('tt:colour${s.id}', plain ? 'plain' : null);
     session.user.put('tt:view${s.id}', kind);
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
@@ -107,6 +107,13 @@ void main() {
       await show(t, big.school, big.id, size, 'big-classes-$label', kind: 'classes');
     });
   }
+  testWidgets('plain', (t) async {
+    await startShellTests(t);
+    final big = await bigSchool(grades: 2, perGrade: 4);
+    await show(t, big.school, big.id, const Size(1280, 800), 'plain-full', kind: 'full', plain: true);
+    await show(t, big.school, big.id, const Size(1280, 800), 'plain-classes', kind: 'classes', plain: true);
+  });
+
   testWidgets('edit on', (t) async {
     await startShellTests(t);
     final s = await timetableSchool();

@@ -865,15 +865,16 @@ class _LessonBox extends StatelessWidget {
     final stripe = l.isJoint ? 5.0 : 3.5;
     final room = height;
     final titleSize = font, subSize = font * 0.9, thirdSize = font * 0.82;
-    final canTwo = room >= titleSize * 1.2 * 2 + subSize * 1.2 + 8;
-    final canThird = lanes == 1 && room >= titleSize * 1.2 + subSize * 1.2 + thirdSize * 1.2 + 10;
+    final canTwo = room - 6 >= titleSize * 1.15 * 2 + subSize * 1.15;
+    final canThird = lanes == 1 && room - 6 >= titleSize * 1.15 + subSize * 1.15 + thirdSize * 1.15;
     final full = [for (final x in lines) if (x.isNotEmpty) x].join('\n');
+    // the same corners in both looks; the fill is painted as ink so a tap shows on it
+    final radius = BorderRadius.circular(9);
     final fill = colour
-        ? BoxDecoration(gradient: lessonGradient(b, l, kind: kind))
-        : BoxDecoration(color: l.isJoint ? const Color(0xFFEBEEF8) : const Color(0xFFF4F5FA), border: Border.all(color: l.isJoint ? const Color(0xFFB4BBE0) : const Color(0xFFE2E5EE)), borderRadius: BorderRadius.circular(8));
+        ? BoxDecoration(gradient: lessonGradient(b, l, kind: kind), borderRadius: radius)
+        : BoxDecoration(color: l.isJoint ? const Color(0xFFEBEEF8) : const Color(0xFFF4F5FA), border: Border.all(color: l.isJoint ? const Color(0xFFB4BBE0) : const Color(0xFFE2E5EE)), borderRadius: radius);
     final inner = Stack(
       children: [
-        Positioned.fill(child: DecoratedBox(decoration: fill)),
         Positioned(left: 0, top: 0, bottom: 0, width: stripe, child: ColoredBox(color: edge)),
         Positioned.fill(
           left: stripe + 5,
@@ -912,8 +913,8 @@ class _LessonBox extends StatelessWidget {
       ],
     );
     final shaped = Container(
-      foregroundDecoration: lifted ? BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: Ex.tealInk, width: 2)) : null,
-      child: ClipRRect(borderRadius: BorderRadius.circular(8), child: inner),
+      foregroundDecoration: lifted ? BoxDecoration(borderRadius: radius, border: Border.all(color: Ex.tealInk, width: 2)) : null,
+      child: Ink(decoration: fill, child: ClipRRect(borderRadius: radius, child: inner)),
     );
     return Semantics(
       button: true,
@@ -923,7 +924,7 @@ class _LessonBox extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: radius,
             onTap: onTap,
             child: shaped,
           ),
