@@ -272,7 +272,7 @@ class _BlendMarksPageState extends State<BlendMarksPage> {
         final kept = ((e['kind'] as int?) ?? kindAutomatic) == kindKept;
         final canType = kept && s.access.anywhere('exam_work', 'mark');
         final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
-        final nameW = 132.0 * scale.clamp(1.0, 1.6), cellW = 92.0 * scale.clamp(1.0, 1.6), rowH = 52.0 * (scale > 1.3 ? 1.5 : 1.0);
+        final nameW = 132.0 * scale.clamp(1.0, 1.6), cellW = 108.0 * scale.clamp(1.0, 1.6), rowH = 52.0 * (scale > 1.3 ? 1.5 : 1.0);
         return DrillPage(
           title: (e['name'] as String?) ?? 'Marks',
           subtitle: 'Marks by class',
@@ -282,7 +282,10 @@ class _BlendMarksPageState extends State<BlendMarksPage> {
             if (classes.isNotEmpty) ExSelect<String>(label: 'Class', choices: [for (final c in classes) ExChoice(c.id, c.name)], value: stream, onChanged: (x) => setState(() => _stream = x)),
             const SizedBox(height: 14),
             if (kids.isNotEmpty)
-              SingleChildScrollView(
+              Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kCardBorder)),
+                child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,6 +347,7 @@ class _BlendMarksPageState extends State<BlendMarksPage> {
                       ),
                   ],
                 ),
+              ),
               ),
             const SizedBox(height: 14),
             Text(
@@ -481,7 +485,7 @@ class _MarkSheetState extends State<MarkSheet> {
               key: const ValueKey('own-mark'),
               controller: _own,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(hintText: 'For example: 72.5', suffixText: '%'),
+              decoration: const InputDecoration(hintText: 'For example: 72.5', suffixText: '%', counterText: ''),
               maxLength: 6,
               onChanged: (_) => setState(() => _error = null),
             ),

@@ -43,7 +43,7 @@ Future<Uint8List> reportPdf({
   final muted = PdfColor.fromInt(0xFF6B7280);
   final line = PdfColor.fromInt(0xFFE5E7EB);
   final teal = PdfColor.fromInt(0xFF00897B);
-  String pct(int? x) => x == null ? '-' : '${(x / 100).round()}%';
+  String pct(int? x) => x == null ? '-' : r.score(x);
   pw.Widget tile(String label, String value, String note) => pw.Expanded(
     child: pw.Container(
       margin: const pw.EdgeInsets.symmetric(horizontal: 4),

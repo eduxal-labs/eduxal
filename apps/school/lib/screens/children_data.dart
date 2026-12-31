@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../data/days.dart';
 import '../data/db.dart';
 import '../data/takes.dart';
+import '../exams/types_data.dart' show markText;
 import '../data/identifiers.dart';
 import '../data/answers.dart';
 import '../data/ids.dart';
@@ -314,7 +315,10 @@ class Report {
   final int type;
   final String? student;
 
-  String get meanText => mean == null ? '—' : '${(mean! / 100).round()}%';
+  String get meanText => score(mean);
+
+  /// A mark in percent: whole for a written test (as always), to a tenth for the types that are worked out from other exams (74.5%).
+  String score(int? x) => x == null ? '—' : (type == 1 ? '${(x / 100).round()}%' : markText(x));
   String get position => rank == null ? '—' : '${ordinal(rank!)} of ${cohort ?? '—'}';
 }
 

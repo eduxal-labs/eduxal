@@ -21,13 +21,16 @@ import 'types_data.dart';
 const _day = 86400000;
 
 class SuppSetupPage extends StatefulWidget {
-  const SuppSetupPage({super.key, this.term, this.termName, this.kind = kindKept, this.exam});
+  const SuppSetupPage({super.key, this.term, this.termName, this.kind = kindKept, this.exam, this.base});
 
   /// A new exam for this term, kept by the app or by the school; or the exam whose list and rule are being changed.
   final String? term;
   final String? termName;
   final int kind;
   final String? exam;
+
+  /// The exam to give a second chance, when it is known (the list is proposed at once).
+  final String? base;
 
   @override
   State<SuppSetupPage> createState() => _SuppSetupPageState();
@@ -81,6 +84,10 @@ class _SuppSetupPageState extends State<SuppSetupPage> {
       _list = examTakers(db, widget.exam!);
     } else {
       _term = widget.term;
+      if (widget.base != null) {
+        _base = widget.base;
+        _list = proposeTakers(db, widget.base!, below: _belowValue);
+      }
       final now = DateTime.now();
       final today = DateTime.utc(now.year, now.month, now.day);
       _from = today;
@@ -228,7 +235,9 @@ class _SuppSetupPageState extends State<SuppSetupPage> {
     final db = s.db;
     final wide = isWide(context);
     final terms = db.select('SELECT id, name FROM terms ORDER BY starts');
-    final bases = _term == null ? const <({String id, String name, String term, int type})>[] : supplementBases(db, term: _term!, exam: widget.exam);
+    final found = _term == null ? const <({String id, String name, String term, int type})>[] : supplementBases(db, term: _term!, exam: widget.exam);
+    // the exam it is a second chance for is always among the choices, whatever else is offered
+    final bases = [...found, if (_base != null && !found.any((b) => b.id == _base)) (id: _base!, name: examNameOf(db, _base!), term: '', type: examTypeOf(db.first('SELECT type FROM exams WHERE id = ?', [bytesOf(_base!)])))];
     final names = {for (final r in db.select('SELECT id, name FROM students')) hexOf(r['id']): (r['name'] as String?) ?? ''};
     final subjectNames = {for (final r in db.select('SELECT id, name FROM subjects')) hexOf(r['id']): (r['name'] as String?) ?? ''};
     final sorted = [..._list]..sort((a, b) => '${names[a.student]}${subjectNames[a.subject]}'.compareTo('${names[b.student]}${subjectNames[b.subject]}'));
@@ -281,10 +290,10 @@ class _SuppSetupPageState extends State<SuppSetupPage> {
       Text('${countWords(_count, cap: _capValue)}. The first mark stays kept and shown.', style: Ex.text(size: 13.5, color: kBody, height: 1.35)),
       if (_count == countCapped) ...[
         const SizedBox(height: 12),
-        Field(label: 'Pass mark, in percent', child: ExTextField(controller: _cap, keyboardType: TextInputType.number, maxLength: 3, enabled: !_finished, onChanged: (_) => setState(() {}))),
+        Field(label: 'Pass mark, in percent', child: ExTextField(controller: _cap, keyboardType: TextInputType.number, decoration: const InputDecoration(counterText: ''), maxLength: 3, enabled: !_finished, onChanged: (_) => setState(() {}))),
       ],
       const SizedBox(height: 14),
-      Field(label: 'Propose students under, in percent', child: ExTextField(controller: _below, keyboardType: TextInputType.number, maxLength: 3, enabled: !_finished, onChanged: (_) => setState(() {}))),
+      Field(label: 'Propose students under, in percent', child: ExTextField(controller: _below, keyboardType: TextInputType.number, decoration: const InputDecoration(counterText: ''), maxLength: 3, enabled: !_finished, onChanged: (_) => setState(() {}))),
       Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Row(children: [Expanded(child: Text('Students who were absent, or got less than this, are proposed. You change the list.', style: Ex.text(size: 12.5, color: kMuted))), if (_base != null && !_finished) Tip(icon: Icons.replay_outlined, label: 'Propose again', hint: 'Make the list again from these marks', onPressed: _propose)]),
@@ -318,7 +327,7 @@ class _SuppSetupPageState extends State<SuppSetupPage> {
                   children: [
                     Expanded(child: Text(subjectNames[sub] ?? 'Subject', style: Ex.text(size: 15, weight: FontWeight.w600))),
                     const SizedBox(width: 10),
-                    SizedBox(width: 112, child: ExTextField(key: ValueKey('marks-$sub'), controller: _marks.putIfAbsent(sub, () => TextEditingController(text: '100')), keyboardType: TextInputType.number, decoration: const InputDecoration(prefixText: 'Out of '), maxLength: 5)),
+                    SizedBox(width: 112, child: ExTextField(key: ValueKey('marks-$sub'), controller: _marks.putIfAbsent(sub, () => TextEditingController(text: '100')), keyboardType: TextInputType.number, decoration: const InputDecoration(prefixText: 'Out of ', counterText: ''), maxLength: 5)),
                   ],
                 ),
               ),

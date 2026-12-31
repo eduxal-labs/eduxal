@@ -214,7 +214,7 @@ class ReportPage extends StatelessWidget {
         );
       }
       final classTeacher = teachers.where((t) => t.what.any((w) => w.toLowerCase().contains('class'))).firstOrNull;
-      String pct(int? x) => x == null ? '—' : '${(x / 100).round()}%';
+      String pct(int? x) => r.score(x);
       final ranked = r.rank != null;
       return DetailPage(
         kind: 'Report card',

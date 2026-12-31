@@ -55,8 +55,8 @@ class SuppSection extends StatelessWidget {
                 return Item(
                   icon: Icons.person_outline,
                   title: names[t.student] ?? 'Student',
-                  meta: '${subjects[t.subject] ?? ''} · ${takerWhy(t.why, below: rule.below)}',
-                  right: m == null ? 'no marks yet' : '${markText(m.first)} → ${markText(m.second)} · counts ${markText(m.mark)}',
+                  meta: '${subjects[t.subject] ?? ''} · ${takerWhy(t.why, below: rule.below)}\n${m == null ? 'No marks yet' : 'First ${markText(m.first)} · second ${markText(m.second)}'}',
+                  right: m == null ? null : 'Counts ${markText(m.mark)}',
                   rightTint: m?.fromSecond ?? false ? Tint.teal : Tint.muted,
                 );
               }(),

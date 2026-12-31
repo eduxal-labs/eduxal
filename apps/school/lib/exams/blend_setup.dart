@@ -282,7 +282,7 @@ class _BlendSetupPageState extends State<BlendSetupPage> {
                         key: ValueKey('weight-${p.exam}'),
                         controller: p.weight,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(suffixText: '%'),
+                        decoration: const InputDecoration(suffixText: '%', counterText: ''),
                         maxLength: 6,
                         enabled: !_published,
                         onChanged: (_) => setState(() {

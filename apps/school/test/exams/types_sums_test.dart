@@ -10,24 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/harness.dart';
 import 'exam_school.dart';
 import 'kit.dart';
-
-int _n = 5000;
-Uint8List _id() => eid(_n++);
-
-/// A written exam as the school derives it: a report for each student with a line for each subject given.
-Uint8List writtenExam(Db db, String name, Map<int, Map<String, int>> marks, Map<String, List<dynamic>> who, {int status = 3, Uint8List? term, int type = 1}) {
-  final id = _id();
-  insertRow(db, 'exams', {'id': id, 'name': name, 'term': term ?? X.term, 'starts': 1, 'ends': 2, 'status': status, 'staff': X.office, 'created': 1, 'updated': 1, 'kind': 2, if (type != 1) 'type': type});
-  for (final e in marks.entries) {
-    final r = _id();
-    insertRow(db, 'reports', {'id': r, 'student': who['Blue']![e.key], 'term': term ?? X.term, 'exam': id, 'stream': X.blue, 'status': 0, 'updated': 1});
-    for (final s in e.value.entries) {
-      insertRow(db, 'lines', {'report': r, 'subject': s.key == 'maths' ? X.maths4 : X.english4, 'score': s.value});
-    }
-  }
-  db.touch({'exams', 'reports', 'lines'});
-  return id;
-}
+import 'types_kit.dart';
 
 void main() {
   test('weights: equal at first, adding up to a whole; typed percents', () {
@@ -111,7 +94,7 @@ void main() {
     final eng = m['${hexOf(who['Blue']![0])}|${hexOf(X.english4)}']!;
     expect((eng.worked, eng.flags), (null, flagLittle));
     // a second chance for the End: K4 gets 7000 (rows as the school keeps them)
-    final supp = _id();
+    final supp = nextId();
     insertRow(db, 'exams', {'id': supp, 'name': 'Retake', 'term': X.term, 'starts': 3, 'ends': 4, 'status': 3, 'staff': X.office, 'created': 1, 'updated': 1, 'kind': 2, 'type': 3});
     insertRow(db, 'exam_rules', {'exam': supp, 'type': 3, 'base': end, 'count': 2, 'below': 5000, 'cap': 5000, 'staff': X.office, 'created': 1, 'updated': 1});
     for (var i = 0; i < 4; i++) {
@@ -130,7 +113,7 @@ void main() {
     expect(sourceProblem(db, exam: hexOf(end), term: hex(X.term), sources: [hexOf(supp), hexOf(mid)]), contains('circle'));
     expect(sourceProblem(db, term: hex(X.term), sources: [hexOf(opener), hexOf(mid)]), isNull);
     // another year
-    final other = _id(), t28 = _id();
+    final other = nextId(), t28 = nextId();
     insertRow(db, 'terms', {'id': t28, 'year': DateTime.now().year + 1, 'number': 1, 'name': 'Term 1 next year', 'starts': 1, 'ends': 2, 'created': 1});
     insertRow(db, 'exams', {'id': other, 'name': 'Next year', 'term': t28, 'starts': 1, 'ends': 2, 'status': 3, 'staff': X.office, 'created': 1, 'updated': 1, 'kind': 2});
     expect(sourceProblem(db, term: hex(X.term), sources: [hexOf(opener), hexOf(other)]), 'Next year is of another year.');
@@ -141,7 +124,7 @@ void main() {
     final (s, who) = await examSchool();
     final db = s.db;
     final a = writtenExam(db, 'A', {0: {'maths': 8000}}, who), b = writtenExam(db, 'B', {0: {'maths': 6000}}, who), c = writtenExam(db, 'C', {0: {'maths': 7000}}, who);
-    final cons = _id(), top = _id();
+    final cons = nextId(), top = nextId();
     for (final (id, name, srcs) in [(cons, 'Combined', [a, b]), (top, 'Top', [cons, c])]) {
       insertRow(db, 'exams', {'id': id, 'name': name, 'term': X.term, 'starts': 1, 'ends': 2, 'status': 3, 'staff': X.office, 'created': 1, 'updated': 1, 'kind': 1, 'type': 2});
       insertRow(db, 'exam_rules', {'exam': id, 'type': 2, 'missing': 1, 'least': 50, 'staff': X.office, 'created': 1, 'updated': 1});
@@ -170,7 +153,7 @@ void main() {
   test('a year average begins with the consolidated exam of each term, else the last exam of it', () async {
     final (s, who) = await examSchool();
     final db = s.db;
-    final t2 = _id();
+    final t2 = nextId();
     insertRow(db, 'terms', {'id': t2, 'year': DateTime.now().year, 'number': 2, 'name': 'Term 2', 'starts': 1, 'ends': 2, 'created': 1});
     db.touch({'terms'});
     final o = writtenExam(db, 'Opener', {0: {'maths': 8000}}, who), e1 = writtenExam(db, 'End 1', {0: {'maths': 7000}}, who);
@@ -185,7 +168,7 @@ void main() {
     final db = s.db;
     final end = writtenExam(db, 'End', {0: {'maths': 7500}, 1: {'maths': 5000}, 2: {'maths': 4999}, 3: {'maths': 2500}}, who);
     // K5 was absent in Maths; K1 took Art (a subject he takes) and was absent in it; K6 was absent in Art but does not take it
-    final pm = _id(), pa = _id();
+    final pm = nextId(), pa = nextId();
     insertRow(db, 'papers', {'id': pm, 'exam': end, 'grade': X.form4, 'subject': X.maths4, 'marks': 100});
     insertRow(db, 'papers', {'id': pa, 'exam': end, 'grade': X.form4, 'subject': X.art4, 'marks': 50});
     insertRow(db, 'exam_entries', {'student': who['Blue']![4], 'paper': pm, 'absent': 1, 'staff': X.office, 'at': 1, 'changes': 1});
@@ -204,7 +187,7 @@ void main() {
     final (s, who) = await examSchool();
     final db = s.db;
     final end = writtenExam(db, 'End', {0: {'maths': 7500}, 1: {'maths': 6000}}, who, status: 4);
-    insertRow(db, 'papers', {'id': _id(), 'exam': end, 'grade': X.form4, 'subject': X.maths4, 'marks': 100});
+    insertRow(db, 'papers', {'id': nextId(), 'exam': end, 'grade': X.form4, 'subject': X.maths4, 'marks': 100});
     db.touch({'papers'});
     final got = proposeTakers(db, hexOf(end), below: 1000).where((t) => t.subject == hexOf(X.maths4));
     // every other student of Form 4 (Blue 3 to 6 and the six of Green) has no mark in a subject they take
