@@ -1,9 +1,8 @@
 // Every exam page at phones of 320 and 390, a tablet and wide screens of 1024 and 1280, with the text at normal size and at twice the size: nothing overflows
 // and nothing throws; and the controls that are tapped on a phone are at least 44 pixels.
 import 'dart:ui' show Size;
-import 'package:flutter/foundation.dart' show FlutterError, FlutterErrorDetails;
+import 'package:flutter/foundation.dart' show FlutterError;
 
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/exams/auto_exam.dart';
 import 'package:eduxal_school/exams/exam_papers.dart';
 import 'package:eduxal_school/exams/kept_import.dart';

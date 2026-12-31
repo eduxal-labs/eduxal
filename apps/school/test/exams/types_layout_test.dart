@@ -21,7 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/harness.dart';
 import 'exam_school.dart';
-import 'kit.dart';
 import 'types_kit.dart';
 import 'types_test.dart' show localWork;
 

@@ -10,6 +10,7 @@ import 'package:eduxal_school/exams/exam_data.dart';
 import 'package:eduxal_school/exams/kept_page.dart';
 import 'package:eduxal_school/exams/new_exam.dart';
 import 'package:eduxal_school/exams/report_parts.dart';
+import 'package:eduxal_school/exams/plan.dart';
 import 'package:eduxal_school/exams/steps_page.dart';
 import 'package:eduxal_school/exams/supp_setup.dart';
 import 'package:eduxal_school/exams/types_data.dart';
@@ -36,6 +37,8 @@ String _hex(Object? b) => hexOf(b);
 Map<String, Object?> _mark(SchoolCtx s, String exam, int kid, TypesSchool t, Object subject) => s.db.first('SELECT * FROM exam_marks WHERE exam = ? AND student = ? AND subject = ?', [bytesOf(exam), t.kid(kid), subject])!;
 
 void main() {
+  changingASource();
+  rightsAndPlans();
   setUp(() {
     FilterState.forgetAll();
     forgetOpenDialogs();
@@ -414,6 +417,78 @@ void main() {
     expect(find.textContaining('only for the students on the list'), findsOneWidget);
     expect(find.text('A SECOND CHANCE'), findsOneWidget);
     await t.pump(const Duration(seconds: 8));
+  });
+}
+
+void changingASource() {
+  testWidgets('typing a result of an exam others are built on says what depends on it before it is sent', (t) async {
+    final (s, _) = await examSchool();
+    final exam = keptExam(s.db);
+    final top = nextId();
+    insertRow(s.db, 'exams', {'id': top, 'name': 'Term result', 'term': X.term, 'starts': 1, 'ends': 2, 'status': 3, 'staff': X.office, 'created': 1, 'updated': 1, 'kind': 1, 'type': 2});
+    insertRow(s.db, 'exam_rules', {'exam': top, 'type': 2, 'staff': X.office, 'created': 1, 'updated': 1});
+    insertRow(s.db, 'exam_sources', {'exam': top, 'source': bytesOf(exam), 'weight': 5000, 'position': 0});
+    s.db.touch({'exams', 'exam_rules', 'exam_sources'});
+    await pumpPage(t, s, KeptResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(390, 900));
+    await t.tap(find.bySemanticsLabel(RegExp('Blue Kid 5, English')));
+    await t.pump();
+    await t.enterText(find.byType(EditableText).last, '48');
+    await t.tap(find.text('Save 1 change'));
+    await t.pumpAndSettle();
+    expect(find.text('Other exams use this one'), findsOneWidget);
+    expect(find.textContaining('Term result (consolidated exam)'), findsOneWidget);
+    expect(find.textContaining('follows this change'), findsOneWidget);
+    expect(queued(s.db), isEmpty, reason: 'nothing is sent before the person agrees');
+    await t.tap(find.text('Do not save yet'));
+    await t.pumpAndSettle();
+    expect(queued(s.db), isEmpty);
+    await t.tap(find.text('Save 1 change'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save').last);
+    await t.pumpAndSettle();
+    expect(queued(s.db).map((q) => q.$1), ['exam_work.enter']);
+    await t.pump(const Duration(seconds: 8));
+  });
+}
+
+void rightsAndPlans() {
+  testWidgets('only the kinds of exam a person may make are offered: a written test to whoever may start an exam, the others where they hold the rights', (t) async {
+    final (s, _) = await examSchool();
+    final old = holding(s, [('exam_work', 'start', null)]);
+    await pumpPage(t, old, NewExamTypePage(term: hx(X.term), termName: 'Term 1', kind: kindKept));
+    expect(find.text('Written test'), findsOneWidget);
+    for (final type in [typeConsolidated, typeSupplementary, typeYear]) {
+      expect(find.text(typeName(type)), findsNothing, reason: typeName(type));
+    }
+    await t.pumpWidget(const SizedBox());
+    final some = holding(s, [('exam_work', 'start', null), ('exam_work', 'sources', null)]);
+    await pumpPage(t, some, NewExamTypePage(term: hx(X.term), termName: 'Term 1', kind: kindKept));
+    expect(find.text('Consolidated exam'), findsOneWidget);
+    expect(find.text('Year average'), findsOneWidget);
+    expect(find.text('Supplementary exam'), findsNothing);
+    await t.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('the exam timetable of a supplementary exam holds only the students on its list', (t) async {
+    final x = await typesSchool();
+    final db = x.s.db;
+    final supp = nextId();
+    insertRow(db, 'exams', {'id': supp, 'name': 'Retake', 'term': X.term, 'starts': 1, 'ends': 2, 'status': 0, 'staff': X.office, 'created': 1, 'updated': 1, 'kind': 1, 'type': 3});
+    insertRow(db, 'exam_rules', {'exam': supp, 'type': 3, 'base': x.end, 'count': 1, 'below': 5000, 'cap': 5000, 'staff': X.office, 'created': 1, 'updated': 1});
+    insertRow(db, 'exam_takers', {'exam': supp, 'student': x.kid(3), 'subject': X.maths4, 'why': 2, 'staff': X.office, 'created': 1});
+    insertRow(db, 'exam_takers', {'exam': supp, 'student': x.kid(1), 'subject': X.maths4, 'why': 3, 'staff': X.office, 'created': 1});
+    db.touch({'exams', 'exam_rules', 'exam_takers'});
+    final plan = suppPlan(db, _hex(supp), termNumber: 1);
+    expect(plan.suppExam, _hex(supp));
+    expect(plan.grades, [_hex(X.form4)], reason: 'the grade of the students on the list');
+    expect([for (final s in plan.subjects[_hex(X.form4)]!) s.name], ['Mathematics'], reason: 'only the subject somebody sits');
+    expect(plan.leftOut, contains(_hex(X.green)), reason: 'a class with nobody on the list does not sit');
+    final input = buildInput(db, plan, starts: DateTime.utc(2027, 2, 1).millisecondsSinceEpoch, ends: DateTime.utc(2027, 2, 12).millisecondsSinceEpoch);
+    expect(input.papers.length, 1);
+    expect(input.papers.single.students, {_hex(x.kid(3)), _hex(x.kid(1))}, reason: 'two students, not the class');
+    expect(input.classes.map((c) => c.id), [_hex(X.blue)]);
+    // the same plan, kept and read again, still says whose exam it is
+    expect(ExamPlan.decode(plan.encode()).suppExam, _hex(supp));
   });
 }
 

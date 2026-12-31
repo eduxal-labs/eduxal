@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:eduxal_school/data/db.dart';
 import 'package:eduxal_school/data/ids.dart';
-import 'package:eduxal_school/ui/scope.dart';
 
 import '../support/harness.dart';
 

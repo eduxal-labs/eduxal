@@ -7,7 +7,6 @@ import 'package:eduxal_school/data/access.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/exams/duties.dart';
 import 'package:eduxal_school/exams/exam_tt.dart';
-import 'package:eduxal_school/exams/plan.dart';
 import 'package:eduxal_school/exams/solver.dart';
 import 'package:eduxal_school/exams/tt_pdf.dart';
 import 'package:eduxal_school/exams/tt_views.dart';
@@ -121,7 +120,7 @@ void main() {
 
   testWidgets('a teacher sees their own duties on Today and in a page; the exam timetable of the others is not theirs to change', (t) async {
     final (s0, _) = await examSchool();
-    final exam = await autoExam(s0, publish: true);
+    await autoExam(s0, publish: true);
     s0.db.execute('UPDATE exam_duties SET invigilator = ? WHERE (sitting, stream) IN (SELECT sitting, stream FROM exam_duties LIMIT 3)', [bytesOf(meHex)]);
     insertRow(s0.db, 'users', {'id': bytesOf(meHex), 'name': 'Me Teacher', 'phone': '+254799'});
     s0.db.touch({'exam_duties', 'users'});

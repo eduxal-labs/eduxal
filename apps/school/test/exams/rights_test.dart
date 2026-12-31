@@ -11,7 +11,7 @@ import 'package:eduxal_school/exams/kept_page.dart';
 import 'package:eduxal_school/exams/new_exam.dart';
 import 'package:eduxal_school/exams/switch_kind.dart';
 import 'package:eduxal_school/screens/exam_marks.dart';
-import 'package:flutter/widgets.dart' show Builder, EditableText, GestureDetector, SizedBox, Text, TextInputAction;
+import 'package:flutter/widgets.dart' show Builder, EditableText, GestureDetector, SizedBox, Text;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/grants.dart';

@@ -7,7 +7,6 @@ import 'dart:ui' as ui;
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/exams/auto_exam.dart';
-import 'package:eduxal_school/exams/exam_data.dart';
 import 'package:eduxal_school/exams/exam_papers.dart';
 import 'package:eduxal_school/exams/generate_exam.dart';
 import 'package:eduxal_school/exams/kept_import.dart';
@@ -134,7 +133,7 @@ void main() {
     });
     testWidgets('import check $label', (t) async {
       await startShellTests(t);
-      final (s, who) = await examSchool();
+      final (s, _) = await examSchool();
       keptExam(s.db);
       final exam = hexOf(eid(900));
       final text = ['Adm\tMathematics\tEnglish\tScience Paper 1\tScience Practical', for (var k = 0; k < 5; k++) '${1000 + 6 + k}\t${50 + k}\t${40 + k}\t${30 + k}\t${20 + k}', '9999\t10\t11\t12\t13', '1007\t120\tabs\t3.5\tx'].join('\n');
@@ -144,7 +143,6 @@ void main() {
       await t.tap(find.text('Use this'));
       await t.pumpAndSettle();
       await show(t, s, KeptImportPage(exam: exam), size, 'import_x_$label');
-      void unused() => who;
     });
   }
 

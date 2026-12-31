@@ -65,3 +65,18 @@ them, `minutes_model.dart` writes each entry on the device at once and queues `d
 START = school/section[/screen]: schools `sunrise` (owner, teaches Maths, parent of Amina) and
 `hillside` (parent only). Each section's `dev()` opens its screens by key. Demo rows: `lib/data/demo*.dart`.
 Against servers: `--dart-define=API=http://localhost:8790 --dart-define=SYNC=ws://localhost:8790`.
+
+## Exam types
+An exam has a kind (the app makes it, or the school keeps the results: `exams.kind`) and a type (`exams.type`: none or 1 written test, 2 consolidated exam, 3 supplementary exam, 4 year average). Making one asks who makes it
+(`exams/new_exam.dart`), then what type it is (four choices, each with a line that says what it is; a person is offered only the types they hold the actions for). The sums are the school's
+(`services/school/src/exam_types.ts`), worked out here too (`exams/types_data.dart`) so that a page shows them at once and offline; marks are hundredths of a percent as the lines of a report.
+- **Consolidated exam and year average** (`exams/blend_setup.dart`, `blend_page.dart`, `blend_import.dart`): nothing is sat. The school picks the exams, of either kind, and a weight for each (equal at first, 100% together), says what is done with a student who has no mark in
+  one of them (scale the others up, or every mark is needed; the least that must be there) and the marks are worked out per student and subject. Automatic: the app follows the exams until the exam is finished. Record keeping: it starts with the
+  worked out marks (none when the school has no exams to work from), the school types or imports its own, and the page keeps what the exams give beside it and who changed it. A finished exam keeps its marks; "Work out again" is the school's own act.
+- **Supplementary exam** (`exams/supp_setup.dart`, `supp_section.dart`): a second chance for an earlier exam. The app proposes the students and subjects (absent, or under a mark the school sets), the school changes the list, only those have papers, a place in the
+  exam timetable (`plan.dart` `suppPlan`, `buildInput`) or cells to fill in (`exam_data.dart` `suppListOf`). It replaces the first mark, counts the better of both, or replaces up to a pass mark at most; the first mark stays kept and shown, and the second chance flows into the
+  consolidated and year exams built on the first exam.
+- What depends on an exam is said on its page (`types_ui.dart` `DependentsCard`) and when it is deleted; sources of another year or curriculum, circles and a source counted twice by way of another are refused or warned of (`sourceProblem`, `twiceWarning`).
+- Lists of exams show the type and filter by it; report cards name the type and, for a consolidated exam or a year average, show the parts (`exams/report_parts.dart`).
+Tests: `test/exams/types_sums_test.dart` (the sums against examples worked out by hand), `types_test.dart` (the pages), `types_layout_test.dart` (every page at 320, 390, 1024 and 1280, text at twice the size, 44 px), `types_menu_test.dart` (through the menu);
+`SHOTS=/some/folder flutter test test/exams/types_shots_test.dart` writes pictures (not kept in the repository).

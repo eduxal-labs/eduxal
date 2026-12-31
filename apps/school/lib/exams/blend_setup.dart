@@ -310,7 +310,7 @@ class _BlendSetupPageState extends State<BlendSetupPage> {
         const SizedBox(height: 8),
         Text(
           _missing == missingScale
-              ? 'No mark is not counted as 0. The weights of the other exams are scaled up, and the mark is marked as such.'
+              ? 'No mark is not counted as 0. The weights of the other exams are scaled up, and the mark is marked as such. Exams out of different marks count the same: each is first worked out as a percent.'
               : 'A student with no mark in one of the exams gets no mark in that subject.',
           style: Ex.text(size: 13.5, color: kBody, height: 1.35),
         ),

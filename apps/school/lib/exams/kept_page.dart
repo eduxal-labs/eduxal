@@ -244,6 +244,9 @@ class _KeptResultsPageState extends State<KeptResultsPage> {
   final _base = <String, Saved?>{};
   final _grid = GlobalKey<EntryGridState>();
 
+  /// The person has been told once on this page what depends on the exam.
+  var _told = false;
+
   @override
   void initState() {
     super.initState();
@@ -271,6 +274,13 @@ class _KeptResultsPageState extends State<KeptResultsPage> {
     _grid.currentState?.leave();
     final s = School.of(context);
     if (_edits.isEmpty) return true;
+    // Changing a result of an exam others are built on: what depends on it is said first (the published ones stay as they are).
+    final words = _told ? null : dependentsWords(s.db, widget.exam);
+    if (words != null) {
+      final ok = await confirm(context, title: 'Other exams use this one', body: '$words Save the change?', yes: 'Save', no: 'Do not save yet');
+      if (!ok) return false;
+      _told = true;
+    }
     final now = savedCells(s.db, widget.exam);
     final clash = [
       for (final k in _edits.keys)
@@ -429,8 +439,7 @@ class _KeptResultsPageState extends State<KeptResultsPage> {
           canPop: pending == 0,
           onPopInvokedWithResult: (popped, _) async {
             if (popped) return;
-            await _save(quiet: true);
-            if (context.mounted) Navigator.of(context).pop();
+            if (await _save(quiet: true) && context.mounted) Navigator.of(context).pop();
           },
           child: DrillPage(
             title: d.exam!['name'] as String? ?? 'Results',

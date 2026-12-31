@@ -7,9 +7,6 @@ import 'dart:ui' as ui;
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/exams/blend_page.dart';
-import 'package:eduxal_school/exams/blend_setup.dart';
-import 'package:eduxal_school/exams/exam_data.dart';
-import 'package:eduxal_school/exams/types_data.dart';
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
@@ -112,7 +109,6 @@ void main() {
         await t.tap(find.bySemanticsLabel(RegExp('Blue Kid 1, Mathematics')));
         await t.pumpAndSettle();
       });
-      void unused() => (BlendSetupPage, typeWritten, kindKept);
     });
   }
 }

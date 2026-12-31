@@ -2,7 +2,6 @@
 // of a percent: 7450 is 74.50%.
 import 'dart:typed_data';
 
-import 'package:eduxal_school/data/db.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/exams/types_data.dart';
 import 'package:flutter_test/flutter_test.dart';

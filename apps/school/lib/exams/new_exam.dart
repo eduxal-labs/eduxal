@@ -104,7 +104,13 @@ class NewExamTypePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final rows = [for (final t in const [typeWritten, typeConsolidated, typeSupplementary, typeYear]) _TypeRow(type: t, onTap: () => _next(context, t))];
+    // only the kinds of exam the person may make: a written test always, the others where they hold the rights that make them
+    final a = School.of(context).access;
+    final types = [
+      for (final t in const [typeWritten, typeConsolidated, typeSupplementary, typeYear])
+        if (t == typeWritten || (isBlendType(t) && a.anywhere('exam_work', 'sources')) || (t == typeSupplementary && a.anywhere('exam_work', 'extra'))) t,
+    ];
+    final rows = [for (final t in types) _TypeRow(type: t, onTap: () => _next(context, t))];
     return DrillPage(
       title: 'New exam',
       subtitle: '$termName · ${kind == kindAutomatic ? 'the app makes it' : 'you keep the results'}',
@@ -116,9 +122,11 @@ class NewExamTypePage extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: rows[0]), const SizedBox(width: 12), Expanded(child: rows[1])]),
-              const SizedBox(height: 12),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: rows[2]), const SizedBox(width: 12), Expanded(child: rows[3])]),
+              for (var i = 0; i < rows.length; i += 2)
+                Padding(
+                  padding: EdgeInsets.only(bottom: i + 2 < rows.length ? 12 : 0),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: rows[i]), const SizedBox(width: 12), Expanded(child: i + 1 < rows.length ? rows[i + 1] : const SizedBox.shrink())]),
+                ),
             ],
           )
         else
