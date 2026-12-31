@@ -149,6 +149,7 @@ ThemeData eduxalTheme() {
         foregroundColor: Colors.white,
         shape: rect,
         minimumSize: btnSize,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         textStyle: btnText,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         disabledBackgroundColor: Ex.paper3,
@@ -162,12 +163,13 @@ ThemeData eduxalTheme() {
         side: const BorderSide(color: Ex.line3),
         shape: rect,
         minimumSize: btnSize,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         textStyle: btnText,
         padding: const EdgeInsets.symmetric(horizontal: 18),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: Ex.tealInk, textStyle: btnText, shape: rect, minimumSize: btnSize),
+      style: TextButton.styleFrom(foregroundColor: Ex.tealInk, textStyle: btnText, shape: rect, minimumSize: btnSize, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(

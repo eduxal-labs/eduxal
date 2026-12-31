@@ -345,7 +345,7 @@ class _Arrow extends StatelessWidget {
 // Date
 
 /// A panel's padding: tight in a popover, roomy in a sheet.
-EdgeInsets _pad(BuildContext c) => isWide(c) ? const EdgeInsets.fromLTRB(10, 4, 10, 10) : const EdgeInsets.fromLTRB(16, 0, 16, 16);
+EdgeInsets _pad(BuildContext c) => isWide(c) ? const EdgeInsets.fromLTRB(10, 4, 10, 10) : const EdgeInsets.fromLTRB(20, 0, 20, 16);
 
 /// Asks for one day. A tap on a day chooses it. Days before [first] and after [last] are quiet and cannot be tapped.
 Future<DateTime?> pickDate(BuildContext anchor, {DateTime? initial, required DateTime first, required DateTime last, String title = 'Date', bool today = true}) => showExChooser<DateTime>(
@@ -542,11 +542,12 @@ class _TimePanelState extends State<TimePanel> {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final cell = wide ? 36.0 : 44.0;
-    Widget grid(int n, int Function(int) value, bool Function(int) on, void Function(int) tap) => Wrap(
+    Widget grid(int n, int Function(int) value, bool Function(int) on, void Function(int) tap) => LayoutBuilder(
+      builder: (context, box) => Wrap(
       children: [
         for (var i = 0; i < n; i++)
           SizedBox(
-            width: (wide ? 296 : (MediaQuery.sizeOf(context).width - 32)) / 6,
+            width: (box.maxWidth / 6).floorToDouble(),
             height: cell,
             child: Semantics(
               button: true,
@@ -567,6 +568,7 @@ class _TimePanelState extends State<TimePanel> {
             ),
           ),
       ],
+    ),
     );
     final steps = 60 ~/ widget.step;
     return SingleChildScrollView(

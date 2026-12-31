@@ -375,7 +375,7 @@ class _RolePageState extends State<RolePage> {
           final on = r['enabled'] == 1;
           final desc = (r['description'] as String?) ?? '';
           final canGive = a.anywhere('relations', 'assign');
-          final add = _tab == 'assignments' && canGive ? AddAction('Give this role', () => go(context, GrantPage(role: id)), icon: Icons.key_outlined) : null;
+          final add = _tab == 'assignments' && canGive ? AddAction('Give this role', () => go(context, GrantPage(role: id))) : null;
           final tools = <Widget>[
             if (a.anywhere('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Rename', onPressed: () => editRole(context, id, r)),
             if (a.anywhere('roles', 'clone')) Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _clone(context, name, d.lines)),
@@ -383,7 +383,10 @@ class _RolePageState extends State<RolePage> {
               Tip(icon: on ? LucideIcons.toggleRight : LucideIcons.toggleLeft, label: on ? 'Turn off' : 'Turn on', onPressed: () => toggleRole(context, id, name, on)),
             if (a.anywhere('roles', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders)),
           ];
-          final tabs = Segments<String>(items: const [('permissions', 'Permissions'), ('assignments', 'Assignments')], value: _tab, onChanged: (v) => setState(() => _tab = v));
+          final tabs = ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? 380 : double.infinity),
+            child: Segments<String>(items: const [('permissions', 'Permissions'), ('assignments', 'Assignments')], value: _tab, onChanged: (v) => setState(() => _tab = v)),
+          );
           return Scaffold(
             appBar: wide
                 ? null

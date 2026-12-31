@@ -33,7 +33,8 @@ class _PopLayout extends SingleChildLayoutDelegate {
 
   double get _below => screen.height - pad.bottom - edge - anchor.bottom - gap;
   double get _above => anchor.top - pad.top - edge - gap;
-  bool get _down => _below >= 220 || _below >= _above;
+  // under the field when the whole panel fits there, else on the side with more room
+  bool get _down => _below >= maxHeight || _below >= _above;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints c) {
@@ -146,7 +147,8 @@ class ListKeys extends StatelessWidget {
   const ListKeys({super.key, required this.child, required this.count, required this.hot, required this.onHot, required this.onPick, this.onClose});
   final Widget child;
   final int count;
-  final int hot;
+  /// The highlighted row now (read when a key arrives, so two quick keys never see an old value).
+  final int Function() hot;
   final ValueChanged<int> onHot;
   final VoidCallback onPick;
   final VoidCallback? onClose;
@@ -159,15 +161,15 @@ class ListKeys extends StatelessWidget {
       if (e is KeyUpEvent) return KeyEventResult.ignored;
       final k = e.logicalKey;
       if (k == LogicalKeyboardKey.arrowDown && count > 0) {
-        onHot((hot + 1) % count);
+        onHot((hot() + 1) % count);
         return KeyEventResult.handled;
       }
       if (k == LogicalKeyboardKey.arrowUp && count > 0) {
-        onHot((hot - 1 + count) % count);
+        onHot((hot() - 1 + count) % count);
         return KeyEventResult.handled;
       }
       if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
-        if (count > 0 && hot >= 0) {
+        if (count > 0 && hot() >= 0) {
           onPick();
           return KeyEventResult.handled;
         }

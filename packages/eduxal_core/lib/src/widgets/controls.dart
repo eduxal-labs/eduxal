@@ -230,7 +230,7 @@ class _ExSearchFieldState extends State<ExSearchField> {
                   focusedBorder: InputBorder.none,
                   hintText: widget.hint,
                   hintStyle: Ex.text(size: 15, color: Ex.faint),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  contentPadding: const EdgeInsets.only(top: 14, bottom: 10),
                 ),
               ),
             ),
@@ -385,7 +385,14 @@ class _ChoiceList<T> extends StatefulWidget {
 class _ChoiceListState<T> extends State<_ChoiceList<T>> {
   String _q = '';
   int _hot = -1;
-  final _scroll = ScrollController();
+
+  // a long list opens with the chosen row in view
+  late final _scroll = ScrollController(initialScrollOffset: _offsetOfValue());
+
+  double _offsetOfValue() {
+    final at = widget.choices.indexWhere((c) => c.value == widget.value);
+    return at < 3 ? 0 : (at - 2) * 42.0;
+  }
 
   @override
   void dispose() {
@@ -430,7 +437,7 @@ class _ChoiceListState<T> extends State<_ChoiceList<T>> {
     var at = 0;
     return ListKeys(
       count: rows.length,
-      hot: _hot,
+      hot: () => _hot,
       onHot: (i) => setState(() => _hot = i),
       onPick: () => _pick(rows[_hot]),
       child: Column(
@@ -638,7 +645,7 @@ class _ManyListState<T> extends State<_ManyList<T>> {
     final shown = [for (final c in widget.choices) if (q.isEmpty || c.label.toLowerCase().contains(q)) c];
     return ListKeys(
       count: shown.length,
-      hot: _hot,
+      hot: () => _hot,
       onHot: (i) => setState(() => _hot = i),
       onPick: () => _flip(shown[_hot].value),
       child: Column(
@@ -728,6 +735,7 @@ Future<T?> showExMenu<T extends Object>(BuildContext anchor, {required List<ExMe
     anchor,
     anchor: r,
     width: width,
+    maxHeight: items.length * 44.0 + 16,
     alignEnd: r.center.dx > MediaQuery.sizeOf(anchor).width / 2,
     label: label,
     builder: (c) => _MenuList<T>(items: items),
@@ -748,7 +756,7 @@ class _MenuListState<T extends Object> extends State<_MenuList<T>> {
     final on = [for (final (i, x) in widget.items.indexed) if (x.enabled) i];
     return ListKeys(
       count: on.length,
-      hot: _hot < 0 ? -1 : on.indexOf(_hot),
+      hot: () => _hot < 0 ? -1 : on.indexOf(_hot),
       onHot: (k) => setState(() => _hot = on[k]),
       onPick: () => Navigator.of(context).pop(widget.items[_hot].value),
       child: ListView(
@@ -946,10 +954,15 @@ class _ExSliderState extends State<ExSlider> {
     final on = widget.onChanged != null;
     final span = widget.max - widget.min;
     final f = span <= 0 ? 0.0 : ((widget.value - widget.min) / span).clamp(0.0, 1.0);
+    String words(double v) => span <= 0 ? '0%' : '${((v - widget.min) / span * 100).round()}%';
+    final d = widget.divisions;
+    final stepBy = d != null && d > 0 ? span / d : span / 20;
     return Semantics(
       slider: true,
       enabled: on,
-      value: widget.label ?? '${widget.value}',
+      value: widget.label ?? words(widget.value),
+      increasedValue: words(_snap(widget.value + stepBy)),
+      decreasedValue: words(_snap(widget.value - stepBy)),
       onIncrease: on ? () => _step(1) : null,
       onDecrease: on ? () => _step(-1) : null,
       child: Focus(

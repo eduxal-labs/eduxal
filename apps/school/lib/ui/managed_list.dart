@@ -22,9 +22,10 @@ class PageChrome extends ChangeNotifier {
   SelectionController? _selection;
   Widget Function(BuildContext)? _bar;
   Object? _listOwner;
-  AddAction? _add;
-  List<Widget> _tools = const [];
-  Object? _addOwner;
+  // What each owner gave: the newest owner (the page that came last) is the one shown, so a page that is fading out and still builds cannot
+  // take the button from the one that replaced it.
+  final _adds = <Object, ({int seq, AddAction? add, List<Widget> tools})>{};
+  int _seq = 0;
   bool _dead = false;
 
   /// A slot given up while the tree is being taken down changes the row afterwards, not in the middle of it.
@@ -40,8 +41,9 @@ class PageChrome extends ChangeNotifier {
 
   Widget? get filter => _filter;
   SelectionController? get selection => _selection;
-  AddAction? get add => _add;
-  List<Widget> get tools => _tools;
+  ({int seq, AddAction? add, List<Widget> tools})? get _newest => _adds.values.isEmpty ? null : _adds.values.reduce((a, b) => a.seq >= b.seq ? a : b);
+  AddAction? get add => _newest?.add;
+  List<Widget> get tools => _newest?.tools ?? const [];
 
   /// The selection bar (when something is selected), else null.
   Widget? bar(BuildContext context) => (_selection?.active ?? false) && _bar != null ? _bar!(context) : null;
@@ -64,17 +66,12 @@ class PageChrome extends ChangeNotifier {
   }
 
   void registerAdd(Object owner, {AddAction? add, List<Widget> tools = const []}) {
-    _addOwner = owner;
-    _add = add;
-    _tools = tools;
+    _adds[owner] = (seq: _adds[owner]?.seq ?? ++_seq, add: add, tools: tools);
     notifyListeners();
   }
 
   void unregisterAdd(Object owner) {
-    if (_addOwner != owner) return;
-    _addOwner = null;
-    _add = null;
-    _tools = const [];
+    if (_adds.remove(owner) == null) return;
     _later();
   }
 }
