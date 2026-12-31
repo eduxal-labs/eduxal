@@ -25,7 +25,7 @@ import 'minutes_view.dart';
 Place _at(String dept) => (scope: Scope.department, object: dept);
 
 class _Data {
-  _Data(this.meeting, this.dept, this.deptName, this.people, this.entries, this.draft, this.published, this.names);
+  _Data(this.meeting, this.dept, this.deptName, this.people, this.entries, this.draft, this.published, this.names, this.over);
   final Map<String, Object?>? meeting;
   final String dept;
   final String deptName;
@@ -36,6 +36,9 @@ class _Data {
   final MinutesVersion? draft;
   final MinutesVersion? published;
   final String Function(String) names;
+
+  /// This draft was published (on another device) while the page was open, and there is no newer one.
+  final bool over;
 }
 
 class MinutesPage extends StatefulWidget {
@@ -49,7 +52,9 @@ class MinutesPage extends StatefulWidget {
 }
 
 class _MinutesPageState extends State<MinutesPage> {
-  late final String minutes = widget.draft ?? freshId();
+  /// The draft that is written: the one it was opened on, or the one these minutes have by now (another device started it, or this one was published and
+  /// what was still to be sent went into the next version).
+  late String minutes = widget.draft ?? freshId();
   final text = TextEditingController();
   final focus = FocusNode();
   final scroll = ScrollController();
@@ -81,7 +86,12 @@ class _MinutesPageState extends State<MinutesPage> {
   _Data _read(SchoolCtx s) {
     final m = s.db.first('SELECT m.*, d.name AS dname FROM dept_meetings m LEFT JOIN departments d ON d.id = m.department WHERE m.id = ?', [bytesOf(widget.meeting)]);
     final versions = versionsOf(s.db, widget.meeting);
-    final draft = versions.where((v) => v.id == minutes).firstOrNull;
+    var draft = versions.where((v) => v.id == minutes).firstOrNull;
+    final over = draft?.status == 1;
+    if (draft == null || over) {
+      draft = versions.where((v) => v.status == 0).firstOrNull;
+      if (draft != null) minutes = draft.id;
+    }
     return _Data(
       m,
       m == null ? '' : hexOf(m['department']),
@@ -91,6 +101,7 @@ class _MinutesPageState extends State<MinutesPage> {
       draft,
       versions.where((v) => v.status == 1).firstOrNull,
       namesOf(s.db),
+      over && draft == null,
     );
   }
 
@@ -176,6 +187,12 @@ class _MinutesPageState extends State<MinutesPage> {
     }
   }
 
+  /// Those invited, and [also]: someone the entry names already who is not on the list any more, so that changing the words never takes their name off.
+  List<(String, String)> _choices(_Data d, String? also) => [
+    for (final p in d.people) (p.id, p.name),
+    if (also != null && !d.people.any((p) => p.id == also)) (also, d.names(also)),
+  ];
+
   Future<void> _change(SchoolCtx s, _Data d, MinuteEntry e) async {
     var person = e.person, said = e.said, k = e.kind, doer = e.who, due = e.due;
     final ok = await openForm(
@@ -183,10 +200,10 @@ class _MinutesPageState extends State<MinutesPage> {
       title: 'Change the entry',
       submit: 'Save',
       fields: [
-        FieldSpec('person', 'Who spoke', type: FieldType.select, value: person ?? '', options: [('', 'The whole meeting'), for (final p in d.people) (p.id, p.name)]),
+        FieldSpec('person', 'Who spoke', type: FieldType.select, value: person ?? '', options: [('', 'The whole meeting'), ..._choices(d, e.person)]),
         FieldSpec('kind', 'It is', type: FieldType.select, value: '$k', options: [for (final x in Kind.values) ('${x.index}', x.long)]),
         FieldSpec('said', 'What was said', type: FieldType.textarea, value: said, required: true, max: maxEntryText),
-        FieldSpec('who', 'Who does the task', type: FieldType.select, value: doer ?? '', options: [('', 'Nobody: not a task'), for (final p in d.people) (p.id, p.name)]),
+        FieldSpec('who', 'Who does the task', type: FieldType.select, value: doer ?? '', options: [('', 'Nobody: not a task'), ..._choices(d, e.who)]),
         FieldSpec('due', 'Task by when', type: FieldType.date, value: due),
       ],
       onSubmit: (v) async {
@@ -315,7 +332,7 @@ class _MinutesPageState extends State<MinutesPage> {
         final scribe = m['scribe'] == null ? null : hexOf(m['scribe']);
         final canInvite = mayInvite(s, d.dept);
         final canMark = mayMark(s, dept: d.dept, scribe: scribe);
-        final locked = (m['status'] as int?) == 2;
+        final locked = (m['status'] as int?) == 2 || d.over;
         // only what this person may do is shown: the one who writes may publish and throw away their draft as the school's roles say
         bool may(String action) => s.access.canFully('dept_minutes', action, [_at(d.dept)]) || ((scribe == s.me || d.draft?.author == s.me) && s.access.can('dept_minutes', action, [_at(d.dept)]));
         final starts = (m['starts'] as int?) ?? 0;
@@ -358,7 +375,12 @@ class _MinutesPageState extends State<MinutesPage> {
                 },
               );
         final composer = locked
-            ? const Padding(padding: EdgeInsets.all(16), child: Note('This meeting was called off.', tint: Tint.red))
+            ? Padding(
+                padding: const EdgeInsets.all(16),
+                child: d.over
+                    ? const Note('These minutes were published meanwhile. To add something, go back and change them as a new version.', tint: Tint.amber)
+                    : const Note('This meeting was called off.', tint: Tint.red),
+              )
             : _Composer(
                 text: text,
                 focus: focus,
@@ -452,7 +474,7 @@ class _MinutesPageState extends State<MinutesPage> {
                     leadingWidth: 68,
                     leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())),
                     // the name of the meeting gets the room (two lines); what the page is (a draft of which version) is the empty page's first words
-                    title: Tooltip(message: sub, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.heading(size: 16))),
+                    title: ExHint(message: sub, child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.heading(size: 16))),
                     actions: [?attendTool, MoreTipsRow(acts: acts), const SizedBox(width: 4), Center(child: publish), const SizedBox(width: 12)],
                   ),
             body: wide
@@ -609,7 +631,7 @@ class _Chip extends StatelessWidget {
       child: Material(
         color: chosen ? Ex.tealSoft : Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Rad.button),
           side: BorderSide(color: chosen ? Ex.tealInk : Colors.transparent, width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
@@ -663,14 +685,14 @@ class _InviteChip extends StatelessWidget {
   const _InviteChip({required this.onTap});
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => ExHint(
     message: 'Invite someone',
     child: Semantics(
       button: true,
       label: 'Invite someone',
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Rad.button),
         child: SizedBox(
           width: _chipWidth(context),
           child: Padding(
@@ -710,7 +732,7 @@ class _Row extends StatelessWidget {
     child: Material(
       color: chosen ? Ex.tealSoft : Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Rad.button),
         side: BorderSide(color: chosen ? Ex.tealInk : Colors.transparent, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
@@ -818,7 +840,7 @@ class _Composer extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6),
             child: InkWell(
               onTap: onTask,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Rad.button),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
                 child: Row(
@@ -837,20 +859,19 @@ class _Composer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
-              child: TextField(
+              child: ExTextField(
                 controller: text,
                 focusNode: focus,
                 minLines: 2,
                 maxLines: 6,
                 maxLength: kind == 2 ? 300 : maxEntryText,
-                buildCounter: (c, {required currentLength, required isFocused, maxLength}) => null,
                 keyboardType: TextInputType.multiline,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(hintText: kind == 1 ? 'What was decided' : (kind == 2 ? 'What is to be done' : 'What was said')),
+                decoration: InputDecoration(counterText: '', hintText: kind == 1 ? 'What was decided' : (kind == 2 ? 'What is to be done' : 'What was said')),
               ),
             ),
             const SizedBox(width: 8),
-            Tooltip(
+            ExHint(
               message: 'Add',
               child: Semantics(
                 button: true,
@@ -860,7 +881,7 @@ class _Composer extends StatelessWidget {
                   height: 52,
                   child: Material(
                     color: ready ? Ex.ink : Ex.paper3,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.icon)),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(onTap: onAdd, child: Icon(Icons.send, size: 22, color: ready ? Colors.white : Ex.faint)),
                   ),

@@ -31,6 +31,7 @@ import '../env.dart';
 import '../data/user_store.dart';
 import '../proto/sync.pb.dart' as pb;
 import 'frames.dart';
+import 'minutes_rescue.dart';
 
 enum Link { offline, connecting, syncing, live }
 
@@ -316,6 +317,13 @@ class SchoolSync extends ChangeNotifier {
 
   void _ready(pb.Ready r, int seq) {
     _snapshot = false;
+    // Another person, or other rights than before: what Finance kept of the books was read with the old ones.
+    final before = ready;
+    if (before != null && db.hasTable('books_kept')) {
+      final can = {for (final g in r.can) '${g.resource}.${g.action}'};
+      final lost = ((before['can'] as List?) ?? const []).any((g) => !can.contains('${(g as Map)['r']}.${g['a']}'));
+      if (before['user'] != hexOf(r.user) || (before['owner'] == true && !r.owner) || (lost && !r.owner)) db.execute('DELETE FROM books_kept');
+    }
     store.putJson('sync:$id', {'seq': seq, 'token': r.token});
     store.putJson('ready:$id', {
       'owner': r.owner,
@@ -371,9 +379,15 @@ class SchoolSync extends ChangeNotifier {
         db.execute('UPDATE changes SET status = 2, "values" = NULL WHERE id = ?', [c['id']]);
       } else {
         _rollback(c);
+        final sent = jsonDecode((c['values'] as String?) ?? '{}') as Map;
+        if (sent['resource'] == 'dept_minutes' && _rescued(sent, r.error)) {
+          db.execute('UPDATE changes SET status = 2, "values" = NULL WHERE id = ?', [c['id']]);
+          db.touch({'changes'});
+          continue;
+        }
         final why = _withSwitchHint(r.error, r.message, plainReason(r.error, r.message));
         db.execute('UPDATE changes SET status = 3, code = ?, error = ? WHERE id = ?', [r.error, why, c['id']]);
-        final v = jsonDecode((c['values'] as String?) ?? '{}') as Map;
+        final v = sent;
         if (v['quiet'] != true) refused.add(((v['what'] as String?) ?? 'A change', why));
       }
       db.touch({'changes'});
@@ -389,6 +403,20 @@ class SchoolSync extends ChangeNotifier {
       }
     }
   }
+
+  /// Entries of minutes that were refused because somebody else was quicker keep a place (minutes_rescue.dart).
+  bool _rescued(Map sent, String code) {
+    try {
+      final me = ready?['user'] as String?;
+      return rescueMinutes(this, '${sent['name']}', base64.decode((sent['args'] as String?) ?? ''), code, me: me == null ? null : bytesOf(me));
+    } catch (e) {
+      debugPrint('could not keep refused minutes: $e');
+      return false;
+    }
+  }
+
+  /// Tells the person that what they wrote was kept, only in another place.
+  void Function(String words) onKept = (words) => toast(words);
 
   /// For tests: the school's answer to a change, as if the frame had arrived.
   @visibleForTesting
@@ -408,7 +436,8 @@ class SchoolSync extends ChangeNotifier {
         final before = _dec(u['before']);
         db.execute('DELETE FROM "$t" WHERE ${pk.keys.map((k) => '"$k" = ?').join(' AND ')}', pk.values.toList());
         if (before != null) {
-          db.execute('INSERT INTO "$t" (${before.keys.map((k) => '"$k"').join(', ')}) VALUES (${List.filled(before.length, '?').join(', ')})', before.values.toList());
+          // (a row the school sent meanwhile, with the same number or name, stays: it is the newer truth)
+          db.execute('INSERT OR IGNORE INTO "$t" (${before.keys.map((k) => '"$k"').join(', ')}) VALUES (${List.filled(before.length, '?').join(', ')})', before.values.toList());
         }
         touched.add(t);
       }

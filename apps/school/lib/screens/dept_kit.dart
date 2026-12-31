@@ -7,8 +7,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../ui/kit.dart';
 
-const kRadius = 8.0;
-final _rect = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius));
+final _rect = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.button));
 
 /// A button with words: the main action of a page or a form ([primary]), or a quieter one. Always at least 44 px high.
 class DeptButton extends StatelessWidget {
@@ -56,7 +55,7 @@ class DeptIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final on = onPressed != null;
     final color = danger ? Ex.redInk : (selected ? Ex.tealInk : Ex.ink);
-    return Tooltip(
+    return ExHint(
       message: tooltip,
       child: Semantics(
         button: true,

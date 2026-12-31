@@ -486,7 +486,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Aaron Extra').last);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('multi_who')));
+    await t.tap(find.text('Done').last);
     await t.pumpAndSettle();
     await t.tap(find.text('Save').last);
     await t.pumpAndSettle();

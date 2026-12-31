@@ -62,9 +62,6 @@ const _allowed = <String, String>{
   'packages/eduxal_core/lib/src/widgets/pickers.dart': 'the kit: the own pickers',
   'packages/eduxal_core/lib/src/widgets/popover.dart': 'the kit: the sheet and the popover',
   'packages/eduxal_core/lib/src/widgets/dialogs.dart': 'the fallback of toast() when a test has no toast host (SnackBar), and the form sheet',
-  // another piece of work is changing the departments pages at the same time: they take the own controls when it lands
-  'apps/school/lib/screens/department_work.dart': 'the departments pages are changed by another piece of work',
-  'apps/school/lib/screens/office_departments.dart': 'the departments pages are changed by another piece of work',
 };
 
 String _strip(String s) {
@@ -110,7 +107,7 @@ void main() {
     final shadow = RegExp(r'elevation:\s*[1-9]|shadowColor:|boxShadow:');
     for (final f in _sources()) {
       final rel = _rel(f);
-      // photos, id cards and printed papers have their own shapes; the departments pages are another piece of work
+      // photos, id cards and printed papers have their own shapes
       if (rel.contains('/idcard/') || rel.contains('paper_pdf') || rel.contains('/pdf') || _allowed.containsKey(rel)) continue;
       final code = _strip(f.readAsStringSync());
       for (final m in pill.allMatches(code)) {

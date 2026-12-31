@@ -95,14 +95,14 @@ class _Mark extends StatelessWidget {
   final bool on;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => ExHint(
     message: tip,
     child: SizedBox(
       width: 44,
       height: 44,
       child: Material(
         color: on ? Ex.tealSoft : Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.icon)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: onTap, child: Icon(icon, size: 22, color: on ? Ex.tealInk : kMuted)),
       ),

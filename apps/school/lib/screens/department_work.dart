@@ -284,7 +284,7 @@ class _MeetingPageState extends State<MeetingPage> {
             ? 'Change as a new version'
             : 'Take the minutes';
         VoidCallback? onAction() => switch ((draft, latest)) {
-          (final MinutesVersion dr, _) => () => go(context, MinutesPage(meeting: id, draft: dr.id)),
+          (final MinutesVersion dr, _) => () => _goOn(context, s, dr),
           (_, final MinutesVersion l) => () => _newVersion(context, s, l),
           _ => () => go(context, MinutesPage(meeting: id)),
         };
@@ -347,11 +347,11 @@ class _MeetingPageState extends State<MeetingPage> {
                 children: [
                   Item(
                     icon: LucideIcons.notebookPen,
-                    title: 'Version ${draft.version}: ${plural(draft.entries.length, 'entry', 'entries')}',
-                    meta: 'Not published yet. Only you and the head see it.',
+                    title: draft.entries.isEmpty ? 'Version ${draft.version}, written as one text' : 'Version ${draft.version}: ${plural(draft.entries.length, 'entry', 'entries')}',
+                    meta: 'Not published yet. Only those who may write these minutes see it.',
                     tint: Tint.amber,
                     chevron: true,
-                    onTap: () => go(context, MinutesPage(meeting: id, draft: draft.id)),
+                    onTap: () => _goOn(context, s, draft),
                   ),
                 ],
               ),
@@ -472,26 +472,26 @@ class _MeetingPageState extends State<MeetingPage> {
     ),
   );
 
+  /// Goes on with a draft. One that an app from before entries wrote as a text becomes entries first, with every word, decision and task of it.
+  void _goOn(BuildContext context, SchoolCtx s, MinutesVersion draft) {
+    if (draft.entries.isEmpty) {
+      final put = entriesOfText(s.db, draft, same: true);
+      if (put.isNotEmpty) MinutesWriter(s, meeting: id, minutes: draft.id).write(put: put, what: 'Go on with the draft of the minutes');
+    }
+    go(context, MinutesPage(meeting: id, draft: draft.id));
+  }
+
   /// A new version starts from the last one: its entries (a text written before becomes the first entry, its decisions and tasks follow) are copied
   /// into a draft, which is made here at once, and the minutes page opens on it.
   void _newVersion(BuildContext context, SchoolCtx s, MinutesVersion from) {
-    final minutes = freshId(), w = MinutesWriter(s, meeting: id, minutes: minutes), now = DateTime.now().millisecondsSinceEpoch;
+    final minutes = freshId(), w = MinutesWriter(s, meeting: id, minutes: minutes);
     final copy = <MinuteEntry>[];
     if (from.entries.isNotEmpty) {
       for (final (i, e) in from.entries.indexed) {
         copy.add(e.copy(id: freshId(), pos: i));
       }
     } else {
-      var n = 0;
-      if (from.body.trim().isNotEmpty && from.body.trim() != '-') {
-        copy.add(MinuteEntry(id: freshId(), pos: n++, said: from.body.trim().length > maxEntryText ? from.body.trim().substring(0, maxEntryText) : from.body.trim(), at: now));
-      }
-      for (final line in (from.decisions ?? '').split('\n')) {
-        if (line.trim().isNotEmpty) copy.add(MinuteEntry(id: freshId(), pos: n++, said: line.trim().length > maxEntryText ? line.trim().substring(0, maxEntryText) : line.trim(), kind: 1, at: now));
-      }
-      for (final t in tasksOf(s.db, from.id)) {
-        copy.add(MinuteEntry(id: freshId(), pos: n++, said: t.what, kind: 2, who: t.who, due: t.due, at: now));
-      }
+      copy.addAll(entriesOfText(s.db, from));
     }
     if (copy.isEmpty) {
       go(context, MinutesPage(meeting: id));

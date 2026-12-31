@@ -51,7 +51,7 @@ Future<void> tick(WidgetTester t, List<List<int>> people) async {
     await t.tap(find.byKey(Key('multi_who_${hexOf(p)}')));
     await t.pumpAndSettle();
   }
-  await t.tap(find.byKey(const Key('multi_who')));
+  await t.tap(find.text('Done').last);
   await t.pumpAndSettle();
 }
 
@@ -104,7 +104,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(Key('multi_who_${hexOf(idOf(271))}')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('multi_who')));
+    await t.tap(find.text('Done').last);
     await t.pumpAndSettle();
     await t.tap(find.text('Add').last);
     await t.pumpAndSettle();
@@ -191,7 +191,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(Key('multi_depts_${hexOf(idOf(152))}')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('multi_depts')));
+    await t.tap(find.text('Done').last);
     await t.pumpAndSettle();
     await chooseRank(t, 'Head');
     await t.tap(find.text('Add').last);

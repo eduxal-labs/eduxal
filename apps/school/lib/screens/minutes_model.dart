@@ -135,6 +135,43 @@ class MinutesWriter {
   }
 }
 
+/// A long text in pieces no longer than an entry may be, cut at the end of a line (or a word) where there is one: nothing is left out.
+List<String> piecesOf(String text) {
+  final out = <String>[];
+  var rest = text.trim();
+  while (rest.length > maxEntryText) {
+    var cut = rest.lastIndexOf('\n', maxEntryText);
+    if (cut < maxEntryText ~/ 2) cut = rest.lastIndexOf(' ', maxEntryText);
+    if (cut < maxEntryText ~/ 2) {
+      cut = maxEntryText;
+      // never between the two halves of one character
+      if ((rest.codeUnitAt(cut - 1) & 0xFC00) == 0xD800) cut--;
+    }
+    out.add(rest.substring(0, cut).trim());
+    rest = rest.substring(cut).trim();
+  }
+  if (rest.isNotEmpty) out.add(rest);
+  return out;
+}
+
+/// Minutes written as one text, as entries: the text first, then its decisions and its tasks. [same] keeps the ids of the tasks, for going on with that
+/// very draft; a new version gets tasks of its own.
+List<MinuteEntry> entriesOfText(Db db, MinutesVersion from, {bool same = false}) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final out = <MinuteEntry>[];
+  void add(String said, {int kind = 0, String? id, String? who, int? due}) => out.add(MinuteEntry(id: id ?? freshId(), pos: out.length, said: said, kind: kind, who: who, due: due, at: now));
+  if (from.body.trim() != '-') piecesOf(from.body).forEach(add);
+  for (final line in (from.decisions ?? '').split('\n')) {
+    for (final p in piecesOf(line)) {
+      add(p, kind: 1);
+    }
+  }
+  for (final t in tasksOf(db, from.id)) {
+    add(t.what, kind: 2, id: same ? t.id : null, who: t.who, due: t.due);
+  }
+  return out;
+}
+
 /// A new id as hex.
 String freshId() => hexOf(newId());
 

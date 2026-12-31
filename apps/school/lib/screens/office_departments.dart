@@ -221,7 +221,7 @@ class _DepartmentPageState extends State<DepartmentPage> {
           subtitle: parent == null ? (d['description'] as String?) : 'Under ${departmentPath(s.db, parent)}',
           fab: phoneAdd(context, add),
           actions: [
-            if (a.anywhere('departments', 'edit')) DeptIcon(icon: LucideIcons.pencil, tooltip: 'Rename or describe', onPressed: () => _edit(context, name, d['description'] as String?)),
+            if (a.can('departments', 'edit', [here])) DeptIcon(icon: LucideIcons.pencil, tooltip: 'Rename or describe', onPressed: () => _edit(context, name, d['description'] as String?)),
             if (a.anywhere('departments', 'move')) DeptIcon(icon: LucideIcons.folderInput, tooltip: 'Put under another department', onPressed: () => _move(context, name, parent)),
             if (a.anywhere('departments', 'delete'))
               Padding(
@@ -334,7 +334,7 @@ class _DepartmentPageState extends State<DepartmentPage> {
           padding: const EdgeInsets.only(top: 18),
           child: InkWell(
             onTap: () => go(context, DepartmentRecordsPage(dept: id, name: name)),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(Rad.button),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Row(
