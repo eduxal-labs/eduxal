@@ -173,7 +173,8 @@ class Session extends ChangeNotifier {
     await SchoolSync.deleteFiles(id, dir);
     // the photos and files that were waiting for this school go with it
     user.put('files:$id', null);
-    for (final d in ['files/$id', 'photos/$id']) {
+    // and the papers made for it, and the questions with their answers kept for it
+    for (final d in ['files/$id', 'photos/$id', 'papers/$id', 'content/$id']) {
       try {
         final f = Directory('$dir/$d');
         if (await f.exists()) await f.delete(recursive: true);

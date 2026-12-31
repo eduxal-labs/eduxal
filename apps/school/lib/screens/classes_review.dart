@@ -23,6 +23,7 @@ import '../ui/photo.dart' show ScanView, scanBytes;
 import '../ui/scope.dart';
 import 'classes_data.dart';
 import 'classes_ui.dart';
+import '../work/question_tools.dart';
 
 class _Answer {
   _Answer(Rec r)
@@ -240,6 +241,7 @@ class _ReviewPageState extends State<ReviewPage> {
         ),
         const SizedBox(height: 12),
       ],
+      if (_cur.version != null) Align(alignment: Alignment.centerRight, child: QuestionTools(question: _cur.question, lesson: _cur.lesson, version: _cur.version!, item: widget.item)),
       FutureBuilder<Question?>(
         key: ValueKey(_cur.question),
         future: _question(_cur),

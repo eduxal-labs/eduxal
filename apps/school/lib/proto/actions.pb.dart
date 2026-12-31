@@ -25708,6 +25708,461 @@ class CommentsSend extends $pb.GeneratedMessage {
   void clearBody() => $_clearField(8);
 }
 
+class QuestionFixesCorrect extends $pb.GeneratedMessage {
+  factory QuestionFixesCorrect({
+    $core.List<$core.int>? question,
+    $core.List<$core.int>? version,
+    $core.List<$core.int>? lesson,
+    $core.List<$core.int>? parent,
+    $core.String? body,
+  }) {
+    final result = QuestionFixesCorrect._();
+    if (question != null) result.question = question;
+    if (version != null) result.version = version;
+    if (lesson != null) result.lesson = lesson;
+    if (parent != null) result.parent = parent;
+    if (body != null) result.body = body;
+    return result;
+  }
+
+  QuestionFixesCorrect._();
+
+  factory QuestionFixesCorrect.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionFixesCorrect()..mergeFromBuffer(data, registry);
+  factory QuestionFixesCorrect.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionFixesCorrect()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'QuestionFixesCorrect',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: QuestionFixesCorrect.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'question', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'lesson', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'parent', $pb.PbFieldType.OY)
+    ..aOS(5, _omitFieldNames ? '' : 'body')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionFixesCorrect clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionFixesCorrect copyWith(void Function(QuestionFixesCorrect) updates) =>
+      super.copyWith((message) => updates(message as QuestionFixesCorrect))
+          as QuestionFixesCorrect;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use QuestionFixesCorrect() / QuestionFixesCorrect.new instead')
+  static QuestionFixesCorrect create() => QuestionFixesCorrect._();
+  static $pb.GeneratedMessage $_createMessage() => QuestionFixesCorrect._();
+  @$core.override
+  QuestionFixesCorrect createEmptyInstance() => QuestionFixesCorrect._();
+  @$core.pragma('dart2js:noInline')
+  static QuestionFixesCorrect getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<QuestionFixesCorrect>(
+          QuestionFixesCorrect.$_createMessage);
+  static QuestionFixesCorrect? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get question => $_getN(0);
+  @$pb.TagNumber(1)
+  set question($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuestion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuestion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get version => $_getN(1);
+  @$pb.TagNumber(2)
+  set version($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get lesson => $_getN(2);
+  @$pb.TagNumber(3)
+  set lesson($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLesson() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLesson() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get parent => $_getN(3);
+  @$pb.TagNumber(4)
+  set parent($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasParent() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearParent() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get body => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set body($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBody() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBody() => $_clearField(5);
+}
+
+class QuestionFixesRestore extends $pb.GeneratedMessage {
+  factory QuestionFixesRestore({
+    $core.List<$core.int>? question,
+    $core.List<$core.int>? version,
+    $core.List<$core.int>? lesson,
+    $core.List<$core.int>? old,
+  }) {
+    final result = QuestionFixesRestore._();
+    if (question != null) result.question = question;
+    if (version != null) result.version = version;
+    if (lesson != null) result.lesson = lesson;
+    if (old != null) result.old = old;
+    return result;
+  }
+
+  QuestionFixesRestore._();
+
+  factory QuestionFixesRestore.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionFixesRestore()..mergeFromBuffer(data, registry);
+  factory QuestionFixesRestore.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionFixesRestore()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'QuestionFixesRestore',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: QuestionFixesRestore.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'question', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'lesson', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'old', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionFixesRestore clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionFixesRestore copyWith(void Function(QuestionFixesRestore) updates) =>
+      super.copyWith((message) => updates(message as QuestionFixesRestore))
+          as QuestionFixesRestore;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use QuestionFixesRestore() / QuestionFixesRestore.new instead')
+  static QuestionFixesRestore create() => QuestionFixesRestore._();
+  static $pb.GeneratedMessage $_createMessage() => QuestionFixesRestore._();
+  @$core.override
+  QuestionFixesRestore createEmptyInstance() => QuestionFixesRestore._();
+  @$core.pragma('dart2js:noInline')
+  static QuestionFixesRestore getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<QuestionFixesRestore>(
+          QuestionFixesRestore.$_createMessage);
+  static QuestionFixesRestore? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get question => $_getN(0);
+  @$pb.TagNumber(1)
+  set question($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuestion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuestion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get version => $_getN(1);
+  @$pb.TagNumber(2)
+  set version($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get lesson => $_getN(2);
+  @$pb.TagNumber(3)
+  set lesson($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLesson() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLesson() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get old => $_getN(3);
+  @$pb.TagNumber(4)
+  set old($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasOld() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearOld() => $_clearField(4);
+}
+
+class QuestionFixesUseEduxal extends $pb.GeneratedMessage {
+  factory QuestionFixesUseEduxal({
+    $core.List<$core.int>? question,
+    $core.List<$core.int>? lesson,
+  }) {
+    final result = QuestionFixesUseEduxal._();
+    if (question != null) result.question = question;
+    if (lesson != null) result.lesson = lesson;
+    return result;
+  }
+
+  QuestionFixesUseEduxal._();
+
+  factory QuestionFixesUseEduxal.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionFixesUseEduxal()..mergeFromBuffer(data, registry);
+  factory QuestionFixesUseEduxal.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionFixesUseEduxal()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'QuestionFixesUseEduxal',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: QuestionFixesUseEduxal.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'question', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'lesson', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionFixesUseEduxal clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionFixesUseEduxal copyWith(
+          void Function(QuestionFixesUseEduxal) updates) =>
+      super.copyWith((message) => updates(message as QuestionFixesUseEduxal))
+          as QuestionFixesUseEduxal;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use QuestionFixesUseEduxal() / QuestionFixesUseEduxal.new instead')
+  static QuestionFixesUseEduxal create() => QuestionFixesUseEduxal._();
+  static $pb.GeneratedMessage $_createMessage() => QuestionFixesUseEduxal._();
+  @$core.override
+  QuestionFixesUseEduxal createEmptyInstance() => QuestionFixesUseEduxal._();
+  @$core.pragma('dart2js:noInline')
+  static QuestionFixesUseEduxal getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<QuestionFixesUseEduxal>(
+          QuestionFixesUseEduxal.$_createMessage);
+  static QuestionFixesUseEduxal? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get question => $_getN(0);
+  @$pb.TagNumber(1)
+  set question($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuestion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuestion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get lesson => $_getN(1);
+  @$pb.TagNumber(2)
+  set lesson($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLesson() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLesson() => $_clearField(2);
+}
+
+class QuestionFixesKeepOwn extends $pb.GeneratedMessage {
+  factory QuestionFixesKeepOwn({
+    $core.List<$core.int>? question,
+    $core.List<$core.int>? lesson,
+  }) {
+    final result = QuestionFixesKeepOwn._();
+    if (question != null) result.question = question;
+    if (lesson != null) result.lesson = lesson;
+    return result;
+  }
+
+  QuestionFixesKeepOwn._();
+
+  factory QuestionFixesKeepOwn.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionFixesKeepOwn()..mergeFromBuffer(data, registry);
+  factory QuestionFixesKeepOwn.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionFixesKeepOwn()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'QuestionFixesKeepOwn',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: QuestionFixesKeepOwn.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'question', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'lesson', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionFixesKeepOwn clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionFixesKeepOwn copyWith(void Function(QuestionFixesKeepOwn) updates) =>
+      super.copyWith((message) => updates(message as QuestionFixesKeepOwn))
+          as QuestionFixesKeepOwn;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use QuestionFixesKeepOwn() / QuestionFixesKeepOwn.new instead')
+  static QuestionFixesKeepOwn create() => QuestionFixesKeepOwn._();
+  static $pb.GeneratedMessage $_createMessage() => QuestionFixesKeepOwn._();
+  @$core.override
+  QuestionFixesKeepOwn createEmptyInstance() => QuestionFixesKeepOwn._();
+  @$core.pragma('dart2js:noInline')
+  static QuestionFixesKeepOwn getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<QuestionFixesKeepOwn>(
+          QuestionFixesKeepOwn.$_createMessage);
+  static QuestionFixesKeepOwn? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get question => $_getN(0);
+  @$pb.TagNumber(1)
+  set question($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuestion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuestion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get lesson => $_getN(1);
+  @$pb.TagNumber(2)
+  set lesson($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLesson() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLesson() => $_clearField(2);
+}
+
+class QuestionNewsChoose extends $pb.GeneratedMessage {
+  factory QuestionNewsChoose({
+    $core.List<$core.int>? item,
+    $core.List<$core.int>? question,
+    $core.List<$core.int>? version,
+    $fixnum.Int64? choice,
+  }) {
+    final result = QuestionNewsChoose._();
+    if (item != null) result.item = item;
+    if (question != null) result.question = question;
+    if (version != null) result.version = version;
+    if (choice != null) result.choice = choice;
+    return result;
+  }
+
+  QuestionNewsChoose._();
+
+  factory QuestionNewsChoose.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionNewsChoose()..mergeFromBuffer(data, registry);
+  factory QuestionNewsChoose.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuestionNewsChoose()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'QuestionNewsChoose',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: QuestionNewsChoose.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'item', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'question', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'choice', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionNewsChoose clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuestionNewsChoose copyWith(void Function(QuestionNewsChoose) updates) =>
+      super.copyWith((message) => updates(message as QuestionNewsChoose))
+          as QuestionNewsChoose;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use QuestionNewsChoose() / QuestionNewsChoose.new instead')
+  static QuestionNewsChoose create() => QuestionNewsChoose._();
+  static $pb.GeneratedMessage $_createMessage() => QuestionNewsChoose._();
+  @$core.override
+  QuestionNewsChoose createEmptyInstance() => QuestionNewsChoose._();
+  @$core.pragma('dart2js:noInline')
+  static QuestionNewsChoose getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<QuestionNewsChoose>(
+          QuestionNewsChoose.$_createMessage);
+  static QuestionNewsChoose? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get item => $_getN(0);
+  @$pb.TagNumber(1)
+  set item($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasItem() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearItem() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get question => $_getN(1);
+  @$pb.TagNumber(2)
+  set question($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasQuestion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearQuestion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get version => $_getN(2);
+  @$pb.TagNumber(3)
+  set version($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasVersion() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearVersion() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get choice => $_getI64(3);
+  @$pb.TagNumber(4)
+  set choice($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasChoice() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearChoice() => $_clearField(4);
+}
+
 class StoresAdd extends $pb.GeneratedMessage {
   factory StoresAdd({
     $core.List<$core.int>? id,

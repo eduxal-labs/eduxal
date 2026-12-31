@@ -9,10 +9,11 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../content/compose.dart';
 import '../content/paper_pdf.dart';
 import '../content/pins.dart';
-import '../content/print_papers.dart';
 import '../content/store.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../work/papers_preview.dart';
+import '../work/question_tools.dart';
 
 /// Does this person see this class's papers? Whoever teaches the work: the same people who open it in the app (the school decides the rest).
 bool mayOpenPapers(SchoolCtx s, String item) => workSpec(s, item) != null;
@@ -67,9 +68,8 @@ class _QuestionsPageState extends State<QuestionsPage> {
 
   Future<void> _pdf() async {
     final s = School.of(context);
-    final space = await askSpace(context, title: 'PDF of this paper');
-    if (space == null || _w == null) return;
-    await printWork(s, _w!, only: {widget.student}, space: space);
+    if (_w == null) return;
+    await openPapers(context, s, _w!, student: widget.student);
   }
 
   @override
@@ -86,7 +86,7 @@ class _QuestionsPageState extends State<QuestionsPage> {
     return DrillPage(
       title: 'Questions',
       subtitle: '${w.title} · ${w.streamName}',
-      action: 'PDF',
+      action: 'Papers',
       onAction: _pdf,
       children: [
         FutureBuilder<StudentPaper?>(
@@ -119,7 +119,13 @@ class _QuestionsPageState extends State<QuestionsPage> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE3E6EE))),
-                    child: QuestionView(q: q.q, lesson: q.lesson, load: store.media, number: i + 1, spaces: false),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(alignment: Alignment.centerRight, child: QuestionTools(question: q.id, lesson: q.lesson, version: q.version, item: widget.item)),
+                        QuestionView(q: q.q, lesson: q.lesson, load: store.media, number: i + 1, spaces: false),
+                      ],
+                    ),
                   ),
               ],
             );

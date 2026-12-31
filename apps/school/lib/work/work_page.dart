@@ -15,7 +15,6 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../content/paper_pdf.dart' show paperTime;
 import '../content/pins.dart';
-import '../content/print_papers.dart';
 import '../data/answers.dart' show SheetProblem;
 import '../data/db.dart' show Rec, Watch;
 import '../data/ids.dart';
@@ -36,6 +35,8 @@ import '../ui/photo.dart' show ScanView;
 import '../ui/scope.dart';
 import '../ui/selection.dart';
 import 'check_page.dart';
+import 'papers_preview.dart';
+import 'question_news.dart';
 import 'scanning.dart';
 import 'state.dart';
 import 'widgets.dart';
@@ -112,6 +113,8 @@ class _WorkPageState extends State<WorkPage> {
       const SizedBox(height: 12),
       _tools(context, s, w, st, rights),
       if (w.draft) _draftNote(context, s, w, rights),
+      NewsBanner(item: item),
+      if (!w.draft && workSpec(s, item) != null && rights.papers) PrintAgainNote(spec: workSpec(s, item)!),
       ..._notes(s, w, st, local),
       const SizedBox(height: 14),
       if (!w.draft || st.rows.isNotEmpty)
@@ -304,7 +307,7 @@ class _WorkPageState extends State<WorkPage> {
       runSpacing: 8,
       children: [
         if (r.scan && !w.draft) IconBtn(icon: LucideIcons.scanLine, label: 'Scan', hint: 'Scan the papers', primary: true, onPressed: () => startScan(context, s, w)),
-        if (canPdf) IconBtn(icon: LucideIcons.printer, label: 'PDF', hint: 'Papers and marking scheme as PDF', onPressed: () => _pdfMenu(context, s, w, spec)),
+        if (canPdf) IconBtn(key: const Key('papers'), icon: LucideIcons.printer, label: 'Papers', hint: 'See the papers, print or save them', onPressed: () => openPapers(context, s, spec)),
         if (!w.draft && (r.questions || r.edit || r.scan || r.score)) IconBtn(icon: LucideIcons.fileQuestion, label: 'Questions', hint: 'The questions with their rubric', onPressed: () => go(context, CheckPage(item: item, readOnly: true))),
         if (r.release && !w.draft && releasable.isNotEmpty) IconBtn(icon: LucideIcons.megaphone, label: 'Release', hint: 'Release the marks to guardians', onPressed: () => _release(context, s, w, releasable)),
         if (more.isNotEmpty)
@@ -325,25 +328,6 @@ class _WorkPageState extends State<WorkPage> {
           ),
       ],
     );
-  }
-
-  Future<void> _pdfMenu(BuildContext context, SchoolCtx s, Work w, WorkSpec? spec) async {
-    if (spec == null) return;
-    final pick = await pickOne<String>(
-      context,
-      title: 'PDF',
-      options: const [('class', 'Papers of the whole class', 'And the marking scheme'), ('chosen', 'Papers of chosen students', 'Press and hold a student, then PDF'), ('scheme', 'Marking scheme', 'Answers and rubric points, for you')],
-    );
-    if (pick == null || !context.mounted) return;
-    if (pick == 'chosen') {
-      toast('Press and hold a student to choose, then press PDF.');
-      if (_tab != 'students') setState(() => _tab = 'students');
-      return;
-    }
-    if (pick == 'scheme') return printWork(s, spec, papers: false, scheme: true);
-    final space = await askSpace(context, title: 'PDF of the papers');
-    if (space == null) return;
-    await printWork(s, spec, space: space);
   }
 
   void _release(BuildContext context, SchoolCtx s, Work w, List<StudentRow> rows) async {
@@ -387,9 +371,7 @@ class _WorkPageState extends State<WorkPage> {
           done: 'made',
           reason: (r) => r.hasPaper || rights.pin ? null : 'has no questions yet',
           batch: (rows) async {
-            final space = await askSpace(context, title: 'PDF of the papers');
-            if (space == null) return bulkCancelled;
-            await printWork(s, spec, only: {for (final r in rows) r.id}, space: space);
+            await openPapers(context, s, spec, chosen: {for (final r in rows) r.id});
             return bulkTold;
           },
         ),
@@ -479,9 +461,8 @@ class _WorkPageState extends State<WorkPage> {
     // A paper that was never made (work from before, a student who joined later) is made when it is first read or printed, by who may keep it.
     final readable = !w.draft && spec != null && rights.papers && (r.hasPaper || (rights.pin && !w.shared)) && !r.absent;
     Future<void> pdf() async {
-      final space = await askSpace(context, title: 'PDF of this paper');
-      if (space == null || spec == null || !context.mounted) return;
-      await printWork(s, spec, only: {r.id}, space: space);
+      if (spec == null || !context.mounted) return;
+      await openPapers(context, s, spec, student: r.id);
     }
 
     final menu = <(String, String, IconData, VoidCallback)>[
@@ -490,7 +471,7 @@ class _WorkPageState extends State<WorkPage> {
       if (rights.absent && !w.draft && (r.absent || (r.mark == ScanMark.none && !r.hasScore))) (r.absent ? 'present' : 'absent', r.absent ? 'Not absent' : 'Absent', r.absent ? LucideIcons.userCheck : LucideIcons.userX, () => _absent(s, w, [r], !r.absent)),
     ];
     final read = IconBtn(icon: LucideIcons.fileText, label: 'Read', hint: 'Read ${r.name}\'s paper', onPressed: readable ? () => openQuestions(context, item, r.id) : null);
-    final print = IconBtn(icon: LucideIcons.printer, label: 'PDF', hint: 'PDF of ${r.name}\'s paper', onPressed: readable ? pdf : null);
+    final print = IconBtn(icon: LucideIcons.printer, label: 'Papers', hint: 'See ${r.name}\'s paper to print or save', onPressed: readable ? pdf : null);
     final mark = ScanMarkView(row: r, onTap: r.mark == ScanMark.partial || r.mark == ScanMark.problem ? () => _pages(context, s, w, r) : null);
     final menuButton = menu.isEmpty
         ? null

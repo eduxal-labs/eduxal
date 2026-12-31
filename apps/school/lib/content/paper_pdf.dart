@@ -63,7 +63,9 @@ String paperTime(int minutes) {
 int suggestedMinutes(int marks) => ((marks * 1.5) / 5).round() * 5;
 
 class PaperInfo {
-  PaperInfo({required this.school, required this.title, required this.subject, required this.item, this.due, this.minutes});
+  PaperInfo({required this.school, required this.title, required this.subject, required this.item, this.due, this.minutes, this.logo});
+  /// The school's logo (a picture file), drawn small at the top of a paper's first page; none when the school has no logo.
+  final Uint8List? logo;
   final String school;
   final String title;
   final String subject;
@@ -135,19 +137,24 @@ PdfColor _tone(double t) => PdfColor(0.08 + 0.92 * t, 0.10 + 0.90 * t, 0.29 + 0.
 /// Builds every student's paper into one PDF. [space] false makes the compact kind: only the questions, close together, to be answered in an
 /// exercise book. The page code is in the header, which needs the number of pages: the papers are laid out once to count them, then again.
 /// [pagesOut] gets how many pages each student's paper came to (by student), so the school can know a missing page before the first scan.
-Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store, {Hand? hand, bool space = true, Map<String, int>? pagesOut}) async {
+Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, ContentStore store, {Hand? hand, bool space = true, Map<String, int>? pagesOut, void Function(int done, int of)? progress, bool Function()? cancelled}) async {
   final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
   final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
   final r = _Renderer(store, hand, !space);
   await r.prepare(papers);
   final counts = <String, int>{};
-  Future<Uint8List> pass(Map<String, int> known) async {
+  // A page is laid out as it is added, so after each student the screen gets its turn: a class of sixty does not freeze it.
+  var step = 0;
+  Future<Uint8List> pass(Map<String, int> known, {required bool last}) async {
     final doc = pw.Document(
       theme: pw.ThemeData.withFont(base: base, bold: bold, italic: base, boldItalic: bold),
       title: info.title,
       author: info.school,
     );
     for (final p in papers) {
+      if (cancelled?.call() == true) throw const PapersCancelled();
+      progress?.call(step++, papers.length * 2);
+      await Future<void>.delayed(Duration.zero);
       int? first;
       var pages = known[p.student] ?? 1;
       pw.Widget code(int page) => pw.BarcodeWidget.fromBytes(
@@ -186,13 +193,18 @@ Future<Uint8List> buildPapers(PaperInfo info, List<StudentPaper> papers, Content
         ),
       );
     }
-    return doc.save();
+    return doc.save(enableEventLoopBalancing: true);
   }
 
-  await pass(const {});
-  final out = await pass(Map.of(counts));
+  await pass(const {}, last: false);
+  final out = await pass(Map.of(counts), last: true);
   pagesOut?.addAll(counts);
   return out;
+}
+
+/// Making the papers was stopped (the person left the preview).
+class PapersCancelled implements Exception {
+  const PapersCancelled();
 }
 
 /// The teacher's marking scheme: every question used on any paper once, with its answer and
@@ -287,6 +299,16 @@ pw.Widget _compactHead(PaperInfo info, StudentPaper p, bool first, pw.Widget cod
   ),
 );
 
+/// The school's logo as the pdf makes it, or null when there is none or it cannot be read (a paper is never held up by a logo).
+pw.ImageProvider? _logoOf(PaperInfo info) {
+  if (info.logo == null) return null;
+  try {
+    return pw.MemoryImage(info.logo!);
+  } catch (_) {
+    return null;
+  }
+}
+
 pw.Widget _firstHead(PaperInfo info, StudentPaper p, pw.Widget code) {
   pw.Widget field(String label, String value, {int flex = 1}) => pw.Expanded(
     flex: flex,
@@ -314,7 +336,12 @@ pw.Widget _firstHead(PaperInfo info, StudentPaper p, pw.Widget code) {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text(info.school, style: pw.TextStyle(fontSize: 9, color: _muted)),
+                  pw.Row(
+                    children: [
+                      if (_logoOf(info) case final logo?) ...[pw.Image(logo, height: 9 * _mm, fit: pw.BoxFit.contain), pw.SizedBox(width: 2 * _mm)],
+                      pw.Expanded(child: pw.Text(info.school, style: pw.TextStyle(fontSize: 9, color: _muted))),
+                    ],
+                  ),
                   pw.SizedBox(height: 1.5),
                   pw.Text(
                     info.title,

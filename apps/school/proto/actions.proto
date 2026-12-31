@@ -98,6 +98,9 @@ enum Resource {
   RESOURCE_OWN_QUESTIONS = 90;
   RESOURCE_OWN_VERSIONS = 91;
   RESOURCE_COMMENTS = 92;
+  RESOURCE_QUESTION_FIXES = 93;
+  RESOURCE_QUESTION_VERSIONS = 94;
+  RESOURCE_QUESTION_NEWS = 95;
   RESOURCE_STORES = 110;
   RESOURCE_STOCK = 111;
   RESOURCE_BATCHES = 112;
@@ -2483,6 +2486,55 @@ message CommentsSend {
   optional string part = 6;
   sint64 reason = 7;
   string body = 8;
+}
+
+// ---- question_fixes (93) ----
+enum QuestionFixesAction {
+  QUESTION_FIXES_LIST = 0; // List (read)
+  QUESTION_FIXES_VIEW = 1; // View (read)
+  QUESTION_FIXES_CORRECT = 2; // Correct a question
+  QUESTION_FIXES_RESTORE = 3; // Make an older version current
+  QUESTION_FIXES_USE_EDUXAL = 4; // Use Eduxal's version again
+  QUESTION_FIXES_KEEP_OWN = 5; // Keep the school's version
+}
+message QuestionFixesCorrect {
+  bytes question = 1; // 12-byte id
+  bytes version = 2; // 12-byte id
+  bytes lesson = 3; // 12-byte id
+  optional bytes parent = 4; // 12-byte id
+  string body = 5;
+}
+message QuestionFixesRestore {
+  bytes question = 1; // 12-byte id
+  bytes version = 2; // 12-byte id
+  bytes lesson = 3; // 12-byte id
+  bytes old = 4; // 12-byte id
+}
+message QuestionFixesUseEduxal {
+  bytes question = 1; // 12-byte id
+  bytes lesson = 2; // 12-byte id
+}
+message QuestionFixesKeepOwn {
+  bytes question = 1; // 12-byte id
+  bytes lesson = 2; // 12-byte id
+}
+
+// ---- question_versions (94) ----
+enum QuestionVersionsAction {
+  QUESTION_VERSIONS_LIST = 0; // List (read)
+}
+
+// ---- question_news (95) ----
+enum QuestionNewsAction {
+  QUESTION_NEWS_LIST = 0; // List (read)
+  QUESTION_NEWS_VIEW = 1; // View (read)
+  QUESTION_NEWS_CHOOSE = 2; // Choose a version for work
+}
+message QuestionNewsChoose {
+  bytes item = 1; // 12-byte id
+  bytes question = 2; // 12-byte id
+  bytes version = 3; // 12-byte id
+  sint64 choice = 4;
 }
 
 // ---- stores (110) ----
