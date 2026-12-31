@@ -18,6 +18,7 @@ import 'academics.dart' show scopedTerm;
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_terms.dart';
+import 'class_teacher.dart';
 import 'office_days.dart';
 import 'school_timetable.dart' show TimetablePage;
 import '../timetable/bell_store.dart';
@@ -48,7 +49,7 @@ class TermsArea extends StatelessWidget {
     final a = s.access;
     final term = scopedTerm(context)?.id;
     return SchoolWatch(
-      tables: termTables,
+      tables: {...termTables, 'relations', 'roles', 'users', 'teachers', 'staff', 'allocations'},
       query: (db, s) => (
         days: readDays(db),
         terms: db.select('SELECT * FROM terms ORDER BY starts DESC'),
@@ -200,6 +201,7 @@ class TermsArea extends StatelessWidget {
           ],
           builder: (context, rows, sel) {
             final colours = Colours.of(s.db).stream;
+            final mayTeacher = mayGiveClassTeacher(s);
             return Group(
             title: 'Classes',
             top: wide ? 0 : 22,
@@ -212,7 +214,15 @@ class TermsArea extends StatelessWidget {
                   leading: SwatchDot(colours[hexOf(c['id'])], size: 26),
                   title: streamName(s.db, hexOf(c['id'])),
                   waiting: d.waitStreams.contains(hexOf(c['id'])),
-                  meta: '${plural(c['n'] as int, 'student')} · ${c['bells'] ?? 'no bell times'}',
+                  meta: '${classTeacherWords(classTeachersOf(s.db, hexOf(c['id'])))} · ${plural(c['n'] as int, 'student')} · ${c['bells'] ?? 'no bell times'}',
+                  trailing: mayTeacher
+                      ? Tip(
+                          icon: Icons.person_outline,
+                          label: 'Class teacher',
+                          hint: 'Class teacher of ${streamName(s.db, hexOf(c['id']))}',
+                          onPressed: () => classTeachersOf(s.db, hexOf(c['id'])).isEmpty ? chooseClassTeacher(context, hexOf(c['id'])) : editClassTeacher(context, hexOf(c['id'])),
+                        )
+                      : null,
                   onTap: a.anywhere('streams', 'rename') || a.anywhere('streams', 'colour') ? () => editClass(context, hexOf(c['id'])) : null,
                 )),
             ],

@@ -28,7 +28,6 @@ import '../ui/summary.dart';
 import 'fees_optional.dart';
 import 'file_queue.dart' show QueuedPhotos, FileUp, choosePhoto, pendingFor, queueChanged, queuePhoto;
 import 'office_a_common.dart';
-import 'invoices_send.dart' show owing, sendOne;
 import 'student_signin.dart';
 import '../data/identifiers.dart';
 import 'children_screens.dart' show After;
@@ -388,7 +387,7 @@ class _AdmitPageState extends State<AdmitPage> {
 }
 
 /// One student for staff: class now and before, guardians (with who is the main contact, pays and
-/// may collect), official numbers, balance. Move class, add a guardian, add a number.
+/// may collect), official numbers. Move class, add a guardian, add a number.
 class StudentPage extends StatelessWidget {
   const StudentPage({super.key, required this.student, this.release = false});
   final String student;
@@ -411,7 +410,7 @@ class StudentPage extends StatelessWidget {
     return SchoolWatch(
       tables: {...studentTables, 'beds', 'cubes', 'houses', 'keeping'},
       query: (db, s) => (
-        st: db.first('SELECT st.*, $balanceSql AS balance FROM students st WHERE st.id = ?', [id]),
+        st: db.first('SELECT st.* FROM students st WHERE st.id = ?', [id]),
         places: db.select('SELECT stream, joined, "left" FROM placements WHERE student = ? ORDER BY joined DESC', [id]),
         guardians: db.select(
           'SELECT g.*, u.name, u.phone, m.status AS member FROM guardians g JOIN users u ON u.id = g.user LEFT JOIN memberships m ON m.user = g.user WHERE g.student = ? ORDER BY g."primary" DESC, u.name',
@@ -435,7 +434,6 @@ class StudentPage extends StatelessWidget {
         final wide = isWide(context);
         final current = d.places.where((p) => p['left'] == null).firstOrNull;
         final klass = current == null ? 'No class' : streamName(s.db, hexOf(current['stream']));
-        final balance = (st['balance'] as int?) ?? 0;
         final a = s.access;
         final chain = <Place>[(scope: Scope.student, object: student), if (current != null) (scope: Scope.stream, object: hexOf(current['stream']))];
         final canMove = a.can('placements', current == null ? 'place' : 'move', chain);
@@ -543,7 +541,6 @@ class StudentPage extends StatelessWidget {
         ];
         final flagged = d.ids.where((i) => curriculumNumbers(s.db).any((c) => c.scheme == i['scheme'] && c.check(i['value'] as String) != null)).length;
         final notInApp = d.guardians.length - inApp;
-        final canSend = balance > 0 && a.anywhere('invoices', 'send');
         final page = DetailPage(
           kind: 'Student',
           hero: DetailHero(
@@ -553,7 +550,6 @@ class StudentPage extends StatelessWidget {
             closeRoom: false,
           ),
           attention: [
-            if (balance > 0) (text: '${s.cash(balance)} owed to the school', tone: Tone.bad),
             if (waitingPhoto != null) (text: waitingPhoto.up == FileUp.failed ? 'Photo not sent' : 'Photo waiting to be sent', tone: waitingPhoto.up == FileUp.failed ? Tone.bad : Tone.wait),
             if (current == null && status == 0) (text: 'Not placed in a class', tone: Tone.wait),
             if (boarding && status == 0 && boarder && d.bed == null) (text: 'Boarder with no bed yet', tone: Tone.wait),
@@ -569,15 +565,6 @@ class StudentPage extends StatelessWidget {
                 label: current == null ? 'Place in class' : 'Move class',
                 primary: true,
                 onPressed: () => _move(context, name, current == null ? null : hexOf(current['stream'])),
-              ),
-            if (canSend)
-              Tip(
-                icon: LucideIcons.send,
-                label: 'Invoice',
-                onPressed: () {
-                  final o = owing(s.db, student: student);
-                  if (o.isNotEmpty) sendOne(context, o.first);
-                },
               ),
             if (canLodge) Tip(icon: RIcons.bed, label: 'Day or boarding', onPressed: () => _lodging(context, name, boarder, d.bed != null)),
             if (canPlaceBed) Tip(icon: LucideIcons.bedDouble, label: 'Place in a cube', onPressed: () => placeStudent(context, student, name)),
@@ -604,7 +591,6 @@ class StudentPage extends StatelessWidget {
             if (canDelete) Tip(icon: LucideIcons.trash2, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.places, d.guardians, d.ids)),
           ],
           facts: [
-            KeyFact('Balance', s.cash(balance), tone: balance > 0 ? Tone.bad : Tone.ok),
             KeyFact('Guardians in the app', '$inApp of ${d.guardians.length}', tone: d.guardians.isNotEmpty && inApp == 0 ? Tone.wait : null),
           ],
           details: [
@@ -615,7 +601,7 @@ class StudentPage extends StatelessWidget {
             ('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
           ],
           detailRows: detailRows,
-          children: [?transferGroup(context, d.transfer, chain), QueuedPhotos(under: 'students/$student/photo', title: 'Photo on this device'), guardians, history, StudentSubjects(student: student), recordsOfStudent(context, student)],
+          children: [?transferGroup(context, d.transfer, chain), QueuedPhotos(under: 'students/$student/photo', title: 'Photo on this device'), StudentSubjects(student: student), guardians, history, recordsOfStudent(context, student)],
         );
         return release
             ? After(
