@@ -20,6 +20,7 @@ import '../ui/lists.dart';
 import '../ui/scope.dart';
 import '../data/takes.dart';
 import '../exams/types_ui.dart' show DependentsCard;
+import '../analytics/ui/analysis_page.dart' show openAnalysis;
 import 'classes_data.dart' show patch, streamName;
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart' show dateRange, inform, longDate;
@@ -187,6 +188,7 @@ class ExamPage extends StatelessWidget {
                 label: 'Add',
                 onPressed: () => addPaper(context, exam: e),
               ),
+            if (got > 0) Tip(icon: LucideIcons.chartLine, label: 'Analysis', onPressed: () => openAnalysis(context, exam: exam)),
             if (a.anywhere('exams', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => editExam(context, e)),
             if (status == 0 && a.anywhere('exams', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, e)),
           ],

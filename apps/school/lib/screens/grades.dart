@@ -35,6 +35,8 @@ import 'class_board.dart';
 import 'grades_class.dart';
 import 'specialties.dart' show chooseTeacher, specialtiesOf, specialtyWords, untrained;
 import 'grades_stats.dart';
+import '../analytics/ui/analysis_page.dart' show openAnalysis;
+import '../analytics/ui/env.dart' show PageTab;
 import 'work_edit.dart' show WorkMenu;
 import 'subjects.dart' show TakesGridPage;
 
@@ -299,6 +301,12 @@ class _GradePageState extends State<GradePage> {
             leading: const Center(child: BackSquare(size: 40)),
             title: Text(d.name, style: Ex.heading(size: 17)),
             actions: [
+              IconButton(
+                tooltip: 'Analysis of the exams',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: () => openAnalysis(context, grade: widget.grade, cls: tab == 'all' ? null : tab),
+                icon: const Icon(LucideIcons.chartLine, size: 21),
+              ),
               if (canClose || canCloseGrade)
                 ExMenu<String>(
                   tooltip: 'More',
@@ -745,6 +753,13 @@ class _SubjectPageState extends State<SubjectPage> {
               ],
             ),
             actions: [
+              if (marked)
+                IconButton(
+                  tooltip: 'Analysis of this subject',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: () => openAnalysis(context, grade: grade, cls: stream, subject: hexOf(row['subject']), tab: PageTab.subject),
+                  icon: const Icon(LucideIcons.chartLine, size: 21),
+                ),
               if (s.access.can('allocations', 'teacher', chain) || s.access.can('allocations', 'remove', chain))
                 ExMenu<String>(
                   tooltip: 'More',

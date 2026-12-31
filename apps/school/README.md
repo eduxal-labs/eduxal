@@ -80,3 +80,12 @@ An exam has a kind (the app makes it, or the school keeps the results: `exams.ki
 - Lists of exams show the type and filter by it; report cards name the type and, for a consolidated exam or a year average, show the parts (`exams/report_parts.dart`).
 Tests: `test/exams/types_sums_test.dart` (the sums against examples worked out by hand), `types_test.dart` (the pages), `types_layout_test.dart` (every page at 320, 390, 1024 and 1280, text at twice the size, 44 px), `types_menu_test.dart` (through the menu);
 `SHOTS=/some/folder flutter test test/exams/types_shots_test.dart` writes pictures (not kept in the repository).
+
+## Exam analysis
+`lib/analytics/` works out everything on the device from rows the app already has (no service, offline): `engine.dart` is the one place for the sums
+(the same rules as the school's report cards: absent is never 0, missing marks are counted, weights, ties, curriculums that do not rank), `series.dart`
+the exam before / last year / one student over time, `value.dart` value added, forecasts and goals, `attention.dart`, `topics.dart`, `insights.dart`
+(sentences from fixed rules, each with its proof), `rights.dart` (what a person may see, from `s.access`), `load.dart` (rows read one exam at a time and kept
+until a table changes), `pdf.dart` (five print documents through `ui/pdf_preview.dart`) and `ui/` (the page, opened from an exam, a grade, a class, a subject
+or a child's report card). Tests: `test/analytics/` (`SHOTS=/some/folder flutter test test/analytics/shots_test.dart` writes pictures, `PDFS=/some/folder` the
+PDFs of `pdf_test.dart`; neither is kept in the repository).

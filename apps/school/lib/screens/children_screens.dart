@@ -3,6 +3,7 @@
 // tiles and stacked rows, main action fixed at the bottom. Desktop: inside the sidebar layout with
 // real tables and a right rail.
 
+import '../analytics/ui/family_page.dart' show openProgress;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -226,6 +227,7 @@ class ReportPage extends StatelessWidget {
           closeRoom: false,
         ),
         actions: [
+          Tip(icon: LucideIcons.chartLine, label: 'Progress', onPressed: () => openProgress(context, k.id)),
           Tip(
             icon: Icons.download_outlined,
             label: 'PDF',
