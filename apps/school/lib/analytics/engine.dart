@@ -195,7 +195,7 @@ class ExamResult {
 }
 
 /// Works out one exam. Cheap enough to run for every exam of a large school; callers keep the result.
-ExamResult computeExam(Dataset ds, String examId) {
+ExamResult computeExam(Dataset ds, String examId, {String? onlyGrade}) {
   final exam = ds.exam(examId);
   if (exam == null) throw ArgumentError('no such exam');
   final out = ExamResult(exam);
@@ -205,6 +205,7 @@ ExamResult computeExam(Dataset ds, String examId) {
     (byGrade[p.grade] ??= []).add(p);
   }
   for (final entry in byGrade.entries) {
+    if (onlyGrade != null && entry.key != onlyGrade) continue;
     final grade = ds.grade(entry.key);
     if (grade == null) continue;
     out.grades[grade.id] = _grade(ds, grade, entry.value);

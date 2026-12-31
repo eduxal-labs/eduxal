@@ -130,7 +130,7 @@ class AAllocation {
 
 /// An answer to one question, when the school has them.
 class AAnswer {
-  const AAnswer(this.student, this.paper, this.question, this.score, this.marks, this.topic);
+  const AAnswer(this.student, this.paper, this.question, this.score, this.marks, this.topic, [this.number = 0]);
   final String student;
   final String paper;
   final String question;
@@ -139,6 +139,9 @@ class AAnswer {
 
   /// The topic the question belongs to, if known.
   final String? topic;
+
+  /// Its place on the student's paper, counted from 1 (0 when not known).
+  final int number;
 }
 
 class ATopic {
