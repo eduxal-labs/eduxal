@@ -50,7 +50,12 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
     }
-    if (then != null) await then(t);
+    if (then != null) {
+      await then(t);
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(milliseconds: 300));
+      }
+    }
     expect(t.takeException(), isNull, reason: name);
     await t.runAsync(() async {
       final r = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -59,6 +64,9 @@ void main() {
       Directory(out).createSync(recursive: true);
       File('$out/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
     });
+    // what was opened over the page goes before the next picture
+    t.state<NavigatorState>(find.byType(Navigator).first).popUntil((r) => r.isFirst);
+    await t.pump(const Duration(milliseconds: 600));
   }
 
   for (final (label, size) in [('390', const Size(390, 844)), ('1280', const Size(1280, 800)), ('320big', const Size(320, 640))]) {

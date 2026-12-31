@@ -133,7 +133,7 @@ class DepartmentsTab extends StatelessWidget {
               item: Item(
                 icon: departmentIcon,
                 title: d.parent == null ? d.name : departmentPath(s.db, d.id),
-                meta: [plural(d.members, 'member'), if (d.head != null) 'Head: ${d.head}', if (d.deputies.isNotEmpty) d.deputies.length == 1 ? 'Deputy: ${d.deputies.first}' : '${d.deputies.length} deputies'].join(' · '),
+                meta: [if (d.members > 0 || a.can('assignments', 'list', [(scope: Scope.department, object: d.id)])) plural(d.members, 'member'), if (d.head != null) 'Head: ${d.head}', if (d.deputies.isNotEmpty) d.deputies.length == 1 ? 'Deputy: ${d.deputies.first}' : '${d.deputies.length} deputies'].join(' · '),
                 onTap: () => go(context, DepartmentPage(id: d.id)),
               ),
             ),
@@ -280,7 +280,7 @@ class _DepartmentPageState extends State<DepartmentPage> {
               },
             ),
         ],
-        empty: Group(title: 'Members', top: 18, empty: 'Nobody in this department yet.', children: const []),
+        empty: Group(title: 'Members', top: 18, empty: a.can('assignments', 'list', [here]) ? 'Nobody in this department yet.' : 'Who is in this department is not shown to you.', children: const []),
         builder: (context, members, sel) => Group(
           title: 'Members',
           count: members.length,

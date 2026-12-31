@@ -17,6 +17,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
 import '../data/access.dart';
+import '../data/ids.dart';
 import '../data/catalogue.dart';
 import '../data/records_tables.dart' show recordTables;
 import '../data/db.dart';
@@ -63,7 +64,7 @@ class Section {
   final IconData selectedIcon;
 }
 
-const _accessTables = {'_ready', 'terms', 'keeping', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'students', 'settings', 'teachers', 'streams', 'staff', 'timetables', 'slots'};
+const _accessTables = {'_ready', 'terms', 'keeping', 'memberships', 'roles', 'relations', 'permissions', 'allocations', 'guardians', 'assignments', 'dept_invites', 'students', 'settings', 'teachers', 'streams', 'staff', 'timetables', 'slots'};
 
 const _areaIcons = {
   'people': Icons.badge_outlined,
@@ -460,7 +461,11 @@ class _SchoolShellState extends State<SchoolShell> {
       },
       builder: (context, access) {
         final sections = sectionsFor(access);
-        final single = !access.online && !access.hasClasses && !access.hasOffice;
+        // someone of the staff who is in a department, or is invited to a meeting, needs the menu to get there
+        final meets =
+            peopleTabsFor(access).any((x) => x.key == 'departments') &&
+            _sync.db.count('SELECT (SELECT count(*) FROM assignments WHERE staff = ?) + (SELECT count(*) FROM dept_invites WHERE user = ?)', [bytesOf(session.myId), bytesOf(session.myId)]) > 0;
+        final single = !access.online && !access.hasClasses && !access.hasOffice && !meets;
         _single = single;
         final valid = {'today', 'more', for (final d in destsFor(access)) d.key};
         _barKeys = {for (final x in sections) x.key};

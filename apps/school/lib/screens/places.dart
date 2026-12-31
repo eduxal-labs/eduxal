@@ -49,7 +49,8 @@ List<PlaceTab> peopleTabsFor(Access a) {
     if (areas.contains('students') || a.anywhere('students', 'list')) _students,
     if (keep || a.anywhere('staff', 'list')) _staff,
     if (a.anywhere('guardians', 'list')) _guardians,
-    if (keep) _departments,
+    // whoever may be invited to a department's meetings reaches them here: members, deputies, who writes the minutes, not only the office
+    if (keep || (a.anywhere('departments', 'list') && a.anywhere('dept_meetings', 'list'))) _departments,
     if (areas.contains('roles')) _roles,
   ];
 }
