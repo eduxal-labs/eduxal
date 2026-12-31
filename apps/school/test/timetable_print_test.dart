@@ -78,7 +78,9 @@ void main() {
       // Subject
       final maths = await read(t, await make(sectionsToPrint(b, kind: TtViewKind.subject, subject: hexOf(Ids.maths))));
       expect(maths.text, contains('Mathematics'));
-      expect(maths.text, contains('Monday'));
+      expect(maths.text, contains('Mo'), reason: 'the days down the left are two letters on a sheet');
+      expect(maths.text, contains('Fr'));
+      expect(maths.text, contains('F4'), reason: 'a subject sheet has the classes in the middle of its boxes, as codes');
       expect(maths.pages, greaterThanOrEqualTo(1));
     });
   });

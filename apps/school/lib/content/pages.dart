@@ -13,6 +13,7 @@ import '../ui/scope.dart';
 import 'package:eduxal_core/content.dart';
 import 'store.dart';
 import 'video.dart';
+import '../work/question_tools.dart';
 
 /// The topics of a subject, in curriculum order.
 class SyllabusPage extends StatelessWidget {
@@ -191,6 +192,7 @@ class _QuestionCard extends StatelessWidget {
                   ),
                 ),
                 Pill(const ['Easy', 'Medium', 'Hard'][p.difficulty.clamp(0, 2)], tint: const [Tint.teal, Tint.ink, Tint.amber][p.difficulty.clamp(0, 2)]),
+                if (answers && p.lesson != null) ...[const SizedBox(width: 8), QuestionTools(question: p.id, lesson: p.lesson, version: p.version, published: p)],
               ],
             ),
             const SizedBox(height: 10),

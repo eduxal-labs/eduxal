@@ -23,6 +23,7 @@ import 'school_tab.dart' as school;
 import 'rejected.dart';
 import 'salaries_runs.dart' show PayslipPage;
 import 'staff_pay.dart' show StaffPayPage;
+import '../work/work_page.dart' show WorkPage;
 
 /// Opens what resolves a Today item.
 void openItem(BuildContext context, TodayItem item) {
@@ -43,6 +44,8 @@ void openItem(BuildContext context, TodayItem item) {
       if (t != null) classes.openRegister(context, t);
     case Go.review:
       if (t != null) classes.openReview(context, t);
+    case Go.work:
+      if (t != null) go(context, WorkPage(item: t));
     case Go.scan:
       if (t != null) classes.openScan(context, t);
     case Go.comments:

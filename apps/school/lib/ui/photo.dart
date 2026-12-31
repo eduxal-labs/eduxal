@@ -4,13 +4,20 @@
 // Photos can be added, changed and removed with no connection: the picture is shrunk to at most 720 px, kept on the
 // device (screens/file_queue.dart), shown at once everywhere, and sent by itself when the school is online. Until then the
 // waiting picture wins over the school's; once sent, it stays until the school's own stamp changes.
+//
+// Made-up people of a Test school have a drawn portrait instead: the school answers an SVG where no photo was put there (a student by the
+// same route and stamp as a photo, staff, teachers and guardians by users/{id}/photo, which only a Test school answers). The SVG is turned into
+// a PNG once, here, and that is what is kept on the device and handed on, so lists, pages, id cards on screen and in the PDF all treat it as the
+// photo it stands in for.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter_svg/flutter_svg.dart' show SvgBytesLoader, vg;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../api.dart';
@@ -23,13 +30,75 @@ import 'scope.dart';
 
 final _cache = <String, Future<Uint8List?>>{};
 
+/// Is this the SVG of a drawn portrait (and not a photo)?
+bool looksLikeSvg(Uint8List b) {
+  final head = String.fromCharCodes(b.length > 400 ? b.sublist(0, 400) : b).trimLeft();
+  return head.startsWith('<svg') || (head.startsWith('<?xml') && head.contains('<svg'));
+}
+
+/// Three pictures at a time, the newest asked for first: a list of hundreds scrolls past many rows, and what is on the screen now comes before
+/// what was on it a moment ago (which is still fetched, and kept, afterwards).
+int _busy = 0;
+final _waiting = <Completer<void>>[];
+Future<T> _atATime<T>(Future<T> Function() job) async {
+  if (_busy >= 3) {
+    final turn = Completer<void>();
+    _waiting.add(turn);
+    await turn.future;
+  } else {
+    _busy++;
+  }
+  try {
+    return await job();
+  } finally {
+    if (_waiting.isEmpty) {
+      _busy--;
+    } else {
+      _waiting.removeLast().complete();
+    }
+  }
+}
+
+/// A drawn portrait (SVG) as a PNG [width] px wide, as high as the drawing is: the shape a photo has, so it can be kept and shown as one.
+Future<Uint8List> portraitPng(Uint8List svg, {int width = 320}) async {
+  final info = await vg.loadPicture(SvgBytesLoader(svg), null);
+  try {
+    final scale = width / info.size.width, high = (info.size.height * scale).round();
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder)
+      ..scale(scale)
+      ..drawPicture(info.picture);
+    final image = await recorder.endRecording().toImage(width, high);
+    final out = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return out!.buffer.asUint8List();
+  } finally {
+    info.picture.dispose();
+  }
+}
+
+/// What the school sent as a picture, as bytes the app can show anywhere: a drawing is turned into a PNG, a photo is left as it is. Null when a drawing cannot be drawn.
+Future<Uint8List?> _shown(Uint8List bytes) async {
+  if (!looksLikeSvg(bytes)) return bytes;
+  try {
+    return await portraitPng(bytes);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Pixels to decode a picture shown [size] wide with: enough for the screen, not the whole picture (a list of hundreds scrolls on this).
+int _decodeAt(BuildContext context, double size) => (size * (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2)).ceil().clamp(48, 720);
+
 Future<Uint8List?> _photo(String school, String student, int stamp) => _cache.putIfAbsent('$student-$stamp', () async {
   final dir = Directory('${session.dir}/photos/$school');
   final file = File('${dir.path}/$student-$stamp');
   if (await file.exists()) return file.readAsBytes();
   if (demoMode) return null;
   try {
-    final bytes = await api.studentPhoto(school, student);
+    // a drawing that cannot be drawn is a picture that is not there: initials, and no asking again until the stamp changes
+    final bytes = await _atATime(() async => _shown(await api.studentPhoto(school, student)));
+    if (bytes == null) return null;
     await dir.create(recursive: true);
     await for (final old in dir.list()) {
       if (old.path.split('/').last.startsWith('$student-')) await old.delete();
@@ -66,13 +135,13 @@ class StudentPhoto extends StatelessWidget {
         final waiting = pendingFor(s.sync, path);
         if (waiting != null) return _waiting(waiting);
         final sent = sentFor(s.id, path, st);
-        if (sent != null) return ClipOval(child: Image.memory(sent, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => Face(name, size: size)));
+        if (sent != null) return ClipOval(child: Image.memory(sent, width: size, height: size, fit: BoxFit.cover, cacheWidth: _decodeAt(context, size), gaplessPlayback: true, errorBuilder: (_, _, _) => Face(name, size: size)));
         if (st == null) return Face(name, size: size);
         return FutureBuilder<Uint8List?>(
           future: _photo(s.id, student, st),
           builder: (context, snap) => snap.data == null
               ? Face(name, size: size)
-              : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => Face(name, size: size))),
+              : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, cacheWidth: _decodeAt(context, size), errorBuilder: (_, _, _) => Face(name, size: size))),
         );
       },
     );
@@ -321,6 +390,43 @@ Future<Uint8List?> _person(String user, int stamp) => _people.putIfAbsent('$user
   }
 });
 
+// A made-up person of a Test school (staff, teacher, guardian) has no account on the platform: the school draws them (GET users/{id}/photo, only a
+// Test school answers) and the picture is kept on the device as photos/people/drawn-<school>-<user>. Only asked for in a Test school, and not for
+// anyone whose number is a real one; a 404 (a real person with no photo) is remembered for the session so it is not asked again.
+
+final _drawn = <String, Future<Uint8List?>>{};
+
+/// Forget what this session has already fetched or been told (tests start each case from nothing).
+@visibleForTesting
+void forgetPictures() {
+  _cache.clear();
+  _people.clear();
+  _drawn.clear();
+  _mine.clear();
+}
+final _madeUp = RegExp(r'^\+999\d{8}$');
+
+Future<Uint8List?> _drawnPerson(String school, String user) => _drawn.putIfAbsent('${session.myId}/$school/$user', () async {
+  final dir = Directory('${session.dir}/photos/people');
+  final file = File('${dir.path}/drawn-$school-$user');
+  if (await file.exists()) return file.readAsBytes();
+  if (demoMode) return null;
+  try {
+    final bytes = await _atATime(() async => _shown(await api.getFile(school, 'users/$user/photo')));
+    if (bytes == null) return null;
+    await dir.create(recursive: true);
+    await file.writeAsBytes(bytes);
+    return bytes;
+  } on ApiError catch (e) {
+    // not a made-up person (or not ours to see): nothing to show, and nothing to ask again this session; anything else may be a bad connection
+    if (e.status != 404 && e.status != 403) _drawn.remove('${session.myId}/$school/$user');
+    return null;
+  } catch (_) {
+    _drawn.remove('${session.myId}/$school/$user');
+    return null;
+  }
+});
+
 /// A colleague's photo, or their initials until there is one.
 class UserPhoto extends StatelessWidget {
   const UserPhoto({super.key, required this.user, required this.name, this.stamp, this.size = 36});
@@ -332,14 +438,30 @@ class UserPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final face = Face(name, size: size);
+    final s = School.maybeOf(context);
     // not given: read from the school's data (a person's picture is users.photo)
-    final st = stamp ?? (School.maybeOf(context)?.db.value('SELECT photo FROM users WHERE id = ?', [bytesOf(user)]) as int?);
-    if (st == null) return face;
+    final st = stamp ?? (s?.db.value('SELECT photo FROM users WHERE id = ?', [bytesOf(user)]) as int?);
+    if (st == null) {
+      // no photo of their own: in a Test school, a made-up person is drawn
+      if (s == null || !s.access.test || !_mightBeMadeUp(s, user)) return face;
+      return FutureBuilder<Uint8List?>(
+        future: _drawnPerson(s.id, user),
+        builder: (context, snap) => snap.data == null
+            ? face
+            : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, cacheWidth: _decodeAt(context, size), gaplessPlayback: true, errorBuilder: (_, _, _) => face)),
+      );
+    }
     return FutureBuilder<Uint8List?>(
       future: _person(user, st),
       builder: (context, snap) => snap.data == null
           ? face
-          : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => face)),
+          : ClipOval(child: Image.memory(snap.data!, width: size, height: size, fit: BoxFit.cover, cacheWidth: _decodeAt(context, size), gaplessPlayback: true, errorBuilder: (_, _, _) => face)),
     );
   }
+}
+
+/// A person whose number this device knows to be a real one is not asked for; one whose number is hidden or made-up is.
+bool _mightBeMadeUp(SchoolCtx s, String user) {
+  final phone = s.db.value('SELECT phone FROM users WHERE id = ?', [bytesOf(user)]) as String?;
+  return phone == null || _madeUp.hasMatch(phone);
 }

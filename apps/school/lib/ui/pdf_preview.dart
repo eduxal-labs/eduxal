@@ -76,6 +76,17 @@ Future<void> Function(BuildContext context, String title, String file, Uint8List
   return (count: sizes.length, sizes: sizes);
 }
 
+/// The pages of a file the page entries of which cannot be read as text (another maker than ours): counted by drawing each tiny.
+Future<({int count, List<(double, double)> sizes})> pdfPagesByDrawing(Uint8List pdf) async {
+  final sizes = <(double, double)>[];
+  try {
+    await for (final r in Printing.raster(pdf, dpi: 6)) {
+      sizes.add((r.width * 72 / 6, r.height * 72 / 6));
+    }
+  } catch (_) {}
+  return (count: sizes.length, sizes: sizes);
+}
+
 /// What a choice calls to have the PDF made again.
 class PdfPreviewScope extends InheritedWidget {
   const PdfPreviewScope({super.key, required this.refresh, required super.child});
@@ -249,8 +260,10 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
     try {
       final bytes = await widget.make();
       if (!mounted || gen != _gen) return;
-      final info = pdfPages(bytes);
+      var info = pdfPages(bytes);
+      if (info.count == 0) info = await pdfPagesByDrawing(bytes);
       if (info.count == 0) throw StateError('empty');
+      if (!mounted || gen != _gen) return;
       final old = _pages;
       setState(() {
         _bytes = bytes;
@@ -435,15 +448,22 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    if (ready) ...[
-                      _Sq(icon: LucideIcons.chevronLeft, tip: 'Previous page', onTap: _page > 0 ? () => _go(_page - 1) : null),
-                      Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: num),
-                      _Sq(icon: LucideIcons.chevronRight, tip: 'Next page', onTap: _page < _info.count - 1 ? () => _go(_page + 1) : null),
-                    ],
-                    const Spacer(),
-                    ...tools.where((t) => t is _Sq ? t.tip != 'Save' && t.tip != 'Print' : true),
+                    if (ready)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _Sq(icon: LucideIcons.chevronLeft, tip: 'Previous page', onTap: _page > 0 ? () => _go(_page - 1) : null),
+                          Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: num),
+                          _Sq(icon: LucideIcons.chevronRight, tip: 'Next page', onTap: _page < _info.count - 1 ? () => _go(_page + 1) : null),
+                        ],
+                      ),
+                    Row(mainAxisSize: MainAxisSize.min, children: [...tools.where((t) => t is _Sq ? t.tip != 'Save' && t.tip != 'Print' : true)]),
                   ],
                 ),
               ],

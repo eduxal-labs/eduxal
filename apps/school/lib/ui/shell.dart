@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
+import '../content/kept_papers.dart' show KeptPapers;
 import '../data/access.dart';
 import '../data/ids.dart';
 import '../data/catalogue.dart';
@@ -254,6 +255,7 @@ class _SchoolShellState extends State<SchoolShell> {
   /// Destinations at the last Ready, to notice one that goes away.
   Set<String>? _known;
   SchoolCtx? _ctx;
+  Access? _prunedFor;
 
   @override
   void initState() {
@@ -501,6 +503,11 @@ class _SchoolShellState extends State<SchoolShell> {
           openSection: _select,
         );
         _ctx = ctx;
+        // papers and marking schemes kept on this device go when the right to see them ends
+        if (settled && !identical(access, _prunedFor)) {
+          _prunedFor = access;
+          WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(KeptPapers.pruneSoon(ctx)));
+        }
         final page = _page(single, access);
         if (_termStart != null) {
           final k = _termStart!;

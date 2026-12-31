@@ -23,6 +23,7 @@ enum Go {
   pay,
   register,
   review,
+  work,
   scan,
   comments,
   transfer,
@@ -513,6 +514,23 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
       [alloc, alloc],
     )) {
       final name = _stream(db, t.stream);
+      // A question of this work was changed and it still holds the older version: its teacher chooses (the same row that tells the work page).
+      final asks = db.count('SELECT count(*) FROM question_news WHERE item = ? AND state = 0', [w['id']]);
+      if (asks > 0 && a.anywhere('question_news', 'choose')) {
+        needs.add(
+          TodayItem(
+            icon: Icons.edit_note,
+            tint: Tint.amber,
+            title: asks == 1 ? 'A question was changed' : '${plural(asks, 'question')} were changed',
+            meta: '${w['title']} · choose which version the papers use',
+            tag: name,
+            action: 'Choose',
+            go: Go.work,
+            target: hexOf(w['id']),
+            when: (w['due'] as int?) ?? now,
+          ),
+        );
+      }
       if ((w['unsure'] as int) > 0) {
         needs.add(
           TodayItem(

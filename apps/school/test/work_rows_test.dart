@@ -1,6 +1,10 @@
 // The students on the work page: the row menu (scores by hand, review answers, absent), several chosen at once (PDF, absent, release), the
 // filter, and Release.
-import 'package:eduxal_school/content/print_papers.dart';
+import 'dart:typed_data';
+
+import 'package:eduxal_core/content.dart';
+import 'package:eduxal_school/content/store.dart';
+import 'package:eduxal_school/ui/pdf_preview.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/work/widgets.dart' show IconBtn;
@@ -129,25 +133,53 @@ void main() {
     expect(find.text('Show'), findsWidgets);
   });
 
-  testWidgets('PDF asks what to make, and nothing is saved before it is chosen', (t) async {
-    var saved = 0;
-    saveFile = (a, b, c) async {
-      saved++;
+  testWidgets('Papers opens the preview with its choices, and nothing is saved or printed before one asks for it', (t) async {
+    var saved = 0, printed = 0;
+    final oldSaver = pdfSaver, oldPrinter = pdfPrinter, oldImager = pdfPageImager;
+    pdfSaver = (c, a, b, d) async => saved++;
+    pdfPrinter = (a, b, c) async {
+      printed++;
       return true;
     };
-    addTearDown(() => saveFile = (a, b, c) async => false);
+    pdfPageImager = (pdf, page, dpi) async => null;
+    contentStoreFor = (_) => _Bank();
+    addTearDown(() {
+      pdfSaver = oldSaver;
+      pdfPrinter = oldPrinter;
+      pdfPageImager = oldImager;
+      contentStoreFor = ContentStore.new;
+    });
     final s = await school();
-    await open(t, s);
-    await t.tap(find.descendant(of: find.byKey(const Key('workTools')), matching: find.byTooltip('PDF')));
-    await t.pumpAndSettle();
-    expect(find.text('Papers of the whole class'), findsOneWidget);
-    expect(find.text('Papers of chosen students'), findsOneWidget);
-    expect(find.text('Marking scheme'), findsOneWidget);
-    expect(saved, 0);
-    await t.tap(find.text('Papers of chosen students'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Press and hold a student'), findsWidgets);
-    expect(saved, 0);
+    await open(t, s, size: const Size(1280, 1200));
+    await t.tap(find.descendant(of: find.byKey(const Key('workTools')), matching: find.byTooltip('Papers')));
+    await t.pump();
+    for (var i = 0; i < 40; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(PdfPreviewPage), findsOneWidget);
+    expect(find.text('Whole class'), findsOneWidget);
+    expect(find.text('One student'), findsOneWidget);
+    expect(find.text('Scheme'), findsOneWidget, reason: 'this teacher scans and scores the work, so may see its answers');
+    expect(find.text('With answer space'), findsOneWidget);
+    expect(find.text('Compact'), findsOneWidget);
+    expect([saved, printed], [0, 0]);
     await t.pump(const Duration(seconds: 8));
   });
+}
+
+/// A bank with one published question, as the papers need it.
+class _Bank extends ContentStore {
+  _Bank() : super('s');
+  @override
+  Future<TopicContent> topic(String topic) async => TopicContent(const [], [Published(id: hexOf(cid(300)), version: hexOf(cid(301)), lesson: hexOf(cid(32)), marks: 20, difficulty: 1)]);
+  @override
+  Future<Question> question(String id, String version) async => Question.of({
+    'stem': 'Add 1/2 and 1/4',
+    'parts': [
+      {'text': 'Work it out', 'marks': 20, 'answer': '3/4', 'rubric': [{'marks': 20, 'point': 'three quarters'}]},
+    ],
+  });
+  @override
+  Future<Uint8List?> media(String lesson, String media) async => null;
 }

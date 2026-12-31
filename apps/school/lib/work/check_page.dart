@@ -12,16 +12,17 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../content/compose.dart' show ContentMissing;
 import '../content/pins.dart';
-import '../content/print_papers.dart';
 import '../content/store.dart';
 import '../data/ids.dart';
 import '../screens/classes_data.dart';
-import '../screens/classes_papers.dart' show askSpace;
 import '../screens/classes_ui.dart';
 import '../ui/kit.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'draft.dart';
+import 'papers_preview.dart';
+import 'question_news.dart';
+import 'question_tools.dart';
 import 'widgets.dart';
 
 class CheckPage extends StatefulWidget {
@@ -244,8 +245,7 @@ class _CheckPageState extends State<CheckPage> {
       final print = await confirm(context, title: 'Print the changed papers?', body: 'Papers in students\' hands no longer match. Choose what to print when you are ready.', yes: 'Print', no: 'Later');
       if (print && mounted) {
         final spec = workSpec(s, widget.item);
-        final space = spec == null ? null : await askSpace(context, title: 'PDF of the papers');
-        if (spec != null && space != null) await printWork(s, spec, space: space);
+        if (spec != null && mounted) await openPapers(context, s, spec);
       }
     } else if (_work!.draft && !_ro) {
       toast('Saved as a draft. Open the work to go on.');
@@ -307,6 +307,7 @@ class _CheckPageState extends State<CheckPage> {
             nav: one != null && !d.same ? _StudentNav(draft: d, current: one, changing: settled, onGo: (k) => setState(() => _student = k), onAccept: () => _accept(only: {one.key})) : null,
             children: [
               if (_changing && !ro) const Padding(padding: EdgeInsets.only(top: 12), child: Note('These questions are accepted. A change means the papers already printed no longer match.', tint: Tint.amber)),
+              NewsBanner(item: widget.item),
               for (final g in d.general) Padding(padding: const EdgeInsets.only(top: 12), child: Note(g, tint: Tint.amber)),
               if (d.same && one != null) ...[
                 for (final x in one.warnings) Padding(padding: const EdgeInsets.only(top: 12), child: Note(x, tint: Tint.amber)),
@@ -394,6 +395,7 @@ class _CheckPageState extends State<CheckPage> {
                       IconBtn(icon: p.locked.contains(e.id) ? LucideIcons.lock : LucideIcons.lockOpen, label: p.locked.contains(e.id) ? 'Unlock' : 'Keep', hint: p.locked.contains(e.id) ? 'Unlock question ${i + 1}' : 'Keep question ${i + 1}', on: p.locked.contains(e.id), onPressed: _draft!.busy ? null : () => _lock(p, i)),
                     ],
                     if (may && !e.missing) ...[if (!_ro) const SizedBox(width: 6), IconBtn(icon: LucideIcons.flag, label: 'Report', hint: 'Report a mistake in question ${i + 1}', onPressed: () => _report(e))],
+                    if (!e.missing) ...[const SizedBox(width: 6), QuestionTools(question: e.id, lesson: e.pin.lesson ?? e.meta?.lesson, version: e.pin.version, published: e.meta, item: widget.item, report: false, onSaved: () => _draft?.load())],
                   ],
                 ),
                 const SizedBox(height: 10),
