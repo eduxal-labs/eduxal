@@ -100,9 +100,14 @@ class StepsCtl extends ChangeNotifier {
     return true;
   }
 
+  /// The page is going: send what has not been sent (after the tree is done, so that nothing is rebuilt in the middle of it), then let go.
+  void finish() => Future.microtask(() {
+    keep();
+    dispose();
+  });
+
   @override
   void dispose() {
-    keep();
     _gone = true;
     _timer?.cancel();
     super.dispose();

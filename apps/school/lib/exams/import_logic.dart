@@ -168,7 +168,7 @@ ImpResult buildImport({
     final h = _squash(headers[c]);
     final bonusN = RegExp(r'\b(adm|admission|number|no|reg)\b').hasMatch(h) ? 2 : 0;
     final bonusW = RegExp(r'\b(name|student|pupil|learner)\b').hasMatch(h) ? 2 : 0;
-    if (nHit + bonusN * 3 > best.score && nHit > 0) best = (idCol: c, by: IdBy.number, score: nHit + bonusN * 3);
+    if (nHit + bonusN * 3 >= best.score && nHit > 0) best = (idCol: c, by: IdBy.number, score: nHit + bonusN * 3);
     if (wHit + bonusW * 3 > best.score && wHit > 0) best = (idCol: c, by: IdBy.name, score: wHit + bonusW * 3);
   }
   return (idCol: best.idCol, by: best.by);

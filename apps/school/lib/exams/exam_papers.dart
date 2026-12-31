@@ -3,6 +3,7 @@
 // with the QR codes the scanning reads. Scanning, marking and results go on as for any piece of work.
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:eduxal_core/content.dart' as content;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -466,35 +467,30 @@ class _CheckExamPaperPageState extends State<CheckExamPaperPage> {
   }
 }
 
+/// The PDF of the papers (or the marking scheme) of a paper for everyone who sits it: each student's pinned questions, with the QR codes the scanning reads.
+Future<Uint8List> examPaperPdf(SchoolCtx s, String exam, XmPaper p, {bool scheme = false}) async {
+  final examName = (s.db.value('SELECT name FROM exams WHERE id = ?', [bytesOf(exam)]) as String?) ?? 'Exam';
+  final store = contentStoreFor(s.id);
+  final plan = ExamPlan.decode(s.db.value('SELECT plan FROM exam_setups WHERE exam = ?', [bytesOf(exam)]) as String?);
+  final pins = <String, List<Pinned>>{
+    for (final r in s.db.select('SELECT student, list FROM picks WHERE item = ?', [bytesOf(p.id)])) hexOf(r['student']): parsePins((r['list'] as String?) ?? '[]'),
+  };
+  final who = <Pick>[];
+  for (final c in classesOfGrade(s.db, p.grade)) {
+    if (plan.leftOut.contains(c.id)) continue;
+    for (final k in classStudents(s.db, c.id)) {
+      if (pins.containsKey(k.id)) who.add(Pick(k.id, k.name, '${k.number}', c.name));
+    }
+  }
+  final made = await composePapers(db: s.db, store: store, item: p.id, subject: p.subject, topics: const [], students: who, marks: p.marks, pins: pins, strict: true);
+  final info = PaperInfo(school: s.name, title: '$examName · ${p.title}', subject: p.subjectName, item: p.id, minutes: p.minutes);
+  return scheme ? buildScheme(info, made, store) : buildPapers(info, made, store);
+}
+
 /// Print the papers (or the marking scheme) of a paper for everyone who sits it, in the preview.
 Future<void> printExamPaper(BuildContext context, String exam, XmPaper p, {bool scheme = false}) async {
   final s = School.of(context);
   final examName = (s.db.value('SELECT name FROM exams WHERE id = ?', [bytesOf(exam)]) as String?) ?? 'Exam';
-  final store = contentStoreFor(s.id);
-  final plan = ExamPlan.decode(s.db.value('SELECT plan FROM exam_setups WHERE exam = ?', [bytesOf(exam)]) as String?);
-  Future<List<StudentPaper>> papers() async {
-    final pins = <String, List<Pinned>>{
-      for (final r in s.db.select('SELECT student, list FROM picks WHERE item = ?', [bytesOf(p.id)])) hexOf(r['student']): parsePins((r['list'] as String?) ?? '[]'),
-    };
-    final who = <Pick>[];
-    for (final c in classesOfGrade(s.db, p.grade)) {
-      if (plan.leftOut.contains(c.id)) continue;
-      for (final k in classStudents(s.db, c.id)) {
-        if (pins.containsKey(k.id)) who.add(Pick(k.id, k.name, '${k.number}', c.name));
-      }
-    }
-    return composePapers(db: s.db, store: store, item: p.id, subject: p.subject, topics: const [], students: who, marks: p.marks, pins: pins, strict: true);
-  }
-
-  final info = PaperInfo(school: s.name, title: '$examName · ${p.title}', subject: p.subjectName, item: p.id, minutes: p.minutes);
   final file = '$examName-${p.gradeName}-${p.title}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-  await openPdfPreview(
-    context,
-    title: scheme ? 'Marking scheme' : 'Question papers',
-    file: scheme ? '$file-marking-scheme.pdf' : '$file.pdf',
-    make: () async {
-      final made = await papers();
-      return scheme ? buildScheme(info, made, store) : buildPapers(info, made, store);
-    },
-  );
+  await openPdfPreview(context, title: scheme ? 'Marking scheme' : 'Question papers', file: scheme ? '$file-marking-scheme.pdf' : '$file.pdf', make: () => examPaperPdf(s, exam, p, scheme: scheme));
 }

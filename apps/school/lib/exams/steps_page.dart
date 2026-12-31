@@ -73,7 +73,7 @@ class _ExamStepsPageState extends State<ExamStepsPage> {
 
   @override
   void dispose() {
-    _c?.dispose();
+    _c?.finish();
     super.dispose();
   }
 
