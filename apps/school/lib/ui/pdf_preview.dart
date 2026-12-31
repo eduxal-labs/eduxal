@@ -76,6 +76,17 @@ Future<void> Function(BuildContext context, String title, String file, Uint8List
   return (count: sizes.length, sizes: sizes);
 }
 
+/// The pages of a file the page entries of which cannot be read as text (another maker than ours): counted by drawing each tiny.
+Future<({int count, List<(double, double)> sizes})> pdfPagesByDrawing(Uint8List pdf) async {
+  final sizes = <(double, double)>[];
+  try {
+    await for (final r in Printing.raster(pdf, dpi: 6)) {
+      sizes.add((r.width * 72 / 6, r.height * 72 / 6));
+    }
+  } catch (_) {}
+  return (count: sizes.length, sizes: sizes);
+}
+
 /// What a choice calls to have the PDF made again.
 class PdfPreviewScope extends InheritedWidget {
   const PdfPreviewScope({super.key, required this.refresh, required super.child});
@@ -249,8 +260,10 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
     try {
       final bytes = await widget.make();
       if (!mounted || gen != _gen) return;
-      final info = pdfPages(bytes);
+      var info = pdfPages(bytes);
+      if (info.count == 0) info = await pdfPagesByDrawing(bytes);
       if (info.count == 0) throw StateError('empty');
+      if (!mounted || gen != _gen) return;
       final old = _pages;
       setState(() {
         _bytes = bytes;
