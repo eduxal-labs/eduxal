@@ -172,9 +172,8 @@ class _DayCell extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: on ? Ex.ink : Ex.line2),
               ),
-              alignment: Alignment.center,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
                   Text(
                     '${d.day}',
@@ -185,12 +184,15 @@ class _DayCell extends StatelessWidget {
                     ),
                   ),
                   if (mark)
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: on ? Ex.white : Ex.muted,
-                        shape: BoxShape.circle,
+                    Positioned(
+                      bottom: 2,
+                      child: Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: on ? Ex.white : Ex.muted,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
                 ],

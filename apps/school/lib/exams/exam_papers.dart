@@ -209,7 +209,7 @@ class ExamPapersPage extends StatelessWidget {
         return DrillPage(
           title: 'Question papers',
           subtitle: 'Made from what each paper covers',
-          action: canMake && none.isNotEmpty ? 'Make the ${plural(none.length, 'paper')} with no questions' : null,
+          action: canMake && none.isNotEmpty ? 'Make the papers' : null,
           onAction: () => _make(context, [for (final p in none) p.id]),
           children: [
             const Note('The app puts each paper together from the questions of the topics it covers: marks exactly as set, a spread over topics and levels, no question twice in the exam. Someone who teaches the subject checks and accepts it before it is printed.', tint: Tint.muted),

@@ -198,10 +198,11 @@ class EntryGridState extends State<EntryGrid> {
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
-    final rowH = (scale > 1.25 ? 60.0 + 18 * (scale - 1) * 2 : 60.0);
+    final ts = MediaQuery.textScalerOf(context);
+    final rowH = (ts.scale(13.5) * 1.4 * 2 + ts.scale(11.5) * 1.4 + 16).clamp(60.0, 400.0);
     final nameW = (118 * scale.clamp(1.0, 1.7)).toDouble();
     final colW = (100 * scale.clamp(1.0, 1.7)).toDouble();
-    final headH = 66.0 * scale.clamp(1.0, 1.8);
+    final headH = (ts.scale(12) * 1.4 * 2 + ts.scale(11.5) * 1.4 + 16).clamp(66.0, 400.0);
     final cols = widget.cols;
     Widget head(GridCol c) => Container(
       width: colW,

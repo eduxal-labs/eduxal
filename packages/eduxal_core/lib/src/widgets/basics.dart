@@ -29,11 +29,13 @@ class ToneChip extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[Icon(icon, size: 13, color: tone.fg), const SizedBox(width: 4)],
-        Text(
-          text,
-          style: Ex.text(size: 12, weight: FontWeight.w600, color: tone.fg),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        Flexible(
+          child: Text(
+            text,
+            style: Ex.text(size: 12, weight: FontWeight.w600, color: tone.fg),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
     ),
