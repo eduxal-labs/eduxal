@@ -736,6 +736,13 @@
    "of": 253,
    "of_name": "statement_log",
    "label": "I am author of a statement_log"
+  },
+  {
+   "key": "exam_log.staff.id",
+   "name": "author",
+   "of": 272,
+   "of_name": "exam_log",
+   "label": "I am author of an exam_log"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -4023,6 +4030,18 @@
       "name": "updated",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "kind",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "timetable",
+      "type": "time",
+      "nullable": true
      }
     ]
    },
@@ -4145,6 +4164,36 @@
       "n": 7,
       "name": "content",
       "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "name",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "minutes",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "position",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "accepted",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "versions",
+      "type": "int",
       "nullable": true
      }
     ]
@@ -18189,6 +18238,478 @@
      "http": "/schools/{school}/books"
     }
    ]
+  },
+  {
+   "n": 255,
+   "name": "exam_work",
+   "actions": [
+    {
+     "n": 0,
+     "key": "start",
+     "label": "Start an exam",
+     "kind": "write",
+     "message": "ExamWorkStart"
+    },
+    {
+     "n": 1,
+     "key": "save",
+     "label": "Keep the draft",
+     "kind": "write",
+     "message": "ExamWorkSave"
+    },
+    {
+     "n": 2,
+     "key": "switch",
+     "label": "Change the kind of an exam",
+     "kind": "write",
+     "message": "ExamWorkSwitch"
+    },
+    {
+     "n": 3,
+     "key": "papers",
+     "label": "Set the papers of an exam",
+     "kind": "write",
+     "message": "ExamWorkPapers"
+    },
+    {
+     "n": 4,
+     "key": "enter",
+     "label": "Enter results",
+     "kind": "write",
+     "message": "ExamWorkEnter"
+    },
+    {
+     "n": 5,
+     "key": "timetable",
+     "label": "Save the exam timetable",
+     "kind": "write",
+     "message": "ExamWorkTimetable"
+    },
+    {
+     "n": 6,
+     "key": "move",
+     "label": "Move a sitting",
+     "kind": "write",
+     "message": "ExamWorkMove"
+    },
+    {
+     "n": 7,
+     "key": "invigilate",
+     "label": "Invigilator and room",
+     "kind": "write",
+     "message": "ExamWorkInvigilate"
+    },
+    {
+     "n": 8,
+     "key": "swap",
+     "label": "Swap two invigilators",
+     "kind": "write",
+     "message": "ExamWorkSwap"
+    },
+    {
+     "n": 9,
+     "key": "publish",
+     "label": "Publish the exam timetable",
+     "kind": "write",
+     "message": "ExamWorkPublish"
+    },
+    {
+     "n": 10,
+     "key": "unpublish",
+     "label": "Take the exam timetable back",
+     "kind": "write",
+     "message": "ExamWorkUnpublish"
+    },
+    {
+     "n": 11,
+     "key": "accept",
+     "label": "Accept question papers",
+     "kind": "write",
+     "message": "ExamWorkAccept"
+    }
+   ]
+  },
+  {
+   "n": 270,
+   "name": "exam_setups",
+   "table": {
+    "synced": true,
+    "pk": [
+     "exam"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "step",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "plan",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "built",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 271,
+   "name": "exam_entries",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "paper"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "paper"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "paper",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "absent",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "at",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "changes",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 272,
+   "name": "exam_log",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "paper"
+     ],
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "paper",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "before",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "after",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "absent",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "at",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 273,
+   "name": "exam_sittings",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "exam",
+      "paper"
+     ]
+    ],
+    "index": [
+     [
+      "exam"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "paper",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "day",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "starts",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "ends",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "fixed",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read",
+     "conditional": true
+    }
+   ]
+  },
+  {
+   "n": 274,
+   "name": "exam_duties",
+   "table": {
+    "synced": true,
+    "pk": [
+     "sitting",
+     "stream"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "invigilator"
+     ],
+     [
+      "stream"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "sitting",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "stream",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "invigilator",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "room",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "mine",
+     "label": "View own",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 2,
+     "key": "view",
+     "label": "View",
+     "kind": "read",
+     "conditional": true
+    }
+   ]
   }
  ],
  "internal": [],
@@ -18239,9 +18760,9 @@
   "CREATE TABLE IF NOT EXISTS \"homeworks\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"minutes\" INTEGER, \"shared\" INTEGER, \"accepted\" INTEGER, \"list\" TEXT, \"locked\" TEXT, \"pages\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"homeworks_allocation\" ON \"homeworks\" (\"allocation\")",
   "CREATE TABLE IF NOT EXISTS \"coverage\" (\"homework\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, PRIMARY KEY (\"homework\", \"item\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"exams\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"exams\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"kind\" INTEGER, \"timetable\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"exams_term\" ON \"exams\" (\"term\")",
-  "CREATE TABLE IF NOT EXISTS \"papers\" (\"id\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"format\" BLOB, \"marks\" INTEGER NOT NULL, \"date\" INTEGER, \"content\" BLOB, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"papers\" (\"id\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"format\" BLOB, \"marks\" INTEGER NOT NULL, \"date\" INTEGER, \"content\" BLOB, \"name\" TEXT, \"minutes\" INTEGER, \"position\" INTEGER, \"accepted\" INTEGER, \"versions\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"papers_exam\" ON \"papers\" (\"exam\")",
   "CREATE TABLE IF NOT EXISTS \"results\" (\"student\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"score\" INTEGER NOT NULL, \"scan\" BLOB, \"marker\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"released\" INTEGER, PRIMARY KEY (\"student\", \"item\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"results_item\" ON \"results\" (\"item\")",
@@ -18524,6 +19045,17 @@
   "CREATE TABLE IF NOT EXISTS \"sponsor_pays\" (\"id\" BLOB NOT NULL, \"sponsor\" BLOB NOT NULL, \"amount\" INTEGER NOT NULL, \"method\" INTEGER NOT NULL, \"account\" BLOB, \"day\" INTEGER NOT NULL, \"reference\" TEXT, \"note\" TEXT, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"sponsor_pays_sponsor\" ON \"sponsor_pays\" (\"sponsor\")",
   "CREATE TABLE IF NOT EXISTS \"statement_log\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"sent\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"balance\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE INDEX IF NOT EXISTS \"statement_log_student\" ON \"statement_log\" (\"student\")"
+  "CREATE INDEX IF NOT EXISTS \"statement_log_student\" ON \"statement_log\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"exam_setups\" (\"exam\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"step\" INTEGER NOT NULL, \"plan\" TEXT, \"built\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"exam\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"exam_entries\" (\"student\" BLOB NOT NULL, \"paper\" BLOB NOT NULL, \"absent\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"at\" INTEGER NOT NULL, \"changes\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"paper\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exam_entries_paper\" ON \"exam_entries\" (\"paper\")",
+  "CREATE TABLE IF NOT EXISTS \"exam_log\" (\"id\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"paper\" BLOB NOT NULL, \"before\" INTEGER, \"after\" INTEGER, \"absent\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"at\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exam_log_paper\" ON \"exam_log\" (\"paper\")",
+  "CREATE INDEX IF NOT EXISTS \"exam_log_student\" ON \"exam_log\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"exam_sittings\" (\"id\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"paper\" BLOB NOT NULL, \"day\" INTEGER NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"fixed\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"exam\", \"paper\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exam_sittings_exam\" ON \"exam_sittings\" (\"exam\")",
+  "CREATE TABLE IF NOT EXISTS \"exam_duties\" (\"sitting\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"invigilator\" BLOB, \"room\" TEXT, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"sitting\", \"stream\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exam_duties_invigilator\" ON \"exam_duties\" (\"invigilator\")",
+  "CREATE INDEX IF NOT EXISTS \"exam_duties_stream\" ON \"exam_duties\" (\"stream\")"
  ]
 }

@@ -180,6 +180,12 @@ enum Resource {
   RESOURCE_SPONSOR_PAYS = 252;
   RESOURCE_STATEMENT_LOG = 253;
   RESOURCE_LEDGER = 254;
+  RESOURCE_EXAM_WORK = 255;
+  RESOURCE_EXAM_SETUPS = 270;
+  RESOURCE_EXAM_ENTRIES = 271;
+  RESOURCE_EXAM_LOG = 272;
+  RESOURCE_EXAM_SITTINGS = 273;
+  RESOURCE_EXAM_DUTIES = 274;
 }
 
 // ---- users (0) ----
@@ -4287,4 +4293,146 @@ enum LedgerAction {
   LEDGER_VIEW = 0; // View the books (local)
   LEDGER_REPORTS = 1; // Reports (local)
   LEDGER_DASHBOARD = 2; // Dashboard (local)
+}
+
+// ---- exam_work (255) ----
+enum ExamWorkAction {
+  EXAM_WORK_START = 0; // Start an exam
+  EXAM_WORK_SAVE = 1; // Keep the draft
+  EXAM_WORK_SWITCH = 2; // Change the kind of an exam
+  EXAM_WORK_PAPERS = 3; // Set the papers of an exam
+  EXAM_WORK_ENTER = 4; // Enter results
+  EXAM_WORK_TIMETABLE = 5; // Save the exam timetable
+  EXAM_WORK_MOVE = 6; // Move a sitting
+  EXAM_WORK_INVIGILATE = 7; // Invigilator and room
+  EXAM_WORK_SWAP = 8; // Swap two invigilators
+  EXAM_WORK_PUBLISH = 9; // Publish the exam timetable
+  EXAM_WORK_UNPUBLISH = 10; // Take the exam timetable back
+  EXAM_WORK_ACCEPT = 11; // Accept question papers
+}
+message ExamWorkStart {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  bytes term = 3; // 12-byte id
+  sint64 starts = 4; // ms since 1970
+  sint64 ends = 5; // ms since 1970
+  sint64 kind = 6;
+  optional string plan = 7;
+}
+message ExamWorkSave {
+  bytes exam = 1; // 12-byte id
+  sint64 step = 2;
+  string plan = 3;
+  optional string name = 4;
+  optional bytes term = 5; // 12-byte id
+  optional sint64 starts = 6; // ms since 1970
+  optional sint64 ends = 7; // ms since 1970
+}
+message ExamWorkSwitch {
+  bytes exam = 1; // 12-byte id
+  sint64 kind = 2;
+}
+message ExamWorkPapers {
+  bytes exam = 1; // 12-byte id
+  message PapersItem {
+    bytes id = 1; // 12-byte id
+    bytes grade = 2; // 12-byte id
+    bytes subject = 3; // 12-byte id
+    optional bytes format = 4; // 12-byte id
+    optional string name = 5;
+    sint64 marks = 6;
+    optional sint64 minutes = 7;
+    optional sint64 date = 8; // ms since 1970
+    optional sint64 position = 9;
+  }
+  repeated PapersItem papers = 2;
+  repeated bytes remove = 3; // 12-byte id
+}
+message ExamWorkEnter {
+  bytes exam = 1; // 12-byte id
+  message EntriesItem {
+    bytes student = 1; // 12-byte id
+    bytes paper = 2; // 12-byte id
+    optional sint64 score = 3;
+    optional bool absent = 4;
+  }
+  repeated EntriesItem entries = 2;
+}
+message ExamWorkTimetable {
+  bytes exam = 1; // 12-byte id
+  message SittingsItem {
+    bytes id = 1; // 12-byte id
+    bytes paper = 2; // 12-byte id
+    sint64 day = 3; // ms since 1970
+    sint64 starts = 4;
+    sint64 ends = 5;
+    optional bool fixed = 6;
+  }
+  repeated SittingsItem sittings = 2;
+  message DutiesItem {
+    bytes sitting = 1; // 12-byte id
+    bytes stream = 2; // 12-byte id
+    optional bytes invigilator = 3; // 12-byte id
+    optional string room = 4;
+  }
+  repeated DutiesItem duties = 3;
+}
+message ExamWorkMove {
+  bytes sitting = 1; // 12-byte id
+  sint64 day = 2; // ms since 1970
+  sint64 starts = 3;
+  sint64 ends = 4;
+  optional bool fixed = 5;
+}
+message ExamWorkInvigilate {
+  bytes sitting = 1; // 12-byte id
+  bytes stream = 2; // 12-byte id
+  optional bytes invigilator = 3; // 12-byte id
+  optional string room = 4;
+}
+message ExamWorkSwap {
+  bytes sitting = 1; // 12-byte id
+  bytes stream = 2; // 12-byte id
+  bytes other = 3; // 12-byte id
+  bytes other_stream = 4; // 12-byte id
+}
+message ExamWorkPublish {
+  bytes exam = 1; // 12-byte id
+}
+message ExamWorkUnpublish {
+  bytes exam = 1; // 12-byte id
+}
+message ExamWorkAccept {
+  bytes exam = 1; // 12-byte id
+  repeated bytes papers = 2; // 12-byte id
+  optional bool undo = 3;
+}
+
+// ---- exam_setups (270) ----
+enum ExamSetupsAction {
+  EXAM_SETUPS_LIST = 0; // List (read)
+  EXAM_SETUPS_VIEW = 1; // View (read)
+}
+
+// ---- exam_entries (271) ----
+enum ExamEntriesAction {
+  EXAM_ENTRIES_VIEW = 0; // View (read)
+}
+
+// ---- exam_log (272) ----
+enum ExamLogAction {
+  EXAM_LOG_VIEW = 0; // View (read)
+}
+
+// ---- exam_sittings (273) ----
+enum ExamSittingsAction {
+  EXAM_SITTINGS_LIST = 0; // List (read)
+  EXAM_SITTINGS_VIEW = 1; // View (read)
+}
+
+// ---- exam_duties (274) ----
+enum ExamDutiesAction {
+  EXAM_DUTIES_LIST = 0; // List (read)
+  EXAM_DUTIES_MINE = 1; // View own (read)
+  EXAM_DUTIES_VIEW = 2; // View (read)
 }
