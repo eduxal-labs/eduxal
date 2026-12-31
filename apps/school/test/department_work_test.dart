@@ -14,7 +14,9 @@ import 'package:eduxal_school/screens/dept_people.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/foundation.dart' show Key, ValueKey;
 import 'package:flutter/painting.dart' show Axis, Offset, Size;
-import 'package:flutter/widgets.dart' show Scrollable;
+import 'package:flutter/rendering.dart' show RenderBox;
+import 'package:flutter/widgets.dart' show FakeViewPadding, Scrollable;
+import 'package:material_ui/material_ui.dart' show ListView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:eduxal_school/screens/people_tabs.dart' show DepartmentsPlace;
 import 'package:material_ui/material_ui.dart' show Scaffold, Text, TextField;
@@ -357,6 +359,54 @@ void main() {
       expect(find.byTooltip('Invite someone'), findsNothing);
       expect(find.byTooltip('Who came'), findsNothing);
     });
+  });
+
+  for (final (label, size, text) in [('phone', const Size(390, 844), 1.0), ('small, large text', const Size(320, 640), 2.0), ('wide 1024', const Size(1024, 768), 1.0), ('wide', const Size(1280, 800), 1.0)]) {
+    shellTest('the minutes page with many entries and a task being written, every control at least 44 px ($label)', (t) async {
+      final sync = deptSync();
+      final s = ctxFor(sync);
+      for (var i = 0; i < 80; i++) {
+        s.db.execute(
+          'INSERT INTO dept_entries (id, minutes, meeting, pos, person, said, kind, who, due, at, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)',
+          [idOf(300 + i), D.v2, D.held, 10 + i, i % 7 == 0 ? null : [D.head, D.deputy, D.member, D.scribe, D.guest][i % 5], 'Entry number ${i + 1}: the lab will be shared by two classes, and the keys kept by the technician.', i % 9 == 4 ? 1 : (i % 9 == 7 ? 2 : 0), i % 9 == 7 ? D.member : null, null, i * 1000],
+        );
+      }
+      s.db.touch({'dept_entries'});
+      await pumpThemed(t, s, MinutesPage(meeting: hexOf(D.held), draft: hexOf(D.v2)), size: size, text: text);
+      await t.tap(find.byKey(ValueKey('who-${hexOf(D.deputy)}')));
+      await t.pump();
+      await t.tap(find.text('Task').first);
+      await t.pump();
+      expect(find.text('Dan Deputy'), findsWidgets);
+      await t.enterText(find.byType(TextField).last, 'A long task: ' + 'count and check everything in the storeroom ' * 3);
+      await t.pump();
+      for (final tip in ['Add', 'Invite someone', 'Who came', 'More']) {
+        for (final e in find.byTooltip(tip).evaluate()) {
+          final box = e.renderObject! as RenderBox;
+          expect(box.size.width, greaterThanOrEqualTo(44), reason: tip);
+          expect(box.size.height, greaterThanOrEqualTo(44), reason: tip);
+        }
+      }
+      for (final e in find.byKey(ValueKey('who-${hexOf(D.head)}')).evaluate()) {
+        expect((e.renderObject! as RenderBox).size.height, greaterThanOrEqualTo(44), reason: 'a person to choose');
+      }
+      await t.drag(find.byType(ListView).last, const Offset(0, -3000), warnIfMissed: false);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  shellTest('on a phone the writing place stays above the keyboard', (t) async {
+    final sync = deptSync();
+    final s = ctxFor(sync);
+    await pumpThemed(t, s, MinutesPage(meeting: hexOf(D.held), draft: hexOf(D.v2)));
+    t.view.viewInsets = const FakeViewPadding(bottom: 336);
+    addTearDown(t.view.resetViewInsets);
+    await t.pump(const Duration(milliseconds: 600));
+    final field = t.getRect(find.byType(TextField).last);
+    expect(field.bottom, lessThanOrEqualTo(844 - 336), reason: 'the words are above the keyboard');
+    expect(t.getRect(find.byTooltip('Add')).bottom, lessThanOrEqualTo(844 - 336), reason: 'and so is Add');
+    expect(t.takeException(), isNull);
   });
 
   shellTest('the minutes on the meeting page can be filtered by person, and a task is ticked off by the one who has it', (t) async {

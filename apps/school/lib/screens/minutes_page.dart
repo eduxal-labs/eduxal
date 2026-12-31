@@ -403,25 +403,31 @@ class _MinutesPageState extends State<MinutesPage> {
                   ),
                 ],
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: Ex.white,
-                      border: Border(bottom: BorderSide(color: kCardBorder)),
+            : LayoutBuilder(
+                // with large text, or the keyboard up, the writing place takes at most half of what there is and scrolls inside that
+                builder: (context, box) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: Ex.white,
+                        border: Border(bottom: BorderSide(color: kCardBorder)),
+                      ),
+                      child: people,
                     ),
-                    child: people,
-                  ),
-                  Expanded(child: list),
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: Ex.white,
-                      border: Border(top: BorderSide(color: kCardBorder)),
+                    Expanded(child: list),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: box.maxHeight * 0.5),
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          color: Ex.white,
+                          border: Border(top: BorderSide(color: kCardBorder)),
+                        ),
+                        child: SafeArea(top: false, child: SingleChildScrollView(child: composer)),
+                      ),
                     ),
-                    child: SafeArea(top: false, child: composer),
-                  ),
-                ],
+                  ],
+                ),
               );
         return PopScope(
           canPop: !_has,
@@ -509,7 +515,7 @@ class _Empty extends StatelessWidget {
   final bool published;
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.all(28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -576,6 +582,9 @@ class _People extends StatelessWidget {
   }
 }
 
+/// A person's chip in the strip: wide enough for a name in large text too.
+double _chipWidth(BuildContext context) => 76 * MediaQuery.textScalerOf(context).scale(10).clamp(10, 18) / 10;
+
 class _Chip extends StatelessWidget {
   const _Chip({super.key, required this.id, required this.name, required this.chosen, required this.onTap, this.present = false, this.onHold});
   final String id;
@@ -603,7 +612,7 @@ class _Chip extends StatelessWidget {
           onTap: onTap,
           onLongPress: onHold,
           child: SizedBox(
-            width: 76,
+            width: _chipWidth(context),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
               child: Column(
@@ -658,7 +667,7 @@ class _InviteChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: SizedBox(
-          width: 76,
+          width: _chipWidth(context),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
             child: Column(

@@ -179,8 +179,8 @@ Future<void> addToThisDepartment(BuildContext context, {required String dept, re
     intro: may ? 'Choose the people, then what they are: a member, a deputy or the head.' : 'Choose the people. They join as members.',
     submit: 'Add',
     fields: [
-      FieldSpec('who', 'Who', type: FieldType.multi, options: [for (final p in people) (hexOf(p['user']), p['name'] as String)]),
-      if (may) FieldSpec('rank', 'They are', type: FieldType.select, value: '0', options: rankOptions(true), hint: 'A department has one head, and may have several deputies.'),
+      FieldSpec('who', 'Who', type: FieldType.multi, required: true, options: [for (final p in people) (hexOf(p['user']), p['name'] as String)]),
+      if (may) FieldSpec('rank', 'They are', type: FieldType.select, required: true, value: '0', options: rankOptions(true), hint: 'A department has one head, and may have several deputies.'),
     ],
     onSubmit: (v) async {
       final names = {for (final p in people) hexOf(p['user']): p['name'] as String};
@@ -207,8 +207,8 @@ Future<void> addToDepartments(BuildContext context, {required String user, requi
     intro: may ? 'Choose the departments, then what they are in them.' : 'Choose the departments. They join as a member.',
     submit: 'Add',
     fields: [
-      FieldSpec('depts', 'Departments', type: FieldType.multi, options: [for (final c in choices) (c.id, c.path)]),
-      if (may) FieldSpec('rank', 'They are', type: FieldType.select, value: '0', options: rankOptions(true)),
+      FieldSpec('depts', 'Departments', type: FieldType.multi, required: true, options: [for (final c in choices) (c.id, c.path)]),
+      if (may) FieldSpec('rank', 'They are', type: FieldType.select, required: true, value: '0', options: rankOptions(true)),
     ],
     onSubmit: (v) async {
       picked = v.many('depts');

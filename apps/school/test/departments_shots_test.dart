@@ -11,6 +11,7 @@ import 'package:eduxal_school/screens/office_departments.dart';
 import 'package:eduxal_school/screens/minutes_page.dart';
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme;
 import 'package:eduxal_school/ui/scope.dart';
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -27,6 +28,7 @@ void main() {
   final key = GlobalKey();
 
   Future<void> show(WidgetTester t, SchoolCtx s, Widget page, Size size, String name, {String? tap, String? type, double text = 1, Future<void> Function(WidgetTester)? then}) async {
+    if (size.width == 320) text = 2;
     t.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
@@ -61,7 +63,7 @@ void main() {
     });
   }
 
-  for (final (label, size) in [('390', const Size(390, 844)), ('1280', const Size(1280, 800))]) {
+  for (final (label, size) in [('390', const Size(390, 844)), ('1280', const Size(1280, 800)), ('320big', const Size(320, 640))]) {
     for (final full in [false, true]) {
       final f = full ? 'full' : 'empty';
       shellTest('department $f at $label', (t) async {
@@ -78,6 +80,30 @@ void main() {
           await show(t, s, MinutesPage(meeting: hexOf(D.held), draft: hexOf(D.v2)), size, 'minutes_write_$label');
         }
         await show(t, s, MinutesPage(meeting: hexOf(D.coming)), size, 'minutes_new_$label');
+        if (full) {
+          await show(t, s, MinutesPage(meeting: hexOf(D.held), draft: hexOf(D.v2)), size, 'minutes_task_$label', then: (t) async {
+            await t.tap(find.byKey(ValueKey('who-${hexOf(D.deputy)}')));
+            await t.pump();
+            await t.tap(find.text('Task').first);
+            await t.pump();
+            await t.enterText(find.byType(TextField).last, 'Count the goggles in the store room');
+            await t.pump();
+          });
+          await show(t, s, MinutesPage(meeting: hexOf(D.held), draft: hexOf(D.v2)), size, 'minutes_tap_$label', then: (t) async {
+            await t.tap(find.text('A draft entry of the next version.'));
+            await t.pump(const Duration(milliseconds: 600));
+          });
+          await show(t, s, DepartmentPage(id: hexOf(D.dept)), size, 'add_people_$label', then: (t) async {
+            await t.tap(find.byTooltip('Add someone').first);
+            await t.pump(const Duration(milliseconds: 600));
+            await t.pump(const Duration(milliseconds: 600));
+          });
+          await show(t, s, DepartmentPage(id: hexOf(D.dept), tab: 'meetings'), size, 'plan_$label', then: (t) async {
+            await t.tap(find.byTooltip('Plan a meeting').first);
+            await t.pump(const Duration(milliseconds: 600));
+            await t.pump(const Duration(milliseconds: 600));
+          });
+        }
       });
     }
   }
