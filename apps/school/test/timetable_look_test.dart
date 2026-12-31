@@ -1,10 +1,11 @@
 // The look of the timetable: the number of the lesson above the times (only the number, none for a break, right for classes with other bell times),
-// a band for each day with a quieter band for each grade under it in every view, the grid taking exactly the width it has at every size and following
-// the window, sideways scrolling only where columns would be unreadable, many rows built as they come into view, the views a person may see.
+// a band for each day with a quieter band for each grade under it in every view, the whole table shrunk as one to fit the window (never sideways, down only for
+// a very large school) and following the window, many rows built as they come into view, the views a person may see.
 import 'package:eduxal_core/eduxal_core.dart' show ExSelect, ExSwitch;
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/session.dart';
+import 'package:eduxal_school/timetable/tt_arrange.dart';
 import 'package:eduxal_school/timetable/tt_data.dart';
 import 'package:eduxal_school/timetable/tt_grid.dart';
 import 'package:eduxal_school/timetable/tt_views.dart';
@@ -92,73 +93,80 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  test('metrics: the columns share exactly the width, breaks narrow, and the grid scrolls sideways only when they would be unreadable', () async {
+  test('metrics: the table has a normal size (columns, breaks narrow, rows) that does not depend on the window, and a phone still scrolls sideways', () async {
     final s = await timetableSchool();
     final b = TtBook.load(s.db, hexOf(Ids.tt), weekdays: [1, 2, 3, 4, 5]);
     final lay = fullLayout(b);
-    for (final w in [1920.0, 1600.0, 1280.0, 1100.0, 1024.0]) {
-      final m = TtMetrics.compute(layout: lay, width: w, height: 800, textScale: 1, phone: false);
-      expect(m.scrolls, isFalse, reason: 'fits at $w');
-      expect(m.nameW + m.totalW, closeTo(w, 0.6), reason: 'takes exactly the width at $w');
-      final lesson = [for (var i = 0; i < lay.cols.length; i++) if (lay.cols[i].lesson) m.colW[i]];
-      final brk = [for (var i = 0; i < lay.cols.length; i++) if (!lay.cols[i].lesson) m.colW[i]];
-      expect(lesson.every((x) => x >= TtMetrics.minLesson(phone: false, k: 1) - 0.01), isTrue);
-      expect(brk.every((x) => x < lesson.first), isTrue, reason: 'breaks are narrow');
-    }
+    final a = TtMetrics.compute(layout: lay, width: 1280, textScale: 1, phone: false, natural: true);
+    final c = TtMetrics.compute(layout: lay, width: 1920, textScale: 1, phone: false, natural: true);
+    expect(c.lessonW, a.lessonW, reason: 'not stretched with the window');
+    expect(c.font, a.font);
+    expect(a.scrolls, isFalse);
+    final lesson = [for (var i = 0; i < lay.cols.length; i++) if (lay.cols[i].lesson) a.colW[i]];
+    final brk = [for (var i = 0; i < lay.cols.length; i++) if (!lay.cols[i].lesson) a.colW[i]];
+    expect(lesson.every((x) => x == TtMetrics.normalLesson), isTrue);
+    expect(brk.every((x) => x < lesson.first), isTrue, reason: 'breaks are narrow');
     final narrow = TtMetrics.compute(layout: lay, width: 390, height: 800, textScale: 1, phone: true);
     expect(narrow.scrolls, isTrue, reason: 'a phone scrolls sideways');
     expect(narrow.colW.where((x) => x >= TtMetrics.minLesson(phone: true, k: 1)).length, greaterThan(5));
-    // the wider the window the wider the columns
-    final a = TtMetrics.compute(layout: lay, width: 1280, textScale: 1, phone: false), c = TtMetrics.compute(layout: lay, width: 1920, textScale: 1, phone: false);
-    expect(c.lessonW, greaterThan(a.lessonW));
-    expect(c.font, greaterThanOrEqualTo(a.font));
     // few columns fit even a phone
     final few = classLayout(b, hexOf(Ids.red));
     expect(few.cols.length, lessThan(8));
-    // rows: few rows are not stretched without end, many keep their height
-    final one = TtMetrics.compute(layout: teacherLayout(b, hexOf(Ids.ben)), width: 1280, height: 2000, textScale: 1, phone: false);
-    final two = TtMetrics.compute(layout: teacherLayout(b, hexOf(Ids.ben)), width: 1280, height: 200, textScale: 1, phone: false);
-    expect(one.rowH, lessThanOrEqualTo(58 * 1.5 + 0.01));
-    expect(two.rowH, greaterThanOrEqualTo(58));
+    // rows have their normal height, the same for one row or many
+    final one = TtMetrics.compute(layout: teacherLayout(b, hexOf(Ids.ben)), width: 1280, textScale: 1, phone: false, natural: true);
+    final many = TtMetrics.compute(layout: lay, width: 1280, textScale: 1, phone: false, natural: true);
+    expect(one.rowH, many.rowH);
   });
 
-  test('the limit: a lesson column is never narrower than it can be read; below that the grid scrolls, above it every column shares the width', () async {
+  test('the fit: the whole table is made smaller as one until it fits the width and the height; with more room it keeps its normal size', () async {
     final s = await timetableSchool();
     final lay = fullLayout(TtBook.load(s.db, hexOf(Ids.tt), weekdays: [1, 2, 3, 4, 5]));
-    for (final (phone, scale) in [(false, 1.0), (false, 2.0), (true, 1.0), (true, 2.0)]) {
-      final k = scale > 1.6 ? 1.6 : scale;
-      final min = TtMetrics.minLesson(phone: phone, k: k);
-      double? firstFit;
-      for (var w = 300.0; w < 4000; w += 1) {
-        final m = TtMetrics.compute(layout: lay, width: w, textScale: scale, phone: phone);
-        if (!m.scrolls) {
-          firstFit = w;
-          expect(m.lessonW, greaterThanOrEqualTo(min - 0.01), reason: 'at the first width that fits ($w)');
-          expect(m.lessonW, lessThan(min + 6), reason: 'and no later than needed ($w)');
-          break;
-        } else {
-          expect(m.lessonW, closeTo(min, 0.01), reason: 'scrolling keeps the columns readable at $w');
-        }
-      }
-      expect(firstFit, isNotNull, reason: 'phone $phone, text $scale');
-    }
+    final nat = fitTable(layout: lay, width: 100000, height: 100000, textScale: 1);
+    expect(nat.scale, 1, reason: 'room to spare: the normal size');
+    expect(nat.scrollsDown, isFalse);
+    expect(fitTable(layout: lay, width: nat.natW + 300, height: nat.natH + 300, textScale: 1).scale, 1, reason: 'not stretched');
+    // narrower: the width fits exactly, in proportion
+    final w = fitTable(layout: lay, width: nat.natW * 0.8, height: 100000, textScale: 1);
+    expect(w.scale, closeTo(0.8, 1e-9));
+    expect(w.natW * w.scale, closeTo(nat.natW * 0.8, 1e-6));
+    // shorter: the height fits too
+    final h = fitTable(layout: lay, width: 100000, height: nat.natH * 0.75, textScale: 1);
+    expect(h.scale, closeTo(0.75, 1e-9));
+    expect(h.scrollsDown, isFalse);
+    // both: the smaller of the two
+    final both = fitTable(layout: lay, width: nat.natW * 0.9, height: nat.natH * 0.7, textScale: 1);
+    expect(both.scale, closeTo(0.7, 1e-9));
+    // too short to read: the height is given up, the width still fits (at its normal size if the width allows), and it scrolls down
+    final tiny = fitTable(layout: lay, width: nat.natW * 0.9, height: nat.natH * 0.2, textScale: 1);
+    expect(tiny.scale, closeTo(0.9, 1e-9));
+    expect(tiny.scrollsDown, isTrue);
+    expect(fitTable(layout: lay, width: nat.natW + 50, height: nat.natH * 0.2, textScale: 1).scale, 1);
+    // too narrow even for that: the width fits, nothing scrolls sideways
+    final slim = fitTable(layout: lay, width: nat.natW * 0.3, height: 100000, textScale: 1);
+    expect(slim.scale, closeTo(0.3, 1e-9));
+    expect(slim.scrollsDown, isFalse);
+    // a person's own sizes are shrunk together to fit in the same way
+    final mine = fitTable(layout: lay, width: 1000, height: 100000, textScale: 1, arrange: const TtArrange(nameW: 200, rowH: 90, cols: {'480-520': 400}));
+    expect(mine.natW, greaterThan(nat.natW));
+    expect(mine.natW * mine.scale, lessThanOrEqualTo(1000.001));
+    expect(mine.m.rowH, 90);
   });
 
-  for (final (label, size, shrink) in [('1920', const Size(1920, 1080), true), ('1280', const Size(1280, 800), true), ('1024', const Size(1024, 700), true)]) {
-    testWidgets('on a window of $label the grid takes exactly the width and does not scroll sideways; a new width is followed', (t) async {
+  for (final (label, size) in [('1920', const Size(1920, 1080)), ('1280', const Size(1280, 800)), ('1024', const Size(1024, 700)), ('900', const Size(900, 700))]) {
+    testWidgets('on a window of $label the table does not scroll sideways and fills no more than it needs; a new width is followed', (t) async {
       await startShellTests(t);
-      final big = await bigSchool(grades: 2, perGrade: 3);
+      final big = await bigSchool(grades: 2, perGrade: 3, lessons: 12);
       final s = big.school;
-      session.user.put('tt:view${s.id}', null);
+      session.user.put('tt:view${s.id}', 'classes');
       await pumpPage(t, s, TimetablePage(id: big.id), size: size);
       expect(sideways(t), closeTo(0, 0.5));
       final box = t.getRect(find.byType(TtGrid));
-      // the last time column ends at the right edge of the grid
+      // the last time column ends inside the grid
       final last = [for (final e in find.byKey(const ValueKey('lesson-number')).evaluate()) t.getRect(find.byWidget(e.widget))].reduce((a, b) => a.right > b.right ? a : b);
-      expect(box.right - last.center.dx, lessThan(130), reason: 'the columns reach the right edge');
-      if (!shrink) return;
+      expect(last.right, lessThanOrEqualTo(box.right + 0.5), reason: 'the columns end inside the grid');
+      if (size.width < 1000) return;
       final before = t.getCenter(find.byKey(const ValueKey('lesson-number')).last).dx;
-      t.view.physicalSize = Size(size.width - 100, size.height);
+      t.view.physicalSize = Size(size.width * 0.65, size.height);
       await t.pumpAndSettle();
       expect(sideways(t), closeTo(0, 0.5), reason: 'still fits after the window got narrower');
       expect(t.getCenter(find.byKey(const ValueKey('lesson-number')).last).dx, lessThan(before), reason: 'the columns followed the window');

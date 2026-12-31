@@ -243,12 +243,14 @@ void main() {
     await t.pumpAndSettle();
     final book = load(s);
     final lay = classLayout(book, blue);
-    final m = TtMetrics.compute(layout: lay, width: t.getSize(find.byType(TtGrid)).width, height: t.getSize(find.byType(TtGrid)).height, textScale: 1, phone: false);
+    // the table is drawn as one, this much smaller than its normal size when the room is short
+    final fit = fitTable(layout: lay, width: t.getSize(find.byType(TtGrid)).width, height: t.getSize(find.byType(TtGrid)).height, textScale: 1);
+    final m = fit.m;
     final origin = t.getTopLeft(find.byType(TtGrid));
     Offset cell(int day, int starts, int ends) {
       final ci = lay.cols.indexWhere((c) => c.starts == starts && c.ends == ends);
       final ri = lay.rows.indexWhere((r) => r.day == day);
-      return origin + Offset(m.nameW + m.colX[ci] + m.colW[ci] / 2, m.headH + ri * m.rowH + m.rowH / 2);
+      return origin + Offset((m.nameW + m.colX[ci] + m.colW[ci] / 2) * fit.scale, (m.headH + ri * m.rowH + m.rowH / 2) * fit.scale);
     }
 
     Map<String, Object?> slot(TtLesson l) => s.db.first('SELECT day FROM slots WHERE id = ?', [bytesOf(l.slots.first)])!;

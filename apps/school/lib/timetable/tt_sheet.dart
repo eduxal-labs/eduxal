@@ -359,7 +359,7 @@ _Foot _footer(TtBook b, TtCodes codes, SheetKind kind, SheetOptions o, double k,
         lines.last.add(i);
       }
       if (run < 0) continue;
-      final h = lines.length * s * 1.3 + 3 * k + dateH;
+      final h = (lines.length - 1) * s * 1.3 + s * _lineH + 3 * k + dateH;
       if (h > maxH) continue;
       final out = <({String text, bool bold, SheetAlign align, double x, double y, double w})>[];
       var y = 0.0;

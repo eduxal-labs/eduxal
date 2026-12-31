@@ -207,5 +207,21 @@ void main() {
     await pdfs(t, 'p-mid-mine', mb, sectionsToPrint(mb, kind: TtViewKind.full), arrange: const TtArrange(cols: {'480-520': 300}));
     await pdfs(t, 'p-mid-upright', mb, sectionsToPrint(mb, kind: TtViewKind.full), landscape: false);
   });
-}
 
+  // the whole table shrunk to fit: sizes from a small window to a large one, small, middle and very large schools
+  for (final (label, size) in [('700x600', const Size(700, 600)), ('1024x640', const Size(1024, 640)), ('1280x720', const Size(1280, 720)), ('1920x1080', const Size(1920, 1080)), ('1920x700', const Size(1920, 700))]) {
+    testWidgets('fit $label', (t) async {
+      await startShellTests(t);
+      final small = await timetableSchool();
+      for (final k in ['full', 'classes', 'teacher']) {
+        await show(t, small, hexOf(Ids.tt), size, 'fit-small-$k-$label', kind: k);
+      }
+      final mid = await bigSchool(grades: 2, perGrade: 4, lessons: 12);
+      for (final k in ['full', 'classes']) {
+        await show(t, mid.school, mid.id, size, 'fit-mid12-$k-$label', kind: k);
+      }
+      final big = await bigSchool(grades: 3, perGrade: 10);
+      await show(t, big.school, big.id, size, 'fit-big-full-$label', kind: 'full');
+    });
+  }
+}

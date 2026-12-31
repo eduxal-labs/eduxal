@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../screens/office_a_common.dart' show hm;
 import '../ui/kit.dart';
 import 'tt_arrange.dart';
+import 'tt_codes.dart';
 import 'tt_data.dart';
 import 'tt_views.dart';
 
@@ -143,6 +144,9 @@ class TtMetrics {
 
   double bodyHeight(TtLayout lay) => lay.lines.fold<double>(0, (a, l) => a + extent(l));
 
+  /// The width of a time column and of a break at the normal size of the table on a wide screen.
+  static const normalLesson = 132.0, normalBreak = 38.0;
+
   /// The least width of a time column that can still be read.
   static double minLesson({required bool phone, required double k}) => (phone ? 96.0 : 74.0) * k;
 
@@ -171,12 +175,49 @@ class TtMetrics {
     required double textScale,
     required bool phone,
     TtArrange arrange = TtArrange.auto,
+
+    /// Wide screens: the table at its normal size, columns and rows as they are meant to be (not stretched to the width), to be shrunk as a whole
+    /// by [fit]; [width] and [height] are then not used.
+    bool natural = false,
+
+    /// The least height of the head, in the units of the normal size (so that its words stay readable when the table is drawn small).
+    double headMin = 0,
+
+    /// The least width of the names at the left, in the same units.
+    double nameMin = 0,
   }) {
     final k = math.min(math.max(1.0, textScale), 1.6);
     final tall = math.min(math.max(1.0, textScale), 1.9);
     final slim = math.min(math.max(1.0, textScale), 1.7);
-    final nameW = (arrange.nameW ?? autoName(layout, math.max(1.0, textScale))).clamp(44.0, 300.0);
+    final autoNameW = autoName(layout, math.max(1.0, textScale));
+    final nameW = (arrange.nameW ?? autoNameW).clamp(44.0, 300.0);
     final cols = layout.cols;
+    if (natural) {
+      final keys = [for (final c in cols) TtArrange.colKey(c)];
+      final lessonN = normalLesson * k, breakN = normalBreak * k;
+      final colW = [for (var i = 0; i < cols.length; i++) (arrange.cols[keys[i]]?.clamp(24.0, 600.0)) ?? (cols[i].lesson ? lessonN : breakN)];
+      final colX = <double>[];
+      var x = 0.0;
+      for (final w in colW) {
+        colX.add(x);
+        x += w;
+      }
+      final rowH = (arrange.rowH ?? (58.0 * tall)).clamp(28.0, 400.0);
+      return TtMetrics._(
+        k: k,
+        nameW: math.max(nameW, nameMin).clamp(44.0, 400.0),
+        colW: colW,
+        colX: colX,
+        totalW: math.max(x, 1),
+        headH: math.max(58.0 * slim, headMin),
+        dayH: 32.0 * slim,
+        gradeH: 26.0 * slim,
+        rowH: rowH,
+        scrolls: false,
+        lessonW: lessonN,
+        font: (lessonN / 9.6).clamp(9.5, 15.0),
+      );
+    }
     final avail = math.max(40.0, width - nameW);
     final keys = [for (final c in cols) TtArrange.colKey(c)];
     final custom = <int, double>{
@@ -241,6 +282,60 @@ class TtMetrics {
   }
 }
 
+/// A phone (narrower than 600): the table keeps a readable size and scrolls. Wider (a tablet, a small window, a computer) the whole table shrinks to fit.
+bool tableOnPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
+
+/// How the whole table is made smaller to fit the room: the table at its normal size, and the one scale (columns, rows, gaps and text together) that
+/// lets it fit the width AND the height. Never more than 1: with more room it keeps its normal size.
+class TtFit {
+  const TtFit({required this.m, required this.layout, required this.scale, required this.scrollsDown, required this.natW, required this.natH});
+  final TtMetrics m;
+  final TtLayout layout;
+  final double scale;
+
+  /// Only when a very large school would be too small to read if the height had to fit too: the width fits, and the rows scroll down.
+  final bool scrollsDown;
+  final double natW, natH;
+
+  /// The size on the screen of what is shown (the table, or the room if it scrolls down).
+  double get shownW => natW * scale;
+  double get shownH => scrollsDown ? natH * scale : natH * scale;
+}
+
+/// The smallest the whole table gets for the sake of the height: where the rows would be lower than this (a row of about 17 pixels, in which a
+/// short code of 10 pixels can still be read, and every label is kept at 8 pixels or more) the table is not made smaller for the height at all: it
+/// fits the width (at its normal size if the width allows) and scrolls down, with the head and the day's band staying in place.
+const smallestTable = 0.3;
+
+TtFit fitTable({required TtLayout layout, required double width, required double height, required double textScale, TtArrange arrange = TtArrange.auto}) {
+  var headMin = 0.0, nameMin = 0.0;
+  late TtMetrics m;
+  late double natW, natH, scale;
+  // the head keeps about 34 pixels on the screen (a number and two times that can be read), which makes it taller than normal when drawn small
+  for (var pass = 0; pass < 5; pass++) {
+    m = TtMetrics.compute(layout: layout, width: width, textScale: textScale, phone: false, arrange: arrange, natural: true, headMin: headMin, nameMin: nameMin);
+    natW = m.nameW + m.totalW;
+    natH = m.headH + m.bodyHeight(layout);
+    final sw = width.isFinite ? math.min(1.0, width / natW) : 1.0;
+    final sh = height.isFinite ? height / natH : double.infinity;
+    final both = math.min(sw, sh);
+    // a little under the smallest still counts as fitting (a few rows more than the smallest size holds are not worth a scroll bar)
+    scale = both >= smallestTable * 0.9 ? math.min(1.0, both) : sw;
+    final want = scale < 1 ? 34.0 / scale : 0.0;
+    // the names keep room for their words at 8.5 pixels on the screen
+    final wantName = scale < 1 ? (TtMetrics.autoName(layout, math.max(1.0, textScale)) - 22) * 0.68 / scale + 12 / scale : 0.0;
+    if ((want - headMin).abs() < 0.5 && (wantName - nameMin).abs() < 0.5) break;
+    headMin = want;
+    nameMin = arrange.nameW == null ? wantName : 0;
+  }
+  // whatever the last pass changed, the table as it now is must fit the width (and the height, where it is to)
+  final sw = width.isFinite ? math.min(1.0, width / natW) : 1.0;
+  final sh = height.isFinite ? height / natH : double.infinity;
+  final both = math.min(sw, sh);
+  scale = both >= smallestTable * 0.9 ? math.min(1.0, both) : sw;
+  return TtFit(m: m, layout: layout, scale: scale, scrollsDown: height.isFinite && natH * scale > height + 0.5, natW: natW, natH: natH);
+}
+
 /// A grid of a few rows inside a page that scrolls by itself: as high as its rows.
 class TtGridBox extends StatelessWidget {
   const TtGridBox({super.key, required this.book, required this.layout, required this.kind});
@@ -253,9 +348,11 @@ class TtGridBox extends StatelessWidget {
     final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
     return LayoutBuilder(
       builder: (context, box) {
-        final m = TtMetrics.compute(layout: layout, width: box.maxWidth, textScale: scale, phone: !isWide(context));
+        final wide = !tableOnPhone(context);
+        final m = TtMetrics.compute(layout: layout, width: box.maxWidth, textScale: scale, phone: !wide);
+        final fit = wide ? fitTable(layout: layout, width: box.maxWidth, height: double.infinity, textScale: scale) : null;
         return Container(
-          height: m.headH + m.bodyHeight(layout) + 2,
+          height: fit != null ? fit.natH * fit.scale + 2 : m.headH + m.bodyHeight(layout) + 2,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: Ex.white,
@@ -350,6 +447,10 @@ class _TtGridState extends State<TtGrid> {
 
   late TtMetrics _m;
 
+  /// How much smaller than its normal size the table is drawn now, and a text size that is never less than [eff] pixels on the screen.
+  double _s = 1;
+  double _fs(double natural, double eff) => math.max(natural, eff / _s);
+
   void _wheel(PointerSignalEvent e) {
     if (e is PointerScrollEvent && _vBody.hasClients) {
       _vBody.jumpTo((_vBody.offset + e.scrollDelta.dy).clamp(0, _vBody.position.maxScrollExtent));
@@ -364,17 +465,21 @@ class _TtGridState extends State<TtGrid> {
   Widget build(BuildContext context) {
     final lay = widget.layout;
     final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
-    final phone = !isWide(context);
+    final phone = tableOnPhone(context);
     final scroll = const ScrollBehavior().copyWith(
       dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus},
       scrollbars: false,
     );
     return LayoutBuilder(
       builder: (context, box) {
-        final m = _m = TtMetrics.compute(layout: lay, width: box.maxWidth, height: box.maxHeight, textScale: scale, phone: phone, arrange: widget.arrange);
+        // a wide screen: the table at its normal size, made smaller as one to fit the room (columns, rows, gaps and text together); a phone: as it is
+        final fit = phone ? null : fitTable(layout: lay, width: box.maxWidth, height: box.hasBoundedHeight ? box.maxHeight : double.infinity, textScale: scale, arrange: widget.arrange);
+        final m = _m = fit?.m ?? TtMetrics.compute(layout: lay, width: box.maxWidth, height: box.maxHeight, textScale: scale, phone: phone, arrange: widget.arrange);
         final lines = lay.lines;
         final editing = widget.editing && !phone;
-        return ScrollConfiguration(
+        final shrink = _s = fit?.scale ?? 1.0;
+        final codes = _codesFor(widget.book);
+        final grid = ScrollConfiguration(
           behavior: scroll,
           child: Column(
             children: [
@@ -433,9 +538,10 @@ class _TtGridState extends State<TtGrid> {
                           width: m.totalW,
                           child: ListView.builder(
                             controller: _vBody,
+                            physics: fit != null && !fit.scrollsDown ? const NeverScrollableScrollPhysics() : null,
                             itemCount: lines.length,
                             itemExtentBuilder: (i, _) => m.extent(lines[i]),
-                            itemBuilder: (context, i) => _bodyLine(lines[i], m),
+                            itemBuilder: (context, i) => _bodyLine(lines[i], m, shrink, codes),
                           ),
                         ),
                       ),
@@ -467,8 +573,27 @@ class _TtGridState extends State<TtGrid> {
             ],
           ),
         );
+        if (fit == null) return grid;
+        // the room the table has, in the units of its normal size: the whole of it is drawn this much smaller
+        final w = box.maxWidth / shrink;
+        final h = (box.hasBoundedHeight ? box.maxHeight : fit.natH * shrink) / shrink;
+        return SizedBox(
+          width: box.maxWidth,
+          height: box.hasBoundedHeight ? box.maxHeight : fit.natH * shrink,
+          child: FittedBox(fit: BoxFit.contain, alignment: Alignment.topLeft, child: SizedBox(width: w, height: h, child: grid)),
+        );
       },
     );
+  }
+
+  TtCodes? _codes;
+  TtBook? _codesBook;
+  TtCodes _codesFor(TtBook b) {
+    if (_codesBook != b || _codes == null) {
+      _codesBook = b;
+      _codes = TtCodes.of(b);
+    }
+    return _codes!;
   }
 
   // ---- dragging the lines ----
@@ -516,12 +641,13 @@ class _TtGridState extends State<TtGrid> {
           alignment: Alignment.center,
           child: RotatedBox(
             quarterTurns: 3,
-            child: Text(c.name ?? 'Break', maxLines: 1, overflow: TextOverflow.clip, softWrap: false, style: Ex.text(size: 10.5, weight: FontWeight.w600, color: kMuted)),
+            child: Text(c.name ?? 'Break', maxLines: 1, overflow: TextOverflow.clip, softWrap: false, style: Ex.text(size: _fs(10.5, 7.5), weight: FontWeight.w600, color: kMuted)),
           ),
         ),
       );
     }
-    final one = w >= 104 * m.k;
+    final one = w * _s >= 104 * m.k;
+    final num = _fs(15, 9.5), t1 = _fs(11.5, 7.5), t2 = _fs(11, 7.5);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
       alignment: Alignment.center,
@@ -530,12 +656,12 @@ class _TtGridState extends State<TtGrid> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (c.number.isNotEmpty) Text(c.number, key: const ValueKey('lesson-number'), style: Ex.text(size: 15, weight: FontWeight.w800, height: 1.15)),
+            if (c.number.isNotEmpty) Text(c.number, key: const ValueKey('lesson-number'), style: Ex.text(size: num, weight: FontWeight.w800, height: 1.15)),
             if (one)
-              Text('${hm(c.starts)} – ${hm(c.ends)}', style: Ex.text(size: 11.5, weight: FontWeight.w600, color: kBody, height: 1.25), maxLines: 1)
+              Text('${hm(c.starts)} – ${hm(c.ends)}', style: Ex.text(size: t1, weight: FontWeight.w600, color: kBody, height: 1.25), maxLines: 1)
             else ...[
-              Text(hm(c.starts), style: Ex.text(size: 11.5, weight: FontWeight.w700, color: kBody, height: 1.2), maxLines: 1),
-              Text(hm(c.ends), style: Ex.text(size: 11, weight: FontWeight.w500, color: kMuted, height: 1.2), maxLines: 1),
+              Text(hm(c.starts), style: Ex.text(size: t1, weight: FontWeight.w700, color: kBody, height: 1.2), maxLines: 1),
+              Text(hm(c.ends), style: Ex.text(size: t2, weight: FontWeight.w500, color: kMuted, height: 1.2), maxLines: 1),
             ],
           ],
         ),
@@ -571,12 +697,16 @@ class _TtGridState extends State<TtGrid> {
                     alignment: Alignment.centerLeft,
                     child: ExHint(
                       message: name,
-                      child: Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Ex.text(size: 12.5, weight: FontWeight.w700, color: widget.layout.banded ? kBody : Ex.ink, height: 1.15),
-                      ),
+                      child: _s >= 0.99
+                          ? Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 12.5, weight: FontWeight.w700, color: widget.layout.banded ? kBody : Ex.ink, height: 1.15))
+                          : SizedBox(
+                              width: math.max(8, m.nameW - 18),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(name, maxLines: 1, softWrap: false, style: Ex.text(size: _fs(12.5, 8.5), weight: FontWeight.w700, color: widget.layout.banded ? kBody : Ex.ink, height: 1.15)),
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -598,7 +728,7 @@ class _TtGridState extends State<TtGrid> {
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.visible,
-      style: day ? Ex.text(size: 13.5, weight: FontWeight.w800) : Ex.text(size: 12, weight: FontWeight.w700, color: kMuted),
+      style: day ? Ex.text(size: math.min(_fs(13.5, 8.5), m.dayH * 0.78), weight: FontWeight.w800) : Ex.text(size: math.min(_fs(12, 7.5), m.gradeH * 0.78), weight: FontWeight.w700, color: kMuted),
     ),
   );
 
@@ -643,7 +773,7 @@ class _TtGridState extends State<TtGrid> {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.only(left: 9),
-                    child: Align(alignment: Alignment.centerLeft, child: Text(lines[at].text, key: const ValueKey('pinned-day'), style: Ex.text(size: 13.5, weight: FontWeight.w800))),
+                    child: Align(alignment: Alignment.centerLeft, child: Text(lines[at].text, key: const ValueKey('pinned-day'), style: Ex.text(size: math.min(_fs(13.5, 8.5), m.dayH * 0.78), weight: FontWeight.w800))),
                   ),
                 ),
               ),
@@ -656,18 +786,18 @@ class _TtGridState extends State<TtGrid> {
 
   // ---- the lessons ----
 
-  Widget _bodyLine(TtLine line, TtMetrics m) {
+  Widget _bodyLine(TtLine line, TtMetrics m, double shrink, TtCodes codes) {
     switch (line.kind) {
       case TtLineKind.day:
         return Container(color: _band);
       case TtLineKind.grade:
         return Container(color: _gradeBand);
       case TtLineKind.row:
-        return _row(line.row!, m);
+        return _row(line.row!, m, shrink, codes);
     }
   }
 
-  Widget _row(TtRow r, TtMetrics m) {
+  Widget _row(TtRow r, TtMetrics m, double shrink, TtCodes codes) {
     final cols = widget.layout.cols;
     final mover = widget.mover;
     // lessons side by side when two weeks share a time: each in its own lane
@@ -700,7 +830,7 @@ class _TtGridState extends State<TtGrid> {
               height: m.rowH,
               child: _slot(cols[i], r, mover),
             ),
-          for (var i = 0; i < sorted.length; i++) ..._cell(sorted[i], lanes[i], n, m, cols, r),
+          for (var i = 0; i < sorted.length; i++) ..._cell(sorted[i], lanes[i], n, m, cols, r, shrink, codes),
         ],
       ),
     );
@@ -736,7 +866,7 @@ class _TtGridState extends State<TtGrid> {
     if (said != null) done(said);
   }
 
-  Iterable<Widget> _cell(TtLesson l, int lane, int lanes, TtMetrics m, List<TtCol> cols, TtRow row) {
+  Iterable<Widget> _cell(TtLesson l, int lane, int lanes, TtMetrics m, List<TtCol> cols, TtRow row, double shrink, TtCodes codes) {
     final span = columnsOf(cols, l);
     if (span == null) return const [];
     final first = span.$1, last = span.$2;
@@ -751,6 +881,8 @@ class _TtGridState extends State<TtGrid> {
       height: h - 4,
       font: m.font,
       lanes: lanes,
+      shrink: shrink,
+      codes: codes,
       onTap: widget.onTap == null ? null : () => widget.onTap!(l),
     );
     final mover = widget.mover;
@@ -844,9 +976,15 @@ class _LessonBox extends StatelessWidget {
     required this.height,
     required this.font,
     required this.lanes,
+    this.shrink = 1,
+    this.codes,
     this.onTap,
     this.lifted = false,
   });
+
+  /// How much smaller than its normal size the whole table is drawn now: when the text would get small, the box says less (short codes, then no teacher).
+  final double shrink;
+  final TtCodes? codes;
   final TtBook book;
   final TtLesson lesson;
   final TtViewKind kind;
@@ -859,15 +997,20 @@ class _LessonBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = lesson, b = book;
-    final lines = cellLines(b, l, kind);
+    final all = cellLines(b, l, kind);
+    // the text on the screen is font x shrink: below about 9 pixels the names give way to short codes (as large as the box lets them be), below
+    // about 6.5 the teacher goes too; hovering or tapping always gives the whole lesson
+    final onScreen = font * shrink;
+    final stage = codes == null || onScreen >= 9.0 ? 0 : (onScreen >= 6.6 ? 1 : 2);
+    final lines = stage == 0 ? all : _codeLines(b, codes!, l, kind, stage);
     // the plain look is soft too: a very light neutral fill, thin pale lines, a quiet accent for a joint lesson
     final edge = colour ? lessonEdge(b, l) : (l.isJoint ? const Color(0xFF7C85B8) : const Color(0xFFB4BBE0));
     final stripe = l.isJoint ? 5.0 : 3.5;
     final room = height;
-    final titleSize = font, subSize = font * 0.9, thirdSize = font * 0.82;
+    final titleSize = stage == 0 ? font : math.min(math.max(font, (stage == 1 ? 11.0 : 10.5) / shrink), height * (stage == 1 ? 0.44 : 0.6)), subSize = stage == 0 ? font * 0.9 : titleSize * 0.62, thirdSize = font * 0.82;
     final canTwo = room - 6 >= titleSize * 1.15 * 2 + subSize * 1.15;
     final canThird = lanes == 1 && room - 6 >= titleSize * 1.15 + subSize * 1.15 + thirdSize * 1.15;
-    final full = [for (final x in lines) if (x.isNotEmpty) x].join('\n');
+    final full = [for (final x in all) if (x.isNotEmpty) x].join('\n');
     // the same corners in both looks; the fill is painted as ink so a tap shows on it
     final radius = BorderRadius.circular(9);
     final fill = colour
@@ -918,7 +1061,7 @@ class _LessonBox extends StatelessWidget {
     );
     return Semantics(
       button: true,
-      label: lines.where((x) => x.isNotEmpty).join(', '),
+      label: all.where((x) => x.isNotEmpty).join(', '),
       child: ExHint(
         message: full,
         child: Material(
@@ -931,6 +1074,22 @@ class _LessonBox extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// What a small box says: the short codes, the title and then the second line (the teacher's codes, or the classes'), by view.
+List<String> _codeLines(TtBook b, TtCodes c, TtLesson l, TtViewKind kind, int stage) {
+  String join(Iterable<String> x) => x.join('/');
+  final subjects = join(c.subjects(l.subjects)), teachers = join(c.teachers(l.teachers)), classes = join(c.streams(l.streams));
+  switch (kind) {
+    case TtViewKind.teacher:
+      return [subjects, stage == 1 ? classes : '', ''];
+    case TtViewKind.subject:
+      return [classes, stage == 1 ? teachers : '', ''];
+    case TtViewKind.classes:
+    case TtViewKind.full:
+    case TtViewKind.grades:
+      return [subjects, stage == 1 ? teachers : '', ''];
   }
 }
 

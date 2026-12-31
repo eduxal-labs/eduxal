@@ -90,11 +90,12 @@ void main() {
     final m = margin(f);
     for (final (i, p) in pages.indexed) {
       final b = ink(p, dpi);
+      // the last line of a key under a table has its letters a little above the line's own foot, and a pixel at this size is 1.8 points
       final tol = 3.0;
       expect(b.l, closeTo(m, tol), reason: '$why page ${i + 1}: left edge at the margin');
       expect(b.t, closeTo(m, tol), reason: '$why page ${i + 1}: head at the top margin');
       expect(b.r, closeTo(b.w - m, tol), reason: '$why page ${i + 1}: right edge at the margin (${b.r} of ${b.w})');
-      expect(b.b, closeTo(b.h - m, tol), reason: '$why page ${i + 1}: bottom edge at the margin (${b.b} of ${b.h})');
+      expect(b.b, closeTo(b.h - m, tol + 1.5), reason: '$why page ${i + 1}: bottom edge at the margin (${b.b} of ${b.h})');
     }
   }
 
@@ -232,7 +233,7 @@ void main() {
       final perDay = await make(sectionsToPrint(b, kind: TtViewKind.full), days: 1);
       expect(pages(perDay), 5);
       expect(pages(await make(sectionsToPrint(b, kind: TtViewKind.full), days: 2)), 3);
-      expect(pages(await make(sectionsToPrint(b, kind: TtViewKind.teacher, teacher: b.teachersWithLessons.first), days: 1)), 5);
+      expect(pages(await make(sectionsToPrint(b, kind: TtViewKind.teacher, teacher: b.teachersWithLessons.first), days: 1)), 1, reason: 'a teacher\'s sheet is one page with all the days');
       // colour and plain differ, and carry the same words
       final col = await make(sectionsToPrint(b, kind: TtViewKind.full)), mono = await make(sectionsToPrint(b, kind: TtViewKind.full), colour: false);
       expect(text(col), text(mono));

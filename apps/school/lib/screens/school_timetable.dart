@@ -174,7 +174,7 @@ class _TimetablePageState extends State<TimetablePage> {
         // a teacher who has not chosen a view yet opens on their own lessons
         final shownKind = !whole ? (kid == null ? TtViewKind.teacher : TtViewKind.classes) : (!_chose && teachers.contains(s.me) ? TtViewKind.teacher : kind);
         final today = teachingWeekdays(readDays(s.db));
-        final oneDay = !wide && kid == null && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades);
+        final oneDay = tableOnPhone(context) && kid == null && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades);
         final d = today.contains(day) ? day : today.firstOrNull;
         final layout = kid != null ? classLayout(book, kid.stream) : switch (shownKind) {
           TtViewKind.full => fullLayout(book, onlyDay: oneDay ? d : null),
