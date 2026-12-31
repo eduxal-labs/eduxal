@@ -412,6 +412,7 @@ class _TimetablePageState extends State<TimetablePage> {
       ],
       value: kind,
       expand: wide,
+      height: wide ? 36 : 44,
       onChanged: (k) => _setKind(s, k),
     );
     final colourTip = Tip(icon: colour ? Icons.palette_outlined : Icons.grid_on_outlined, label: colour ? 'Plain' : 'Colour', onPressed: () => _setColour(s, !colour));
@@ -480,6 +481,7 @@ class _TimetablePageState extends State<TimetablePage> {
             const SizedBox(height: 10),
             Segments<String>(
               items: [if (teaches) ('', 'My lessons'), for (final x in students) (x.id, x.name)],
+              height: wide ? 36 : 44,
               value: kid?.id ?? '',
               expand: false,
               onChanged: (v) => setState(() => who = v),
@@ -489,6 +491,7 @@ class _TimetablePageState extends State<TimetablePage> {
             const SizedBox(height: 10),
             Segments<String>(
               items: [for (final g in grades) (g.id, g.name)],
+              height: wide ? 36 : 44,
               value: grade ?? grades.first.id,
               expand: false,
               onChanged: (v) => setState(() => this.grade = v),
@@ -498,6 +501,7 @@ class _TimetablePageState extends State<TimetablePage> {
             const SizedBox(height: 10),
             Segments<String>(
               items: [for (final c in classes) (c.id, c.label)],
+              height: wide ? 36 : 44,
               value: stream ?? classes.first.id,
               expand: false,
               onChanged: (v) => setState(() => this.stream = v),

@@ -1096,13 +1096,16 @@ class AddFab extends StatelessWidget {
 /// option to the new one (no per-option flashing, no label weight change, so nothing jumps).
 /// Scrolls sideways when the options don't fit.
 class Segments<T> extends StatelessWidget {
-  const Segments({super.key, required this.items, required this.value, required this.onChanged, this.expand = true});
+  const Segments({super.key, required this.items, required this.value, required this.onChanged, this.expand = true, this.height = 36});
   final List<(T, String)> items;
   final T value;
   final ValueChanged<T> onChanged;
 
   /// Share the width equally (when they fit); otherwise size to the labels and scroll.
   final bool expand;
+
+  /// How tall a choice is: 44 where a finger taps it (a phone).
+  final double height;
 
   static const _glide = Duration(milliseconds: 280);
   static const _curve = Curves.easeOutCubic;
@@ -1149,7 +1152,7 @@ class Segments<T> extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(color: const Color(0xFFEBEDF1), borderRadius: BorderRadius.circular(Rad.button)),
           child: SizedBox(
-            height: 36,
+            height: height,
             width: widths.fold<double>(0, (a, b) => a + b),
             child: Stack(
               children: [
@@ -1180,7 +1183,7 @@ class Segments<T> extends StatelessWidget {
                           onTap: () => onChanged(it.$1),
                           child: SizedBox(
                             width: widths[i],
-                            height: 36,
+                            height: height,
                             child: Center(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 8),

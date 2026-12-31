@@ -122,6 +122,28 @@ void main() {
     expect(two.rowH, greaterThanOrEqualTo(58));
   });
 
+  test('the limit: a lesson column is never narrower than it can be read; below that the grid scrolls, above it every column shares the width', () async {
+    final s = await timetableSchool();
+    final lay = fullLayout(TtBook.load(s.db, hexOf(Ids.tt), weekdays: [1, 2, 3, 4, 5]));
+    for (final (phone, scale) in [(false, 1.0), (false, 2.0), (true, 1.0), (true, 2.0)]) {
+      final k = scale > 1.6 ? 1.6 : scale;
+      final min = TtMetrics.minLesson(phone: phone, k: k);
+      double? firstFit;
+      for (var w = 300.0; w < 4000; w += 1) {
+        final m = TtMetrics.compute(layout: lay, width: w, textScale: scale, phone: phone);
+        if (!m.scrolls) {
+          firstFit = w;
+          expect(m.lessonW, greaterThanOrEqualTo(min - 0.01), reason: 'at the first width that fits ($w)');
+          expect(m.lessonW, lessThan(min + 6), reason: 'and no later than needed ($w)');
+          break;
+        } else {
+          expect(m.lessonW, closeTo(min, 0.01), reason: 'scrolling keeps the columns readable at $w');
+        }
+      }
+      expect(firstFit, isNotNull, reason: 'phone $phone, text $scale');
+    }
+  });
+
   for (final (label, size, shrink) in [('1920', const Size(1920, 1080), true), ('1280', const Size(1280, 800), true), ('1024', const Size(1024, 700), true)]) {
     testWidgets('on a window of $label the grid takes exactly the width and does not scroll sideways; a new width is followed', (t) async {
       await startShellTests(t);
@@ -251,4 +273,30 @@ void main() {
       await t.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('weeks A and B side by side, the colour switch and the plain look keep working', (t) async {
+    await startShellTests(t);
+    final s = await timetableSchool();
+    final english = s.db.value('SELECT id FROM allocations WHERE stream = ? AND subject = ?', [Ids.blue, Ids.english]);
+    final u0 = s.db.value('SELECT period FROM slots WHERE timetable = ? AND day = 1 AND allocation IN (SELECT id FROM allocations WHERE stream = ? AND subject = ?)', [Ids.tt, Ids.blue, Ids.maths]);
+    s.db.execute('UPDATE slots SET week = 1 WHERE timetable = ? AND day = 1 AND allocation IN (SELECT id FROM allocations WHERE stream = ? AND subject = ?)', [Ids.tt, Ids.blue, Ids.maths]);
+    insertRow(s.db, 'slots', {'id': bid(0x3000), 'timetable': Ids.tt, 'day': 1, 'period': u0, 'span': 1, 'week': 2, 'allocation': english});
+    session.user.put('tt:view${s.id}', 'classes');
+    session.user.put('tt:colour${s.id}', null);
+    await pumpPage(t, s, TimetablePage(id: hexOf(Ids.tt), stream: hexOf(Ids.blue)), size: const Size(1400, 900));
+    expect(find.text('Mathematics'), findsWidgets);
+    expect(find.text('English'), findsWidgets);
+    final maths = t.getRect(find.text('Mathematics').first), eng = t.getRect(find.text('English').first);
+    expect(maths.top == eng.top, isFalse, reason: 'two weeks at one time stand one above the other, each in its own lane');
+    expect(t.widget<TtGrid>(find.byType(TtGrid)).colour, isTrue);
+    await t.tap(find.byTooltip('Plain'));
+    await t.pumpAndSettle();
+    expect(t.widget<TtGrid>(find.byType(TtGrid)).colour, isFalse);
+    expect(session.user.get('tt:colour${s.id}'), 'plain');
+    await t.tap(find.byTooltip('Colour'));
+    await t.pumpAndSettle();
+    expect(t.widget<TtGrid>(find.byType(TtGrid)).colour, isTrue);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
 }
