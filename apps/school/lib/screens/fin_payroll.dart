@@ -182,8 +182,8 @@ class HandIn extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Wrap(spacing: 8, runSpacing: 8, children: [
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('PDF'), onPressed: () => _pdf(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList(), t)),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(LucideIcons.fileSpreadsheet, size: 18), label: const Text('CSV'), onPressed: () => _csv(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList())),
+                    Tip(icon: Icons.download_outlined, label: 'PDF', onPressed: () => _pdf(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList(), t)),
+                    Tip(icon: LucideIcons.fileSpreadsheet, label: 'CSV', onPressed: () => _csv(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList())),
                     if (a.anywhere('remits', 'pay') && asInt(t['employee']) + asInt(t['employer']) > asInt(t['remitted'])) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Record the payment'), onPressed: () => payRemit(context, '${t['code']}', asInt(t['employee']) + asInt(t['employer']) - asInt(t['remitted']), month)),
                   ]),
                 ),

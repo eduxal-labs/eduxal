@@ -173,18 +173,13 @@ class SupplierPage extends StatelessWidget {
                   Group(title: 'Payments to them', top: 18, empty: 'Nothing paid yet.', children: [for (final p in pays.take(30)) Item(icon: Icons.payments_outlined, title: '${p['reverses'] != null ? 'Reversal ' : ''}${c(asInt(p['amount']))}', meta: '${dayText(asInt(p['day']))} · ${methodNames[asInt(p['method']).clamp(0, 5)]}${p['reference'] != null ? ' · ${p['reference']}' : ''}')]),
                   Padding(
                     padding: const EdgeInsets.only(top: 14),
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-                      icon: const Icon(Icons.download_outlined, size: 18),
-                      label: const Text('Statement as PDF'),
-                      onPressed: () async {
+                    child: Tip(icon: Icons.download_outlined, label: 'Statement as PDF', onPressed: () async {
                         final st = await Books.get(s.id, 'statement', {'supplier': id});
                         final head = await letterhead(context);
                         final rows = asRows(st['rows']);
                         final bytes = await tablePdf(head: head, title: 'Statement: ${r['name']}', subtitle: 'What the school owes ${r['name']}', heads: const ['Entry', 'Invoiced', 'Paid', 'Owed'], rows: [for (final x in rows) ['${dayText(asInt(x['day']))} ${x['memo']}', asInt(x['charge']) == 0 ? '' : c(asInt(x['charge'])), asInt(x['paid']) == 0 ? '' : c(asInt(x['paid'])), c(asInt(x['balance']))]], sums: ['Totals', c(asInt(st['charged'])), c(asInt(st['paid'])), c(asInt(st['closing']))]);
                         if (context.mounted) await saveFile(context, title: 'Save the statement', name: 'statement-${r['name']}.pdf', bytes: bytes, said: 'Statement saved as a PDF.');
-                      },
-                    ),
+                      }),
                   ),
                 ]);
               }),
@@ -438,7 +433,7 @@ class OrderPage extends StatelessWidget {
           subtitle: '${o['ptitle']} · ${['Issued', 'Sent', 'Cancelled'][(o['status'] as int).clamp(0, 2)]}',
           children: [
             Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Save as PDF'), onPressed: () => pdf()),
+              Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: () => pdf()),
               if (!cancelled && o['status'] == 0 && a.anywhere('orders', 'send')) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.send_outlined, size: 18), label: const Text('Save and mark as sent'), onPressed: () => pdf(send: true)),
               OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), onPressed: () => go(context, PurchasePage(id: hexOf(o['purchase']))), child: const Text('Goods received')),
               if (!cancelled && a.anywhere('orders', 'cancel')) OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46), foregroundColor: Ex.redInk), onPressed: () => _cancel(context, o), child: const Text('Cancel the order')),

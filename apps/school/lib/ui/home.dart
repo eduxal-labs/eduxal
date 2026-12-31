@@ -298,7 +298,7 @@ class _EmptyArt extends StatelessWidget {
           decoration: BoxDecoration(
             color: Ex.white,
             borderRadius: BorderRadius.circular(18),
-            boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 6))],
+            border: Border.all(color: kCardBorder),
           ),
           child: const Icon(LucideIcons.school, size: 30, color: Ex.tealInk),
         ),
@@ -311,7 +311,7 @@ class _EmptyArt extends StatelessWidget {
             decoration: BoxDecoration(
               color: Ex.white,
               shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))],
+              border: Border.all(color: kCardBorder),
             ),
             child: const Icon(LucideIcons.mail, size: 17, color: Ex.ink),
           ),

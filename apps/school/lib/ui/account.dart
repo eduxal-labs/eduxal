@@ -481,7 +481,7 @@ class _PhotoHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Ex.white,
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))],
+                border: Border.all(color: kCardBorder),
               ),
               child: const MyPhoto(size: 104),
             ),

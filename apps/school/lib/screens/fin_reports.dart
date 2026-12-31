@@ -199,9 +199,9 @@ class ReportView extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('PDF'), onPressed: () => _pdf(context)),
-            OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(LucideIcons.fileSpreadsheet, size: 18), label: const Text('CSV'), onPressed: () => _csv(context)),
-            OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(LucideIcons.sheet, size: 18), label: const Text('Excel'), onPressed: () => _xlsx(context)),
+            Tip(icon: Icons.download_outlined, label: 'PDF', onPressed: () => _pdf(context)),
+            Tip(icon: LucideIcons.fileSpreadsheet, label: 'CSV', onPressed: () => _csv(context)),
+            Tip(icon: LucideIcons.sheet, label: 'Excel', onPressed: () => _xlsx(context)),
           ]),
         ),
     ]);

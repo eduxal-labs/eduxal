@@ -104,7 +104,6 @@ class PaperBox extends StatelessWidget {
         color: Ex.white,
         border: Border.all(color: const Color(0xFFDAD7CD)),
         borderRadius: BorderRadius.circular(6),
-        boxShadow: const [BoxShadow(color: Color(0xFFECE9E0), offset: Offset(0, 2))],
       ),
       child: CustomPaint(
         painter: _Ruled(),

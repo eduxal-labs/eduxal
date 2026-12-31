@@ -290,7 +290,7 @@ class _Slots extends StatelessWidget {
               onReorderItem: (from, to) {
                 if (from != to) c.editDay((d) => d.move(from, to));
               },
-              proxyDecorator: (child, i, a) => Material(elevation: 4, color: Ex.white, borderRadius: BorderRadius.circular(12), child: child),
+              proxyDecorator: (child, i, a) => Material(color: Ex.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.button), side: const BorderSide(color: Ex.line3)), child: child),
               itemBuilder: (ctx, i) {
                 final t = times[i];
                 final slot = day.slots[i];

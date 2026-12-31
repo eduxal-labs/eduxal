@@ -290,7 +290,7 @@ class _CarouselState extends State<Carousel> {
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 width: i == _page ? 18 : 6,
                 height: 6,
-                decoration: BoxDecoration(color: i == _page ? Ex.ink : const Color(0xFFD5D9E2), borderRadius: BorderRadius.circular(99)),
+                decoration: BoxDecoration(color: i == _page ? Ex.ink : const Color(0xFFD5D9E2), borderRadius: BorderRadius.circular(3)),
               ),
           ],
         ),

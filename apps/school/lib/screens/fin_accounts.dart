@@ -277,16 +277,11 @@ class _LedgerOfState extends State<LedgerOf> {
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Note(_error!, tint: Tint.amber)),
       Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-          icon: const Icon(Icons.download_outlined, size: 18),
-          label: const Text('Save as PDF'),
-          onPressed: () async {
+        child: Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: () async {
             final head = await letterhead(context);
             final bytes = await tablePdf(head: head, title: '${acc['code']} ${acc['name']}', subtitle: '${dayText(widget.period.from)} to ${dayText(widget.period.to)}. Opening ${c(nat(asInt(h['opening'])))}, closing ${c(nat(asInt(h['closing'])))}', heads: const ['Entry', 'Debit', 'Credit', 'Balance'], rows: [for (final r in _rows) ['${dayText(asInt(r['day']))} ${r['memo']}', asInt(r['debit']) == 0 ? '' : c(asInt(r['debit'])), asInt(r['credit']) == 0 ? '' : c(asInt(r['credit'])), c(nat(asInt(r['balance'])))]], sums: ['Movement', c(asInt(h['debit'])), c(asInt(h['credit'])), c(nat(asInt(h['closing'])))], footer: [if (_next != null) 'Only the first ${_rows.length} entries are in this file.']);
             if (context.mounted) await saveFile(context, title: 'Save the ledger', name: 'ledger-${acc['code']}.pdf', bytes: bytes, said: 'Saved as a PDF.');
-          },
-        ),
+          }),
       ),
     ]);
   }
@@ -621,16 +616,11 @@ class _TrialTabState extends State<TrialTab> {
             if (rows.isEmpty) const Note('No entries yet.') else FinTable(heads: const ['Account', 'Debit', 'Credit'], wide: const [1, 2], rows: [for (final r in rows) ['${r['code']} ${r['name']}', asInt(r['debit']) == 0 ? '' : c(asInt(r['debit'])), asInt(r['credit']) == 0 ? '' : c(asInt(r['credit']))]], sums: ['Totals', c(asInt(d['debit'])), c(asInt(d['credit']))], onTap: (i) => go(context, AccountPage(id: '${rows[i]['id']}'))),
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-                icon: const Icon(Icons.download_outlined, size: 18),
-                label: const Text('Save as PDF'),
-                onPressed: () async {
+              child: Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: () async {
                   final head = await letterhead(context);
                   final bytes = await tablePdf(head: head, title: 'Trial balance', subtitle: 'On ${dayText(_on)}', heads: const ['Account', 'Debit', 'Credit'], rows: [for (final r in rows) ['${r['code']} ${r['name']}', asInt(r['debit']) == 0 ? '' : c(asInt(r['debit'])), asInt(r['credit']) == 0 ? '' : c(asInt(r['credit']))]], sums: ['Totals', c(asInt(d['debit'])), c(asInt(d['credit']))]);
                   if (context.mounted) await saveFile(context, title: 'Save the trial balance', name: 'trial-balance-${dayText(_on)}.pdf', bytes: bytes, said: 'Saved as a PDF.');
-                },
-              ),
+                }),
             ),
           ]);
         },

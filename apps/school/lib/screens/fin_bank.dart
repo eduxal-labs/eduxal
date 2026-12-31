@@ -459,16 +459,11 @@ class _ReconPageState extends State<ReconPage> {
                       }),
                     ]),
                   if (!open)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      label: const Text('Print or save'),
-                      onPressed: () async {
+                    Tip(icon: Icons.print_outlined, label: 'Print or save', onPressed: () async {
                         final head = await letterhead(context);
                         final bytes = await tablePdf(head: head, title: 'Bank reconciliation: ${r['bname']}', subtitle: '${dayText(r['starts'] as int?)} to ${dayText(r['ends'] as int?)}. Finished ${when(r['finished'] as int?)}', notes: ['Statement opening ${c(r['opening'] as int?)}, closing ${c(r['closing'] as int?)}. Difference ${c(diff)}.'], heads: const ['Line', 'Amount', 'Matched'], rows: [for (final l in lines) ['${dayText(asInt(l['day']))} ${l['text']}${l['reference'] != null ? ' (${l['reference']})' : ''}', c(asInt(l['amount'])), asInt(l['status']) == 2 ? 'Bank charge added' : 'Matched']], sums: ['Total of the statement lines', c(asInt(d['statement'])), '']);
                         if (context.mounted) await saveFile(context, title: 'Save the reconciliation', name: 'reconciliation-${r['bname']}.pdf', bytes: bytes, said: 'Saved as a PDF.');
-                      },
-                    ),
+                      }),
                   const SizedBox(height: 12),
                   if (lines.isEmpty) const Note('No lines yet. Add the lines of the statement from a file, or one by one.') else
                     Group(title: 'Statement lines', top: 6, children: [

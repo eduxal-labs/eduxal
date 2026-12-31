@@ -445,7 +445,7 @@ class _Pinned extends SliverPersistentHeaderDelegate {
     padding: EdgeInsets.fromLTRB(side, 6, side, 6),
     alignment: Alignment.centerLeft,
     child: overlaps
-        ? DecoratedBox(decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 4))]), child: child)
+        ? DecoratedBox(decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kCardBorder))), child: child)
         : child,
   );
   @override

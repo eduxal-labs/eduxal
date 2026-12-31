@@ -591,7 +591,6 @@ class _TileCard extends StatelessWidget {
         color: Ex.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: kCardBorder),
-        boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 6))],
       ),
       child: Material(
         type: MaterialType.transparency,

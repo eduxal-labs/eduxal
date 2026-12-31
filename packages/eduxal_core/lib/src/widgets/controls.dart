@@ -18,13 +18,15 @@ import 'popover.dart';
 
 /// A tooltip in the app's look (the theme's): the words of an icon button, on hover and on a long press.
 class ExHint extends StatelessWidget {
-  const ExHint({super.key, required this.message, required this.child, this.excludeFromSemantics = false, this.preferBelow});
+  const ExHint({super.key, required this.message, required this.child, this.excludeFromSemantics = false, this.preferBelow, this.verticalOffset, this.margin});
+  final double? verticalOffset;
+  final EdgeInsetsGeometry? margin;
   final String message;
   final Widget child;
   final bool excludeFromSemantics;
   final bool? preferBelow;
   @override
-  Widget build(BuildContext context) => Tooltip(message: message, excludeFromSemantics: excludeFromSemantics, preferBelow: preferBelow, child: child);
+  Widget build(BuildContext context) => Tooltip(message: message, excludeFromSemantics: excludeFromSemantics, preferBelow: preferBelow, verticalOffset: verticalOffset, margin: margin, child: child);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

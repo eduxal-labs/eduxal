@@ -196,7 +196,7 @@ class SponsorPage extends StatelessWidget {
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     if (a.anywhere('sponsor_pays', 'split') && sp['closed'] != 1) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.add, size: 18), label: const Text('Record their payment'), onPressed: () => splitSponsorPayment(context, sponsor: id)),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Statement as PDF'), onPressed: () async {
+                    Tip(icon: Icons.download_outlined, label: 'Statement as PDF', onPressed: () async {
                       final head = await letterhead(context);
                       final bytes = await tablePdf(head: head, title: 'Sponsor statement: ${sp['name']}', subtitle: 'Promised ${c(promised)}, paid ${c(paid)}', heads: const ['Student', 'Paid', 'Awards'], rows: [for (final x in students) ['${x['name']}', c(asInt(x['paid'])), '${asInt(x['awards'])}']], sums: ['${students.length} students', c(students.fold<int>(0, (t, x) => t + asInt(x['paid']))), ''], footer: ['Payments received: ${pays.length}. Money shared out over students: ${c(asInt(d['shared']))}.']);
                       if (context.mounted) await saveFile(context, title: 'Save the statement', name: 'sponsor-${sp['name']}.pdf', bytes: bytes, said: 'Statement saved as a PDF.');

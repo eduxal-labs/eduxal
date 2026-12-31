@@ -1201,7 +1201,7 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
                                               ),
                                             ],
                                           )
-                                        : Tooltip(
+                                        : ExHint(
                                             message: label,
                                             preferBelow: false,
                                             verticalOffset: 0,
