@@ -12,6 +12,7 @@ import 'package:eduxal_school/screens/children_screens.dart' as child;
 import 'package:eduxal_school/screens/office_terms.dart' show TermsArea;
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/session.dart';
+import 'package:eduxal_school/timetable/generate_page.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/work/check_page.dart';
 import 'package:eduxal_school/work/work_page.dart';
@@ -75,7 +76,7 @@ void main() {
   tearDownAll(() => contentStoreFor = ContentStore.new);
 
   final key = GlobalKey();
-  Future<void> show(WidgetTester t, SchoolCtx s, Widget page, Size size, String name, {String? tap}) async {
+  Future<void> show(WidgetTester t, SchoolCtx s, Widget page, Size size, String name, {String? tap, String? wait}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -92,6 +93,10 @@ void main() {
     ));
     await t.pump(const Duration(milliseconds: 600));
     await t.pump(const Duration(milliseconds: 600));
+    for (var i = 0; wait != null && i < 300 && find.text(wait).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump();
+    }
     if (tap != null) {
       await t.ensureVisible(find.text(tap));
       await t.tap(find.text(tap));
@@ -147,6 +152,11 @@ void main() {
         session.user.put('tt:view${s.id}', null);
       });
     }
+    testWidgets('a timetable just made, before it is saved, at $label', (t) async {
+      await startShellTests(t);
+      final s = await timetableSchool();
+      await show(t, s, GeneratePage(term: hexOf(Ids.term), termName: 'Term 1', name: 'Term 1 new'), size, 'made_$label', wait: 'The week');
+    });
     testWidgets('the week of a child at $label', (t) async {
       await startShellTests(t);
       final s = await timetableSchool(owner: false);

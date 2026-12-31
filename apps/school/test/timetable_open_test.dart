@@ -9,8 +9,9 @@ import 'package:eduxal_school/timetable/generate_page.dart';
 import 'package:eduxal_school/timetable/tt_data.dart';
 import 'package:eduxal_school/timetable/tt_grid.dart';
 import 'package:eduxal_school/timetable/tt_views.dart';
-import 'package:flutter/widgets.dart';
+import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/harness.dart';
 import 'support/shell_kit.dart' show startShellTests;
@@ -66,13 +67,20 @@ void main() {
     testWidgets('a timetable just made is shown in the same grid before it is saved ($label)', (t) async {
       await startShellTests(t);
       final s = await timetableSchool();
-      await t.runAsync(() async {
-        await pumpPage(t, s, GeneratePage(term: hexOf(Ids.term), termName: 'Term 1', name: 'Term 1 new'), size: size);
-        for (var i = 0; i < 200 && find.text('The week').evaluate().isEmpty; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-          await t.pump();
-        }
-      });
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        School(
+          ctx: s,
+          child: MaterialApp(home: GeneratePage(term: hexOf(Ids.term), termName: 'Term 1', name: 'Term 1 new')),
+        ),
+      );
+      // it is made off the UI isolate, with a moving circle meanwhile
+      for (var i = 0; i < 300 && find.text('The week').evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await t.pump();
+      }
       await t.pumpAndSettle();
       expect(find.text('The week'), findsOneWidget);
       expect(find.byType(TtGridBox), findsOneWidget);
