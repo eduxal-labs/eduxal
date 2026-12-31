@@ -5,24 +5,58 @@
 import '../data/days.dart';
 import 'tt_data.dart';
 
-enum TtViewKind { full, grades, teacher, subject }
+enum TtViewKind { full, grades, classes, teacher, subject }
+
+/// What a line of a view is: the band of a day, the quieter band of a grade under it, or a row (a class, or a day).
+enum TtLineKind { day, grade, row }
+
+class TtLine {
+  const TtLine(this.kind, this.text, [this.row]);
+  final TtLineKind kind;
+
+  /// The words of a band.
+  final String text;
+  final TtRow? row;
+}
 
 class TtLayout {
-  const TtLayout({required this.cols, required this.rows, required this.leftTitles, required this.leftWidths});
+  const TtLayout({required this.cols, required this.rows, required this.leftTitles});
   final List<TtCol> cols;
+
+  /// The rows with lessons in them: a class, or a day. Each says which band (day, grade) starts before it.
   final List<TtRow> rows;
 
-  /// The heads of the columns on the left ("Day", "Grade", "Class").
+  /// The head of the names at the left ("Class", "Day").
   final List<String> leftTitles;
-  final List<double> leftWidths;
   bool get isEmpty => rows.every((r) => r.lessons.isEmpty);
+
+  /// The rows with the bands between them, top to bottom: day band, grade band, its classes.
+  List<TtLine> get lines => _lines ??= [
+    for (final r in rows) ...[
+      if (r.dayBand != null) TtLine(TtLineKind.day, r.dayBand!),
+      if (r.gradeBand != null) TtLine(TtLineKind.grade, r.gradeBand!),
+      TtLine(TtLineKind.row, r.labels.isEmpty ? '' : r.labels.last, r),
+    ],
+  ];
+
+  static final _cache = Expando<List<TtLine>>();
+  List<TtLine>? get _lines => _cache[this];
+  set _lines(List<TtLine>? v) => _cache[this] = v;
+
+  /// Does the view show bands (days and grades above their classes), or a day on each row?
+  bool get banded => rows.any((r) => r.dayBand != null);
 }
 
 String dayLabel(int day) => dayNames[day - 1];
 
-/// Phones show one day at a time in the Full view, so the left of a row is only the class.
-TtLayout fullLayout(TtBook b, {int? onlyDay, bool narrow = false}) {
-  final classes = b.classes();
+/// Every day, inside it every grade, inside it every class: a day band, a quieter grade band under it, a row for each class. A phone shows one
+/// day ([onlyDay]) at a time.
+TtLayout fullLayout(TtBook b, {int? onlyDay}) => _banded(b, b.classes(), onlyDay, null);
+
+/// One grade: its days, and inside each day the grade's band and its classes.
+TtLayout gradeLayout(TtBook b, String grade, {int? onlyDay}) => _banded(b, b.classes(grade: grade), onlyDay, grade);
+
+TtLayout _banded(TtBook b, List<TtStream> classes, int? onlyDay, String? grade) {
   final days = [
     for (final d in b.days)
       if (onlyDay == null || d == onlyDay) d,
@@ -30,7 +64,7 @@ TtLayout fullLayout(TtBook b, {int? onlyDay, bool narrow = false}) {
   final rows = <TtRow>[];
   for (final d in days) {
     var first = true;
-    String? grade;
+    String? last;
     for (final c in classes) {
       final here = [
         for (final l in b.lessons)
@@ -38,73 +72,31 @@ TtLayout fullLayout(TtBook b, {int? onlyDay, bool narrow = false}) {
       ];
       rows.add(
         TtRow(
-          labels: narrow ? [c.label] : [first ? dayLabel(d) : '', grade == c.grade ? '' : c.gradeName, c.name],
+          labels: [c.name],
           lessons: here,
           day: d,
           stream: c.id,
           firstOfDay: first,
-          firstOfGroup: grade != c.grade,
+          firstOfGroup: last != c.grade,
           has: b.intervalsOf(c.id, d),
+          dayBand: first ? dayLabel(d) : null,
+          gradeBand: last != c.grade ? c.gradeName : null,
         ),
       );
       first = false;
-      grade = c.grade;
+      last = c.grade;
     }
   }
   return TtLayout(
     cols: b.columns(
       [
         for (final l in b.lessons)
-          if (onlyDay == null || l.day == onlyDay) l,
+          if ((onlyDay == null || l.day == onlyDay) && (grade == null || l.streams.any((s) => b.streams[s]?.grade == grade))) l,
       ],
       [for (final c in classes) c.id],
     ),
     rows: rows,
-    leftTitles: narrow ? const ['Class'] : const ['Day', 'Grade', 'Class'],
-    leftWidths: narrow ? const [92] : const [108, 92, 96],
-  );
-}
-
-/// One grade: its days, and inside each day its classes.
-TtLayout gradeLayout(TtBook b, String grade, {int? onlyDay, bool narrow = false}) {
-  final classes = b.classes(grade: grade);
-  final days = [
-    for (final d in b.days)
-      if (onlyDay == null || d == onlyDay) d,
-  ];
-  final rows = <TtRow>[];
-  for (final d in days) {
-    var first = true;
-    for (final c in classes) {
-      rows.add(
-        TtRow(
-          labels: narrow ? [c.name] : [first ? dayLabel(d) : '', c.name],
-          lessons: [
-            for (final l in b.lessons)
-              if (l.day == d && l.streams.contains(c.id)) l,
-          ],
-          day: d,
-          stream: c.id,
-          firstOfDay: first,
-          firstOfGroup: first,
-          has: b.intervalsOf(c.id, d),
-        ),
-      );
-      first = false;
-    }
-  }
-  return TtLayout(
-    cols: b.columns(
-      [
-        for (final l in b.lessons)
-          if (onlyDay == null || l.day == onlyDay)
-            if (l.streams.any((s) => b.streams[s]?.grade == grade)) l,
-      ],
-      [for (final c in classes) c.id],
-    ),
-    rows: rows,
-    leftTitles: narrow ? const ['Class'] : const ['Day', 'Class'],
-    leftWidths: narrow ? const [76] : const [108, 96],
+    leftTitles: const ['Class'],
   );
 }
 
@@ -114,11 +106,13 @@ TtLayout teacherLayout(TtBook b, String teacher) => _byDay(b, [
     if (l.teachers.contains(teacher)) l,
 ]);
 
-/// A student's week: the lessons of their class, a row for each day (the book is loaded for that student, so only what they take is in it).
-TtLayout studentLayout(TtBook b, String stream) => _byDay(b, [
+/// One class's week, a row for each day (a student's too: the book is loaded for that student, so only what they take is in it).
+TtLayout classLayout(TtBook b, String stream) => _byDay(b, [
   for (final l in b.lessons)
     if (l.streams.contains(stream)) l,
-]);
+], stream: stream);
+
+TtLayout studentLayout(TtBook b, String stream) => classLayout(b, stream);
 
 /// One subject's week, a row for each day.
 TtLayout subjectLayout(TtBook b, String subject) => _byDay(b, [
@@ -127,7 +121,7 @@ TtLayout subjectLayout(TtBook b, String subject) => _byDay(b, [
 ]);
 
 /// Days down the left, the lessons of a set along the top.
-TtLayout _byDay(TtBook b, List<TtLesson> mine) {
+TtLayout _byDay(TtBook b, List<TtLesson> mine, {String? stream}) {
   final rows = [
     for (final d in b.days)
       TtRow(
@@ -137,11 +131,13 @@ TtLayout _byDay(TtBook b, List<TtLesson> mine) {
             if (l.day == d) l,
         ],
         day: d,
+        stream: stream,
         firstOfDay: true,
         firstOfGroup: true,
+        has: stream == null ? null : b.intervalsOf(stream, d),
       ),
   ];
-  return TtLayout(cols: b.columns(mine, [for (final l in mine) ...l.streams]), rows: rows, leftTitles: const ['Day'], leftWidths: const [108]);
+  return TtLayout(cols: b.columns(mine, [for (final l in mine) ...l.streams]), rows: rows, leftTitles: const ['Day']);
 }
 
 /// A short form of a name for a cell: "Tom T."
