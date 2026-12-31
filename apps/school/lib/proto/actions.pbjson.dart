@@ -2963,6 +2963,7 @@ const ExamWorkAction$json = {
     {'1': 'EXAM_WORK_PUBLISH', '2': 9},
     {'1': 'EXAM_WORK_UNPUBLISH', '2': 10},
     {'1': 'EXAM_WORK_ACCEPT', '2': 11},
+    {'1': 'EXAM_WORK_COMPOSE', '2': 12},
   ],
 };
 
@@ -2973,7 +2974,7 @@ final $typed_data.Uint8List examWorkActionDescriptor = $convert.base64Decode(
     'T1JLX0VOVEVSEAQSFwoTRVhBTV9XT1JLX1RJTUVUQUJMRRAFEhIKDkVYQU1fV09SS19NT1ZFEA'
     'YSGAoURVhBTV9XT1JLX0lOVklHSUxBVEUQBxISCg5FWEFNX1dPUktfU1dBUBAIEhUKEUVYQU1f'
     'V09SS19QVUJMSVNIEAkSFwoTRVhBTV9XT1JLX1VOUFVCTElTSBAKEhQKEEVYQU1fV09SS19BQ0'
-    'NFUFQQCw==');
+    'NFUFQQCxIVChFFWEFNX1dPUktfQ09NUE9TRRAM');
 
 @$core.Deprecated('Use examSetupsActionDescriptor instead')
 const ExamSetupsAction$json = {
@@ -14311,3 +14312,54 @@ const ExamWorkAccept$json = {
 final $typed_data.Uint8List examWorkAcceptDescriptor = $convert.base64Decode(
     'Cg5FeGFtV29ya0FjY2VwdBISCgRleGFtGAEgASgMUgRleGFtEhYKBnBhcGVycxgCIAMoDFIGcG'
     'FwZXJzEhcKBHVuZG8YAyABKAhIAFIEdW5kb4gBAUIHCgVfdW5kbw==');
+
+@$core.Deprecated('Use examWorkComposeDescriptor instead')
+const ExamWorkCompose$json = {
+  '1': 'ExamWorkCompose',
+  '2': [
+    {'1': 'exam', '3': 1, '4': 1, '5': 12, '10': 'exam'},
+    {'1': 'paper', '3': 2, '4': 1, '5': 12, '10': 'paper'},
+    {
+      '1': 'picks',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.ExamWorkCompose.PicksItem',
+      '10': 'picks'
+    },
+    {
+      '1': 'versions',
+      '3': 4,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'versions',
+      '17': true
+    },
+  ],
+  '3': [ExamWorkCompose_PicksItem$json],
+  '8': [
+    {'1': '_versions'},
+  ],
+};
+
+@$core.Deprecated('Use examWorkComposeDescriptor instead')
+const ExamWorkCompose_PicksItem$json = {
+  '1': 'PicksItem',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'list', '3': 2, '4': 1, '5': 9, '10': 'list'},
+    {'1': 'pages', '3': 3, '4': 1, '5': 18, '9': 0, '10': 'pages', '17': true},
+  ],
+  '8': [
+    {'1': '_pages'},
+  ],
+};
+
+/// Descriptor for `ExamWorkCompose`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List examWorkComposeDescriptor = $convert.base64Decode(
+    'Cg9FeGFtV29ya0NvbXBvc2USEgoEZXhhbRgBIAEoDFIEZXhhbRIUCgVwYXBlchgCIAEoDFIFcG'
+    'FwZXISQQoFcGlja3MYAyADKAsyKy5lZHV4YWwuc2Nob29sLnYxLkV4YW1Xb3JrQ29tcG9zZS5Q'
+    'aWNrc0l0ZW1SBXBpY2tzEh8KCHZlcnNpb25zGAQgASgSSABSCHZlcnNpb25ziAEBGl4KCVBpY2'
+    'tzSXRlbRIYCgdzdHVkZW50GAEgASgMUgdzdHVkZW50EhIKBGxpc3QYAiABKAlSBGxpc3QSGQoF'
+    'cGFnZXMYAyABKBJIAFIFcGFnZXOIAQFCCAoGX3BhZ2VzQgsKCV92ZXJzaW9ucw==');

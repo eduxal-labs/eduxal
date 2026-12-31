@@ -14,6 +14,8 @@ import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'academics.dart' show scopedTerm;
 import 'exam_marks.dart';
+import '../exams/exam_data.dart' show keptStates, kindKept, kindAutomatic;
+import '../exams/new_exam.dart';
 import 'area_requests.dart' show RequestsRow;
 import 'office.dart';
 import 'office_a_common.dart' show PlusButton;
@@ -109,7 +111,7 @@ class ExamsArea extends StatelessWidget {
       query: (db, s) {
         final t = scoped ?? currentTerm(db);
         final exams = db.select(
-          'SELECT e.id, e.name, e.starts, e.ends, e.status, (SELECT count(*) FROM papers p WHERE p.exam = e.id) AS papers FROM exams e WHERE e.term = ? ORDER BY e.starts',
+          'SELECT e.id, e.name, e.starts, e.ends, e.status, e.kind, (SELECT count(*) FROM papers p WHERE p.exam = e.id) AS papers FROM exams e WHERE e.term = ? ORDER BY e.starts',
           [t?.id],
         );
         return (t?.name ?? '', exams, reportSets(db, t?.id));
@@ -164,7 +166,7 @@ class ExamsArea extends StatelessWidget {
                 empty: Group(
                   title: 'Exams',
                   empty: 'No exams this term yet.',
-                  trailing: s.access.anywhere('exams', 'create') ? PlusButton(tooltip: 'New exam', onPressed: () => newExam(context, term: termId, termName: term), make: Make('exams', context: {if (termId != null) 'term': termId.toString()})) : null,
+                  trailing: s.access.anywhere('exams', 'create') ? PlusButton(tooltip: 'New exam', onPressed: () => startNewExam(context, term: termId, termName: term), make: Make('exams', context: {if (termId != null) 'term': termId.toString()})) : null,
                   children: const [],
                 ),
                 builder: (context, rows, sel) => Group(
@@ -172,7 +174,7 @@ class ExamsArea extends StatelessWidget {
                   trailing: s.access.anywhere('exams', 'create')
                       ? PlusButton(
                           tooltip: 'New exam',
-                          onPressed: () => newExam(context, term: termId, termName: term),
+                          onPressed: () => startNewExam(context, term: termId, termName: term),
                           make: Make('exams', context: {if (termId != null) 'term': termId.toString()}),
                         )
                       : null,
@@ -184,10 +186,10 @@ class ExamsArea extends StatelessWidget {
                           icon: Icons.description_outlined,
                           tint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.ink,
                           title: (e['name'] as String?) ?? 'Exam',
-                          meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}',
-                          right: examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
+                          meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}${e['kind'] == kindKept ? ' · results kept here' : (e['kind'] == kindAutomatic ? ' · made by the app' : '')}',
+                          right: e['kind'] == kindKept ? keptStates[((e['status'] as int?) ?? 0).clamp(0, 4)] : examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
                           rightTint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.muted,
-                          onTap: () => go(context, ExamPage(exam: hexOf(e['id']))),
+                          onTap: () => openExam(context, hexOf(e['id'])),
                         ),
                       ),
                   ],

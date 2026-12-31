@@ -18326,6 +18326,13 @@
      "label": "Accept question papers",
      "kind": "write",
      "message": "ExamWorkAccept"
+    },
+    {
+     "n": 12,
+     "key": "compose",
+     "label": "Put the questions on a paper",
+     "kind": "write",
+     "message": "ExamWorkCompose"
     }
    ]
   },

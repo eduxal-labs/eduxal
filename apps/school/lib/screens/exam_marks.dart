@@ -155,7 +155,8 @@ class ExamPage extends StatelessWidget {
           3 when a.anywhere('exams', 'publish') => ('Finish marking', 'publish'),
           _ => (null, null),
         };
-        final canAdd = status == 0 && a.anywhere('papers', 'add');
+        // an exam with a kind has its papers set in its steps (or its set-up), not one by one here
+        final canAdd = status == 0 && e['kind'] == null && a.anywhere('papers', 'add');
         final note = Note(switch (status) {
           0 => 'A draft: add a paper for each grade and subject, then schedule it. Papers can only be added while it is a draft.',
           1 || 2 => 'Scheduled. Open marking when the papers are written; teachers then enter marks for their classes.',
@@ -208,7 +209,7 @@ class ExamPage extends StatelessWidget {
               ],
               keyOf: (p) => hexOf(p['id']),
               actions: [
-                if (status == 0 && a.anywhere('papers', 'remove'))
+                if (status == 0 && e['kind'] == null && a.anywhere('papers', 'remove'))
                   BulkAction<Map<String, Object?>>(
                     icon: Icons.delete_outline,
                     label: 'Remove',

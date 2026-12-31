@@ -4,6 +4,7 @@
 // homeworks.set, results.review/override/score, reports.comment, lines.comment).
 // Phone: one column. Desktop: streams in the main column, marking and comments in the right rail.
 
+import '../exams/new_exam.dart' show openPaperMarks;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
@@ -134,7 +135,7 @@ class ClassesScreen extends StatelessWidget {
                     tint: p.entered >= p.students ? Tint.teal : Tint.amber,
                     title: p.title,
                     meta: '${p.streamName} · ${p.entered} of ${p.students} marks in',
-                    onTap: () => go(context, PaperMarksPage(paper: p.paper, stream: p.stream)),
+                    onTap: () => openPaperMarks(context, paper: p.paper, stream: p.stream, old: () => PaperMarksPage(paper: p.paper, stream: p.stream)),
                   ),
               ],
             ),

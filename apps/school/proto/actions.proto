@@ -4309,6 +4309,7 @@ enum ExamWorkAction {
   EXAM_WORK_PUBLISH = 9; // Publish the exam timetable
   EXAM_WORK_UNPUBLISH = 10; // Take the exam timetable back
   EXAM_WORK_ACCEPT = 11; // Accept question papers
+  EXAM_WORK_COMPOSE = 12; // Put the questions on a paper
 }
 message ExamWorkStart {
   bytes id = 1; // 12-byte id
@@ -4406,6 +4407,17 @@ message ExamWorkAccept {
   bytes exam = 1; // 12-byte id
   repeated bytes papers = 2; // 12-byte id
   optional bool undo = 3;
+}
+message ExamWorkCompose {
+  bytes exam = 1; // 12-byte id
+  bytes paper = 2; // 12-byte id
+  message PicksItem {
+    bytes student = 1; // 12-byte id
+    string list = 2;
+    optional sint64 pages = 3;
+  }
+  repeated PicksItem picks = 3;
+  optional sint64 versions = 4;
 }
 
 // ---- exam_setups (270) ----

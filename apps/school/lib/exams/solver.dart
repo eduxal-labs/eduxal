@@ -903,3 +903,17 @@ List<int> _assign(List<List<double>> cost) {
   }
   return out;
 }
+
+/// Solve with what is kept in place, or only give the invigilators again when [onlyInvigilators]: the sittings given stay as they are.
+XResult solveAgain(XInput input, {List<XSitting> keepSittings = const [], bool onlyInvigilators = false}) {
+  if (onlyInvigilators) {
+    final duties = <XDuty>[];
+    final notes = <XNote>[...assignInvigilators(input, keepSittings, duties: duties), ...checkRules(input, keepSittings)];
+    final placed = {for (final s in keepSittings) s.paper};
+    return XResult(sittings: keepSittings, duties: duties, unplaced: [for (final p in input.papers) if (!placed.contains(p.id)) XNote('${p.name} has no sitting yet.', problem: true, paper: p.id, help: 'Make the whole exam timetable again.')], notes: notes, relaxed: 0, staffed: input.staff.isNotEmpty);
+  }
+  final keep = {for (final s in keepSittings) s.paper: XTime(s.date, s.starts)};
+  return solveExam(XInput(days: input.days, papers: input.papers, classes: input.classes, staff: input.staff, rules: input.rules, keep: {...input.keep, ...keep}, seed: input.seed, effort: input.effort));
+}
+
+Future<XResult> solveAgainInBackground(XInput input, {List<XSitting> keepSittings = const [], bool onlyInvigilators = false}) => Isolate.run(() => solveAgain(input, keepSittings: keepSittings, onlyInvigilators: onlyInvigilators));

@@ -309,6 +309,32 @@ void refreshPlan(Db db, ExamPlan p, int termNumber) {
   }
 }
 
+/// Give the subjects of other grades the papers (names, marks, minutes) this grade has for the same subjects, matched by name. Returns how many subjects changed.
+int copyPapers(Db db, ExamPlan p, String from, List<String> to) {
+  var n = 0;
+  for (final g in to) {
+    if (g == from) continue;
+    for (final target in p.subjects[g] ?? const <PlanSubject>[]) {
+      final source = (p.subjects[from] ?? const <PlanSubject>[]).where((x) => x.name.toLowerCase() == target.name.toLowerCase()).firstOrNull;
+      if (source == null) continue;
+      for (final old in target.papers) {
+        p.cover.remove(old.id);
+      }
+      target
+        ..on = source.on
+        ..papers.clear();
+      final known = taughtSoFar(db, target.subject);
+      for (final pp in source.papers) {
+        final copy = pp.copy(id: hexOf(newId()));
+        target.papers.add(copy);
+        p.cover[copy.id] = (known.isEmpty ? allTopics(db, target.subject) : known).copy();
+      }
+      n++;
+    }
+  }
+  return n;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Days
 

@@ -4922,6 +4922,8 @@ class ExamWorkAction extends $pb.ProtobufEnum {
       ExamWorkAction._(10, _omitEnumNames ? '' : 'EXAM_WORK_UNPUBLISH');
   static const ExamWorkAction EXAM_WORK_ACCEPT =
       ExamWorkAction._(11, _omitEnumNames ? '' : 'EXAM_WORK_ACCEPT');
+  static const ExamWorkAction EXAM_WORK_COMPOSE =
+      ExamWorkAction._(12, _omitEnumNames ? '' : 'EXAM_WORK_COMPOSE');
 
   static const $core.List<ExamWorkAction> values = <ExamWorkAction>[
     EXAM_WORK_START,
@@ -4936,10 +4938,11 @@ class ExamWorkAction extends $pb.ProtobufEnum {
     EXAM_WORK_PUBLISH,
     EXAM_WORK_UNPUBLISH,
     EXAM_WORK_ACCEPT,
+    EXAM_WORK_COMPOSE,
   ];
 
   static final $core.List<ExamWorkAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 11);
+      $pb.ProtobufEnum.$_initByValueList(values, 12);
   static ExamWorkAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

@@ -46798,6 +46798,187 @@ class ExamWorkAccept extends $pb.GeneratedMessage {
   void clearUndo() => $_clearField(3);
 }
 
+class ExamWorkCompose_PicksItem extends $pb.GeneratedMessage {
+  factory ExamWorkCompose_PicksItem({
+    $core.List<$core.int>? student,
+    $core.String? list,
+    $fixnum.Int64? pages,
+  }) {
+    final result = ExamWorkCompose_PicksItem._();
+    if (student != null) result.student = student;
+    if (list != null) result.list = list;
+    if (pages != null) result.pages = pages;
+    return result;
+  }
+
+  ExamWorkCompose_PicksItem._();
+
+  factory ExamWorkCompose_PicksItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkCompose_PicksItem()..mergeFromBuffer(data, registry);
+  factory ExamWorkCompose_PicksItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkCompose_PicksItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkCompose.PicksItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkCompose_PicksItem.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'student', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'list')
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'pages', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkCompose_PicksItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkCompose_PicksItem copyWith(
+          void Function(ExamWorkCompose_PicksItem) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkCompose_PicksItem))
+          as ExamWorkCompose_PicksItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ExamWorkCompose_PicksItem() / ExamWorkCompose_PicksItem.new instead')
+  static ExamWorkCompose_PicksItem create() => ExamWorkCompose_PicksItem._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ExamWorkCompose_PicksItem._();
+  @$core.override
+  ExamWorkCompose_PicksItem createEmptyInstance() =>
+      ExamWorkCompose_PicksItem._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkCompose_PicksItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExamWorkCompose_PicksItem>(
+          ExamWorkCompose_PicksItem.$_createMessage);
+  static ExamWorkCompose_PicksItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get student => $_getN(0);
+  @$pb.TagNumber(1)
+  set student($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStudent() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStudent() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get list => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set list($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasList() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearList() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get pages => $_getI64(2);
+  @$pb.TagNumber(3)
+  set pages($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPages() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPages() => $_clearField(3);
+}
+
+class ExamWorkCompose extends $pb.GeneratedMessage {
+  factory ExamWorkCompose({
+    $core.List<$core.int>? exam,
+    $core.List<$core.int>? paper,
+    $core.Iterable<ExamWorkCompose_PicksItem>? picks,
+    $fixnum.Int64? versions,
+  }) {
+    final result = ExamWorkCompose._();
+    if (exam != null) result.exam = exam;
+    if (paper != null) result.paper = paper;
+    if (picks != null) result.picks.addAll(picks);
+    if (versions != null) result.versions = versions;
+    return result;
+  }
+
+  ExamWorkCompose._();
+
+  factory ExamWorkCompose.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkCompose()..mergeFromBuffer(data, registry);
+  factory ExamWorkCompose.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkCompose()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkCompose',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkCompose.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'exam', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'paper', $pb.PbFieldType.OY)
+    ..pPM<ExamWorkCompose_PicksItem>(3, _omitFieldNames ? '' : 'picks',
+        subBuilder: ExamWorkCompose_PicksItem.$_createMessage)
+    ..a<$fixnum.Int64>(
+        4, _omitFieldNames ? '' : 'versions', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkCompose clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkCompose copyWith(void Function(ExamWorkCompose) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkCompose))
+          as ExamWorkCompose;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExamWorkCompose() / ExamWorkCompose.new instead')
+  static ExamWorkCompose create() => ExamWorkCompose._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkCompose._();
+  @$core.override
+  ExamWorkCompose createEmptyInstance() => ExamWorkCompose._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkCompose getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExamWorkCompose>(
+          ExamWorkCompose.$_createMessage);
+  static ExamWorkCompose? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get exam => $_getN(0);
+  @$pb.TagNumber(1)
+  set exam($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasExam() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearExam() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get paper => $_getN(1);
+  @$pb.TagNumber(2)
+  set paper($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPaper() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPaper() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<ExamWorkCompose_PicksItem> get picks => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get versions => $_getI64(3);
+  @$pb.TagNumber(4)
+  set versions($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasVersions() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearVersions() => $_clearField(4);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =
