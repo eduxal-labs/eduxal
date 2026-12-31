@@ -162,7 +162,7 @@ class KeptPapers {
         } else if (name.endsWith('.json')) {
           final key = name.substring(0, name.length - 5);
           final n = KeptNote.of(jsonDecode(await File('${dir.path}/$name').readAsString().catchError((_) => 'null')));
-          if (n == null || n.key != key || !names.contains('$key.pdf')) {
+          if (n == null || n.key != key || !names.contains('$key.pdf') || await _pdf(key).length() != n.bytes) {
             await _drop(File('${dir.path}/$name'));
             await _drop(_pdf(key));
           } else {

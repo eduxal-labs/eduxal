@@ -60,7 +60,7 @@ class NewsBanner extends StatelessWidget {
 }
 
 String _short(String t) {
-  final x = t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final x = t.replaceAll(RegExp(r'\s+'), ' ').trim().replaceAll(RegExp(r'[.:;,]+$'), '');
   return x.length <= 60 ? x : '${x.substring(0, 57)}…';
 }
 

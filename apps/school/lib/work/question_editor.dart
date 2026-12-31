@@ -99,9 +99,13 @@ class _QuestionEditorState extends State<QuestionEditor> {
   Object? _error;
   bool _saving = false, _touched = false;
 
+  bool _started = false;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
     _load();
   }
 
@@ -196,7 +200,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
           _card(
             'Question',
             [
-              ExTextField(key: const Key('stem'), controller: _stem, minLines: 2, maxLines: 8, maxLength: 10000, decoration: const InputDecoration(labelText: 'The words of the question'), onChanged: (_) => _change(() {})),
+              ExTextField(key: const Key('stem'), controller: _stem, minLines: 2, maxLines: 8, decoration: const InputDecoration(labelText: 'The words of the question'), onChanged: (_) => _change(() {})),
             ],
           ),
           for (final (i, p) in _parts.indexed) _part(i, p),
@@ -242,7 +246,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
       several ? 'Part ${p.label.text.trim().isEmpty ? i + 1 : p.label.text.trim()}' : 'Answer and marking',
       [
         if (several) ...[
-          ExTextField(key: Key('label-$i'), controller: p.label, maxLength: 4, decoration: const InputDecoration(labelText: 'Label (a, b, i …)'), onChanged: (_) => _change(() {})),
+          ExTextField(key: Key('label-$i'), controller: p.label, decoration: const InputDecoration(labelText: 'Label (a, b, i …)'), onChanged: (_) => _change(() {})),
           const SizedBox(height: 10),
         ],
         ExTextField(key: Key('text-$i'), controller: p.text, minLines: 1, maxLines: 6, decoration: const InputDecoration(labelText: 'Words of this part (if any)'), onChanged: (_) => _change(() {})),
