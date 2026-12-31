@@ -103,7 +103,7 @@ class ClassPart extends StatelessWidget {
             Figure(
               label: 'Marks in',
               value: '$attended of ${cr.students.length}',
-              note: cr.missing > 0 ? '${cr.missing} marks missing' : (cr.absentStudents > 0 ? '${cr.absentStudents} absent' : 'Every mark is in'),
+              note: cr.missing > 0 ? '${cr.missing} ${cr.missing == 1 ? 'mark' : 'marks'} missing' : (cr.absentStudents > 0 ? '${cr.absentStudents} absent' : 'Every mark is in'),
               color: cr.missing > 0 ? v.bad : null,
               fig: Fig('Marks in', '$attended of ${cr.students.length}', ['$attended students have a mark.', '${cr.absentStudents} were absent from every paper.', '${cr.missing} marks are missing.']),
             ),

@@ -80,11 +80,11 @@ class _MarkListState extends State<MarkList> {
     final scale = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2.0).scale(1);
     final k = scale > 1 ? 1 + (scale - 1) * 0.9 : 1.0;
     final rowH = 52.0 * k;
-    final cw = 66.0 * k;
+    final cw = 70.0 * k;
     final nameW = 150.0 * (scale > 1.4 ? 1.3 : 1.0);
     final names = {for (final s in widget.subjects) s: widget.ds.subject(s)?.name ?? ''};
     final cols = <(Object, String, double)>[
-      for (final s in widget.subjects) (s, names[s]!, cw + 10),
+      for (final s in widget.subjects) (s, names[s]!, cw + 16),
       if (widget.whole) ...[
         (MarkCol.total, 'Total', cw),
         (MarkCol.mean, 'Mean', cw),
@@ -109,7 +109,7 @@ class _MarkListState extends State<MarkList> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: left ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
-                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: left ? TextAlign.left : TextAlign.center, style: Ex.text(size: 12, weight: FontWeight.w700, color: on ? v.ink : v.muted)),
+                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: left ? TextAlign.left : TextAlign.center, style: Ex.text(size: 11.5, weight: FontWeight.w700, color: on ? v.ink : v.muted)),
                 if (on) Icon(_desc ? LucideIcons.arrowDown : LucideIcons.arrowUp, size: 13, color: v.ink),
               ],
             ),

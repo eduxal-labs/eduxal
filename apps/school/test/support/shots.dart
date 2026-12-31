@@ -20,7 +20,7 @@ final _key = GlobalKey();
 Future<void> loadFonts(WidgetTester t) => t.runAsync(loadRealFonts);
 
 /// Shows [page] in the school at [size] and text scale, waits for it, and (when SHOTS is set) writes a picture.
-Future<void> shoot(WidgetTester t, SchoolCtx s, Widget page, Size size, String name, {double text = 1, bool dark = false, Future<void> Function()? then, bool write = true}) async {
+Future<void> shoot(WidgetTester t, SchoolCtx s, Widget page, Size size, String name, {double text = 1, bool dark = false, Future<void> Function()? then, bool write = true, int waits = 40}) async {
   t.view
     ..physicalSize = size
     ..devicePixelRatio = 1;
@@ -37,7 +37,7 @@ Future<void> shoot(WidgetTester t, SchoolCtx s, Widget page, Size size, String n
       ),
     ),
   ));
-  for (var i = 0; i < 40; i++) {
+  for (var i = 0; i < waits; i++) {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await t.pump(const Duration(milliseconds: 100));
   }

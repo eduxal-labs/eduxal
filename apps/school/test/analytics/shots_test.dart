@@ -25,6 +25,16 @@ void main() {
       });
     }
   }
+
+  for (final (label, size) in [('390', const Size(390, 3600)), ('1280', const Size(1280, 2600))]) {
+    for (final tab in [PageTab.overview, PageTab.grade, PageTab.attention, PageTab.compare]) {
+      testWidgets('large school, principal, $label, ${tab.name}', (t) async {
+        await loadFonts(t);
+        final s = await examSchool(large, role: 'owner', id: 'b${tab.index}${label.length}');
+        await shoot(t, s.ctx, AnalysisPage(tab: tab), size, 'large_${label}_${tab.name}');
+      }, timeout: const Timeout(Duration(minutes: 4)));
+    }
+  }
 }
 
 String hexOf0(List<int> v) => v.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
