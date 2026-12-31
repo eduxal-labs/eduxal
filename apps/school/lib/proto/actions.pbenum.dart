@@ -379,6 +379,16 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(273, _omitEnumNames ? '' : 'RESOURCE_EXAM_SITTINGS');
   static const Resource RESOURCE_EXAM_DUTIES =
       Resource._(274, _omitEnumNames ? '' : 'RESOURCE_EXAM_DUTIES');
+  static const Resource RESOURCE_EXAM_RULES =
+      Resource._(275, _omitEnumNames ? '' : 'RESOURCE_EXAM_RULES');
+  static const Resource RESOURCE_EXAM_SOURCES =
+      Resource._(276, _omitEnumNames ? '' : 'RESOURCE_EXAM_SOURCES');
+  static const Resource RESOURCE_EXAM_TAKERS =
+      Resource._(277, _omitEnumNames ? '' : 'RESOURCE_EXAM_TAKERS');
+  static const Resource RESOURCE_EXAM_MARKS =
+      Resource._(278, _omitEnumNames ? '' : 'RESOURCE_EXAM_MARKS');
+  static const Resource RESOURCE_EXAM_MARK_LOG =
+      Resource._(279, _omitEnumNames ? '' : 'RESOURCE_EXAM_MARK_LOG');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -563,6 +573,11 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_EXAM_LOG,
     RESOURCE_EXAM_SITTINGS,
     RESOURCE_EXAM_DUTIES,
+    RESOURCE_EXAM_RULES,
+    RESOURCE_EXAM_SOURCES,
+    RESOURCE_EXAM_TAKERS,
+    RESOURCE_EXAM_MARKS,
+    RESOURCE_EXAM_MARK_LOG,
   ];
 
   static final $core.Map<$core.int, Resource> _byValue =
@@ -5008,6 +5023,14 @@ class ExamWorkAction extends $pb.ProtobufEnum {
       ExamWorkAction._(11, _omitEnumNames ? '' : 'EXAM_WORK_ACCEPT');
   static const ExamWorkAction EXAM_WORK_COMPOSE =
       ExamWorkAction._(12, _omitEnumNames ? '' : 'EXAM_WORK_COMPOSE');
+  static const ExamWorkAction EXAM_WORK_SOURCES =
+      ExamWorkAction._(13, _omitEnumNames ? '' : 'EXAM_WORK_SOURCES');
+  static const ExamWorkAction EXAM_WORK_EXTRA =
+      ExamWorkAction._(14, _omitEnumNames ? '' : 'EXAM_WORK_EXTRA');
+  static const ExamWorkAction EXAM_WORK_MARK =
+      ExamWorkAction._(15, _omitEnumNames ? '' : 'EXAM_WORK_MARK');
+  static const ExamWorkAction EXAM_WORK_REWORK =
+      ExamWorkAction._(16, _omitEnumNames ? '' : 'EXAM_WORK_REWORK');
 
   static const $core.List<ExamWorkAction> values = <ExamWorkAction>[
     EXAM_WORK_START,
@@ -5023,10 +5046,14 @@ class ExamWorkAction extends $pb.ProtobufEnum {
     EXAM_WORK_UNPUBLISH,
     EXAM_WORK_ACCEPT,
     EXAM_WORK_COMPOSE,
+    EXAM_WORK_SOURCES,
+    EXAM_WORK_EXTRA,
+    EXAM_WORK_MARK,
+    EXAM_WORK_REWORK,
   ];
 
   static final $core.List<ExamWorkAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 12);
+      $pb.ProtobufEnum.$_initByValueList(values, 16);
   static ExamWorkAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -5128,6 +5155,103 @@ class ExamDutiesAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ExamDutiesAction._(super.value, super.name);
+}
+
+/// ---- exam_rules (275) ----
+class ExamRulesAction extends $pb.ProtobufEnum {
+  static const ExamRulesAction EXAM_RULES_LIST =
+      ExamRulesAction._(0, _omitEnumNames ? '' : 'EXAM_RULES_LIST');
+  static const ExamRulesAction EXAM_RULES_VIEW =
+      ExamRulesAction._(1, _omitEnumNames ? '' : 'EXAM_RULES_VIEW');
+
+  static const $core.List<ExamRulesAction> values = <ExamRulesAction>[
+    EXAM_RULES_LIST,
+    EXAM_RULES_VIEW,
+  ];
+
+  static final $core.List<ExamRulesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static ExamRulesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ExamRulesAction._(super.value, super.name);
+}
+
+/// ---- exam_sources (276) ----
+class ExamSourcesAction extends $pb.ProtobufEnum {
+  static const ExamSourcesAction EXAM_SOURCES_LIST =
+      ExamSourcesAction._(0, _omitEnumNames ? '' : 'EXAM_SOURCES_LIST');
+  static const ExamSourcesAction EXAM_SOURCES_VIEW =
+      ExamSourcesAction._(1, _omitEnumNames ? '' : 'EXAM_SOURCES_VIEW');
+
+  static const $core.List<ExamSourcesAction> values = <ExamSourcesAction>[
+    EXAM_SOURCES_LIST,
+    EXAM_SOURCES_VIEW,
+  ];
+
+  static final $core.List<ExamSourcesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static ExamSourcesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ExamSourcesAction._(super.value, super.name);
+}
+
+/// ---- exam_takers (277) ----
+class ExamTakersAction extends $pb.ProtobufEnum {
+  static const ExamTakersAction EXAM_TAKERS_LIST =
+      ExamTakersAction._(0, _omitEnumNames ? '' : 'EXAM_TAKERS_LIST');
+  static const ExamTakersAction EXAM_TAKERS_VIEW =
+      ExamTakersAction._(1, _omitEnumNames ? '' : 'EXAM_TAKERS_VIEW');
+
+  static const $core.List<ExamTakersAction> values = <ExamTakersAction>[
+    EXAM_TAKERS_LIST,
+    EXAM_TAKERS_VIEW,
+  ];
+
+  static final $core.List<ExamTakersAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static ExamTakersAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ExamTakersAction._(super.value, super.name);
+}
+
+/// ---- exam_marks (278) ----
+class ExamMarksAction extends $pb.ProtobufEnum {
+  static const ExamMarksAction EXAM_MARKS_LIST =
+      ExamMarksAction._(0, _omitEnumNames ? '' : 'EXAM_MARKS_LIST');
+  static const ExamMarksAction EXAM_MARKS_VIEW =
+      ExamMarksAction._(1, _omitEnumNames ? '' : 'EXAM_MARKS_VIEW');
+
+  static const $core.List<ExamMarksAction> values = <ExamMarksAction>[
+    EXAM_MARKS_LIST,
+    EXAM_MARKS_VIEW,
+  ];
+
+  static final $core.List<ExamMarksAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static ExamMarksAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ExamMarksAction._(super.value, super.name);
+}
+
+/// ---- exam_mark_log (279) ----
+class ExamMarkLogAction extends $pb.ProtobufEnum {
+  static const ExamMarkLogAction EXAM_MARK_LOG_VIEW =
+      ExamMarkLogAction._(0, _omitEnumNames ? '' : 'EXAM_MARK_LOG_VIEW');
+
+  static const $core.List<ExamMarkLogAction> values = <ExamMarkLogAction>[
+    EXAM_MARK_LOG_VIEW,
+  ];
+
+  static final $core.List<ExamMarkLogAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static ExamMarkLogAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ExamMarkLogAction._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

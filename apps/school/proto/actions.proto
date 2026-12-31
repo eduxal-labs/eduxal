@@ -189,6 +189,11 @@ enum Resource {
   RESOURCE_EXAM_LOG = 272;
   RESOURCE_EXAM_SITTINGS = 273;
   RESOURCE_EXAM_DUTIES = 274;
+  RESOURCE_EXAM_RULES = 275;
+  RESOURCE_EXAM_SOURCES = 276;
+  RESOURCE_EXAM_TAKERS = 277;
+  RESOURCE_EXAM_MARKS = 278;
+  RESOURCE_EXAM_MARK_LOG = 279;
 }
 
 // ---- users (0) ----
@@ -4363,6 +4368,10 @@ enum ExamWorkAction {
   EXAM_WORK_UNPUBLISH = 10; // Take the exam timetable back
   EXAM_WORK_ACCEPT = 11; // Accept question papers
   EXAM_WORK_COMPOSE = 12; // Put the questions on a paper
+  EXAM_WORK_SOURCES = 13; // Set what an exam is made of
+  EXAM_WORK_EXTRA = 14; // Set a supplementary exam
+  EXAM_WORK_MARK = 15; // Type the marks of an exam
+  EXAM_WORK_REWORK = 16; // Work the marks out again
 }
 message ExamWorkStart {
   bytes id = 1; // 12-byte id
@@ -4372,6 +4381,7 @@ message ExamWorkStart {
   sint64 ends = 5; // ms since 1970
   sint64 kind = 6;
   optional string plan = 7;
+  optional sint64 type = 8;
 }
 message ExamWorkSave {
   bytes exam = 1; // 12-byte id
@@ -4472,6 +4482,45 @@ message ExamWorkCompose {
   repeated PicksItem picks = 3;
   optional sint64 versions = 4;
 }
+message ExamWorkSources {
+  bytes exam = 1; // 12-byte id
+  message SourcesItem {
+    bytes source = 1; // 12-byte id
+    sint64 weight = 2;
+  }
+  repeated SourcesItem sources = 2;
+  optional sint64 missing = 3;
+  optional sint64 least = 4;
+  optional bool agree = 5;
+}
+message ExamWorkExtra {
+  bytes exam = 1; // 12-byte id
+  bytes base = 2; // 12-byte id
+  sint64 count = 3;
+  optional sint64 below = 4;
+  optional sint64 cap = 5;
+  message StudentsItem {
+    bytes student = 1; // 12-byte id
+    bytes subject = 2; // 12-byte id
+    sint64 why = 3;
+  }
+  repeated StudentsItem students = 6;
+  optional bool agree = 7;
+}
+message ExamWorkMark {
+  bytes exam = 1; // 12-byte id
+  message MarksItem {
+    bytes student = 1; // 12-byte id
+    bytes subject = 2; // 12-byte id
+    optional sint64 mark = 3;
+  }
+  repeated MarksItem marks = 2;
+  optional sint64 why = 3;
+}
+message ExamWorkRework {
+  bytes exam = 1; // 12-byte id
+  optional bool typed = 2;
+}
 
 // ---- exam_setups (270) ----
 enum ExamSetupsAction {
@@ -4500,4 +4549,33 @@ enum ExamDutiesAction {
   EXAM_DUTIES_LIST = 0; // List (read)
   EXAM_DUTIES_MINE = 1; // View own (read)
   EXAM_DUTIES_VIEW = 2; // View (read)
+}
+
+// ---- exam_rules (275) ----
+enum ExamRulesAction {
+  EXAM_RULES_LIST = 0; // List (read)
+  EXAM_RULES_VIEW = 1; // View (read)
+}
+
+// ---- exam_sources (276) ----
+enum ExamSourcesAction {
+  EXAM_SOURCES_LIST = 0; // List (read)
+  EXAM_SOURCES_VIEW = 1; // View (read)
+}
+
+// ---- exam_takers (277) ----
+enum ExamTakersAction {
+  EXAM_TAKERS_LIST = 0; // List (read)
+  EXAM_TAKERS_VIEW = 1; // View (read)
+}
+
+// ---- exam_marks (278) ----
+enum ExamMarksAction {
+  EXAM_MARKS_LIST = 0; // List (read)
+  EXAM_MARKS_VIEW = 1; // View (read)
+}
+
+// ---- exam_mark_log (279) ----
+enum ExamMarkLogAction {
+  EXAM_MARK_LOG_VIEW = 0; // View (read)
 }

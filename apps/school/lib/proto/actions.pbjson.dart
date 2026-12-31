@@ -201,6 +201,11 @@ const Resource$json = {
     {'1': 'RESOURCE_EXAM_LOG', '2': 272},
     {'1': 'RESOURCE_EXAM_SITTINGS', '2': 273},
     {'1': 'RESOURCE_EXAM_DUTIES', '2': 274},
+    {'1': 'RESOURCE_EXAM_RULES', '2': 275},
+    {'1': 'RESOURCE_EXAM_SOURCES', '2': 276},
+    {'1': 'RESOURCE_EXAM_TAKERS', '2': 277},
+    {'1': 'RESOURCE_EXAM_MARKS', '2': 278},
+    {'1': 'RESOURCE_EXAM_MARK_LOG', '2': 279},
   ],
 };
 
@@ -282,7 +287,10 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     'IbChZSRVNPVVJDRV9TVEFURU1FTlRfTE9HEP0BEhQKD1JFU09VUkNFX0xFREdFUhD+ARIXChJS'
     'RVNPVVJDRV9FWEFNX1dPUksQ/wESGQoUUkVTT1VSQ0VfRVhBTV9TRVRVUFMQjgISGgoVUkVTT1'
     'VSQ0VfRVhBTV9FTlRSSUVTEI8CEhYKEVJFU09VUkNFX0VYQU1fTE9HEJACEhsKFlJFU09VUkNF'
-    'X0VYQU1fU0lUVElOR1MQkQISGQoUUkVTT1VSQ0VfRVhBTV9EVVRJRVMQkgI=');
+    'X0VYQU1fU0lUVElOR1MQkQISGQoUUkVTT1VSQ0VfRVhBTV9EVVRJRVMQkgISGAoTUkVTT1VSQ0'
+    'VfRVhBTV9SVUxFUxCTAhIaChVSRVNPVVJDRV9FWEFNX1NPVVJDRVMQlAISGQoUUkVTT1VSQ0Vf'
+    'RVhBTV9UQUtFUlMQlQISGAoTUkVTT1VSQ0VfRVhBTV9NQVJLUxCWAhIbChZSRVNPVVJDRV9FWE'
+    'FNX01BUktfTE9HEJcC');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -3016,6 +3024,10 @@ const ExamWorkAction$json = {
     {'1': 'EXAM_WORK_UNPUBLISH', '2': 10},
     {'1': 'EXAM_WORK_ACCEPT', '2': 11},
     {'1': 'EXAM_WORK_COMPOSE', '2': 12},
+    {'1': 'EXAM_WORK_SOURCES', '2': 13},
+    {'1': 'EXAM_WORK_EXTRA', '2': 14},
+    {'1': 'EXAM_WORK_MARK', '2': 15},
+    {'1': 'EXAM_WORK_REWORK', '2': 16},
   ],
 };
 
@@ -3026,7 +3038,9 @@ final $typed_data.Uint8List examWorkActionDescriptor = $convert.base64Decode(
     'T1JLX0VOVEVSEAQSFwoTRVhBTV9XT1JLX1RJTUVUQUJMRRAFEhIKDkVYQU1fV09SS19NT1ZFEA'
     'YSGAoURVhBTV9XT1JLX0lOVklHSUxBVEUQBxISCg5FWEFNX1dPUktfU1dBUBAIEhUKEUVYQU1f'
     'V09SS19QVUJMSVNIEAkSFwoTRVhBTV9XT1JLX1VOUFVCTElTSBAKEhQKEEVYQU1fV09SS19BQ0'
-    'NFUFQQCxIVChFFWEFNX1dPUktfQ09NUE9TRRAM');
+    'NFUFQQCxIVChFFWEFNX1dPUktfQ09NUE9TRRAMEhUKEUVYQU1fV09SS19TT1VSQ0VTEA0SEwoP'
+    'RVhBTV9XT1JLX0VYVFJBEA4SEgoORVhBTV9XT1JLX01BUksQDxIUChBFWEFNX1dPUktfUkVXT1'
+    'JLEBA=');
 
 @$core.Deprecated('Use examSetupsActionDescriptor instead')
 const ExamSetupsAction$json = {
@@ -3094,6 +3108,74 @@ const ExamDutiesAction$json = {
 final $typed_data.Uint8List examDutiesActionDescriptor = $convert.base64Decode(
     'ChBFeGFtRHV0aWVzQWN0aW9uEhQKEEVYQU1fRFVUSUVTX0xJU1QQABIUChBFWEFNX0RVVElFU1'
     '9NSU5FEAESFAoQRVhBTV9EVVRJRVNfVklFVxAC');
+
+@$core.Deprecated('Use examRulesActionDescriptor instead')
+const ExamRulesAction$json = {
+  '1': 'ExamRulesAction',
+  '2': [
+    {'1': 'EXAM_RULES_LIST', '2': 0},
+    {'1': 'EXAM_RULES_VIEW', '2': 1},
+  ],
+};
+
+/// Descriptor for `ExamRulesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List examRulesActionDescriptor = $convert.base64Decode(
+    'Cg9FeGFtUnVsZXNBY3Rpb24SEwoPRVhBTV9SVUxFU19MSVNUEAASEwoPRVhBTV9SVUxFU19WSU'
+    'VXEAE=');
+
+@$core.Deprecated('Use examSourcesActionDescriptor instead')
+const ExamSourcesAction$json = {
+  '1': 'ExamSourcesAction',
+  '2': [
+    {'1': 'EXAM_SOURCES_LIST', '2': 0},
+    {'1': 'EXAM_SOURCES_VIEW', '2': 1},
+  ],
+};
+
+/// Descriptor for `ExamSourcesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List examSourcesActionDescriptor = $convert.base64Decode(
+    'ChFFeGFtU291cmNlc0FjdGlvbhIVChFFWEFNX1NPVVJDRVNfTElTVBAAEhUKEUVYQU1fU09VUk'
+    'NFU19WSUVXEAE=');
+
+@$core.Deprecated('Use examTakersActionDescriptor instead')
+const ExamTakersAction$json = {
+  '1': 'ExamTakersAction',
+  '2': [
+    {'1': 'EXAM_TAKERS_LIST', '2': 0},
+    {'1': 'EXAM_TAKERS_VIEW', '2': 1},
+  ],
+};
+
+/// Descriptor for `ExamTakersAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List examTakersActionDescriptor = $convert.base64Decode(
+    'ChBFeGFtVGFrZXJzQWN0aW9uEhQKEEVYQU1fVEFLRVJTX0xJU1QQABIUChBFWEFNX1RBS0VSU1'
+    '9WSUVXEAE=');
+
+@$core.Deprecated('Use examMarksActionDescriptor instead')
+const ExamMarksAction$json = {
+  '1': 'ExamMarksAction',
+  '2': [
+    {'1': 'EXAM_MARKS_LIST', '2': 0},
+    {'1': 'EXAM_MARKS_VIEW', '2': 1},
+  ],
+};
+
+/// Descriptor for `ExamMarksAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List examMarksActionDescriptor = $convert.base64Decode(
+    'Cg9FeGFtTWFya3NBY3Rpb24SEwoPRVhBTV9NQVJLU19MSVNUEAASEwoPRVhBTV9NQVJLU19WSU'
+    'VXEAE=');
+
+@$core.Deprecated('Use examMarkLogActionDescriptor instead')
+const ExamMarkLogAction$json = {
+  '1': 'ExamMarkLogAction',
+  '2': [
+    {'1': 'EXAM_MARK_LOG_VIEW', '2': 0},
+  ],
+};
+
+/// Descriptor for `ExamMarkLogAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List examMarkLogActionDescriptor = $convert.base64Decode(
+    'ChFFeGFtTWFya0xvZ0FjdGlvbhIWChJFWEFNX01BUktfTE9HX1ZJRVcQAA==');
 
 @$core.Deprecated('Use membershipsInviteDescriptor instead')
 const MembershipsInvite$json = {
@@ -14096,9 +14178,11 @@ const ExamWorkStart$json = {
     {'1': 'ends', '3': 5, '4': 1, '5': 18, '10': 'ends'},
     {'1': 'kind', '3': 6, '4': 1, '5': 18, '10': 'kind'},
     {'1': 'plan', '3': 7, '4': 1, '5': 9, '9': 0, '10': 'plan', '17': true},
+    {'1': 'type', '3': 8, '4': 1, '5': 18, '9': 1, '10': 'type', '17': true},
   ],
   '8': [
     {'1': '_plan'},
+    {'1': '_type'},
   ],
 };
 
@@ -14106,8 +14190,8 @@ const ExamWorkStart$json = {
 final $typed_data.Uint8List examWorkStartDescriptor = $convert.base64Decode(
     'Cg1FeGFtV29ya1N0YXJ0Eg4KAmlkGAEgASgMUgJpZBISCgRuYW1lGAIgASgJUgRuYW1lEhIKBH'
     'Rlcm0YAyABKAxSBHRlcm0SFgoGc3RhcnRzGAQgASgSUgZzdGFydHMSEgoEZW5kcxgFIAEoElIE'
-    'ZW5kcxISCgRraW5kGAYgASgSUgRraW5kEhcKBHBsYW4YByABKAlIAFIEcGxhbogBAUIHCgVfcG'
-    'xhbg==');
+    'ZW5kcxISCgRraW5kGAYgASgSUgRraW5kEhcKBHBsYW4YByABKAlIAFIEcGxhbogBARIXCgR0eX'
+    'BlGAggASgSSAFSBHR5cGWIAQFCBwoFX3BsYW5CBwoFX3R5cGU=');
 
 @$core.Deprecated('Use examWorkSaveDescriptor instead')
 const ExamWorkSave$json = {
@@ -14509,3 +14593,160 @@ final $typed_data.Uint8List examWorkComposeDescriptor = $convert.base64Decode(
     'aWNrc0l0ZW1SBXBpY2tzEh8KCHZlcnNpb25zGAQgASgSSABSCHZlcnNpb25ziAEBGl4KCVBpY2'
     'tzSXRlbRIYCgdzdHVkZW50GAEgASgMUgdzdHVkZW50EhIKBGxpc3QYAiABKAlSBGxpc3QSGQoF'
     'cGFnZXMYAyABKBJIAFIFcGFnZXOIAQFCCAoGX3BhZ2VzQgsKCV92ZXJzaW9ucw==');
+
+@$core.Deprecated('Use examWorkSourcesDescriptor instead')
+const ExamWorkSources$json = {
+  '1': 'ExamWorkSources',
+  '2': [
+    {'1': 'exam', '3': 1, '4': 1, '5': 12, '10': 'exam'},
+    {
+      '1': 'sources',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.ExamWorkSources.SourcesItem',
+      '10': 'sources'
+    },
+    {
+      '1': 'missing',
+      '3': 3,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'missing',
+      '17': true
+    },
+    {'1': 'least', '3': 4, '4': 1, '5': 18, '9': 1, '10': 'least', '17': true},
+    {'1': 'agree', '3': 5, '4': 1, '5': 8, '9': 2, '10': 'agree', '17': true},
+  ],
+  '3': [ExamWorkSources_SourcesItem$json],
+  '8': [
+    {'1': '_missing'},
+    {'1': '_least'},
+    {'1': '_agree'},
+  ],
+};
+
+@$core.Deprecated('Use examWorkSourcesDescriptor instead')
+const ExamWorkSources_SourcesItem$json = {
+  '1': 'SourcesItem',
+  '2': [
+    {'1': 'source', '3': 1, '4': 1, '5': 12, '10': 'source'},
+    {'1': 'weight', '3': 2, '4': 1, '5': 18, '10': 'weight'},
+  ],
+};
+
+/// Descriptor for `ExamWorkSources`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List examWorkSourcesDescriptor = $convert.base64Decode(
+    'Cg9FeGFtV29ya1NvdXJjZXMSEgoEZXhhbRgBIAEoDFIEZXhhbRJHCgdzb3VyY2VzGAIgAygLMi'
+    '0uZWR1eGFsLnNjaG9vbC52MS5FeGFtV29ya1NvdXJjZXMuU291cmNlc0l0ZW1SB3NvdXJjZXMS'
+    'HQoHbWlzc2luZxgDIAEoEkgAUgdtaXNzaW5niAEBEhkKBWxlYXN0GAQgASgSSAFSBWxlYXN0iA'
+    'EBEhkKBWFncmVlGAUgASgISAJSBWFncmVliAEBGj0KC1NvdXJjZXNJdGVtEhYKBnNvdXJjZRgB'
+    'IAEoDFIGc291cmNlEhYKBndlaWdodBgCIAEoElIGd2VpZ2h0QgoKCF9taXNzaW5nQggKBl9sZW'
+    'FzdEIICgZfYWdyZWU=');
+
+@$core.Deprecated('Use examWorkExtraDescriptor instead')
+const ExamWorkExtra$json = {
+  '1': 'ExamWorkExtra',
+  '2': [
+    {'1': 'exam', '3': 1, '4': 1, '5': 12, '10': 'exam'},
+    {'1': 'base', '3': 2, '4': 1, '5': 12, '10': 'base'},
+    {'1': 'count', '3': 3, '4': 1, '5': 18, '10': 'count'},
+    {'1': 'below', '3': 4, '4': 1, '5': 18, '9': 0, '10': 'below', '17': true},
+    {'1': 'cap', '3': 5, '4': 1, '5': 18, '9': 1, '10': 'cap', '17': true},
+    {
+      '1': 'students',
+      '3': 6,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.ExamWorkExtra.StudentsItem',
+      '10': 'students'
+    },
+    {'1': 'agree', '3': 7, '4': 1, '5': 8, '9': 2, '10': 'agree', '17': true},
+  ],
+  '3': [ExamWorkExtra_StudentsItem$json],
+  '8': [
+    {'1': '_below'},
+    {'1': '_cap'},
+    {'1': '_agree'},
+  ],
+};
+
+@$core.Deprecated('Use examWorkExtraDescriptor instead')
+const ExamWorkExtra_StudentsItem$json = {
+  '1': 'StudentsItem',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'subject', '3': 2, '4': 1, '5': 12, '10': 'subject'},
+    {'1': 'why', '3': 3, '4': 1, '5': 18, '10': 'why'},
+  ],
+};
+
+/// Descriptor for `ExamWorkExtra`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List examWorkExtraDescriptor = $convert.base64Decode(
+    'Cg1FeGFtV29ya0V4dHJhEhIKBGV4YW0YASABKAxSBGV4YW0SEgoEYmFzZRgCIAEoDFIEYmFzZR'
+    'IUCgVjb3VudBgDIAEoElIFY291bnQSGQoFYmVsb3cYBCABKBJIAFIFYmVsb3eIAQESFQoDY2Fw'
+    'GAUgASgSSAFSA2NhcIgBARJICghzdHVkZW50cxgGIAMoCzIsLmVkdXhhbC5zY2hvb2wudjEuRX'
+    'hhbVdvcmtFeHRyYS5TdHVkZW50c0l0ZW1SCHN0dWRlbnRzEhkKBWFncmVlGAcgASgISAJSBWFn'
+    'cmVliAEBGlQKDFN0dWRlbnRzSXRlbRIYCgdzdHVkZW50GAEgASgMUgdzdHVkZW50EhgKB3N1Ym'
+    'plY3QYAiABKAxSB3N1YmplY3QSEAoDd2h5GAMgASgSUgN3aHlCCAoGX2JlbG93QgYKBF9jYXBC'
+    'CAoGX2FncmVl');
+
+@$core.Deprecated('Use examWorkMarkDescriptor instead')
+const ExamWorkMark$json = {
+  '1': 'ExamWorkMark',
+  '2': [
+    {'1': 'exam', '3': 1, '4': 1, '5': 12, '10': 'exam'},
+    {
+      '1': 'marks',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.ExamWorkMark.MarksItem',
+      '10': 'marks'
+    },
+    {'1': 'why', '3': 3, '4': 1, '5': 18, '9': 0, '10': 'why', '17': true},
+  ],
+  '3': [ExamWorkMark_MarksItem$json],
+  '8': [
+    {'1': '_why'},
+  ],
+};
+
+@$core.Deprecated('Use examWorkMarkDescriptor instead')
+const ExamWorkMark_MarksItem$json = {
+  '1': 'MarksItem',
+  '2': [
+    {'1': 'student', '3': 1, '4': 1, '5': 12, '10': 'student'},
+    {'1': 'subject', '3': 2, '4': 1, '5': 12, '10': 'subject'},
+    {'1': 'mark', '3': 3, '4': 1, '5': 18, '9': 0, '10': 'mark', '17': true},
+  ],
+  '8': [
+    {'1': '_mark'},
+  ],
+};
+
+/// Descriptor for `ExamWorkMark`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List examWorkMarkDescriptor = $convert.base64Decode(
+    'CgxFeGFtV29ya01hcmsSEgoEZXhhbRgBIAEoDFIEZXhhbRI+CgVtYXJrcxgCIAMoCzIoLmVkdX'
+    'hhbC5zY2hvb2wudjEuRXhhbVdvcmtNYXJrLk1hcmtzSXRlbVIFbWFya3MSFQoDd2h5GAMgASgS'
+    'SABSA3doeYgBARphCglNYXJrc0l0ZW0SGAoHc3R1ZGVudBgBIAEoDFIHc3R1ZGVudBIYCgdzdW'
+    'JqZWN0GAIgASgMUgdzdWJqZWN0EhcKBG1hcmsYAyABKBJIAFIEbWFya4gBAUIHCgVfbWFya0IG'
+    'CgRfd2h5');
+
+@$core.Deprecated('Use examWorkReworkDescriptor instead')
+const ExamWorkRework$json = {
+  '1': 'ExamWorkRework',
+  '2': [
+    {'1': 'exam', '3': 1, '4': 1, '5': 12, '10': 'exam'},
+    {'1': 'typed', '3': 2, '4': 1, '5': 8, '9': 0, '10': 'typed', '17': true},
+  ],
+  '8': [
+    {'1': '_typed'},
+  ],
+};
+
+/// Descriptor for `ExamWorkRework`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List examWorkReworkDescriptor = $convert.base64Decode(
+    'Cg5FeGFtV29ya1Jld29yaxISCgRleGFtGAEgASgMUgRleGFtEhkKBXR5cGVkGAIgASgISABSBX'
+    'R5cGVkiAEBQggKBl90eXBlZA==');

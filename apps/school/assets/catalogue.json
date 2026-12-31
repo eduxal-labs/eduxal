@@ -743,6 +743,13 @@
    "of": 272,
    "of_name": "exam_log",
    "label": "I am author of an exam_log"
+  },
+  {
+   "key": "exam_mark_log.staff.id",
+   "name": "author",
+   "of": 279,
+   "of_name": "exam_mark_log",
+   "label": "I am author of an exam_mark_log"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -4041,6 +4048,12 @@
       "n": 10,
       "name": "timetable",
       "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "type",
+      "type": "int",
       "nullable": true
      }
     ]
@@ -18671,6 +18684,34 @@
      "label": "Put the questions on a paper",
      "kind": "write",
      "message": "ExamWorkCompose"
+    },
+    {
+     "n": 13,
+     "key": "sources",
+     "label": "Set what an exam is made of",
+     "kind": "write",
+     "message": "ExamWorkSources"
+    },
+    {
+     "n": 14,
+     "key": "extra",
+     "label": "Set a supplementary exam",
+     "kind": "write",
+     "message": "ExamWorkExtra"
+    },
+    {
+     "n": 15,
+     "key": "mark",
+     "label": "Type the marks of an exam",
+     "kind": "write",
+     "message": "ExamWorkMark"
+    },
+    {
+     "n": 16,
+     "key": "rework",
+     "label": "Work the marks out again",
+     "kind": "write",
+     "message": "ExamWorkRework"
     }
    ]
   },
@@ -19055,6 +19096,442 @@
      "conditional": true
     }
    ]
+  },
+  {
+   "n": 275,
+   "name": "exam_rules",
+   "table": {
+    "synced": true,
+    "pk": [
+     "exam"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "type",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "base",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "count",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "below",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "cap",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "missing",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "least",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "agreed",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 276,
+   "name": "exam_sources",
+   "table": {
+    "synced": true,
+    "pk": [
+     "exam",
+     "source"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "source",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "weight",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 277,
+   "name": "exam_takers",
+   "table": {
+    "synced": true,
+    "pk": [
+     "exam",
+     "student",
+     "subject"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "exam"
+     ],
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "why",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 278,
+   "name": "exam_marks",
+   "table": {
+    "synced": true,
+    "pk": [
+     "exam",
+     "student",
+     "subject"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "exam"
+     ],
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "mark",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "worked",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "first",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "second",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "parts",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "flags",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "changed",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "staff",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 11,
+      "name": "at",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 12,
+      "name": "changes",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 13,
+      "name": "report",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 14,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 279,
+   "name": "exam_mark_log",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "exam"
+     ],
+     [
+      "student"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "subject",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "before",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "after",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "why",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "at",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -19105,7 +19582,7 @@
   "CREATE TABLE IF NOT EXISTS \"homeworks\" (\"id\" BLOB NOT NULL, \"allocation\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"due\" INTEGER, \"content\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"minutes\" INTEGER, \"shared\" INTEGER, \"accepted\" INTEGER, \"list\" TEXT, \"locked\" TEXT, \"pages\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"homeworks_allocation\" ON \"homeworks\" (\"allocation\")",
   "CREATE TABLE IF NOT EXISTS \"coverage\" (\"homework\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, PRIMARY KEY (\"homework\", \"item\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"exams\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"kind\" INTEGER, \"timetable\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"exams\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"term\" BLOB NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"kind\" INTEGER, \"timetable\" INTEGER, \"type\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"exams_term\" ON \"exams\" (\"term\")",
   "CREATE TABLE IF NOT EXISTS \"papers\" (\"id\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"format\" BLOB, \"marks\" INTEGER NOT NULL, \"date\" INTEGER, \"content\" BLOB, \"name\" TEXT, \"minutes\" INTEGER, \"position\" INTEGER, \"accepted\" INTEGER, \"versions\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"papers_exam\" ON \"papers\" (\"exam\")",
@@ -19409,6 +19886,17 @@
   "CREATE INDEX IF NOT EXISTS \"exam_sittings_exam\" ON \"exam_sittings\" (\"exam\")",
   "CREATE TABLE IF NOT EXISTS \"exam_duties\" (\"sitting\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"invigilator\" BLOB, \"room\" TEXT, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"sitting\", \"stream\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"exam_duties_invigilator\" ON \"exam_duties\" (\"invigilator\")",
-  "CREATE INDEX IF NOT EXISTS \"exam_duties_stream\" ON \"exam_duties\" (\"stream\")"
+  "CREATE INDEX IF NOT EXISTS \"exam_duties_stream\" ON \"exam_duties\" (\"stream\")",
+  "CREATE TABLE IF NOT EXISTS \"exam_rules\" (\"exam\" BLOB NOT NULL, \"type\" INTEGER NOT NULL, \"base\" BLOB, \"count\" INTEGER, \"below\" INTEGER, \"cap\" INTEGER, \"missing\" INTEGER, \"least\" INTEGER, \"agreed\" INTEGER, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"exam\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"exam_sources\" (\"exam\" BLOB NOT NULL, \"source\" BLOB NOT NULL, \"weight\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"exam\", \"source\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"exam_takers\" (\"exam\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"why\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"exam\", \"student\", \"subject\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exam_takers_exam\" ON \"exam_takers\" (\"exam\")",
+  "CREATE INDEX IF NOT EXISTS \"exam_takers_student\" ON \"exam_takers\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"exam_marks\" (\"exam\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"mark\" INTEGER, \"worked\" INTEGER, \"first\" INTEGER, \"second\" INTEGER, \"parts\" TEXT, \"flags\" INTEGER NOT NULL, \"changed\" INTEGER NOT NULL, \"staff\" BLOB, \"at\" INTEGER, \"changes\" INTEGER NOT NULL, \"report\" BLOB, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"exam\", \"student\", \"subject\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exam_marks_exam\" ON \"exam_marks\" (\"exam\")",
+  "CREATE INDEX IF NOT EXISTS \"exam_marks_student\" ON \"exam_marks\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"exam_mark_log\" (\"id\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"before\" INTEGER, \"after\" INTEGER, \"why\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"at\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exam_mark_log_exam\" ON \"exam_mark_log\" (\"exam\")",
+  "CREATE INDEX IF NOT EXISTS \"exam_mark_log_student\" ON \"exam_mark_log\" (\"student\")"
  ]
 }

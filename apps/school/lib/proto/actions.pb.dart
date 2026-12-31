@@ -45720,6 +45720,7 @@ class ExamWorkStart extends $pb.GeneratedMessage {
     $fixnum.Int64? ends,
     $fixnum.Int64? kind,
     $core.String? plan,
+    $fixnum.Int64? type,
   }) {
     final result = ExamWorkStart._();
     if (id != null) result.id = id;
@@ -45729,6 +45730,7 @@ class ExamWorkStart extends $pb.GeneratedMessage {
     if (ends != null) result.ends = ends;
     if (kind != null) result.kind = kind;
     if (plan != null) result.plan = plan;
+    if (type != null) result.type = type;
     return result;
   }
 
@@ -45758,6 +45760,8 @@ class ExamWorkStart extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOS(7, _omitFieldNames ? '' : 'plan')
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'type', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -45844,6 +45848,15 @@ class ExamWorkStart extends $pb.GeneratedMessage {
   $core.bool hasPlan() => $_has(6);
   @$pb.TagNumber(7)
   void clearPlan() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get type => $_getI64(7);
+  @$pb.TagNumber(8)
+  set type($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasType() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearType() => $_clearField(8);
 }
 
 class ExamWorkSave extends $pb.GeneratedMessage {
@@ -47445,6 +47458,645 @@ class ExamWorkCompose extends $pb.GeneratedMessage {
   $core.bool hasVersions() => $_has(3);
   @$pb.TagNumber(4)
   void clearVersions() => $_clearField(4);
+}
+
+class ExamWorkSources_SourcesItem extends $pb.GeneratedMessage {
+  factory ExamWorkSources_SourcesItem({
+    $core.List<$core.int>? source,
+    $fixnum.Int64? weight,
+  }) {
+    final result = ExamWorkSources_SourcesItem._();
+    if (source != null) result.source = source;
+    if (weight != null) result.weight = weight;
+    return result;
+  }
+
+  ExamWorkSources_SourcesItem._();
+
+  factory ExamWorkSources_SourcesItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkSources_SourcesItem()..mergeFromBuffer(data, registry);
+  factory ExamWorkSources_SourcesItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkSources_SourcesItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkSources.SourcesItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkSources_SourcesItem.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'source', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'weight', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkSources_SourcesItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkSources_SourcesItem copyWith(
+          void Function(ExamWorkSources_SourcesItem) updates) =>
+      super.copyWith(
+              (message) => updates(message as ExamWorkSources_SourcesItem))
+          as ExamWorkSources_SourcesItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ExamWorkSources_SourcesItem() / ExamWorkSources_SourcesItem.new instead')
+  static ExamWorkSources_SourcesItem create() =>
+      ExamWorkSources_SourcesItem._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ExamWorkSources_SourcesItem._();
+  @$core.override
+  ExamWorkSources_SourcesItem createEmptyInstance() =>
+      ExamWorkSources_SourcesItem._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkSources_SourcesItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExamWorkSources_SourcesItem>(
+          ExamWorkSources_SourcesItem.$_createMessage);
+  static ExamWorkSources_SourcesItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get source => $_getN(0);
+  @$pb.TagNumber(1)
+  set source($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSource() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get weight => $_getI64(1);
+  @$pb.TagNumber(2)
+  set weight($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWeight() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWeight() => $_clearField(2);
+}
+
+class ExamWorkSources extends $pb.GeneratedMessage {
+  factory ExamWorkSources({
+    $core.List<$core.int>? exam,
+    $core.Iterable<ExamWorkSources_SourcesItem>? sources,
+    $fixnum.Int64? missing,
+    $fixnum.Int64? least,
+    $core.bool? agree,
+  }) {
+    final result = ExamWorkSources._();
+    if (exam != null) result.exam = exam;
+    if (sources != null) result.sources.addAll(sources);
+    if (missing != null) result.missing = missing;
+    if (least != null) result.least = least;
+    if (agree != null) result.agree = agree;
+    return result;
+  }
+
+  ExamWorkSources._();
+
+  factory ExamWorkSources.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkSources()..mergeFromBuffer(data, registry);
+  factory ExamWorkSources.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkSources()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkSources',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkSources.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'exam', $pb.PbFieldType.OY)
+    ..pPM<ExamWorkSources_SourcesItem>(2, _omitFieldNames ? '' : 'sources',
+        subBuilder: ExamWorkSources_SourcesItem.$_createMessage)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'missing', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'least', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(5, _omitFieldNames ? '' : 'agree')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkSources clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkSources copyWith(void Function(ExamWorkSources) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkSources))
+          as ExamWorkSources;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExamWorkSources() / ExamWorkSources.new instead')
+  static ExamWorkSources create() => ExamWorkSources._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkSources._();
+  @$core.override
+  ExamWorkSources createEmptyInstance() => ExamWorkSources._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkSources getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExamWorkSources>(
+          ExamWorkSources.$_createMessage);
+  static ExamWorkSources? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get exam => $_getN(0);
+  @$pb.TagNumber(1)
+  set exam($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasExam() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearExam() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<ExamWorkSources_SourcesItem> get sources => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get missing => $_getI64(2);
+  @$pb.TagNumber(3)
+  set missing($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMissing() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMissing() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get least => $_getI64(3);
+  @$pb.TagNumber(4)
+  set least($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLeast() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLeast() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get agree => $_getBF(4);
+  @$pb.TagNumber(5)
+  set agree($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAgree() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAgree() => $_clearField(5);
+}
+
+class ExamWorkExtra_StudentsItem extends $pb.GeneratedMessage {
+  factory ExamWorkExtra_StudentsItem({
+    $core.List<$core.int>? student,
+    $core.List<$core.int>? subject,
+    $fixnum.Int64? why,
+  }) {
+    final result = ExamWorkExtra_StudentsItem._();
+    if (student != null) result.student = student;
+    if (subject != null) result.subject = subject;
+    if (why != null) result.why = why;
+    return result;
+  }
+
+  ExamWorkExtra_StudentsItem._();
+
+  factory ExamWorkExtra_StudentsItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkExtra_StudentsItem()..mergeFromBuffer(data, registry);
+  factory ExamWorkExtra_StudentsItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkExtra_StudentsItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkExtra.StudentsItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkExtra_StudentsItem.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'student', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'why', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkExtra_StudentsItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkExtra_StudentsItem copyWith(
+          void Function(ExamWorkExtra_StudentsItem) updates) =>
+      super.copyWith(
+              (message) => updates(message as ExamWorkExtra_StudentsItem))
+          as ExamWorkExtra_StudentsItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ExamWorkExtra_StudentsItem() / ExamWorkExtra_StudentsItem.new instead')
+  static ExamWorkExtra_StudentsItem create() => ExamWorkExtra_StudentsItem._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ExamWorkExtra_StudentsItem._();
+  @$core.override
+  ExamWorkExtra_StudentsItem createEmptyInstance() =>
+      ExamWorkExtra_StudentsItem._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkExtra_StudentsItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExamWorkExtra_StudentsItem>(
+          ExamWorkExtra_StudentsItem.$_createMessage);
+  static ExamWorkExtra_StudentsItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get student => $_getN(0);
+  @$pb.TagNumber(1)
+  set student($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStudent() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStudent() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get subject => $_getN(1);
+  @$pb.TagNumber(2)
+  set subject($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSubject() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSubject() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get why => $_getI64(2);
+  @$pb.TagNumber(3)
+  set why($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWhy() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWhy() => $_clearField(3);
+}
+
+class ExamWorkExtra extends $pb.GeneratedMessage {
+  factory ExamWorkExtra({
+    $core.List<$core.int>? exam,
+    $core.List<$core.int>? base,
+    $fixnum.Int64? count,
+    $fixnum.Int64? below,
+    $fixnum.Int64? cap,
+    $core.Iterable<ExamWorkExtra_StudentsItem>? students,
+    $core.bool? agree,
+  }) {
+    final result = ExamWorkExtra._();
+    if (exam != null) result.exam = exam;
+    if (base != null) result.base = base;
+    if (count != null) result.count = count;
+    if (below != null) result.below = below;
+    if (cap != null) result.cap = cap;
+    if (students != null) result.students.addAll(students);
+    if (agree != null) result.agree = agree;
+    return result;
+  }
+
+  ExamWorkExtra._();
+
+  factory ExamWorkExtra.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkExtra()..mergeFromBuffer(data, registry);
+  factory ExamWorkExtra.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkExtra()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkExtra',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkExtra.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'exam', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'base', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'count', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'below', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'cap', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..pPM<ExamWorkExtra_StudentsItem>(6, _omitFieldNames ? '' : 'students',
+        subBuilder: ExamWorkExtra_StudentsItem.$_createMessage)
+    ..aOB(7, _omitFieldNames ? '' : 'agree')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkExtra clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkExtra copyWith(void Function(ExamWorkExtra) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkExtra))
+          as ExamWorkExtra;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExamWorkExtra() / ExamWorkExtra.new instead')
+  static ExamWorkExtra create() => ExamWorkExtra._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkExtra._();
+  @$core.override
+  ExamWorkExtra createEmptyInstance() => ExamWorkExtra._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkExtra getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExamWorkExtra>(
+          ExamWorkExtra.$_createMessage);
+  static ExamWorkExtra? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get exam => $_getN(0);
+  @$pb.TagNumber(1)
+  set exam($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasExam() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearExam() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get base => $_getN(1);
+  @$pb.TagNumber(2)
+  set base($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasBase() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearBase() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get count => $_getI64(2);
+  @$pb.TagNumber(3)
+  set count($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCount() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCount() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get below => $_getI64(3);
+  @$pb.TagNumber(4)
+  set below($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBelow() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBelow() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get cap => $_getI64(4);
+  @$pb.TagNumber(5)
+  set cap($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCap() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCap() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<ExamWorkExtra_StudentsItem> get students => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $core.bool get agree => $_getBF(6);
+  @$pb.TagNumber(7)
+  set agree($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAgree() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAgree() => $_clearField(7);
+}
+
+class ExamWorkMark_MarksItem extends $pb.GeneratedMessage {
+  factory ExamWorkMark_MarksItem({
+    $core.List<$core.int>? student,
+    $core.List<$core.int>? subject,
+    $fixnum.Int64? mark,
+  }) {
+    final result = ExamWorkMark_MarksItem._();
+    if (student != null) result.student = student;
+    if (subject != null) result.subject = subject;
+    if (mark != null) result.mark = mark;
+    return result;
+  }
+
+  ExamWorkMark_MarksItem._();
+
+  factory ExamWorkMark_MarksItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkMark_MarksItem()..mergeFromBuffer(data, registry);
+  factory ExamWorkMark_MarksItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkMark_MarksItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkMark.MarksItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkMark_MarksItem.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'student', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'mark', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkMark_MarksItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkMark_MarksItem copyWith(
+          void Function(ExamWorkMark_MarksItem) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkMark_MarksItem))
+          as ExamWorkMark_MarksItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ExamWorkMark_MarksItem() / ExamWorkMark_MarksItem.new instead')
+  static ExamWorkMark_MarksItem create() => ExamWorkMark_MarksItem._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkMark_MarksItem._();
+  @$core.override
+  ExamWorkMark_MarksItem createEmptyInstance() => ExamWorkMark_MarksItem._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkMark_MarksItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExamWorkMark_MarksItem>(
+          ExamWorkMark_MarksItem.$_createMessage);
+  static ExamWorkMark_MarksItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get student => $_getN(0);
+  @$pb.TagNumber(1)
+  set student($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStudent() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStudent() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get subject => $_getN(1);
+  @$pb.TagNumber(2)
+  set subject($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSubject() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSubject() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get mark => $_getI64(2);
+  @$pb.TagNumber(3)
+  set mark($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMark() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMark() => $_clearField(3);
+}
+
+class ExamWorkMark extends $pb.GeneratedMessage {
+  factory ExamWorkMark({
+    $core.List<$core.int>? exam,
+    $core.Iterable<ExamWorkMark_MarksItem>? marks,
+    $fixnum.Int64? why,
+  }) {
+    final result = ExamWorkMark._();
+    if (exam != null) result.exam = exam;
+    if (marks != null) result.marks.addAll(marks);
+    if (why != null) result.why = why;
+    return result;
+  }
+
+  ExamWorkMark._();
+
+  factory ExamWorkMark.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkMark()..mergeFromBuffer(data, registry);
+  factory ExamWorkMark.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkMark()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkMark',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkMark.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'exam', $pb.PbFieldType.OY)
+    ..pPM<ExamWorkMark_MarksItem>(2, _omitFieldNames ? '' : 'marks',
+        subBuilder: ExamWorkMark_MarksItem.$_createMessage)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'why', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkMark clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkMark copyWith(void Function(ExamWorkMark) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkMark))
+          as ExamWorkMark;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExamWorkMark() / ExamWorkMark.new instead')
+  static ExamWorkMark create() => ExamWorkMark._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkMark._();
+  @$core.override
+  ExamWorkMark createEmptyInstance() => ExamWorkMark._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkMark getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExamWorkMark>(
+          ExamWorkMark.$_createMessage);
+  static ExamWorkMark? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get exam => $_getN(0);
+  @$pb.TagNumber(1)
+  set exam($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasExam() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearExam() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<ExamWorkMark_MarksItem> get marks => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get why => $_getI64(2);
+  @$pb.TagNumber(3)
+  set why($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWhy() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWhy() => $_clearField(3);
+}
+
+class ExamWorkRework extends $pb.GeneratedMessage {
+  factory ExamWorkRework({
+    $core.List<$core.int>? exam,
+    $core.bool? typed,
+  }) {
+    final result = ExamWorkRework._();
+    if (exam != null) result.exam = exam;
+    if (typed != null) result.typed = typed;
+    return result;
+  }
+
+  ExamWorkRework._();
+
+  factory ExamWorkRework.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkRework()..mergeFromBuffer(data, registry);
+  factory ExamWorkRework.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkRework()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkRework',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkRework.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'exam', $pb.PbFieldType.OY)
+    ..aOB(2, _omitFieldNames ? '' : 'typed')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkRework clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkRework copyWith(void Function(ExamWorkRework) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkRework))
+          as ExamWorkRework;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExamWorkRework() / ExamWorkRework.new instead')
+  static ExamWorkRework create() => ExamWorkRework._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkRework._();
+  @$core.override
+  ExamWorkRework createEmptyInstance() => ExamWorkRework._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkRework getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExamWorkRework>(
+          ExamWorkRework.$_createMessage);
+  static ExamWorkRework? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get exam => $_getN(0);
+  @$pb.TagNumber(1)
+  set exam($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasExam() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearExam() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get typed => $_getBF(1);
+  @$pb.TagNumber(2)
+  set typed($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTyped() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTyped() => $_clearField(2);
 }
 
 const $core.bool _omitFieldNames =
