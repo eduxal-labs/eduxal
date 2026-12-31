@@ -12,6 +12,9 @@ import '../data/days.dart';
 import '../data/ids.dart';
 import '../online/practice.dart' show TaskPage;
 import '../proto/actions.pb.dart';
+import '../timetable/tt_data.dart' show TtBook;
+import '../timetable/tt_grid.dart' show TtGridBox;
+import '../timetable/tt_views.dart' show TtViewKind, studentLayout;
 import '../ui/kit.dart';
 import '../ui/photo.dart' show ScanView;
 import '../ui/scope.dart';
@@ -406,12 +409,27 @@ class ResultPage extends StatelessWidget {
 
 // ---------- timetable ----------
 
+/// The child's week as everywhere else: times along the top, days down the left. The published timetable of the term that is on now, or
+/// of the latest one.
+Widget _childWeek(SchoolCtx s, Kid k) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final id = s.db.value(
+    '''SELECT t.id FROM timetables t LEFT JOIN terms tm ON tm.id = t.term
+       WHERE t.status = 1 AND EXISTS (SELECT 1 FROM slots sl JOIN allocations a ON a.id = sl.allocation WHERE sl.timetable = t.id AND a.stream = ?)
+       ORDER BY (coalesce(tm.starts, 0) <= ? AND coalesce(tm.ends, 0) >= ?) DESC, tm.starts DESC LIMIT 1''',
+    [bytesOf(k.stream!), now, now],
+  );
+  if (id == null) return const SizedBox.shrink();
+  final book = TtBook.load(s.db, hexOf(id), weekdays: teachingWeekdays(readDays(s.db)), student: k.id);
+  return TtGridBox(book: book, layout: studentLayout(book, k.stream!), kind: TtViewKind.grades);
+}
+
 class TimetablePage extends StatelessWidget {
   const TimetablePage({super.key, required this.kid});
   final String kid;
   @override
   Widget build(BuildContext context) => SchoolWatch<(Kid, Week, List<Teacher>)?>(
-    tables: const {'slots', 'periods', 'timetables', 'allocations', 'subjects', 'users', 'relations'},
+    tables: const {'slots', 'periods', 'timetables', 'allocations', 'subjects', 'users', 'relations', 'takes', 'joints', 'joint_members', 'joint_students', 'terms'},
     query: (db, s) {
       final k = kidOf(db, kid);
       return k == null ? null : (k, weekOf(db, k), teachersOf(db, k, s.me));
@@ -477,7 +495,7 @@ class TimetablePage extends StatelessWidget {
         rail: railOf(context, [
           Group(title: 'Teachers', top: 0, children: [for (final t in teachers) teacherRow(context, t)]),
         ]),
-        children: [WeekGrid(week: week)],
+        children: [const SizedBox(height: 14), _childWeek(School.of(context), k)],
       );
     },
   );

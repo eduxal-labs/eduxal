@@ -15,15 +15,18 @@ import '../data/days.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
-import '../screens/office_a_common.dart' show hm, narrow;
-import '../screens/office_a_terms.dart';
+import '../screens/office_a_common.dart' show narrow;
 import '../screens/office_b_common.dart' show Field, PickField;
+import '../screens/school_timetable.dart' show TimetablePage;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import 'joint_solver.dart';
 import 'limits.dart';
 import 'solver.dart';
+import 'tt_data.dart' show TtBook;
+import 'tt_grid.dart';
+import 'tt_views.dart';
 
 const _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -54,24 +57,6 @@ class GenData {
   late final Map<String, List<TtPeriod>> periods = {
     for (final s in input.streams) s.id: [...s.periods]..sort((a, b) => a.position.compareTo(b.position)),
   };
-
-  /// Every period by id, short-day ones too.
-  late final Map<String, TtPeriod> anyPeriod = {
-    for (final s in input.streams) ...{
-      for (final p in s.periods) p.id: p,
-      for (final ps in s.byDay.values)
-        for (final p in ps) p.id: p,
-    },
-  };
-
-  /// The row of the full bell times a lesson shows in: its own period, or on a short day the one
-  /// in the same place (position).
-  String? rowOf(String stream, String period) {
-    final ps = periods[stream] ?? const <TtPeriod>[];
-    if (ps.any((p) => p.id == period)) return period;
-    final p = anyPeriod[period];
-    return p == null ? null : ps.where((x) => x.position == p.position).firstOrNull?.id;
-  }
 }
 
 final _heavy = RegExp(r'math|science|physics|chemistry|biology', caseSensitive: false);
@@ -511,7 +496,7 @@ class _GeneratePageState extends State<GeneratePage> {
         },
       ),
     );
-    final grid = byTeacher ? _teacherGrid(d, r, te, wide) : _classGrid(d, r, st, wide);
+    final grid = byTeacher ? _teacherGrid(d, r, te) : _classGrid(d, r, st);
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Column(
@@ -539,231 +524,41 @@ class _GeneratePageState extends State<GeneratePage> {
     );
   }
 
-  Widget _classGrid(GenData d, TtResult r, String? st, bool wide) {
+  Widget _classGrid(GenData d, TtResult r, String? st) {
     if (st == null) return const Note('No classes yet.', tint: Tint.muted);
-    final periods = d.periods[st] ?? const <TtPeriod>[];
-    if (periods.where((p) => p.kind == 0).isEmpty)
+    if ((d.periods[st] ?? const <TtPeriod>[]).where((p) => p.kind == 0).isEmpty)
       return const Note('This class has no bell times with lessons yet. Set them in the first step of making a timetable.', tint: Tint.amber);
-    final cells = <String, _Cell>{};
-    for (final p in r.placements) {
-      if (p.stream != st) continue;
-      final a = d.allocs[p.allocation];
-      final who = a?.teacherName ?? '';
-      final row = d.rowOf(st, p.period);
-      if (row == null) continue;
-      cells['${p.day}:$row'] = _Cell(a?.subject ?? 'Lesson', wide ? who : who.split(' ').first, p.span, a?.subject ?? '', p.kept);
-    }
-    return _WeekGrid(periods: periods, days: d.input.days, cells: cells, wide: wide, colorOf: _colorFor);
+    final book = _bookOf(d, r);
+    return _grid(book, studentLayout(book, st), TtViewKind.grades);
   }
 
-  Widget _teacherGrid(GenData d, TtResult r, String? te, bool wide) {
+  Widget _teacherGrid(GenData d, TtResult r, String? te) {
     if (te == null) return const Note('No teachers yet.', tint: Tint.muted);
-    final mine = [
-      for (final p in r.placements)
-        if (d.allocs[p.allocation]?.teacher == te) p,
-    ];
-    // rows: the bell times most of this teacher's classes follow
-    final counts = <List<TtPeriod>, int>{};
-    for (final a in d.allocs.values.where((a) => a.teacher == te)) {
-      final ps = d.periods[a.stream];
-      if (ps != null && ps.isNotEmpty) counts[ps] = (counts[ps] ?? 0) + 1;
-    }
-    if (counts.isEmpty) return const Note('None of this teacher’s classes has bell times yet.', tint: Tint.muted);
-    final rows = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
-    final cells = <String, _Cell>{};
-    for (final p in mine) {
-      final a = d.allocs[p.allocation]!;
-      final first = d.anyPeriod[p.period];
-      if (first == null) continue;
-      // same period, or the row its time overlaps (another bell schedule)
-      final row =
-          rows.where((x) => x.id == p.period).firstOrNull ?? rows.where((x) => x.kind == 0 && x.starts < first.ends && first.starts < x.ends).firstOrNull;
-      if (row == null) continue;
-      // classes with their own times can put two of a teacher's lessons (one after the other) in one row of these: both show
-      final key = '${p.day}:${row.id}', have = cells[key];
-      final who = d.streams[p.stream] ?? '';
-      cells[key] = have == null
-          ? _Cell(a.subject, who, p.span, a.subject, p.kept)
-          : _Cell('${have.title}, ${a.subject}', '${have.sub}, $who', max(have.span, p.span), have.subject, have.kept && p.kept);
-    }
-    return _WeekGrid(periods: rows, days: d.input.days, cells: cells, wide: wide, colorOf: _colorFor);
+    final book = _bookOf(d, r);
+    return _grid(book, teacherLayout(book, te), TtViewKind.teacher);
   }
 
-  final _colors = <String, int>{};
-  (Color, Color) _colorFor(String subject) => _palette[_colors.putIfAbsent(subject, () => _colors.length) % _palette.length];
-}
+  TtBook? _book;
+  TtResult? _bookFor;
 
-const _palette = [
-  (Color(0xFFE3F2EF), Color(0xFF00594F)),
-  (Color(0xFFE8ECFA), Color(0xFF26338A)),
-  (Color(0xFFFFF1DC), Color(0xFF7A4A00)),
-  (Color(0xFFF7E6EF), Color(0xFF7D1F4E)),
-  (Color(0xFFEAF4DF), Color(0xFF3C5E12)),
-  (Color(0xFFEDE7F8), Color(0xFF4B2C86)),
-  (Color(0xFFFCE9E4), Color(0xFF8A2C14)),
-  (Color(0xFFE4F1FA), Color(0xFF0D4F78)),
-  (Color(0xFFF3F0E2), Color(0xFF5C5212)),
-  (Color(0xFFEFEFEF), Color(0xFF3D4366)),
-];
-
-class _Cell {
-  const _Cell(this.title, this.sub, this.span, this.subject, this.kept);
-  final String title;
-  final String sub;
-  final int span;
-  final String subject;
-  final bool kept;
-}
-
-/// "Integrated Science" -> "IS", "Mathematics" -> "Math.", "English" stays.
-String _short(String s) {
-  final words = s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-  if (words.length > 1) return words.map((w) => w[0].toUpperCase()).join();
-  return s.length > 7 ? '${s.substring(0, 4)}.' : s;
-}
-
-/// Days across, bell periods down; a double is one cell two periods tall. Breaks are thin rows.
-class _WeekGrid extends StatelessWidget {
-  const _WeekGrid({required this.periods, required this.days, required this.cells, required this.wide, required this.colorOf});
-  final List<TtPeriod> periods;
-  final List<int> days;
-
-  /// 'day:first period id' -> lesson
-  final Map<String, _Cell> cells;
-  final bool wide;
-  final (Color, Color) Function(String subject) colorOf;
-
-  @override
-  Widget build(BuildContext context) {
-    final lessonH = wide ? 58.0 : 50.0;
-    const breakH = 24.0;
-    final timeW = wide ? 92.0 : 40.0;
-    double h(TtPeriod p) => p.kind == 0 ? lessonH : breakH;
-    Widget head(String t) => SizedBox(
-      height: 34,
-      child: Center(
-        child: Text(
-          t,
-          style: Ex.text(size: wide ? 12.5 : 11.5, weight: FontWeight.w700, color: kMuted),
-        ),
-      ),
-    );
-    final timeCol = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        head(''),
-        for (final p in periods)
-          Container(
-            height: h(p),
-            alignment: Alignment.centerLeft,
-            padding: EdgeInsets.only(left: wide ? 10 : 4),
-            decoration: BoxDecoration(
-              color: p.kind == 0 ? null : Tint.muted.bg,
-              border: const Border(top: BorderSide(color: kLine)),
-            ),
-            child: Text(
-              p.kind == 0 ? (wide ? '${hm(p.starts)}–${hm(p.ends)}' : hm(p.starts)) : (p.kind == 2 ? 'Lunch' : 'Break'),
-              style: Ex.text(size: wide ? (p.kind == 0 ? 12 : 11) : (p.kind == 0 ? 10.5 : 9.5), color: kMuted),
-            ),
-          ),
+  /// The lessons just placed, read as the page of a timetable reads saved ones.
+  TtBook _bookOf(GenData d, TtResult r) {
+    final have = _book;
+    if (have != null && identical(_bookFor, r)) return have;
+    _bookFor = r;
+    return _book = TtBook.load(
+      School.of(context).db,
+      hexOf(newId()),
+      weekdays: d.input.days,
+      unsaved: [
+        for (final p in r.placements)
+          {'id': newId(), 'day': p.day, 'period': bytesOf(p.period), 'span': p.span, 'week': 0, 'allocation': bytesOf(p.allocation), 'room': null},
       ],
     );
-    Widget dayCol(int day) {
-      final out = <Widget>[head(wide ? _dayNames[day - 1] : _dayNames[day - 1].substring(0, 3))];
-      for (var i = 0; i < periods.length; i++) {
-        final p = periods[i];
-        if (p.kind != 0) {
-          out.add(
-            Container(
-              height: breakH,
-              decoration: BoxDecoration(
-                color: Tint.muted.bg,
-                border: const Border(top: BorderSide(color: kLine)),
-              ),
-            ),
-          );
-          continue;
-        }
-        final c = cells['$day:${p.id}'];
-        final span = c == null ? 1 : min(c.span, periods.length - i);
-        out.add(
-          Container(
-            height: lessonH * span,
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: kLine)),
-            ),
-            padding: const EdgeInsets.all(2),
-            child: c == null
-                ? Center(
-                    child: Text('—', style: Ex.text(size: 12, color: Ex.faint)),
-                  )
-                : _lesson(c, p),
-          ),
-        );
-        i += span - 1;
-      }
-      return Expanded(
-        child: Container(
-          decoration: const BoxDecoration(
-            border: Border(left: BorderSide(color: kLine)),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out),
-        ),
-      );
-    }
-
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Ex.white,
-        border: Border.all(color: kCardBorder),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: timeW, child: timeCol),
-          for (final d in days) dayCol(d),
-        ],
-      ),
-    );
   }
 
-  Widget _lesson(_Cell c, TtPeriod p) {
-    final (bg, fg) = colorOf(c.subject);
-    return Material(
-      color: bg,
-      // kept from the published timetable: outlined
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: c.kept ? BorderSide(color: fg.withValues(alpha: 0.45)) : BorderSide.none,
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () =>
-            toast('${c.title} · ${c.sub} · ${hm(p.starts)}${c.span == 2 ? ' · double lesson' : ''}${c.kept ? ' · kept from the published timetable' : ''}'),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: wide ? 8 : 4, vertical: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                wide ? c.title : _short(c.title),
-                style: Ex.text(size: wide ? 13 : 11.5, weight: FontWeight.w700, color: fg),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                c.sub,
-                style: Ex.text(size: wide ? 11.5 : 10, color: fg.withValues(alpha: 0.8)),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  /// The same grid as a saved timetable: times along the top, days down the left, in colour.
+  Widget _grid(TtBook book, TtLayout layout, TtViewKind kind) => layout.isEmpty
+      ? const Note('No lessons were placed here.', tint: Tint.muted)
+      : TtGridBox(book: book, layout: layout, kind: kind);
 }

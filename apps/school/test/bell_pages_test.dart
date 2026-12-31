@@ -2,7 +2,6 @@
 // the grids of timetables that are built from the bell times the lessons sit in (a class whose times changed later).
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/children_data.dart' show Kid, weekOf;
-import 'package:eduxal_school/screens/office_a_terms.dart' as office;
 import 'package:eduxal_school/screens/office_terms.dart' show TermsArea;
 import 'package:eduxal_school/screens/school_timetable.dart' as published;
 import 'package:eduxal_school/timetable/bell_plan.dart';
@@ -81,9 +80,13 @@ void main() {
 
   testWidgets('the timetable of the office is drawn from the bell times its lessons sit in', (t) async {
     final (s, _) = await moved();
-    await pumpPage(t, s, office.TimetablePage(id: hexOf(idOf(80))), size: const Size(1280, 900));
-    expect(find.text('08:00–08:40'), findsWidgets);
-    expect(find.text('07:00–07:40'), findsNothing);
+    // opened from the list of those who keep the timetables: the same page as everybody's
+    await pumpPage(t, s, const TermsArea(), size: const Size(1280, 900));
+    await t.tap(find.text('Term 1 timetable'));
+    await t.pumpAndSettle();
+    expect(find.byType(published.TimetablePage), findsOneWidget);
+    expect(find.textContaining('8:00'), findsWidgets);
+    expect(find.textContaining('7:00'), findsNothing);
     expect(find.text('Mathematics'), findsWidgets);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());

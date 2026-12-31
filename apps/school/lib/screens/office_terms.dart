@@ -19,6 +19,7 @@ import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_terms.dart';
 import 'office_days.dart';
+import 'school_timetable.dart' show TimetablePage;
 import '../timetable/bell_store.dart';
 import '../timetable/limits.dart';
 import '../timetable/setup_page.dart' show SetupPage;

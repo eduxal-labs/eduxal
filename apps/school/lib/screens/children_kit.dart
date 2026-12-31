@@ -1,6 +1,6 @@
 // Small pieces the Children screens share: date words, the phone's round child avatars and the
 // desktop's child tabs, a table card (desktop tables with column headings, stacked rows on
-// phones), the attendance month calendar, the week timetable grid, radio choices for sheets,
+// phones), the attendance month calendar, radio choices for sheets,
 // and calling a teacher.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -283,10 +283,9 @@ const _cRed = _CellStyle(Color(0xFFFDECEA), Color(0xFFB42318), bold: true);
 const _cAmber = _CellStyle(Color(0xFFFFF4E0), Color(0xFF8A5300), bold: true);
 const _cOff = _CellStyle(Color(0xFFF2F1EC), kMuted);
 const _cOn = _CellStyle(Color(0xFFE0F5F1), Color(0xFF00574D), border: Color(0xFF00897B), bold: true);
-const _cPlain = _CellStyle(Ex.white, Ex.ink, border: kCardBorder);
 
-Widget _cell(String t, String s, _CellStyle st, {double minHeight = 48}) => Container(
-  constraints: BoxConstraints(minHeight: minHeight),
+Widget _cell(String t, String s, _CellStyle st) => Container(
+  constraints: const BoxConstraints(minHeight: 48),
   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
   decoration: BoxDecoration(
     color: st.bg,
@@ -408,112 +407,6 @@ class MonthCalendar extends StatelessWidget {
     if (ms == today) return _cell(n, 'Today', _cOn);
     if (ms > today || ms < from - day) return _cell(n, '', _cOff);
     return _cell(n, wide ? 'Present' : '', _cTeal);
-  }
-}
-
-// ---------- week grid ----------
-
-/// The class's week: periods down, the teaching days across; breaks and lunch span the row.
-class WeekGrid extends StatelessWidget {
-  const WeekGrid({super.key, required this.week});
-  final Week week;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final mins = now.hour * 60 + now.minute;
-    final wd = now.weekday;
-    final byCell = <String, Slot>{};
-    for (final s in week.slots) {
-      byCell['${s.day}:${s.period}'] = s;
-    }
-    Widget head(String t, bool on) => Container(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      decoration: BoxDecoration(color: on ? Ex.ink : null, borderRadius: BorderRadius.circular(8)),
-      child: Text(
-        t,
-        textAlign: TextAlign.center,
-        style: Ex.text(size: 12, weight: FontWeight.w700, color: on ? Colors.white : kMuted),
-      ),
-    );
-    final rows = <Widget>[
-      Row(
-        children: [
-          const SizedBox(width: 56),
-          for (final d in teachingWeekdays()) ...[const SizedBox(width: 6), Expanded(child: head(weekdays[d - 1].substring(0, 3), d == wd))],
-        ],
-      ),
-    ];
-    for (final p in week.periods) {
-      final time = SizedBox(
-        width: 56,
-        child: Padding(
-          padding: const EdgeInsets.only(right: 6, top: 4),
-          child: Text(
-            clock(p.starts),
-            textAlign: TextAlign.right,
-            style: Ex.text(size: 12, color: kMuted),
-          ),
-        ),
-      );
-      if (p.kind != 0) {
-        rows.add(
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              time,
-              const SizedBox(width: 6),
-              Expanded(child: _cell(p.kind == 2 ? 'Lunch' : p.kind == 1 ? 'Break' : p.name, '', _cOff, minHeight: 34)),
-            ],
-          ),
-        );
-        continue;
-      }
-      rows.add(
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            time,
-            for (final d in teachingWeekdays()) ...[
-              const SizedBox(width: 6),
-              Expanded(
-                child: Builder(
-                  builder: (_) {
-                    final s = byCell['$d:${p.id}'];
-                    if (s == null) return _cell('', '', _cOff);
-                    final on = d == wd && p.starts <= mins && mins < p.ends;
-                    return Tooltip(
-                      message: [s.subject, if (s.teacher.isNotEmpty) s.teacher, ?s.room].join(' · '),
-                      child: _cell(shortSubject(s.subject), s.room ?? '', on ? _cOn : _cPlain),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Padding(padding: EdgeInsets.only(bottom: 8), child: GroupTitle('This week')),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Ex.white,
-              border: Border.all(color: kCardBorder),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              children: [for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 6), child: r)],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

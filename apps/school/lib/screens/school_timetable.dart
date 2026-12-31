@@ -16,6 +16,7 @@ import '../timetable/tt_pdf.dart';
 import '../timetable/tt_views.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'office_a_terms.dart' show archiveTimetable, deleteTimetable, publishTimetable, renameTimetable;
 import 'office_b_common.dart';
 
 /// What the person chose last (the view, colour or plain), kept on this device. Nothing is kept where there is no device store (a test).
@@ -167,6 +168,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 colour: colour,
                 onTap: (l) => showLesson(context, book, l),
               );
+        final tools = _manage(context, s, full);
         final subtitle =
             '${book.termName ?? 'Timetable'}${book.status == 1
                 ? ' · published'
@@ -187,9 +189,12 @@ class _TimetablePageState extends State<TimetablePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: Ex.heading(size: 17), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(subtitle, style: Ex.text(size: 12.5, color: kMuted)),
+                  Text(subtitle, style: Ex.text(size: 12.5, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
+              actions: [
+                for (final t in tools) Padding(padding: const EdgeInsets.only(right: 6), child: Center(child: t)),
+              ],
             ),
             body: Column(
               children: [
@@ -207,8 +212,17 @@ class _TimetablePageState extends State<TimetablePage> {
               children: [
                 const Align(alignment: Alignment.centerLeft, child: BackSquare()),
                 const SizedBox(height: 6),
-                Heading(title, subtitle: subtitle),
+                Row(
+                  children: [
+                    Expanded(child: Heading(title, subtitle: subtitle)),
+                    for (final t in tools) ...[const SizedBox(width: 8), t],
+                  ],
+                ),
                 const SizedBox(height: 12),
+                if (full.status == 0 && tools.isNotEmpty) ...[
+                  const Note('Draft: teachers and guardians keep the published timetable until you publish this one.', tint: Tint.amber),
+                  const SizedBox(height: 12),
+                ],
                 controls,
                 const SizedBox(height: 10),
                 Expanded(
@@ -229,6 +243,30 @@ class _TimetablePageState extends State<TimetablePage> {
         );
       },
     );
+  }
+
+  /// What someone who keeps the timetables does with this one: publish, rename or delete a draft, archive the published one.
+  List<Widget> _manage(BuildContext context, SchoolCtx s, TtBook book) {
+    // deleted meanwhile (here or on another device)
+    if (s.db.first('SELECT 1 AS x FROM timetables WHERE id = ?', [bytesOf(widget.id)]) == null) return const [];
+    final a = s.access;
+    return [
+      if (book.status == 0 && a.anywhere('timetables', 'edit'))
+        Tip(icon: Icons.edit_outlined, label: 'Rename', onPressed: () => renameTimetable(context, widget.id, book.name)),
+      if (book.status == 0 && a.anywhere('timetables', 'delete'))
+        Tip(
+          icon: Icons.delete_outline,
+          label: 'Delete draft',
+          danger: true,
+          onPressed: () async {
+            if (await deleteTimetable(context, widget.id, book.name) && context.mounted) Navigator.of(context).maybePop();
+          },
+        ),
+      if (book.status == 0 && a.anywhere('timetables', 'publish'))
+        Tip(icon: Icons.send_outlined, label: 'Publish', primary: true, onPressed: () => publishTimetable(context, widget.id, book.name)),
+      if (book.status == 1 && a.anywhere('timetables', 'archive'))
+        Tip(icon: Icons.archive_outlined, label: 'Archive', onPressed: () => archiveTimetable(context, widget.id, book.name)),
+    ];
   }
 
   /// The students this person sees the timetable of: their children, or themselves. With the class each is in now.

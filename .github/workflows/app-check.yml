@@ -1,0 +1,36 @@
+# Tests the school app on a branch that fixes something (claude/<name>-fix) before it goes to main, and keeps pictures of the timetable
+# pages for two days. It builds and publishes nothing.
+
+name: App check
+
+on:
+  push:
+    branches: ['claude/*-fix']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/school } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '3.50.3', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - name: Pictures
+        if: always()
+        run: SHOTS="$RUNNER_TEMP/shots" flutter test test/together_shots_test.dart
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: '${{ runner.temp }}/shots', retention-days: 2 }
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+        if: always()
+      - run: flutter test
+        if: always()

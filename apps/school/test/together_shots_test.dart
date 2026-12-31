@@ -8,6 +8,8 @@ import 'package:eduxal_core/content.dart';
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;
 import 'package:eduxal_school/content/store.dart';
 import 'package:eduxal_school/data/ids.dart';
+import 'package:eduxal_school/screens/children_screens.dart' as child;
+import 'package:eduxal_school/screens/office_terms.dart' show TermsArea;
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/ui/scope.dart';
@@ -73,7 +75,7 @@ void main() {
   tearDownAll(() => contentStoreFor = ContentStore.new);
 
   final key = GlobalKey();
-  Future<void> show(WidgetTester t, SchoolCtx s, Widget page, Size size, String name) async {
+  Future<void> show(WidgetTester t, SchoolCtx s, Widget page, Size size, String name, {String? tap}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -90,6 +92,11 @@ void main() {
     ));
     await t.pump(const Duration(milliseconds: 600));
     await t.pump(const Duration(milliseconds: 600));
+    if (tap != null) {
+      await t.ensureVisible(find.text(tap));
+      await t.tap(find.text(tap));
+      await t.pumpAndSettle();
+    }
     expect(t.takeException(), isNull, reason: name);
     await t.pump(const Duration(milliseconds: 300));
     await t.runAsync(() async {
@@ -129,6 +136,23 @@ void main() {
     });
     testWidgets('the check page at $label', (t) async {
       await show(t, await classWork(draft: true), CheckPage(item: hexOf(cid(70))), size, 'check_$label');
+    });
+    for (final view in ['full', 'grades', 'teacher', 'subject']) {
+      testWidgets('a draft opened from the list of timetables at $label, the $view view', (t) async {
+        await startShellTests(t);
+        final s = await timetableSchool(published: false);
+        session.user.put('tt:colour${s.id}', null);
+        session.user.put('tt:view${s.id}', view);
+        await show(t, s, const TermsArea(), size, 'opened_${view}_$label', tap: 'Term 1 timetable');
+        session.user.put('tt:view${s.id}', null);
+      });
+    }
+    testWidgets('a child's week at $label', (t) async {
+      await startShellTests(t);
+      final s = await timetableSchool(owner: false);
+      insertRow(s.db, 'students', {'id': idOf(301), 'name': 'Amina', 'number': 1, 'gender': 0, 'created': now0, 'updated': now0});
+      insertRow(s.db, 'placements', {'stream': Ids.blue, 'student': idOf(301), 'joined': now0, 'left': null});
+      await show(t, s, child.TimetablePage(kid: hexOf(idOf(301))), size, 'child_$label');
     });
     testWidgets('the full timetable at $label, a class where some do not take the subject', (t) async {
       await startShellTests(t);

@@ -73,6 +73,32 @@ Gradient lessonGradient(TtBook b, TtLesson l) {
   return LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: tints);
 }
 
+double _rowHeight(double scale) => 66.0 * math.min(scale, 1.9);
+double _headHeight(double scale) => 56.0 * math.min(scale, 1.7);
+
+/// A grid of a few rows inside a page that scrolls by itself: as high as its rows.
+class TtGridBox extends StatelessWidget {
+  const TtGridBox({super.key, required this.book, required this.layout, required this.kind});
+  final TtBook book;
+  final TtLayout layout;
+  final TtViewKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
+    return Container(
+      height: _headHeight(scale) + _rowHeight(scale) * layout.rows.length + 2,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Ex.white,
+        border: Border.all(color: kCardBorder),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: TtGrid(book: book, layout: layout, kind: kind, colour: true, onTap: (l) => showLesson(context, book, l)),
+    );
+  }
+}
+
 class TtGrid extends StatefulWidget {
   const TtGrid({super.key, required this.book, required this.layout, required this.kind, required this.colour, this.onTap});
   final TtBook book;
@@ -117,7 +143,7 @@ class _TtGridState extends State<TtGrid> {
     final lay = widget.layout;
     final wide = isWide(context);
     final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
-    final colW = (wide ? 138.0 : 112.0) * math.min(scale, 1.6), rowH = 66.0 * math.min(scale, 1.9), headH = 56.0 * math.min(scale, 1.7);
+    final colW = (wide ? 138.0 : 112.0) * math.min(scale, 1.6), rowH = _rowHeight(scale), headH = _headHeight(scale);
     final scaledLeft = [for (final w in lay.leftWidths) (w * math.min(scale, 1.5)).roundToDouble()];
     // a line on the right of the columns takes one pixel of the width
     final leftW = scaledLeft.fold<double>(0, (a, b) => a + b) + 1;

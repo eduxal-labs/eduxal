@@ -128,8 +128,9 @@ class TtBook {
 
   static String _s(Object? v) => hexOf(v);
 
-  /// Loads one timetable; with a [student], only the lessons of the subjects they take.
-  static TtBook load(Db db, String id, {List<int>? weekdays, String? student}) {
+  /// Loads one timetable; with a [student], only the lessons of the subjects they take. [unsaved] gives the lessons of one that was just
+  /// made and is not saved yet (rows as in the table slots).
+  static TtBook load(Db db, String id, {List<int>? weekdays, String? student, List<Map<String, Object?>>? unsaved}) {
     final tt = db.first('SELECT t.name, t.status, tm.name AS term FROM timetables t LEFT JOIN terms tm ON tm.id = t.term WHERE t.id = ?', [bytesOf(id)]);
     final streams = <String, TtStream>{
       for (final r in db.select(
@@ -177,7 +178,7 @@ class TtBook {
       }
     }
     final takes = student == null ? null : Takes.of(db);
-    final slots = db.select('SELECT id, day, period, span, week, allocation, room FROM slots WHERE timetable = ? ORDER BY day, period', [bytesOf(id)]);
+    final slots = unsaved ?? db.select('SELECT id, day, period, span, week, allocation, room FROM slots WHERE timetable = ? ORDER BY day, period', [bytesOf(id)]);
     // the last period of a lesson ends the lesson: a double covers the next period of the same bell times
     final bySchedule = <String, List<TtPeriod>>{};
     for (final p in periods.values) {
@@ -245,7 +246,7 @@ class TtBook {
       }
     }
     final teacherNames = {
-      for (final r in db.select('SELECT u.id, u.name FROM users u JOIN teachers t ON t.user = u.id')) _s(r['id']): (r['name'] as String?) ?? '',
+      for (final r in db.select('SELECT id, name FROM users WHERE id IN (SELECT user FROM teachers) OR id IN (SELECT teacher FROM allocations)')) _s(r['id']): (r['name'] as String?) ?? '',
     };
     final subjects = db.select('SELECT id, name, grade FROM subjects');
     return TtBook(
