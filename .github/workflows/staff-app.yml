@@ -155,6 +155,12 @@ jobs:
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - run: flutter build windows --release --build-number=${{ github.run_number }}
+      # Without these next to the program it does not start on a computer that has no Visual C++ runtime.
+      - shell: pwsh
+        run: |
+          foreach ($d in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            if (-not (Test-Path "build/windows/x64/runner/Release/$d")) { throw "$d is missing from the app's folder" }
+          }
       # A setup .exe (Inno Setup), not a zip: per-user install, Start menu shortcut, uninstaller.
       - shell: pwsh
         run: |
