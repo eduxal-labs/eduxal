@@ -147,7 +147,7 @@ void main() {
         session.user.put('tt:view${s.id}', null);
       });
     }
-    testWidgets('a child's week at $label', (t) async {
+    testWidgets('the week of a child at $label', (t) async {
       await startShellTests(t);
       final s = await timetableSchool(owner: false);
       insertRow(s.db, 'students', {'id': idOf(301), 'name': 'Amina', 'number': 1, 'gender': 0, 'created': now0, 'updated': now0});

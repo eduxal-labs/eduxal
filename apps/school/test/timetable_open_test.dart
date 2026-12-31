@@ -13,7 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
-import 'support/shell_kit.dart';
+import 'support/shell_kit.dart' show startShellTests;
 import 'support/tt_school.dart';
 
 void main() {
