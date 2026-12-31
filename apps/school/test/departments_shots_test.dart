@@ -5,13 +5,11 @@ import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;
 import 'package:eduxal_school/data/ids.dart';
-import 'package:eduxal_school/sync/school.dart' show SchoolCtx;
 import 'package:eduxal_school/screens/department_work.dart';
 import 'package:eduxal_school/screens/office_departments.dart';
 import 'package:eduxal_school/screens/minutes_page.dart';
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme;
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;

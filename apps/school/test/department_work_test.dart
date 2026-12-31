@@ -15,7 +15,7 @@ import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/foundation.dart' show Key, ValueKey;
 import 'package:flutter/painting.dart' show Axis, Offset, Size;
 import 'package:flutter/rendering.dart' show RenderBox;
-import 'package:flutter/widgets.dart' show FakeViewPadding, Scrollable;
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:material_ui/material_ui.dart' show ListView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:eduxal_school/screens/people_tabs.dart' show DepartmentsPlace;
@@ -378,7 +378,7 @@ void main() {
       await t.tap(find.text('Task').first);
       await t.pump();
       expect(find.text('Dan Deputy'), findsWidgets);
-      await t.enterText(find.byType(TextField).last, 'A long task: ' + 'count and check everything in the storeroom ' * 3);
+      await t.enterText(find.byType(TextField).last, 'A long task: ${'count and check everything in the storeroom ' * 3}');
       await t.pump();
       for (final tip in ['Add', 'Invite someone', 'Who came', 'More']) {
         for (final e in find.byTooltip(tip).evaluate()) {

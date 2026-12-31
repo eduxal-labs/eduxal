@@ -465,8 +465,9 @@ Future<void> createDepartment(BuildContext context, {String? parent}) async {
     ],
     onSubmit: (v) async {
       final name = v.text('name')!;
-      if (s.db.count('SELECT count(*) FROM departments WHERE name = ?', [name]) > 0)
+      if (s.db.count('SELECT count(*) FROM departments WHERE name = ?', [name]) > 0) {
         throw ApiError(409, 'name_taken', 'There is already a department called $name.');
+      }
       final under = parent ?? v.text('parent');
       final id = newId();
       s.sync.act(
