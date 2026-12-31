@@ -136,7 +136,9 @@ class _TtGridState extends State<TtGrid> {
     super.dispose();
   }
 
-  static const _line = Color(0xFFE3E5EB);
+  // The plain look (no colours) is soft: thin pale lines, a very light neutral fill for a lesson, a quiet accent for a joint one.
+  Color get _line => widget.colour ? const Color(0xFFE3E5EB) : const Color(0xFFEAECF1);
+  Color get _day => widget.colour ? const Color(0xFFB9BDCB) : const Color(0xFFD3D6E0);
 
   @override
   Widget build(BuildContext context) {
@@ -162,8 +164,8 @@ class _TtGridState extends State<TtGrid> {
               children: [
                 Container(
                   width: leftW,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF1F2F6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F2F6),
                     border: Border(
                       bottom: BorderSide(color: _line),
                       right: BorderSide(color: _line),
@@ -246,8 +248,8 @@ class _TtGridState extends State<TtGrid> {
     height: h,
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     decoration: BoxDecoration(
-      color: c.lesson ? const Color(0xFFF1F2F6) : const Color(0xFFE9EAEE),
-      border: const Border(
+      color: widget.colour ? (c.lesson ? const Color(0xFFF1F2F6) : const Color(0xFFE9EAEE)) : (c.lesson ? const Color(0xFFF5F6F9) : const Color(0xFFEEF0F4)),
+      border: Border(
         bottom: BorderSide(color: _line),
         right: BorderSide(color: _line),
       ),
@@ -277,9 +279,9 @@ class _TtGridState extends State<TtGrid> {
       decoration: BoxDecoration(
         color: Ex.white,
         border: Border(
-          bottom: const BorderSide(color: _line),
-          right: const BorderSide(color: _line),
-          top: r.firstOfDay ? const BorderSide(color: Color(0xFFB9BDCB), width: 1.5) : BorderSide.none,
+          bottom: BorderSide(color: _line),
+          right: BorderSide(color: _line),
+          top: r.firstOfDay ? BorderSide(color: _day, width: 1.5) : BorderSide.none,
         ),
       ),
       child: Row(
@@ -333,7 +335,7 @@ class _TtGridState extends State<TtGrid> {
     final n = math.max(1, laneEnd.length);
     return Container(
       decoration: BoxDecoration(
-        border: Border(top: r.firstOfDay ? const BorderSide(color: Color(0xFFB9BDCB), width: 1.5) : BorderSide.none),
+        border: Border(top: r.firstOfDay ? BorderSide(color: _day, width: 1.5) : BorderSide.none),
       ),
       child: Stack(
         children: [
@@ -344,8 +346,10 @@ class _TtGridState extends State<TtGrid> {
                   Container(
                     width: colW,
                     decoration: BoxDecoration(
-                      color: (r.has != null && !r.has!.contains((c.starts, c.ends))) ? const Color(0xFFE9EBF0) : (c.lesson ? Ex.white : const Color(0xFFF1F2F5)),
-                      border: const Border(
+                      color: (r.has != null && !r.has!.contains((c.starts, c.ends)))
+                          ? (widget.colour ? const Color(0xFFE9EBF0) : const Color(0xFFEEF0F4))
+                          : (c.lesson ? Ex.white : (widget.colour ? const Color(0xFFF1F2F5) : const Color(0xFFF3F4F8))),
+                      border: Border(
                         bottom: BorderSide(color: _line),
                         right: BorderSide(color: _line),
                       ),
@@ -373,9 +377,9 @@ class _TtGridState extends State<TtGrid> {
             border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
           )
         : BoxDecoration(
-            color: Ex.white,
+            color: l.isJoint ? const Color(0xFFEBEEF8) : const Color(0xFFF4F5FA),
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: const Color(0xFF8E93A8), width: l.isJoint ? 1.6 : 1),
+            border: Border.all(color: l.isJoint ? const Color(0xFFB4BBE0) : const Color(0xFFE2E5EE)),
           );
     final bold = l.isJoint ? FontWeight.w800 : FontWeight.w700;
     return [

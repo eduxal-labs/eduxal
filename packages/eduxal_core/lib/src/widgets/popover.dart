@@ -13,11 +13,13 @@ BoxDecoration panelDecoration({double radius = Rad.menu}) => BoxDecoration(
   border: Border.all(color: Ex.line3),
 );
 
-/// The rectangle of the widget behind [context] on screen, or null when it has none yet.
+/// The rectangle of the widget behind [context] in the app's own area (what routes are laid out in; on a phone on its side that may start
+/// beside the phone's buttons), or null when it has none yet.
 Rect? rectOf(BuildContext context) {
   final box = context.findRenderObject();
   if (box is! RenderBox || !box.hasSize || !box.attached) return null;
-  return box.localToGlobal(Offset.zero) & box.size;
+  final area = Navigator.maybeOf(context, rootNavigator: true)?.overlay?.context.findRenderObject();
+  return box.localToGlobal(Offset.zero, ancestor: area) & box.size;
 }
 
 class _PopLayout extends SingleChildLayoutDelegate {

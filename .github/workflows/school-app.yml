@@ -149,6 +149,11 @@ jobs:
           foreach ($d in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
             if (-not (Test-Path "build/windows/x64/runner/Release/$d")) { throw "$d is missing from the app's folder" }
           }
+          # icu.dll is not in older Windows 10: no file of the app may be linked to it.
+          foreach ($f in Get-ChildItem "build/windows/x64/runner/Release" -Include *.dll, *.exe -Recurse) {
+            $t = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($f.FullName))
+            if ($t -match '(?i)\x00icu(in|uc)?\.dll\x00') { throw "$($f.Name) needs icu.dll" }
+          }
       # A setup .exe (Inno Setup), not a zip: per-user install, Start menu shortcut, uninstaller.
       - shell: pwsh
         run: |
