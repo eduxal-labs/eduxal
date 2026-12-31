@@ -143,7 +143,8 @@ void main() {
     expect(fitTable(layout: lay, width: nat.natW + 50, height: nat.natH * 0.2, textScale: 1).scale, 1);
     // too narrow even for that: the width fits, nothing scrolls sideways
     final slim = fitTable(layout: lay, width: nat.natW * 0.3, height: 100000, textScale: 1);
-    expect(slim.scale, closeTo(0.3, 1e-9));
+    expect(slim.natW * slim.scale, closeTo(nat.natW * 0.3, 0.01), reason: 'the width fits exactly');
+    expect(slim.scale, closeTo(0.3, 0.03));
     expect(slim.scrollsDown, isFalse);
     // a person's own sizes are shrunk together to fit in the same way
     final mine = fitTable(layout: lay, width: 1000, height: 100000, textScale: 1, arrange: const TtArrange(nameW: 200, rowH: 90, cols: {'480-520': 400}));

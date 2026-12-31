@@ -2,7 +2,6 @@
 // folder (SHOTS=/some/folder flutter test test/timetable_sheets_shots_test.dart). They are not kept in the repository.
 import 'dart:io';
 
-import 'package:eduxal_school/timetable/tt_data.dart';
 import 'package:eduxal_school/timetable/tt_pdf.dart';
 import 'package:eduxal_school/timetable/tt_views.dart';
 import 'package:flutter_test/flutter_test.dart';

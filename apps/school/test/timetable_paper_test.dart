@@ -296,6 +296,47 @@ void main() {
     });
   }
 
+  testWidgets('the full view prints the whole week or a poster for each day, one day or all; plain black on white to begin with', (t) async {
+    await startShellTests(t);
+    final big = await bigSchool(grades: 2, perGrade: 4);
+    session.user.put('tt:view${big.school.id}', 'full');
+    final seen = <Uint8List>[];
+    pdfPageImager = (pdf, page, dpi) async {
+      if (seen.isEmpty || !identical(seen.last, pdf)) seen.add(pdf);
+      return null;
+    };
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await pumpPage(t, big.school, TimetablePage(id: big.id), size: const Size(1280, 900));
+    await t.tap(find.byTooltip('Print'));
+    await settle();
+    expect(pdfPages(seen.last).count, 3, reason: 'the whole week as before (all days, broken between days where rows would be too low)');
+    expect(find.text('Plain'), findsWidgets, reason: 'the ink choice starts on Plain');
+    for (final c in ['Print as', 'Days on a page']) {
+      expect(find.text(c), findsOneWidget, reason: c);
+    }
+    await t.tap(find.text('Poster by day'));
+    await settle();
+    expect(pdfPages(seen.last).count, 5, reason: 'a page for each day');
+    expect(find.text('Day'), findsOneWidget);
+    expect(find.text('Days on a page'), findsNothing);
+    await t.tap(find.text('Wed'));
+    await settle();
+    expect(pdfPages(seen.last).count, 1, reason: 'one day');
+    final plain = seen.last;
+    await t.tap(find.text('Colour').last);
+    await settle();
+    expect(identical(seen.last, plain), isFalse, reason: 'colour is a choice: the pages are made again');
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
   for (final (label, size, text) in [('320 text 2', const Size(320, 640), 2.0), ('1024 text 2', const Size(1024, 700), 2.0), ('1920', const Size(1920, 1080), 1.0)]) {
     testWidgets('the preview at $label has no overflow, with its choices', (t) async {
       await startShellTests(t);

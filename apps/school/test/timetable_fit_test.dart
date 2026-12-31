@@ -9,7 +9,6 @@ import 'package:eduxal_school/timetable/tt_arrange.dart';
 import 'package:eduxal_school/timetable/tt_data.dart';
 import 'package:eduxal_school/timetable/tt_grid.dart';
 import 'package:eduxal_school/timetable/tt_views.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
