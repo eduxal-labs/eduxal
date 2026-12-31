@@ -70,6 +70,7 @@ void main() {
         final sync = schoolOf(whos.first, full: true);
         if (full) fillDepartment(sync.db);
         final s = SchoolCtx(id: 'a' * 24, name: 'Test', sync: sync, access: Access0.of(sync.db, whos.first), currency: 'KES', openSection: (_) {});
+        await show(t, s, Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: DepartmentsTab(rows: departmentsOf(sync.db)))), size, 'dept_list_${f}_$label');
         await show(t, s, DepartmentPage(id: hexOf(D.dept)), size, 'dept_members_${f}_$label');
         await show(t, s, DepartmentPage(id: hexOf(D.dept), tab: 'meetings'), size, 'dept_meetings_${f}_$label');
         await show(t, s, DepartmentPage(id: hexOf(D.dept), tab: 'requests'), size, 'dept_requests_${f}_$label');

@@ -40,6 +40,13 @@ Finance has Overview, Fees, Expenses, Requests and Salaries. Salaries has Staff 
 Every staff member and teacher has their own **Pay** page (payslips, advances) whatever else they may do. A refusal by the school is said at once where the person is
 (`SchoolSync.onRefused`), as well as listed on Home. Widget tests: `test/salaries_test.dart` (set `SHOTS=/some/folder` to write pictures of each page at phone and wide size in the app's fonts; they are not kept in the repository).
 
+## Departments
+A department has Members, Meetings and Requests (no Records tab: what is written down belongs to a meeting; records written before are read from a quiet line at the end of
+Members). People are Head, Deputy or Member (`screens/dept_people.dart`): chosen when adding one or several people, from the department and from a person's page, and changed
+later; making a head or deputy needs `assignments.head`. The minutes are a list of entries (`screens/minutes_page.dart` takes them during a meeting, `minutes_view.dart` reads
+them, `minutes_model.dart` writes each entry on the device at once and queues `dept_minutes.write`; `minutes_pdf.dart` prints them by person). Tests: `test/department_work_test.dart`,
+`test/department_people_test.dart`; `SHOTS=/some/folder flutter test test/departments_shots_test.dart` writes pictures (not kept in the repository).
+
 ## Run and check
     flutter build linux --debug --dart-define=DEMO=true --dart-define=START=sunrise/classes
     tool/shot.sh /tmp/x.png 390x844      # phone size; 1280x800 for desktop

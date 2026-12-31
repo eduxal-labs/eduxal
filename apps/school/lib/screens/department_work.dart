@@ -145,7 +145,7 @@ class DepartmentMeetings extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Group(title: 'Coming', top: 18, count: coming.length, empty: may ? 'Nothing planned. Plan a meeting with the + at the top.' : 'No meeting is planned.', children: [for (final m in coming) row(m)]),
+            Group(title: 'Coming', top: 18, count: coming.length, empty: may ? 'Nothing planned. Plan a meeting with the add button.' : 'No meeting is planned.', children: [for (final m in coming) row(m)]),
             if (past.isNotEmpty) Group(title: 'Before', top: 24, count: past.length, children: [for (final m in past) row(m)]),
           ],
         );
@@ -264,7 +264,7 @@ class _MeetingPageState extends State<MeetingPage> {
         final scribe = m['scribe'] == null ? null : hexOf(m['scribe']);
         final status = (m['status'] as int?) ?? 0;
         final head = s.access.canFully('dept_meetings', 'edit', [_at(dept)]);
-        final writes = status != 2 && (s.access.canFully('dept_minutes', 'save', [_at(dept)]) || (scribe == s.me && s.access.can('dept_minutes', 'save', [_at(dept)])));
+        final writes = status != 2 && (s.access.canFully('dept_minutes', 'write', [_at(dept)]) || (scribe == s.me && s.access.can('dept_minutes', 'write', [_at(dept)])));
         final marks = status != 2 && mayMark(s, dept: dept, scribe: scribe);
         final published = d.versions.where((v) => v.status == 1).toList();
         final draft = d.versions.where((v) => v.status == 0).firstOrNull;
@@ -736,7 +736,7 @@ class DepartmentRequests extends StatelessWidget {
             title: 'Requests to finance',
             top: 18,
             count: rows.length,
-            empty: 'Nothing asked for yet. Ask finance for items or services for $name with the + at the top.',
+            empty: 'Nothing asked for yet. Ask finance for items or services for $name with the add button.',
             children: [
               for (final r in rows)
                 Item(

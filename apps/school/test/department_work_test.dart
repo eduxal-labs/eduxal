@@ -354,7 +354,7 @@ void main() {
     shellTest('someone who may not invite, or mark attendance, is not shown how', (t) async {
       final sync = deptSync(who: whos.firstWhere((w) => w.name == 'plain staff'));
       // the one who writes the minutes: may save and mark where they are the author, nothing more
-      final s = ctxFor(sync, owner: false, grants: [grantOf('dept_minutes', 'save'), grantOf('dept_meetings', 'view'), grantOf('dept_meetings', 'list')]);
+      final s = ctxFor(sync, owner: false, grants: [grantOf('dept_minutes', 'write'), grantOf('dept_meetings', 'view'), grantOf('dept_meetings', 'list')]);
       await pumpThemed(t, s, MinutesPage(meeting: hexOf(D.coming)));
       expect(find.byTooltip('Invite someone'), findsNothing);
       expect(find.byTooltip('Who came'), findsNothing);

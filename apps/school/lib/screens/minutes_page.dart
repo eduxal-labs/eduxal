@@ -10,6 +10,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
+import '../data/access.dart';
 import '../ui/kit.dart';
 import '../ui/person_row.dart';
 import '../ui/scope.dart';
@@ -21,6 +22,8 @@ import 'minutes_pdf.dart';
 import 'minutes_view.dart';
 
 /// What the page reads from the device in one go.
+Place _at(String dept) => (scope: Scope.department, object: dept);
+
 class _Data {
   _Data(this.meeting, this.dept, this.deptName, this.people, this.entries, this.draft, this.published, this.names);
   final Map<String, Object?>? meeting;
@@ -313,6 +316,8 @@ class _MinutesPageState extends State<MinutesPage> {
         final canInvite = mayInvite(s, d.dept);
         final canMark = mayMark(s, dept: d.dept, scribe: scribe);
         final locked = (m['status'] as int?) == 2;
+        // only what this person may do is shown: the one who writes may publish and throw away their draft as the school's roles say
+        bool may(String action) => s.access.canFully('dept_minutes', action, [_at(d.dept)]) || ((scribe == s.me || d.draft?.author == s.me) && s.access.can('dept_minutes', action, [_at(d.dept)]));
         final starts = (m['starts'] as int?) ?? 0;
         final sub = d.draft == null
             ? (d.published == null ? 'Minutes · ${d.deptName}' : 'A new version · ${d.deptName}')
@@ -321,11 +326,11 @@ class _MinutesPageState extends State<MinutesPage> {
         final acts = <(IconData, String, VoidCallback?, bool)>[
           (Icons.attach_file, 'Files', () => _files(s, d), false),
           (Icons.print_outlined, 'Print', d.draft == null ? null : () => _print(s, d), false),
-          if (d.draft != null) (Icons.delete_outline, 'Throw this draft away', () => _discard(s), true),
+          if (d.draft != null && may('discard')) (Icons.delete_outline, 'Throw this draft away', () => _discard(s), true),
         ];
         final more = [for (final (i, l, f, danger) in acts) DeptIcon(icon: i, tooltip: l, onPressed: f, danger: danger)];
         final tools = [?attendTool, ...more];
-        final publish = DeptButton('Publish', onPressed: locked ? null : () => _publish(s, d));
+        final publish = may('publish') ? DeptButton('Publish', onPressed: locked ? null : () => _publish(s, d)) : const SizedBox.shrink();
         // (on a phone the button is as small as it can be: the name of the meeting needs the room)
         final people = _People(
           people: d.people,
