@@ -330,7 +330,8 @@ class ExSelect<T> extends StatelessWidget {
   Widget build(BuildContext context) => ExField(
     label: label,
     text: shown,
-    hint: hint,
+    // never an empty box: what nothing chosen means (Everyone, None ...), else that something is to be chosen
+    hint: hint ?? clearLabel ?? 'Choose',
     trailing: icon ?? LucideIcons.chevronDown,
     enabled: enabled,
     showLabel: showLabel,
@@ -596,7 +597,7 @@ class ExSelectMany<T> extends StatelessWidget {
   Widget build(BuildContext context) => ExField(
     label: label,
     text: shown,
-    hint: hint,
+    hint: hint ?? 'Choose',
     enabled: enabled,
     showLabel: showLabel,
     error: error,

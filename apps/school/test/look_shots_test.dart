@@ -296,10 +296,13 @@ void main() {
       // the month and year choosers
       await t.tap(find.widgetWithText(ExField, 'Date').first, warnIfMissed: false);
       await t.pump(const Duration(milliseconds: 400));
+      await t.pump(const Duration(milliseconds: 400));
       await t.tap(find.textContaining('March 2026'), warnIfMissed: false);
+      await t.pump(const Duration(milliseconds: 400));
       await t.pump(const Duration(milliseconds: 400));
       await snap(t, 'controls-months-$label');
       await t.tap(find.text('2026').first, warnIfMissed: false);
+      await t.pump(const Duration(milliseconds: 400));
       await t.pump(const Duration(milliseconds: 400));
       await snap(t, 'controls-years-$label');
       await systemBack(t);
