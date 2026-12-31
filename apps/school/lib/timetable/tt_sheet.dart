@@ -334,7 +334,7 @@ _Foot _footer(TtBook b, TtCodes codes, SheetKind kind, SheetOptions o, double k,
       [codes.keyOfStreams(classes)],
     ],
   };
-  final maxH = 0.17 * o.height;
+  final maxH = (kind == SheetKind.poster ? 0.115 : 0.17) * o.height;
   final dateSize = 6.4 * k;
   final dateH = date ? dateSize * 1.35 : 0.0;
   for (final key in tries) {
@@ -416,7 +416,7 @@ SheetPage _page(
   final rowH = bodyH / math.max(1, rows.length);
 
   // --- the names at the left: as large as the rows allow ---
-  var nameSize = math.min(rowH * 0.42, (poster ? 24.0 : 30.0) * k);
+  var nameSize = math.min(rowH * 0.42, (poster ? 26.0 : 32.0) * k);
   final nameTexts = [for (final r in rows) r.label];
   var widest = nameTexts.fold<double>(0, (a, s) => math.max(a, m(s, true)));
   final nameCap = tableW * (poster ? 0.115 : 0.085);
@@ -544,21 +544,32 @@ SheetPage _page(
         page.texts.add(SheetText([t], Rect.fromLTWH(r.left + (r.width - w) / 2, timesTop + j * tH, w, tH), timeSize, bold: true, role: 'time'));
       }
       final room = timesTop - r.top - 3 * k;
-      var ns = timeSize * 1.05;
-      final across = m(name, true) * ns;
-      if (across <= r.width - 3 * k) {
-        page.texts.add(SheetText([name], Rect.fromLTWH(r.left + (r.width - across) / 2, r.top + 2.5 * k + math.max(0, (room - ns * _lineH) / 2), across, ns * _lineH), ns, bold: true, role: 'break'));
-      } else {
-        // turned: its length runs up the head
-        final nameW = ns * _lineH;
-        var len = m(name, true) * ns;
-        if (len > room) {
-          ns = ns * room / len;
-          len = room;
-        }
+      final cap = timeSize * 1.05;
+      // across on one line, or on two after the space (never inside a word), or turned up the head: whichever is largest
+      final one = math.min(cap, (r.width - 3 * k) / m(name, true));
+      var best = (lines: [name], size: math.min(one, room / _lineH), rotated: false);
+      final words = name.split(' ');
+      if (words.length > 1) {
+        final half = (words.length / 2).ceil();
+        final two = [words.take(half).join(' '), words.skip(half).join(' ')];
+        final widest = math.max(m(two[0], true), m(two[1], true));
+        final size = math.min(cap, math.min((r.width - 3 * k) / widest, room / (2 * _lineH)));
+        if (size > best.size) best = (lines: two, size: size, rotated: false);
+      }
+      final turned = math.min(cap, room / m(name, true));
+      if (turned > best.size * 1.25) best = (lines: [name], size: turned, rotated: true);
+      final ns = math.max(best.size, 2.5);
+      if (best.rotated) {
         final tw = ns * _lineH;
+        final len = m(name, true) * ns;
         page.texts.add(SheetText([name], Rect.fromLTWH(r.left + (r.width - tw) / 2, r.top + 2.5 * k + (room - len) / 2, tw, len), ns, bold: true, rotated: true, role: 'break'));
-        assert(nameW > 0);
+      } else {
+        final h = best.lines.length * ns * _lineH;
+        final top = r.top + 2.5 * k + math.max(0.0, (room - h) / 2);
+        for (final (j, line) in best.lines.indexed) {
+          final w = m(line, true) * ns;
+          page.texts.add(SheetText([line], Rect.fromLTWH(r.left + (r.width - w) / 2, top + j * ns * _lineH, w, ns * _lineH), ns, bold: true, role: 'break'));
+        }
       }
     }
   }
@@ -602,7 +613,7 @@ SheetPage _page(
       entries.add((rect: rect, words: boxWords(b, codes, kind, g.lessons, ref: rows[ri].ref), row: ri, first: g.first, last: g.last, lessons: g.lessons));
     }
   }
-  final cap = math.min(rowH * 0.4, (poster ? 30.0 : 34.0) * k);
+  final cap = rowH * 0.4;
   final fits = <double>[];
   for (final e in entries) {
     if (e.words.centre.isEmpty) continue;
@@ -642,12 +653,20 @@ SheetPage _page(
 
   // --- lines: thin ones between the boxes (they are the edges of the boxes, drawn by the renderer), thick ones last ---
   page.lines.add(SheetLine(table.left, headTop + headH, table.right, headTop + headH, thick));
-  page.lines.add(SheetLine(table.left + nameW, tableTop, table.left + nameW, tableBottom, thick));
+  page.lines.add(SheetLine(table.left + nameW, headTop, table.left + nameW, tableBottom, thick));
   if (poster) page.lines.add(SheetLine(table.left, tableTop + bandH, table.right, tableTop + bandH, thin * 2));
   for (var ri = 1; ri < rows.length; ri++) {
     if (rows[ri].gradeBreak) {
       final y = bodyTop + ri * rowH;
-      page.lines.add(SheetLine(table.left, y, table.right, y, thin * 2.4));
+      // across the names and the lessons, but not across a break's column
+      var from = table.left;
+      for (var c = 0; c <= cols.length; c++) {
+        final stop = c == cols.length || !cols[c].lesson;
+        if (!stop) continue;
+        final to = c == cols.length ? table.right : colX[c];
+        if (to > from + 0.01) page.lines.add(SheetLine(from, y, to, y, thin * 2.4));
+        if (c < cols.length) from = colX[c] + colW[c];
+      }
     }
   }
   // the break columns: no lines across, only the edges, from the head to the foot
@@ -681,7 +700,7 @@ SheetPage _page(
 int? _tint(List<String> subjects, TtLesson first, int? Function(String) colourOf) {
   final subject = subjects.isEmpty ? (first.subjects.isEmpty ? '' : first.subjects.first) : subjects.first;
   final c = colourOf(subject);
-  return c == null ? null : swatchTint(c, 0.3).toARGB32();
+  return c == null ? null : swatchTint(c, 0.22).toARGB32();
 }
 
 /// Puts the large and the small words into a box so that they neither leave it nor touch each other.

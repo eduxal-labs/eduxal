@@ -23,6 +23,14 @@ void main() {
     ('s30', synthBook(classes: 30, perGrade: 5, lessons: 8)),
     ('s30l12', synthBook(classes: 30, perGrade: 6, lessons: 12, long: true, days: 6)),
   ];
+  testWidgets('upright', (t) async {
+    final s = synthBook(classes: 12, perGrade: 4, lessons: 8);
+    final b = s.book;
+    final secs = [...sectionsToPrint(b, kind: TtViewKind.classes, stream: s.streams[3]), ...sectionsToPrint(b, kind: TtViewKind.full, poster: true, day: 2)];
+    final bytes = await t.runAsync(() => timetablePdf(b, school: 'Eduxal Demo School', sections: secs, colour: true, landscape: false, printed: DateTime(2026, 12, 31)));
+    File('$out/up.pdf').writeAsBytesSync(bytes!);
+    Process.runSync('pdftoppm', ['-r', '70', '-png', '$out/up.pdf', '$out/up']);
+  });
   for (final (name, s) in cases) {
     for (final (fname, f) in [('a4', PdfPageFormat.a4), ('a3', PdfPageFormat.a3)]) {
       for (final colour in [false, true]) {

@@ -17,6 +17,7 @@ import '../timetable/tt_data.dart';
 import '../timetable/tt_move.dart';
 import '../timetable/tt_grid.dart';
 import '../timetable/tt_pdf.dart';
+import '../timetable/tt_sheet.dart' show SheetKind;
 import '../timetable/tt_views.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
@@ -399,7 +400,7 @@ class _TimetablePageState extends State<TimetablePage> {
               school: s.name,
               whole: whole,
               arrange: arrangement,
-              sections: kid == null ? null : [TtSection(kid.name, layout, TtViewKind.classes)],
+              sections: kid == null ? null : [TtSection(book.streamLabel(kid.stream), layout, TtViewKind.classes, sheet: SheetKind.classSheet, ref: kid.stream)],
             ),
     );
     final views = Segments<TtViewKind>(

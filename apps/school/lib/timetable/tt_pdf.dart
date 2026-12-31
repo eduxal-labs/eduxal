@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../data/days.dart' show dayNames;
 import '../screens/office_a_common.dart' show hm;
 import '../ui/kit.dart';
 import '../ui/pdf_preview.dart';
@@ -212,6 +213,61 @@ List<List<PageLine>> paginate(List<TtLine> lines, {required double capacity, int
   return pages;
 }
 
+typedef _Fonts = ({pw.ThemeData? theme, pw.Font plain, pw.Font bold});
+
+Future<_Fonts> _fonts(bool useFonts) async {
+  _unicode = false;
+  if (useFonts) {
+    try {
+      final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
+      final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
+      _unicode = true;
+      return (theme: pw.ThemeData.withFont(base: base, bold: bold), plain: base, bold: bold);
+    } catch (_) {
+      _unicode = false;
+    }
+  }
+  return (theme: null, plain: pw.Font.helvetica(), bold: pw.Font.helveticaBold());
+}
+
+/// How wide a text is at size 1 in the font that draws it (the letters drawn bold are a little wider for their stroke).
+Measure _measurer(_Fonts f, pw.Document doc) {
+  final cache = <String, double>{};
+  final plain = f.plain.getFont(pw.Context(document: doc.document));
+  final bold = f.bold.getFont(pw.Context(document: doc.document));
+  return (s, b) => cache.putIfAbsent('${b ? 'b' : 'p'}$s', () => (b ? bold : plain).stringMetrics(_latin(s)).advanceWidth + (b && _unicode ? 0.05 : 0.0));
+}
+
+/// The pages the sheets among [sections] are planned as (tt_sheet.dart), with the fonts that draw them; what is drawn is exactly this.
+Future<List<SheetPage>> planSections(
+  TtBook book, {
+  required String school,
+  required List<TtSection> sections,
+  required bool colour,
+  PdfPageFormat format = PdfPageFormat.a4,
+  bool landscape = true,
+  bool useFonts = true,
+  DateTime? printed,
+}) async {
+  final f = await _fonts(useFonts);
+  final measure = _measurer(f, pw.Document());
+  final page = landscape ? format.landscape : format.portrait;
+  final made = DateFormat('d MMM yyyy').format(printed ?? DateTime.now());
+  return [
+    for (final sec in sections)
+      if (sec.sheet != null && sec.layout.cols.isNotEmpty)
+        ...planSheet(
+          book,
+          sec.sheet!,
+          sec.layout,
+          SheetOptions(width: page.width, height: page.height, colour: colour, measure: measure, school: _latin(school), made: made, day: sec.day),
+          ref: sec.ref,
+          title: _latin(sec.title),
+          subjectColour: (id) => book.colours.subject[id],
+        ),
+  ];
+}
+
 /// The PDF of these sections. [useFonts] false keeps the built-in fonts (the tests read the words from them).
 Future<Uint8List> timetablePdf(
   TtBook book, {
@@ -226,29 +282,10 @@ Future<Uint8List> timetablePdf(
   bool compress = true,
   DateTime? printed,
 }) async {
-  pw.ThemeData? theme;
-  _unicode = false;
-  pw.Font plainFont = pw.Font.helvetica(), boldFont = pw.Font.helveticaBold();
-  if (useFonts) {
-    try {
-      final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
-      final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
-      theme = pw.ThemeData.withFont(base: base, bold: bold);
-      plainFont = base;
-      boldFont = bold;
-      _unicode = true;
-    } catch (_) {
-      _unicode = false;
-    }
-  }
-  // how wide a text is at size 1 in the font that draws it (the letters drawn bold are a little wider for their stroke)
-  final cache = <String, double>{};
-  late final pw.Document doc;
-  late final PdfFont pdfPlain, pdfBold;
-  double measure(String s, bool bold) => cache.putIfAbsent('${bold ? 'b' : 'p'}$s', () => (bold ? pdfBold : pdfPlain).stringMetrics(_latin(s)).advanceWidth + (bold && _unicode ? 0.05 : 0.0));
-  doc = pw.Document(theme: theme, title: _latin('$school - ${book.name}'), author: _latin(school), creator: 'Eduxal', compress: compress);
-  pdfPlain = plainFont.getFont(pw.Context(document: doc.document));
-  pdfBold = boldFont.getFont(pw.Context(document: doc.document));
+  final f = await _fonts(useFonts);
+  final theme = f.theme;
+  final doc = pw.Document(theme: theme, title: _latin('$school - ${book.name}'), author: _latin(school), creator: 'Eduxal', compress: compress);
+  final measure = _measurer(f, doc);
   final page = landscape ? format.landscape : format.portrait;
   final big = format.width > 1000 || format.height > 1000;
   final margin = big ? 30.0 : 24.0;
@@ -707,8 +744,12 @@ List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? gra
 
 /// What the person chose in the preview.
 class TtPrintChoices {
-  TtPrintChoices({required this.kind, this.which, this.colour = true, this.a3 = false, this.sideways = true, this.days = 0, this.mine = false});
+  TtPrintChoices({required this.kind, this.which, this.colour = false, this.a3 = false, this.sideways = true, this.days = 0, this.mine = false, this.poster = false, this.posterDay = 0});
   TtViewKind kind;
+
+  /// The full or grade view printed as a wall poster, a page for each day ([posterDay] 0 every day, else the weekday) instead of the whole week.
+  bool poster;
+  int posterDay;
 
   /// The grade, class, teacher or subject; null for all of them.
   String? which;
@@ -736,7 +777,9 @@ Future<void> printTimetable(
 
   /// What to print instead of the views (a student's week, or the lessons of a teacher who sees only their own).
   List<TtSection>? sections,
-  bool colour = true,
+
+  /// Plain black on white unless chosen otherwise.
+  bool colour = false,
 }) {
   final c = TtPrintChoices(
     kind: kind,
@@ -749,7 +792,7 @@ Future<void> printTimetable(
       TtViewKind.subject => subject,
     },
   );
-  List<TtSection> pick() => sections ?? sectionsToPrint(book, kind: c.kind, grade: c.which, stream: c.which, teacher: c.which, subject: c.which, all: c.which == null && c.kind != TtViewKind.full);
+  List<TtSection> pick() => sections ?? sectionsToPrint(book, kind: c.kind, grade: c.which, stream: c.which, teacher: c.which, subject: c.which, all: c.which == null && c.kind != TtViewKind.full, poster: c.poster && (c.kind == TtViewKind.full || c.kind == TtViewKind.grades), day: c.posterDay);
   return openPdfPreview(
     context,
     title: 'Print the timetable',
@@ -856,8 +899,22 @@ class _ChoicesState extends State<_Choices> {
         Segments<bool>(items: const [(true, 'Sideways'), (false, 'Upright')], value: c.sideways, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.sideways = v)),
         _label('Ink'),
         Segments<bool>(items: const [(true, 'Colour'), (false, 'Plain')], value: c.colour, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.colour = v)),
-        _label('Days on a page'),
-        Segments<int>(items: const [(0, 'All'), (1, '1'), (2, '2'), (3, '3')], value: c.days, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.days = v)),
+        if (c.kind == TtViewKind.full || c.kind == TtViewKind.grades) ...[
+          _label('Print as'),
+          Segments<bool>(items: const [(false, 'Whole week'), (true, 'Poster by day')], value: c.poster, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.poster = v)),
+        ],
+        if (c.poster && (c.kind == TtViewKind.full || c.kind == TtViewKind.grades)) ...[
+          _label('Day'),
+          Segments<int>(
+            items: [(0, 'All days'), for (final d in widget.book.days) (d, dayNames[d - 1].substring(0, 3))],
+            value: c.posterDay,
+            height: isWide(context) ? 36 : 44,
+            onChanged: (v) => _set(() => c.posterDay = v),
+          ),
+        ] else if (c.kind == TtViewKind.full || c.kind == TtViewKind.grades) ...[
+          _label('Days on a page'),
+          Segments<int>(items: const [(0, 'All'), (1, '1'), (2, '2'), (3, '3')], value: c.days, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.days = v)),
+        ],
         if (widget.hasMine) ...[
           _label('Sizes'),
           Segments<bool>(items: const [(false, 'Made to fit'), (true, 'My sizes')], value: c.mine, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.mine = v)),
