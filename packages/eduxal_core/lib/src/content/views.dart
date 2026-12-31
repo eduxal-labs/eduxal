@@ -12,6 +12,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../theme.dart';
+import '../widgets/controls.dart';
 import 'model.dart';
 import 'rich.dart';
 import 'space_geom.dart';
@@ -55,7 +56,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    decoration: BoxDecoration(color: const Color(0xFFF2F1EC), borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: const Color(0xFFF2F1EC), borderRadius: BorderRadius.circular(Rad.badge)),
     child: Text(
       text,
       style: Ex.text(size: 12, weight: FontWeight.w600, color: _muted),
@@ -236,7 +237,7 @@ class ContentImage extends StatelessWidget {
           alignment: Alignment.center,
           child: snap.connectionState == ConnectionState.done
               ? Text('Image not on this device yet', style: Ex.text(size: 13, color: _muted))
-              : const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              : const SizedBox(width: 18, height: 18, child: ExSpinner(strokeWidth: 2)),
         );
       } else {
         child = media.isSvg ? SvgPicture.memory(b, fit: BoxFit.contain) : Image.memory(b, fit: BoxFit.contain);

@@ -1,6 +1,7 @@
 // A start and an end time chosen on wheels, side by side: hours and minutes turn, a tap on a number goes to it, and the usual
 // lengths are one tap. Moving the start keeps the length. Times are minutes from midnight.
 
+import 'controls.dart';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
@@ -100,18 +101,9 @@ class _TimeRangeInputState extends State<TimeRangeInput> {
               Semantics(
                 button: true,
                 selected: n == m,
-                child: Material(
-                  color: n == m ? Ex.ink : Ex.white,
-                  shape: StadiumBorder(side: BorderSide(color: n == m ? Ex.ink : Ex.line)),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('length-$m'),
-                    onTap: () => _setLength(m),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      child: Text('$m min', style: Ex.text(size: 13, color: n == m ? Colors.white : Ex.ink)),
-                    ),
-                  ),
+                child: KeyedSubtree(
+                  key: ValueKey('length-$m'),
+                  child: ExChip(label: '$m min', selected: n == m, onTap: () => _setLength(m)),
                 ),
               ),
           ],

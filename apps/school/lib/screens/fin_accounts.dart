@@ -219,7 +219,13 @@ class _LedgerOfState extends State<LedgerOf> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final k = Books.kept(School.of(context).db, 'ledger', _first);
-      if (k != null) setState(() => (_head = k.data, _rows.addAll(asRows(k.data['rows'])), _keptAt = k.at));
+      if (k != null) {
+        setState(() {
+          _head = k.data;
+          _rows.addAll(asRows(k.data['rows']));
+          _keptAt = k.at;
+        });
+      }
       _more();
     });
   }
@@ -331,7 +337,10 @@ class _JournalsTabState extends State<JournalsTab> {
       _error = null;
       _keptAt = null;
       final k = _q.isEmpty ? Books.kept(s.db, 'journals', ask) : null;
-      if (k != null) (_rows.addAll(asRows(k.data['journals'])), _keptAt = k.at);
+      if (k != null) {
+        _rows.addAll(asRows(k.data['journals']));
+        _keptAt = k.at;
+      }
     });
     try {
       final first = _next == null;

@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:video_player/video_player.dart';
 
 import '../theme.dart';
+import '../widgets/controls.dart';
 import 'model.dart';
 import 'player_file.dart' if (dart.library.io) 'player_file_io.dart';
 import 'views.dart' show ContentImage, MediaLoader, VideoTitle;
@@ -297,13 +298,13 @@ class Thumbnail extends StatelessWidget {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: onPlay,
-                child: Tooltip(
+                child: ExHint(
                   message: 'Play',
                   child: SizedBox(
                     width: 60,
                     height: 60,
                     child: loading
-                        ? const Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(strokeWidth: 2.5))
+                        ? const Padding(padding: EdgeInsets.all(18), child: ExSpinner(strokeWidth: 2.5))
                         : const Icon(LucideIcons.play, color: Ex.ink, size: 26),
                   ),
                 ),
@@ -665,7 +666,7 @@ class _ScreenState extends State<_Screen> {
                         child: Center(
                           child: Semantics(
                             label: 'Buffering',
-                            child: SizedBox(width: 40, height: 40, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)),
+                            child: SizedBox(width: 40, height: 40, child: ExSpinner(strokeWidth: 3, color: Colors.white)),
                           ),
                         ),
                       ),
@@ -737,21 +738,13 @@ class _ScreenState extends State<_Screen> {
   );
 
   List<Widget> _tools(VideoPlayerValue v) => [
-    PopupMenuButton<double>(
+    ExMenu<double>(
       tooltip: 'Speed',
-      initialValue: v.playbackSpeed,
       onSelected: (s) {
         c.setPlaybackSpeed(s);
         _show();
       },
-      itemBuilder: (_) => [
-        for (final s in _speeds)
-          PopupMenuItem<double>(
-            value: s,
-            height: _touch,
-            child: Text(_speedLabel(s), style: Ex.text(weight: s == v.playbackSpeed ? FontWeight.w800 : FontWeight.w400)),
-          ),
-      ],
+      items: [for (final s in _speeds) ExMenuItem<double>(s, _speedLabel(s))],
       child: SizedBox(
         width: _touch,
         height: _touch,

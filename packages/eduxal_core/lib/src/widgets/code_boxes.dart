@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../theme.dart';
+import 'controls.dart';
 
 class CodeBoxes extends StatefulWidget {
   const CodeBoxes({super.key, required this.controller, this.length = 6, this.onChanged, this.onCompleted, this.autofocus = true, this.error = false});
@@ -58,7 +59,7 @@ class _CodeBoxesState extends State<CodeBoxes> {
             Positioned.fill(
               child: Opacity(
                 opacity: 0,
-                child: TextField(
+                child: ExTextField(
                   controller: widget.controller,
                   focusNode: _focus,
                   autofocus: widget.autofocus,

@@ -100,7 +100,10 @@ void main() {
   test('the main pages are read ahead once', () async {
     final s = await memorySchool(test: false, online: true);
     final asked = <String>[];
-    Books.fake = (school, what, q) async => (asked.add(what), <String, Object?>{'ok': 1}).$2;
+    Books.fake = (school, what, q) async {
+      asked.add(what);
+      return <String, Object?>{'ok': 1};
+    };
     await Books.readAhead(s, [('trial', const {}), ('dashboard', const {})]);
     await Books.readAhead(s, [('trial', const {}), ('dashboard', const {})]);
     expect(asked, ['trial', 'dashboard']);

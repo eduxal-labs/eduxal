@@ -14,6 +14,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../api/client.dart';
 import '../format.dart';
 import '../theme.dart';
+import 'controls.dart';
 
 class ToneChip extends StatelessWidget {
   const ToneChip(this.text, {super.key, this.tone = Tone.off, this.icon});
@@ -23,7 +24,7 @@ class ToneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(Rad.badge)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -355,18 +356,16 @@ class FabButton extends StatelessWidget {
   final String? hint;
   final VoidCallback? onPressed;
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => ExHint(
     message: label,
     child: Semantics(
       button: true,
       label: hint ?? label,
       child: Material(
         color: Ex.ink,
-        shape: const CircleBorder(),
-        elevation: 3,
-        shadowColor: Ex.ink.withValues(alpha: 0.35),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.card)),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(Rad.card),
           onTap: onPressed,
           child: SizedBox(width: 56, height: 56, child: Icon(icon, size: 24, color: Colors.white)),
         ),
@@ -614,27 +613,36 @@ class Tip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final small = size < 20;
-    final d = small ? 32.0 : 40.0;
+    final d = small ? 36.0 : kControl;
     final on = onPressed != null;
     final fg = primary ? (on ? Colors.white : Ex.faint) : (danger ? Ex.redInk : Ex.ink);
     final bg = primary ? (on ? Ex.ink : Ex.paper3) : Ex.white;
-    return Tooltip(
+    final r = BorderRadius.circular(Rad.icon);
+    return ExHint(
       message: label,
       child: Semantics(
         button: true,
+        enabled: on,
         label: hint ?? label,
+        excludeSemantics: true,
+        onTap: onPressed,
+        // the touch target is always 44, the drawn square may be smaller
         child: SizedBox(
-          width: d,
-          height: d,
-          child: Material(
-            color: bg,
-            shape: CircleBorder(side: BorderSide(color: primary ? (on ? Ex.ink : Ex.line) : Ex.line3)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onPressed,
-              hoverColor: primary ? Ex.ink2 : (danger ? Ex.redSoft : Ex.paper3),
-              child: Center(
-                child: Icon(icon, size: small ? 16 : 18, color: on || primary ? fg : fg.withValues(alpha: 0.55)),
+          width: kControl,
+          height: kControl,
+          child: Center(
+            child: SizedBox(
+              width: d,
+              height: d,
+              child: Material(
+                color: bg,
+                shape: RoundedRectangleBorder(borderRadius: r, side: BorderSide(color: primary ? (on ? Ex.ink : Ex.line) : Ex.line3)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onPressed,
+                  hoverColor: primary ? Ex.ink2 : (danger ? Ex.redSoft : Ex.paper3),
+                  child: Center(child: Icon(icon, size: small ? 16 : 18, color: on || primary ? fg : fg.withValues(alpha: 0.55))),
+                ),
               ),
             ),
           ),
@@ -678,29 +686,22 @@ class MoreTips extends StatelessWidget {
   final IconData icon;
   final String label;
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-    alignmentOffset: const Offset(0, 6),
-    style: MenuStyle(
-      backgroundColor: const WidgetStatePropertyAll(Ex.white),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Ex.line),
-        ),
-      ),
-      padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+  Widget build(BuildContext context) => Builder(
+    builder: (box) => Tip(
+      icon: icon,
+      label: label,
+      size: small ? 16 : 20,
+      onPressed: () async {
+        final i = await showExMenu<int>(
+          box,
+          label: label,
+          items: [for (final (i, t) in tips.indexed) ExMenuItem(i, t.label, icon: t.icon, danger: t.danger, enabled: t.onPressed != null)],
+        );
+        // Run the action once the menu has closed: straight from the item, the first tap could be lost
+        // while the menu closed and a second one then opened two prompts (Geek, Dec 26).
+        if (i != null) WidgetsBinding.instance.addPostFrameCallback((_) => tips[i].onPressed?.call());
+      },
     ),
-    menuChildren: [
-      for (final t in tips)
-        MenuItemButton(
-          leadingIcon: Icon(t.icon, size: 18, color: t.danger ? Ex.redInk : Ex.ink),
-          // Run the action once the menu has closed: straight from the item, the first tap could be lost
-          // while the menu closed and a second one then opened two prompts (Geek, Dec 26).
-          onPressed: t.onPressed == null ? null : () => WidgetsBinding.instance.addPostFrameCallback((_) => t.onPressed!()),
-          child: Text(t.label, style: Ex.text(size: 14.5, color: t.danger ? Ex.redInk : Ex.ink)),
-        ),
-    ],
-    builder: (context, ctl, _) => Tip(icon: icon, label: label, size: small ? 16 : 20, onPressed: () => ctl.isOpen ? ctl.close() : ctl.open()),
   );
 }
 
@@ -888,7 +889,7 @@ class _FilterTabsState<T> extends State<FilterTabs<T>> {
           scrollDirection: Axis.horizontal,
           child: Container(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: Ex.paper3, borderRadius: BorderRadius.circular(Rad.button)),
             child: Stack(
               children: [
                 if (thumb != null)
@@ -902,8 +903,8 @@ class _FilterTabsState<T> extends State<FilterTabs<T>> {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Ex.white,
-                        borderRadius: BorderRadius.circular(9),
-                        boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 3, offset: const Offset(0, 1))],
+                        borderRadius: BorderRadius.circular(Rad.button - 3),
+                        border: Border.all(color: Ex.line3),
                       ),
                     ),
                   ),
@@ -1055,7 +1056,7 @@ class Stat extends StatelessWidget {
 /// A search box as on the web: a white pill with a thin line, a search icon and no label.
 InputDecoration searchDecoration(String hint, {Widget? suffix}) {
   final pill = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(999),
+    borderRadius: BorderRadius.circular(Rad.field),
     borderSide: const BorderSide(color: Ex.line),
   );
   return InputDecoration(
@@ -1169,8 +1170,6 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
                                             children: [
                                               Material(
                                                 color: Ex.white,
-                                                elevation: 2,
-                                                shadowColor: Ex.ink.withValues(alpha: 0.2),
                                                 borderRadius: BorderRadius.circular(8),
                                                 child: InkWell(
                                                   borderRadius: BorderRadius.circular(8),
@@ -1188,8 +1187,6 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
                                               Material(
                                                 color: Ex.white,
                                                 shape: const CircleBorder(side: BorderSide(color: Ex.line)),
-                                                elevation: 3,
-                                                shadowColor: Ex.ink.withValues(alpha: 0.25),
                                                 child: InkWell(
                                                   customBorder: const CircleBorder(),
                                                   onTap: () {
@@ -1211,11 +1208,9 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
                                             margin: const EdgeInsets.only(right: 56),
                                             child: Material(
                                               color: Ex.white,
-                                              shape: const CircleBorder(side: BorderSide(color: Ex.line)),
-                                              elevation: 3,
-                                              shadowColor: Ex.ink.withValues(alpha: 0.25),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.icon), side: const BorderSide(color: Ex.line3)),
                                               child: InkWell(
-                                                customBorder: const CircleBorder(),
+                                                borderRadius: BorderRadius.circular(Rad.icon),
                                                 onTap: () {
                                                   _close();
                                                   run();
@@ -1379,16 +1374,16 @@ class BackSquare extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: size,
     height: size,
-    child: Tooltip(
+    child: ExHint(
       message: tooltip,
       child: Material(
         color: Ex.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(size * 0.3),
+          borderRadius: BorderRadius.circular(Rad.icon),
           side: const BorderSide(color: Ex.line),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(size * 0.3),
+          borderRadius: BorderRadius.circular(Rad.icon),
           onTap: onPressed ?? () => Navigator.of(context).maybePop(),
           child: Icon(LucideIcons.chevronLeft, size: size * 0.55, color: Ex.ink),
         ),
