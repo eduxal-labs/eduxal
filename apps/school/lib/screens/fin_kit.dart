@@ -16,6 +16,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../api.dart';
 import '../data/db.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 
 /// What the books said once, and when.
@@ -563,14 +564,42 @@ class _SubsState extends State<Subs> {
   @override
   Widget build(BuildContext context) {
     final key = widget.items.any((i) => i.$1 == _key) ? _key : widget.items.first.$1;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (widget.items.length > 1) Segments<String>(items: widget.items, value: key, onChanged: (v) => setState(() => _key = v)),
-      if (widget.items.length > 1) const SizedBox(height: 12),
-      if (widget.top != null) widget.top!(context, key),
-      TabBody(id: key, child: widget.build(context, key)),
-    ]);
+    final top = widget.top?.call(context, key);
+    // The buttons of the page that make something (an expense, an account, an order ...) are icon buttons with a tooltip in the tabs row, at
+    // the far right, as in the other sections; on a phone the main one is the floating +. Words stay only on buttons that move money.
+    final list = top is ActionBar ? [for (final a in top.actions) if (a != null && a.$3 != null) a] : const <(String, IconData, VoidCallback?, bool)>[];
+    final hoist = top is ActionBar;
+    final wide = isWide(context);
+    final icons = [for (final a in list) if (!_wordy.contains(a.$1)) a];
+    final words = [for (final a in list) if (_wordy.contains(a.$1)) a];
+    final main = icons.where((a) => a.$4).firstOrNull;
+    final few = widget.items.length <= 2;
+    final body = TabBody(id: key, child: widget.build(context, key));
+    final tabs = widget.items.length > 1 ? Segments<String>(items: widget.items, value: key, onChanged: (v) => setState(() => _key = v)) : null;
+    if (!hoist && tabs == null) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (top != null) top, body]);
+    return ListPage(
+      tabs: tabs,
+      tools: [
+        for (final a in icons) if (a != main) Tip(icon: a.$2, label: a.$1, onPressed: a.$3),
+        if (wide) for (final a in words) _wordButton(a),
+      ],
+      add: main == null ? null : AddAction(main.$1, main.$3, icon: main.$2),
+      addIsTab: few,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!hoist && top != null) top,
+        if (!wide && words.isNotEmpty) ActionBar(actions: words),
+        body,
+      ]),
+    );
   }
+
+  Widget _wordButton((String, IconData, VoidCallback?, bool) a) => a.$4
+      ? FilledButton.icon(onPressed: a.$3, icon: Icon(a.$2, size: 18), label: Text(a.$1))
+      : OutlinedButton.icon(onPressed: a.$3, icon: Icon(a.$2, size: 18), label: Text(a.$1));
 }
+
+/// Buttons that keep their words: they move money or close the books, where an icon would not say enough.
+const _wordy = {'Record a payment', 'Record several', 'Record money received', 'Record a sponsor\'s payment', 'Ask for a refund', 'Move money', 'Top up petty cash', 'Close a month or term'};
 
 /// The buttons of a page: one filled (the main thing to do) and the others outlined, 44 px tall.
 class ActionBar extends StatelessWidget {

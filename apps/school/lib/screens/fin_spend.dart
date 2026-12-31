@@ -18,6 +18,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/filters.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'finance.dart' show ExpensesTab, monthName;
 import 'finance_data.dart';
@@ -420,8 +421,9 @@ class FinBudgets extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context), a = s.access;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ActionBar(actions: [('New budget', Icons.add, a.anywhere('budgets', 'create') ? () => openBudgetForm(context) : null, true)]),
+    return ListPage(
+      add: a.anywhere('budgets', 'create') ? AddAction('New budget', () => openBudgetForm(context)) : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Explain('A budget says what the school plans to take in and spend, by account, for a year or a term. Once it is approved it changes only by an amendment that says why.'),
       SchoolWatch<List<Map<String, Object?>>>(
         tables: const {'budgets', 'departments', 'terms'},
@@ -437,7 +439,8 @@ class FinBudgets extends StatelessWidget {
           item: (context, b) => Item(icon: Icons.savings_outlined, tint: b['status'] == 2 ? Tint.teal : Tint.amber, title: '${b['name']}', meta: '${b['kind'] == 1 ? '${b['tname'] ?? 'Term'}' : 'Year ${b['year']}'} · ${b['dname'] ?? 'Whole school'} · ${budgetSteps[((b['status'] as int?) ?? 0).clamp(0, 2)]}', chevron: true, onTap: () => go(context, BudgetPage(id: hexOf(b['id'])))),
         ),
       ),
-    ]);
+    ]),
+    );
   }
 }
 

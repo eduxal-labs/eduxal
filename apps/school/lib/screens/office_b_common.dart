@@ -83,9 +83,15 @@ class AreaPage extends StatelessWidget {
   Widget _body(BuildContext context, {required bool wide, required bool back, required bool named}) => ChromeHost(builder: (context, chrome) => _page(context, chrome, wide: wide, back: back, named: named));
 
   Widget _page(BuildContext context, PageChrome chrome, {required bool wide, required bool back, required bool named}) {
+    // what a list or a tabs row inside gives (its add button and tools) shows in this page's row, and on a phone as its floating +
+    return ListenableBuilder(listenable: chrome, builder: (context, _) => _section(context, chrome, wide: wide, back: back, named: named));
+  }
+
+  Widget _section(BuildContext context, PageChrome chrome, {required bool wide, required bool back, required bool named}) {
     return SectionPage(
       rail: wide ? rail : const [],
-      fab: action == null || !asFab ? null : AddFab(tooltip: action!, onPressed: onAction, make: make),
+      fabSlot: true,
+      fab: action != null && asFab ? AddFab(tooltip: action!, onPressed: onAction, make: make) : (!wide && chrome.add != null ? chrome.add!.fab() : null),
       bottom: action == null || asFab
           ? null
           : FilledButton(
@@ -102,6 +108,7 @@ class AreaPage extends StatelessWidget {
               children: [
                 Expanded(child: tabs!),
                 for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                for (final t in ch.tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
                 if (ch.filter != null) Padding(padding: const EdgeInsets.only(left: 8), child: ch.filter),
               ],
             ),
@@ -117,15 +124,16 @@ class AreaPage extends StatelessWidget {
                 children: [
                   ChromeRow(
                     chrome: chrome,
-                    row: (c, ch) => tabs != null || allTools.isNotEmpty || ch.filter != null || (wide && action != null)
+                    row: (c, ch) => tabs != null || allTools.isNotEmpty || ch.filter != null || ch.tools.isNotEmpty || (wide && (action != null || ch.add != null))
                         ? Row(
                             children: [
                               Expanded(
                                 child: Align(alignment: Alignment.centerLeft, child: tabs == null ? const SizedBox.shrink() : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!)),
                               ),
                               for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                              for (final t in ch.tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
                               if (ch.filter != null) Padding(padding: const EdgeInsets.only(left: 8), child: ch.filter),
-                              if (wide && action != null) ...[const SizedBox(width: 8), _addButton()],
+                              if (wide && action != null) ...[const SizedBox(width: 8), _addButton()] else if (wide && ch.add != null) ...[const SizedBox(width: 8), ch.add!.tip()],
                             ],
                           )
                         : const SizedBox.shrink(),

@@ -1,7 +1,7 @@
 // Roles: Permissions (a switch for each action: on adds the line, off removes it, a lockout is refused, an "only where" condition
 // is shown in words and changed with the picker, what cannot be given is not offered) and Assignments (who holds which role,
 // those ending soon first and marked, give and take away).
-import 'package:eduxal_core/eduxal_core.dart' show ExField, ExSwitch;
+import 'package:eduxal_core/eduxal_core.dart' show ExFab, ExField, ExSwitch;
 import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/office_a_grant.dart' show giveRole;
@@ -167,7 +167,7 @@ void main() {
       }
       final can = [...head.can, ('permissions', 'add'), ('relations', 'assign'), ('roles', 'enable'), ('roles', 'list')];
       final s = SchoolCtx(id: 'a' * 24, name: 'Test', sync: sync, access: Access0.of(db, head, can: can), currency: 'KES', openSection: (_) {});
-      await pumpPage(t, s, const PermissionsTab(), size: const Size(390, 1400));
+      await pumpPage(t, s, const RolesPlace(), size: const Size(390, 1400));
       final names = [for (final r in [160, 161]) db.value('SELECT name FROM roles WHERE id = ?', [idOf(r)]) as String];
       await t.longPress(find.text(names[0]));
       await t.pumpAndSettle();
@@ -193,7 +193,7 @@ void main() {
       k.insertRow(db, 'relations', {'role': idOf(160), 'resource': 0, 'object': idOf(0), 'kind': 0, 'holder': bytesOf(myHex), 'created': 1});
       final can = [...head.can, ('permissions', 'add'), ('relations', 'assign'), ('roles', 'enable'), ('roles', 'delete')];
       final s = SchoolCtx(id: 'a' * 24, name: 'Test', sync: sync, access: Access0.of(db, head, can: can), currency: 'KES', openSection: (_) {});
-      await pumpPage(t, s, SingleChildScrollViewFor(RolePanel(id: hexId(160), onGone: () {})));
+      await pumpPage(t, s, RolePage(id: hexId(160)));
       await t.tap(find.byTooltip('Delete'));
       await t.pumpAndSettle();
       expect(find.textContaining('would take away your own access to roles'), findsOneWidget);
@@ -243,20 +243,24 @@ void main() {
   });
 
   group('a role as a whole', () {
-    shellTest('rename, copy, turn off and delete are on its page', (t) async {
+    for (final size in [const Size(390, 844), const Size(1280, 800)]) {
+    shellTest('rename, copy, turn off and delete are icon buttons on its page, at ${size.width.toInt()}', (t) async {
       final s = ownerCtx();
-      await pumpPage(t, s, SingleChildScrollViewFor(RolePanel(id: hexId(160), onGone: () {})));
-      for (final tip in ['Rename', 'Copy', 'Delete']) {
+      await pumpPage(t, s, RolePage(id: hexId(160)), size: size);
+      for (final tip in ['Rename', 'Copy', 'Turn off', 'Delete']) {
         expect(find.byTooltip(tip), findsOneWidget, reason: tip);
       }
-      expect(find.text('Role is on'), findsOneWidget);
+      expect(find.text('Permissions'), findsOneWidget);
+      expect(find.text('Assignments'), findsOneWidget);
+      expect(find.text('Role is on'), findsNothing, reason: 'turning it off is an icon button now');
       // turn off asks first
-      await t.tap(find.descendant(of: find.widgetWithText(Row, 'Role is on'), matching: find.byType(ExSwitch)).first);
+      await t.tap(find.byTooltip('Turn off'));
       await t.pumpAndSettle();
       expect(find.text('Turn Bursar off?'), findsOneWidget);
       await t.tap(find.text('Disable'));
       await t.pumpAndSettle();
       expect(s.db.first('SELECT enabled FROM roles WHERE id = ?', [idOf(160)])!['enabled'], 0);
+      expect(find.byTooltip('Turn on'), findsOneWidget, reason: 'the same button now turns it on');
       // copy keeps the lines (the message of the switch goes first, so it does not cover the button)
       await t.pump(const Duration(seconds: 8));
       await t.tap(find.byTooltip('Copy'));
@@ -269,63 +273,120 @@ void main() {
       expect(s.db.count('SELECT count(*) FROM permissions p JOIN roles r ON r.id = p.role WHERE r.name = ?', ['Bursar (copy)']), 1, reason: 'the copy allows the same');
       await t.pump(const Duration(seconds: 8));
     });
+    }
 
-    shellTest('the roles list names Roles, and a new role is made from it', (t) async {
+    shellTest('the page opens on Permissions, and Assignments is the other tab', (t) async {
+      final s = ownerCtx();
+      await pumpPage(t, s, RolePage(id: hexId(161)), size: const Size(1280, 800));
+      expect(find.byType(RolePanel), findsOneWidget);
+      expect(find.byType(AssignmentsTab), findsNothing);
+      await t.tap(find.text('Assignments'));
+      await t.pumpAndSettle();
+      expect(find.byType(AssignmentsTab), findsOneWidget);
+      expect(find.byType(RolePanel), findsNothing);
+      expect(find.text('Teacher 2'), findsOneWidget, reason: 'who holds Class teacher');
+      expect(find.text('Teacher 1'), findsNothing, reason: 'a holder of another role is not listed');
+      expect(t.takeException(), isNull);
+    });
+
+    shellTest('the roles page is only the list: no tabs, a role opens its own page, a new role is made from it', (t) async {
       final s = ownerCtx();
       await pumpPage(t, s, const RolesPlace(), size: const Size(1280, 800));
-      expect(find.text('Permissions'), findsOneWidget);
-      expect(find.text('Assignments'), findsOneWidget);
+      expect(find.text('Permissions'), findsNothing, reason: 'the tabs are on the role page');
+      expect(find.text('Assignments'), findsNothing);
       expect(find.text('Roles and access'), findsNothing);
       expect(find.text('Bursar'), findsWidgets);
       expect(find.text('Class teacher'), findsWidgets);
       expect(find.byTooltip('New role'), findsOneWidget);
-      // wide: the chosen role is on the right
+      expect(find.byType(RolePanel), findsNothing, reason: 'wide or not, a role is a page of its own');
+      // each row says how many people hold it, how many actions it has, and whether it is on
+      expect(find.textContaining('1 person · 1 action'), findsWidgets);
+      expect(find.text('On'), findsWidgets);
       await t.tap(find.text('Class teacher').first);
       await t.pumpAndSettle();
+      expect(find.byType(RolePage), findsOneWidget);
       expect(find.byType(RolePanel), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    shellTest('on a phone the same: the list, then the role page', (t) async {
+      final s = ownerCtx();
       await pumpPage(t, s, const RolesPlace());
-      expect(find.byType(RolePanel), findsNothing, reason: 'a phone lists the roles; the role is a page of its own');
+      expect(find.byType(RolePanel), findsNothing);
       await t.tap(find.text('Bursar').first);
       await t.pumpAndSettle();
       expect(find.byType(RolePage), findsOneWidget);
       expect(find.byType(RolePanel), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+
+    shellTest('the list finds what one person holds: a search by a person or a department shows the roles they hold', (t) async {
+      final s = ownerCtx();
+      await pumpPage(t, s, const RolesPlace(), size: const Size(1280, 800));
+      expect(find.text('Bursar'), findsWidgets);
+      await t.enterText(find.byType(TextField).first, 'Teacher 2');
+      await t.pumpAndSettle();
+      expect(find.text('Class teacher'), findsWidgets);
+      expect(find.text('Bursar'), findsNothing, reason: 'Teacher 2 does not hold it');
+      expect(find.textContaining('Teacher 2, Whole school until'), findsOneWidget, reason: 'the row says what they hold, where and until when');
+      await t.enterText(find.byType(TextField).first, 'sciences');
+      await t.pumpAndSettle();
+      expect(find.text('Class teacher'), findsWidgets, reason: 'a department that holds it');
+      expect(find.textContaining('Sciences, Whole school'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    shellTest('a new role opens its page', (t) async {
+      final s = ownerCtx();
+      await pumpPage(t, s, const RolesPlace(), size: const Size(1280, 800));
+      await t.tap(find.byTooltip('New role'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextFormField).first, 'Librarian');
+      await t.tap(find.widgetWithText(FilledButton, 'Create'));
+      await t.pumpAndSettle();
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpAndSettle();
+      expect(find.byType(RolePage), findsOneWidget, reason: 'creating a role opens its page');
+      expect(find.text('Librarian'), findsWidgets);
+      await t.pump(const Duration(seconds: 8));
+    });
   });
 
-  group('Assignments', () {
-    shellTest('who holds which role, those ending soon first and marked, with search and a filter by role', (t) async {
+  group('Assignments (a tab of the role page)', () {
+    shellTest('who holds this role, those ending soon first and marked, with search and a filter', (t) async {
       final s = ownerCtx();
-      await pumpPage(t, s, const AssignmentsTab(), size: const Size(1280, 800));
+      // a third holder, so there is something to filter
+      giveRole(s, role: hexId(161), scope: 0, object: hexOf(idOf(0)), kind: 0, holder: hexId(132), what: 'Give Class teacher to Teacher 3');
+      await pumpPage(t, s, SingleChildScrollViewFor(AssignmentsTab(role: hexId(161))), size: const Size(1280, 800));
       final titles = [for (final w in t.widgetList<Text>(find.byType(Text))) w.data ?? ''];
       expect(find.text('Ends soon'), findsOneWidget, reason: 'the one that ends in 5 days is marked');
-      // Teacher 2 (Class teacher, ends in 5 days) is before Teacher 1 (Bursar, no end)
-      expect(titles.indexOf('Teacher 2'), lessThan(titles.indexOf('Teacher 1')));
-      expect(find.text('Sciences'), findsOneWidget, reason: 'a department holds one');
+      // Teacher 2 (ends in 5 days) is before the Sciences department (no end)
+      expect(titles.indexOf('Teacher 2'), lessThan(titles.indexOf('Sciences')));
+      expect(find.text('Sciences'), findsOneWidget, reason: 'a department holds it');
+      expect(find.text('Teacher 1'), findsNothing, reason: 'a holder of another role');
       // search
       await t.enterText(find.byType(TextField).first, 'sciences');
       await t.pumpAndSettle();
-      expect(find.text('Teacher 1'), findsNothing);
+      expect(find.text('Teacher 2'), findsNothing);
       expect(find.text('Sciences'), findsOneWidget);
       await t.enterText(find.byType(TextField).first, '');
       await t.pumpAndSettle();
-      // filter by role
+      // filter by who holds it
       await t.tap(find.byTooltip('Filter'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(ExField, 'Role'));
+      await t.tap(find.widgetWithText(ExField, 'Held by'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Bursar').last);
+      await t.tap(find.text('Departments').last);
       await t.pumpAndSettle();
-      expect(find.text('Teacher 1'), findsOneWidget);
+      expect(find.text('Sciences'), findsOneWidget);
       expect(find.text('Teacher 2'), findsNothing);
       expect(t.takeException(), isNull);
     });
 
-    shellTest('taking a role away asks first, removes the holding and sends it; a lockout is refused', (t) async {
+    shellTest('taking the role away asks first, removes the holding and sends it; a lockout is refused', (t) async {
       final s = ownerCtx();
-      await pumpPage(t, s, const AssignmentsTab(), size: const Size(390, 1400));
-      final before = s.db.count('SELECT count(*) FROM relations WHERE role = ?', [idOf(160)]);
-      expect(before, 1);
+      await pumpPage(t, s, SingleChildScrollViewFor(AssignmentsTab(role: hexId(161))), size: const Size(390, 1400));
+      expect(s.db.count('SELECT count(*) FROM relations WHERE role = ?', [idOf(161)]), 2);
       await t.tap(find.byTooltip('Remove').last);
       await t.pumpAndSettle();
       expect(find.textContaining('Remove '), findsWidgets);
@@ -333,7 +394,7 @@ void main() {
       await t.pumpAndSettle();
       expect(s.db.count('SELECT count(*) FROM relations'), 3, reason: 'Cancel leaves it');
       final rows = find.byTooltip('Remove');
-      expect(rows, findsNWidgets(3));
+      expect(rows, findsNWidgets(2));
       await t.tap(rows.last);
       await t.pumpAndSettle();
       await t.tap(find.text('Remove').last);
@@ -343,18 +404,25 @@ void main() {
       await t.pump(const Duration(seconds: 8));
     });
 
-    shellTest('giving a role: the page opens from Give, and a holding made shows at once', (t) async {
+    shellTest('giving the role: the page opens from the add button of the tabs row, and a holding made shows at once', (t) async {
       final s = ownerCtx();
-      await pumpPage(t, s, const AssignmentsTab());
+      await pumpPage(t, s, RolePage(id: hexId(160), tab: 'assignments'), size: const Size(1280, 800));
       expect(find.text('Teacher 3'), findsNothing);
       giveRole(s, role: hexId(160), scope: 0, object: hexOf(idOf(0)), kind: 0, holder: hexId(132), what: 'Give Bursar to Teacher 3');
       await t.pumpAndSettle();
       expect(find.text('Teacher 3'), findsOneWidget);
       expect(queued(s, 'relations', 'assign'), 1);
-      await t.tap(find.byTooltip('Give a role'));
+      await t.tap(find.byTooltip('Give this role'));
       await t.pumpAndSettle();
       expect(find.text('Give a role'), findsWidgets);
-      expect(find.text('Role'), findsWidgets);
+      expect(t.takeException(), isNull);
+    });
+
+    shellTest('on a phone the add button is the floating +', (t) async {
+      final s = ownerCtx();
+      await pumpPage(t, s, RolePage(id: hexId(160), tab: 'assignments'), size: const Size(390, 844));
+      expect(find.byTooltip('Give this role'), findsOneWidget);
+      expect(find.byType(ExFab), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

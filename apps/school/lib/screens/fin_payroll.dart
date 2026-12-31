@@ -43,6 +43,9 @@ class _FinPayrollState extends State<FinPayroll> {
     return Subs(
       start: widget.start,
       items: [('salaries', 'Salaries'), if (a.anywhere('stat_rates', 'list')) ('statutory', 'Statutory')],
+      top: (context, key) => ActionBar(actions: [
+        if (key == 'statutory') ('Add a rate', Icons.add, a.anywhere('stat_rates', 'add') ? () => addRate(context) : null, true),
+      ]),
       build: (context, key) => key == 'statutory' ? const StatutoryTab() : SalariesTab(sub: _sal, onSub: (v) => setState(() => _sal = v)),
     );
   }
@@ -114,7 +117,6 @@ class _StatutoryTabState extends State<StatutoryTab> {
           ]),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            if (a.anywhere('stat_rates', 'add')) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.add, size: 18), label: const Text('Add a rate'), onPressed: () => addRate(context)),
             if (a.anywhere('stat_rates', 'kenya') && !{'paye', 'nssf', 'shif', 'housing'}.every(codes.contains)) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(LucideIcons.download, size: 18), label: const Text('Load Kenya\'s starting rates'), onPressed: () async {
               if (!await sure(context, title: 'Load Kenya\'s starting rates?', body: 'PAYE with its bands and relief, NSSF, SHIF and the housing levy, from 1 January 2025. They are only a starting point: check each with your accountant or KRA. The calculation stays off until you turn it on.', yes: 'Load them')) return;
               s.sync.act('stat_rates', 'kenya', StatRatesKenya(ids: [for (var i = 0; i < 4; i++) newId()]), what: 'Loaded Kenya\'s starting rates');

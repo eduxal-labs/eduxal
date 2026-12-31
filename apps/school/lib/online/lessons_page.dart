@@ -14,6 +14,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../screens/children.dart' show ChildChips, openPay, pickedChild, pickedChildOf;
 import '../ui/kit.dart';
+import '../ui/lists.dart' show AddAction;
 import '../ui/scope.dart';
 import 'class_page.dart';
 import 'classroom_page.dart';
@@ -124,14 +125,7 @@ class _Learner extends StatelessWidget {
             Heading(
               'Lessons',
               quiet: true,
-              trailing: can && isWide(context)
-                  ? MakeAnchor(
-                      make: Make('enrolments', context: {'student': student}),
-                      onManual: add,
-                      manualTip: 'Take a subject',
-                      builder: (c, press) => FilledButton.icon(onPressed: press, icon: const Icon(Icons.add, size: 18), label: const Text('Enrol')),
-                    )
-                  : null,
+              trailing: can && isWide(context) ? AddAction('Take a subject', add, make: Make('enrolments', context: {'student': student})).tip() : null,
             ),
             ?top,
             if (!s.access.studentOnly)

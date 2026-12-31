@@ -542,7 +542,10 @@ class Heading extends StatelessWidget {
 
 /// Scrolling page body with the app's padding; on desktop an optional right rail (360 px).
 class SectionPage extends StatelessWidget {
-  const SectionPage({super.key, required this.children, this.rail = const [], this.bottom, this.fab});
+  const SectionPage({super.key, required this.children, this.rail = const [], this.bottom, this.fab, this.fabSlot = false});
+
+  /// The page may get a floating button later (from a list inside it): keep the same layout with or without it, so what is inside is not rebuilt.
+  final bool fabSlot;
   final List<Widget> children;
   final List<Widget> rail;
 
@@ -557,12 +560,12 @@ class SectionPage extends StatelessWidget {
     final wide = isWide(context);
     if (!wide) {
       final list0 = ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, fab == null ? 28 : 96), children: [...children, ...rail]);
-      final list = fab == null
+      final list = fab == null && !fabSlot
           ? list0
           : Stack(
               children: [
                 Positioned.fill(child: list0),
-                Positioned(right: 16, bottom: 16, child: fab!),
+                if (fab != null) Positioned(right: 16, bottom: 16, child: fab!),
               ],
             );
       if (bottom == null) return list;

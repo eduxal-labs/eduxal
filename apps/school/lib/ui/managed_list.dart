@@ -312,19 +312,21 @@ class _ListPageState extends State<ListPage> {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    if (!wide && widget.tabs == null) return widget.child;
-    final parent = widget.tabs == null ? ChromeScope.maybeOf(context) : null;
-    if (parent != _parent) {
+    // Inside a page that has a tabs row of its own (a menu's page), a list without tabs gives its add button and tools to THAT row. On a phone
+    // any list there gives its add button to the page, which draws it as its floating + (unless a tabs row of the list's own has room: addIsTab).
+    final outer = ChromeScope.maybeOf(context);
+    final want = wide ? (widget.tabs == null ? outer : null) : (widget.add != null && !widget.addIsTab ? outer : null);
+    if (want != _parent) {
       _parent?.unregisterAdd(this);
-      _parent = parent;
+      _parent = want;
     }
-    if (parent != null) {
-      final add = widget.add, tools = widget.tools;
+    if (want != null) {
+      final add = widget.add, tools = wide ? widget.tools : const <Widget>[];
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _parent == parent) parent.registerAdd(this, add: add, tools: tools);
+        if (mounted && _parent == want) want.registerAdd(this, add: add, tools: tools);
       });
-      return widget.child;
     }
+    if (widget.tabs == null && (!wide || want != null)) return widget.child;
     return ChromeHost(
       builder: (context, chrome) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
