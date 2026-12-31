@@ -82,7 +82,8 @@ pw.Widget _head(String school, String title, String sub) => pw.Column(
 pw.Widget _foot(pw.Context c, String note) => pw.Row(
   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
   children: [
-    pw.Text(note, style: pw.TextStyle(fontSize: 7.5, color: _muted)),
+    pw.Expanded(child: pw.Text(note, style: pw.TextStyle(fontSize: 7.5, color: _muted))),
+    pw.SizedBox(width: 12),
     pw.Text('${c.pageNumber}/${c.pagesCount}', style: pw.TextStyle(fontSize: 7.5, color: _muted)),
   ],
 );
@@ -163,7 +164,7 @@ pw.Widget _stack(String label, Scale scale, Map<String, int> counts, {String? su
                             height: 16,
                             color: _band(i, bands.length),
                             alignment: pw.Alignment.center,
-                            child: pw.Text('${bands[i].label} ${counts[bands[i].id]}', maxLines: 1, style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: _on(_band(i, bands.length)))),
+                            child: pw.Text(counts[bands[i].id]! * 20 < total ? '${counts[bands[i].id]}' : '${bands[i].label} ${counts[bands[i].id]}', maxLines: 1, style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: _on(_band(i, bands.length)))),
                           ),
                         ),
                   ],

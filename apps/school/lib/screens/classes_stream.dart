@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../analytics/ui/analysis_page.dart' show openAnalysis;
 import '../data/days.dart';
 import '../content/pages.dart';
 
@@ -199,6 +200,8 @@ class _StreamPageState extends State<StreamPage> {
           if (showReports) Tip(icon: Icons.edit_note, label: 'Report comments', onPressed: () => openComments(context, stream)),
           if (d.size > 0 && mayShowIdCard(School.of(context), '', [(scope: Scope.stream, object: stream)])) Tip(icon: LucideIcons.idCard, label: 'ID cards', onPressed: () => printClassIdCards(context, stream, d.name)),
           if (d.subject != null) Tip(icon: LucideIcons.bookOpen, label: 'Lessons and questions', onPressed: () => go(context, SyllabusPage(subject: d.subject!.subject, name: d.subject!.subjectName))),
+          if ((d.held || d.subjects.isNotEmpty) && School.of(context).db.value('SELECT 1 FROM results r JOIN papers p ON p.id = r.item JOIN streams c ON c.grade = p.grade WHERE c.id = ? AND r.kind = 2 AND r.status >= 1 LIMIT 1', [bytesOf(stream)]) != null)
+            Tip(icon: LucideIcons.chartLine, label: 'Analysis', hint: 'Analysis of the exams', onPressed: () => openAnalysis(context, cls: stream)),
         ];
         final subName = d.subject == null ? null : shortSubject(d.subject!.subjectName);
 

@@ -89,3 +89,6 @@ the exam before / last year / one student over time, `value.dart` value added, f
 until a table changes), `pdf.dart` (five print documents through `ui/pdf_preview.dart`) and `ui/` (the page, opened from an exam, a grade, a class, a subject
 or a child's report card). Tests: `test/analytics/` (`SHOTS=/some/folder flutter test test/analytics/shots_test.dart` writes pictures, `PDFS=/some/folder` the
 PDFs of `pdf_test.dart`; neither is kept in the repository).
+Exam types: a consolidated exam and a year average are lines without papers (from `exam_marks`); they are set against the one of their type before them and are never a point in a line over time beside
+the exams they are made of (`Dataset.countsAlone`). A supplementary exam is about the students on its list only (`secondChance`), with no positions and nothing to compare. By hand in `test/analytics/types_test.dart`;
+the way through the menu in `menu_test.dart`; from making an exam to its report card in `test/exams/whole_way_test.dart`.

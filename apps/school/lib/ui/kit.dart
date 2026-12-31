@@ -675,7 +675,7 @@ class DrillPage extends StatelessWidget {
               if (subtitle != null) Text(subtitle!, style: Ex.text(size: 12.5, color: kMuted)),
             ],
           ),
-          actions: [...actions, if (make != null) MakeTool(make: make!)],
+          actions: [...actions, if (make != null) MakeTool(make: make!), if (!wide && actions.isNotEmpty && actions.last is Tip && make == null) const SizedBox(width: 14)],
         ),
         body: SectionPage(
           bottom:

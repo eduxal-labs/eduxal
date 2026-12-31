@@ -439,6 +439,7 @@ String longDate(int? ms) {
 /// "6 to 9 January".
 String dateRange(int a, int b) {
   final x = DateTime.fromMillisecondsSinceEpoch(a), y = DateTime.fromMillisecondsSinceEpoch(b);
+  if (x.year == y.year && x.month == y.month && x.day == y.day) return longDate(a);
   if (x.month == y.month) return '${x.day} to ${y.day} ${_monthsLong[y.month - 1]}';
   return '${longDate(a)} to ${longDate(b)}';
 }
