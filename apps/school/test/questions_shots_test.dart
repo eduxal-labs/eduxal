@@ -10,7 +10,6 @@ import 'package:eduxal_school/content/corrections.dart';
 import 'package:eduxal_school/content/kept_papers.dart';
 import 'package:eduxal_school/content/pins.dart';
 import 'package:eduxal_school/content/store.dart';
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/ui/pdf_preview.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/work/papers_preview.dart';
@@ -20,7 +19,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'support/class_school.dart';
 import 'support/question_kit.dart';
 
 

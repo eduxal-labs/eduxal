@@ -2,7 +2,6 @@
 // each page fits the screens it is used on (phones of 320 and 390, wide 1024 and 1280, large text) with targets a thumb can hit.
 import 'package:eduxal_school/content/corrections.dart';
 import 'package:eduxal_school/content/store.dart';
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/work/question_editor.dart';
 import 'package:eduxal_school/work/question_news.dart';
 import 'package:eduxal_school/work/question_tools.dart';
@@ -11,7 +10,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
-import 'support/class_school.dart';
 import 'support/harness.dart' show pumpPage;
 import 'support/question_kit.dart';
 
