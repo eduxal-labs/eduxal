@@ -1649,10 +1649,14 @@ class AssignmentsAdd extends $pb.GeneratedMessage {
   factory AssignmentsAdd({
     $core.List<$core.int>? staff,
     $core.List<$core.int>? department,
+    $fixnum.Int64? rank,
+    $fixnum.Int64? demote,
   }) {
     final result = AssignmentsAdd._();
     if (staff != null) result.staff = staff;
     if (department != null) result.department = department;
+    if (rank != null) result.rank = rank;
+    if (demote != null) result.demote = demote;
     return result;
   }
 
@@ -1674,6 +1678,10 @@ class AssignmentsAdd extends $pb.GeneratedMessage {
         1, _omitFieldNames ? '' : 'staff', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'department', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'rank', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'demote', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1715,6 +1723,24 @@ class AssignmentsAdd extends $pb.GeneratedMessage {
   $core.bool hasDepartment() => $_has(1);
   @$pb.TagNumber(2)
   void clearDepartment() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get rank => $_getI64(2);
+  @$pb.TagNumber(3)
+  set rank($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRank() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRank() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get demote => $_getI64(3);
+  @$pb.TagNumber(4)
+  set demote($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDemote() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDemote() => $_clearField(4);
 }
 
 class AssignmentsRemove extends $pb.GeneratedMessage {
@@ -1871,6 +1897,104 @@ class AssignmentsHead extends $pb.GeneratedMessage {
   $core.bool hasHead() => $_has(2);
   @$pb.TagNumber(3)
   void clearHead() => $_clearField(3);
+}
+
+class AssignmentsRank extends $pb.GeneratedMessage {
+  factory AssignmentsRank({
+    $core.List<$core.int>? staff,
+    $core.List<$core.int>? department,
+    $fixnum.Int64? rank,
+    $fixnum.Int64? demote,
+  }) {
+    final result = AssignmentsRank._();
+    if (staff != null) result.staff = staff;
+    if (department != null) result.department = department;
+    if (rank != null) result.rank = rank;
+    if (demote != null) result.demote = demote;
+    return result;
+  }
+
+  AssignmentsRank._();
+
+  factory AssignmentsRank.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssignmentsRank()..mergeFromBuffer(data, registry);
+  factory AssignmentsRank.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssignmentsRank()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssignmentsRank',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: AssignmentsRank.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'staff', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'department', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'rank', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'demote', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssignmentsRank clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssignmentsRank copyWith(void Function(AssignmentsRank) updates) =>
+      super.copyWith((message) => updates(message as AssignmentsRank))
+          as AssignmentsRank;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AssignmentsRank() / AssignmentsRank.new instead')
+  static AssignmentsRank create() => AssignmentsRank._();
+  static $pb.GeneratedMessage $_createMessage() => AssignmentsRank._();
+  @$core.override
+  AssignmentsRank createEmptyInstance() => AssignmentsRank._();
+  @$core.pragma('dart2js:noInline')
+  static AssignmentsRank getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AssignmentsRank>(
+          AssignmentsRank.$_createMessage);
+  static AssignmentsRank? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get staff => $_getN(0);
+  @$pb.TagNumber(1)
+  set staff($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStaff() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStaff() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get department => $_getN(1);
+  @$pb.TagNumber(2)
+  set department($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDepartment() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDepartment() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get rank => $_getI64(2);
+  @$pb.TagNumber(3)
+  set rank($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRank() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRank() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get demote => $_getI64(3);
+  @$pb.TagNumber(4)
+  set demote($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDemote() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDemote() => $_clearField(4);
 }
 
 class RolesCreate extends $pb.GeneratedMessage {
@@ -36186,6 +36310,247 @@ class DeptMinutesDiscard extends $pb.GeneratedMessage {
   $core.bool hasId() => $_has(0);
   @$pb.TagNumber(1)
   void clearId() => $_clearField(1);
+}
+
+class DeptMinutesWrite_EntriesItem extends $pb.GeneratedMessage {
+  factory DeptMinutesWrite_EntriesItem({
+    $core.List<$core.int>? id,
+    $fixnum.Int64? pos,
+    $core.List<$core.int>? person,
+    $core.String? said,
+    $fixnum.Int64? kind,
+    $core.List<$core.int>? who,
+    $fixnum.Int64? due,
+    $fixnum.Int64? at,
+  }) {
+    final result = DeptMinutesWrite_EntriesItem._();
+    if (id != null) result.id = id;
+    if (pos != null) result.pos = pos;
+    if (person != null) result.person = person;
+    if (said != null) result.said = said;
+    if (kind != null) result.kind = kind;
+    if (who != null) result.who = who;
+    if (due != null) result.due = due;
+    if (at != null) result.at = at;
+    return result;
+  }
+
+  DeptMinutesWrite_EntriesItem._();
+
+  factory DeptMinutesWrite_EntriesItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeptMinutesWrite_EntriesItem()..mergeFromBuffer(data, registry);
+  factory DeptMinutesWrite_EntriesItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeptMinutesWrite_EntriesItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeptMinutesWrite.EntriesItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: DeptMinutesWrite_EntriesItem.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'pos', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'person', $pb.PbFieldType.OY)
+    ..aOS(4, _omitFieldNames ? '' : 'said')
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'who', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'due', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'at', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeptMinutesWrite_EntriesItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeptMinutesWrite_EntriesItem copyWith(
+          void Function(DeptMinutesWrite_EntriesItem) updates) =>
+      super.copyWith(
+              (message) => updates(message as DeptMinutesWrite_EntriesItem))
+          as DeptMinutesWrite_EntriesItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeptMinutesWrite_EntriesItem() / DeptMinutesWrite_EntriesItem.new instead')
+  static DeptMinutesWrite_EntriesItem create() =>
+      DeptMinutesWrite_EntriesItem._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DeptMinutesWrite_EntriesItem._();
+  @$core.override
+  DeptMinutesWrite_EntriesItem createEmptyInstance() =>
+      DeptMinutesWrite_EntriesItem._();
+  @$core.pragma('dart2js:noInline')
+  static DeptMinutesWrite_EntriesItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeptMinutesWrite_EntriesItem>(
+          DeptMinutesWrite_EntriesItem.$_createMessage);
+  static DeptMinutesWrite_EntriesItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get pos => $_getI64(1);
+  @$pb.TagNumber(2)
+  set pos($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPos() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPos() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get person => $_getN(2);
+  @$pb.TagNumber(3)
+  set person($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPerson() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPerson() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get said => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set said($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSaid() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSaid() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get kind => $_getI64(4);
+  @$pb.TagNumber(5)
+  set kind($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasKind() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearKind() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.List<$core.int> get who => $_getN(5);
+  @$pb.TagNumber(6)
+  set who($core.List<$core.int> value) => $_setBytes(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasWho() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearWho() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get due => $_getI64(6);
+  @$pb.TagNumber(7)
+  set due($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDue() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDue() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get at => $_getI64(7);
+  @$pb.TagNumber(8)
+  set at($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAt() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAt() => $_clearField(8);
+}
+
+class DeptMinutesWrite extends $pb.GeneratedMessage {
+  factory DeptMinutesWrite({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? meeting,
+    $core.Iterable<DeptMinutesWrite_EntriesItem>? entries,
+    $core.Iterable<$core.List<$core.int>>? removed,
+  }) {
+    final result = DeptMinutesWrite._();
+    if (id != null) result.id = id;
+    if (meeting != null) result.meeting = meeting;
+    if (entries != null) result.entries.addAll(entries);
+    if (removed != null) result.removed.addAll(removed);
+    return result;
+  }
+
+  DeptMinutesWrite._();
+
+  factory DeptMinutesWrite.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeptMinutesWrite()..mergeFromBuffer(data, registry);
+  factory DeptMinutesWrite.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeptMinutesWrite()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeptMinutesWrite',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: DeptMinutesWrite.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'meeting', $pb.PbFieldType.OY)
+    ..pPM<DeptMinutesWrite_EntriesItem>(3, _omitFieldNames ? '' : 'entries',
+        subBuilder: DeptMinutesWrite_EntriesItem.$_createMessage)
+    ..p<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'removed', $pb.PbFieldType.PY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeptMinutesWrite clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeptMinutesWrite copyWith(void Function(DeptMinutesWrite) updates) =>
+      super.copyWith((message) => updates(message as DeptMinutesWrite))
+          as DeptMinutesWrite;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DeptMinutesWrite() / DeptMinutesWrite.new instead')
+  static DeptMinutesWrite create() => DeptMinutesWrite._();
+  static $pb.GeneratedMessage $_createMessage() => DeptMinutesWrite._();
+  @$core.override
+  DeptMinutesWrite createEmptyInstance() => DeptMinutesWrite._();
+  @$core.pragma('dart2js:noInline')
+  static DeptMinutesWrite getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DeptMinutesWrite>(
+          DeptMinutesWrite.$_createMessage);
+  static DeptMinutesWrite? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get meeting => $_getN(1);
+  @$pb.TagNumber(2)
+  set meeting($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMeeting() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMeeting() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<DeptMinutesWrite_EntriesItem> get entries => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.List<$core.int>> get removed => $_getList(3);
 }
 
 class DeptTasksDone extends $pb.GeneratedMessage {

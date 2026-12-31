@@ -96,6 +96,16 @@
    "id": 12,
    "name": "heads",
    "description": "Departments they head, and the departments under them"
+  },
+  {
+   "id": 13,
+   "name": "deputies",
+   "description": "Departments they are deputy of, and the departments under them"
+  },
+  {
+   "id": 14,
+   "name": "deputy",
+   "description": "Departments they are deputy of, and the staff in them"
   }
  ],
  "conditions": [
@@ -143,6 +153,16 @@
    "relation": 12,
    "anchor": 5,
    "label": "only in departments they head, and those under them"
+  },
+  {
+   "relation": 13,
+   "anchor": 5,
+   "label": "only in departments they are deputy of, and those under them"
+  },
+  {
+   "relation": 14,
+   "anchor": 5,
+   "label": "only in departments they are deputy of"
   }
  ],
  "guards": [
@@ -170,6 +190,13 @@
    "of": 4,
    "of_name": "departments",
    "label": "I am head of a department"
+  },
+  {
+   "key": "assignments.staff.department+deputy",
+   "name": "deputy member",
+   "of": 4,
+   "of_name": "departments",
+   "label": "I am deputy member of a department"
   },
   {
    "key": "students.user.id",
@@ -1212,6 +1239,12 @@
       "name": "created",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "deputy",
+      "type": "bool",
+      "nullable": true
      }
     ]
    },
@@ -1242,6 +1275,13 @@
      "label": "Set or unset head",
      "kind": "write",
      "message": "AssignmentsHead"
+    },
+    {
+     "n": 4,
+     "key": "rank",
+     "label": "Make member, deputy or head",
+     "kind": "write",
+     "message": "AssignmentsRank"
     }
    ]
   },
@@ -14192,6 +14232,13 @@
      "label": "Discard a draft",
      "kind": "write",
      "message": "DeptMinutesDiscard"
+    },
+    {
+     "n": 5,
+     "key": "write",
+     "label": "Save a draft of entries",
+     "kind": "write",
+     "message": "DeptMinutesWrite"
     }
    ]
   },
@@ -14403,6 +14450,114 @@
      "label": "Remove",
      "kind": "write",
      "message": "DeptRecordsRemove"
+    }
+   ]
+  },
+  {
+   "n": 214,
+   "name": "dept_entries",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "minutes"
+     ],
+     [
+      "meeting"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "minutes",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "meeting",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "pos",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "person",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "said",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "who",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "due",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "at",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read",
+     "conditional": true
+    },
+    {
+     "n": 1,
+     "key": "drafts",
+     "label": "View drafts",
+     "kind": "read"
     }
    ]
   },
@@ -18043,7 +18198,7 @@
   "CREATE TABLE IF NOT EXISTS \"staff\" (\"user\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"user\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"teachers\" (\"user\" BLOB NOT NULL, \"license\" TEXT, \"issuer\" TEXT, \"created\" INTEGER NOT NULL, \"colour\" INTEGER, PRIMARY KEY (\"user\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"departments\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"parent\" BLOB, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"assignments\" (\"staff\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"head\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"staff\", \"department\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"assignments\" (\"staff\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"head\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"deputy\" INTEGER, PRIMARY KEY (\"staff\", \"department\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"roles\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT, \"locked\" INTEGER NOT NULL, \"enabled\" INTEGER NOT NULL, \"parent\" BLOB, \"source\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"permissions\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"action\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"guard\" INTEGER, \"anchor\" INTEGER, \"relation\" INTEGER, \"path\" TEXT, PRIMARY KEY (\"role\", \"resource\", \"action\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"relations\" (\"role\" BLOB NOT NULL, \"resource\" INTEGER NOT NULL, \"object\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"holder\" BLOB NOT NULL, \"grantor\" BLOB, \"expires\" INTEGER, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"role\", \"resource\", \"object\", \"kind\", \"holder\")) WITHOUT ROWID",
@@ -18306,6 +18461,9 @@
   "CREATE INDEX IF NOT EXISTS \"dept_tasks_who\" ON \"dept_tasks\" (\"who\")",
   "CREATE TABLE IF NOT EXISTS \"dept_records\" (\"id\" BLOB NOT NULL, \"department\" BLOB NOT NULL, \"title\" TEXT NOT NULL, \"body\" TEXT, \"files\" TEXT, \"day\" INTEGER NOT NULL, \"open\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"dept_records_department\" ON \"dept_records\" (\"department\")",
+  "CREATE TABLE IF NOT EXISTS \"dept_entries\" (\"id\" BLOB NOT NULL, \"minutes\" BLOB NOT NULL, \"meeting\" BLOB NOT NULL, \"pos\" INTEGER NOT NULL, \"person\" BLOB, \"said\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"who\" BLOB, \"due\" INTEGER, \"at\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"dept_entries_minutes\" ON \"dept_entries\" (\"minutes\")",
+  "CREATE INDEX IF NOT EXISTS \"dept_entries_meeting\" ON \"dept_entries\" (\"meeting\")",
   "CREATE TABLE IF NOT EXISTS \"accounts\" (\"id\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"type\" INTEGER NOT NULL, \"parent\" BLOB, \"tag\" TEXT, \"closed\" INTEGER NOT NULL, \"builtin\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"code\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"journals\" (\"id\" BLOB NOT NULL, \"number\" INTEGER, \"day\" INTEGER NOT NULL, \"kind\" INTEGER NOT NULL, \"status\" INTEGER NOT NULL, \"memo\" TEXT NOT NULL, \"source\" TEXT, \"ref\" BLOB, \"reverses\" BLOB, \"reason\" TEXT, \"staff\" BLOB, \"approver\" BLOB, \"created\" INTEGER NOT NULL, \"posted\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"number\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"journals_day\" ON \"journals\" (\"day\")",

@@ -74,6 +74,8 @@ const Relation$json = {
     {'1': 'RELATION_STUDENT', '2': 10},
     {'1': 'RELATION_BELONGS', '2': 11},
     {'1': 'RELATION_HEADS', '2': 12},
+    {'1': 'RELATION_DEPUTIES', '2': 13},
+    {'1': 'RELATION_DEPUTY', '2': 14},
   ],
 };
 
@@ -84,7 +86,8 @@ final $typed_data.Uint8List relationDescriptor = $convert.base64Decode(
     'T1IQBBIXChNSRUxBVElPTl9ERVBBUlRNRU5UEAUSFAoQUkVMQVRJT05fVEVBQ0hFUhAGEhIKDl'
     'JFTEFUSU9OX1NUQUZGEAcSEwoPUkVMQVRJT05fTUVNQkVSEAgSFgoSUkVMQVRJT05fQ09MTEVB'
     'R1VFEAkSFAoQUkVMQVRJT05fU1RVREVOVBAKEhQKEFJFTEFUSU9OX0JFTE9OR1MQCxISCg5SRU'
-    'xBVElPTl9IRUFEUxAM');
+    'xBVElPTl9IRUFEUxAMEhUKEVJFTEFUSU9OX0RFUFVUSUVTEA0SEwoPUkVMQVRJT05fREVQVVRZ'
+    'EA4=');
 
 @$core.Deprecated('Use resumeDescriptor instead')
 const Resume$json = {

@@ -156,6 +156,7 @@ const Resource$json = {
     {'1': 'RESOURCE_DEPT_MINUTES', '2': 209},
     {'1': 'RESOURCE_DEPT_TASKS', '2': 210},
     {'1': 'RESOURCE_DEPT_RECORDS', '2': 211},
+    {'1': 'RESOURCE_DEPT_ENTRIES', '2': 214},
     {'1': 'RESOURCE_ACCOUNTS', '2': 220},
     {'1': 'RESOURCE_JOURNALS', '2': 221},
     {'1': 'RESOURCE_JLINES', '2': 222},
@@ -252,22 +253,23 @@ final $typed_data.Uint8List resourceDescriptor = $convert.base64Decode(
     '1FTUJFUlMQzAESHAoXUkVTT1VSQ0VfSk9JTlRfU1RVREVOVFMQzQESGQoUUkVTT1VSQ0VfTElN'
     'SVRfVElNRVMQzgESGwoWUkVTT1VSQ0VfREVQVF9NRUVUSU5HUxDPARIaChVSRVNPVVJDRV9ERV'
     'BUX0lOVklURVMQ0AESGgoVUkVTT1VSQ0VfREVQVF9NSU5VVEVTENEBEhgKE1JFU09VUkNFX0RF'
-    'UFRfVEFTS1MQ0gESGgoVUkVTT1VSQ0VfREVQVF9SRUNPUkRTENMBEhYKEVJFU09VUkNFX0FDQ0'
-    '9VTlRTENwBEhYKEVJFU09VUkNFX0pPVVJOQUxTEN0BEhQKD1JFU09VUkNFX0pMSU5FUxDeARIV'
-    'ChBSRVNPVVJDRV9NQVBQSU5HEN8BEhYKEVJFU09VUkNFX0NPVU5URVJTEOABEhYKEVJFU09VUk'
-    'NFX0ZJTlJVTEVTEOEBEhgKE1JFU09VUkNFX0ZJTl9MSU1JVFMQ4gESFwoSUkVTT1VSQ0VfQkFO'
-    'S0FDQ1RTEOMBEhMKDlJFU09VUkNFX01PVkVTEOQBEhQKD1JFU09VUkNFX1JFQ09OUxDlARIZCh'
-    'RSRVNPVVJDRV9SRUNPTl9MSU5FUxDmARITCg5SRVNPVVJDRV9USUNLUxDnARISCg1SRVNPVVJD'
-    'RV9BU0tTEOgBEhUKEFJFU09VUkNFX1JFUEVBVFMQ6QESFQoQUkVTT1VSQ0VfQlVER0VUUxDqAR'
-    'IaChVSRVNPVVJDRV9CVURHRVRfTElORVMQ6wESGAoTUkVTT1VSQ0VfQU1FTkRNRU5UUxDsARIX'
-    'ChJSRVNPVVJDRV9TVVBQTElFUlMQ7QESFAoPUkVTT1VSQ0VfUVVPVEVTEO4BEhkKFFJFU09VUk'
-    'NFX1FVT1RFX0xJTkVTEO8BEhQKD1JFU09VUkNFX09SREVSUxDwARIXChJSRVNPVVJDRV9TSU5W'
-    'T0lDRVMQ8QESEwoOUkVTT1VSQ0VfU1BBWVMQ8gESGAoTUkVTT1VSQ0VfU1RBVF9SQVRFUxDzAR'
-    'IXChJSRVNPVVJDRV9TTElQX1NUQVQQ9AESFAoPUkVTT1VSQ0VfUkVNSVRTEPUBEhYKEVJFU09V'
-    'UkNFX1NQT05TT1JTEPYBEhcKElJFU09VUkNFX1VOTUFUQ0hFRBD3ARIVChBSRVNPVVJDRV9SRU'
-    'ZVTkRTEPgBEhYKEVJFU09VUkNFX1BSSU5UTE9HEPkBEhQKD1JFU09VUkNFX0ZZRUFSUxD6ARIV'
-    'ChBSRVNPVVJDRV9OVU1CRVJTEPsBEhoKFVJFU09VUkNFX1NQT05TT1JfUEFZUxD8ARIbChZSRV'
-    'NPVVJDRV9TVEFURU1FTlRfTE9HEP0BEhQKD1JFU09VUkNFX0xFREdFUhD+AQ==');
+    'UFRfVEFTS1MQ0gESGgoVUkVTT1VSQ0VfREVQVF9SRUNPUkRTENMBEhoKFVJFU09VUkNFX0RFUF'
+    'RfRU5UUklFUxDWARIWChFSRVNPVVJDRV9BQ0NPVU5UUxDcARIWChFSRVNPVVJDRV9KT1VSTkFM'
+    'UxDdARIUCg9SRVNPVVJDRV9KTElORVMQ3gESFQoQUkVTT1VSQ0VfTUFQUElORxDfARIWChFSRV'
+    'NPVVJDRV9DT1VOVEVSUxDgARIWChFSRVNPVVJDRV9GSU5SVUxFUxDhARIYChNSRVNPVVJDRV9G'
+    'SU5fTElNSVRTEOIBEhcKElJFU09VUkNFX0JBTktBQ0NUUxDjARITCg5SRVNPVVJDRV9NT1ZFUx'
+    'DkARIUCg9SRVNPVVJDRV9SRUNPTlMQ5QESGQoUUkVTT1VSQ0VfUkVDT05fTElORVMQ5gESEwoO'
+    'UkVTT1VSQ0VfVElDS1MQ5wESEgoNUkVTT1VSQ0VfQVNLUxDoARIVChBSRVNPVVJDRV9SRVBFQV'
+    'RTEOkBEhUKEFJFU09VUkNFX0JVREdFVFMQ6gESGgoVUkVTT1VSQ0VfQlVER0VUX0xJTkVTEOsB'
+    'EhgKE1JFU09VUkNFX0FNRU5ETUVOVFMQ7AESFwoSUkVTT1VSQ0VfU1VQUExJRVJTEO0BEhQKD1'
+    'JFU09VUkNFX1FVT1RFUxDuARIZChRSRVNPVVJDRV9RVU9URV9MSU5FUxDvARIUCg9SRVNPVVJD'
+    'RV9PUkRFUlMQ8AESFwoSUkVTT1VSQ0VfU0lOVk9JQ0VTEPEBEhMKDlJFU09VUkNFX1NQQVlTEP'
+    'IBEhgKE1JFU09VUkNFX1NUQVRfUkFURVMQ8wESFwoSUkVTT1VSQ0VfU0xJUF9TVEFUEPQBEhQK'
+    'D1JFU09VUkNFX1JFTUlUUxD1ARIWChFSRVNPVVJDRV9TUE9OU09SUxD2ARIXChJSRVNPVVJDRV'
+    '9VTk1BVENIRUQQ9wESFQoQUkVTT1VSQ0VfUkVGVU5EUxD4ARIWChFSRVNPVVJDRV9QUklOVExP'
+    'RxD5ARIUCg9SRVNPVVJDRV9GWUVBUlMQ+gESFQoQUkVTT1VSQ0VfTlVNQkVSUxD7ARIaChVSRV'
+    'NPVVJDRV9TUE9OU09SX1BBWVMQ/AESGwoWUkVTT1VSQ0VfU1RBVEVNRU5UX0xPRxD9ARIUCg9S'
+    'RVNPVVJDRV9MRURHRVIQ/gE=');
 
 @$core.Deprecated('Use usersActionDescriptor instead')
 const UsersAction$json = {
@@ -373,13 +375,15 @@ const AssignmentsAction$json = {
     {'1': 'ASSIGNMENTS_ADD', '2': 1},
     {'1': 'ASSIGNMENTS_REMOVE', '2': 2},
     {'1': 'ASSIGNMENTS_HEAD', '2': 3},
+    {'1': 'ASSIGNMENTS_RANK', '2': 4},
   ],
 };
 
 /// Descriptor for `AssignmentsAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List assignmentsActionDescriptor = $convert.base64Decode(
     'ChFBc3NpZ25tZW50c0FjdGlvbhIUChBBU1NJR05NRU5UU19MSVNUEAASEwoPQVNTSUdOTUVOVF'
-    'NfQUREEAESFgoSQVNTSUdOTUVOVFNfUkVNT1ZFEAISFAoQQVNTSUdOTUVOVFNfSEVBRBAD');
+    'NfQUREEAESFgoSQVNTSUdOTUVOVFNfUkVNT1ZFEAISFAoQQVNTSUdOTUVOVFNfSEVBRBADEhQK'
+    'EEFTU0lHTk1FTlRTX1JBTksQBA==');
 
 @$core.Deprecated('Use rolesActionDescriptor instead')
 const RolesAction$json = {
@@ -2362,6 +2366,7 @@ const DeptMinutesAction$json = {
     {'1': 'DEPT_MINUTES_SAVE', '2': 2},
     {'1': 'DEPT_MINUTES_PUBLISH', '2': 3},
     {'1': 'DEPT_MINUTES_DISCARD', '2': 4},
+    {'1': 'DEPT_MINUTES_WRITE', '2': 5},
   ],
 };
 
@@ -2369,7 +2374,8 @@ const DeptMinutesAction$json = {
 final $typed_data.Uint8List deptMinutesActionDescriptor = $convert.base64Decode(
     'ChFEZXB0TWludXRlc0FjdGlvbhIVChFERVBUX01JTlVURVNfTElTVBAAEhcKE0RFUFRfTUlOVV'
     'RFU19EUkFGVFMQARIVChFERVBUX01JTlVURVNfU0FWRRACEhgKFERFUFRfTUlOVVRFU19QVUJM'
-    'SVNIEAMSGAoUREVQVF9NSU5VVEVTX0RJU0NBUkQQBA==');
+    'SVNIEAMSGAoUREVQVF9NSU5VVEVTX0RJU0NBUkQQBBIWChJERVBUX01JTlVURVNfV1JJVEUQBQ'
+    '==');
 
 @$core.Deprecated('Use deptTasksActionDescriptor instead')
 const DeptTasksAction$json = {
@@ -2403,6 +2409,20 @@ final $typed_data.Uint8List deptRecordsActionDescriptor = $convert.base64Decode(
     'ChFEZXB0UmVjb3Jkc0FjdGlvbhIVChFERVBUX1JFQ09SRFNfTElTVBAAEhQKEERFUFRfUkVDT1'
     'JEU19BTEwQARIUChBERVBUX1JFQ09SRFNfQUREEAISFQoRREVQVF9SRUNPUkRTX0VESVQQAxIX'
     'ChNERVBUX1JFQ09SRFNfUkVNT1ZFEAQ=');
+
+@$core.Deprecated('Use deptEntriesActionDescriptor instead')
+const DeptEntriesAction$json = {
+  '1': 'DeptEntriesAction',
+  '2': [
+    {'1': 'DEPT_ENTRIES_LIST', '2': 0},
+    {'1': 'DEPT_ENTRIES_DRAFTS', '2': 1},
+  ],
+};
+
+/// Descriptor for `DeptEntriesAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List deptEntriesActionDescriptor = $convert.base64Decode(
+    'ChFEZXB0RW50cmllc0FjdGlvbhIVChFERVBUX0VOVFJJRVNfTElTVBAAEhcKE0RFUFRfRU5UUk'
+    'lFU19EUkFGVFMQAQ==');
 
 @$core.Deprecated('Use accountsActionDescriptor instead')
 const AccountsAction$json = {
@@ -3374,13 +3394,28 @@ const AssignmentsAdd$json = {
   '2': [
     {'1': 'staff', '3': 1, '4': 1, '5': 12, '10': 'staff'},
     {'1': 'department', '3': 2, '4': 1, '5': 12, '10': 'department'},
+    {'1': 'rank', '3': 3, '4': 1, '5': 18, '9': 0, '10': 'rank', '17': true},
+    {
+      '1': 'demote',
+      '3': 4,
+      '4': 1,
+      '5': 18,
+      '9': 1,
+      '10': 'demote',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_rank'},
+    {'1': '_demote'},
   ],
 };
 
 /// Descriptor for `AssignmentsAdd`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List assignmentsAddDescriptor = $convert.base64Decode(
     'Cg5Bc3NpZ25tZW50c0FkZBIUCgVzdGFmZhgBIAEoDFIFc3RhZmYSHgoKZGVwYXJ0bWVudBgCIA'
-    'EoDFIKZGVwYXJ0bWVudA==');
+    'EoDFIKZGVwYXJ0bWVudBIXCgRyYW5rGAMgASgSSABSBHJhbmuIAQESGwoGZGVtb3RlGAQgASgS'
+    'SAFSBmRlbW90ZYgBAUIHCgVfcmFua0IJCgdfZGVtb3Rl');
 
 @$core.Deprecated('Use assignmentsRemoveDescriptor instead')
 const AssignmentsRemove$json = {
@@ -3410,6 +3445,34 @@ const AssignmentsHead$json = {
 final $typed_data.Uint8List assignmentsHeadDescriptor = $convert.base64Decode(
     'Cg9Bc3NpZ25tZW50c0hlYWQSFAoFc3RhZmYYASABKAxSBXN0YWZmEh4KCmRlcGFydG1lbnQYAi'
     'ABKAxSCmRlcGFydG1lbnQSEgoEaGVhZBgDIAEoCFIEaGVhZA==');
+
+@$core.Deprecated('Use assignmentsRankDescriptor instead')
+const AssignmentsRank$json = {
+  '1': 'AssignmentsRank',
+  '2': [
+    {'1': 'staff', '3': 1, '4': 1, '5': 12, '10': 'staff'},
+    {'1': 'department', '3': 2, '4': 1, '5': 12, '10': 'department'},
+    {'1': 'rank', '3': 3, '4': 1, '5': 18, '10': 'rank'},
+    {
+      '1': 'demote',
+      '3': 4,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'demote',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_demote'},
+  ],
+};
+
+/// Descriptor for `AssignmentsRank`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assignmentsRankDescriptor = $convert.base64Decode(
+    'Cg9Bc3NpZ25tZW50c1JhbmsSFAoFc3RhZmYYASABKAxSBXN0YWZmEh4KCmRlcGFydG1lbnQYAi'
+    'ABKAxSCmRlcGFydG1lbnQSEgoEcmFuaxgDIAEoElIEcmFuaxIbCgZkZW1vdGUYBCABKBJIAFIG'
+    'ZGVtb3RliAEBQgkKB19kZW1vdGU=');
 
 @$core.Deprecated('Use rolesCreateDescriptor instead')
 const RolesCreate$json = {
@@ -11593,6 +11656,63 @@ const DeptMinutesDiscard$json = {
 /// Descriptor for `DeptMinutesDiscard`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List deptMinutesDiscardDescriptor =
     $convert.base64Decode('ChJEZXB0TWludXRlc0Rpc2NhcmQSDgoCaWQYASABKAxSAmlk');
+
+@$core.Deprecated('Use deptMinutesWriteDescriptor instead')
+const DeptMinutesWrite$json = {
+  '1': 'DeptMinutesWrite',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'meeting', '3': 2, '4': 1, '5': 12, '10': 'meeting'},
+    {
+      '1': 'entries',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.eduxal.school.v1.DeptMinutesWrite.EntriesItem',
+      '10': 'entries'
+    },
+    {'1': 'removed', '3': 4, '4': 3, '5': 12, '10': 'removed'},
+  ],
+  '3': [DeptMinutesWrite_EntriesItem$json],
+};
+
+@$core.Deprecated('Use deptMinutesWriteDescriptor instead')
+const DeptMinutesWrite_EntriesItem$json = {
+  '1': 'EntriesItem',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 12, '10': 'id'},
+    {'1': 'pos', '3': 2, '4': 1, '5': 18, '10': 'pos'},
+    {
+      '1': 'person',
+      '3': 3,
+      '4': 1,
+      '5': 12,
+      '9': 0,
+      '10': 'person',
+      '17': true
+    },
+    {'1': 'said', '3': 4, '4': 1, '5': 9, '10': 'said'},
+    {'1': 'kind', '3': 5, '4': 1, '5': 18, '10': 'kind'},
+    {'1': 'who', '3': 6, '4': 1, '5': 12, '9': 1, '10': 'who', '17': true},
+    {'1': 'due', '3': 7, '4': 1, '5': 18, '9': 2, '10': 'due', '17': true},
+    {'1': 'at', '3': 8, '4': 1, '5': 18, '10': 'at'},
+  ],
+  '8': [
+    {'1': '_person'},
+    {'1': '_who'},
+    {'1': '_due'},
+  ],
+};
+
+/// Descriptor for `DeptMinutesWrite`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deptMinutesWriteDescriptor = $convert.base64Decode(
+    'ChBEZXB0TWludXRlc1dyaXRlEg4KAmlkGAEgASgMUgJpZBIYCgdtZWV0aW5nGAIgASgMUgdtZW'
+    'V0aW5nEkgKB2VudHJpZXMYAyADKAsyLi5lZHV4YWwuc2Nob29sLnYxLkRlcHRNaW51dGVzV3Jp'
+    'dGUuRW50cmllc0l0ZW1SB2VudHJpZXMSGAoHcmVtb3ZlZBgEIAMoDFIHcmVtb3ZlZBrNAQoLRW'
+    '50cmllc0l0ZW0SDgoCaWQYASABKAxSAmlkEhAKA3BvcxgCIAEoElIDcG9zEhsKBnBlcnNvbhgD'
+    'IAEoDEgAUgZwZXJzb26IAQESEgoEc2FpZBgEIAEoCVIEc2FpZBISCgRraW5kGAUgASgSUgRraW'
+    '5kEhUKA3dobxgGIAEoDEgBUgN3aG+IAQESFQoDZHVlGAcgASgSSAJSA2R1ZYgBARIOCgJhdBgI'
+    'IAEoElICYXRCCQoHX3BlcnNvbkIGCgRfd2hvQgYKBF9kdWU=');
 
 @$core.Deprecated('Use deptTasksDoneDescriptor instead')
 const DeptTasksDone$json = {
