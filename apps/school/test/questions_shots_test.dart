@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:eduxal_core/eduxal_core.dart' show toastHost;
+import 'package:eduxal_core/eduxal_core.dart' show eduxalTheme, toastHost;
 import 'package:eduxal_school/content/corrections.dart';
 import 'package:eduxal_school/content/kept_papers.dart';
 import 'package:eduxal_school/content/pins.dart';
@@ -114,6 +114,7 @@ void main() {
             ctx: s,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
+              theme: eduxalTheme(),
               builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.noScaling), child: toastHost(c, w)),
               home: Scaffold(body: WorkPage(item: item)),
             ),

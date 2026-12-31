@@ -281,8 +281,12 @@ class _QuestionEditorState extends State<QuestionEditor> {
                         ? null
                         : () => _change(() {
                             p.options.removeAt(k).dispose();
-                            if (p.right >= p.options.length) p.right = p.options.length - 1;
-                            if (p.right > k) p.right--;
+                            // the right answer stays the same option; when it is the one taken out, it must be chosen again
+                            if (p.right == k) {
+                              p.right = -1;
+                            } else if (p.right > k) {
+                              p.right--;
+                            }
                           }),
                   ),
                 ],

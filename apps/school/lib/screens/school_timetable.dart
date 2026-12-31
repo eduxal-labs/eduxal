@@ -186,8 +186,8 @@ class _TimetablePageState extends State<TimetablePage> {
         final title = whole ? book.name : (kid == null || kid.id == s.access.self ? 'My lessons' : kid.name);
         final canEdit = wide && layout != null && layout.rows.isNotEmpty;
         final arr = _arrangement(s, shownKind);
-        final move = canEdit && editing && whole && mayMoveLessons(s) && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades || shownKind == TtViewKind.classes);
-        final mover = move ? (_moves = TtMoves(s, book, widget.id, published: full.status == 1, context: context)) : null;
+        final move = canEdit && editing && whole && full.status == 0 && mayMoveLessons(s) && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades || shownKind == TtViewKind.classes);
+        final mover = move ? (_moves = TtMoves(s, book, widget.id)) : null;
         final controls = _controls(
           context,
           s,
@@ -469,7 +469,7 @@ class _TimetablePageState extends State<TimetablePage> {
               children: [
                 Expanded(
                   child: Text(
-                    canMove ? 'Drag the lines to change the sizes. Drag a lesson to a free time, or onto another lesson of its class.' : 'Drag the lines to change the sizes. They are kept on this device.',
+                    canMove ? 'Drag the lines to change the sizes. Drag a lesson to a free time, or onto another lesson of its class.' : 'Drag the lines to change the sizes. They are kept on this device.${whole && book.status == 1 && mayMoveLessons(s) ? ' Lessons are moved in a draft, before it is published.' : ''}',
                     style: Ex.text(size: 13, color: kMuted),
                   ),
                 ),

@@ -928,6 +928,7 @@ message SlotsMove {
   optional sint64 span = 4;
   optional sint64 week = 5;
   optional string room = 6;
+  optional bytes other = 7; // 12-byte id
 }
 message SlotsRemove {
   bytes id = 1; // 12-byte id

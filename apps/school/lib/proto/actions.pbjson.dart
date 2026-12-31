@@ -4999,11 +4999,13 @@ const SlotsMove$json = {
     {'1': 'span', '3': 4, '4': 1, '5': 18, '9': 0, '10': 'span', '17': true},
     {'1': 'week', '3': 5, '4': 1, '5': 18, '9': 1, '10': 'week', '17': true},
     {'1': 'room', '3': 6, '4': 1, '5': 9, '9': 2, '10': 'room', '17': true},
+    {'1': 'other', '3': 7, '4': 1, '5': 12, '9': 3, '10': 'other', '17': true},
   ],
   '8': [
     {'1': '_span'},
     {'1': '_week'},
     {'1': '_room'},
+    {'1': '_other'},
   ],
 };
 
@@ -5011,8 +5013,8 @@ const SlotsMove$json = {
 final $typed_data.Uint8List slotsMoveDescriptor = $convert.base64Decode(
     'CglTbG90c01vdmUSDgoCaWQYASABKAxSAmlkEhAKA2RheRgCIAEoElIDZGF5EhYKBnBlcmlvZB'
     'gDIAEoDFIGcGVyaW9kEhcKBHNwYW4YBCABKBJIAFIEc3BhbogBARIXCgR3ZWVrGAUgASgSSAFS'
-    'BHdlZWuIAQESFwoEcm9vbRgGIAEoCUgCUgRyb29tiAEBQgcKBV9zcGFuQgcKBV93ZWVrQgcKBV'
-    '9yb29t');
+    'BHdlZWuIAQESFwoEcm9vbRgGIAEoCUgCUgRyb29tiAEBEhkKBW90aGVyGAcgASgMSANSBW90aG'
+    'VyiAEBQgcKBV9zcGFuQgcKBV93ZWVrQgcKBV9yb29tQggKBl9vdGhlcg==');
 
 @$core.Deprecated('Use slotsRemoveDescriptor instead')
 const SlotsRemove$json = {

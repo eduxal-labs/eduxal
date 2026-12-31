@@ -260,7 +260,7 @@ Future<Uint8List> buildScheme(PaperInfo info, List<StudentPaper> papers, Content
               info.title,
               style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: _ink),
             ),
-            pw.Text('${qs.length} questions across ${papers.length} papers · page ${c.pageNumber}', style: pw.TextStyle(fontSize: 9, color: _muted)),
+            pw.Text('${qs.length} ${qs.length == 1 ? 'question' : 'questions'} across ${papers.length} ${papers.length == 1 ? 'paper' : 'papers'} · page ${c.pageNumber}', style: pw.TextStyle(fontSize: 9, color: _muted)),
           ],
         ),
       ),

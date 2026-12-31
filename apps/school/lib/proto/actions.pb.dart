@@ -8063,6 +8063,7 @@ class SlotsMove extends $pb.GeneratedMessage {
     $fixnum.Int64? span,
     $fixnum.Int64? week,
     $core.String? room,
+    $core.List<$core.int>? other,
   }) {
     final result = SlotsMove._();
     if (id != null) result.id = id;
@@ -8071,6 +8072,7 @@ class SlotsMove extends $pb.GeneratedMessage {
     if (span != null) result.span = span;
     if (week != null) result.week = week;
     if (room != null) result.room = room;
+    if (other != null) result.other = other;
     return result;
   }
 
@@ -8099,6 +8101,8 @@ class SlotsMove extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'week', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOS(6, _omitFieldNames ? '' : 'room')
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'other', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8174,6 +8178,15 @@ class SlotsMove extends $pb.GeneratedMessage {
   $core.bool hasRoom() => $_has(5);
   @$pb.TagNumber(6)
   void clearRoom() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get other => $_getN(6);
+  @$pb.TagNumber(7)
+  set other($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasOther() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearOther() => $_clearField(7);
 }
 
 class SlotsRemove extends $pb.GeneratedMessage {

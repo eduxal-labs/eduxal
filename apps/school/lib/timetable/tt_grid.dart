@@ -2,9 +2,8 @@
 // full-width band with its name, under it for each grade a quieter band, under that a row for each class with its name at the left and its lessons
 // as softly coloured boxes with a stronger line of the subject's colour at the left edge. Breaks are narrow quiet columns.
 //
-// It takes exactly the width it is given, and follows when the window changes: the columns share the width, and only when they would become
-// unreadable does the grid scroll sideways (a phone). Few rows keep a good height; many rows scroll down smoothly (rows are built as they come
-// into view). The head, the names at the left and the band of the day stay in place while the lessons scroll under them.
+// It takes exactly the width it is given, and follows when the window changes: on a tablet or a computer the whole table is made smaller as one
+// to fit the page (it scrolls down only for a very large school); a phone keeps a readable size and scrolls (rows are built as they come into view). The head, the names at the left and the band of the day stay in place while the lessons scroll under them.
 //
 // On wide screens a person can switch Edit on: the lines between the boxes can be dragged (width of the times, of the names, height of the rows),
 // and someone who may change the timetable can drag a lesson to a free time or onto another lesson of the class to swap them (tt_move.dart).
@@ -1080,7 +1079,9 @@ class _LessonBox extends StatelessWidget {
 /// What a small box says: the short codes, the title and then the second line (the teacher's codes, or the classes'), by view.
 List<String> _codeLines(TtBook b, TtCodes c, TtLesson l, TtViewKind kind, int stage) {
   String join(Iterable<String> x) => x.join('/');
-  final subjects = join(c.subjects(l.subjects)), teachers = join(c.teachers(l.teachers)), classes = join(c.streams(l.streams));
+  // a joint lesson of many subjects says the first and how many more: all of them would be too small to read in a small box
+  final codes = c.subjects(l.subjects);
+  final subjects = codes.length > 2 && l.span < 2 ? '${codes.first}+${codes.length - 1}' : join(codes), teachers = join(c.teachers(l.teachers)), classes = join(c.streams(l.streams));
   switch (kind) {
     case TtViewKind.teacher:
       return [subjects, stage == 1 ? classes : '', ''];

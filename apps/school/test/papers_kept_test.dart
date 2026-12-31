@@ -16,7 +16,7 @@ import 'package:eduxal_school/work/papers_preview.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/class_school.dart';
-import 'support/shell_kit.dart' show startShellTests;
+import 'support/shell_kit.dart' show pumpShell, schoolOf, shellTest, startShellTests, whos;
 
 final q = hexOf(cid(300)), v1 = hexOf(cid(301)), v2 = hexOf(cid(302)), lesson = hexOf(cid(32)), item = hexOf(cid(70));
 const grants = [('assessments', 'list'), ('assessments', 'view'), ('results', 'view'), ('results', 'scan'), ('results', 'pin'), ('results', 'pages'), ('results', 'repin')];
@@ -229,6 +229,17 @@ void main() {
       expect(await KeptPapers(gone.id).list(), isEmpty);
     });
 
+    test('a kept copy that opens again tells the school its page counts when they were forgotten', () async {
+      final s = await school();
+      await makePapers(s, spec(s), PaperChoices());
+      expect(s.db.count('SELECT count(*) FROM picks WHERE pages IS NULL'), 0);
+      s.db.execute('UPDATE picks SET pages = NULL');
+      final c = PaperChoices();
+      await makePapers(s, spec(s), c);
+      expect(c.fromKept.value, isTrue);
+      expect(s.db.count('SELECT count(*) FROM picks WHERE pages IS NULL'), 0);
+    });
+
     test('says that the papers should be printed again, and why, when a question changed since they were made', () async {
       final s = await school();
       await makePapers(s, spec(s), PaperChoices());
@@ -263,6 +274,26 @@ void main() {
       expect(c.fromKept.value, isTrue);
       expect(again.elapsedMilliseconds, lessThan(watch.elapsedMilliseconds), reason: 'kept: opens faster than it was made');
     });
+  });
+
+  shellTest('the school\'s shell takes kept papers away when the right to see them ends, by itself', (t) async {
+    KeptPapers.folderFor = (_) => home;
+    final sync = schoolOf(whos.firstWhere((w) => w.name == 'teacher'));
+    Future<void> settle(bool Function() until) async {
+      for (var i = 0; i < 40 && !until(); i++) {
+        await t.pump(const Duration(milliseconds: 20));
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      }
+    }
+
+    await pumpShell(t, sync.id);
+    await settle(() => false);
+    // the marking scheme of work this person cannot see any more
+    await t.runAsync(() => KeptPapers(sync.id).keep(note('old', scope: PaperScope.scheme, size: fake(1).length), fake(1)));
+    expect(home.listSync(), hasLength(2));
+    sync.db.touch({'permissions'});
+    await settle(() => home.listSync().isEmpty);
+    expect(home.listSync(), isEmpty);
   });
 
   testWidgets('signing out, leaving or resetting the school removes its kept papers and the questions kept for it', (t) async {

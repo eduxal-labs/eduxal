@@ -86,6 +86,25 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('taking out an option keeps the same right answer; taking out the right one asks for another', (t) async {
+    final s = await school();
+    kept.versions['$q/$v1'] = body('Which is biggest?', options: ['1/3', '1/2', '3/4'], answer: 2, points: [(1, 'chooses 3/4')]);
+    await pumpPage(t, s, QuestionEditor(question: q, lesson: lesson, version: v1), size: const Size(390, 2600));
+    await t.tap(find.byTooltip('Take out option A'));
+    await t.pump();
+    expect(find.byKey(const Key('problem')), findsNothing);
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    final p = (kept.versions['$q/${standOf(s.db, q).version}']!['parts'] as List).single as Map;
+    expect((p['options'] as List)[p['answer'] as int], '3/4');
+    await t.pumpWidget(const SizedBox());
+    await pumpPage(t, s, QuestionEditor(question: q, lesson: lesson, version: v1), size: const Size(390, 2600));
+    await t.tap(find.byTooltip('Take out option C'));
+    await t.pump();
+    expect(find.textContaining('say which option is right'), findsOneWidget, reason: 'never another option by itself');
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('leaving with changes asks first; Back keeps what was typed', (t) async {
     final s = await school();
     await pumpPage(t, s, QuestionEditor(question: q, lesson: lesson, version: v1), size: const Size(390, 2400));

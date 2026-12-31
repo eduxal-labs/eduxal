@@ -32,7 +32,7 @@ const keptMaxFiles = 60;
 enum PaperScope { whole, student, scheme }
 
 class KeptNote {
-  const KeptNote({required this.key, required this.item, required this.scope, required this.student, required this.space, required this.made, required this.bytes, required this.pins});
+  const KeptNote({required this.key, required this.item, required this.scope, required this.student, required this.space, required this.made, required this.bytes, required this.pins, this.pages = const {}});
   final String key;
   final String item;
   final PaperScope scope;
@@ -46,7 +46,10 @@ class KeptNote {
   /// Each student's questions as they were when it was made: student -> "question/version" in paper order.
   final Map<String, List<String>> pins;
 
-  Map<String, Object?> toJson() => {'key': key, 'item': item, 'scope': scope.name, 'student': student, 'space': space, 'made': made, 'bytes': bytes, 'pins': pins, 'design': paperDesign};
+  /// How many pages each student's paper has.
+  final Map<String, int> pages;
+
+  Map<String, Object?> toJson() => {'key': key, 'item': item, 'scope': scope.name, 'student': student, 'space': space, 'made': made, 'bytes': bytes, 'pins': pins, 'pages': pages, 'design': paperDesign};
 
   static KeptNote? of(Object? j) {
     try {
@@ -60,6 +63,7 @@ class KeptNote {
         made: (m['made'] as num).toInt(),
         bytes: (m['bytes'] as num).toInt(),
         pins: {for (final e in (m['pins'] as Map).entries) e.key as String: [for (final x in e.value as List) '$x']},
+        pages: {for (final e in ((m['pages'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()},
       );
     } catch (_) {
       return null;
@@ -122,6 +126,15 @@ class KeptPapers {
         await f.setLastModified(DateTime.now());
       } catch (_) {}
       return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The note of a kept PDF, or null.
+  Future<KeptNote?> noteOf(String key) async {
+    try {
+      return KeptNote.of(jsonDecode(await _note(key).readAsString()));
     } catch (_) {
       return null;
     }
@@ -214,6 +227,29 @@ class KeptPapers {
     try {
       if (await dir.exists()) await dir.delete(recursive: true);
     } catch (_) {}
+  }
+
+  static final _pruning = <String, SchoolCtx?>{};
+
+  /// Prunes whenever what a person may see changes while the app is open (the school's shell calls it), one run at a time and always once more for the
+  /// latest change.
+  static Future<void> pruneSoon(SchoolCtx s) async {
+    if (_pruning.containsKey(s.id)) {
+      _pruning[s.id] = s;
+      return;
+    }
+    SchoolCtx? next = s;
+    try {
+      while (next != null) {
+        _pruning[s.id] = null;
+        await KeptPapers(s.id).prune(next);
+        next = _pruning[s.id];
+      }
+    } catch (_) {
+      // the school was closed meanwhile (signing out removes everything anyway)
+    } finally {
+      _pruning.remove(s.id);
+    }
   }
 
   /// Takes away what this person may not have: the papers of work they may no longer see, and the marking scheme where they may not see the answers.

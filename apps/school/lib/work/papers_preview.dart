@@ -108,6 +108,11 @@ Future<Uint8List> _make(SchoolCtx s, WorkSpec w, PaperChoices c) async {
     final hit = await kept.open(keyFor(now, by));
     if (hit != null) {
       c.fromKept.value = true;
+      // The school may have forgotten the page counts (the questions went to another version and back): tell it again.
+      final pages = (await kept.noteOf(keyFor(now, by)))?.pages ?? const <String, int>{};
+      final known = {for (final r in s.db.select('SELECT student, pages FROM picks WHERE item = ?', [bytesOf(w.item)])) hexOf(r['student']): r['pages']};
+      final missing = {for (final e in pages.entries) if (known.containsKey(e.key) && known[e.key] == null) e.key: e.value};
+      if (space && !scheme && missing.isNotEmpty) tellPages(s, w, missing);
       return hit;
     }
   }
@@ -130,7 +135,7 @@ Future<Uint8List> _make(SchoolCtx s, WorkSpec w, PaperChoices c) async {
   // The questions the papers really have, as made (a question left out is not in the key and not in the note).
   final real = {for (final p in made) p.student: [for (final q in p.questions) '${q.id}/${q.version}']};
   final key = keyFor(real, {for (final p in made) p.student: by[p.student] ?? Pick(p.student, p.name, p.number, p.klass)});
-  await kept.keep(KeptNote(key: key, item: w.item, scope: scheme ? PaperScope.scheme : (only == null ? PaperScope.whole : PaperScope.student), student: only?.length == 1 ? only!.first : null, space: space, made: DateTime.now().millisecondsSinceEpoch, bytes: bytes.length, pins: real), bytes);
+  await kept.keep(KeptNote(key: key, item: w.item, scope: scheme ? PaperScope.scheme : (only == null ? PaperScope.whole : PaperScope.student), student: only?.length == 1 ? only!.first : null, space: space, made: DateTime.now().millisecondsSinceEpoch, bytes: bytes.length, pins: real, pages: counts), bytes);
   if (space && !scheme && counts.isNotEmpty) tellPages(s, w, counts);
   return bytes;
 }
@@ -179,7 +184,7 @@ class PaperOptions extends StatelessWidget {
               items: [
                 (PaperScope.whole, choices.chosen.isNotEmpty ? 'Chosen (${choices.chosen.length})' : 'Whole class'),
                 (PaperScope.student, 'One student'),
-                if (scheme) (PaperScope.scheme, 'Marking scheme'),
+                if (scheme) (PaperScope.scheme, 'Scheme'),
               ],
               value: choices.scope,
               expand: false,

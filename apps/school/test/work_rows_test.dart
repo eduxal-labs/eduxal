@@ -160,7 +160,7 @@ void main() {
     expect(find.byType(PdfPreviewPage), findsOneWidget);
     expect(find.text('Whole class'), findsOneWidget);
     expect(find.text('One student'), findsOneWidget);
-    expect(find.text('Marking scheme'), findsOneWidget, reason: 'this teacher scans and scores the work, so may see its answers');
+    expect(find.text('Scheme'), findsOneWidget, reason: 'this teacher scans and scores the work, so may see its answers');
     expect(find.text('With answer space'), findsOneWidget);
     expect(find.text('Compact'), findsOneWidget);
     expect([saved, printed], [0, 0]);

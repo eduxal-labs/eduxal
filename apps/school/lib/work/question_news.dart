@@ -86,7 +86,7 @@ class QuestionNewsPage extends StatelessWidget {
           const SizedBox(height: 12),
           if (closed) const Note('This work is finished, so its questions can no longer be changed.', tint: Tint.muted),
           if (news.isEmpty) const Note('No question of this work was changed.', tint: Tint.muted),
-          for (final n in news) NewsCard(key: Key('news-${n.question}'), news: n, counts: counts, closed: closed),
+          for (final n in news) NewsCard(key: Key('news-${n.question}-${n.old}-${n.version}'), news: n, counts: counts, closed: closed),
         ],
       );
     },
