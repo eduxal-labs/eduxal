@@ -98,9 +98,9 @@ List<Insight> gradeInsights(
         final d = stat.mean - before.mean;
         if (d.abs() >= 200) {
           final same = moved.n >= 10 ? ' (the same ${moved.n} students: ${signed(moved.mean, digits: 1)})' : '';
-          out.add(Insight('change', d > 0 ? Mood.good : Mood.bad, 'The mean of $what went ${_upDown(d)} ${pp(d)} points, from ${pc(before.mean, digits: 1)} in ${prevExam.name} to ${pc(stat.mean, digits: 1)}$same.', cls == null ? Part.grade : Part.klass,
+          out.add(Insight('change', d > 0 ? Mood.good : Mood.bad, 'The mean of $what went ${_upDown(d)} ${pp(d)} points, from ${pc(before.mean, digits: 1)} in ${ds.examTitle(prevExam)} to ${pc(stat.mean, digits: 1)}$same.', cls == null ? Part.grade : Part.klass,
               [
-                Fig('Change in the mean', signed(d, digits: 1), ['Now: ${pc(stat.mean, digits: 1)} over ${plural(stat.n, 'student')} (${e.name}).', 'Before: ${pc(before.mean, digits: 1)} over ${plural(before.n, 'student')} (${prevExam.name}).', 'The groups of students differ a little; the same students only: ${moved.n == 0 ? 'none in both' : '${moved.n}, ${signed(moved.mean, digits: 1)}'}.']),
+                Fig('Change in the mean', signed(d, digits: 1), ['Now: ${pc(stat.mean, digits: 1)} over ${plural(stat.n, 'student')} (${ds.examTitle(e)}).', 'Before: ${pc(before.mean, digits: 1)} over ${plural(before.n, 'student')} (${ds.examTitle(prevExam)}).', 'The groups of students differ a little; the same students only: ${moved.n == 0 ? 'none in both' : '${moved.n}, ${signed(moved.mean, digits: 1)}'}.']),
               ],
               60 + d.abs() / 100,
               cls: cls));
@@ -113,8 +113,8 @@ List<Insight> gradeInsights(
       if (ly != null && ly.grade.stat.n > 0) {
         final d = stat.mean - ly.grade.stat.mean;
         if (d.abs() >= 300) {
-          out.add(Insight('year', d > 0 ? Mood.good : Mood.watch, 'Against ${ly.exam.name} last year the mean is ${_upDown(d)} ${pp(d)} points (${pc(ly.grade.stat.mean, digits: 1)} then, ${pc(stat.mean, digits: 1)} now). Different students, so read it gently.', Part.compare,
-              [Fig('Against last year', signed(d, digits: 1), ['Now: ${pc(stat.mean, digits: 1)} over ${plural(stat.n, 'student')}.', 'Last year: ${pc(ly.grade.stat.mean, digits: 1)} over ${plural(ly.grade.stat.n, 'student')} (${ly.exam.name}).'])], 40));
+          out.add(Insight('year', d > 0 ? Mood.good : Mood.watch, 'Against ${ds.examTitle(ly.exam)} last year the mean is ${_upDown(d)} ${pp(d)} points (${pc(ly.grade.stat.mean, digits: 1)} then, ${pc(stat.mean, digits: 1)} now). Different students, so read it gently.', Part.compare,
+              [Fig('Against last year', signed(d, digits: 1), ['Now: ${pc(stat.mean, digits: 1)} over ${plural(stat.n, 'student')}.', 'Last year: ${pc(ly.grade.stat.mean, digits: 1)} over ${plural(ly.grade.stat.n, 'student')} (${ds.examTitle(ly.exam)}).'])], 40));
         }
       }
     }
@@ -187,7 +187,7 @@ List<Insight> gradeInsights(
       out.add(Insight('failing', Mood.bad, '${plural(failing, 'student')} ${failing == 1 ? 'is' : 'are'} under ${pc(passLine)} in several subjects and need${failing == 1 ? 's' : ''} help.', Part.attention, [Fig('Below the pass line in several subjects', '$failing', ['A student with three subjects under ${pc(passLine)}, or at least half of their subjects (two or more).'])], 70 + failing.clamp(0, 20).toDouble(), cls: cls, why: Why.failing));
     }
     if (fell >= 3) {
-      out.add(Insight('fell', Mood.watch, '${plural(fell, 'student')} fell by 5 points or more since ${prevExam?.name ?? 'the exam before'}.', Part.attention, [Fig('Fell by 5 points or more', '$fell', ['Mean of this exam against the exam before, for students who sat both.'])], 50, cls: cls, why: Why.fell));
+      out.add(Insight('fell', Mood.watch, '${plural(fell, 'student')} fell by 5 points or more since ${(prevExam == null ? 'the exam before' : ds.examTitle(prevExam))}.', Part.attention, [Fig('Fell by 5 points or more', '$fell', ['Mean of this exam against the exam before, for students who sat both.'])], 50, cls: cls, why: Why.fell));
     }
     // 8. value added: a class that did better or worse in a subject than the same students did in their other subjects
     for (final c in (cr == null ? seen : [cr])) {
@@ -243,7 +243,7 @@ List<Insight> subjectInsights(Lens lens, String exam, String grade, String subje
   if (prev != null) {
     final m = subjectMoved(ds, g, prev, subject, cls: cls);
     if (m.n >= fewStudents && m.mean.abs() >= 200) {
-      out.add(Insight('schange', m.mean > 0 ? Mood.good : Mood.bad, '$name in $what went ${_upDown(m.mean)} ${pp(m.mean)} points since ${prevExam!.name} for the ${m.n} students who sat both.', Part.subject, [
+      out.add(Insight('schange', m.mean > 0 ? Mood.good : Mood.bad, '$name in $what went ${_upDown(m.mean)} ${pp(m.mean)} points since ${ds.examTitle(prevExam!)} for the ${m.n} students who sat both.', Part.subject, [
         Fig('Change', signed(m.mean, digits: 1), ['Each student\'s $name score now minus last time, averaged over ${m.n} students.', '${m.up} went up, ${m.down} went down.']),
       ], 60, cls: cls, subject: subject));
     }
@@ -294,7 +294,8 @@ List<Insight> subjectInsights(Lens lens, String exam, String grade, String subje
 }
 
 /// Kind and useful sentences about one student. [staff]: names the class and may compare with it; a family reads only their own child's numbers.
-List<Insight> studentInsights(List<HistoryPoint> history, String first, {required bool staff, String? upTo, List<String> topicsToWork = const []}) {
+List<Insight> studentInsights(List<HistoryPoint> history, String first, {required bool staff, String? upTo, List<String> topicsToWork = const [], String Function(AExam)? title}) {
+  String t(AExam e) => title == null ? e.name : title(e);
   final p = profileOf(history, upTo: upTo);
   final last = p.latest;
   if (last == null || last.mean == null) return const [];
@@ -304,11 +305,11 @@ List<Insight> studentInsights(List<HistoryPoint> history, String first, {require
     final prev = p.points[p.points.length - 2];
     final d = p.change!;
     if (d >= 200) {
-      out.add(Insight('s-up', Mood.good, '$name\'s mean went up ${pp(d)} points since ${prev.exam.name}, from ${pc(prev.mean)} to ${pc(last.mean)}. Well done.', Part.student, [Fig('Change', signed(d, digits: 1), ['${last.exam.name}: ${pc(last.mean, digits: 1)}.', '${prev.exam.name}: ${pc(prev.mean, digits: 1)}.'])], 60));
+      out.add(Insight('s-up', Mood.good, '$name\'s mean went up ${pp(d)} points since ${t(prev.exam)}, from ${pc(prev.mean)} to ${pc(last.mean)}. Well done.', Part.student, [Fig('Change', signed(d, digits: 1), ['${last.exam.name}: ${pc(last.mean, digits: 1)}.', '${t(prev.exam)}: ${pc(prev.mean, digits: 1)}.'])], 60));
     } else if (d <= -200) {
-      out.add(Insight('s-down', Mood.watch, '$name\'s mean is ${pp(d)} points lower than in ${prev.exam.name} (${pc(prev.mean)} then, ${pc(last.mean)} now). It is worth finding out what changed.', Part.student, [Fig('Change', signed(d, digits: 1), ['${last.exam.name}: ${pc(last.mean, digits: 1)}.', '${prev.exam.name}: ${pc(prev.mean, digits: 1)}.'])], 60));
+      out.add(Insight('s-down', Mood.watch, '$name\'s mean is ${pp(d)} points lower than in ${t(prev.exam)} (${pc(prev.mean)} then, ${pc(last.mean)} now). It is worth finding out what changed.', Part.student, [Fig('Change', signed(d, digits: 1), ['${last.exam.name}: ${pc(last.mean, digits: 1)}.', '${t(prev.exam)}: ${pc(prev.mean, digits: 1)}.'])], 60));
     } else {
-      out.add(Insight('s-same', Mood.info, '$name\'s mean stayed about the same (${pc(last.mean)}).', Part.student, [Fig('Change', signed(d, digits: 1), ['${last.exam.name}: ${pc(last.mean, digits: 1)}.', '${prev.exam.name}: ${pc(prev.mean, digits: 1)}.'])], 30));
+      out.add(Insight('s-same', Mood.info, '$name\'s mean stayed about the same (${pc(last.mean)}).', Part.student, [Fig('Change', signed(d, digits: 1), ['${last.exam.name}: ${pc(last.mean, digits: 1)}.', '${t(prev.exam)}: ${pc(prev.mean, digits: 1)}.'])], 30));
     }
   }
   if (p.strongest != null) {

@@ -248,6 +248,21 @@ class Dataset {
   final _papersOfExam = <String, List<APaper>>{};
   final _sittingsOfPaper = <String, List<ASitting>>{};
 
+  late final Map<String, int> _nameCount = () {
+    final m = <String, int>{};
+    for (final e in exams) {
+      m[e.name.toLowerCase()] = (m[e.name.toLowerCase()] ?? 0) + 1;
+    }
+    return m;
+  }();
+
+  /// The exam's name; with its term when two exams share the name (End of term in every term).
+  String examTitle(AExam e) {
+    if ((_nameCount[e.name.toLowerCase()] ?? 0) < 2) return e.name;
+    final t = _term[e.term];
+    return t == null ? e.name : '${e.name}, ${t.name}';
+  }
+
   AStudent? student(String id) => _student[id];
   AGrade? grade(String id) => _grade[id];
   AClass? cls(String id) => _class[id];
