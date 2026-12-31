@@ -143,7 +143,10 @@ Future<void> chooseClassTeacher(BuildContext context, String stream) async {
     builder: (c) => _TeacherSearch(db: s.db, stream: stream),
   );
   if (who == null) return;
-  if (refuseLockout(s, role: classTeacherRole(s.db))) return;
+  final role = classTeacherRole(s.db)!;
+  for (final old in classTeachersOf(s.db, stream)) {
+    if (old.id != who.id && refuseLockout(s, role: role, revoke: (role, Scope.stream, stream, Holder.user))) return;
+  }
   setClassTeacher(s, stream: stream, streamName: name, teacher: who.id, teacherName: who.name);
   done('${who.name} is the class teacher of $name.', offline: !s.sync.online);
 }
