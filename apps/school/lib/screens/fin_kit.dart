@@ -1,11 +1,12 @@
 // Shared pieces of the finance pages: asking the books (the school's ledger, over HTTP), a table whose numbers line up on the right, the period a page
 // is about, a chart of income against spending, and the short words that explain accounting terms where they first show.
 //
-// The books are read from the school's server: the ledger, the trial balance and the reports are too long to keep on every phone. Everything a
-// person records (payments, expenses, journals ...) is an ordinary action that works offline; only reading the books needs a connection, and the
-// last answer is shown again when there is none.
+// The books are added up on the school's server: the whole ledger is too long to keep on every phone. Everything a person records (payments,
+// expenses, journals ...) is an ordinary action that works offline. What the books last said is kept in the school's file on this device, so
+// a page opens on it at once, is read again quietly, and still shows with no connection. Opening Finance reads its main pages ahead.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -13,55 +14,145 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../api.dart';
+import '../data/db.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 
-/// The books over HTTP. [fake] stands in for the server in tests.
+/// What the books said once, and when.
+typedef KeptAnswer = ({Map<String, Object?> data, int at});
+
+/// The books over HTTP, and what they last said, kept in the school's file (it goes with the file at sign out and with a reset from the
+/// school). [fake] stands in for the server in tests.
 class Books {
   static Future<Map<String, Object?>> Function(String school, String what, Map<String, String> query)? fake;
-  static final _last = <String, Map<String, Object?>>{};
 
-  static String _key(String school, String what, Map<String, String> q) => '$school/$what?${(q.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((e) => '${e.key}=${e.value}').join('&')}';
+  /// How many answers are kept: the ones read longest ago go first.
+  static const most = 150;
 
-  /// What the school's books say for [what] (ledger, trial, dashboard ...). Throws the error the person should read.
-  static Future<Map<String, Object?>> get(String school, String what, [Map<String, Object?> query = const {}]) async {
-    final q = {for (final e in query.entries) if (e.value != null) e.key: '${e.value}'};
-    final key = _key(school, what, q);
-    final out = fake != null ? await fake!(school, what, q) : await api.c.get('/schools/$school/books/$what', q);
-    return _last[key] = out;
+  /// An answer longer than this is not kept.
+  static const longest = 3 << 20;
+
+  static Map<String, String> _query(Map<String, Object?> query) => {for (final e in query.entries) if (e.value != null) e.key: '${e.value}'};
+  static String _key(String what, Map<String, String> q) => '$what?${(q.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((e) => '${e.key}=${e.value}').join('&')}';
+
+  /// What the school's books say now for [what] (ledger, trial, dashboard ...). Throws the error the person should read. With [keep] the
+  /// answer is kept for the next time.
+  static Future<Map<String, Object?>> get(String school, String what, [Map<String, Object?> query = const {}, Db? keep]) async {
+    final q = _query(query);
+    try {
+      final out = fake != null ? await fake!(school, what, q) : await api.c.get('/schools/$school/books/$what', q);
+      if (keep != null) _keep(keep, _key(what, q), out);
+      return out;
+    } on ApiError catch (e) {
+      // no longer allowed to read it, or it is gone: what was kept goes too
+      if (keep != null && (e.status == 403 || e.status == 404)) _drop(keep, _key(what, q));
+      rethrow;
+    }
   }
 
-  /// The last answer seen for the same question, for when there is no connection.
-  static Map<String, Object?>? last(String school, String what, [Map<String, Object?> query = const {}]) =>
-      _last[_key(school, what, {for (final e in query.entries) if (e.value != null) e.key: '${e.value}'})];
+  /// The last answer to the same question, or null.
+  static KeptAnswer? kept(Db db, String what, [Map<String, Object?> query = const {}]) {
+    try {
+      if (!db.hasTable('books_kept')) return null;
+      final r = db.first('SELECT body, at FROM books_kept WHERE k = ?', [_key(what, _query(query))]);
+      return r == null ? null : (data: (jsonDecode(r['body'] as String) as Map).cast<String, Object?>(), at: r['at'] as int);
+    } catch (_) {
+      return null;
+    }
+  }
 
-  static void forget() => _last.clear();
+  static void _keep(Db db, String key, Map<String, Object?> data) {
+    try {
+      final body = jsonEncode(data);
+      if (body.length > longest) return;
+      db.execute('CREATE TABLE IF NOT EXISTS books_kept (k TEXT PRIMARY KEY, body TEXT NOT NULL, at INTEGER NOT NULL)');
+      db.execute('INSERT OR REPLACE INTO books_kept (k, body, at) VALUES (?, ?, ?)', [key, body, DateTime.now().millisecondsSinceEpoch]);
+      db.execute('DELETE FROM books_kept WHERE k NOT IN (SELECT k FROM books_kept ORDER BY at DESC, k LIMIT $most)');
+    } catch (_) {
+      // keeping it is a convenience (no room left, or the school was closed meanwhile)
+    }
+  }
+
+  static void _drop(Db db, String key) {
+    try {
+      if (db.hasTable('books_kept')) db.execute('DELETE FROM books_kept WHERE k = ?', [key]);
+    } catch (_) {}
+  }
+
+  static final _ahead = <String, int>{};
+
+  /// Reads the main pages of Finance one after the other, so that they open at once and without a connection later. At most every ten
+  /// minutes for a school; what fails is read when it is opened.
+  static Future<void> readAhead(SchoolCtx s, List<(String, Map<String, Object?>)> pages) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (!s.sync.onlineNow.value || now - (_ahead[s.id] ?? 0) < 600000) return;
+    _ahead[s.id] = now;
+    for (final (what, q) in pages) {
+      if (now - (kept(s.db, what, q)?.at ?? 0) < 600000) continue;
+      try {
+        await get(s.id, what, q, s.db);
+      } catch (e) {
+        if (e is! ApiError || e.status == 0) {
+          _ahead.remove(s.id);
+          return;
+        }
+      }
+    }
+  }
+
+  /// Lets [readAhead] run again (tests).
+  static void forgetAhead() => _ahead.clear();
 }
 
-/// Reads one page of the books and draws it. Shows the last answer (with a note) when there is no connection, and a Retry when it fails.
+/// Says that figures were read earlier, when they could not be read now.
+class KeptNote extends StatelessWidget {
+  const KeptNote({super.key, required this.at, this.error});
+  final int at;
+  final String? error;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Note('As read ${dateTime(at)}. What was recorded since is added when it can be read again. ${error ?? 'There is no connection.'}', tint: Tint.amber),
+  );
+}
+
+/// Reads one page of the books and draws it: at once what it said last (kept on this device), then what it says now. A note tells when it
+/// could not be read now, and there is a Try again when nothing was kept.
 class BooksView extends StatefulWidget {
-  const BooksView({super.key, required this.what, this.query = const {}, required this.builder, this.refresh = 0});
+  const BooksView({super.key, required this.what, this.query = const {}, required this.builder, this.refresh = 0, this.live = false});
   final String what;
   final Map<String, Object?> query;
   final Widget Function(BuildContext context, Map<String, Object?> data) builder;
 
   /// Change this to ask again (a value that changes when the school's rows change).
   final Object refresh;
+
+  /// A page people work on (matching a bank statement): what was kept shows only when it cannot be read now.
+  final bool live;
   @override
   State<BooksView> createState() => _BooksViewState();
 }
 
 class _BooksViewState extends State<BooksView> {
   Map<String, Object?>? _data;
+  int _at = 0;
   String? _error;
-  bool _old = false;
   int _gen = 0;
   Timer? _later;
+  bool? _online;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final online = School.of(context).sync.onlineNow.value, before = _online;
+    _online = online;
+    if (before == null) {
+      if (!widget.live) _show();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    } else if (online && !before && _error != null) {
+      // the connection is back
+      _soon();
+    }
   }
 
   @override
@@ -69,11 +160,12 @@ class _BooksViewState extends State<BooksView> {
     super.didUpdateWidget(old);
     if (old.what != widget.what || '${old.query}' != '${widget.query}') {
       _data = null;
+      _error = null;
+      if (!widget.live) _show();
       _load();
     } else if (old.refresh != widget.refresh) {
       // The school's rows changed: ask again shortly (a burst of changes is one question).
-      _later?.cancel();
-      _later = Timer(const Duration(milliseconds: 600), _load);
+      _soon();
     }
   }
 
@@ -83,16 +175,33 @@ class _BooksViewState extends State<BooksView> {
     super.dispose();
   }
 
+  void _soon() {
+    _later?.cancel();
+    _later = Timer(const Duration(milliseconds: 600), _load);
+  }
+
+  /// What was kept, if anything.
+  void _show() {
+    final k = Books.kept(School.of(context).db, widget.what, widget.query);
+    if (k != null) (_data = k.data, _at = k.at);
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
     final s = School.of(context), gen = ++_gen;
     try {
-      final d = await Books.get(s.id, widget.what, widget.query);
-      if (mounted && gen == _gen) setState(() => (_data = d, _error = null, _old = false));
+      final d = await Books.get(s.id, widget.what, widget.query, s.db);
+      if (mounted && gen == _gen) setState(() => (_data = d, _at = DateTime.now().millisecondsSinceEpoch, _error = null));
     } catch (e) {
       if (!mounted || gen != _gen) return;
-      final old = Books.last(s.id, widget.what, widget.query);
-      setState(() => (_data = old ?? _data, _old = (old ?? _data) != null, _error = errorText(e)));
+      setState(() {
+        _error = errorText(e);
+        if (e is ApiError && (e.status == 403 || e.status == 404)) {
+          _data = null;
+        } else if (_data == null) {
+          _show();
+        }
+      });
     }
   }
 
@@ -115,11 +224,7 @@ class _BooksViewState extends State<BooksView> {
       return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_old)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Note('Showing what was read last. ${_error ?? 'There is no connection.'}', tint: Tint.amber),
-        ),
+      if (_error != null) KeptNote(at: _at, error: _error),
       widget.builder(context, d),
     ]);
   }

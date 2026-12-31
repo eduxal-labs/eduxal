@@ -31,6 +31,34 @@ class FinDashboard extends StatefulWidget {
 class _FinDashboardState extends State<FinDashboard> {
   Period? _period;
 
+  /// Reads the pages people open next, so they are there at once and without a connection.
+  void _readAhead() {
+    if (!mounted) return;
+    final s = School.of(context);
+    if (!s.access.anywhere('ledger', 'view')) return;
+    final p = defaultPeriod(s.db);
+    Map<String, Object?> report(String kind, [String? by]) => {'kind': kind, 'from': p.from, 'to': p.to, 'compare': 1, 'by': by};
+    Books.readAhead(s, [
+      ('dashboard', const {}),
+      ('aging', const {'kind': 'receivable'}),
+      ('aging', const {'kind': 'payable'}),
+      ('trial', {'on': (DateTime.now().millisecondsSinceEpoch ~/ 86400000) * 86400000}),
+      ('journals', const {'status': 1, 'limit': 50}),
+      ('reports', report('income')),
+      ('reports', report('balance')),
+      ('reports', report('cash')),
+      ('reports', report('collection', 'class')),
+      ('reports', report('expenditure', 'category')),
+    ]);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // after the dashboard's own question
+    WidgetsBinding.instance.addPostFrameCallback((_) => _readAhead());
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);

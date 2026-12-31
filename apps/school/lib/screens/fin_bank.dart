@@ -423,6 +423,7 @@ class _ReconPageState extends State<ReconPage> {
           children: [
             BooksView(
               what: 'recon',
+              live: true,
               query: {'id': widget.id, 't': _tick},
               refresh: _tick,
               builder: (context, d) {

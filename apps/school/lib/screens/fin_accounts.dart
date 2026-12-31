@@ -208,10 +208,20 @@ class _LedgerOfState extends State<LedgerOf> {
   String? _next, _error;
   bool _loading = false;
 
+  /// When the rows shown were read, while they are those kept on this device; null once they were read now.
+  int? _keptAt;
+
+  Map<String, Object?> get _first => {'account': widget.account, 'from': widget.period.from, 'to': widget.period.to, 'limit': 100, if (widget.party != null) 'party': widget.party};
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _more());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final k = Books.kept(School.of(context).db, 'ledger', _first);
+      if (k != null) setState(() => (_head = k.data, _rows.addAll(asRows(k.data['rows'])), _keptAt = k.at));
+      _more();
+    });
   }
 
   Future<void> _more() async {
@@ -219,10 +229,15 @@ class _LedgerOfState extends State<LedgerOf> {
     final s = School.of(context);
     setState(() => _loading = true);
     try {
-      final d = await Books.get(s.id, 'ledger', {'account': widget.account, 'from': widget.period.from, 'to': widget.period.to, 'limit': 100, if (_next != null) 'cursor': _next, if (widget.party != null) 'party': widget.party});
+      final first = _next == null;
+      final d = await Books.get(s.id, 'ledger', {..._first, if (!first) 'cursor': _next}, first ? s.db : null);
       if (!mounted) return;
       setState(() {
-        _head ??= d;
+        if (first) {
+          _head = d;
+          _rows.clear();
+          _keptAt = null;
+        }
         _rows.addAll(asRows(d['rows']));
         _next = d['next'] as String?;
         _error = null;
@@ -241,6 +256,7 @@ class _LedgerOfState extends State<LedgerOf> {
     final acc = (h['account'] as Map).cast<String, Object?>(), natural = asInt(acc['type']) == 0 || asInt(acc['type']) == 4;
     int nat(int v) => natural ? v : -v;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_keptAt != null && _error != null) KeptNote(at: _keptAt!, error: _error),
       Figures(children: [
         Figure(label: 'Opening', value: c(nat(asInt(h['opening'])))),
         Figure(label: 'Debits', value: c(asInt(h['debit']))),
@@ -298,27 +314,40 @@ class _JournalsTabState extends State<JournalsTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _more(reset: true));
   }
 
+  /// When the rows shown were read, while they are those kept on this device; null once they were read now.
+  int? _keptAt;
+  int _gen = 0;
+
   Future<void> _more({bool reset = false}) async {
-    if (_loading) return;
-    final s = School.of(context);
-    if (reset) {
+    if (_loading && !reset) return;
+    final s = School.of(context), gen = reset ? ++_gen : _gen;
+    final ask = {'status': _waiting ? 0 : 1, 'limit': 50, if (_q.isNotEmpty) 'q': _q};
+    setState(() {
+      _loading = true;
+      if (!reset) return;
       _rows.clear();
       _next = null;
       _done = false;
-    }
-    setState(() => _loading = true);
+      _error = null;
+      _keptAt = null;
+      final k = _q.isEmpty ? Books.kept(s.db, 'journals', ask) : null;
+      if (k != null) (_rows.addAll(asRows(k.data['journals'])), _keptAt = k.at);
+    });
     try {
-      final d = await Books.get(s.id, 'journals', {'status': _waiting ? 0 : 1, 'limit': 50, if (_next != null) 'cursor': _next, if (_q.isNotEmpty) 'q': _q});
-      if (!mounted) return;
+      final first = _next == null;
+      final d = await Books.get(s.id, 'journals', {...ask, if (!first) 'cursor': _next}, first && _q.isEmpty ? s.db : null);
+      if (!mounted || gen != _gen) return;
       setState(() {
+        if (first) _rows.clear();
         _rows.addAll(asRows(d['journals']));
         _next = d['next'] as String?;
         _done = _next == null;
         _error = null;
+        _keptAt = null;
         _loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() => (_error = errorText(e), _loading = false));
+      if (mounted && gen == _gen) setState(() => (_error = errorText(e), _loading = false));
     }
   }
 
@@ -333,8 +362,8 @@ class _JournalsTabState extends State<JournalsTab> {
       const SizedBox(height: 10),
       Segments<bool>(items: const [(false, 'Posted'), (true, 'Waiting')], value: _waiting, onChanged: (v) { _waiting = v; _more(reset: true); }),
       const SizedBox(height: 10),
-      if (_error != null) Note(_error!, tint: Tint.amber),
-      if (_rows.isEmpty && !_loading) Note(_waiting ? 'No journals wait for approval.' : 'No journals yet.'),
+      if (_error != null) _keptAt == null ? Note(_error!, tint: Tint.amber) : KeptNote(at: _keptAt!, error: _error),
+      if (_rows.isEmpty && !_loading && _error == null) Note(_waiting ? 'No journals wait for approval.' : 'No journals yet.'),
       if (_rows.isNotEmpty)
         Group(title: _waiting ? 'Waiting for a second person' : 'Journals', top: 4, children: [
           for (final j in _rows)

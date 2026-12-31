@@ -75,6 +75,8 @@ class Schema {
       for (final t in tables.keys) {
         db.execute('DELETE FROM "$t"');
       }
+      // what the school's books last said (ui of Finance): read again from the school
+      if (db.hasTable('books_kept')) db.execute('DELETE FROM books_kept');
       db.touch(tables.keys);
     });
   }
