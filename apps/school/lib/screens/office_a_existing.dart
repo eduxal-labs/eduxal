@@ -71,10 +71,7 @@ class _ExistingPeopleState extends State<ExistingPeople> {
         if (people.isNotEmpty || _q.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: TextField(
-              decoration: const InputDecoration(hintText: 'Search people here', prefixIcon: Icon(Icons.search, size: 18)),
-              onChanged: (v) => setState(() => _q = v),
-            ),
+            child: ExSearchField(onChanged: (v) => setState(() => _q = v), hint: 'Search people here'),
           ),
         if (people.isEmpty && _q.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('No one here matches.', style: Ex.mutedSmall)),
         for (final p in people.take(30))

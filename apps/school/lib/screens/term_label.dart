@@ -49,7 +49,7 @@ class TermFilter extends StatelessWidget {
   Widget build(BuildContext context) {
     if (terms.isEmpty) return const SizedBox.shrink();
     final now = terms.where((t) => t.id == value).firstOrNull;
-    return Tooltip(
+    return ExHint(
       message: 'Show one term',
       child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12)),

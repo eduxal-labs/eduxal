@@ -1,6 +1,7 @@
 // The first step of making a timetable: days and bell times, grade by grade (lib/timetable/bell_step.dart,
 // bell_state.dart): a school from nothing, a short Friday, a class with its own times, going back, reorder, Copy,
 // leaving half way, read only, offline, odd data, and a timetable made from what was set.
+import 'package:eduxal_core/eduxal_core.dart' show ExSwitch;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:eduxal_core/eduxal_core.dart' show LucideIcons;
@@ -541,10 +542,10 @@ void main() {
       expect(find.text('Term 2 timetable'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Keep the published lessons'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Keep the published lessons'), findsOneWidget);
-      expect(t.widget<Switch>(find.byKey(const ValueKey('keep-published'))).value, isFalse);
+      expect(t.widget<ExSwitch>(find.byKey(const ValueKey('keep-published'))).value, isFalse);
       await t.tap(find.byKey(const ValueKey('keep-published')));
       await t.pumpAndSettle();
-      expect(t.widget<Switch>(find.byKey(const ValueKey('keep-published'))).value, isTrue);
+      expect(t.widget<ExSwitch>(find.byKey(const ValueKey('keep-published'))).value, isTrue);
       expect(t.takeException(), isNull);
       await rest(t);
     });

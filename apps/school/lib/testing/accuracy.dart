@@ -1,6 +1,8 @@
 // Marking Accuracy and the answer sets of a Test school: reached from the exam or assessment they are about (see
 // AnswerTools). Each page talks to the school through a TestCall; the school decides who may use them.
 
+import 'package:eduxal_core/eduxal_core.dart' show ExBar, ExChip, ExChoice, ExSelect, ExSwitchTile;
+import 'package:eduxal_school/ui/icons.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'dart:typed_data';
@@ -9,6 +11,7 @@ import '../api.dart';
 import '../content/paper_pdf.dart';
 import '../content/store.dart';
 import '../data/ids.dart';
+import '../ui/kit.dart' show CardList, Item;
 import '../ui/scope.dart';
 import 'test_school.dart';
 
@@ -60,12 +63,18 @@ class _AnswerSetsPageState extends State<AnswerSetsPage> {
               ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No answer sets yet. Make one from a paper, then fill in the papers and run marking.', key: Key('noSets'))))
               : ListView(padding: const EdgeInsets.all(16), children: [
                   for (final x in sets!)
-                    Card(child: ListTile(
-                      key: Key('set_${x['id']}'),
-                      title: Text('${x['title']}'),
-                      onTap: () => open(AccuracyPage(call: widget.call, set: '${x['id']}')),
-                      trailing: widget.fill == null ? null : TextButton(key: Key('fill_${x['id']}'), onPressed: () => open(widget.fill!('${x['id']}')), child: const Text('Fill in papers')),
-                    )),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: CardList([
+                        Item(
+                          key: Key('set_${x['id']}'),
+                          icon: Icons.fact_check_outlined,
+                          title: '${x['title']}',
+                          onTap: () => open(AccuracyPage(call: widget.call, set: '${x['id']}')),
+                          trailing: widget.fill == null ? null : TextButton(key: Key('fill_${x['id']}'), onPressed: () => open(widget.fill!('${x['id']}')), child: const Text('Fill in papers')),
+                        ),
+                      ]),
+                    ),
                 ]),
     );
   }
@@ -129,25 +138,27 @@ class _FillPapersPageState extends State<FillPapersPage> {
         body: ListView(padding: const EdgeInsets.all(16), children: [
           const Text('Each student’s own paper, with their answers written by hand, is handed in like a scan and marked the usual way.'),
           Wrap(spacing: 8, children: [
-            ChoiceChip(key: const Key('everyone'), selected: all, onSelected: busy ? null : (_) => setState(() => all = true), label: Text('Everyone (${students.length})')),
-            ChoiceChip(key: const Key('oneStudent'), selected: !all, onSelected: busy ? null : (_) => setState(() => all = false), label: const Text('One student')),
+            ExChip(key: const Key('everyone'), selected: all, onTap: busy ? null : () => setState(() => all = true), label: 'Everyone (${students.length})'),
+            ExChip(key: const Key('oneStudent'), selected: !all, onTap: busy ? null : () => setState(() => all = false), label: 'One student'),
           ]),
           if (!all)
-            DropdownButton<String>(
+            ExSelect<String>(
               key: const Key('pickStudent'),
-              isExpanded: true,
+              label: 'Student',
+              showLabel: false,
               value: one,
-              hint: const Text('Pick a student'),
-              items: [for (final x in students) DropdownMenuItem(value: '${x['student']}', child: Text('${x['name']}'))],
-              onChanged: busy ? null : (v) => setState(() => one = v),
+              hint: 'Pick a student',
+              enabled: !busy,
+              choices: [for (final x in students) ExChoice('${x['student']}', '${x['name']}')],
+              onChanged: (v) => setState(() => one = v),
             ),
-          SwitchListTile(key: const Key('leaveOut'), value: leave, onChanged: busy ? null : (v) => setState(() => leave = v), title: const Text('Leave out the last page'), subtitle: const Text('To see what a paper with a page missing looks like when it is scanned.')),
-          SwitchListTile(key: const Key('aiWords'), value: ai, onChanged: busy ? null : (v) => setState(() => ai = v), title: const Text('Reword answers with AI'), subtitle: const Text('Off by default. When marking AI is on, answers may sound more like a student. It uses one of today’s marking runs for each paper.')),
+          ExSwitchTile(key: const Key('leaveOut'), value: leave, onChanged: busy ? null : (v) => setState(() => leave = v), title: const Text('Leave out the last page'), subtitle: const Text('To see what a paper with a page missing looks like when it is scanned.')),
+          ExSwitchTile(key: const Key('aiWords'), value: ai, onChanged: busy ? null : (v) => setState(() => ai = v), title: const Text('Reword answers with AI'), subtitle: const Text('Off by default. When marking AI is on, answers may sound more like a student. It uses one of today’s marking runs for each paper.')),
           const SizedBox(height: 8),
           FilledButton(key: const Key('write'), onPressed: busy || (!all && one == null) ? null : _run, child: Text(busy ? 'Writing…' : 'Write and hand in')),
           if (total > 0) ...[
             const SizedBox(height: 12),
-            LinearProgressIndicator(key: const Key('fillProgress'), value: done / total),
+            ExBar(key: const Key('fillProgress'), value: done / total),
             Text(fillWords(done, total), key: const Key('fillWords')),
           ],
           if (error != null) Text(error!, key: const Key('fillError'), style: const TextStyle(color: Color(0xFFB3261E))),
@@ -255,11 +266,17 @@ class _AccuracyPageState extends State<AccuracyPage> {
                   ]))),
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Text(tuningNote, key: const Key('note')))),
                   for (final q in qs)
-                    Card(child: ListTile(
-                      title: Text('Question ${(q['question'] as String).substring(18)}'),
-                      subtitle: Text('Exact ${percent(q['exact'] as num)}, ${leaning(q['average_difference'] as num)}, unsure ${percent(q['unsure_rate'] as num)}'),
-                      trailing: TextButton(onPressed: () => _wrong(q), child: const Text('Wrong')),
-                    )),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: CardList([
+                        Item(
+                          icon: Icons.help_outline,
+                          title: 'Question ${(q['question'] as String).substring(18)}',
+                          meta: 'Exact ${percent(q['exact'] as num)}, ${leaning(q['average_difference'] as num)}, unsure ${percent(q['unsure_rate'] as num)}',
+                          trailing: TextButton(onPressed: () => _wrong(q), child: const Text('Wrong')),
+                        ),
+                      ]),
+                    ),
                 ]),
     );
   }

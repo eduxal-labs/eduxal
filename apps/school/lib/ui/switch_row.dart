@@ -57,7 +57,7 @@ class SwitchRow extends StatelessWidget {
           title: title,
           meta: meta,
           onTap: enabled ? flip : null,
-          trailing: Switch(value: value, onChanged: enabled ? onChanged : null),
+          trailing: ExSwitch(value: value, onChanged: enabled ? onChanged : null),
         ),
       ),
     );

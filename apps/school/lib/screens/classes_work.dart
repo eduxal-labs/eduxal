@@ -351,18 +351,12 @@ class _NewWorkPageState extends State<NewWorkPage> {
     ),
   );
 
-  Widget _drop<T>({required String key, required T? value, required List<(T, String)> items, required ValueChanged<T?> onChanged}) => DropdownButtonFormField<T>(
+  Widget _drop<T>({required String key, required T? value, required List<(T, String)> items, required ValueChanged<T?> onChanged}) => ExSelect<T>(
     key: ValueKey('$key:$value'),
-    initialValue: value,
-    isExpanded: true,
-    decoration: _box,
-    items: [
-      for (final i in items)
-        DropdownMenuItem<T>(
-          value: i.$1,
-          child: Text(i.$2, overflow: TextOverflow.ellipsis),
-        ),
-    ],
+    label: key,
+    showLabel: false,
+    value: value,
+    choices: [for (final i in items) ExChoice<T>(i.$1, i.$2)],
     onChanged: (v) {
       _touched = true;
       onChanged(v);
@@ -471,15 +465,12 @@ class _NewWorkPageState extends State<NewWorkPage> {
                 runSpacing: 8,
                 children: [
                   for (final t in _topics)
-                    FilterChip(
-                      label: Text(t.name),
+                    ExChip(
+                      label: t.name,
                       selected: _hwTopics.contains(t.id),
-                      selectedColor: Ex.ink,
-                      checkmarkColor: Ex.white,
-                      labelStyle: Ex.text(size: 13.5, weight: FontWeight.w600, color: _hwTopics.contains(t.id) ? Ex.white : kBody),
-                      onSelected: (on) => setState(() {
+                      onTap: () => setState(() {
                         _touched = true;
-                        on ? _hwTopics.add(t.id) : _hwTopics.remove(t.id);
+                        _hwTopics.contains(t.id) ? _hwTopics.remove(t.id) : _hwTopics.add(t.id);
                         _suggestTitle();
                       }),
                     ),
@@ -549,7 +540,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
         if (!_same)
           Material(
             type: MaterialType.transparency,
-            child: SwitchListTile(
+            child: ExSwitchTile(
               key: const Key('ownGaps'),
               contentPadding: EdgeInsets.zero,
               value: _gaps,
@@ -562,7 +553,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
         if (School.of(context).access.test)
           Material(
             type: MaterialType.transparency,
-            child: SwitchListTile(
+            child: ExSwitchTile(
               key: const Key('includeUnreviewed'),
               contentPadding: EdgeInsets.zero,
               value: _unreviewed,
@@ -620,7 +611,7 @@ class _NewWorkPageState extends State<NewWorkPage> {
       children: [
         Field(
           label: 'Title',
-          child: TextField(
+          child: ExTextField(
             controller: _title,
             decoration: _box,
             onChanged: (v) {
@@ -632,23 +623,14 @@ class _NewWorkPageState extends State<NewWorkPage> {
         ),
         Field(
           label: 'Due',
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              alignment: Alignment.centerLeft,
-              minimumSize: const Size.fromHeight(46),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () async {
-              final d = await showDatePicker(
-                context: context,
-                initialDate: DateTime.fromMillisecondsSinceEpoch(_due),
-                firstDate: DateTime.now(),
-                lastDate: DateTime.now().add(const Duration(days: 180)),
-              );
-              if (d != null) setState(() => _due = DateTime(d.year, d.month, d.day, 16).millisecondsSinceEpoch);
-            },
-            icon: const Icon(Icons.event_outlined, size: 18),
-            label: Text(longDay(_due)),
+          child: ExDateField(
+            label: 'Due',
+            showLabel: false,
+            value: DateTime.fromMillisecondsSinceEpoch(_due),
+            first: DateTime.now(),
+            last: DateTime.now().add(const Duration(days: 180)),
+            format: (d) => longDay(DateTime(d.year, d.month, d.day, 16).millisecondsSinceEpoch),
+            onChanged: (d) => setState(() => _due = DateTime(d.year, d.month, d.day, 16).millisecondsSinceEpoch),
           ),
         ),
       ],

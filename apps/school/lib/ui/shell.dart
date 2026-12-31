@@ -833,9 +833,8 @@ class _SchoolSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final others = session.user.schools().where((s) => s['membership'] == 1 && s['id'] != current.id).toList();
-    return PopupMenuButton<String>(
+    return ExMenu<String>(
       tooltip: 'Switch school',
-      offset: const Offset(12, 64),
       onSelected: (id) {
         if (id == '*') {
           Navigator.of(context).maybePop();
@@ -843,13 +842,9 @@ class _SchoolSwitcher extends StatelessWidget {
           Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => SchoolShell(schoolId: id)));
         }
       },
-      itemBuilder: (c) => [
-        for (final s in others)
-          PopupMenuItem(
-            value: s['id'] as String,
-            child: Row(children: [SchoolLogo(name: s['name'] as String, id: s['id'] as String, size: 26), const SizedBox(width: 10), Text(s['name'] as String)]),
-          ),
-        const PopupMenuItem(value: '*', child: Row(children: [Icon(Icons.apps, size: 20), SizedBox(width: 12), Text('All your schools')])),
+      items: [
+        for (final s in others) ExMenuItem(s['id'] as String, s['name'] as String, leading: SchoolLogo(name: s['name'] as String, id: s['id'] as String, size: 26)),
+        const ExMenuItem('*', 'All your schools', icon: Icons.apps),
       ],
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 18, 12, 10),

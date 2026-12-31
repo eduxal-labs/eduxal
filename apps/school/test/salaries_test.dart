@@ -249,7 +249,7 @@ void main() {
       await t.tap(find.text('plus'));
       await t.pumpAndSettle();
       expect(find.text('Set pay for'), findsOneWidget);
-      final tiles = [for (final w in t.widgetList<ListTile>(find.byType(ListTile))) ((w.title as Text).data!)];
+      final tiles = [for (final w in t.widgetList<Item>(find.byType(Item))) w.title];
       expect(tiles.first, 'Caroline Achieng');
       expect(find.textContaining('Month'), findsNothing);
       await t.tap(find.text('Caroline Achieng'));
@@ -267,7 +267,7 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('line-name-0')), 'Loan');
       await t.enterText(find.byKey(const Key('line-amount-0')), '60000');
-      await t.tap(find.byType(DropdownButtonFormField<int>).first);
+      await t.tap(find.byType(ExSelect<int>).first);
       await t.pumpAndSettle();
       await t.tap(find.text('Takes off').last);
       await t.pumpAndSettle();

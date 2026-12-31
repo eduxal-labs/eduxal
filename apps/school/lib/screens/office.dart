@@ -144,7 +144,7 @@ class _AreaButton extends StatelessWidget {
               right: 8,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(Rad.badge)),
                 child: Text('${summary.count}', style: Ex.text(size: 12, weight: FontWeight.w700, color: Colors.white)),
               ),
             ),

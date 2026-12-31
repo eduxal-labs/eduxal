@@ -450,15 +450,11 @@ class StudentFeesPage extends StatelessWidget {
         Widget? invoiceMenu(Map<String, Object?> i) {
           final open = (i['status'] as int? ?? 0) < 2;
           if (!open || !canCancel) return null;
-          return PopupMenuButton<String>(
+          return ExMenu<String>(
             tooltip: 'More',
-            icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
             onSelected: (_) => cancelInvoice(context, i, name),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'cancel',
-                child: Text('Void', style: Ex.text(size: 15, color: Ex.redInk)),
-              ),
+            items: [
+              ExMenuItem('cancel', 'Void', danger: true),
             ],
           );
         }
@@ -466,20 +462,16 @@ class StudentFeesPage extends StatelessWidget {
         Widget? waiverMenu(Map<String, Object?> w) {
           if (w['ended'] != null) return null;
           final pending = w['staff'] == null;
-          final items = <PopupMenuEntry<String>>[
-            if (pending && canApprove) const PopupMenuItem(value: 'approve', child: Text('Approve')),
+          final items = <ExMenuItem<String>>[
+            if (pending && canApprove) ExMenuItem('approve', 'Approve'),
             if (pending ? canDelete : canEnd)
-              PopupMenuItem(
-                value: 'end',
-                child: Text(pending ? 'Delete waiver' : 'End waiver', style: Ex.text(size: 15, color: Ex.redInk)),
-              ),
+              ExMenuItem('end', pending ? 'Delete waiver' : 'End waiver', danger: true),
           ];
           if (items.isEmpty) return null;
-          return PopupMenuButton<String>(
+          return ExMenu<String>(
             tooltip: 'More',
-            icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
             onSelected: (v) => v == 'approve' ? approveWaiver(context, w, name) : endWaiver(context, w, name),
-            itemBuilder: (_) => items,
+            items: items,
           );
         }
 

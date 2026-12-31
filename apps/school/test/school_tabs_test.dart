@@ -1,5 +1,6 @@
 // Administration and People: their tabs per role, empty and full, big text, a 320 wide phone and a wide screen; the Boarding
 // switch and the other switches; the way back with the system Back button.
+import 'package:eduxal_core/eduxal_core.dart' show ExSwitch;
 import 'dart:convert';
 import 'dart:io';
 
@@ -252,12 +253,12 @@ void main() {
       return s;
     }
 
-    Switch sw(WidgetTester t) => t.widget<Switch>(find.byType(Switch));
+    ExSwitch sw(WidgetTester t) => t.widget<ExSwitch>(find.byType(ExSwitch));
 
     testWidgets('on: shows at once, no question, works offline and queues', (t) async {
       final s = await open(t);
       expect(sw(t).value, isFalse);
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byType(ExSwitch));
       await t.pump();
       expect(sw(t).value, isTrue, reason: 'the state shows at once');
       expect(boardingOn(s.db), isTrue);
@@ -269,17 +270,17 @@ void main() {
 
     testWidgets('off: asks first, and No leaves it on', (t) async {
       final s = await open(t);
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byType(ExSwitch));
       await t.pump();
       await t.pump(const Duration(seconds: 5));
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byType(ExSwitch));
       await t.pumpAndSettle();
       expect(find.text('Switch boarding off?'), findsOneWidget);
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
       expect(sw(t).value, isTrue);
       expect(boardingOn(s.db), isTrue);
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byType(ExSwitch));
       await t.pumpAndSettle();
       await t.tap(find.text('Switch off'));
       await t.pumpAndSettle();
@@ -290,7 +291,7 @@ void main() {
 
     testWidgets('refused by the school: it goes back by itself and a plain message says so', (t) async {
       final s = await open(t);
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byType(ExSwitch));
       await t.pump();
       expect(sw(t).value, isTrue);
       await t.pump(const Duration(seconds: 5));
@@ -312,7 +313,7 @@ void main() {
 
     testWidgets('nobody who may not switch boarding sees it', (t) async {
       await open(t, role: 'cook');
-      expect(find.byType(Switch), findsNothing);
+      expect(find.byType(ExSwitch), findsNothing);
     });
   });
 }

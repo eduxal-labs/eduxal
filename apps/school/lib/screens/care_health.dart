@@ -141,10 +141,10 @@ class _CareVisitPageState extends State<CareVisitPage> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: WordSelect(label: 'Complaint', value: complaint.text.isEmpty ? null : complaint.text, options: complaintWords, used: used(s.db, 'visits', 'complaint'), onChanged: (v) => setState(() => complaint.text = v ?? '')),
               ),
-              Field(label: 'Temperature', hint: 'Degrees, for example 38.5', child: TextField(controller: temp, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: '36.8'), onChanged: (_) => setState(() {}))),
+              Field(label: 'Temperature', hint: 'Degrees, for example 38.5', child: ExTextField(controller: temp, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: '36.8'), onChanged: (_) => setState(() {}))),
               if (!tempOk) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Between 30 and 45 degrees.')),
-              Field(label: 'Seen', child: TextField(controller: obs, minLines: 2, maxLines: 4, decoration: box(hint: 'Pulse, rash, anything you saw'))),
-              Field(label: 'Done', child: TextField(controller: done_, minLines: 2, maxLines: 4, decoration: box(hint: 'What was done'))),
+              Field(label: 'Seen', child: ExTextField(controller: obs, minLines: 2, maxLines: 4, decoration: box(hint: 'Pulse, rash, anything you saw'))),
+              Field(label: 'Done', child: ExTextField(controller: done_, minLines: 2, maxLines: 4, decoration: box(hint: 'What was done'))),
               Field(
                 label: 'Now',
                 child: Wrap(
@@ -164,8 +164,8 @@ class _CareVisitPageState extends State<CareVisitPage> {
                   value: follow == null ? null : shortDate(follow!.millisecondsSinceEpoch),
                   placeholder: 'No date',
                   icon: Icons.event,
-                  onTap: () async {
-                    final d = await showDatePicker(context: context, initialDate: DateTime.now().add(const Duration(days: 1)), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)));
+                  onTapAt: (box) async {
+                    final d = await pickDate(box, title: 'Follow-up', initial: follow ?? DateTime.now().add(const Duration(days: 1)), first: DateTime.now(), last: DateTime.now().add(const Duration(days: 365)));
                     if (d != null) setState(() => follow = d);
                   },
                 ),
@@ -267,7 +267,7 @@ class _GiveMedicineState extends State<GiveMedicine> {
         if (a != null) Item(icon: Icons.warning_amber_rounded, tint: Tint.red, title: 'Allergy: ${a['name']}', meta: 'Give it only with a reason'),
         Field(
           label: 'How many',
-          child: TextField(
+          child: ExTextField(
             controller: qty,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -279,7 +279,7 @@ class _GiveMedicineState extends State<GiveMedicine> {
           padding: const EdgeInsets.only(bottom: 16),
           child: WordSelect(label: 'Dose', value: dose.text.isEmpty ? null : dose.text, options: doseWords, allowOther: true, clearLabel: 'Not said', onChanged: (v) => setState(() => dose.text = v ?? '')),
         ),
-        if (a != null) Field(label: 'Reason', child: TextField(controller: why, decoration: box(hint: 'Why it is safe'), onChanged: (_) => setState(() {}))),
+        if (a != null) Field(label: 'Reason', child: ExTextField(controller: why, decoration: box(hint: 'Why it is safe'), onChanged: (_) => setState(() {}))),
         SheetButtons(primary: 'Give', onPrimary: ok ? () => widget.onGive(pick!, n!, dose.text.trim(), why.text.trim()) : () {}),
       ],
     );
@@ -362,7 +362,7 @@ class _RestockSheetState extends State<_RestockSheet> {
       ),
       Field(
         label: 'How many',
-        child: TextField(
+        child: ExTextField(
           controller: qty,
           keyboardType: TextInputType.number,
           decoration: box(hint: '50').copyWith(errorText: qty.text.trim().isNotEmpty && (n ?? 0) <= 0 ? 'A whole number above zero' : null),
@@ -371,7 +371,7 @@ class _RestockSheetState extends State<_RestockSheet> {
       ),
       Field(
         label: 'Price each',
-        child: TextField(
+        child: ExTextField(
           controller: price,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: box(hint: '5.00').copyWith(errorText: price.text.trim().isNotEmpty && parseCents(price.text) == null ? 'An amount above zero, like 5.00' : null),

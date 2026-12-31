@@ -174,23 +174,11 @@ class _ManyPageState extends State<ManyPage> {
         Field(label: 'How it was paid', child: Wrap(spacing: 8, runSpacing: 8, children: [for (final (v, w) in methodOptions()) Toggle(w, on: _method == v, onTap: () => setState(() => _method = v))])),
         Field(
           label: 'Into which account',
-          child: DropdownButtonFormField<String>(
-            initialValue: _account,
-            decoration: box(),
-            items: [for (final (v, w) in accountOptions(s.db)) DropdownMenuItem(value: v, child: Text(w))],
-            onChanged: (v) => setState(() => _account = v ?? ''),
-          ),
+          child: pickOf<String>(label: 'Into which account', value: _account, items: accountOptions(s.db), onChanged: (v) => setState(() => _account = v ?? '')),
         ),
         Field(
           label: 'Date',
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.calendar_today_outlined, size: 18),
-            label: Text(dayText(_paid)),
-            onPressed: () async {
-              final d = await showDatePicker(context: context, initialDate: DateTime.fromMillisecondsSinceEpoch(_paid, isUtc: true), firstDate: DateTime(2000), lastDate: DateTime.now());
-              if (d != null) setState(() => _paid = dayOfMs(d));
-            },
-          ),
+          child: DayField(ms: _paid, onChanged: (v) => setState(() => _paid = v)),
         ),
         for (var i = 0; i < _lines.length; i++)
           Container(
@@ -209,8 +197,8 @@ class _ManyPageState extends State<ManyPage> {
               ),
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: TextField(controller: _lines[i].amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(prefix: s.currency, hint: 'Amount'), onChanged: (_) => setState(() {}))),
-                if (needRef) ...[const SizedBox(width: 8), Expanded(child: TextField(controller: _lines[i].reference, decoration: box(hint: 'Reference'), onChanged: (_) => setState(() {})))],
+                Expanded(child: ExTextField(controller: _lines[i].amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(prefix: s.currency, hint: 'Amount'), onChanged: (_) => setState(() {}))),
+                if (needRef) ...[const SizedBox(width: 8), Expanded(child: ExTextField(controller: _lines[i].reference, decoration: box(hint: 'Reference'), onChanged: (_) => setState(() {})))],
               ]),
             ]),
           ),

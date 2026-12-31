@@ -1,6 +1,7 @@
 // Roles: Permissions (a switch for each action: on adds the line, off removes it, a lockout is refused, an "only where" condition
 // is shown in words and changed with the picker, what cannot be given is not offered) and Assignments (who holds which role,
 // those ending soon first and marked, give and take away).
+import 'package:eduxal_core/eduxal_core.dart' show ExField, ExSwitch;
 import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/office_a_grant.dart' show giveRole;
@@ -36,7 +37,7 @@ int queued(SchoolCtx s, String table, String action) {
 }
 
 Finder act(String table, String action) => find.byKey(ValueKey('act-$table-$action'));
-Finder switchOf(String table, String action) => find.descendant(of: act(table, action), matching: find.byType(Switch));
+Finder switchOf(String table, String action) => find.descendant(of: act(table, action), matching: find.byType(ExSwitch));
 
 void main() {
   setUp(FilterState.forgetAll);
@@ -49,13 +50,13 @@ void main() {
         await t.enterText(find.byType(TextField).first, 'Notices');
         await t.pumpAndSettle();
         expect(act('notices', 'list'), findsOneWidget);
-        expect(t.widget<Switch>(switchOf('notices', 'list')).value, isFalse);
+        expect(t.widget<ExSwitch>(switchOf('notices', 'list')).value, isFalse);
         await t.ensureVisible(switchOf('notices', 'list'));
         await t.tap(switchOf('notices', 'list'));
         await t.pumpAndSettle();
         expect(lines(s, '160', 'notices', 'list'), 1, reason: 'the line is there now');
         expect(queued(s, 'permissions', 'add'), 1, reason: 'one permissions.add is on its way to the school');
-        expect(t.widget<Switch>(switchOf('notices', 'list')).value, isTrue);
+        expect(t.widget<ExSwitch>(switchOf('notices', 'list')).value, isTrue);
         await t.tap(switchOf('notices', 'list'));
         await t.pumpAndSettle();
         expect(lines(s, '160', 'notices', 'list'), 0, reason: 'switched off: the line is gone');
@@ -86,7 +87,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(Checkbox), findsNothing);
       expect(find.byType(CheckboxListTile), findsNothing);
-      expect(find.byType(Switch), findsWidgets);
+      expect(find.byType(ExSwitch), findsWidgets);
     });
 
     shellTest('an action that cannot be put on a role, or that this person may not pass on, is not offered', (t) async {
@@ -119,7 +120,7 @@ void main() {
       await pumpPage(t, s, SingleChildScrollViewFor(RolePanel(id: hexId(160), onGone: () {})));
       await t.enterText(find.byType(TextField).first, 'Students');
       await t.pumpAndSettle();
-      expect(t.widget<Switch>(switchOf('students', 'list')).onChanged, isNull, reason: 'no permissions.add: a switch that cannot be moved');
+      expect(t.widget<ExSwitch>(switchOf('students', 'list')).onChanged, isNull, reason: 'no permissions.add: a switch that cannot be moved');
     });
   });
 
@@ -140,7 +141,7 @@ void main() {
       await pumpPage(t, s, SingleChildScrollViewFor(RolePanel(id: hexId(160), onGone: () {})));
       await t.enterText(find.byType(TextField).first, 'What roles allow');
       await t.pumpAndSettle();
-      expect(t.widget<Switch>(switchOf('permissions', 'add')).value, isTrue);
+      expect(t.widget<ExSwitch>(switchOf('permissions', 'add')).value, isTrue);
       final before = lines(s, '160', 'permissions', 'add');
       await t.ensureVisible(switchOf('permissions', 'add'));
       await t.tap(switchOf('permissions', 'add'));
@@ -214,7 +215,7 @@ void main() {
       await t.pumpAndSettle();
       final words = cat.limitWords(1, null)!;
       expect(find.text(cap1(words)), findsOneWidget, reason: 'the condition in words, from the catalogue');
-      expect(t.widget<Switch>(switchOf('students', 'view')).value, isTrue);
+      expect(t.widget<ExSwitch>(switchOf('students', 'view')).value, isTrue);
       final shield = find.text(cap1(words));
       await t.ensureVisible(shield);
       await t.tap(shield);
@@ -250,7 +251,7 @@ void main() {
       }
       expect(find.text('Role is on'), findsOneWidget);
       // turn off asks first
-      await t.tap(find.descendant(of: find.widgetWithText(Row, 'Role is on'), matching: find.byType(Switch)).first);
+      await t.tap(find.descendant(of: find.widgetWithText(Row, 'Role is on'), matching: find.byType(ExSwitch)).first);
       await t.pumpAndSettle();
       expect(find.text('Turn Bursar off?'), findsOneWidget);
       await t.tap(find.text('Disable'));
@@ -311,7 +312,7 @@ void main() {
       // filter by role
       await t.tap(find.byTooltip('Filter'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(InputDecorator, 'Role'));
+      await t.tap(find.widgetWithText(ExField, 'Role'));
       await t.pumpAndSettle();
       await t.tap(find.text('Bursar').last);
       await t.pumpAndSettle();

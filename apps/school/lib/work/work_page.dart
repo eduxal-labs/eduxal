@@ -206,7 +206,7 @@ class _WorkPageState extends State<WorkPage> {
               Container(
                 key: const Key('workStatus'),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: tint.bg, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: tint.bg, borderRadius: BorderRadius.circular(Rad.badge)),
                 child: Text(st.status.label, style: Ex.text(size: 13, weight: FontWeight.w700, color: tint.fg)),
               ),
               Pill(w.shared ? 'Same for everyone' : 'Different for each student', tint: Tint.muted),
@@ -223,7 +223,7 @@ class _WorkPageState extends State<WorkPage> {
               const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(value: p.present == 0 ? 0 : p.marked / p.present, minHeight: 5, backgroundColor: const Color(0xFFE9EBF1), color: Ex.teal),
+                child: ExBar(value: p.present == 0 ? 0 : p.marked / p.present, minHeight: 5, backgroundColor: const Color(0xFFE9EBF1), color: Ex.teal),
               ),
               const SizedBox(height: 6),
               Text('$complete of ${p.present} complete${away > 0 ? ' · ${plural(away, 'student')} absent' : ''}', key: const Key('complete'), style: Ex.text(size: 12.5, color: kMuted)),
@@ -309,21 +309,17 @@ class _WorkPageState extends State<WorkPage> {
         if (!w.draft && (r.questions || r.edit || r.scan || r.score)) IconBtn(icon: LucideIcons.fileQuestion, label: 'Questions', hint: 'The questions with their rubric', onPressed: () => go(context, CheckPage(item: item, readOnly: true))),
         if (r.release && !w.draft && releasable.isNotEmpty) IconBtn(icon: LucideIcons.megaphone, label: 'Release', hint: 'Release the marks to guardians', onPressed: () => _release(context, s, w, releasable)),
         if (more.isNotEmpty)
-          PopupMenuButton<String>(
+          ExMenu<String>(
             tooltip: 'More',
             onSelected: (v) => more.firstWhere((x) => x.$1 == v).$5(),
-            itemBuilder: (_) => [
-              for (final m in more)
-                PopupMenuItem(
-                  value: m.$1,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(m.$3, size: 18, color: m.$1 == 'delete' ? Ex.redInk : Ex.ink), const SizedBox(width: 10), Flexible(child: Text(m.$2, style: Ex.text(size: 14.5, color: m.$1 == 'delete' ? Ex.redInk : Ex.ink)))]),
-                ),
+            items: [
+              for (final m in more) ExMenuItem(m.$1, m.$2, icon: m.$3, danger: m.$1 == 'delete'),
             ],
             child: const SizedBox(
               width: 44,
               height: 44,
               child: DecoratedBox(
-                decoration: BoxDecoration(shape: BoxShape.circle, color: Ex.white, border: Border.fromBorderSide(BorderSide(color: Ex.line3))),
+                decoration: BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(Rad.icon)), color: Ex.white, border: Border.fromBorderSide(BorderSide(color: Ex.line3))),
                 child: Center(child: Icon(LucideIcons.ellipsis, size: 19, color: Ex.ink)),
               ),
             ),
@@ -441,7 +437,7 @@ class _WorkPageState extends State<WorkPage> {
       what: 'students',
       specs: specs,
       actions: actions,
-      search: TextField(decoration: box(hint: 'Find a student').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => setState(() => _find = v.trim().toLowerCase())),
+      search: ExSearchField(onChanged: (v) => setState(() => _find = v.trim().toLowerCase()), hint: 'Find a student'),
       rowsFor: (f) => [
         for (final r in st.rows)
           if (Show.matches(f['show'], r) && (_find.isEmpty || r.name.toLowerCase().contains(_find) || '${r.number}'.contains(_find))) r,
@@ -499,12 +495,12 @@ class _WorkPageState extends State<WorkPage> {
     final mark = ScanMarkView(row: r, onTap: r.mark == ScanMark.partial || r.mark == ScanMark.problem ? () => _pages(context, s, w, r) : null);
     final menuButton = menu.isEmpty
         ? null
-        : PopupMenuButton<String>(
+        : ExMenu<String>(
             tooltip: 'More',
             onSelected: (v) => menu.firstWhere((m) => m.$1 == v).$4(),
-            itemBuilder: (_) => [
+            items: [
               for (final m in menu)
-                PopupMenuItem(value: m.$1, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(m.$3, size: 18, color: Ex.ink), const SizedBox(width: 10), Flexible(child: Text(m.$2, style: Ex.text(size: 14.5)))])),
+                ExMenuItem(m.$1, m.$2, icon: m.$3),
             ],
             child: const SizedBox(width: 44, height: 44, child: Center(child: Icon(LucideIcons.ellipsisVertical, size: 19, color: Ex.ink))),
           );
@@ -670,10 +666,10 @@ class ScanMarkView extends StatelessWidget {
   Widget build(BuildContext context) {
     final (child, words) = switch (row.mark) {
       ScanMark.complete => (const _Dot(bg: Color(0xFFD8F1EB), fg: Color(0xFF00695C), icon: LucideIcons.check), 'All pages scanned'),
-      ScanMark.partial => (Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: Tint.amber.bg, borderRadius: BorderRadius.circular(999)), child: Text(row.of > 0 ? '${row.have} of ${row.of}' : '${row.have}', style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Tint.amber.fg))), '${row.have} of ${row.of} pages scanned'),
+      ScanMark.partial => (Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: Tint.amber.bg, borderRadius: BorderRadius.circular(Rad.badge)), child: Text(row.of > 0 ? '${row.have} of ${row.of}' : '${row.have}', style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Tint.amber.fg))), '${row.have} of ${row.of} pages scanned'),
       ScanMark.none => (const _Dot(bg: Color(0xFFEDEEF2), fg: Color(0xFF8A90A6), icon: LucideIcons.minus), 'Not scanned yet'),
       ScanMark.problem => (const _Dot(bg: Color(0xFFFDECEA), fg: Color(0xFFB42318), icon: LucideIcons.circleAlert), 'A page needs a person'),
-      ScanMark.busy => (const SizedBox(width: 22, height: 22, child: Padding(padding: EdgeInsets.all(2), child: CircularProgressIndicator(strokeWidth: 2.2))), 'Reading'),
+      ScanMark.busy => (const SizedBox(width: 22, height: 22, child: Padding(padding: EdgeInsets.all(2), child: ExSpinner(strokeWidth: 2.2))), 'Reading'),
       ScanMark.absent => (Text('Absent', style: Ex.text(size: 12.5, weight: FontWeight.w700, color: kMuted)), 'Absent'),
     };
     return Semantics(

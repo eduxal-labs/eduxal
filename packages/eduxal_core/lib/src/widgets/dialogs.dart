@@ -477,7 +477,7 @@ class FieldInput extends StatelessWidget {
           subtitle: f.hint == null ? null : Text(f.hint!),
           value: value == true,
           onChanged: onChanged,
-          padding: EdgeInsets.zero,
+          contentPadding: EdgeInsets.zero,
         );
       case FieldType.select:
         final v = value is String && value != '' && f.options.any((o) => o.$1 == value) ? value as String : null;

@@ -427,7 +427,7 @@ class NeedsPill extends StatelessWidget {
         onTap: live ? onTap : null,
         child: Material(
           color: tone.bg,
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: const Key('needsPill'),
@@ -782,7 +782,7 @@ class BoardTitle extends StatelessWidget {
         if (count != null && count! > 0)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-            decoration: BoxDecoration(color: Ex.ink, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: Ex.ink, borderRadius: BorderRadius.circular(Rad.badge)),
             child: Text(
               '$count',
               style: Ex.text(size: 12.5, weight: FontWeight.w700, color: Ex.white),

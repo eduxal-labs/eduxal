@@ -180,7 +180,7 @@ class _PaySheetState extends State<_PaySheet> {
         Line('M-Pesa prompt', '$amount to $phone'),
         const SizedBox(height: 8),
         Note(text, tint: tint, icon: icon),
-        if (open) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(minHeight: 3)),
+        if (open) const Padding(padding: EdgeInsets.only(top: 12), child: ExBar(minHeight: 3)),
         if (status != 1) pay,
         const SizedBox(height: 16),
         if (open) ...[
@@ -245,7 +245,7 @@ class _PaySheetState extends State<_PaySheet> {
           if (_choice == _Amount.other)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: TextField(
+              child: ExTextField(
                 controller: _other,
                 autofocus: true,
                 keyboardType: TextInputType.number,
@@ -254,7 +254,7 @@ class _PaySheetState extends State<_PaySheet> {
               ),
             ),
           const SizedBox(height: 6),
-          TextField(
+          ExTextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(labelText: 'M-Pesa number', helperText: 'The prompt goes to this phone'),

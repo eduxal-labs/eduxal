@@ -1,4 +1,5 @@
 // The fee structure form with several grades, a photo and a file when adding students, on the screens themselves.
+import 'package:eduxal_core/eduxal_core.dart' show ExSwitch;
 import 'dart:convert';
 import 'dart:io';
 
@@ -49,9 +50,9 @@ void main() {
       await t.enterText(find.byType(TextFormField).first, 'Lower primary');
       await t.enterText(find.byType(TextFormField).at(1), '4500');
       expect(find.byType(Checkbox), findsNothing, reason: 'switches, not tick boxes');
-      expect(t.widget<Switch>(find.byType(Switch).first).value, isTrue, reason: 'required unless switched off');
+      expect(t.widget<ExSwitch>(find.byType(ExSwitch).first).value, isTrue, reason: 'required unless switched off');
       if (label == 'wide') {
-        await t.tap(find.byType(Switch).first);
+        await t.tap(find.byType(ExSwitch).first);
         await t.pumpAndSettle();
       }
       await t.ensureVisible(find.byKey(const Key('multi_to')));

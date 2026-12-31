@@ -178,9 +178,8 @@ class WorkMenu extends StatelessWidget {
     final edit = canEditWork(s, id);
     final del = canDeleteWork(s, id);
     if (!edit && !del) return const SizedBox.shrink();
-    return PopupMenuButton<String>(
+    return ExMenu<String>(
       tooltip: 'More',
-      icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
       onSelected: (v) async {
         if (v == 'edit') {
           if (await editWork(context, id)) onEdited?.call();
@@ -188,13 +187,10 @@ class WorkMenu extends StatelessWidget {
           onDeleted?.call();
         }
       },
-      itemBuilder: (_) => [
-        if (edit) const PopupMenuItem(value: 'edit', child: Text('Edit')),
+      items: [
+        if (edit) ExMenuItem('edit', 'Edit'),
         if (del)
-          PopupMenuItem(
-            value: 'delete',
-            child: Text('Delete', style: Ex.text(size: 15, color: Ex.redInk)),
-          ),
+          ExMenuItem('delete', 'Delete', danger: true),
       ],
     );
   }

@@ -1,4 +1,5 @@
 // One edit page for a student: filled in, only what changed is sent (each part through its own action), refusals put back only their part.
+import 'package:eduxal_core/eduxal_core.dart' show ExSwitch;
 import 'dart:convert';
 
 import 'package:eduxal_core/eduxal_core.dart' show ApiClient;
@@ -139,7 +140,7 @@ void main() {
     expect(find.text('Removed when you save'), findsOneWidget);
     // the first one pays no fees any more
     await reveal(t, find.byKey(ValueKey('${hexOf(idOf(60))}-fees')));
-    await t.tap(find.descendant(of: find.byKey(ValueKey('${hexOf(idOf(60))}-fees')), matching: find.byType(Switch)));
+    await t.tap(find.descendant(of: find.byKey(ValueKey('${hexOf(idOf(60))}-fees')), matching: find.byType(ExSwitch)));
     await t.pumpAndSettle();
     await save(t);
     expect(find.text('Make Amina Achieng a day scholar?'), findsOneWidget);

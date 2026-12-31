@@ -337,11 +337,10 @@ class _RegisterPageState extends State<RegisterPage> {
     if (_taken != null && !_correcting && _canCorrect)
       IconButton(tooltip: 'Correct marks', onPressed: () => setState(() => _correcting = true), icon: const Icon(Icons.edit_outlined, size: 20)),
     if (_taken != null && !_correcting && _canReopen)
-      PopupMenuButton<String>(
+      ExMenu<String>(
         tooltip: 'More',
-        icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
         onSelected: (_) => _startAgain(),
-        itemBuilder: (_) => const [PopupMenuItem(value: 'again', child: Text('Retake'))],
+        items: const [ExMenuItem('again', 'Retake')],
       ),
   ];
 
@@ -755,7 +754,7 @@ class _Seg extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => ExHint(
     message: tooltip,
     child: Semantics(
       button: true,
@@ -790,16 +789,16 @@ class _Seg extends StatelessWidget {
 
 /// A reason chip (sick, excused, not known yet).
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.on, this.onTap});
+  _Chip({required this.label, required this.on, this.onTap});
   final String label;
   final bool on;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Material(
     color: on ? Ex.ink : Ex.white,
-    shape: StadiumBorder(side: BorderSide(color: on ? Ex.ink : const Color(0xFFD5D2C8))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip), side: BorderSide(color: on ? Ex.ink : const Color(0xFFD5D2C8))),
     child: InkWell(
-      customBorder: const StadiumBorder(),
+      borderRadius: BorderRadius.circular(Rad.chip),
       onTap: onTap,
       child: Container(
         height: 32,

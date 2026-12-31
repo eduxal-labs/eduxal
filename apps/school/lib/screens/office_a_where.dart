@@ -151,9 +151,9 @@ class _LimitsBodyState extends State<_LimitsBody> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ChoiceChip(label: const Text('Anywhere'), selected: st.relation == null && st.path == null, onSelected: (_) => setState(() => st..relation = null..path = null)),
+            ExChip(label: 'Anywhere', selected: st.relation == null && st.path == null, onTap: () => setState(() => st..relation = null..path = null)),
             for (final e in cat.conditions.values)
-              ChoiceChip(label: Text(cap(e.label)), selected: st.path == null && st.relation == e.relation, onSelected: (_) => setState(() => st..relation = e.relation..path = null)),
+              ExChip(label: cap(e.label), selected: st.path == null && st.relation == e.relation, onTap: () => setState(() => st..relation = e.relation..path = null)),
           ],
         ),
         const SizedBox(height: 12),
@@ -172,7 +172,7 @@ class _LimitsBodyState extends State<_LimitsBody> {
             padding: const EdgeInsets.only(top: 10),
             child: Row(
               children: [
-                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 14, height: 14, child: ExSpinner(strokeWidth: 2)),
                 const SizedBox(width: 10),
                 Text('Looking up more conditions…', style: Ex.text(size: 12.5, color: kMuted)),
               ],
@@ -193,8 +193,8 @@ class _LimitsBodyState extends State<_LimitsBody> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ChoiceChip(label: const Text('All of them'), selected: st.guard == null, onSelected: (_) => setState(() => st.guard = null)),
-            for (final x in cat.guards) ChoiceChip(label: Text(cap(cat.guardWords(x))), selected: st.guard == x, onSelected: (_) => setState(() => st.guard = x)),
+            ExChip(label: 'All of them', selected: st.guard == null, onTap: () => setState(() => st.guard = null)),
+            for (final x in cat.guards) ExChip(label: cap(cat.guardWords(x)), selected: st.guard == x, onTap: () => setState(() => st.guard = x)),
           ],
         ),
       ],
@@ -225,29 +225,17 @@ class _Builder extends StatelessWidget {
     final ofThat = [for (final w in wheres) if (w.ofName == where.ofName) w];
     final noun = nounOf(where.ofName);
 
-    Widget menu<T>(T value, List<(T, String)> items, ValueChanged<T> pick, {bool wide = false}) => DropdownButtonHideUnderline(
-      child: Container(
-        padding: const EdgeInsets.only(left: 10, right: 2),
-        decoration: BoxDecoration(
-          color: on ? Colors.white : Ex.paper2,
-          border: Border.all(color: on ? Ex.tealInk : Ex.line),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: DropdownButton<T>(
-          value: value,
-          isDense: true,
-          isExpanded: wide,
-          borderRadius: BorderRadius.circular(12),
-          style: Ex.text(size: 14.5, weight: FontWeight.w600, color: Ex.ink),
-          icon: const Icon(Icons.arrow_drop_down, size: 20),
-          items: [
-            for (final (v, l) in items) DropdownMenuItem(value: v, child: Text(l, maxLines: wide ? 2 : 1, overflow: TextOverflow.ellipsis)),
-          ],
-          selectedItemBuilder: wide ? (c) => [for (final (_, l) in items) Align(alignment: Alignment.centerLeft, child: Text(l, maxLines: 1, overflow: TextOverflow.ellipsis))] : null,
-          onChanged: (v) {
-            if (v != null) pick(v);
-          },
-        ),
+    Widget menu<T>(T value, List<(T, String)> items, ValueChanged<T> pick, {bool wide = false}) => SizedBox(
+      width: wide ? null : 190,
+      child: ExSelect<T>(
+        label: 'Choose',
+        showLabel: false,
+        enabled: on,
+        value: value,
+        choices: [for (final (v, l) in items) ExChoice<T>(v, l)],
+        onChanged: (v) {
+          if (v != null) pick(v);
+        },
       ),
     );
 

@@ -429,7 +429,7 @@ class _DecideSheetState extends State<_DecideSheet> {
             side: const BorderSide(color: kCardBorder),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: SwitchListTile(
+          child: ExSwitchTile(
             value: tell,
             onChanged: (v) => setState(() => tell = v),
             title: Text('Tell guardians now', style: Ex.text(size: 15, weight: FontWeight.w600)),
@@ -563,7 +563,7 @@ class _IncidentPageState extends State<IncidentPage> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                for (final st in students) InputChip(label: Text('${st.name} · ${st.cls}'), onDeleted: () => setState(() => students.remove(st)), backgroundColor: Ex.white),
+                for (final st in students) ExChip(label: '${st.name} · ${st.cls}', onDeleted: () => setState(() => students.remove(st))),
                 OutlinedButton.icon(
                   onPressed: () async {
                     final h = await pickStudent(context, title: 'Add a student', exclude: {for (final st in students) st.id});
@@ -586,7 +586,7 @@ class _IncidentPageState extends State<IncidentPage> {
           Field(
             label: 'What happened',
             hint: 'Guardians read this once a decision is made, so keep it factual.',
-            child: TextField(
+            child: ExTextField(
               controller: what,
               minLines: 4,
               maxLines: 10,

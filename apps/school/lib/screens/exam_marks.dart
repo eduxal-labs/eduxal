@@ -249,17 +249,13 @@ class ExamPage extends StatelessWidget {
                         meta: ['${p['marks']} marks', if (p['date'] != null) longDate(p['date'] as int), if (status >= 2) '${p['got']} of ${p['kids']} marks in'].join(' · '),
                         onTap: status >= 2 && markableStreams(s, p).isNotEmpty ? () => _openMarks(context, p) : null,
                         trailing: a.anywhere('papers', 'edit') || (status == 0 && a.anywhere('papers', 'remove'))
-                            ? PopupMenuButton<String>(
+                            ? ExMenu<String>(
                                 tooltip: 'More',
-                                icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                                 onSelected: (v) => v == 'edit' ? editPaper(context, p) : _removePaper(context, p),
-                                itemBuilder: (_) => [
-                                  if (a.anywhere('papers', 'edit')) const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                                items: [
+                                  if (a.anywhere('papers', 'edit')) ExMenuItem('edit', 'Edit'),
                                   if (status == 0 && a.anywhere('papers', 'remove'))
-                                    PopupMenuItem(
-                                      value: 'remove',
-                                      child: Text('Remove', style: Ex.text(size: 15, color: Ex.redInk)),
-                                    ),
+                                    ExMenuItem('remove', 'Remove', danger: true),
                                 ],
                               )
                             : null,
@@ -636,7 +632,7 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
                     ),
                     SizedBox(
                       width: 96,
-                      child: TextField(
+                      child: ExTextField(
                         controller: _ctrl[hexOf(k['id'])],
                         keyboardType: TextInputType.number,
                         textAlign: TextAlign.center,

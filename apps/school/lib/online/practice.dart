@@ -634,7 +634,7 @@ class _TaskPageState extends State<TaskPage> {
                         ? _retry(r)
                         : const Padding(
                             padding: EdgeInsets.all(20),
-                            child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+                            child: Center(child: ExSpinner(strokeWidth: 2.5)),
                           );
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -866,7 +866,7 @@ class _TaskPageState extends State<TaskPage> {
                     FutureBuilder<Question>(
                       future: _question(r, solved: marked),
                       builder: (context, snap) => snap.data == null
-                          ? (snap.hasError ? _retry(r) : const LinearProgressIndicator(minHeight: 2))
+                          ? (snap.hasError ? _retry(r) : const ExBar(minHeight: 2))
                           : QuestionView(
                               q: snap.data!,
                               lesson: r.lesson,

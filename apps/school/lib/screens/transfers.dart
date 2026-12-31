@@ -277,7 +277,7 @@ class RecordsChoice extends StatelessWidget {
       icon: Icons.folder_outlined,
       title: title,
       meta: meta,
-      trailing: Switch(value: value, onChanged: onChanged),
+      trailing: ExSwitch(value: value, onChanged: onChanged),
       onTap: onChanged == null ? null : () => onChanged(!value),
     );
     return Group(
@@ -686,7 +686,7 @@ class _ReceivePageState extends State<ReceivePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
+                  ExTextField(
                     controller: _code,
                     textCapitalization: TextCapitalization.characters,
                     autocorrect: false,
@@ -701,16 +701,16 @@ class _ReceivePageState extends State<ReceivePage> {
                     onSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: 14),
-                  DropdownButtonFormField<String?>(
-                    initialValue: _stream,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Class', helperText: 'Optional · you can place them later', prefixIcon: Icon(Icons.groups_outlined, size: 20)),
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('Choose later')),
-                      for (final c in classes) DropdownMenuItem(value: c.$1, child: Text(c.$2)),
-                    ],
+                  ExSelect<String>(
+                    label: 'Class',
+                    hint: 'Choose later',
+                    clearLabel: 'Choose later',
+                    icon: Icons.groups_outlined,
+                    value: _stream,
+                    choices: [for (final c in classes) ExChoice(c.$1, c.$2)],
                     onChanged: (v) => setState(() => _stream = v),
                   ),
+                  const Padding(padding: EdgeInsets.only(top: 6), child: Text('Optional · you can place them later', style: TextStyle(fontSize: 12.5, color: kMuted))),
                 ],
               ),
             ),

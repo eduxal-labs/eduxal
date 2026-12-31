@@ -227,7 +227,7 @@ class _IdCardSettingsPageState extends State<IdCardSettingsPage> {
                       label: 'School contact',
                       hint:
                           'Optional. A phone number or an address for whoever finds a card.',
-                      child: TextField(
+                      child: ExTextField(
                         controller: _contactField,
                         maxLength: 120,
                         inputFormatters: [
@@ -563,7 +563,7 @@ class _ColorPickerState extends State<_ColorPicker> {
         Field(
           label: 'Or type its code',
           hint: 'Six letters and digits, such as 1F4E8C',
-          child: TextField(
+          child: ExTextField(
             controller: _hex,
             maxLength: 7,
             autocorrect: false,

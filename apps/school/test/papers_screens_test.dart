@@ -1,4 +1,5 @@
 // A student's own questions, the PDF switch, and what the work page says about a paper that is not whole.
+import 'package:eduxal_core/eduxal_core.dart' show ExSwitchTile;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -130,7 +131,7 @@ void main() {
     await pumpPage(t, s, Builder(builder: (c) => TextButton(onPressed: () => askSpace(c, title: 'PDF of the papers'), child: const Text('go'))));
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    final sw = t.widget<SwitchListTile>(find.byKey(const Key('spaceForAnswers')));
+    final sw = t.widget<ExSwitchTile>(find.byKey(const Key('spaceForAnswers')));
     expect(sw.value, isTrue);
     expect(find.text('Space for answers'), findsOneWidget);
     await t.tap(find.byKey(const Key('spaceForAnswers')));

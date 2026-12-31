@@ -152,10 +152,7 @@ class _ChooseStudentsPageState extends State<ChooseStudentsPage> {
       onAction: widget.needOne && _on.isEmpty ? null : () => Navigator.of(context).pop({..._on}),
       children: [
         const SizedBox(height: 12),
-        TextField(
-          decoration: box(hint: 'Name, class or admission number').copyWith(prefixIcon: const Icon(Icons.search)),
-          onChanged: (v) => setState(() => _q = v),
-        ),
+        ExSearchField(onChanged: (v) => setState(() => _q = v), hint: 'Name, class or admission number'),
         if (hits.length > 1)
           Group(
             title: q.isEmpty ? 'Everyone' : 'Everyone found',
@@ -165,7 +162,7 @@ class _ChooseStudentsPageState extends State<ChooseStudentsPage> {
                 icon: Icons.groups_outlined,
                 title: q.isEmpty ? 'All students' : 'All of these',
                 meta: plural(hits.length, 'student'),
-                trailing: Switch(value: all, onChanged: (v) => setState(() => v ? _on.addAll(hits.map((h) => h.id)) : _on.removeAll(hits.map((h) => h.id)))),
+                trailing: ExSwitch(value: all, onChanged: (v) => setState(() => v ? _on.addAll(hits.map((h) => h.id)) : _on.removeAll(hits.map((h) => h.id)))),
               ),
             ],
           ),
@@ -183,7 +180,7 @@ class _ChooseStudentsPageState extends State<ChooseStudentsPage> {
                 title: h.name,
                 meta: h.line,
                 onTap: () => flip(h.id),
-                trailing: Switch(value: _on.contains(h.id), onChanged: (_) => flip(h.id)),
+                trailing: ExSwitch(value: _on.contains(h.id), onChanged: (_) => flip(h.id)),
               ),
             if (hits.length > _most) Item(icon: Icons.more_horiz, tint: Tint.muted, title: '${hits.length - _most} more', meta: 'Search to find them'),
           ],

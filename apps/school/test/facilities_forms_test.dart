@@ -1,5 +1,6 @@
 // Facilities and stock forms: what had a known set of answers is a select (units, kinds, reasons, places ...), quantities are changed through
 // movements with a reason, equipment can be added several at once.
+import 'package:eduxal_core/eduxal_core.dart' show ExCalendar, ExField, ExTextField;
 import 'dart:convert';
 
 import 'package:eduxal_school/proto/actions.pb.dart';
@@ -52,12 +53,12 @@ void main() {
     await t.tap(find.byTooltip('Add an item'));
     await settle(t);
     // one store: no question about which
-    await t.tap(find.widgetWithText(InputDecorator, 'Name'));
+    await t.tap(find.widgetWithText(ExField, 'Name'));
     await settle(t);
     expect(find.text('Exercise books'), findsOneWidget);
     await t.tap(find.text('Exercise books'));
     await settle(t);
-    await t.tap(find.widgetWithText(InputDecorator, 'Unit'));
+    await t.tap(find.widgetWithText(ExField, 'Unit'));
     await settle(t);
     for (final u in ['piece', 'kg', 'g', 'litre', 'ml']) {
       expect(find.text(u), findsOneWidget, reason: u);
@@ -90,10 +91,10 @@ void main() {
     expect(find.textContaining('In stock 10 box'), findsOneWidget);
     await t.tap(find.byTooltip('Edit quantity'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'How many there are now (box)'), '7');
+    await t.enterText(find.widgetWithText(ExTextField, 'How many there are now (box)'), '7');
     await t.pump();
     expect(find.text('Takes away 3 box.'), findsOneWidget);
-    await t.tap(find.widgetWithText(InputDecorator, 'Why'));
+    await t.tap(find.widgetWithText(ExField, 'Why'));
     await settle(t);
     expect(find.text('Damaged'), findsOneWidget);
     expect(find.text('Bought'), findsNothing, reason: 'not a reason for fewer');
@@ -109,9 +110,9 @@ void main() {
     // and up again
     await t.tap(find.byTooltip('Edit quantity'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'How many there are now (box)'), '12');
+    await t.enterText(find.widgetWithText(ExTextField, 'How many there are now (box)'), '12');
     await t.pump();
-    await t.tap(find.widgetWithText(InputDecorator, 'Why'));
+    await t.tap(find.widgetWithText(ExField, 'Why'));
     await settle(t);
     expect(find.text('Bought'), findsOneWidget);
     expect(find.text('Damaged'), findsNothing);
@@ -128,9 +129,9 @@ void main() {
     await open(t, school, 'equipment');
     await t.tap(find.byTooltip('Add equipment').first);
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, '').first, 'Desk');
+    await t.enterText(find.widgetWithText(ExTextField, '').first, 'Desk');
     await t.pump();
-    await t.tap(find.widgetWithText(InputDecorator, 'Kind'));
+    await t.tap(find.widgetWithText(ExField, 'Kind'));
     await settle(t);
     for (final k in ['Furniture', 'Laboratory', 'Sports', 'Computers']) {
       expect(find.text(k), findsOneWidget);
@@ -139,7 +140,7 @@ void main() {
     await settle(t);
     // one: the tag is needed
     expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Add')).onPressed, isNull);
-    await t.enterText(find.widgetWithText(TextField, '1'), '25');
+    await t.enterText(find.widgetWithText(ExTextField, '1'), '25');
     await t.pump();
     expect(find.text('Tags start with'), findsOneWidget);
     await t.ensureVisible(find.text('Add 25'));
@@ -168,16 +169,16 @@ void main() {
     await settle(t);
     await t.tap(find.text('Student 1'));
     await settle(t);
-    await t.tap(find.widgetWithText(InputDecorator, 'Why'));
+    await t.tap(find.widgetWithText(ExField, 'Why'));
     await settle(t);
     expect(find.text('Medical'), findsOneWidget);
     expect(find.text('Funeral'), findsOneWidget);
     await t.tap(find.text('Medical'));
     await settle(t);
-    await t.tap(find.widgetWithText(InputDecorator, 'Back by'));
+    await t.tap(find.widgetWithText(ExField, 'Back by'));
     await settle(t);
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    await t.tap(find.text('OK'));
+    expect(find.byType(ExCalendar), findsOneWidget);
+    await t.tap(find.text('Today'));
     await settle(t);
     await t.tap(find.text('Send').last);
     await settle(t);

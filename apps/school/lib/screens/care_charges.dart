@@ -200,8 +200,8 @@ class _DamageFormPageState extends State<DamageFormPage> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: WordSelect(label: 'Item', value: label.text.isEmpty ? null : label.text, options: damageItems, used: used(s.db, 'damages', 'label'), onChanged: (v) => setState(() => label.text = v ?? '')),
               ),
-              Field(label: 'What happened', child: TextField(controller: what, minLines: 2, maxLines: 5, decoration: box(hint: 'How it was damaged or lost'), onChanged: (_) => setState(() {}))),
-              Field(label: 'Cost', child: TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: s.cash(0)), onChanged: (_) => setState(() {}))),
+              Field(label: 'What happened', child: ExTextField(controller: what, minLines: 2, maxLines: 5, decoration: box(hint: 'How it was damaged or lost'), onChanged: (_) => setState(() {}))),
+              Field(label: 'Cost', child: ExTextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: s.cash(0)), onChanged: (_) => setState(() {}))),
               Field(label: 'Is it', child: Wrap(spacing: 8, children: [Toggle('Damaged', on: !lost, onTap: () => setState(() => lost = false)), Toggle('Lost', on: lost, onTap: () => setState(() => lost = true))])),
               Group(
                 title: 'Who pays',
@@ -228,7 +228,7 @@ class _DamageFormPageState extends State<DamageFormPage> {
               ),
               if (who.length > 1) Wrap(spacing: 8, children: [Toggle('Even', on: !custom, onTap: () => setState(() => custom = false)), Toggle('Own shares', on: custom, onTap: () => setState(() => custom = true))]),
               if (custom)
-                for (final w in who) Field(label: w.name, child: TextField(controller: shares.putIfAbsent(w.id, TextEditingController.new), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: '0.00'), onChanged: (_) => setState(() {}))),
+                for (final w in who) Field(label: w.name, child: ExTextField(controller: shares.putIfAbsent(w.id, TextEditingController.new), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: '0.00'), onChanged: (_) => setState(() {}))),
               if (problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(problem!)),
             ],
           ),
@@ -380,7 +380,7 @@ class ChargePage extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: WordSelect(label: 'Reason', value: why.text.isEmpty ? null : why.text, options: waiverReasons, onChanged: (v) => set(() => why.text = v ?? '')),
               ),
-              Field(label: 'Take off', hint: 'Leave empty to waive all of it', child: TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: s.cash(left)), onChanged: (_) => set(() {}))),
+              Field(label: 'Take off', hint: 'Leave empty to waive all of it', child: ExTextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: s.cash(left)), onChanged: (_) => set(() {}))),
               SheetButtons(
                 primary: amount.text.trim().isEmpty ? 'Waive' : 'Reduce',
                 onPrimary: why.text.trim().isEmpty || (amount.text.trim().isNotEmpty && !reduceOk)
@@ -461,8 +461,8 @@ class ChargePage extends StatelessWidget {
         builder: (x, set) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Field(label: 'How many', child: TextField(controller: qty, keyboardType: TextInputType.number, decoration: box(hint: '1'), onChanged: (_) => set(() {}))),
-            Field(label: 'Price each', child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: '0.00'), onChanged: (_) => set(() {}))),
+            Field(label: 'How many', child: ExTextField(controller: qty, keyboardType: TextInputType.number, decoration: box(hint: '1'), onChanged: (_) => set(() {}))),
+            Field(label: 'Price each', child: ExTextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: '0.00'), onChanged: (_) => set(() {}))),
             SheetButtons(
               primary: 'Ask',
               onPrimary: () {

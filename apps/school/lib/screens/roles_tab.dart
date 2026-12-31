@@ -126,10 +126,7 @@ class _PermissionsTabState extends State<PermissionsTab> {
         final q = _q.trim().toLowerCase();
         final picked = roles.any((r) => r.id == _picked) ? _picked : (wide && roles.isNotEmpty ? roles.first.id : null);
         final newRole = canCreate ? Tip(icon: LucideIcons.squarePlus, label: 'New role', primary: true, onPressed: () => _create(context)) : null;
-        final search = TextField(
-          decoration: box(hint: 'Find a role').copyWith(prefixIcon: const Icon(Icons.search)),
-          onChanged: (v) => setState(() => _q = v),
-        );
+        final search = ExSearchField(onChanged: (v) => setState(() => _q = v), hint: 'Find a role');
         final kinds = {for (final r in roles) r.kind};
         final a = s.access;
         // roles that go together in one bulk action are weighed together: each alone may be harmless, both may lock this person out
@@ -472,10 +469,7 @@ class _RolePanelState extends State<RolePanel> {
             ManagedList<_Act>(
               id: 'role-$id',
               what: 'actions',
-              search: TextField(
-                decoration: box(hint: 'Find an action').copyWith(prefixIcon: const Icon(Icons.search)),
-                onChanged: (v) => setState(() => _q = v),
-              ),
+              search: ExSearchField(onChanged: (v) => setState(() => _q = v), hint: 'Find an action'),
               rowsFor: (f) => switches,
               keyOf: (x) => x.key,
               actions: [
@@ -584,7 +578,7 @@ class _SwitchLine extends StatelessWidget {
     label: title,
     onTap: () => onChanged(!value),
     child: ExcludeSemantics(
-      child: Item(icon: icon, tint: value ? Tint.teal : Tint.muted, title: title, meta: meta, onTap: () => onChanged(!value), trailing: Switch(value: value, onChanged: onChanged)),
+      child: Item(icon: icon, tint: value ? Tint.teal : Tint.muted, title: title, meta: meta, onTap: () => onChanged(!value), trailing: ExSwitch(value: value, onChanged: onChanged)),
     ),
   );
 }
@@ -670,7 +664,7 @@ class _ResourceBlock extends StatelessWidget {
                   title: x.label,
                   meta: x.read ? 'See only' : null,
                   onTap: enabled ? () => _flip(context, x, line) : null,
-                  trailing: Switch(value: on, onChanged: enabled ? (_) => _flip(context, x, line) : null),
+                  trailing: ExSwitch(value: on, onChanged: enabled ? (_) => _flip(context, x, line) : null),
                 ),
               ),
             ),
@@ -828,13 +822,10 @@ class _AssignmentsTabState extends State<AssignmentsTab> {
         final now = DateTime.now().millisecondsSinceEpoch;
         final q = _q.trim().toLowerCase();
         final names = {for (final h in all) h.role: h.roleName};
-        final search = TextField(
-          decoration: box(hint: 'Person, department or role').copyWith(prefixIcon: const Icon(Icons.search)),
-          onChanged: (v) => setState(() {
+        final search = ExSearchField(onChanged: (v) => setState(() {
             _q = v;
             _shown = pageSize;
-          }),
-        );
+          }), hint: 'Person, department or role');
         bool soonOf(Holding h) => h.expires != null && h.expires! - now <= endingSoonDays * 86400000;
         String keyOf(Holding h) => '${h.role}-${h.kind}-${h.holder}-${h.scope}-${h.object}';
         final specs = [

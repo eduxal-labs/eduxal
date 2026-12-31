@@ -26,7 +26,7 @@ Future<bool?> askSpace(BuildContext context, {required String title}) {
     context,
     title: title,
     builder: (c) => StatefulBuilder(
-      builder: (c, set) => SwitchListTile(
+      builder: (c, set) => ExSwitchTile(
         key: const Key('spaceForAnswers'),
         contentPadding: EdgeInsets.zero,
         value: space,
@@ -93,7 +93,7 @@ class _QuestionsPageState extends State<QuestionsPage> {
           future: _paper,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+              return const Padding(padding: EdgeInsets.all(32), child: Center(child: ExSpinner()));
             }
             if (snap.hasError) {
               return Padding(

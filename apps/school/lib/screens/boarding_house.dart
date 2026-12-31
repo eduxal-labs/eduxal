@@ -341,7 +341,7 @@ class _NewHouseSheetState extends State<_NewHouseSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Field(label: 'Name', child: TextField(controller: _name, autofocus: isWide(context), onChanged: (_) => setState(() {}), decoration: box(hint: 'Kilimanjaro'))),
+        Field(label: 'Name', child: ExTextField(controller: _name, autofocus: isWide(context), onChanged: (_) => setState(() {}), decoration: box(hint: 'Kilimanjaro'))),
         Field(label: 'For', child: _ForPick(value: _for, onChanged: (v) => setState(() => _for = v))),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,12 +350,12 @@ class _NewHouseSheetState extends State<_NewHouseSheet> {
               child: Field(
                 label: 'Cubes',
                 hint: 'Made with the house',
-                child: TextField(controller: _count, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: box()),
+                child: ExTextField(controller: _count, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: box()),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Field(label: 'Beds in each', child: TextField(controller: _beds, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: box())),
+              child: Field(label: 'Beds in each', child: ExTextField(controller: _beds, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: box())),
             ),
           ],
         ),
@@ -368,7 +368,7 @@ class _NewHouseSheetState extends State<_NewHouseSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(controller: _nameOf(i), onChanged: (_) => setState(() {}), decoration: box()),
+                  ExTextField(controller: _nameOf(i), onChanged: (_) => setState(() {}), decoration: box()),
                   if (_for == 0) ...[
                     const SizedBox(height: 6),
                     _ForPick(value: _cubeFor[i] ?? 0, onChanged: (g) => setState(() => _cubeFor[i] = g)),
@@ -435,7 +435,7 @@ Future<void> editHouse(BuildContext context, String house) async {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Field(label: 'Name', child: TextField(controller: name, onChanged: (_) => set(() {}), decoration: box())),
+            Field(label: 'Name', child: ExTextField(controller: name, onChanged: (_) => set(() {}), decoration: box())),
             Field(label: 'For', child: _ForPick(value: g, onChanged: (v) => set(() => g = v))),
             if (problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(problem, style: Ex.text(size: 13, color: Ex.redInk))),
             SheetButtons(primary: 'Save', onPrimary: problem != null || name.text.trim().isEmpty ? null : () => Navigator.of(c).pop((name.text.trim(), g))),
@@ -468,8 +468,8 @@ Future<void> addCube(BuildContext context, String house, String houseName, int h
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Field(label: 'Name', child: TextField(controller: name, onChanged: (_) => set(() {}), decoration: box())),
-            Field(label: 'Beds', hint: 'From 1 to 200', child: TextField(controller: beds, keyboardType: TextInputType.number, onChanged: (_) => set(() {}), decoration: box())),
+            Field(label: 'Name', child: ExTextField(controller: name, onChanged: (_) => set(() {}), decoration: box())),
+            Field(label: 'Beds', hint: 'From 1 to 200', child: ExTextField(controller: beds, keyboardType: TextInputType.number, onChanged: (_) => set(() {}), decoration: box())),
             if (houseFor == 0) Field(label: 'For', child: _ForPick(value: g, onChanged: (v) => set(() => g = v))),
             if (dup) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('This house has a cube with that name.', style: Ex.text(size: 13, color: Ex.redInk))),
             SheetButtons(primary: 'Add cube', onPrimary: ok ? () => Navigator.of(c).pop((name: name.text.trim(), beds: b, forG: houseFor == 0 ? g : houseFor)) : null),
@@ -523,8 +523,8 @@ Future<void> editCube(BuildContext context, String cube) async {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Field(label: 'Name', child: TextField(controller: name, onChanged: (_) => set(() {}), decoration: box())),
-            Field(label: 'Beds', hint: 'From 1 to 200', child: TextField(controller: beds, keyboardType: TextInputType.number, onChanged: (_) => set(() {}), decoration: box())),
+            Field(label: 'Name', child: ExTextField(controller: name, onChanged: (_) => set(() {}), decoration: box())),
+            Field(label: 'Beds', hint: 'From 1 to 200', child: ExTextField(controller: beds, keyboardType: TextInputType.number, onChanged: (_) => set(() {}), decoration: box())),
             if (houseFor == 0) Field(label: 'For', child: _ForPick(value: g, onChanged: (v) => set(() => g = v))),
             if (problem != null || dup) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(dup ? 'This house has a cube with that name.' : problem!, style: Ex.text(size: 13, color: Ex.redInk))),
             SheetButtons(primary: 'Save', onPrimary: problem != null || dup || b == null || b < 1 || b > 200 || name.text.trim().isEmpty ? null : () => Navigator.of(c).pop((name.text.trim(), b, g))),
@@ -765,10 +765,10 @@ class _AddToCubeState extends State<_AddToCube> {
               ],
             ),
           ),
-        TextField(decoration: box(hint: 'Name or admission number').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => setState(() {
+        ExSearchField(onChanged: (v) => setState(() {
           _q = v;
           _shown = pageSize;
-        })),
+        }), hint: 'Name or admission number'),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),

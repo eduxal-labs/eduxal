@@ -89,11 +89,17 @@ Future<void> openSearch(BuildContext context, SchoolCtx s) {
   final wide = isWide(context);
   Widget body(BuildContext c) => _SearchBody(ctx: s, outer: context);
   if (wide) {
-    return showDialog<void>(
+    return showExDialog<void>(
       context: context,
-      builder: (c) => Dialog(
+      builder: (c) => Align(
         alignment: const Alignment(0, -0.6),
-        child: SizedBox(width: 620, height: 520, child: body(c)),
+        child: Container(
+          width: 620,
+          height: 520,
+          clipBehavior: Clip.antiAlias,
+          decoration: panelDecoration(radius: Rad.dialog),
+          child: body(c),
+        ),
       ),
     );
   }
@@ -118,7 +124,7 @@ class _SearchBodyState extends State<_SearchBody> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: TextField(
+          child: ExTextField(
             autofocus: true,
             decoration: InputDecoration(
               hintText: 'Search students, staff, classes, notices…',

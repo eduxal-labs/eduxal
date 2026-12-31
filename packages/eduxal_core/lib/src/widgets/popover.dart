@@ -99,12 +99,13 @@ class _PopRoute<T> extends PopupRoute<T> {
 
 /// Opens [builder] in a panel under (or, when there is no room, over) [anchor]. Back, Escape and a tap outside close it.
 /// The content closes it with `Navigator.pop(context, value)`.
-Future<T?> showPopover<T>(BuildContext context, {required Rect anchor, required WidgetBuilder builder, double? width, double maxHeight = 380, String label = 'Choices', bool alignEnd = false}) =>
+Future<T?> showExPopover<T>(BuildContext context, {required Rect anchor, required WidgetBuilder builder, double? width, double maxHeight = 380, String label = 'Choices', bool alignEnd = false}) =>
     Navigator.of(context, rootNavigator: true).push<T>(_PopRoute<T>(anchor: anchor, builder: builder, width: width, maxHeight: maxHeight, label: label, alignEnd: alignEnd));
 
 /// A sheet from the bottom with the app's look: paper, rounded top, a grip, an optional [title].
-Future<T?> showExSheet<T>(BuildContext context, {String? title, required WidgetBuilder builder, bool full = false}) => showModalBottomSheet<T>(
+Future<T?> showExSheet<T>(BuildContext context, {String? title, required WidgetBuilder builder, bool full = false, double? maxWidth}) => showModalBottomSheet<T>(
   context: context,
+  constraints: maxWidth == null ? null : BoxConstraints(maxWidth: maxWidth),
   useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
@@ -130,14 +131,14 @@ Future<T?> showExSheet<T>(BuildContext context, {String? title, required WidgetB
 
 /// Opens [builder] the way the screen asks: a popover next to [anchor] on wide screens, a sheet on phones. [anchor] is the widget that was
 /// tapped (give the context of the control itself, not of the whole page).
-Future<T?> showChooser<T>(BuildContext anchor, {required String title, required WidgetBuilder builder, double? width, double maxHeight = 380, bool sheetFull = false}) {
+Future<T?> showExChooser<T>(BuildContext anchor, {required String title, required WidgetBuilder builder, double? width, double maxHeight = 380, bool sheetFull = false}) {
   final r = rectOf(anchor);
   final media = MediaQuery.of(anchor);
   if (!isWide(anchor) || r == null) return showExSheet<T>(anchor, title: title, builder: builder, full: sheetFull);
   // a "control" that fills most of the screen (a page) has no sensible place to hang from: centre the panel instead
   final huge = r.width > media.size.width * 0.7 || r.height > media.size.height * 0.5;
   final at = huge ? Rect.fromCenter(center: Offset(media.size.width / 2, media.size.height * 0.28), width: width ?? 320, height: 1) : r;
-  return showPopover<T>(anchor, anchor: at, builder: builder, width: width, maxHeight: maxHeight, label: title);
+  return showExPopover<T>(anchor, anchor: at, builder: builder, width: width, maxHeight: maxHeight, label: title);
 }
 
 /// Moves a highlight with the arrow keys over [count] rows; Enter picks the highlighted one; Escape closes.

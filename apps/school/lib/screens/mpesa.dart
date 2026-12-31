@@ -347,7 +347,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
         if (_loading && _items == null)
           const Padding(
             padding: EdgeInsets.all(30),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: ExSpinner()),
           ),
         Group(
           title: 'Where guardians pay',
@@ -445,9 +445,9 @@ class _ChannelFormState extends State<_ChannelForm> {
       }
       if (!mounted) return;
       if (ch == null && r['callbacks'] == false) {
-        await showDialog<void>(
+        await showExDialog<void>(
           context: context,
-          builder: (c) => AlertDialog(
+          builder: (c) => ExDialog(
             title: const Text('One more step at Safaricom'),
             content: SelectableText(
               'Safaricom did not accept our payment links for this paybill, so payments from the M-Pesa menu do not show yet. Ask Safaricom to register these links for it:\n\nConfirmation: ${r['confirm'] ?? '-'}\nValidation: ${r['validate'] ?? '-'}\n\nPrompts from the app already work.',
@@ -469,7 +469,7 @@ class _ChannelFormState extends State<_ChannelForm> {
     InputDecoration dec(String label, [String? help]) => InputDecoration(labelText: label, helperText: help);
     Widget secret(TextEditingController c, String label) => Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: TextField(controller: c, obscureText: true, autocorrect: false, enableSuggestions: false, decoration: dec(label)),
+      child: ExTextField(controller: c, obscureText: true, autocorrect: false, enableSuggestions: false, decoration: dec(label)),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -477,10 +477,10 @@ class _ChannelFormState extends State<_ChannelForm> {
         if (ch == null) ...[
           Segments<int>(items: const [(0, 'Paybill'), (1, 'Till (Buy Goods)')], value: _kind, onChanged: (v) => setState(() => _kind = v)),
           const SizedBox(height: 12),
-          TextField(controller: _number, keyboardType: TextInputType.number, decoration: dec(_kind == 0 ? 'Paybill (business) number' : 'Till number')),
+          ExTextField(controller: _number, keyboardType: TextInputType.number, decoration: dec(_kind == 0 ? 'Paybill (business) number' : 'Till number')),
           if (_kind == 1) ...[
             const SizedBox(height: 12),
-            TextField(
+            ExTextField(
               controller: _store,
               keyboardType: TextInputType.number,
               decoration: dec('Store number', 'Issued with the till (head office number); prompts are sent in its name'),
@@ -488,10 +488,10 @@ class _ChannelFormState extends State<_ChannelForm> {
           ],
           const SizedBox(height: 12),
         ],
-        TextField(controller: _name, decoration: dec('Name on M-Pesa', 'What guardians see when they pay')),
-        if (_kind == 0) ...[const SizedBox(height: 12), TextField(controller: _account, decoration: dec('Account hint (optional)', 'For example: invoice or admission number'))],
+        ExTextField(controller: _name, decoration: dec('Name on M-Pesa', 'What guardians see when they pay')),
+        if (_kind == 0) ...[const SizedBox(height: 12), ExTextField(controller: _account, decoration: dec('Account hint (optional)', 'For example: invoice or admission number'))],
         const SizedBox(height: 6),
-        SwitchListTile(
+        ExSwitchTile(
           contentPadding: EdgeInsets.zero,
           value: _primary,
           onChanged: (v) => setState(() => _primary = v),
@@ -499,7 +499,7 @@ class _ChannelFormState extends State<_ChannelForm> {
           subtitle: const Text('Prompts and the pay sheet use it'),
         ),
         if (ch != null)
-          SwitchListTile(
+          ExSwitchTile(
             contentPadding: EdgeInsets.zero,
             value: _active,
             onChanged: (v) => setState(() => _active = v),
@@ -507,7 +507,7 @@ class _ChannelFormState extends State<_ChannelForm> {
             subtitle: const Text('Turn off to stop payments into it for now'),
           ),
         if (ch != null)
-          SwitchListTile(
+          ExSwitchTile(
             contentPadding: EdgeInsets.zero,
             value: _newKeys,
             onChanged: (v) => setState(() => _newKeys = v),
@@ -520,7 +520,7 @@ class _ChannelFormState extends State<_ChannelForm> {
           secret(_secret, 'Consumer secret'),
           secret(_passkey, 'Lipa na M-Pesa Online passkey'),
           if (ch == null)
-            SwitchListTile(
+            ExSwitchTile(
               contentPadding: EdgeInsets.zero,
               value: _sandbox,
               onChanged: (v) => setState(() => _sandbox = v),

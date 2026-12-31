@@ -122,10 +122,18 @@ class _StatutoryTabState extends State<StatutoryTab> {
           ]),
           const SizedBox(height: 20),
           GroupTitle('To hand in each month'),
-          Field(label: 'Month', child: OutlinedButton.icon(icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(monthName(_month)), onPressed: () async {
-            final d = await showDatePicker(context: context, initialDate: DateTime(_month ~/ 100, _month % 100), firstDate: DateTime(2020), lastDate: DateTime.now());
-            if (d != null) setState(() => _month = d.year * 100 + d.month);
-          })),
+          Field(
+            label: 'Month',
+            child: ExDateField(
+              label: 'Month',
+              showLabel: false,
+              value: DateTime(_month ~/ 100, _month % 100),
+              first: DateTime(2020),
+              last: DateTime.now(),
+              format: (d) => monthName(d.year * 100 + d.month),
+              onChanged: (d) => setState(() => _month = d.year * 100 + d.month),
+            ),
+          ),
           if (a.anywhere('ledger', 'view')) HandIn(month: _month, remitsCount: remits.length),
           if (remits.isNotEmpty)
             Group(title: 'Paid to the bodies', top: 18, children: [

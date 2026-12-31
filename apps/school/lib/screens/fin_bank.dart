@@ -174,7 +174,7 @@ class _CashbookTabState extends State<CashbookTab> {
     final bank = banks.firstWhere((b) => hexOf(b['id']) == _bank, orElse: () => banks.first);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Explain('The cashbook of an account lists money in (debit) and out (credit) with the balance after each entry.'),
-      Field(label: 'Account', child: DropdownButtonFormField<String>(initialValue: hexOf(bank['id']), isExpanded: true, decoration: box(), items: [for (final b in banks) DropdownMenuItem(value: hexOf(b['id']), child: Text('${b['name']}'))], onChanged: (v) => setState(() => _bank = v))),
+      Field(label: 'Account', child: pickOf<String>(label: 'Account', value: hexOf(bank['id']), items: [for (final b in banks) (hexOf(b['id']), '${b['name']}')], onChanged: (v) => setState(() => _bank = v))),
       CashbookOf(key: ValueKey(hexOf(bank['id'])), bank: bank),
     ]);
   }
@@ -570,11 +570,12 @@ class _StatementColumnsPageState extends State<StatementColumnsPage> {
           Field(
             label: _words[f]!,
             hint: _from[f] == null ? null : 'For example: ${t.sample(_from[f]!)}',
-            child: DropdownButtonFormField<int?>(
-              initialValue: _from[f],
-              isExpanded: true,
-              decoration: box(),
-              items: [const DropdownMenuItem(value: null, child: Text('Not in the file')), for (var i = 0; i < t.width; i++) DropdownMenuItem(value: i, child: Text(t.columns[i], overflow: TextOverflow.ellipsis))],
+            child: pickOf<int>(
+              label: _words[f]!,
+              value: _from[f],
+              clear: 'Not in the file',
+              hint: 'Not in the file',
+              items: [for (var i = 0; i < t.width; i++) (i, t.columns[i])],
               onChanged: (v) => setState(() => v == null ? _from.remove(f) : _from[f] = v),
             ),
           ),

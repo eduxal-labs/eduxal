@@ -348,7 +348,7 @@ class _Arrow extends StatelessWidget {
 EdgeInsets _pad(BuildContext c) => isWide(c) ? const EdgeInsets.fromLTRB(10, 4, 10, 10) : const EdgeInsets.fromLTRB(16, 0, 16, 16);
 
 /// Asks for one day. A tap on a day chooses it. Days before [first] and after [last] are quiet and cannot be tapped.
-Future<DateTime?> pickDate(BuildContext anchor, {DateTime? initial, required DateTime first, required DateTime last, String title = 'Date', bool today = true}) => showChooser<DateTime>(
+Future<DateTime?> pickDate(BuildContext anchor, {DateTime? initial, required DateTime first, required DateTime last, String title = 'Date', bool today = true}) => showExChooser<DateTime>(
   anchor,
   title: title,
   width: 320,
@@ -381,7 +381,7 @@ class _DatePanel extends StatelessWidget {
 }
 
 /// Asks for a span of days: tap the first day, then the last; Apply returns them. A few quick spans sit under the calendar.
-Future<DateTimeRange?> pickDateRange(BuildContext anchor, {DateTimeRange? initial, required DateTime first, required DateTime last, String title = 'Dates'}) => showChooser<DateTimeRange>(
+Future<DateTimeRange?> pickDateRange(BuildContext anchor, {DateTimeRange? initial, required DateTime first, required DateTime last, String title = 'Dates'}) => showExChooser<DateTimeRange>(
   anchor,
   title: title,
   width: 320,
@@ -476,7 +476,7 @@ class _RangePanelState extends State<_RangePanel> {
 // Time
 
 /// Asks for a time of day by hour and minute: tap an hour and a minute, or type it (0830 or 8:30). 24-hour clock.
-Future<TimeOfDay?> pickTime(BuildContext anchor, {TimeOfDay? initial, String title = 'Time', int step = 5}) => showChooser<TimeOfDay>(
+Future<TimeOfDay?> pickTime(BuildContext anchor, {TimeOfDay? initial, String title = 'Time', int step = 5}) => showExChooser<TimeOfDay>(
   anchor,
   title: title,
   width: 320,
@@ -614,7 +614,7 @@ class _TimePanelState extends State<TimePanel> {
 // Date and time together
 
 /// Asks for a day, then the time on it, in one panel (the calendar first, then the hour and minute).
-Future<DateTime?> pickDateTime(BuildContext anchor, {DateTime? initial, required DateTime first, required DateTime last, String title = 'Date and time'}) => showChooser<DateTime>(
+Future<DateTime?> pickDateTime(BuildContext anchor, {DateTime? initial, required DateTime first, required DateTime last, String title = 'Date and time'}) => showExChooser<DateTime>(
   anchor,
   title: title,
   width: 320,
@@ -670,8 +670,9 @@ class _DateTimePanelState extends State<_DateTimePanel> {
 
 /// A field that shows a day and opens the calendar. [onChanged] gets the day chosen (midnight, local).
 class ExDateField extends StatelessWidget {
-  const ExDateField({super.key, required this.label, required this.value, required this.onChanged, this.first, this.last, this.hint = 'Choose a day', this.enabled = true, this.showLabel = true, this.error, this.format});
+  const ExDateField({super.key, required this.label, required this.value, required this.onChanged, this.first, this.last, this.hint = 'Choose a day', this.enabled = true, this.showLabel = true, this.error, this.format, this.onClear});
   final String label;
+  final VoidCallback? onClear;
   final DateTime? value;
   final ValueChanged<DateTime> onChanged;
   final DateTime? first;
@@ -693,6 +694,7 @@ class ExDateField extends StatelessWidget {
       enabled: enabled,
       showLabel: showLabel,
       error: error,
+      onClear: onClear,
       onTap: (box) async {
         final d = await pickDate(box, initial: value, first: first ?? DateTime(now.year - 10), last: last ?? DateTime(now.year + 10), title: label);
         if (d != null) onChanged(d);

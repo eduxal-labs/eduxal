@@ -58,7 +58,7 @@ void main() {
     await keyboardUp(t);
     expect(t.takeException(), isNull);
     expect(t.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(844 - keyboard));
-    final lastVisible = find.byType(ListTile).evaluate().map((e) => t.getRect(find.byWidget(e.widget)).top).reduce((a, b) => a > b ? a : b);
+    final lastVisible = find.byType(Item).evaluate().map((e) => t.getRect(find.byWidget(e.widget)).top).reduce((a, b) => a > b ? a : b);
     expect(lastVisible, lessThan(844 - keyboard));
   });
 }

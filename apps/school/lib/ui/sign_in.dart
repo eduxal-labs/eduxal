@@ -1,7 +1,7 @@
 // Sign in with a phone number and a 6-digit code (sent on WhatsApp). No password.
 // A new number sets up an account.
 
-import 'kit.dart' show BackSquare;
+import 'kit.dart' show BackSquare, Item;
 import 'dart:async';
 
 import 'package:country_flags/country_flags.dart';
@@ -130,13 +130,7 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   Future<void> _pickCountry() async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 520),
-      builder: (c) => CountrySheet(countries: _list, value: _country),
-    );
+    final picked = await showExSheet<String>(context, maxWidth: 520, full: true, builder: (c) => CountrySheet(countries: _list, value: _country));
     if (picked != null) setState(() => _country = picked);
   }
 
@@ -206,7 +200,7 @@ class _SignInPageState extends State<SignInPage> {
     const SizedBox(height: 6),
     Row(
       children: [
-        Tooltip(
+        ExHint(
           message: 'Country',
           child: OutlinedButton(
             onPressed: _pickCountry,
@@ -227,7 +221,7 @@ class _SignInPageState extends State<SignInPage> {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: TextField(
+          child: ExTextField(
             controller: _local,
             autofocus: true,
             keyboardType: TextInputType.phone,
@@ -319,9 +313,9 @@ class _SignInPageState extends State<SignInPage> {
   ];
 
   void _lostNumber(BuildContext context) {
-    showDialog<void>(
+    showExDialog<void>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => ExDialog(
         title: const Text('Lost your number?'),
         content: const Text('Ask your school office to update the phone number they have for you. Once they have, sign in with the new number and your schools come back.'),
         actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
@@ -335,20 +329,20 @@ class _SignInPageState extends State<SignInPage> {
     const SizedBox(height: 8),
     Text('$_phone is new here. Tell us your name so your school knows it is you.', style: Ex.text(size: 16, color: Ex.muted, height: 1.5)),
     const SizedBox(height: 24),
-    TextField(
+    ExTextField(
       controller: _name,
       autofocus: true,
       textCapitalization: TextCapitalization.words,
       decoration: const InputDecoration(labelText: 'Full name'),
     ),
     const SizedBox(height: 12),
-    TextField(
+    ExTextField(
       controller: _email,
       keyboardType: TextInputType.emailAddress,
       decoration: const InputDecoration(labelText: 'Email (optional)'),
     ),
     const SizedBox(height: 8),
-    SwitchListTile(
+    ExSwitchTile(
       value: _terms,
       onChanged: (v) => setState(() => _terms = v),
       contentPadding: EdgeInsets.zero,
@@ -473,7 +467,7 @@ class CodeBoxesState extends State<CodeBoxes> {
               child: Opacity(
                 opacity: 0,
                 child: AutofillGroup(
-                  child: TextField(
+                  child: ExTextField(
                     controller: _c,
                     focusNode: _f,
                     enabled: widget.enabled,
@@ -520,20 +514,17 @@ class CountrySheetState extends State<CountrySheet> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: TextField(
-                autofocus: true,
-                decoration: const InputDecoration(hintText: 'Search countries', prefixIcon: Icon(Icons.search)),
-                onChanged: (v) => setState(() => _q = v),
-              ),
+              child: ExSearchField(autofocus: true, onChanged: (v) => setState(() => _q = v), hint: 'Search countries'),
             ),
             Expanded(
               child: ListView(
                 children: [
                   for (final c in list)
-                    ListTile(
-                      leading: CountryFlag.fromCountryCode(c.str('code'), theme: const ImageTheme(width: 30, height: 21, shape: RoundedRectangle(3))),
-                      title: Text(c.str('name')),
-                      trailing: Text(c.str('prefix'), style: Ex.mutedSmall),
+                    Item(
+                      icon: Icons.flag_outlined,
+                      leading: SizedBox(width: 30, child: CountryFlag.fromCountryCode(c.str('code'), theme: const ImageTheme(width: 30, height: 21, shape: RoundedRectangle(3)))),
+                      title: c.str('name'),
+                      right: c.str('prefix'),
                       selected: c['code'] == widget.value,
                       onTap: () => Navigator.of(context).pop(c.str('code')),
                     ),

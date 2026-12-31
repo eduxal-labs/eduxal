@@ -446,7 +446,7 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .55), borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .55), borderRadius: BorderRadius.circular(Rad.badge)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -541,7 +541,7 @@ class _ChatState extends State<_Chat> {
                 icon: Icon(r.chat ? LucideIcons.messageCircle : LucideIcons.messageCircleOff, size: 20, color: r.chat ? Ex.ink : Ex.redInk),
               ),
             Expanded(
-              child: TextField(
+              child: ExTextField(
                 controller: _text,
                 focusNode: _focus,
                 enabled: open,

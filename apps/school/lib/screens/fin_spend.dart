@@ -343,14 +343,13 @@ class RepeatsList extends StatelessWidget {
                   action: due.isNotEmpty && s.access.anywhere('repeats', 'post') ? 'Post' : null,
                   onAction: due.isEmpty ? null : () => postRepeat(context, r, due.first),
                   trailing: s.access.anywhere('repeats', 'edit')
-                      ? PopupMenuButton<String>(
+                      ? ExMenu<String>(
                           tooltip: 'More',
-                          icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                           onSelected: (v) {
                             if (v == 'edit') openRepeat(context, repeat: r);
                             if (v == 'stop') s.sync.act('repeats', r['active'] == 1 ? 'stop' : 'start', r['active'] == 1 ? RepeatsStop(id: r['id'] as List<int>) : RepeatsStart(id: r['id'] as List<int>), what: r['active'] == 1 ? 'Stopped ${r['payee']}' : 'Started ${r['payee']}', local: (l) => l.put('repeats', {...r, 'active': r['active'] == 1 ? 0 : 1}));
                           },
-                          itemBuilder: (_) => [const PopupMenuItem(value: 'edit', child: Text('Change')), PopupMenuItem(value: 'stop', child: Text(r['active'] == 1 ? 'Stop' : 'Start again'))],
+                          items: [ExMenuItem('edit', 'Change'), ExMenuItem('stop', r['active'] == 1 ? 'Stop' : 'Start again')],
                         )
                       : null,
                 );

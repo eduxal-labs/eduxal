@@ -42,9 +42,9 @@ Future<BookDraft?> bookSheet(BuildContext context, {BookDraft? initial, bool ask
       builder: (c, set) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextFormField(initialValue: d.title, decoration: const InputDecoration(labelText: 'Title'), onChanged: (v) => d.title = v),
+          ExTextField(initialValue: d.title, decoration: const InputDecoration(labelText: 'Title'), onChanged: (v) => d.title = v),
           const SizedBox(height: 12),
-          TextFormField(initialValue: d.author ?? '', decoration: const InputDecoration(labelText: 'Author (optional)'), onChanged: (v) => d.author = v.trim().isEmpty ? null : v.trim()),
+          ExTextField(initialValue: d.author ?? '', decoration: const InputDecoration(labelText: 'Author (optional)'), onChanged: (v) => d.author = v.trim().isEmpty ? null : v.trim()),
           const SizedBox(height: 12),
           WordSelect(label: 'Subject', value: d.subject, options: subjects, used: usedWords(s.db, 'books', 'subject'), clearLabel: 'None', onChanged: (v) => set(() => d.subject = v)),
           const SizedBox(height: 12),
@@ -52,17 +52,17 @@ Future<BookDraft?> bookSheet(BuildContext context, {BookDraft? initial, bool ask
           const SizedBox(height: 12),
           WordSelect(label: 'Shelf', value: d.shelf, used: usedWords(s.db, 'books', 'shelf'), clearLabel: 'None', otherTitle: 'A new shelf', onChanged: (v) => set(() => d.shelf = v)),
           const SizedBox(height: 12),
-          TextFormField(initialValue: d.isbn ?? '', keyboardType: TextInputType.number, maxLength: 20, decoration: const InputDecoration(labelText: 'ISBN (optional)'), onChanged: (v) => d.isbn = v.trim().isEmpty ? null : v.trim()),
+          ExTextField(initialValue: d.isbn ?? '', keyboardType: TextInputType.number, maxLength: 20, decoration: const InputDecoration(labelText: 'ISBN (optional)'), onChanged: (v) => d.isbn = v.trim().isEmpty ? null : v.trim()),
           if (askCopies) ...[
             const SizedBox(height: 4),
-            TextFormField(
+            ExTextField(
               initialValue: d.copies == 0 ? '' : '${d.copies}',
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'How many copies (up to 500)', hintText: '0 to add them later'),
               onChanged: (v) => d.copies = int.tryParse(v.trim()) ?? 0,
             ),
             const SizedBox(height: 12),
-            TextFormField(initialValue: d.prefix ?? '', maxLength: 12, decoration: const InputDecoration(labelText: 'Code starts with (optional)', hintText: 'Made from the title when empty'), onChanged: (v) => d.prefix = v.trim().isEmpty ? null : v.trim()),
+            ExTextField(initialValue: d.prefix ?? '', maxLength: 12, decoration: const InputDecoration(labelText: 'Code starts with (optional)', hintText: 'Made from the title when empty'), onChanged: (v) => d.prefix = v.trim().isEmpty ? null : v.trim()),
           ],
           const SizedBox(height: 8),
           FilledButton(
@@ -184,10 +184,10 @@ class _QuantitySheetState extends State<_QuantitySheet> {
       children: [
         Text('Total ${c0.total} · On the shelf ${c0.shelf} · Out ${c0.out}${c0.lost + c0.damaged > 0 ? ' · Lost or damaged ${c0.lost + c0.damaged}' : ''}', style: Ex.text(size: 14, color: kMuted)),
         const SizedBox(height: 12),
-        TextField(controller: _want, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Total copies'), onChanged: (_) => setState(() {})),
+        ExTextField(controller: _want, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Total copies'), onChanged: (_) => setState(() {})),
         if (diff > 0) ...[
           const SizedBox(height: 12),
-          TextField(controller: _prefix, maxLength: 12, decoration: const InputDecoration(labelText: 'Code starts with (optional)', hintText: 'Made from the title when empty')),
+          ExTextField(controller: _prefix, maxLength: 12, decoration: const InputDecoration(labelText: 'Code starts with (optional)', hintText: 'Made from the title when empty')),
         ],
         const SizedBox(height: 8),
         Text(say, style: Ex.text(size: 13.5, color: kMuted)),

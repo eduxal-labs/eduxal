@@ -50,7 +50,7 @@ Future<void> openNotificationKinds(BuildContext context) => openSheet<void>(
             Item(
               icon: k.$3,
               title: k.$2,
-              trailing: Switch(
+              trailing: ExSwitch(
                 value: notifyOn(k.$1),
                 onChanged: (v) {
                   set(() => session.user.put('mute:${k.$1}', v ? null : '1'));

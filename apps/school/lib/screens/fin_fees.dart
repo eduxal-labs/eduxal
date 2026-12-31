@@ -276,7 +276,7 @@ class _StatementsOfClassState extends State<StatementsOfClass> {
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size(44, 48)),
-          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_outlined, size: 18),
+          icon: _busy ? const SizedBox(width: 16, height: 16, child: ExSpinner(strokeWidth: 2)) : const Icon(Icons.download_outlined, size: 18),
           label: const Text('Statements as one PDF'),
           onPressed: _busy
               ? null

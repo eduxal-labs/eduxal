@@ -221,7 +221,7 @@ class _BooksViewState extends State<BooksView> {
           ]),
         );
       }
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))));
+      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: SizedBox(width: 26, height: 26, child: ExSpinner(strokeWidth: 2.5))));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_error != null) KeptNote(at: _at, error: _error),
@@ -315,6 +315,40 @@ class Period {
 
 int dayOfMs(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch;
 
+/// A day of the books (midnight UTC, in ms) as a field that opens the app's calendar; [future] lets a day after today be chosen.
+class DayField extends StatelessWidget {
+  const DayField({super.key, required this.ms, required this.onChanged, this.label = 'Date', this.future = false});
+  final int ms;
+  final ValueChanged<int> onChanged;
+  final String label;
+  final bool future;
+  @override
+  Widget build(BuildContext context) {
+    final u = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    final now = DateTime.now();
+    return ExDateField(
+      label: label,
+      showLabel: false,
+      value: DateTime(u.year, u.month, u.day),
+      first: DateTime(2000),
+      last: future ? DateTime(now.year + 1, now.month, now.day) : DateTime(now.year, now.month, now.day),
+      onChanged: (d) => onChanged(dayOfMs(d)),
+    );
+  }
+}
+
+/// A one-of select of (value, words) pairs for the finance forms; the label is drawn by the form's own [Field].
+Widget pickOf<T>({required String label, required T? value, required List<(T, String)> items, required ValueChanged<T?> onChanged, String? hint, String? clear, Key? key}) => ExSelect<T>(
+  key: key,
+  label: label,
+  showLabel: false,
+  hint: hint,
+  value: value,
+  clearLabel: clear,
+  choices: [for (final (v, w) in items) ExChoice<T>(v, w)],
+  onChanged: onChanged,
+);
+
 /// The periods worth offering: this month, last month, each term of this and last year, each year.
 List<Period> periodChoices(dynamic db, DateTime now) {
   final out = <Period>[];
@@ -348,12 +382,7 @@ class PeriodBar extends StatelessWidget {
           for (final p in list)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(p.name),
-                selected: p == value,
-                onSelected: (_) => onChanged(p),
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-              ),
+              child: ExChip(label: p.name, selected: p == value, onTap: () => onChanged(p)),
             ),
         ],
       ),
@@ -489,7 +518,7 @@ class Figures extends StatelessWidget {
 
 /// A switch row for settings: a word, a line under it, and the switch.
 Item switchRow({required IconData icon, required String title, String? meta, required bool value, required ValueChanged<bool>? onChanged, Tint tint = Tint.muted}) =>
-    Item(icon: icon, tint: tint, title: title, meta: meta, trailing: Switch(value: value, onChanged: onChanged));
+    Item(icon: icon, tint: tint, title: title, meta: meta, trailing: ExSwitch(value: value, onChanged: onChanged));
 
 /// An icon button with its tip, 44 px square at least.
 Widget tipButton(String tip, IconData icon, VoidCallback? onTap, {bool danger = false}) => SizedBox(width: 44, height: 44, child: Center(child: Tip(icon: icon, label: tip, onPressed: onTap, danger: danger)));

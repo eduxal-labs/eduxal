@@ -45,8 +45,12 @@ class ExField extends StatelessWidget {
     this.open = false,
     this.leading,
     this.child,
+    this.onClear,
   });
   final String? label;
+
+  /// With a value shown, an x that sets it back to nothing (an optional field).
+  final VoidCallback? onClear;
 
   /// The value in words; null shows [hint] in a quiet colour.
   final String? text;
@@ -70,13 +74,19 @@ class ExField extends StatelessWidget {
   Widget build(BuildContext context) {
     final on = enabled && onTap != null;
     final border = error != null ? Ex.redInk : (open ? Ex.teal : Ex.line3);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (showLabel && label != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(label!, style: Ex.text(size: 14, weight: FontWeight.w600))),
-        Builder(
-          builder: (box) => Semantics(
+    return Builder(
+      builder: (box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // the label opens the field too, as a label does
+          if (showLabel && label != null)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: on ? () => onTap!(box) : null,
+              child: Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(label!, style: Ex.text(size: 14, weight: FontWeight.w600))),
+            ),
+          Semantics(
             button: on,
             enabled: on,
             label: label,
@@ -103,15 +113,30 @@ class ExField extends StatelessWidget {
                             style: Ex.text(size: 15, color: text == null ? Ex.faint : (enabled ? Ex.ink : Ex.muted)),
                           ),
                     ),
+                    if (onClear != null && text != null && on)
+                      ExHint(
+                        message: 'Clear',
+                        child: Semantics(
+                          button: true,
+                          label: 'Clear ${label ?? ''}'.trim(),
+                          excludeSemantics: true,
+                          onTap: onClear,
+                          child: InkWell(
+                            borderRadius: Rad.b,
+                            onTap: onClear,
+                            child: const SizedBox(width: 36, height: 36, child: Icon(LucideIcons.x, size: 16, color: Ex.muted)),
+                          ),
+                        ),
+                      ),
                     if (trailing != null) ...[const SizedBox(width: 8), Icon(trailing, size: 18, color: Ex.muted)],
                   ],
                 ),
               ),
             ),
           ),
-        ),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 6, left: 2), child: Text(error!, style: Ex.text(size: 12.5, color: Ex.redInk))),
-      ],
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 6, left: 2), child: Text(error!, style: Ex.text(size: 12.5, color: Ex.redInk))),
+        ],
+      ),
     );
   }
 }
@@ -312,7 +337,7 @@ class ExSelect<T> extends StatelessWidget {
   );
 
   Future<void> _open(BuildContext box) async {
-    final picked = await showChooser<_Picked<T>>(
+    final picked = await showExChooser<_Picked<T>>(
       box,
       title: label,
       builder: (c) => _ChoiceList<T>(choices: choices, value: value, other: other, otherLabel: otherLabel, clearLabel: clearLabel, searchAbove: searchAbove),
@@ -449,7 +474,8 @@ class _ChoiceListState<T> extends State<_ChoiceList<T>> {
 
 /// One row of a list of choices or a menu: its words, a hint, a check when chosen.
 class ExOption extends StatelessWidget {
-  const ExOption({super.key, required this.label, required this.onTap, this.hint, this.on = false, this.hot = false, this.muted = false, this.danger = false, this.icon, this.check = true, this.enabled = true, this.checkbox = false});
+  const ExOption({super.key, required this.label, required this.onTap, this.hint, this.on = false, this.hot = false, this.muted = false, this.danger = false, this.icon, this.leading, this.check = true, this.enabled = true, this.checkbox = false});
+  final Widget? leading;
   final String label;
   final String? hint;
   final bool on;
@@ -487,7 +513,7 @@ class ExOption extends StatelessWidget {
           child: Row(
             children: [
               if (checkbox) ...[_Box(on: on), const SizedBox(width: 12)],
-              if (icon != null) ...[Icon(icon, size: 18, color: danger ? Ex.redInk : (enabled ? Ex.ink : Ex.faint)), const SizedBox(width: 10)],
+              if (leading != null) ...[leading!, const SizedBox(width: 10)] else if (icon != null) ...[Icon(icon, size: 18, color: danger ? Ex.redInk : (enabled ? Ex.ink : Ex.faint)), const SizedBox(width: 10)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +591,7 @@ class ExSelectMany<T> extends StatelessWidget {
     enabled: enabled,
     showLabel: showLabel,
     error: error,
-    onTap: (box) => showChooser<void>(
+    onTap: (box) => showExChooser<void>(
       box,
       title: label,
       builder: (c) => _ManyList<T>(choices: choices, start: values, alone: alone, searchAbove: searchAbove, onChanged: onChanged, optionKey: optionKey),
@@ -663,8 +689,26 @@ class _ManyListState<T> extends State<_ManyList<T>> {
 
 /// One row of an [ExMenu].
 class ExMenuItem<T> {
-  const ExMenuItem(this.value, this.label, {this.icon, this.danger = false, this.enabled = true, this.divider = false});
-  final T value;
+  const ExMenuItem(this.value, this.label, {this.icon, this.leading, this.danger = false, this.enabled = true, this.divider = false, this.key}) : header = false;
+
+  /// A key for the row (tests find it by it).
+  final Key? key;
+
+  /// A small muted heading over the rows that follow; it cannot be chosen.
+  const ExMenuItem.header(this.label)
+    : value = null,
+      icon = null,
+      leading = null,
+      danger = false,
+      enabled = false,
+      divider = false,
+      key = null,
+      header = true;
+  final bool header;
+
+  /// A picture in place of the icon (a school's logo).
+  final Widget? leading;
+  final T? value;
   final String label;
   final IconData? icon;
   final bool danger;
@@ -675,10 +719,10 @@ class ExMenuItem<T> {
 }
 
 /// Opens a small menu from [anchor]'s control (or a given [at] rectangle) and resolves with the chosen value, or null.
-Future<T?> showExMenu<T>(BuildContext anchor, {required List<ExMenuItem<T>> items, Rect? at, double width = 224, String label = 'Menu'}) {
+Future<T?> showExMenu<T extends Object>(BuildContext anchor, {required List<ExMenuItem<T>> items, Rect? at, double width = 224, String label = 'Menu'}) {
   final r = at ?? rectOf(anchor);
   if (r == null) return Future.value(null);
-  return showPopover<T>(
+  return showExPopover<T>(
     anchor,
     anchor: r,
     width: width,
@@ -688,14 +732,14 @@ Future<T?> showExMenu<T>(BuildContext anchor, {required List<ExMenuItem<T>> item
   );
 }
 
-class _MenuList<T> extends StatefulWidget {
+class _MenuList<T extends Object> extends StatefulWidget {
   const _MenuList({required this.items});
   final List<ExMenuItem<T>> items;
   @override
   State<_MenuList<T>> createState() => _MenuListState<T>();
 }
 
-class _MenuListState<T> extends State<_MenuList<T>> {
+class _MenuListState<T extends Object> extends State<_MenuList<T>> {
   int _hot = -1;
   @override
   Widget build(BuildContext context) {
@@ -711,7 +755,10 @@ class _MenuListState<T> extends State<_MenuList<T>> {
         children: [
           for (final (i, x) in widget.items.indexed) ...[
             if (x.divider) const Padding(padding: EdgeInsets.symmetric(vertical: 4, horizontal: 6), child: Divider(height: 1, color: Ex.line)),
-            ExOption(label: x.label, icon: x.icon, danger: x.danger, enabled: x.enabled, hot: i == _hot, check: false, onTap: () => Navigator.of(context).pop(x.value)),
+            if (x.header)
+              Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 4), child: Text(x.label, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: Ex.muted)))
+            else
+              ExOption(key: x.key, label: x.label, icon: x.icon, leading: x.leading, danger: x.danger, enabled: x.enabled, hot: i == _hot, check: false, onTap: () => Navigator.of(context).pop(x.value)),
           ],
         ],
       ),
@@ -720,8 +767,8 @@ class _MenuListState<T> extends State<_MenuList<T>> {
 }
 
 /// A button that opens a menu: the ⋯ of a row, or any [child]. [onSelected] runs after the menu has closed.
-class ExMenu<T> extends StatelessWidget {
-  const ExMenu({super.key, required this.items, required this.onSelected, this.tooltip = 'More', this.icon = LucideIcons.ellipsis, this.child, this.enabled = true, this.size = kControl, this.width = 224});
+class ExMenu<T extends Object> extends StatelessWidget {
+  const ExMenu({super.key, required this.items, required this.onSelected, this.tooltip = 'More', this.icon = LucideIcons.ellipsisVertical, this.child, this.enabled = true, this.size = kControl, this.width = 224});
   final List<ExMenuItem<T>> items;
   final ValueChanged<T> onSelected;
   final String tooltip;
@@ -816,21 +863,22 @@ class ExSwitch extends StatelessWidget {
 
 /// A row with words (and a hint) and a switch at its end; tapping anywhere on it flips the switch.
 class ExSwitchTile extends StatelessWidget {
-  const ExSwitchTile({super.key, required this.title, this.subtitle, required this.value, required this.onChanged, this.padding = const EdgeInsets.symmetric(horizontal: 4)});
+  const ExSwitchTile({super.key, required this.title, this.subtitle, required this.value, required this.onChanged, this.contentPadding = const EdgeInsets.symmetric(horizontal: 4), this.dense = false});
   final Widget title;
   final Widget? subtitle;
   final bool value;
   final ValueChanged<bool>? onChanged;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry contentPadding;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) => InkWell(
     borderRadius: Rad.b,
     onTap: onChanged == null ? null : () => onChanged!(!value),
     child: Padding(
-      padding: padding,
+      padding: contentPadding,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: BoxConstraints(minHeight: dense ? kControl : 56),
         child: Row(
           children: [
             Expanded(
@@ -1118,11 +1166,11 @@ class _Arc extends CustomPainter {
 
 /// A thin bar of progress in place of the stock linear one; without a [value] a short piece slides along it.
 class ExBar extends StatefulWidget {
-  const ExBar({super.key, this.value, this.minHeight = 4, this.color, this.background, this.borderRadius});
+  const ExBar({super.key, this.value, this.minHeight = 4, this.color, this.backgroundColor, this.borderRadius});
   final double? value;
   final double minHeight;
   final Color? color;
-  final Color? background;
+  final Color? backgroundColor;
   final BorderRadius? borderRadius;
   @override
   State<ExBar> createState() => _ExBarState();
@@ -1161,7 +1209,7 @@ class _ExBarState extends State<ExBar> with SingleTickerProviderStateMixin {
           height: widget.minHeight,
           width: double.infinity,
           child: ColoredBox(
-            color: widget.background ?? Ex.paper3,
+            color: widget.backgroundColor ?? Ex.paper3,
             child: AnimatedBuilder(
               animation: _a,
               builder: (c, _) => LayoutBuilder(
@@ -1316,7 +1364,7 @@ class ExTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = decoration ?? const InputDecoration();
     final label = d.labelText;
-    final box = d.copyWith(labelText: null, label: null, floatingLabelBehavior: FloatingLabelBehavior.never, hintText: d.hintText);
+    final box = _withoutLabel(d);
     final textStyle = style ?? Ex.text(size: 15);
     final Widget field = (validator != null || initialValue != null || autovalidateMode != null)
         ? TextFormField(
@@ -1392,5 +1440,105 @@ class ExTextField extends StatelessWidget {
   }
 }
 
+/// The same decoration without its label (copyWith cannot clear one): the label is drawn above the box instead.
+InputDecoration _withoutLabel(InputDecoration d) => InputDecoration(
+  icon: d.icon,
+  iconColor: d.iconColor,
+  floatingLabelBehavior: FloatingLabelBehavior.never,
+  isCollapsed: d.isCollapsed,
+  isDense: d.isDense,
+  contentPadding: d.contentPadding,
+  constraints: d.constraints,
+  prefixIcon: d.prefixIcon,
+  prefixIconConstraints: d.prefixIconConstraints,
+  prefix: d.prefix,
+  prefixText: d.prefixText,
+  prefixStyle: d.prefixStyle,
+  suffixIcon: d.suffixIcon,
+  suffixIconConstraints: d.suffixIconConstraints,
+  suffix: d.suffix,
+  suffixText: d.suffixText,
+  suffixStyle: d.suffixStyle,
+  counter: d.counter,
+  counterText: d.counterText,
+  counterStyle: d.counterStyle,
+  filled: d.filled,
+  fillColor: d.fillColor,
+  focusColor: d.focusColor,
+  hoverColor: d.hoverColor,
+  border: d.border,
+  enabledBorder: d.enabledBorder,
+  focusedBorder: d.focusedBorder,
+  errorBorder: d.errorBorder,
+  focusedErrorBorder: d.focusedErrorBorder,
+  disabledBorder: d.disabledBorder,
+  enabled: d.enabled,
+  hintText: d.hintText,
+  hintStyle: d.hintStyle,
+  hintMaxLines: d.hintMaxLines,
+  helperText: d.helperText,
+  helper: d.helper,
+  helperStyle: d.helperStyle,
+  helperMaxLines: d.helperMaxLines,
+  errorText: d.errorText,
+  error: d.error,
+  errorStyle: d.errorStyle,
+  errorMaxLines: d.errorMaxLines,
+  semanticCounterText: d.semanticCounterText,
+);
+
 /// Mouse and touch both scroll the app's horizontal lists (so a mouse drag works on wide screens).
 const kDragAll = {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus};
+
+/// The round-cornered square button that floats at the bottom right of a phone page (and its small, light twin in a speed dial): ink with a
+/// white icon, no shadow.
+class ExFab extends StatelessWidget {
+  const ExFab({super.key, required this.tooltip, required this.onPressed, required this.child, this.small = false, this.light = false, this.focusNode, this.autofocus = false, this.semanticLabel});
+  final String tooltip;
+
+  /// What screen readers say, when it is not the tooltip.
+  final String? semanticLabel;
+  final VoidCallback? onPressed;
+  final Widget child;
+  final bool small;
+
+  /// White with a hairline, for the secondary buttons of a speed dial.
+  final bool light;
+  final FocusNode? focusNode;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = small ? kControl : 56.0;
+    final r = BorderRadius.circular(small ? Rad.icon + 2 : Rad.card);
+    return ExHint(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        label: semanticLabel ?? tooltip,
+        excludeSemantics: true,
+        onTap: onPressed,
+        child: SizedBox(
+          width: d,
+          height: d,
+          child: Material(
+            color: light ? Ex.white : Ex.ink,
+            shape: RoundedRectangleBorder(borderRadius: r, side: BorderSide(color: light ? Ex.line3 : Ex.ink)),
+            child: InkWell(
+              borderRadius: r,
+              focusNode: focusNode,
+              autofocus: autofocus,
+              onTap: onPressed,
+              hoverColor: light ? Ex.paper3 : Ex.ink2,
+              child: IconTheme.merge(
+                data: IconThemeData(color: light ? Ex.ink : Colors.white),
+                child: Center(child: child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

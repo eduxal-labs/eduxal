@@ -155,7 +155,7 @@ class _AskBodyState extends State<AskBody> {
               runSpacing: 8,
               children: [for (final o in f.options!) Toggle(o.$2, on: picked[f.key] == o.$1, onTap: () => setState(() => picked[f.key] = o.$1))],
             )
-          : TextField(
+          : ExTextField(
               controller: text[f.key],
               keyboardType: f.number ? TextInputType.numberWithOptions(signed: f.signed) : TextInputType.text,
               inputFormatters: f.number ? [FilteringTextInputFormatter.allow(RegExp(f.signed ? r'[-0-9]' : r'[0-9]'))] : null,
@@ -194,32 +194,14 @@ class DateSelect extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = value == null ? null : DateTime.tryParse(value!);
     final now = DateTime.now();
-    return Semantics(
-      button: true,
+    return ExDateField(
       label: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () async {
-          final r = await showDatePicker(
-            context: context,
-            initialDate: d ?? now,
-            firstDate: past ? DateTime(now.year - 30) : DateTime(now.year, now.month, now.day),
-            lastDate: past ? DateTime(now.year, now.month, now.day) : DateTime(now.year + 30),
-          );
-          if (r != null) onChanged('${r.year.toString().padLeft(4, '0')}-${r.month.toString().padLeft(2, '0')}-${r.day.toString().padLeft(2, '0')}');
-        },
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: optional ? 'Optional' : null,
-            suffixIcon: d != null && optional
-                ? IconButton(tooltip: 'Clear', icon: const Icon(LucideIcons.x, size: 18), onPressed: () => onChanged(null))
-                : const Icon(LucideIcons.calendar, size: 18, color: Ex.muted),
-          ),
-          isEmpty: d == null,
-          child: d == null ? null : Text('${d.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]} ${d.year}', style: Ex.text(size: 15)),
-        ),
-      ),
+      value: d,
+      hint: optional ? 'Optional' : 'Choose a day',
+      first: past ? DateTime(now.year - 30) : DateTime(now.year, now.month, now.day),
+      last: past ? DateTime(now.year, now.month, now.day) : DateTime(now.year + 30),
+      onClear: optional ? () => onChanged(null) : null,
+      onChanged: (r) => onChanged('${r.year.toString().padLeft(4, '0')}-${r.month.toString().padLeft(2, '0')}-${r.day.toString().padLeft(2, '0')}'),
     );
   }
 }

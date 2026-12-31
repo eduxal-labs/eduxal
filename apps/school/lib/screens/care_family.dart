@@ -89,7 +89,7 @@ class FamilyCarePage extends StatelessWidget {
       builder: (x) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Field(label: 'Why', child: TextField(controller: t, minLines: 2, maxLines: 5, decoration: box(hint: 'Tell the school why'))),
+          Field(label: 'Why', child: ExTextField(controller: t, minLines: 2, maxLines: 5, decoration: box(hint: 'Tell the school why'))),
           SheetButtons(
             primary: 'Send',
             onPrimary: () {

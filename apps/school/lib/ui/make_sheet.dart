@@ -191,7 +191,7 @@ class _MakeSheetState extends State<MakeSheet> {
     } else if (run != null) {
       children.addAll(_progress(run));
     } else if (loading || (maker == null && error == null)) {
-      children.add(const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: LinearProgressIndicator()));
+      children.add(const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: ExBar()));
     } else if (maker == null) {
       children.addAll([
         Note(error ?? 'This could not be loaded.', tint: Tint.red, icon: Icons.error_outline),
@@ -225,7 +225,7 @@ class _MakeSheetState extends State<MakeSheet> {
         child: Text('Making $label…', style: Ex.text(size: 16, weight: FontWeight.w600)),
       ),
       const SizedBox(height: 12),
-      ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(key: const Key('makeProgress'), value: f, minHeight: 8)),
+      ClipRRect(borderRadius: BorderRadius.circular(6), child: ExBar(key: const Key('makeProgress'), value: f, minHeight: 8)),
       const SizedBox(height: 8),
       Text(run.total > 0 ? 'Step ${run.step} of ${run.total}${run.made > 0 ? ' · ${run.made} made' : ''}' : 'Starting…', style: Ex.text(size: 13.5, color: kMuted)),
       const SizedBox(height: 14),
@@ -292,7 +292,7 @@ class MakePreviewCard extends StatelessWidget {
               children: [
                 Text('PREVIEW', style: Ex.text(size: 11.5, weight: FontWeight.w700, color: kMuted).copyWith(letterSpacing: 0.9)),
                 const SizedBox(width: 8),
-                if (busy) const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+                if (busy) const SizedBox(width: 12, height: 12, child: ExSpinner(strokeWidth: 2)),
               ],
             ),
             const SizedBox(height: 6),
@@ -389,21 +389,14 @@ class MakeForm extends StatelessWidget {
           children: [
             _label(f),
             const SizedBox(height: 6),
-            InputDecorator(
-              decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2)),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  key: Key('choice_${f.key}'),
-                  isExpanded: true,
-                  value: f.choices.any((c) => c.id == cur) ? cur : null,
-                  hint: const Text('Choose'),
-                  items: [
-                    for (final c in f.choices)
-                      DropdownMenuItem(value: c.id, child: Text(c.group == null ? c.name : '${c.name} · ${c.group}', overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: (v) => _set(f.key, v),
-                ),
-              ),
+            ExSelect<String>(
+              key: Key('choice_${f.key}'),
+              label: f.label,
+              showLabel: false,
+              hint: 'Choose',
+              value: f.choices.any((c) => c.id == cur) ? cur : null,
+              choices: [for (final c in f.choices) ExChoice(c.id, c.group == null ? c.name : '${c.name} · ${c.group}')],
+              onChanged: (v) => _set(f.key, v),
             ),
             _hint(f),
           ],
@@ -420,11 +413,12 @@ class MakeForm extends StatelessWidget {
               runSpacing: 8,
               children: [
                 for (final c in f.choices)
-                  FilterChip(
+                  ExChip(
                     key: Key('multi_${f.key}_${c.id}'),
-                    label: Text(c.group == null ? c.name : '${c.name} · ${c.group}'),
+                    label: c.group == null ? c.name : '${c.name} · ${c.group}',
                     selected: cur.contains(c.id),
-                    onSelected: (on) {
+                    onTap: () {
+                      final on = !cur.contains(c.id);
                       final next = [for (final x in f.choices) if (x.id == c.id ? on : cur.contains(x.id)) x.id];
                       _set(f.key, next);
                     },
@@ -439,7 +433,7 @@ class MakeForm extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SwitchListTile(
+            ExSwitchTile(
               key: Key('toggle_${f.key}'),
               contentPadding: EdgeInsets.zero,
               dense: true,
@@ -466,10 +460,7 @@ class MakeForm extends StatelessWidget {
     decreasedValue: '${(v - 5).clamp(0, 100)}%',
     onIncrease: () => on((v + 5).clamp(0, 100)),
     onDecrease: () => on((v - 5).clamp(0, 100)),
-    child: SliderTheme(
-      data: SliderTheme.of(context).copyWith(trackHeight: 4),
-      child: Slider(key: Key('slider_${f.key}'), value: v.toDouble(), min: 0, max: 100, divisions: 100, label: '$v%', onChanged: (x) => on(x.round())),
-    ),
+    child: ExSlider(key: Key('slider_${f.key}'), value: v.toDouble(), min: 0, max: 100, divisions: 100, label: '$v%', onChanged: (x) => on(x.round())),
   );
 }
 
@@ -518,7 +509,7 @@ class _IntFieldState extends State<_IntField> {
             ),
             SizedBox(
               width: 72,
-              child: TextField(
+              child: ExTextField(
                 key: Key('int_${f.key}'),
                 controller: _c,
                 keyboardType: TextInputType.number,
@@ -580,7 +571,7 @@ class _MoneyFieldState extends State<_MoneyField> {
       children: [
         Text(f.label, style: Ex.text(size: 14, weight: FontWeight.w600)),
         const SizedBox(height: 6),
-        TextField(
+        ExTextField(
           key: Key('money_${f.key}'),
           controller: _c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -615,21 +606,18 @@ class _DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = _date;
-    final text = d == null ? 'Choose a date' : date(DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch);
+    final now = DateTime.now();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(field.label, style: Ex.text(size: 14, weight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        OutlinedButton.icon(
+        ExDateField(
           key: Key('date_${field.key}'),
-          style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, minimumSize: const Size.fromHeight(48)),
-          icon: const Icon(LucideIcons.calendarDays, size: 18),
-          label: Text(text),
-          onPressed: () async {
-            final now = DateTime.now();
-            final picked = await showDatePicker(context: context, initialDate: d ?? now, firstDate: DateTime(now.year - 5), lastDate: DateTime(now.year + 5));
-            if (picked == null) return;
+          label: field.label,
+          value: d == null ? null : DateTime(d.year, d.month, d.day),
+          hint: 'Choose a date',
+          first: DateTime(now.year - 5),
+          last: DateTime(now.year + 5),
+          onChanged: (picked) {
             final utc = DateTime.utc(picked.year, picked.month, picked.day);
             onChanged(value is String ? '${utc.year.toString().padLeft(4, '0')}-${utc.month.toString().padLeft(2, '0')}-${utc.day.toString().padLeft(2, '0')}' : utc.millisecondsSinceEpoch);
           },

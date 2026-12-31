@@ -297,12 +297,14 @@ Future<void> takeSubject(BuildContext context, {required String student, require
           const SizedBox(height: 8),
           Text(kind == 1 ? 'Goes over the topics the class finds hardest.' : 'Every topic, from the first one.', style: Ex.mutedSmall),
           const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            initialValue: grade,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Grade'),
-            items: [for (final g in grades.entries) DropdownMenuItem(value: g.key, child: Text(g.value))],
-            onChanged: (v) => set(() => (grade = v!, pick = null)),
+          ExSelect<String>(
+            label: 'Grade',
+            value: grade,
+            choices: [for (final g in grades.entries) ExChoice(g.key, g.value)],
+            onChanged: (v) => set(() {
+              grade = v!;
+              pick = null;
+            }),
           ),
           const SizedBox(height: 14),
           CardList([

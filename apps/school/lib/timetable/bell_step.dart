@@ -306,7 +306,7 @@ class _Slots extends StatelessWidget {
                     leading: can
                         ? ReorderableDragStartListener(
                             index: i,
-                            child: Tooltip(
+                            child: ExHint(
                               message: 'Drag',
                               child: SizedBox(width: 28, height: 28, child: Icon(LucideIcons.gripVertical, size: 20, color: Ex.faint)),
                             ),
@@ -351,7 +351,7 @@ class _SmallButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Ex.white,
-    shape: StadiumBorder(side: BorderSide(color: Ex.line3)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip), side: BorderSide(color: Ex.line3)),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -424,7 +424,7 @@ class _LengthFormState extends State<_LengthForm> {
       Field(
         label: 'Or any number of minutes',
         hint: valid || minutes == null ? 'From $minLength to $maxLength.' : null,
-        child: TextField(
+        child: ExTextField(
           key: const ValueKey('length-minutes'),
           controller: ctl,
           keyboardType: TextInputType.number,
@@ -458,7 +458,7 @@ class LengthChip extends StatelessWidget {
     selected: on,
     child: Material(
       color: on ? Ex.ink : Ex.white,
-      shape: StadiumBorder(side: BorderSide(color: on ? Ex.ink : Ex.line)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip), side: BorderSide(color: on ? Ex.ink : Ex.line)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -528,7 +528,7 @@ class _SlotFormState extends State<_SlotForm> {
         ],
       ),
       const SizedBox(height: 12),
-      TextField(
+      ExTextField(
         key: const ValueKey('length-minutes'),
         controller: length,
         keyboardType: TextInputType.number,
@@ -541,7 +541,7 @@ class _SlotFormState extends State<_SlotForm> {
       Field(
         label: 'Name',
         hint: 'Leave it empty to use ${widget.autoName}.',
-        child: TextField(key: const ValueKey('slot-name'), controller: name, maxLength: 60, decoration: box(hint: widget.autoName).copyWith(counterText: '')),
+        child: ExTextField(key: const ValueKey('slot-name'), controller: name, maxLength: 60, decoration: box(hint: widget.autoName).copyWith(counterText: '')),
       ),
       if (gap != 0)
         Padding(

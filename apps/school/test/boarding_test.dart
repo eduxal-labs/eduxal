@@ -1,5 +1,6 @@
 // Boarding: houses for Boys, Girls or Both (made with their cubes in one step), a house's cubes, a cube's own page with a + that adds
 // several students at once (only those who can go there), and day scholars and boarders in the students' list.
+import 'package:eduxal_core/eduxal_core.dart' show ExTextField;
 import 'dart:convert';
 
 import 'package:eduxal_school/data/ids.dart';
@@ -86,7 +87,7 @@ void main() {
     for (final w in ['Boys', 'Girls', 'Both']) {
       expect(find.text(w), findsWidgets);
     }
-    await t.enterText(find.widgetWithText(TextField, '').first, 'Serengeti');
+    await t.enterText(find.widgetWithText(ExTextField, '').first, 'Serengeti');
     await t.tap(find.text('Both').last);
     await t.pump();
     final fields = find.byType(TextField);
@@ -377,12 +378,12 @@ void phones() {
       await settle(t);
       await t.tap(find.text('Both').last);
       await settle(t);
-      await t.enterText(find.widgetWithText(TextField, '0'), '2');
+      await t.enterText(find.widgetWithText(ExTextField, '0'), '2');
       await settle(t);
-      await t.ensureVisible(find.widgetWithText(TextField, 'Cube 2'));
+      await t.ensureVisible(find.widgetWithText(ExTextField, 'Cube 2'));
       await settle(t);
       await snap(t, 'boarding-newhouse-$label');
-      expect(t.getSize(find.widgetWithText(TextField, 'Cube 2')).width, greaterThan(110));
+      expect(t.getSize(find.widgetWithText(ExTextField, 'Cube 2')).width, greaterThan(110));
       expect(t.takeException(), isNull);
     });
     shellTest('boarding on a $label: houses, cubes, a cube and the add sheet fit', (t) async {

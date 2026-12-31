@@ -1,4 +1,5 @@
 // The dispensary opened as a real pushed route, its tabs, the restock form and who sees which buttons.
+import 'package:eduxal_core/eduxal_core.dart' show ExField, ExTextField;
 import 'dart:convert';
 import 'dart:io';
 
@@ -185,18 +186,18 @@ void main() {
     await t.tap(find.text('Paracetamol'));
     await t.pumpAndSettle();
     // the medicine is a select, showing the name of the item it was opened from
-    expect(find.widgetWithText(InputDecorator, 'Paracetamol'), findsOneWidget);
+    expect(find.widgetWithText(ExField, 'Paracetamol'), findsOneWidget);
     // the button waits for a quantity and a price
     FilledButton ask() => t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ask'));
     expect(ask().onPressed, isNull);
-    await t.enterText(find.widgetWithText(TextField, '50'), '0');
+    await t.enterText(find.widgetWithText(ExTextField, '50'), '0');
     await t.pump();
     expect(find.text('A whole number above zero'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, '50'), '40');
-    await t.enterText(find.widgetWithText(TextField, '5.00'), 'abc');
+    await t.enterText(find.widgetWithText(ExTextField, '50'), '40');
+    await t.enterText(find.widgetWithText(ExTextField, '5.00'), 'abc');
     await t.pump();
     expect(find.textContaining('An amount above zero'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, '5.00'), '2.50');
+    await t.enterText(find.widgetWithText(ExTextField, '5.00'), '2.50');
     await t.pump();
     expect(ask().onPressed, isNotNull);
     await t.tap(find.widgetWithText(FilledButton, 'Ask'));

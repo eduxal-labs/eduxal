@@ -1313,7 +1313,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               title: 'Keep the published lessons',
               meta: keep ? 'Only new lessons are placed' : 'Every lesson is placed afresh',
               onTap: () => setState(() => keep = !keep),
-              trailing: Switch(key: const ValueKey('keep-published'), value: keep, onChanged: (v) => setState(() => keep = v)),
+              trailing: ExSwitch(key: const ValueKey('keep-published'), value: keep, onChanged: (v) => setState(() => keep = v)),
             ),
           Item(icon: Icons.date_range_outlined, title: 'Teaching days', meta: daysWords(d.days), onTap: () => _go(0)),
           if (_suggested(d) > 0 && s.access.anywhere('allocations', 'load'))
@@ -1366,7 +1366,7 @@ class _StepDots extends StatelessWidget {
       children: [
         for (var i = 0; i < _steps.length; i++) ...[
           if (i > 0) Expanded(child: Container(height: 2, color: kLine)),
-          Tooltip(
+          ExHint(
             message: _steps[i],
             child: InkWell(
               customBorder: const CircleBorder(),

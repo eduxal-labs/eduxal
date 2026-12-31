@@ -74,17 +74,17 @@ void main() {
     final s = await school();
     await t.pumpWidget(host(s, DamageFormPage(students: const [StudentHit('01', 'Amina Ali', 1, ''), StudentHit('02', 'Brian Bett', 2, ''), StudentHit('03', 'Chege Kamau', 3, '')])));
     await t.pumpAndSettle();
-    await t.enterText(find.widgetWithText(TextField, s.cash(0)), '100.01');
+    await t.enterText(find.widgetWithText(ExTextField, s.cash(0)), '100.01');
     await t.pump();
     expect(find.textContaining('33.34'), findsWidgets);
     expect(find.textContaining('33.33'), findsWidgets);
     await t.tap(find.text('Own shares'));
     await t.pump();
-    await t.enterText(find.widgetWithText(TextField, '0.00').first, '50');
+    await t.enterText(find.widgetWithText(ExTextField, '0.00').first, '50');
     await t.pump();
     expect(find.textContaining('more than zero'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, '0.00').at(1), '30');
-    await t.enterText(find.widgetWithText(TextField, '0.00').at(1), '30');
+    await t.enterText(find.widgetWithText(ExTextField, '0.00').at(1), '30');
+    await t.enterText(find.widgetWithText(ExTextField, '0.00').at(1), '30');
     await t.pump();
   });
 }

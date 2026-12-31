@@ -147,9 +147,9 @@ class _CasesPageState extends State<CasesPage> {
       builder: (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Field(label: 'Name', child: TextField(controller: name, decoration: box(hint: 'For example: Warning'))),
-          Field(label: 'Level', hint: '0 to 20, higher is heavier', child: TextField(controller: rank, keyboardType: TextInputType.number, decoration: box(hint: '1'))),
-          Field(label: 'What it means', child: TextField(controller: about, decoration: box(hint: 'Optional'))),
+          Field(label: 'Name', child: ExTextField(controller: name, decoration: box(hint: 'For example: Warning'))),
+          Field(label: 'Level', hint: '0 to 20, higher is heavier', child: ExTextField(controller: rank, keyboardType: TextInputType.number, decoration: box(hint: '1'))),
+          Field(label: 'What it means', child: ExTextField(controller: about, decoration: box(hint: 'Optional'))),
           SheetButtons(
             primary: 'Save',
             onPrimary: () {
@@ -232,7 +232,7 @@ class _CaseFormPageState extends State<CaseFormPage> {
         const SizedBox(height: 14),
         FormWidth(
           children: [
-            Field(label: 'What happened', child: TextField(controller: what, minLines: 2, maxLines: 6, decoration: box(hint: 'Say what happened, not who is to blame'), onChanged: (_) => setState(() {}))),
+            Field(label: 'What happened', child: ExTextField(controller: what, minLines: 2, maxLines: 6, decoration: box(hint: 'Say what happened, not who is to blame'), onChanged: (_) => setState(() {}))),
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: WordSelect(label: 'Where', value: place.text.isEmpty ? null : place.text, options: incidentPlaces, used: used(School.of(context).db, 'cases', 'place'), clearLabel: 'Not said', onChanged: (v) => setState(() => place.text = v ?? '')),
@@ -242,8 +242,8 @@ class _CaseFormPageState extends State<CaseFormPage> {
               child: PickField(
                 value: shortDate(when_.millisecondsSinceEpoch),
                 icon: Icons.event,
-                onTap: () async {
-                  final d = await showDatePicker(context: context, initialDate: when_, firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime.now());
+                onTapAt: (box) async {
+                  final d = await pickDate(box, title: 'When', initial: when_, first: DateTime.now().subtract(const Duration(days: 365)), last: DateTime.now());
                   if (d != null) setState(() => when_ = d);
                 },
               ),
@@ -468,7 +468,7 @@ class CasePage extends StatelessWidget {
 
   Future<void> _hearing(BuildContext context, Map<String, Object?> c) async {
     final s = School.of(context);
-    final d = await showDatePicker(context: context, initialDate: DateTime.now(), firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime.now().add(const Duration(days: 365)));
+    final d = await pickDate(context, title: 'Hearing', initial: DateTime.now(), first: DateTime.now().subtract(const Duration(days: 365)), last: DateTime.now().add(const Duration(days: 365)));
     if (d == null) return;
     s.sync.act('cases', 'hearing', CasesHearing(id: id, hearing: Int64(d.millisecondsSinceEpoch)), what: 'Set the hearing', local: (l) => upd(l, s.db, 'cases', {'id': id, 'hearing': d.millisecondsSinceEpoch}));
   }
@@ -482,7 +482,7 @@ class CasePage extends StatelessWidget {
       builder: (x) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Field(label: 'Decision', child: TextField(controller: t, minLines: 2, maxLines: 6, decoration: box(hint: 'What the school decided'))),
+          Field(label: 'Decision', child: ExTextField(controller: t, minLines: 2, maxLines: 6, decoration: box(hint: 'What the school decided'))),
           SheetButtons(
             primary: 'Save',
             onPrimary: () {
@@ -513,8 +513,8 @@ class CasePage extends StatelessWidget {
       builder: (x) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Field(label: 'From', child: TextField(controller: who, decoration: box(hint: 'Who said it'))),
-          Field(label: 'Said', child: TextField(controller: body, minLines: 2, maxLines: 6, decoration: box(hint: 'What they said'))),
+          Field(label: 'From', child: ExTextField(controller: who, decoration: box(hint: 'Who said it'))),
+          Field(label: 'Said', child: ExTextField(controller: body, minLines: 2, maxLines: 6, decoration: box(hint: 'What they said'))),
           SheetButtons(
             primary: 'Add',
             onPrimary: () {
@@ -543,7 +543,7 @@ class CasePage extends StatelessWidget {
           children: [
             for (final p in people) Choice(title: '${p['sname']}', meta: "Student's guardian", selected: who == p, onTap: () => set(() => who = p)),
             Field(label: 'How', child: Wrap(spacing: 8, children: [for (var i = 0; i < contactKinds.length; i++) Toggle(contactKinds[i], on: kind == i, onTap: () => set(() => kind = i))])),
-            Field(label: 'What was said', child: TextField(controller: note, minLines: 2, maxLines: 5, decoration: box(hint: 'What was said or agreed'))),
+            Field(label: 'What was said', child: ExTextField(controller: note, minLines: 2, maxLines: 5, decoration: box(hint: 'What was said or agreed'))),
             SheetButtons(
               primary: 'Log',
               onPrimary: () {

@@ -1,5 +1,6 @@
 // The library's quantities: a list that says Total, Available and Loaned, Edit quantity (more copies: one action, codes made by the school;
 // fewer: only copies on the shelf, and it says when more are out), and a new book that asks how many copies there are.
+import 'package:eduxal_core/eduxal_core.dart' show ExTextField;
 import 'dart:convert';
 
 import 'package:eduxal_school/proto/actions.pb.dart' show CopiesMake, CopiesWithdraw;
@@ -62,10 +63,10 @@ void main() {
     await t.tap(find.byTooltip('Edit quantity'));
     await settle(t);
     expect(find.textContaining('Total 3 · On the shelf 2 · Out 1'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, 'Total copies'), '8');
+    await t.enterText(find.widgetWithText(ExTextField, 'Total copies'), '8');
     await t.pumpAndSettle();
     expect(find.text('Adds 5 copies, each with its own code.'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, 'Code starts with (optional)'), 'ATL-');
+    await t.enterText(find.widgetWithText(ExTextField, 'Code starts with (optional)'), 'ATL-');
     await t.tap(find.text('Add copies'));
     await settle(t);
     final p = pending(school);
@@ -86,7 +87,7 @@ void main() {
     await settle(t);
     await t.tap(find.byTooltip('Edit quantity'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Total copies'), '1');
+    await t.enterText(find.widgetWithText(ExTextField, 'Total copies'), '1');
     await t.pumpAndSettle();
     expect(find.textContaining('Only 3 copies are on the shelf: 3 will be withdrawn. 1 more is out, lost or damaged and stays.'), findsOneWidget);
     await t.tap(find.text('Withdraw copies'));
@@ -106,7 +107,7 @@ void main() {
     await settle(t);
     await t.tap(find.byTooltip('Edit quantity'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Total copies'), '1');
+    await t.enterText(find.widgetWithText(ExTextField, 'Total copies'), '1');
     await t.pumpAndSettle();
     final button = t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Withdraw copies'));
     expect(button.onPressed, isNull);

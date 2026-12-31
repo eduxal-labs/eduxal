@@ -385,7 +385,7 @@ class _SchoolRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (sync.downloading) ...[const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(minHeight: 3))],
+                    if (sync.downloading) ...[const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(4), child: const ExBar(minHeight: 3))],
                   ],
                 ),
               ),
@@ -408,7 +408,7 @@ class NeedsBadge extends StatelessWidget {
   final String school;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => ExHint(
     message: '$count need you',
     child: Semantics(
       button: true,
@@ -426,7 +426,7 @@ class NeedsBadge extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minWidth: 22),
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: Ex.red, borderRadius: BorderRadius.circular(Rad.badge)),
             child: Text(
               '$count',
               textAlign: TextAlign.center,
