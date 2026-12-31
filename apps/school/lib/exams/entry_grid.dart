@@ -200,7 +200,7 @@ class EntryGridState extends State<EntryGrid> {
     final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
     final rowH = (scale > 1.25 ? 60.0 + 18 * (scale - 1) * 2 : 60.0);
     final nameW = (118 * scale.clamp(1.0, 1.7)).toDouble();
-    final colW = (82 * scale.clamp(1.0, 1.7)).toDouble();
+    final colW = (100 * scale.clamp(1.0, 1.7)).toDouble();
     final headH = 66.0 * scale.clamp(1.0, 1.8);
     final cols = widget.cols;
     Widget head(GridCol c) => Container(
@@ -212,7 +212,7 @@ class EntryGridState extends State<EntryGrid> {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(c.head, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 12.5, weight: FontWeight.w600)),
+          Text(c.head, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 12, weight: FontWeight.w600)),
           if (c.marks > 0) Text('out of ${c.marks}', maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 11.5, color: kMuted)),
         ],
       ),

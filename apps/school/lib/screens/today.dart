@@ -2,6 +2,7 @@
 // rail (your day, notices). Single page (guardians, staff with no role): child chips on top, the
 // Needs you strip, then notices, with no bar.
 
+import '../exams/duties.dart' show DutiesCard;
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
@@ -75,6 +76,7 @@ class TodayScreen extends StatelessWidget {
                   if (single && s.access.hasChildren) ...[const SizedBox(height: 14), const children.ChildChips()],
                   const FirstRunTips(),
                   if (cur != null || next != null) ...[const SizedBox(height: 16), NowCard(current: cur, next: next)],
+      const DutiesCard(),
                   if (glance != null && !glance.isEmpty) ...[const SizedBox(height: 16), GlanceView(glance: glance)],
                   Group(title: 'Not applied', children: rows(data.rejected)),
                   Group(title: 'Needs you', children: rows(data.needs)),

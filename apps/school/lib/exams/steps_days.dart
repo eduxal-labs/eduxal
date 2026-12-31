@@ -39,10 +39,13 @@ class DayPicker extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final cell = 44.0 > box.maxWidth / 7 ? 44.0 : box.maxWidth / 7;
-        return OverflowBox(
-          minWidth: cell * 7,
-          maxWidth: cell * 7,
-          child: Column(
+        return UnconstrainedBox(
+          alignment: Alignment.topCenter,
+          constrainedAxis: Axis.vertical,
+          clipBehavior: Clip.none,
+          child: SizedBox(
+            width: cell * 7,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final m in months) ...[
@@ -64,6 +67,7 @@ class DayPicker extends StatelessWidget {
                   }(),
               ],
             ],
+            ),
           ),
         );
       },

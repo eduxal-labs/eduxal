@@ -4,6 +4,7 @@
 // The single page (guardian-only users, no bar) shows the same through ChildChips and
 // ChildSummary. Everything is read from the school's tables on this device.
 
+import '../exams/duties.dart' show childExamRow;
 import 'care_family.dart';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -289,6 +290,7 @@ class KidView {
       children: [
         Item(icon: Icons.fact_check_outlined, title: 'Attendance', meta: attendanceLine, onTap: () => openAttendance(context, k.id)),
         Item(icon: Icons.calendar_view_week_outlined, title: 'Timetable', meta: timetableLine, onTap: () => openTimetable(context, k.id)),
+        ?childExamRow(context, k.id),
         Item(
           icon: Icons.receipt_long_outlined,
           title: 'Fees and receipts',

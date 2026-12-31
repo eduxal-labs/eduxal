@@ -3,6 +3,10 @@ import 'dart:convert';
 
 import 'package:eduxal_school/data/db.dart';
 import 'package:eduxal_school/data/ids.dart';
+import 'package:eduxal_school/exams/exam_tt.dart';
+import 'package:eduxal_school/exams/generate_exam.dart';
+import 'package:eduxal_school/exams/plan.dart';
+import 'package:eduxal_school/exams/solver.dart';
 import 'package:eduxal_school/ui/scope.dart';
 
 import '../support/harness.dart';
@@ -41,3 +45,23 @@ String keptExam(Db db, {String name = 'Mid term', List<(String, dynamic, dynamic
 }
 
 String paperId(int i) => hexOf(eid(910 + i));
+
+/// An automatic exam with its steps done, its exam timetable made and saved on the device (as it is after "Save as a draft").
+Future<String> autoExam(SchoolCtx s, {bool publish = false, int weeks = 2}) async {
+  final db = s.db;
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final d0 = DateTime.utc(DateTime.now().year + 1, 2, 1).millisecondsSinceEpoch;
+  final id = eid(800);
+  final plan = startingPlan(db, termNumber: 1);
+  plan.invigilators = [for (final x in staffPool(db)) x.$1];
+  final starts = d0, ends = d0 + (weeks * 7 - 3) * day;
+  insertRow(db, 'exams', {'id': id, 'name': 'End of term', 'term': X.term, 'starts': starts, 'ends': ends + day - 1, 'status': 0, 'staff': X.office, 'created': now, 'updated': now, 'kind': 1});
+  insertRow(db, 'exam_setups', {'exam': id, 'kind': 1, 'step': 7, 'plan': plan.encode(), 'staff': X.office, 'created': now, 'updated': now});
+  db.touch({'exams', 'exam_setups'});
+  final input = buildInput(db, plan, starts: starts, ends: ends);
+  final r = solveExam(input);
+  saveExamTimetable(s, hexOf(id), plan, input, r, before: loadExamTt(db, hexOf(id)));
+  if (publish) db.execute('UPDATE exams SET timetable = ?, status = 1 WHERE id = ?', [now, id]);
+  db.touch({'exams', 'exam_sittings', 'exam_duties', 'papers'});
+  return hexOf(id);
+}

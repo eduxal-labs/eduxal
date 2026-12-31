@@ -148,7 +148,7 @@ class FillTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
-    final nameW = 104.0 * scale.clamp(1.0, 1.6), cellW = 76.0 * scale.clamp(1.0, 1.6), rowH = 48.0 * (scale > 1.3 ? 1.4 : 1.0);
+    final nameW = 104.0 * scale.clamp(1.0, 1.6), cellW = 96.0 * scale.clamp(1.0, 1.6), rowH = 48.0 * (scale > 1.3 ? 1.4 : 1.0);
     final cols = [for (final p in papers) p];
     return Group(
       title: 'How much is in',
