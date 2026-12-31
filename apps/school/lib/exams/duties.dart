@@ -14,6 +14,7 @@ import '../ui/scope.dart';
 import 'exam_tt.dart';
 import 'solver.dart' show dateWords;
 import 'tt_views.dart';
+import 'types_data.dart' show examTakers, examTypeOf, typeSupplementary;
 
 /// The exams (published) the person has duties in, with how many each, from today on.
 List<(String, String, int)> examsWithDuties(Db db, String me) {
@@ -96,24 +97,34 @@ class MyDutiesPage extends StatelessWidget {
   }
 }
 
-/// A child's exam timetable: the published sittings of the child's grade for the subjects the child takes, with the room of the child's class.
+/// The published exam timetables of a child: the sittings of the child's grade for the subjects the child takes (of a supplementary exam only those the child is on
+/// the list for), with the room of the child's class. An exam that has nothing for the child is not there.
+List<(String, ExamTt)> childExams(Db db, String kid) {
+  final k = kidOf(db, kid);
+  if (k == null || k.grade == null || !db.hasTable('exam_sittings')) return const [];
+  final takes = Takes.of(db);
+  final out = <(String, ExamTt)>[];
+  for (final e in db.select('SELECT id, name, type FROM exams WHERE timetable IS NOT NULL ORDER BY starts')) {
+    final id = hexOf(e['id']);
+    final tt = loadExamTt(db, id);
+    final list = examTypeOf(e) == typeSupplementary ? {for (final t in examTakers(db, id)) if (t.student == kid) t.subject} : null;
+    final mine = ExamTt(tt.exam, [for (final x in tt.sittings) if (x.paper.grade == k.grade && takes.takes(kid, x.paper.subject) && (list == null || list.contains(x.paper.subject))) x], [for (final d in tt.duties) if (d.stream == k.stream) d]);
+    if (!mine.isEmpty) out.add(((e['name'] as String?) ?? 'Exam', mine));
+  }
+  return out;
+}
+
+/// A child's exam timetable.
 class ChildExamPage extends StatelessWidget {
   const ChildExamPage({super.key, required this.kid});
   final String kid;
   @override
   Widget build(BuildContext context) => SchoolWatch<(String, List<(String, ExamTt)>)?>(
-    tables: const {'exam_sittings', 'exam_duties', 'exams', 'papers', 'takes', 'placements', 'subjects'},
+    tables: const {'exam_sittings', 'exam_duties', 'exams', 'papers', 'takes', 'placements', 'subjects', 'exam_takers'},
     query: (db, s) {
       final k = kidOf(db, kid);
       if (k == null || k.grade == null) return null;
-      final takes = Takes.of(db);
-      final out = <(String, ExamTt)>[];
-      for (final e in db.select('SELECT id, name FROM exams WHERE timetable IS NOT NULL ORDER BY starts')) {
-        final tt = loadExamTt(db, hexOf(e['id']));
-        final mine = ExamTt(tt.exam, [for (final x in tt.sittings) if (x.paper.grade == k.grade && takes.takes(kid, x.paper.subject)) x], [for (final d in tt.duties) if (d.stream == k.stream) d]);
-        if (!mine.isEmpty) out.add(((e['name'] as String?) ?? 'Exam', mine));
-      }
-      return (k.first, out);
+      return (k.first, childExams(db, kid));
     },
     builder: (context, v) {
       if (v == null) return const DrillPage(title: 'Exam timetable', children: [Note('This child is not on this device.', tint: Tint.muted)]);
@@ -141,11 +152,7 @@ class ChildExamPage extends StatelessWidget {
 
 /// The row on a child's page, only when an exam timetable is published for them.
 Widget? childExamRow(BuildContext context, String kid) {
-  final s = School.of(context);
-  if (!s.db.hasTable('exam_sittings')) return null;
-  final k = kidOf(s.db, kid);
-  if (k?.grade == null) return null;
-  final n = s.db.count('SELECT count(*) FROM exam_sittings x JOIN exams e ON e.id = x.exam JOIN papers p ON p.id = x.paper WHERE e.timetable IS NOT NULL AND p.grade = ?', [bytesOf(k!.grade!)]);
+  final n = childExams(School.of(context).db, kid).fold<int>(0, (n, e) => n + e.$2.sittings.length);
   if (n == 0) return null;
   return Item(icon: Icons.event_note_outlined, title: 'Exam timetable', meta: plural(n, 'paper'), onTap: () => go(context, ChildExamPage(kid: kid)));
 }

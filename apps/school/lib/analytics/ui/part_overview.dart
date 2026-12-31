@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../../ui/charts.dart';
 import '../../ui/kit.dart';
 import '../attention.dart';
-import '../insights.dart';
+import '../engine.dart';
+import '../insights.dart' hide plural;
 import '../model.dart';
 import '../series.dart';
 import 'common.dart';
@@ -22,7 +23,10 @@ class OverviewPart extends StatelessWidget {
     final e = sel.exam, gid = sel.grade;
     if (e == null || gid == null) return const SizedBox.shrink();
     final g = c.lens.grade(e, gid);
-    if (g == null) return const Padding(padding: EdgeInsets.only(top: 20), child: Note('This exam has no papers for this grade.', tint: Tint.muted));
+    if (g == null) return const Padding(padding: EdgeInsets.only(top: 20), child: Note('This exam has no marks for this grade.', tint: Tint.muted));
+    // whole-class (or whole-grade) figures only for those who see all of it; the others are shown the way to their own subjects
+    if (!(c.reach.everything || (sel.cls == null ? c.reach.seesGrade(gid) : c.reach.seesClass(sel.cls!)))) return _Own(env: env, g: g);
+    if (g.second) return _SecondChance(env: env, g: g);
     final v = Viz.of(context);
     final cr = sel.cls == null ? null : g.classes[sel.cls];
     final scope = cr?.students ?? g.students;
@@ -84,10 +88,10 @@ class OverviewPart extends StatelessWidget {
             label: 'Mean',
             value: stat.n == 0 ? '—' : pc(stat.mean, digits: 1),
             change: change,
-            note: before == null ? 'The first exam with marks' : 'Since ${c.ds.examTitle(before)}',
+            note: before == null ? (g.blend ? 'Worked out from other exams' : 'The first exam with marks') : 'Since ${c.ds.examTitle(before)}',
             fig: Fig('Mean of $what', stat.n == 0 ? '—' : pc(stat.mean, digits: 1), [
               'The mean of ${students(stat.n)}\'s means: each student\'s mean is the mean of their subject scores.',
-              'Marks of papers said to be missed are left out, never counted as 0.',
+              g.blend ? 'A subject with too little to work a mark out is left out, never counted as 0.' : 'Marks of papers said to be missed are left out, never counted as 0.',
               if (prevStat != null && prevStat.n > 0) '${c.ds.examTitle(before!)}: ${pc(prevStat.mean, digits: 1)} over ${students(prevStat.n)}.',
               if (moved != null && moved.n > 0) 'The same ${moved.n} students in both exams: ${signed(moved.mean, digits: 1)} points on average (${moved.up} up, ${moved.down} down).',
             ]),
@@ -106,17 +110,17 @@ class OverviewPart extends StatelessWidget {
             label: 'Marks missing',
             value: '$missing',
             color: missing > 0 ? v.bad : null,
-            note: missing == 0 ? 'Every mark is in' : 'Papers with no mark and no absence',
+            note: missing == 0 ? 'Every mark is in' : (g.blend ? 'Too little to work them out' : 'Papers with no mark and no absence'),
             fig: Fig('Marks missing', '$missing', [
-              'A paper a student should have sat, with no mark and not said to be absent.',
+              g.blend ? 'A subject a student takes, with too little in the exams this one is made of to work a mark out.' : 'A paper a student should have sat, with no mark and not said to be absent.',
               'Until they are in, the means above are of the marks that are there.',
             ]),
           ),
-          if (meanPoints != null && lines.isNotEmpty)
+          if (meanPoints != null && lines.isNotEmpty && g.scale.bands.isNotEmpty)
             Figure(
               label: 'Mean points',
               value: meanPoints.toStringAsFixed(1),
-              note: 'Over ${lines.reduce((a, b) => a > b ? a : b)} subjects',
+              note: 'Over ${plural(lines.reduce((a, b) => a > b ? a : b), 'subject')}',
               fig: Fig('Mean points', meanPoints.toStringAsFixed(1), [
                 'Each subject score has a grade, and each grade is worth points on the school\'s scale.',
                 'A student\'s points are the sum over their subjects; this is the mean of ${students(points.length)}.',
@@ -146,10 +150,88 @@ class OverviewPart extends StatelessWidget {
   }
 }
 
+/// Someone who sees some classes or subjects of the grade but not all of it: their classes, and the subjects they see in each with their mean.
+class _Own extends StatelessWidget {
+  const _Own({required this.env, required this.g});
+  final Env env;
+  final GradeResult g;
+  @override
+  Widget build(BuildContext context) {
+    final c = env.c, sel = env.sel;
+    final classes = [for (final k in c.classes(g.grade.id)) if (sel.cls == null || k.id == sel.cls) k];
+    final rows = <Widget>[];
+    for (final k in classes) {
+      final cr = g.classes[k.id];
+      if (cr == null) continue;
+      if (c.reach.seesClass(k.id)) {
+        rows.add(Item(icon: LucideIcons.users, title: k.name, meta: cr.stat.n == 0 ? 'No marks yet' : '${students(cr.stat.n)} · mean ${pc(cr.stat.mean, digits: 1)}', chevron: true, onTap: () => env.open(PageTab.overview, cls: k.id)));
+        continue;
+      }
+      for (final s in c.subjects(sel.exam!, g.grade.id, cls: k.id)) {
+        final st = cr.subjects[s.id];
+        if (st == null || st.taken == 0) continue;
+        rows.add(Item(icon: LucideIcons.bookOpen, title: '${s.name} · ${k.name}', meta: st.stat.n == 0 ? 'No marks yet' : '${students(st.stat.n)} · mean ${pc(st.stat.mean, digits: 1)}', chevron: true, onTap: () => env.open(PageTab.subject, cls: k.id, subject: s.id)));
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: rows.isEmpty
+          ? const Note('No marks you may see in this exam yet.', tint: Tint.muted)
+          : Block(title: 'What you see of this exam', about: 'Your classes and the subjects you teach. Tap one to open it.', child: Column(children: rows)),
+    );
+  }
+}
+
+/// A supplementary exam: how the second chance went, for its own students only.
+class _SecondChance extends StatelessWidget {
+  const _SecondChance({required this.env, required this.g});
+  final Env env;
+  final GradeResult g;
+  @override
+  Widget build(BuildContext context) {
+    final c = env.c, sel = env.sel;
+    final v = Viz.of(context);
+    final sc = secondChance(c.ds, g, cls: sel.cls, sees: c.reach.seesSubject);
+    final a = sc.firstMean, b = sc.secondMean;
+    final rows = [...sc.rows]..sort((x, y) => '${c.ds.student(x.student)?.name}${c.name(x.subject)}'.compareTo('${c.ds.student(y.student)?.name}${c.name(y.subject)}'));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 14),
+        for (final i in c.sentences(sel).take(4)) Padding(padding: const EdgeInsets.only(bottom: 8), child: SentenceCard(i, onOpen: (x) => env.open(x.part == Part.subject ? PageTab.subject : PageTab.klass))),
+        const SizedBox(height: 10),
+        FigureGrid([
+          Figure(label: 'Second marks in', value: '${sc.sat} of ${sc.rows.length}', note: [if (sc.absent > 0) '${sc.absent} absent', if (sc.waiting > 0) '${sc.waiting} still to come'].join(' · ')),
+          Figure(label: 'First mark, on average', value: a == null ? '—' : pc(a, digits: 1), note: 'Of those with both marks'),
+          Figure(label: 'Second mark, on average', value: b == null ? '—' : pc(b, digits: 1), change: a == null || b == null ? null : b - a, note: 'The same students'),
+          Figure(label: 'Count for more now', value: '${sc.raised}', note: sc.lowered > 0 ? '${sc.lowered} count for less' : 'None counts for less'),
+        ]),
+        Block(
+          title: 'First and second mark',
+          about: 'Each student in each subject on the list. The mark that counts follows the rule the school chose for this exam.',
+          child: Column(
+            children: [
+              for (final r in rows)
+                Item(
+                  icon: LucideIcons.user,
+                  title: c.ds.student(r.student)?.name ?? 'Student',
+                  meta: '${c.name(r.subject)} · ${c.name(r.cls)}\nFirst ${r.first == null ? 'none' : pc(r.first, digits: 1)} · second ${r.second != null ? pc(r.second, digits: 1) : (r.absent ? 'absent' : 'not in yet')}',
+                  right: r.counts == null ? null : 'Counts ${pc(r.counts, digits: 1)}',
+                  rightTint: r.counts != null && (r.first == null || r.counts! > r.first!) ? Tint.teal : Tint.muted,
+                ),
+              if (rows.isEmpty) Text('Nobody is on the list here.', style: Ex.text(size: 14, color: v.muted)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Next extends StatelessWidget {
   const _Next({required this.env, required this.g});
   final Env env;
-  final dynamic g;
+  final GradeResult g;
   @override
   Widget build(BuildContext context) {
     final c = env.c, sel = env.sel;
@@ -167,7 +249,7 @@ class _Next extends StatelessWidget {
             if (att.count(why, cls: sel.cls) > 0)
               Item(
                 icon: LucideIcons.userSearch,
-                title: why.title,
+                title: why.titleIn(g),
                 meta: '${students(att.count(why, cls: sel.cls))} · see the reason for each',
                 chevron: true,
                 onTap: () => env.open(PageTab.attention),

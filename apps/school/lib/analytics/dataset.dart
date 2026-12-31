@@ -56,7 +56,7 @@ class ATerm {
 }
 
 class AExam {
-  const AExam(this.id, this.name, this.term, this.starts, this.status);
+  const AExam(this.id, this.name, this.term, this.starts, this.status, {this.type = 1, this.sources = const [], this.weights = const []});
   final String id;
   final String name;
   final String term;
@@ -64,6 +64,32 @@ class AExam {
 
   /// 0 draft, 1 scheduled, 2 running, 3 marking, 4 finished (published).
   final int status;
+
+  /// 1 written test, 2 consolidated exam, 3 supplementary exam, 4 year average.
+  final int type;
+
+  /// The exams a consolidated exam or a year average is made of, or the exam a supplementary exam is a second chance for.
+  final List<String> sources;
+
+  /// The weight of each source (hundredths of a percent), for a consolidated exam or a year average.
+  final List<int> weights;
+
+  /// Nothing is sat: the marks are worked out from other exams.
+  bool get blend => type == 2 || type == 4;
+
+  /// A second chance for some students: never set against a whole class or another exam.
+  bool get second => type == 3;
+  bool get written => !blend && !second;
+}
+
+/// The mark of one student and subject in a consolidated, supplementary or year exam. [first] and [second]: the two marks of a supplementary exam.
+class AMark {
+  const AMark(this.student, this.subject, this.mark, {this.first, this.second});
+  final String student;
+  final String subject;
+  final int? mark;
+  final int? first;
+  final int? second;
 }
 
 class APaper {
@@ -171,6 +197,10 @@ class Dataset {
     this.topics = const [],
     this.mastery = const {},
     bool Function(String student, String subject)? takes,
+    this.marks = const {},
+    this.markSubjects = const {},
+    this.takers = const {},
+    this.markSource,
     this.sittingSource,
     this.reportsOfExamSource,
     this.reportsOfStudentSource,
@@ -216,6 +246,16 @@ class Dataset {
   final Set<String> absences;
   final List<APlacement> placements;
   final List<AReport> reports;
+
+  /// exam -> the marks worked out for it (a consolidated, supplementary or year exam).
+  final Map<String, List<AMark>> marks;
+
+  /// exam -> the subjects it has worked out marks in, when the marks themselves are read later ([markSource]).
+  final Map<String, Set<String>> markSubjects;
+
+  /// A supplementary exam -> "student|subject" of those on its list.
+  final Map<String, Set<String>> takers;
+  final List<AMark> Function(String exam)? markSource;
 
   /// Where marks, cards and mastery are read from when they are first needed (a school's database), so that opening one exam does not
   /// read all of them. With none, the lists given to the constructor are all there is.
@@ -311,8 +351,49 @@ class Dataset {
 
   Scale scaleOf(String grade) => scales[_grade[grade]?.curriculum] ?? Scale.none;
 
-  /// Exams that have papers, oldest first.
-  List<AExam> get examsInOrder => [for (final e in exams) if (papersOf(e.id).isNotEmpty) e]..sort((a, b) => a.starts.compareTo(b.starts));
+  final _marksOf = <String, List<AMark>>{};
+
+  /// The worked out marks of a consolidated, supplementary or year exam.
+  List<AMark> marksOf(String exam) => markSource == null ? (marks[exam] ?? const []) : _marksOf.putIfAbsent(exam, () => markSource!(exam));
+
+  final _subjectsIn = <String, Set<String>>{};
+
+  /// The subjects of an exam: those of its papers, or those it has worked out marks in. A subject without exams is never one of them.
+  Set<String> subjectsIn(String exam) => _subjectsIn.putIfAbsent(exam, () {
+    final Iterable<String> ids = (_exam[exam]?.blend ?? false)
+        ? (markSubjects[exam] ?? {for (final m in marks[exam] ?? const <AMark>[]) if (m.mark != null) m.subject})
+        : [for (final p in papersOf(exam)) p.subject];
+    return {for (final s in ids) if (_subject[s] != null && _subject[s]!.exams) s};
+  });
+
+  /// The grades of an exam.
+  Set<String> gradesIn(String exam) => {
+    if (!(_exam[exam]?.blend ?? false)) for (final p in papersOf(exam)) if (_subject[p.subject]?.exams != false) p.grade,
+    if (_exam[exam]?.blend ?? false) for (final s in subjectsIn(exam)) _subject[s]!.grade,
+  };
+
+  /// Every exam there is something to show of, of any type, oldest first.
+  late final List<AExam> allExams = [for (final e in exams) if (gradesIn(e.id).isNotEmpty) e]..sort((a, b) => a.starts.compareTo(b.starts));
+
+  /// Does an exam count beside the others, in a line over time or as the exam before? A written test does. A consolidated exam or a year average does only
+  /// when none of the exams it is made of is here (its parts would be counted twice), and a supplementary exam never does: only some students sat it.
+  bool countsAlone(AExam e) {
+    if (e.written) return true;
+    if (e.second) return false;
+    final seen = <String>{e.id}, todo = [...e.sources];
+    while (todo.isNotEmpty) {
+      final id = todo.removeLast();
+      if (!seen.add(id)) continue;
+      final x = _exam[id];
+      if (x == null) continue;
+      if (gradesIn(id).isNotEmpty) return false;
+      todo.addAll(x.sources);
+    }
+    return true;
+  }
+
+  /// Exams that stand on their own beside each other (see [countsAlone]), oldest first.
+  late final List<AExam> examsInOrder = [for (final e in allExams) if (countsAlone(e)) e];
 
   late final Map<String, String?> _placeOf = _places();
 

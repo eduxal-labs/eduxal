@@ -415,8 +415,38 @@ Map<String, Map<int, List<(int, int)>>> lessonsByTeacher(Db db, Set<String> inEx
   return out;
 }
 
+/// The sittings of other exams whose exam timetable is out and that are not finished, between two dates: who sits and who invigilates them.
+List<XBusy> otherExams(Db db, String? exam, int from, int to) {
+  if (!db.hasTable('exam_sittings')) return const [];
+  final rows = db.select(
+    '''SELECT x.id, x.day, x.starts, x.ends, e.id AS exam, e.name, p.grade, p.subject FROM exam_sittings x JOIN exams e ON e.id = x.exam JOIN papers p ON p.id = x.paper
+       WHERE e.timetable IS NOT NULL AND e.status < 4 AND x.day >= ? AND x.day <= ?${exam == null ? '' : ' AND e.id <> ?'}''',
+    [from, to, if (exam != null) bytesOf(exam)],
+  );
+  if (rows.isEmpty) return const [];
+  final takes = Takes.of(db);
+  final kids = <String, List<String>>{};
+  List<String> of(String grade) => kids[grade] ??= [for (final c in classesOfGrade(db, grade)) for (final k in classStudents(db, c.id)) k.id];
+  final lists = <String, Map<String, Set<String>>?>{};
+  return [
+    for (final r in rows)
+      () {
+        final id = hexOf(r['exam']), subject = hexOf(r['subject']);
+        final list = lists.putIfAbsent(id, () => suppListOf(db, id));
+        return XBusy(
+          exam: (r['name'] as String?) ?? 'another exam',
+          date: (r['day'] as int?) ?? 0,
+          starts: (r['starts'] as int?) ?? 0,
+          ends: (r['ends'] as int?) ?? 0,
+          students: {for (final k in of(hexOf(r['grade']))) if (takes.takes(k, subject) && onList(list, k, subject)) k},
+          staff: {for (final d in db.select('SELECT invigilator FROM exam_duties WHERE sitting = ? AND invigilator IS NOT NULL', [r['id']])) hexOf(d['invigilator'])},
+        );
+      }(),
+  ];
+}
+
 /// The input of the solver, read from the plan and the school. [starts] and [ends] are the exam's first and last day.
-XInput buildInput(Db db, ExamPlan p, {required int starts, required int ends, int seed = 1, Map<String, XTime> keep = const {}, int effort = 1}) {
+XInput buildInput(Db db, ExamPlan p, {required int starts, required int ends, String? exam, int seed = 1, Map<String, XTime> keep = const {}, int effort = 1}) {
   final takes = Takes.of(db);
   // A supplementary exam: a student sits a subject only when on its list.
   final listed = <String, Set<String>>{};
@@ -479,7 +509,7 @@ XInput buildInput(Db db, ExamPlan p, {required int starts, required int ends, in
     for (final id in pool)
       if (names.containsKey(id)) XStaff(id: id, name: names[id]!, max: p.maxTimes, away: p.away[id] ?? const {}, lessons: lessons[id] ?? const {}, teaches: teaches[id] ?? const {}),
   ];
-  return XInput(days: days, papers: papers, classes: classes, staff: staff, rules: p.rules, keep: keep, seed: seed, effort: effort);
+  return XInput(days: days, papers: papers, classes: classes, staff: staff, rules: p.rules, busy: otherExams(db, exam ?? p.suppExam, _dayOf(starts), ends), keep: keep, seed: seed, effort: effort);
 }
 
 String roomOf(ExamPlan p, Db db, String stream) => p.rooms[stream] ?? streamName(db, stream);

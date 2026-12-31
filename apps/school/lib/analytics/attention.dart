@@ -16,6 +16,9 @@ enum Why {
 
   const Why(this.title);
   final String title;
+
+  /// The title for an exam: nothing is sat in a consolidated exam or a year average, so nothing is missed in one.
+  String titleIn(GradeResult g) => this == Why.missed && g.blend ? 'A mark could not be worked out' : title;
 }
 
 /// A mean fall or rise of at least this (hundredths) is worth a list.
@@ -109,7 +112,12 @@ Attention attentionFor(Dataset ds, GradeResult g, {GradeResult? before, String? 
           'Meet the family. Choose the one or two subjects to lift first, and ask for help from the class teacher.', failing.length * 1000 + (passLine * failing.length - failing.fold<int>(0, (a, e) => a + e.value.score)) / 100,
           subjects: [for (final e in failing) e.key]));
     }
-    if (s.misses.isNotEmpty) {
+    if (s.misses.isNotEmpty && g.blend) {
+      // nothing is sat: too little of the exams it is made of is there
+      final words = [for (final m in s.misses) name(m.subject)];
+      add(Flag(Why.missed, s, 'No mark could be worked out in ${words.take(4).join(', ')}${words.length > 4 ? ' and more' : ''}: too little of the exams it is made of is there',
+          'Look at the exams it is made of: a mark may still be missing, or the student may need a second chance.', s.misses.length.toDouble()));
+    } else if (s.misses.isNotEmpty) {
       final words = [for (final m in s.misses) '${name(m.subject)}${m.absent ? ' (absent)' : ' (no mark yet)'}'];
       add(Flag(Why.missed, s, '${s.misses.length == 1 ? 'Missed a paper' : 'Missed ${s.misses.length} papers'}: ${words.take(4).join(', ')}${words.length > 4 ? ' and more' : ''}',
           s.missing > 0 ? 'Enter the missing marks, or say the student was absent.' : 'Arrange a catch-up sitting; a mean without these papers does not tell the whole story.', s.misses.length + (s.missing > 0 ? 0.5 : 0)));

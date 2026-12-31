@@ -324,4 +324,43 @@ void main() {
       verify(m.input, res, staffed: res.unplaced.isEmpty);
     }
   });
+
+  test('another exam that is out: its students and invigilators are not free then, on many schools; and what cannot be placed says so', () {
+    for (var seed = 1; seed <= 25; seed++) {
+      final m = school(seed, weeks: 2);
+      final r = Random(seed);
+      final all = {for (final p in m.input.papers) ...p.students}.toList()..sort();
+      final busy = [
+        for (var i = 0; i < 6; i++)
+          () {
+            final d = m.input.days[r.nextInt(m.input.days.length)], sl = d.slots[r.nextInt(d.slots.length)];
+            return XBusy(exam: 'The mock', date: d.date, starts: sl.start, ends: sl.end, students: {for (final s in all) if (r.nextInt(12) == 0) s}, staff: {for (final s in m.input.staff) if (r.nextInt(4) == 0) s.id});
+          }(),
+      ];
+      final input = XInput(days: m.input.days, papers: m.input.papers, classes: m.input.classes, staff: m.input.staff, rules: m.input.rules, busy: busy, seed: seed);
+      final res = solveExam(input);
+      expect(clashes(input, res.sittings), isEmpty, reason: 'seed $seed');
+      final at = {for (final s in res.sittings) s.paper: s};
+      for (final d in res.duties) {
+        final s = at[d.paper]!;
+        expect(busy.any((b) => b.staff.contains(d.staff) && b.at(s.date, s.starts, s.ends)), isFalse, reason: 'seed $seed: ${d.staff} is in the other exam');
+        if (d.staff == null) expect(res.notes.any((n) => n.problem && n.paper == d.paper), isTrue, reason: 'a class without an invigilator is said');
+      }
+      expect(res.sittings.length + res.unplaced.length, input.papers.length);
+    }
+    // every session taken by the other exam
+    final day0 = XDay(monday, const [XSlot(480, 600)]);
+    final one = XPaper(id: 'p', grade: 'g', subject: 's', name: 'Form 1 Music', minutes: 60, students: const {'a'}, classes: const ['c']);
+    final none = solveExam(XInput(days: [day0], papers: [one], busy: [XBusy(exam: 'The mock', date: monday, starts: 480, ends: 600, students: const {'a'})]));
+    expect(none.unplaced.single.words, 'The students of Form 1 Music sit The mock in every session it fits.');
+    // moving a paper there by hand is refused in words
+    expect(checkMove(XInput(days: [day0], papers: [one], busy: [XBusy(exam: 'The mock', date: monday, starts: 480, ends: 600, students: const {'a'})]), const [], 'p', monday, 480, 540).single.words, contains('The mock'));
+  });
+
+  test('two papers asked to stay at one time are said to clash', () {
+    final a = XPaper(id: 'a', grade: 'g', subject: 's', name: 'A', minutes: 60, students: const {'x'}, classes: const ['c']);
+    final b = XPaper(id: 'b', grade: 'g', subject: 't', name: 'B', minutes: 60, students: const {'x'}, classes: const ['c']);
+    final res = solveExam(XInput(days: [XDay(monday, const [XSlot(480, 600)])], papers: [a, b], keep: {'a': XTime(monday, 480), 'b': XTime(monday, 480)}));
+    expect(res.notes.any((n) => n.problem && n.words.contains('at the same time')), isTrue);
+  });
 }

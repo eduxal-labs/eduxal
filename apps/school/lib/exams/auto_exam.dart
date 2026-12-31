@@ -6,6 +6,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../analytics/ui/analysis_page.dart' show openAnalysis;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../screens/exam_marks.dart' show ExamPage, deleteExamNow, examStates;
@@ -95,6 +96,7 @@ class AutoExamPage extends StatelessWidget {
           ],
           actions: [
             Tip(icon: Icons.calendar_month_outlined, label: 'Exam timetable', primary: true, onPressed: () => go(context, ExamTimetablePage(exam: exam))),
+            if (s.db.count('SELECT count(*) FROM results r JOIN papers p ON p.id = r.item WHERE p.exam = ? AND r.status >= 1', [bytesOf(exam)]) > 0) Tip(icon: LucideIcons.chartLine, label: 'Analysis', onPressed: () => openAnalysis(context, exam: exam)),
             if (canPublish && !published) Tip(icon: Icons.campaign_outlined, label: 'Publish', onPressed: () => _publish(context, name, true)),
             if (canPublish && published) Tip(icon: Icons.visibility_off_outlined, label: 'Take back', onPressed: () => _publish(context, name, false)),
             if (a.anywhere('exam_work', 'timetable')) Tip(icon: Icons.replay_outlined, label: 'Make again', onPressed: () => _again(context)),

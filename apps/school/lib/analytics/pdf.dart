@@ -254,9 +254,9 @@ Future<Uint8List> _gradePdf(Env env, GradeResult g, GradeResult? prev, String sc
     build: (x) => [
       _head(school, '${g.grade.name}: analysis of ${_t(exName)}', '${g.stat.n} students with marks'),
       pw.Row(children: [
-        _tile('Mean', pc(g.stat.mean, digits: 1), d == null ? 'First exam with marks' : '${signed(d, digits: 1)} points since the exam before'),
-        _tile('Mean points', points.isEmpty ? '-' : (points.reduce((a, b) => a + b) / points.length).toStringAsFixed(1), 'over ${g.subjects.length} subjects'),
-        _tile('Marks missing', '${g.missingMarks}', '${g.absentPapers} papers absent'),
+        _tile('Mean', pc(g.stat.mean, digits: 1), d == null ? (g.blend ? 'worked out from other exams' : 'First exam with marks') : '${signed(d, digits: 1)} points since the exam before'),
+        _tile('Mean points', points.isEmpty ? '-' : (points.reduce((a, b) => a + b) / points.length).toStringAsFixed(1), 'over ${plural(g.subjects.length, 'subject')}'),
+        _tile('Marks missing', '${g.missingMarks}', g.blend ? 'too little to work them out' : '${g.absentPapers} papers absent'),
         _tile('Spread', '${(g.stat.iqr / 100).toStringAsFixed(0)} pts', 'middle half ${pc(g.stat.q1)} to ${pc(g.stat.q3)}'),
       ]),
       _title('What matters'),
@@ -327,7 +327,7 @@ Future<Uint8List> _classPdf(Env env, GradeResult g, ClassResult cr, GradeResult?
   doc.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4.landscape,
     margin: const pw.EdgeInsets.fromLTRB(30, 28, 30, 28),
-    footer: (x) => _foot(x, 'Cells are shaded by grade and always show its letter. abs: absent (not counted as 0). none: no mark yet.'),
+    footer: (x) => _foot(x, 'Cells are shaded by grade and always show its letter. abs: absent (not counted as 0). none: ${g.blend ? 'too little to work a mark out' : 'no mark yet'}.${g.second ? ' Only the students on the list of this supplementary exam.' : ''}'),
     build: (x) => [
       _head(school, '${cr.cls.name}: mark list', '$exName · ${cr.stat.n} students · mean ${pc(cr.stat.mean, digits: 1)}'),
       pw.Table(
@@ -356,7 +356,7 @@ Future<Uint8List> _subjectPdf(Env env, GradeResult g, GradeResult? prev, String 
       _head(school, '${sr.subject.name}: analysis of ${_t(exName)}', g.grade.name),
       pw.Row(children: [
         _tile('Mean', stat.n == 0 ? '-' : pc(stat.mean, digits: 1), '${stat.n} students'),
-        _tile('Mean in marks', sr.meanMarks == null ? '-' : sr.meanMarks!.toStringAsFixed(1), sr.outOf == null ? 'papers differ' : 'of ${sr.outOf}'),
+        _tile('Mean in marks', sr.meanMarks == null ? '-' : sr.meanMarks!.toStringAsFixed(1), g.blend ? 'nothing is sat' : sr.outOf == null ? 'papers differ' : 'of ${sr.outOf}'),
         _tile('Spread', stat.n == 0 ? '-' : '${(stat.iqr / 100).toStringAsFixed(0)} pts', stat.n == 0 ? '' : 'middle half ${pc(stat.q1)} to ${pc(stat.q3)}'),
       ]),
       if (sentences.isNotEmpty) ...[_title('What matters'), _sentences(sentences)],
@@ -364,16 +364,16 @@ Future<Uint8List> _subjectPdf(Env env, GradeResult g, GradeResult? prev, String 
         _title('Papers side by side'),
         for (final p in sr.byPaper.entries) _bar(sr.paperNames[p.key] ?? 'Paper', p.value.n == 0 ? null : p.value.mean / 100, pc(p.value.mean, digits: 1), sub: '${sr.paperMarks[p.key]} marks'),
       ],
-      _title('Classes side by side'),
-      for (final k in visible)
+      if (!g.second) _title('Classes side by side'),
+      if (!g.second) for (final k in visible)
         if (sr.byClass[k.cls.id] case final st? when st.stat.n > 0) _bar(k.cls.name, st.stat.mean / 100, pc(st.stat.mean, digits: 1), sub: [ '${st.stat.n} students', ?c.teacher(k.cls.id, sid, g.grade.id)].join(' · '), mark: c.reach.seesGrade(g.grade.id) ? sr.grade.stat.mean / 100 : null),
-      _title('Value added'),
-      for (final k in visible)
+      if (!g.second) _title('Value added'),
+      if (!g.second) for (final k in visible)
         pw.Padding(
           padding: const pw.EdgeInsets.only(bottom: 5),
           child: () {
             final va = valueAdded(c.ds, g, sid, k.cls.id, before: prev);
-            final say = va.few ? 'Only ${va.n} students: too few to judge.' : va.vsOthers == null ? 'Not enough other subjects to compare.' : !va.clearOthers || va.vsOthers!.abs() < 100 ? 'About the same as in their other subjects (${signed(va.vsOthers, digits: 1)}).' : '${(va.vsOthers!.abs() / 100).toStringAsFixed(1)} points ${va.vsOthers! > 0 ? 'better' : 'worse'} than in their other subjects, set against the whole grade.';
+            final say = va.n == 0 ? 'No marks in other subjects to compare with.' : va.few ? 'Only ${va.n} students: too few to judge.' : va.vsOthers == null ? 'Not enough other subjects to compare.' : !va.clearOthers || va.vsOthers!.abs() < 100 ? 'About the same as in their other subjects (${signed(va.vsOthers, digits: 1)}).' : '${(va.vsOthers!.abs() / 100).toStringAsFixed(1)} points ${va.vsOthers! > 0 ? 'better' : 'worse'} than in their other subjects, set against the whole grade.';
             return pw.Text('${k.cls.name}: $say', style: pw.TextStyle(fontSize: 9.5, color: _ink));
           }(),
         ),
@@ -392,12 +392,12 @@ Future<Uint8List> _subjectPdf(Env env, GradeResult g, GradeResult? prev, String 
 Future<Uint8List> studentSheet(Env env, String student, String school, {bool family = false}) async {
   final c = env.c;
   final st = c.ds.student(student)!;
-  final history = family ? familyHistory(c.ds, student) : staffHistory(c.lens, student);
-  final p = profileOf(history, upTo: family ? null : env.sel.exam);
+  final history = family ? familyHistory(c.ds, student) : historyUpTo(staffHistory(c.lens, student), env.sel.exam == null ? null : c.ds.exam(env.sel.exam!));
+  final p = profileOf(history);
   final first = st.name.split(' ').first;
   final doc = await _doc(school, 'Progress sheet', st.name);
   final last = p.latest;
-  final sentences = studentInsights(history, first, staff: !family, upTo: family ? null : env.sel.exam, title: c.ds.examTitle);
+  final sentences = studentInsights(history, first, staff: !family, title: c.ds.examTitle);
   final f = forecast([for (final x in p.points) if (x.mean != null) x.mean!]);
   doc.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4,
@@ -441,7 +441,7 @@ Future<Uint8List> _attentionPdf(Env env, GradeResult g, GradeResult? prev, Strin
         pw.Text(k.name, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: _ink)),
         for (final why in Why.values)
           if ((att.byClass[k.id]?[why] ?? const <Flag>[]).isNotEmpty) ...[
-            _title('${why.title} (${att.byClass[k.id]![why]!.length})'),
+            _title('${why.titleIn(g)} (${att.byClass[k.id]![why]!.length})'),
             for (final f in att.byClass[k.id]![why]!)
               pw.Container(
                 margin: const pw.EdgeInsets.only(bottom: 4),

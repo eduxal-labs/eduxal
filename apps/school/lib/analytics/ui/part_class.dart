@@ -23,7 +23,7 @@ class ClassPart extends StatelessWidget {
     final e = sel.exam, gid = sel.grade;
     if (e == null || gid == null) return const SizedBox.shrink();
     final g = c.lens.grade(e, gid);
-    if (g == null) return const Padding(padding: EdgeInsets.only(top: 20), child: Note('This exam has no papers for this grade.', tint: Tint.muted));
+    if (g == null) return const Padding(padding: EdgeInsets.only(top: 20), child: Note('This exam has no marks for this grade.', tint: Tint.muted));
     final v = Viz.of(context);
     final mine = c.classes(gid);
     if (sel.cls == null) {
@@ -74,10 +74,10 @@ class ClassPart extends StatelessWidget {
         if (whole)
           FigureGrid([
             Figure(
-              label: 'Class mean',
+              label: g.second ? 'Mean of the second marks' : 'Class mean',
               value: cr.stat.n == 0 ? '—' : pc(cr.stat.mean, digits: 1),
               change: change,
-              note: beforeExam == null ? 'First exam with marks' : 'Since ${c.ds.examTitle(beforeExam)}',
+              note: g.second ? 'Of the students on the list' : beforeExam == null ? (g.blend ? 'Worked out from other exams' : 'First exam with marks') : 'Since ${c.ds.examTitle(beforeExam)}',
               fig: Fig('Mean of ${cls.name}', pc(cr.stat.mean, digits: 1), [
                 'The mean of ${students(cr.stat.n)}\'s means.',
                 if (prevClass != null && prevClass.stat.n > 0) '${c.ds.examTitle(beforeExam!)}: ${pc(prevClass.stat.mean, digits: 1)} over ${students(prevClass.stat.n)}.',
@@ -125,7 +125,7 @@ class ClassPart extends StatelessWidget {
           ),
         Block(
           title: 'Subjects, strongest first',
-          about: gradeSeen ? 'Mean of each subject in ${cls.name}; the ◆ is the mean of the whole grade in that subject.' : 'Mean of each subject you see in ${cls.name}.',
+          about: gradeSeen && !g.second ? 'Mean of each subject in ${cls.name}; the ◆ is the mean of the whole grade in that subject.' : 'Mean of each subject you see in ${cls.name}.',
           child: HBars(
             rows: [
               for (final s in subs)
@@ -134,20 +134,20 @@ class ClassPart extends StatelessWidget {
                   cr.subjects[s.id]!.stat.mean / 100,
                   sub: [
                     students(cr.subjects[s.id]!.stat.n),
-                    if (gradeSeen && g.subjects[s.id] != null) '${signed(cr.subjects[s.id]!.stat.mean - g.subjects[s.id]!.grade.stat.mean, digits: 1)} against the grade',
+                    if (gradeSeen && !g.second && g.subjects[s.id] != null) '${signed(cr.subjects[s.id]!.stat.mean - g.subjects[s.id]!.grade.stat.mean, digits: 1)} against the grade',
                   ].join(' · '),
                   note: pc(cr.subjects[s.id]!.stat.mean, digits: 1),
-                  before: gradeSeen && g.subjects[s.id] != null ? g.subjects[s.id]!.grade.stat.mean / 100 : null,
+                  before: gradeSeen && !g.second && g.subjects[s.id] != null ? g.subjects[s.id]!.grade.stat.mean / 100 : null,
                   onTap: () => env.open(PageTab.subject, subject: s.id),
                 ),
             ],
-            beforeLabel: gradeSeen ? 'Grade mean in the subject' : null,
+            beforeLabel: gradeSeen && !g.second ? 'Grade mean in the subject' : null,
             summary: 'Subjects of ${cls.name} from strongest to weakest: ${subs.map((s) => '${s.name} ${pc(cr.subjects[s.id]!.stat.mean)}').join(', ')}.',
           ),
         ),
         Block(
           title: 'Mark list',
-          about: whole ? 'Every student by subject. Tap a heading to sort. The letter is the grade; "abs" is absent, "none" is a mark not in yet.' : 'The students of the subjects you teach. Tap a heading to sort.',
+          about: whole ? '${g.second ? 'The students on the list' : 'Every student'} by subject. Tap a heading to sort. The letter is the grade; ${g.blend ? '"none" means too little was there to work a mark out.' : '"abs" is absent, "none" is a mark not in yet.'}' : 'The students of the subjects you teach. Tap a heading to sort.',
           trailing: whole && rows.isNotEmpty
               ? Row(
                   mainAxisSize: MainAxisSize.min,

@@ -593,7 +593,7 @@ class HBars extends StatelessWidget {
                   spacing: 14,
                   runSpacing: 2,
                   children: [
-                    if (reference != null) Text('│ ${referenceLabel ?? 'Reference'} ${reference!.toStringAsFixed(0)}%', style: Ex.text(size: 11.5, color: v.muted)),
+                    if (reference != null) Text('| ${referenceLabel ?? 'Reference'} ${reference!.toStringAsFixed(0)}%', style: Ex.text(size: 11.5, color: v.muted)),
                     if (beforeLabel != null) Text('◆ $beforeLabel', style: Ex.text(size: 11.5, color: v.muted)),
                   ],
                 ),
@@ -719,7 +719,7 @@ class StackRow extends StatelessWidget {
               child: SizedBox(
                 height: height * math.max(1, scaler.scale(1) * 0.9),
                 child: total <= 0
-                    ? Container(color: v.track, alignment: Alignment.center, child: Text('Nobody', style: Ex.text(size: 12, color: v.muted)))
+                    ? Container(color: v.track, alignment: Alignment.center, child: Text(parts.isEmpty ? 'No grades are set up' : 'Nobody', style: Ex.text(size: 12, color: v.muted)))
                     : Row(
                         children: [
                           for (final p in parts)
@@ -805,7 +805,7 @@ class Spread extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(r.n == null ? r.label : '${r.label} · ${r.n} students', style: Ex.text(size: 13, weight: FontWeight.w600, color: v.ink)),
+                    Text(r.n == null ? r.label : '${r.label} · ${r.n} ${r.n == 1 ? 'student' : 'students'}', style: Ex.text(size: 13, weight: FontWeight.w600, color: v.ink)),
                     SizedBox(height: 30, child: CustomPaint(painter: _SpreadPainter(r, v, MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3)))),
                   ],
                 ),

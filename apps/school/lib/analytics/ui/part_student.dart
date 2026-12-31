@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../../ui/charts.dart';
 import '../../ui/kit.dart';
 import '../attendance.dart';
+import '../engine.dart';
 import '../insights.dart';
 import '../model.dart';
 import '../student.dart';
@@ -48,18 +49,35 @@ class StudentPart extends StatelessWidget {
         ),
         if (chosen == null)
           Padding(padding: const EdgeInsets.only(top: 16), child: Text(list.isEmpty ? 'No students to show.' : 'Choose a student to see how they have done over the exams.', style: Ex.text(size: 14, color: v.muted)))
-        else
+        else ...[
+          if (_aside(c, sel.exam, gid, chosen) case final words?) Padding(padding: const EdgeInsets.only(top: 14), child: Note(words, tint: Tint.teal)),
           StudentPanel(
             key: ValueKey('panel$chosen'),
             c: c,
             student: chosen,
-            history: staffHistory(c.lens, chosen),
-            upTo: sel.exam,
+            history: historyUpTo(staffHistory(c.lens, chosen), sel.exam == null ? null : c.ds.exam(sel.exam!)),
             staff: true,
           ),
+        ],
       ],
     );
   }
+}
+
+/// The result of an exam that is not on the line over time (it is made out of the exams on it, or is a second chance), in words; null for the others.
+String? _aside(Ctx c, String? exam, String grade, String student) {
+  final e = exam == null ? null : c.ds.exam(exam);
+  if (e == null || c.ds.countsAlone(e)) return null;
+  final g = c.lens.grade(exam!, grade);
+  final s = g?.byStudent[student];
+  final title = c.ds.examTitle(e);
+  if (g == null || s == null) return '$title has no mark of this student. Below is how they did in the exams they sat.';
+  if (e.second) {
+    final rows = [for (final r in secondChance(c.ds, g).rows) if (r.student == student) r];
+    return '$title: ${[for (final r in rows) '${c.name(r.subject)} first ${r.first == null ? 'none' : pc(r.first, digits: 1)}, second ${r.second == null ? (r.absent ? 'absent' : 'not in yet') : pc(r.second, digits: 1)}'].join('; ')}. The first marks are the ones in the line over time below.';
+  }
+  if (s.mean == null) return '$title could not be worked out for this student: too little is there. Below is how they did in the exams they sat.';
+  return '$title: mean ${pc(s.mean, digits: 1)}${s.band == null ? '' : ', ${s.band!.label}'}${s.rank == null ? '' : ', position ${s.rank} of ${s.cohort}'}. It is worked out from exams below, so it is not one more point in the line over time.';
 }
 
 /// A family's page: their own child, from the report cards that were published.
@@ -72,12 +90,11 @@ class FamilyAnalysis extends StatelessWidget {
 }
 
 class StudentPanel extends StatefulWidget {
-  const StudentPanel({super.key, required this.c, required this.student, required this.history, required this.staff, this.upTo});
+  const StudentPanel({super.key, required this.c, required this.student, required this.history, required this.staff});
   final Ctx c;
   final String student;
   final List<HistoryPoint> history;
   final bool staff;
-  final String? upTo;
   @override
   State<StudentPanel> createState() => _StudentPanelState();
 }
@@ -91,7 +108,7 @@ class _StudentPanelState extends State<StudentPanel> {
     final v = Viz.of(context);
     final st = c.ds.student(widget.student);
     final first = (st?.name ?? 'The student').split(' ').first;
-    final p = profileOf(widget.history, upTo: widget.upTo);
+    final p = profileOf(widget.history);
     final last = p.latest;
     if (last == null || last.mean == null) {
       return Padding(
@@ -104,7 +121,7 @@ class _StudentPanelState extends State<StudentPanel> {
     final scale = c.ds.scaleOf(last.grade.id);
     final attendance = _presence(c, last);
     final topics = _topicsToWork(c, widget.student, last.grade.id);
-    final sentences = studentInsights(widget.history, first, staff: widget.staff, upTo: widget.upTo, title: c.ds.examTitle, topicsToWork: [for (final t in topics) t.$1]);
+    final sentences = studentInsights(widget.history, first, staff: widget.staff, title: c.ds.examTitle, topicsToWork: [for (final t in topics) t.$1]);
     final goal = _goal ?? ((last.mean! / 100) + 5).clamp(0, 100).toDouble();
     final plan = planGoal(last.mean!, {for (final e in last.subjects.entries) e.key: e.value}, (goal * 100).round());
     final next = scale.find((goal * 100).round());
@@ -265,7 +282,7 @@ class _StudentPanelState extends State<StudentPanel> {
   String _goalWords(String first, HistoryPoint last, GoalPlan plan, Scale scale) {
     if (plan.reached) return '$first is there already: the mean in ${widget.c.ds.examTitle(last.exam)} was ${pc(last.mean, digits: 1)}. The goal is to keep it.';
     final lines = StringBuffer('From ${pc(last.mean, digits: 1)} the mean has to rise ${(plan.gap / 100).toStringAsFixed(1)} points.');
-    if (plan.steps.isNotEmpty) lines.write(' One way: lift ${plan.steps.take(3).map((s) => last.names[s.subject] ?? s.subject).join(', ')}, the subjects with most room.');
+    if (plan.steps.isNotEmpty) lines.write(' One way: lift ${plan.steps.take(3).map((s) => last.names[s.subject] ?? s.subject).join(', ')}, the ${plan.steps.length == 1 ? 'subject' : 'subjects'} with most room.');
     if (plan.hard) lines.write(' That is a big step for one exam; it may be better planned over two.');
     return lines.toString();
   }

@@ -6,6 +6,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../analytics/ui/analysis_page.dart' show openAnalysis;
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../data/takes.dart';
@@ -102,6 +103,7 @@ class KeptExamPage extends StatelessWidget {
           actions: [
             if (canEnter && papers.isNotEmpty)
               Tip(icon: Icons.edit_outlined, label: 'Enter results', primary: true, onPressed: () => go(context, KeptResultsPage(exam: exam))),
+            if (got > 0) Tip(icon: LucideIcons.chartLine, label: 'Analysis', onPressed: () => openAnalysis(context, exam: exam)),
             if (canEnter && papers.isNotEmpty) Tip(icon: LucideIcons.clipboardPaste, label: 'Paste or import', onPressed: () => go(context, KeptImportPage(exam: exam))),
             if (canSet) Tip(icon: Icons.tune, label: 'Set up', onPressed: () => go(context, KeptSetupPage(exam: exam))),
             if (a.anywhere('exams', 'publish') && !finished) Tip(icon: Icons.check_circle_outline, label: 'Finish', onPressed: () => _finish(context, name)),

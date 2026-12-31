@@ -256,7 +256,7 @@ class SittingSheet extends StatelessWidget {
   XInput _input(SchoolCtx s) {
     final e = s.db.first('SELECT starts, ends FROM exams WHERE id = ?', [bytesOf(exam)])!;
     final plan = ExamPlan.decode(s.db.value('SELECT plan FROM exam_setups WHERE exam = ?', [bytesOf(exam)]) as String?);
-    return buildInput(s.db, plan, starts: e['starts'] as int, ends: e['ends'] as int);
+    return buildInput(s.db, plan, starts: e['starts'] as int, ends: e['ends'] as int, exam: exam);
   }
 
   Future<void> _move(BuildContext context, ExamTt tt, Sitting x) async {
@@ -320,6 +320,9 @@ class SittingSheet extends StatelessWidget {
       if (w.away.contains(x.date)) return 'Away that day';
       for (final (y, e) in tt.ofStaff(w.id)) {
         if (y.date == x.date && y.starts < x.ends && x.starts < y.ends && !(y.id == x.id && e.stream == d.stream)) return 'Invigilates ${e.streamName} then';
+      }
+      for (final b in input.busy) {
+        if (b.staff.contains(w.id) && b.at(x.date, x.starts, x.ends)) return 'Invigilates ${b.exam} then';
       }
       return null;
     }

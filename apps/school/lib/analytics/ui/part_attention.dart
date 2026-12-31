@@ -74,7 +74,7 @@ class _AttentionPartState extends State<AttentionPart> {
       }
       if (sections.isEmpty) continue;
       any = true;
-      children.add(Block(title: '${why.title} · $count', about: _about(why), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: sections)));
+      children.add(Block(title: '${why.titleIn(g)} · $count', about: why == Why.missed && g.blend ? 'Too little is there in the exams this one is made of.' : _about(why), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: sections)));
     }
     // a teacher: the students under the pass line in the subjects they see
     for (final k in partial) {

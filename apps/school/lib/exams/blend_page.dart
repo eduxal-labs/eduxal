@@ -6,6 +6,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../analytics/ui/analysis_page.dart' show openAnalysis;
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -80,6 +81,7 @@ class BlendExamPage extends StatelessWidget {
           ],
           actions: [
             if (marks.isNotEmpty || canType) Tip(icon: Icons.fact_check_outlined, label: canType ? 'Marks' : 'See marks', primary: true, onPressed: () => go(context, BlendMarksPage(exam: exam))),
+            if (counted > 0) Tip(icon: LucideIcons.chartLine, label: 'Analysis', onPressed: () => openAnalysis(context, exam: exam)),
             if (canType) Tip(icon: LucideIcons.clipboardPaste, label: 'Paste or import', onPressed: () => go(context, BlendImportPage(exam: exam))),
             if (canSet) Tip(icon: Icons.tune, label: 'Set up', onPressed: () => go(context, BlendSetupPage(exam: exam))),
             if (canRework && v.sources.isNotEmpty && (differs > 0 || finished)) Tip(icon: Icons.replay_outlined, label: 'Work out again', onPressed: () => _rework(context, name, typed)),

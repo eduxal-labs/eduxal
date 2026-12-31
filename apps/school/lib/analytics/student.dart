@@ -83,8 +83,47 @@ List<HistoryPoint> staffHistory(Lens lens, String student) {
   return out;
 }
 
-/// A family: the published report cards only.
+/// A family: the published report cards only. A consolidated exam or a year average is left out when the card of an exam it is made of is there too, and a
+/// supplementary exam when the first exam's is, so nothing counts twice; the card itself always shows the result.
 List<HistoryPoint> familyHistory(Dataset ds, String student) {
+  final all = _cards(ds, student);
+  final shown = {for (final p in all) p.exam.id};
+  bool twice(AExam e) {
+    if (e.written) return false;
+    final seen = <String>{e.id}, todo = [...e.sources];
+    while (todo.isNotEmpty) {
+      final id = todo.removeLast();
+      if (!seen.add(id)) continue;
+      if (shown.contains(id)) return true;
+      todo.addAll(ds.exam(id)?.sources ?? const []);
+    }
+    // what it is made of is not known on a family's device: beside other cards of the same term (or year) it would count them again
+    if (e.sources.isNotEmpty && e.type != 4) return false;
+    final t = ds.term(e.term);
+    return all.any((p) {
+      final x = ds.term(p.exam.term);
+      return p.exam.id != e.id && p.exam.type != e.type && t != null && x != null && x.year == t.year && (e.type == 4 || x.id == t.id);
+    });
+  }
+
+  return [for (final p in all) if (!twice(p.exam)) p];
+}
+
+/// The exams of [all] up to [exam]: those before it and itself. An exam that is not on the line (a consolidated exam beside its parts, a supplementary exam) ends the
+/// line at the last exam it is made of, or at its own date.
+List<HistoryPoint> historyUpTo(List<HistoryPoint> all, AExam? exam) {
+  if (exam == null || all.isEmpty) return all;
+  final i = all.indexWhere((p) => p.exam.id == exam.id);
+  if (i >= 0) return all.sublist(0, i + 1);
+  var last = -1;
+  for (var k = 0; k < all.length; k++) {
+    if (exam.sources.contains(all[k].exam.id)) last = k;
+  }
+  if (last < 0) last = all.lastIndexWhere((p) => p.exam.starts <= exam.starts);
+  return last < 0 ? all : all.sublist(0, last + 1);
+}
+
+List<HistoryPoint> _cards(Dataset ds, String student) {
   final out = <HistoryPoint>[];
   for (final r in ds.reportsOfStudent(student)) {
     if (!r.published || r.exam == null) continue;

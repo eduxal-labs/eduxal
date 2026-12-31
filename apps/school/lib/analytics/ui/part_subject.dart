@@ -99,8 +99,9 @@ class SubjectPart extends StatelessWidget {
             fig: Fig('Under 40%', '$under', ['Students whose score in $name is under 40%, of ${stat.n}.']),
           ),
         ]),
+        if (g.second) _FirstSecond(env: env, g: g, sid: sid, cls: cls),
         if (sr.byPaper.length > 1) _Papers(env: env, sr: sr, g: g, cls: cls, gradeSeen: gradeSeen, visible: visible),
-        if (visible.length > 1 || (visible.length == 1 && cls == null))
+        if (!g.second && (visible.length > 1 || (visible.length == 1 && cls == null)))
           Block(
             title: 'Classes side by side',
             about: 'Mean in $name of each class${prev == null ? '' : ', with a ◆ for the exam before'}.',
@@ -123,7 +124,7 @@ class SubjectPart extends StatelessWidget {
               summary: 'Classes in $name: ${visible.map((k) => '${k.cls.name} ${pc(sr.byClass[k.cls.id]?.stat.mean)}').join(', ')}.',
             ),
           ),
-        if (visible.isNotEmpty) _ValueAdded(env: env, g: g, sid: sid, prev: prev, classes: cls == null ? visible : [for (final k in visible) if (k.cls.id == cls) k]),
+        if (visible.isNotEmpty && !g.second) _ValueAdded(env: env, g: g, sid: sid, prev: prev, classes: cls == null ? visible : [for (final k in visible) if (k.cls.id == cls) k]),
         Block(
           title: 'How the grades are spread',
           about: 'Students of $name in each grade.',
@@ -162,6 +163,31 @@ class SubjectPart extends StatelessWidget {
       }
     }
     return null;
+  }
+}
+
+/// A supplementary exam: the first and the second mark of the same students in this subject.
+class _FirstSecond extends StatelessWidget {
+  const _FirstSecond({required this.env, required this.g, required this.sid, required this.cls});
+  final Env env;
+  final GradeResult g;
+  final String sid;
+  final String? cls;
+  @override
+  Widget build(BuildContext context) {
+    final all = secondChance(env.c.ds, g, cls: cls, sees: (k, s) => s == sid && env.c.reach.seesSubject(k, s));
+    final a = all.firstMean, b = all.secondMean;
+    return Block(
+      title: 'First and second mark',
+      about: 'The mean of ${students(all.both.length)} with both marks.',
+      child: HBars(
+        rows: [
+          BarRow('First', a == null ? null : a / 100, note: a == null ? '—' : pc(a, digits: 1)),
+          BarRow('Second', b == null ? null : b / 100, note: b == null ? '—' : pc(b, digits: 1)),
+        ],
+        summary: 'First ${pc(a)} and second ${pc(b)}.',
+      ),
+    );
   }
 }
 
@@ -213,7 +239,9 @@ class _ValueAdded extends StatelessWidget {
       final va = valueAdded(c.ds, g, sid, k.cls.id, before: prev);
       final teacher = c.teacher(k.cls.id, sid, g.grade.id);
       String say;
-      if (va.few) {
+      if (va.n == 0) {
+        say = 'No marks in other subjects to compare with.';
+      } else if (va.few) {
         say = 'Only ${students(va.n)}: too few to judge.';
       } else if (va.vsOthers == null) {
         say = 'Not enough marks in other subjects to compare.';

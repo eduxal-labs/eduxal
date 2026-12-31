@@ -83,7 +83,8 @@ Map<String, int> termMeans(Lens lens, String term, String grade, {String? cls, b
   final ds = lens.ds;
   final sums = <String, Map<String, List<int>>>{};
   for (final e in ds.examsInOrder) {
-    if (e.term != term) continue;
+    // the school's term report is the average of the written exams of the term, never of what is made out of them
+    if (e.term != term || !e.written) continue;
     final g = lens.grade(e.id, grade);
     if (g == null) continue;
     for (final s in g.students) {

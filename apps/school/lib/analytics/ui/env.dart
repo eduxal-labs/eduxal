@@ -1,6 +1,7 @@
 // What a part of the page needs to know: the school's rows, what this person may see, and what is chosen now (exam, grade, class, subject, student).
 
 
+import '../../exams/types_data.dart' show weightText;
 import '../../ui/scope.dart';
 import '../dataset.dart';
 import '../engine.dart';
@@ -61,31 +62,37 @@ class Ctx {
       if (c.grade == grade && !c.group && !c.closed && (reach.everything || reach.touchesClass(c.id))) c,
   ];
 
-  /// Subjects of a grade with papers in [exam] that this person sees in at least one class (or in [cls]).
+  /// Subjects of a grade that are in [exam] that this person sees in at least one class (or in [cls]).
   List<ASubject> subjects(String exam, String grade, {String? cls}) {
-    final ids = {for (final p in ds.papersOf(exam)) if (p.grade == grade) p.subject};
+    final ids = ds.subjectsIn(exam);
     return [
-      for (final s in ds.subjects.where((s) => ids.contains(s.id)).toList()..sort((a, b) => a.position.compareTo(b.position)))
+      for (final s in ds.subjects.where((s) => s.grade == grade && ids.contains(s.id)).toList()..sort((a, b) => a.position.compareTo(b.position)))
         if (reach.everything || (cls == null ? classes(grade).any((c) => reach.seesSubject(c.id, s.id)) : reach.seesSubject(cls, s.id))) s,
     ];
   }
 
-  /// Exams this person can look at: those with papers for a grade they see and some mark, newest first.
+  /// Exams this person can look at: those of a grade they see with some mark, of every type, newest first.
   List<AExam> get exams {
     final seen = {for (final g in grades) g.id};
     return [
-      for (final e in ds.examsInOrder.reversed)
-        if (ds.papersOf(e.id).any((p) => seen.contains(p.grade)) && seen.any((g) => (lens.grade(e.id, g)?.entered ?? 0) > 0)) e,
+      for (final e in ds.allExams.reversed)
+        if (ds.gradesIn(e.id).any((g) => seen.contains(g) && has(e.id, g))) e,
     ];
   }
+
+  /// Has this exam a mark for this grade?
+  bool has(String exam, String grade) => (lens.grade(exam, grade)?.entered ?? 0) > 0;
 
   /// The first exam, grade and class to show when nothing was asked for.
   Sel start({String? exam, String? grade, String? cls, String? subject, String? student}) {
     final ex = exams;
-    final e = exam ?? (ex.isEmpty ? null : ex.first.id);
     var g = grade;
     if (g == null && cls != null) g = ds.cls(cls)?.grade;
-    if (g == null && student != null) g = _gradeOfStudent(student, e);
+    if (g == null && student != null) g = _gradeOfStudent(student, exam);
+    // the newest exam of that grade; one for a few students only (supplementary) is not the first thing to show
+    final mine = g == null ? ex : [for (final x in ex) if (has(x.id, g)) x];
+    final e = exam ?? (mine.where((x) => !x.second).firstOrNull ?? mine.firstOrNull ?? ex.firstOrNull)?.id;
+    g ??= e == null ? null : gradeFor(e, null);
     g ??= grades.isEmpty ? null : grades.first.id;
     var c = cls;
     if (c == null && g != null && !reach.seesGrade(g) && !reach.everything) {
@@ -93,6 +100,20 @@ class Ctx {
       if (mine.length == 1) c = mine.first.id;
     }
     return Sel(exam: e, grade: g, cls: c, subject: subject, student: student);
+  }
+
+  /// The grade to show for an exam: the one chosen when it is in the exam, else the first that has marks in it.
+  String? gradeFor(String exam, String? grade) => grade != null && has(exam, grade) ? grade : ([for (final g in grades) if (has(exam, g.id)) g.id].firstOrNull ?? grade);
+
+  /// What a consolidated exam, a year average or a supplementary exam is, in a sentence for the top of its analysis; null for a written test.
+  String? about(String exam) {
+    final e = ds.exam(exam);
+    if (e == null || e.written) return null;
+    String name(String id) => ds.exam(id) == null ? 'an exam that is no longer here' : ds.examTitle(ds.exam(id)!);
+    if (e.second) return 'Supplementary exam${e.sources.isEmpty ? '' : ', a second chance for ${name(e.sources.first)}'}. Only the students on its list are here, so nothing is set against a whole class and nobody has a position.';
+    final kind = e.type == 4 ? 'Year average' : 'Consolidated exam';
+    if (e.sources.isEmpty) return '$kind. The school typed its marks. It has no papers or questions.';
+    return '$kind, worked out from ${[for (var i = 0; i < e.sources.length; i++) '${name(e.sources[i])} (${weightText(e.weights[i])}%)'].join(', ')}. It has no papers or questions, and it is not counted again beside these exams over time.';
   }
 
   String? _gradeOfStudent(String student, String? exam) {
@@ -131,11 +152,18 @@ class Ctx {
 List<PageTab> availableTabs(Ctx c, Sel sel) {
   final r = c.reach;
   final g = sel.grade;
+  final e = sel.exam == null ? null : c.ds.exam(sel.exam!);
   final out = <PageTab>[PageTab.overview];
+  if (e != null && e.second) {
+    // a second chance is about its own students: no whole grade, no lists by class, nothing to compare
+    out.addAll([PageTab.klass, PageTab.subject, PageTab.topics]);
+    if (g != null && (r.everything || c.classes(g).any((x) => r.seesClass(x.id)))) out.add(PageTab.student);
+    return out;
+  }
   if (g != null && (r.everything || r.seesGrade(g))) out.add(PageTab.grade);
   out.add(PageTab.klass);
   out.add(PageTab.subject);
-  out.add(PageTab.topics);
+  if (e == null || !e.blend) out.add(PageTab.topics);
   if (g != null && (r.everything || c.classes(g).any((x) => r.seesClass(x.id)))) out.add(PageTab.student);
   out.add(PageTab.attention);
   out.add(PageTab.compare);

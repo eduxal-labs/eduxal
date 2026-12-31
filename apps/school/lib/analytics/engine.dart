@@ -3,6 +3,8 @@
 //  - a subject is the weighted mean of its papers' percents when every paper has a weight, else the marks added up over the marks possible;
 //  - a student's mean is the mean of their subjects; positions are within the class, equal means share one and the next is skipped;
 //  - a curriculum that does not rank gives no positions.
+// A consolidated exam and a year average have no papers: their lines are the marks the school worked out (exam_marks). A supplementary exam is about the
+// students on its list only: their second marks, with no positions and no place among classes, since it is not a whole class that sat it.
 // On top of that: spreads, grade counts, points, missing marks and who took what.
 
 import 'dataset.dart';
@@ -35,6 +37,9 @@ class LineScore {
   int get got => papers.fold(0, (a, p) => a + p.got);
   int get outOf => papers.fold(0, (a, p) => a + p.outOf);
   bool get partial => papers.length < expected;
+
+  /// How many marks the line stands on (one for a mark worked out from other exams).
+  int get marksIn => papers.isEmpty ? 1 : papers.length;
 }
 
 /// A paper a student should have a mark for and has not.
@@ -130,8 +135,15 @@ class SubjectResult {
 }
 
 class GradeResult {
-  GradeResult(this.grade, this.scale);
+  GradeResult(this.grade, this.scale, {this.exam});
+  final AExam? exam;
   final AGrade grade;
+
+  /// A consolidated exam or a year average: worked out, not sat.
+  bool get blend => exam?.blend ?? false;
+
+  /// A supplementary exam: only the students on its list.
+  bool get second => exam?.second ?? false;
   final Scale scale;
   final List<StudentExam> students = [];
   final Map<String, ClassResult> classes = {};
@@ -200,7 +212,12 @@ ExamResult computeExam(Dataset ds, String examId, {String? onlyGrade}) {
   if (exam == null) throw ArgumentError('no such exam');
   final out = ExamResult(exam);
   final byGrade = <String, List<APaper>>{};
-  for (final p in ds.papersOf(examId)) {
+  if (exam.blend) {
+    for (final id in ds.gradesIn(examId)) {
+      byGrade[id] = const [];
+    }
+  }
+  for (final p in exam.blend ? const <APaper>[] : ds.papersOf(examId)) {
     if (ds.subject(p.subject)?.exams == false) continue;
     (byGrade[p.grade] ??= []).add(p);
   }
@@ -208,17 +225,31 @@ ExamResult computeExam(Dataset ds, String examId, {String? onlyGrade}) {
     if (onlyGrade != null && entry.key != onlyGrade) continue;
     final grade = ds.grade(entry.key);
     if (grade == null) continue;
-    out.grades[grade.id] = _grade(ds, grade, entry.value);
+    out.grades[grade.id] = _grade(ds, exam, grade, entry.value);
   }
   return out;
 }
 
-GradeResult _grade(Dataset ds, AGrade grade, List<APaper> papers) {
-  final scale = ds.scaleOf(grade.id);
-  final g = GradeResult(grade, scale);
+GradeResult _grade(Dataset ds, AExam exam, AGrade grade, List<APaper> papers) {
+  final own = ds.scaleOf(grade.id);
+  final scale = exam.second ? Scale(own.bands, ranks: false) : own;
+  final g = GradeResult(grade, scale, exam: exam);
+  // a supplementary exam: who is to sit what
+  final listed = exam.second ? (ds.takers[exam.id] ?? const <String>{}) : null;
+  final onList = listed == null ? null : {for (final k in listed) k.split('|').first};
+  // a consolidated exam or a year average: the marks worked out, by student and subject
+  final given = <String, Map<String, int>>{};
   final bySubject = <String, List<APaper>>{};
   for (final p in papers) {
     (bySubject[p.subject] ??= []).add(p);
+  }
+  if (exam.blend) {
+    for (final id in ds.subjectsIn(exam.id)) {
+      if (ds.subject(id)?.grade == grade.id) bySubject[id] = const [];
+    }
+    for (final m in ds.marksOf(exam.id)) {
+      if (m.mark != null && bySubject.containsKey(m.subject)) (given[m.student] ??= {})[m.subject] = m.mark!;
+    }
   }
   // the papers' counted sittings by student
   final sat = <String, Map<String, ASitting>>{};
@@ -237,19 +268,31 @@ GradeResult _grade(Dataset ds, AGrade grade, List<APaper> papers) {
       if (ds.classOf(id, grade.id) == c.id) members[id] = c.id;
     }
   }
-  final ids = <String>{...members.keys, ...sat.keys};
+  final ids = <String>{...members.keys, ...sat.keys, ...given.keys};
   final students = <StudentExam>[];
   for (final id in ids) {
     final st = ds.student(id);
     final cls = ds.classOf(id, grade.id);
-    if (st == null || cls == null) continue;
+    if (st == null || cls == null || (onList != null && !onList.contains(id))) continue;
     final se = StudentExam(st, grade.id, cls);
     final now = members.containsKey(id);
     for (final sub in bySubject.entries) {
       final ps = sub.value;
       final mine = sat[id];
       final has = mine != null && ps.any((p) => mine.containsKey(p.id));
-      final takes = ds.takes(id, sub.key);
+      final takes = listed == null ? ds.takes(id, sub.key) : listed.contains('$id|${sub.key}');
+      if (exam.blend) {
+        final m = given[id]?[sub.key];
+        if (m == null && !(now && takes)) continue;
+        se.expectedLines++;
+        if (m == null) {
+          se.misses.add(Miss('', sub.key, false));
+        } else {
+          se.lines[sub.key] = LineScore(sub.key, m, scale.find(m, sub.key), const [], expected: 0);
+        }
+        continue;
+      }
+      if (listed != null && !takes) continue;
       if (!has && !(now && takes)) {
         // they neither take it nor sat it: nothing is expected; a paper they hold an absence or an unmarked row for is still said
         for (final p in ps) {
@@ -360,7 +403,7 @@ void _summarise(Dataset ds, GradeResult g, List<StudentExam> students, Map<Strin
     }
     g.absentPapers += s.absent;
     g.missingMarks += s.missing;
-    g.totalPapers += s.lines.values.fold(0, (a, l) => a + l.papers.length) + s.misses.length;
+    g.totalPapers += s.lines.values.fold(0, (a, l) => a + l.marksIn) + s.misses.length;
   }
   // classes
   final byClass = <String, List<StudentExam>>{};
@@ -393,7 +436,7 @@ void _summarise(Dataset ds, GradeResult g, List<StudentExam> students, Map<Strin
   final placed = [for (final c in g.classes.values) if (c.stat.n > 0) c]..sort((a, b) => b.stat.mean.compareTo(a.stat.mean));
   final pos = positionsOf([for (final c in placed) c.stat.mean.round()]);
   for (var i = 0; i < placed.length; i++) {
-    placed[i].place = pos[i];
+    placed[i].place = g.second ? null : pos[i];
   }
   // subjects over the grade
   for (final entry in bySubject.entries) {
@@ -428,4 +471,45 @@ void _summarise(Dataset ds, GradeResult g, List<StudentExam> students, Map<Strin
     }
     g.subjects[entry.key] = sr;
   }
+}
+
+/// What a second chance changed, over the students and subjects on the list of a supplementary exam (of a grade, or one class of it).
+class SecondChance {
+  const SecondChance(this.rows);
+  final List<({String student, String cls, String subject, int? first, int? second, int? counts, bool absent})> rows;
+  int get sat => rows.where((r) => r.second != null).length;
+  int get absent => rows.where((r) => r.second == null && r.absent).length;
+  int get waiting => rows.length - sat - absent;
+
+  /// Marks that counted for more than the first, and those that count for less (a school may let the second mark replace the first).
+  int get raised => rows.where((r) => r.counts != null && (r.first == null || r.counts! > r.first!)).length;
+  int get lowered => rows.where((r) => r.counts != null && r.first != null && r.counts! < r.first!).length;
+
+  /// The means of those who have both marks, so that the same students are compared.
+  List<({String student, String cls, String subject, int? first, int? second, int? counts, bool absent})> get both => [for (final r in rows) if (r.first != null && r.second != null) r];
+  double? get firstMean => both.isEmpty ? null : both.fold<int>(0, (a, r) => a + r.first!) / both.length;
+  double? get secondMean => both.isEmpty ? null : both.fold<int>(0, (a, r) => a + r.second!) / both.length;
+}
+
+/// The first and the second mark of everyone on the list, from the lines of [g] and the school's worked out marks.
+SecondChance secondChance(Dataset ds, GradeResult g, {String? cls, bool Function(String cls, String subject)? sees}) {
+  final exam = g.exam;
+  if (exam == null || !exam.second) return const SecondChance([]);
+  final marks = {for (final m in ds.marksOf(exam.id)) '${m.student}|${m.subject}': m};
+  final listed = ds.takers[exam.id] ?? const <String>{};
+  return SecondChance([
+    for (final s in g.students)
+      if (cls == null || s.cls == cls)
+        for (final sub in g.subjects.keys)
+          if (listed.contains('${s.student.id}|$sub') && (sees == null || sees(s.cls, sub)))
+            (
+              student: s.student.id,
+              cls: s.cls,
+              subject: sub,
+              first: marks['${s.student.id}|$sub']?.first,
+              second: s.lines[sub]?.score,
+              counts: marks['${s.student.id}|$sub']?.mark,
+              absent: s.misses.where((m) => m.subject == sub).isNotEmpty && s.misses.where((m) => m.subject == sub).every((m) => m.absent),
+            ),
+  ]);
 }

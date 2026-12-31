@@ -3,6 +3,7 @@
 
 import 'attention.dart';
 import 'dataset.dart';
+import 'engine.dart';
 import 'model.dart';
 import 'rights.dart';
 import 'series.dart';
@@ -60,6 +61,7 @@ List<Insight> gradeInsights(
   final g = lens.grade(exam, grade);
   final e = ds.exam(exam);
   if (g == null || e == null) return const [];
+  if (e.second) return secondInsights(lens, g, cls: cls, reach: reach);
   final out = <Insight>[];
   final prevExam = lens.before(exam, grade);
   final prev = prevExam == null ? null : lens.grade(prevExam.id, grade);
@@ -73,8 +75,15 @@ List<Insight> gradeInsights(
   // 1. marks still missing: said first, because every other number depends on it
   final scope = cr == null ? g.students : cr.students;
   final miss = scope.fold<int>(0, (a, s) => a + s.missing);
-  final papers = scope.fold<int>(0, (a, s) => a + s.lines.values.fold<int>(0, (b, l) => b + l.papers.length) + s.misses.length);
-  if (miss > 0) {
+  final papers = scope.fold<int>(0, (a, s) => a + s.lines.values.fold<int>(0, (b, l) => b + l.marksIn) + s.misses.length);
+  if (miss > 0 && g.blend) {
+    // nothing is sat here: a mark is missing when too little of the exams it is made of is there
+    final who = scope.where((s) => s.missing > 0).length;
+    final share = papers == 0 ? 0.0 : miss / papers;
+    out.add(Insight('missing', share >= 0.05 ? Mood.bad : Mood.watch, '${plural(miss, 'mark')} could not be worked out for $what (${plural(who, 'student')}): too little is there in the exams this one is made of.', Part.attention,
+        [Fig('Marks not worked out', '$miss', ['Subjects a student takes with no mark here: $miss of $papers.', 'A mark is worked out when enough of the exams it is made of have one; the school chose how much is enough.', 'They are left out of every mean, never counted as 0.'])],
+        share >= 0.05 ? 100 : 60));
+  } else if (miss > 0) {
     final by = <String, int>{};
     for (final s in scope) {
       for (final m in s.misses) {
@@ -227,6 +236,27 @@ List<Insight> gradeInsights(
   return out.take(limit).toList();
 }
 
+/// The sentences for a supplementary exam: how the second chance went for those on its list, and nothing that sets them against a class.
+List<Insight> secondInsights(Lens lens, GradeResult g, {String? cls, required Reach reach}) {
+  final ds = lens.ds;
+  final sc = secondChance(ds, g, cls: cls, sees: reach.seesSubject);
+  if (sc.rows.isEmpty) return const [];
+  final out = <Insight>[];
+  final n = sc.rows.length;
+  out.add(Insight('second', Mood.info, '${sc.sat} of $n second chances ${sc.sat == 1 ? 'has' : 'have'} a mark${sc.absent > 0 ? ', ${sc.absent} ${sc.absent == 1 ? 'was' : 'were'} missed' : ''}${sc.waiting > 0 ? ', ${sc.waiting} still to come' : ''}.', Part.klass,
+      [Fig('Second chances', '${sc.sat} of $n', ['A second chance is one student in one subject on the list of this exam.', 'Said to be absent: ${sc.absent}. No mark yet: ${sc.waiting}.'])], 80));
+  final a = sc.firstMean, b = sc.secondMean;
+  if (a != null && b != null) {
+    out.add(Insight('secondmean', b >= a ? Mood.good : Mood.watch, 'The second mark is ${pp(b - a)} points ${b >= a ? 'higher' : 'lower'} than the first on average: ${pc(a, digits: 1)} the first time, ${pc(b, digits: 1)} now.', Part.subject,
+        [Fig('First and second mark', signed(b - a, digits: 1), ['Only those with both marks are counted: ${sc.both.length}.', 'First: ${pc(a, digits: 1)} on average. Second: ${pc(b, digits: 1)}.'])], 70));
+  }
+  if (sc.raised > 0) {
+    out.add(Insight('raised', Mood.good, '${plural(sc.raised, 'mark')} ${sc.raised == 1 ? 'counts' : 'count'} for more than before.', Part.subject,
+        [Fig('Marks that rose', '${sc.raised}', ['The mark that counts now against the first mark, after the school\'s own rule for this exam.', if (sc.lowered > 0) '${plural(sc.lowered, 'mark')} ${sc.lowered == 1 ? 'counts' : 'count'} for less, because the second mark replaces the first.'])], 60));
+  }
+  return out;
+}
+
 /// The sentences for one subject in one class (or the whole grade) for a teacher or a head.
 List<Insight> subjectInsights(Lens lens, String exam, String grade, String subject, {String? cls, required Reach reach}) {
   final ds = lens.ds;
@@ -248,7 +278,7 @@ List<Insight> subjectInsights(Lens lens, String exam, String grade, String subje
       ], 60, cls: cls, subject: subject));
     }
   }
-  if (cls != null) {
+  if (cls != null && !g.second) {
     final others = [for (final e in sr.byClass.entries) if (e.key != cls && e.value.stat.n >= fewStudents) e.value.stat];
     if (st.stat.n >= fewStudents && others.isNotEmpty) {
       var sum = 0.0, n = 0;
@@ -264,7 +294,9 @@ List<Insight> subjectInsights(Lens lens, String exam, String grade, String subje
       }
     }
     final va = valueAdded(ds, g, subject, cls, before: prev);
-    if (va.few) {
+    if (va.n == 0) {
+      // nobody here has another subject to set it against: nothing to say
+    } else if (va.few) {
       out.add(Insight('few', Mood.info, 'Only ${plural(va.n, 'student')} in $what: too few to judge $name against the others.', Part.subject, [Fig('Too few', '${va.n}', ['At least $fewStudents students are needed before a class is compared with the rest.'])], 20, cls: cls, subject: subject));
     } else if (va.vsOthers != null && va.clearOthers) {
       out.add(Insight('svalue', va.vsOthers! > 0 ? Mood.good : Mood.watch,

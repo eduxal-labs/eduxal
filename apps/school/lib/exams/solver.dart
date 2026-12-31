@@ -120,6 +120,20 @@ class XRules {
   );
 }
 
+/// A sitting of another exam whose exam timetable is out: its students and invigilators are not free then.
+class XBusy {
+  const XBusy({required this.exam, required this.date, required this.starts, required this.ends, this.students = const {}, this.staff = const {}});
+
+  /// The name of the other exam.
+  final String exam;
+  final int date;
+  final int starts;
+  final int ends;
+  final Set<String> students;
+  final Set<String> staff;
+  bool at(int d, int from, int to) => date == d && starts < to && from < ends;
+}
+
 class XInput {
   const XInput({
     required this.days,
@@ -128,9 +142,13 @@ class XInput {
     this.staff = const [],
     this.rules = const XRules(),
     this.keep = const {},
+    this.busy = const [],
     this.seed = 1,
     this.effort = 1,
   });
+
+  /// Sittings of other exams on these days.
+  final List<XBusy> busy;
   final List<XDay> days;
   final List<XPaper> papers;
   final List<XClass> classes;
@@ -222,6 +240,9 @@ class _Cand {
   final int end;
 }
 
+/// Do students of this paper sit another exam at that time?
+bool _taken(XInput input, XPaper p, int date, int start) => input.busy.any((b) => b.at(date, start, start + p.minutes) && b.students.any(p.students.contains));
+
 /// The solver's working state for one try.
 class _Try {
   _Try(this.input, this.rules, this.rng, this.names) {
@@ -264,7 +285,7 @@ class _Try {
         [
           for (var d = 0; d < input.days.length; d++)
             for (var s = 0; s < input.days[d].slots.length; s++)
-              if (input.days[d].slots[s].length >= p.minutes) _Cand(d, s, input.days[d].slots[s].start, input.days[d].slots[s].start + p.minutes),
+              if (input.days[d].slots[s].length >= p.minutes && !_taken(input, p, input.days[d].date, input.days[d].slots[s].start)) _Cand(d, s, input.days[d].slots[s].start, input.days[d].slots[s].start + p.minutes),
         ],
     ];
   }
@@ -578,6 +599,10 @@ XResult solveExam(XInput input) {
   final duties = <XDuty>[];
   final inv = assignInvigilators(input, sittings, duties: duties);
   void note(XNote x) => notes.add(x);
+  // two papers that were asked to stay may be at one time: that is said, never passed over
+  for (final x in clashes(input, sittings)) {
+    note(x);
+  }
   for (final x in checkRules(input, sittings)) {
     note(x);
   }
@@ -592,6 +617,10 @@ bool _same(XRules a, XRules b) => a.maxPerDay == b.maxPerDay && a.restMinutes ==
 /// Why a paper found no place, and what would help.
 XNote _why(_Try t, int p) {
   final me = t.paper(p);
+  if (t.cands[p].isEmpty && t.input.days.any((d) => d.slots.any((s) => s.length >= me.minutes))) {
+    final names = {for (final b in t.input.busy) if (b.students.any(me.students.contains)) b.exam};
+    return XNote('The students of ${me.name} sit ${names.join(' and ')} in every session it fits.', problem: true, paper: me.id, help: 'Add a day or a session.');
+  }
   if (t.cands[p].isEmpty) {
     final longest = t.input.days.expand((d) => d.slots).fold<int>(0, (m, s) => max(m, s.length));
     return XNote('${me.name} needs ${me.minutes} minutes and the longest session is $longest.', problem: true, paper: me.id, help: 'Make a session at least ${me.minutes} minutes long, or shorten the paper.');
@@ -696,6 +725,15 @@ List<XNote> clashes(XInput input, List<XSitting> sittings) {
       if (n > 0) out.add(XNote('${pa.name} and ${pb.name} are at the same time for $n ${n == 1 ? 'student' : 'students'}.', problem: true, paper: pa.id, help: 'Move one of them to another session.'));
     }
   }
+  for (final s in sittings) {
+    final p = byPaper[s.paper];
+    if (p == null) continue;
+    for (final b in input.busy) {
+      if (!b.at(s.date, s.starts, s.ends)) continue;
+      final n = p.students.where(b.students.contains).length;
+      if (n > 0) out.add(XNote('${p.name} is at the same time as a paper of ${b.exam} for $n ${n == 1 ? 'student' : 'students'}.', problem: true, paper: p.id, help: 'Move it to another session.'));
+    }
+  }
   return out;
 }
 
@@ -779,7 +817,7 @@ List<XNote> assignInvigilators(XInput input, List<XSitting> sittings, {List<XDut
       final paper = byPaper[s.paper]!;
       for (var k = 0; k < staff.length; k++) {
         final w = staff[k];
-        if (w.away.contains(s.date) || busy[w.id]!.any((o) => o.overlaps(s))) continue;
+        if (w.away.contains(s.date) || busy[w.id]!.any((o) => o.overlaps(s)) || input.busy.any((b) => b.staff.contains(w.id) && b.at(s.date, s.starts, s.ends))) continue;
         var v = 0.0;
         String? warn;
         if (w.max != null && load[w.id]! >= w.max!) {
@@ -908,12 +946,12 @@ List<int> _assign(List<List<double>> cost) {
 XResult solveAgain(XInput input, {List<XSitting> keepSittings = const [], bool onlyInvigilators = false}) {
   if (onlyInvigilators) {
     final duties = <XDuty>[];
-    final notes = <XNote>[...assignInvigilators(input, keepSittings, duties: duties), ...checkRules(input, keepSittings)];
+    final notes = <XNote>[...assignInvigilators(input, keepSittings, duties: duties), ...clashes(input, keepSittings), ...checkRules(input, keepSittings)];
     final placed = {for (final s in keepSittings) s.paper};
     return XResult(sittings: keepSittings, duties: duties, unplaced: [for (final p in input.papers) if (!placed.contains(p.id)) XNote('${p.name} has no sitting yet.', problem: true, paper: p.id, help: 'Make the whole exam timetable again.')], notes: notes, relaxed: 0, staffed: input.staff.isNotEmpty);
   }
   final keep = {for (final s in keepSittings) s.paper: XTime(s.date, s.starts)};
-  return solveExam(XInput(days: input.days, papers: input.papers, classes: input.classes, staff: input.staff, rules: input.rules, keep: {...input.keep, ...keep}, seed: input.seed, effort: input.effort));
+  return solveExam(XInput(days: input.days, papers: input.papers, classes: input.classes, staff: input.staff, rules: input.rules, busy: input.busy, keep: {...input.keep, ...keep}, seed: input.seed, effort: input.effort));
 }
 
 Future<XResult> solveAgainInBackground(XInput input, {List<XSitting> keepSittings = const [], bool onlyInvigilators = false}) => Isolate.run(() => solveAgain(input, keepSittings: keepSittings, onlyInvigilators: onlyInvigilators));

@@ -22,7 +22,7 @@ class GradePart extends StatelessWidget {
     final e = sel.exam, gid = sel.grade;
     if (e == null || gid == null) return const SizedBox.shrink();
     final g = c.lens.grade(e, gid);
-    if (g == null) return const Padding(padding: EdgeInsets.only(top: 20), child: Note('This exam has no papers for this grade.', tint: Tint.muted));
+    if (g == null) return const Padding(padding: EdgeInsets.only(top: 20), child: Note('This exam has no marks for this grade.', tint: Tint.muted));
     final v = Viz.of(context);
     final ex = c.ds.exam(e)!;
     final beforeExam = c.lens.before(e, gid);
@@ -36,7 +36,7 @@ class GradePart extends StatelessWidget {
     final topPts = g.scale.top()?.points;
     final classes = [for (final k in g.classes.values) if (c.reach.seesClass(k.cls.id) || c.reach.everything) k]..sort((a, b) => b.stat.mean.compareTo(a.stat.mean));
     final subjects = g.subjects.values.where((s) => s.grade.stat.n > 0).toList()..sort((a, b) => b.grade.stat.mean.compareTo(a.grade.stat.mean));
-    final others = [for (final x in c.grades) if (x.id != gid) x];
+    final others = [for (final x in c.grades) if (x.id != gid && c.has(e, x.id)) x];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -47,7 +47,7 @@ class GradePart extends StatelessWidget {
             label: 'Mean',
             value: g.stat.n == 0 ? '—' : pc(g.stat.mean, digits: 1),
             change: dPrev,
-            note: beforeExam == null ? 'First exam with marks' : 'Since ${c.ds.examTitle(beforeExam)}',
+            note: beforeExam == null ? (g.blend ? 'Worked out from other exams' : 'First exam with marks') : 'Since ${c.ds.examTitle(beforeExam)}',
             fig: Fig('Mean of ${g.grade.name}', pc(g.stat.mean, digits: 1), [
               'The mean of ${students(g.stat.n)}\'s means in ${c.ds.examTitle(ex)}.',
               if (prev != null && prev.stat.n > 0) '${c.ds.examTitle(beforeExam!)}: ${pc(prev.stat.mean, digits: 1)} over ${students(prev.stat.n)}.',
@@ -57,7 +57,7 @@ class GradePart extends StatelessWidget {
           Figure(
             label: 'Mean points',
             value: points.isEmpty ? '—' : (points.reduce((a, b) => a + b) / points.length).toStringAsFixed(1),
-            note: topPts == null ? 'Over $nSub subjects' : 'of ${topPts * nSub} over $nSub subjects',
+            note: topPts == null ? 'Over ${plural(nSub, 'subject')}' : 'of ${topPts * nSub} over ${plural(nSub, 'subject')}',
             fig: Fig('Mean points', points.isEmpty ? '—' : (points.reduce((a, b) => a + b) / points.length).toStringAsFixed(1), [
               'Each subject score has a grade and each grade has points on the school\'s scale.',
               'A student\'s points are the sum over their subjects. Mean of ${students(points.length)}.',
@@ -149,15 +149,15 @@ class GradePart extends StatelessWidget {
           ),
         ),
         Block(
-          title: 'Who sat, who was absent, what is missing',
-          about: 'Absent is never counted as 0 and missing marks are left out of every mean.',
+          title: g.blend ? 'Who has a mark, and what could not be worked out' : 'Who sat, who was absent, what is missing',
+          about: g.blend ? 'A mark is left out when too little is there in the exams this one is made of. It is never counted as 0.' : 'Absent is never counted as 0 and missing marks are left out of every mean.',
           child: Column(
             children: [
               _Count('Students with marks', '${g.entered}'),
-              _Count('Absent from every paper', '${g.absentAll}'),
-              _Count('No mark at all yet', '${g.noMarks}'),
-              _Count('Papers said to be absent', '${g.absentPapers}'),
-              _Count('Marks missing', '${g.missingMarks}', warn: g.missingMarks > 0),
+              if (!g.blend) _Count('Absent from every paper', '${g.absentAll}'),
+              _Count(g.blend ? 'No mark at all' : 'No mark at all yet', '${g.noMarks}'),
+              if (!g.blend) _Count('Papers said to be absent', '${g.absentPapers}'),
+              _Count(g.blend ? 'Marks not worked out' : 'Marks missing', '${g.missingMarks}', warn: g.missingMarks > 0),
             ],
           ),
         ),

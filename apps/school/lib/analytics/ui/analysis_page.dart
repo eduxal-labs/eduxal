@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare, Stat;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../../exams/types_data.dart' show typeName;
 import '../../ui/charts.dart';
 import '../../ui/kit.dart';
 import '../../ui/scope.dart';
@@ -119,6 +120,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
       children: [
         if (exam == null) _Empty(c) else ...[
           _Pickers(env: env),
+          if (c.about(exam.id) case final words?) Padding(padding: const EdgeInsets.only(top: 12), child: Note(words, tint: Tint.muted)),
           const SizedBox(height: 14),
           Segments<PageTab>(items: [for (final t in tabs) (t, t.title)], value: tab, expand: false, onChanged: (t) => setState(() => _tab = t)),
           const SizedBox(height: 4),
@@ -190,8 +192,11 @@ class _Pickers extends StatelessWidget {
     final examPick = ExSelect<String>(
       label: 'Exam',
       value: sel.exam,
-      choices: [for (final e in exams) ExChoice(e.id, c.ds.examTitle(e), hint: c.ds.term(e.term)?.name)],
-      onChanged: (v) => env.to((s) => s.copy(exam: v)),
+      choices: [for (final e in exams) ExChoice(e.id, c.ds.examTitle(e), hint: [?c.ds.term(e.term)?.name, if (!e.written) typeName(e.type)].join(' · '))],
+      onChanged: (v) => env.to((s) {
+        final g = v == null ? s.grade : c.gradeFor(v, s.grade);
+        return g == s.grade ? s.copy(exam: v) : s.copy(exam: v, grade: g, cls: null, subject: null, student: null);
+      }),
     );
     final gradePick = ExSelect<String>(
       label: 'Grade',

@@ -675,6 +675,16 @@ void deleteExamNow(SchoolCtx s, List<int> id, String name) {
       for (final p in s.db.select('SELECT id FROM papers WHERE exam = ?', [id])) {
         l.remove('papers', {'id': p['id']});
       }
+      // its steps and its exam timetable go with it
+      if (s.db.hasTable('exam_sittings')) {
+        for (final x in s.db.select('SELECT id FROM exam_sittings WHERE exam = ?', [id])) {
+          for (final d in s.db.select('SELECT stream FROM exam_duties WHERE sitting = ?', [x['id']])) {
+            l.remove('exam_duties', {'sitting': x['id'], 'stream': d['stream']});
+          }
+          l.remove('exam_sittings', {'id': x['id']});
+        }
+        l.remove('exam_setups', {'exam': id});
+      }
       // what the exam types keep for it goes too
       if (s.db.hasTable('exam_rules')) {
         l.remove('exam_rules', {'exam': id});

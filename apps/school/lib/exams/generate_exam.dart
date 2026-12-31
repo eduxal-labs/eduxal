@@ -75,7 +75,7 @@ class _ExamGeneratePageState extends State<ExamGeneratePage> {
     for (final x in _before.sittings) {
       if (widget.mode == Regen.missing || widget.mode == Regen.invigilators || (widget.mode == Regen.fixed && x.fixed)) keep[x.paper.id] = XTime(x.date, x.starts);
     }
-    return buildInput(s.db, _plan, starts: _exam['starts'] as int, ends: _exam['ends'] as int, seed: _seed, keep: keep);
+    return buildInput(s.db, _plan, starts: _exam['starts'] as int, ends: _exam['ends'] as int, exam: widget.exam, seed: _seed, keep: keep);
   }
 
   Future<void> _run() async {

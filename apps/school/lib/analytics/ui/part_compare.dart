@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../../exams/types_data.dart' show typeName;
 import '../../ui/charts.dart';
 import '../../ui/kit.dart';
 import '../compare.dart';
@@ -30,12 +31,13 @@ class _ComparePartState extends State<ComparePart> {
     final v = Viz.of(context);
     final grade = c.ds.grade(gid)!;
     final sees = c.reach.everything || c.reach.seesGrade(gid) ? null : (String k) => c.reach.seesClass(k);
-    final examsOfGrade = [for (final e in c.lens.examsOfGrade(gid).reversed) if (c.lens.grade(e.id, gid)?.entered != 0) e];
-    final terms = [for (final t in {for (final e in examsOfGrade) e.term}) ?c.ds.term(t)]..sort((a, b) => b.starts.compareTo(a.starts));
+    final examsOfGrade = [for (final e in c.lens.comparable(gid).reversed) if (c.has(e.id, gid)) e];
+    final type = c.ds.exam(sel.exam ?? '')?.type ?? 1;
+    final terms = [for (final t in {for (final e in examsOfGrade) if (e.written) e.term}) ?c.ds.term(t)]..sort((a, b) => b.starts.compareTo(a.starts));
     final byName = c.lens.examsOfGradeName(grade.name).reversed.toList();
     final classes = c.classes(gid);
     final choices = switch (_by) {
-      CompareBy.exams => [for (final e in examsOfGrade) ExChoice(e.id, c.ds.examTitle(e), hint: c.ds.term(e.term)?.name)],
+      CompareBy.exams => [for (final e in examsOfGrade) ExChoice(e.id, c.ds.examTitle(e), hint: [?c.ds.term(e.term)?.name, if (!e.written) typeName(e.type)].join(' · '))],
       CompareBy.classes => [for (final k in classes) ExChoice(k.id, k.name)],
       CompareBy.terms => [for (final t in terms) ExChoice(t.id, t.name)],
       CompareBy.years => [for (final e in byName) ExChoice(e.id, '${e.name}, ${c.ds.term(e.term)?.year ?? ''}')],
@@ -45,7 +47,8 @@ class _ComparePartState extends State<ComparePart> {
     if (_forKey != key) {
       _forKey = key;
       _picked = switch (_by) {
-        CompareBy.exams => [for (final e in examsOfGrade.take(3)) e.id],
+        // like with like to begin with: a consolidated exam is not put beside its own parts unless somebody asks for it
+        CompareBy.exams => [for (final e in examsOfGrade.where((e) => e.type == type).take(3)) e.id],
         CompareBy.classes => [for (final k in classes.take(4)) k.id],
         CompareBy.terms => [for (final t in terms.take(3)) t.id],
         CompareBy.years => [for (final e in byName.where((e) => e.name == c.ds.exam(sel.exam ?? '')?.name).take(3)) e.id],
@@ -61,6 +64,8 @@ class _ComparePartState extends State<ComparePart> {
         CompareBy.years => compareYears(c.lens, grade.name, picked, cls: sel.cls, sees: sees),
       };
     }
+    // a line over time joins exams of one type only: a consolidated exam beside its parts would count them twice
+    final line = _by == CompareBy.terms || {for (final p in picked) c.ds.exam(p)?.type}.length == 1;
     final scale = c.ds.scaleOf(gid);
     final canSame = _by == CompareBy.exams || _by == CompareBy.terms;
     return Column(
@@ -86,7 +91,9 @@ class _ComparePartState extends State<ComparePart> {
         else ...[
           if (result.note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Note(result.note!, tint: Tint.muted)),
           if (result.sameOnly) Padding(padding: const EdgeInsets.only(top: 12), child: Note('${students(result.same)} are in every one of these. Only they are counted.', tint: Tint.teal)),
-          if (_by != CompareBy.classes && result.rows.length >= 2)
+          if (_by != CompareBy.classes && !line)
+            const Padding(padding: EdgeInsets.only(top: 12), child: Note('These are exams of different types. A consolidated exam or a year average is made out of others, so they are not joined in a line over time.', tint: Tint.muted)),
+          if (_by != CompareBy.classes && line && result.rows.length >= 2)
             Block(
               title: 'The mean over ${_by == CompareBy.terms ? 'terms' : _by == CompareBy.years ? 'years' : 'exams'}',
               child: LineChart(

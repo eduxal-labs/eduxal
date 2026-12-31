@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import '../data/db.dart';
 import '../data/takes.dart';
+import '../exams/types_data.dart' show decodeParts;
 import 'dataset.dart';
 import 'model.dart';
 import 'series.dart';
@@ -15,6 +16,7 @@ import 'series.dart';
 const analysisTables = {
   'results', 'papers', 'exams', 'placements', 'students', 'streams', 'grades', 'subjects', 'formats', 'bands', 'curriculums', 'absences',
   'reports', 'lines', 'allocations', 'takes', 'terms', 'topics', 'progress', 'joints', 'joint_members', 'joint_classes', 'joint_students', 'users',
+  'exam_marks', 'exam_entries', 'exam_takers', 'exam_rules', 'exam_sources', 'answers', 'picks',
 };
 
 String _s(Object? v) => v is String ? v : '';
@@ -41,14 +43,53 @@ Dataset loadDataset(Db db) {
       ASubject(_s(r[0]), _s(r[1]), _s(r[2]), _i(r[3]), optional: _b(r[4]), exams: !_b(r[5]) || r[6] == null || _b(r[6])),
   ];
   final terms = [for (final r in rows('SELECT ${_h('id')}, name, year, number, starts, ends FROM terms')) ATerm(_s(r[0]), _s(r[1]), _i(r[2]), _i(r[3]), _i(r[4]), _i(r[5]))];
-  final exams = [for (final r in rows('SELECT ${_h('id')}, name, ${_h('term')}, starts, status FROM exams')) AExam(_s(r[0]), _s(r[1]), _s(r[2]), _i(r[3]), _i(r[4]))];
+  // what the exam types are made of: the sources of a consolidated exam or a year average, the exam a supplementary exam is a second chance for
+  final sources = <String, List<(String, int)>>{};
+  if (has('exam_sources')) {
+    for (final r in rows('SELECT ${_h('exam')}, ${_h('source')}, weight FROM exam_sources ORDER BY position, source')) {
+      (sources[_s(r[0])] ??= []).add((_s(r[1]), _i(r[2])));
+    }
+  }
+  if (has('exam_rules')) {
+    for (final r in rows('SELECT ${_h('exam')}, ${_h('base')} FROM exam_rules WHERE type = 3 AND base IS NOT NULL')) {
+      sources[_s(r[0])] = [(_s(r[1]), 0)];
+    }
+  }
+  final markSubjects = <String, Set<String>>{};
+  if (has('exam_marks')) {
+    for (final r in rows('SELECT DISTINCT ${_h('exam')}, ${_h('subject')} FROM exam_marks WHERE mark IS NOT NULL')) {
+      (markSubjects[_s(r[0])] ??= {}).add(_s(r[1]));
+    }
+    // a family has no list of sources, but the parts written beside its child's marks name them
+    for (final r in rows('SELECT ${_h('exam')}, max(parts) FROM exam_marks WHERE parts IS NOT NULL GROUP BY exam')) {
+      if (sources.containsKey(_s(r[0]))) continue;
+      sources[_s(r[0])] = [for (final p in decodeParts(r[1])) (p.source, p.weight)];
+    }
+  }
+  final takers = <String, Set<String>>{};
+  if (has('exam_takers')) {
+    for (final r in rows('SELECT ${_h('exam')}, ${_h('student')}, ${_h('subject')} FROM exam_takers')) {
+      (takers[_s(r[0])] ??= {}).add('${_s(r[1])}|${_s(r[2])}');
+    }
+  }
+  final exams = [
+    for (final r in rows('SELECT ${_h('id')}, name, ${_h('term')}, starts, status, type FROM exams'))
+      AExam(_s(r[0]), _s(r[1]), _s(r[2]), _i(r[3]), _i(r[4]),
+          type: r[5] == null ? 1 : _i(r[5]), sources: [for (final x in sources[_s(r[0])] ?? const <(String, int)>[]) x.$1], weights: [for (final x in sources[_s(r[0])] ?? const <(String, int)>[]) x.$2]),
+  ];
   final papers = [
     for (final r in rows(
-      'SELECT ${_h('p.id')}, ${_h('p.exam')}, ${_h('p.grade')}, ${_h('p.subject')}, p.marks, ${_hn('p.format')}, f.name, coalesce(f.weight, 0) FROM papers p LEFT JOIN formats f ON f.id = p.format',
+      'SELECT ${_h('p.id')}, ${_h('p.exam')}, ${_h('p.grade')}, ${_h('p.subject')}, p.marks, ${_hn('p.format')}, coalesce(p.name, f.name), coalesce(f.weight, 0) FROM papers p LEFT JOIN formats f ON f.id = p.format',
     ))
       APaper(_s(r[0]), _s(r[1]), _s(r[2]), _s(r[3]), _i(r[4]), format: r[5] == null ? null : _s(r[5]), formatName: r[6] as String?, weight: _i(r[7])),
   ];
   final absences = has('absences') ? {for (final r in rows('SELECT ${_h('student')}, ${_h('item')} FROM absences')) '${_s(r[0])}|${_s(r[1])}'} : <String>{};
+  // an exam the school keeps itself writes its absences beside the results
+  if (has('exam_entries')) {
+    for (final r in rows('SELECT ${_h('student')}, ${_h('paper')} FROM exam_entries WHERE absent = 1')) {
+      absences.add('${_s(r[0])}|${_s(r[1])}');
+    }
+  }
   final placements = [for (final r in rows('SELECT ${_h('stream')}, ${_h('student')}, joined, "left" FROM placements')) APlacement(_s(r[0]), _s(r[1]), _i(r[2]), r[3] as int?)];
 
   final allocations = [
@@ -87,6 +128,9 @@ Dataset loadDataset(Db db) {
     papers: papers,
     absences: absences,
     placements: placements,
+    markSubjects: markSubjects,
+    takers: takers,
+    markSource: (exam) => _marksOfExam(db, exam),
     sittingSource: (exam) => _sittingsOfExam(db, exam),
     reportsOfExamSource: (exam) => _reports(db, 'r.exam = ?', _hexToBytes(exam)),
     reportsOfStudentSource: (student) => _reports(db, 'r.student = ? AND r.exam IS NOT NULL', _hexToBytes(student)),
@@ -98,6 +142,14 @@ Dataset loadDataset(Db db) {
     takes: takes,
   );
 }
+
+/// The worked out marks of a consolidated, supplementary or year exam.
+List<AMark> _marksOfExam(Db db, String exam) => !db.hasTable('exam_marks')
+    ? const []
+    : [
+        for (final r in db.raw.select('SELECT ${_h('student')}, ${_h('subject')}, mark, first, second FROM exam_marks WHERE exam = ?', [_hexToBytes(exam)]).rows)
+          AMark(_s(r[0]), _s(r[1]), r[2] as int?, first: r[3] as int?, second: r[4] as int?),
+      ];
 
 /// The marks of the papers of one exam, read in one pass.
 List<ASitting> _sittingsOfExam(Db db, String exam) {
