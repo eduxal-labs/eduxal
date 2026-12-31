@@ -86,8 +86,8 @@ List<HistoryPoint> staffHistory(Lens lens, String student) {
 /// A family: the published report cards only.
 List<HistoryPoint> familyHistory(Dataset ds, String student) {
   final out = <HistoryPoint>[];
-  for (final r in ds.reports) {
-    if (r.student != student || !r.published || r.exam == null) continue;
+  for (final r in ds.reportsOfStudent(student)) {
+    if (!r.published || r.exam == null) continue;
     final e = ds.exam(r.exam!);
     final c = ds.cls(r.stream);
     final g = c == null ? null : ds.grade(c.grade);

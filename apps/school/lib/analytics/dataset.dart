@@ -171,6 +171,10 @@ class Dataset {
     this.topics = const [],
     this.mastery = const {},
     bool Function(String student, String subject)? takes,
+    this.sittingSource,
+    this.reportsOfExamSource,
+    this.reportsOfStudentSource,
+    this.masterySource,
   }) : takes = takes ?? ((_, _) => true) {
     for (final s in students) {
       _student[s.id] = s;
@@ -212,6 +216,13 @@ class Dataset {
   final Set<String> absences;
   final List<APlacement> placements;
   final List<AReport> reports;
+
+  /// Where marks, cards and mastery are read from when they are first needed (a school's database), so that opening one exam does not
+  /// read all of them. With none, the lists given to the constructor are all there is.
+  final List<ASitting> Function(String exam)? sittingSource;
+  final List<AReport> Function(String exam)? reportsOfExamSource;
+  final List<AReport> Function(String student)? reportsOfStudentSource;
+  final Map<String, int> Function(String student)? masterySource;
   final List<AAllocation> allocations;
 
   /// user id -> name
@@ -245,7 +256,43 @@ class Dataset {
   AExam? exam(String id) => _exam[id];
   APaper? paper(String id) => _paper[id];
   List<APaper> papersOf(String exam) => _papersOfExam[exam] ?? const [];
-  List<ASitting> sittingsOf(String paper) => _sittingsOfPaper[paper] ?? const [];
+  final _loaded = <String>{};
+  final _cards = <String, List<AReport>>{};
+  final _cardsOf = <String, List<AReport>>{};
+  final _masteryOf = <String, Map<String, int>>{};
+
+  /// The marks of one paper. The first ask for an exam reads that exam's marks.
+  List<ASitting> sittingsOf(String paper) {
+    final p = _paper[paper];
+    final src = sittingSource;
+    if (p != null && src != null && _loaded.add(p.exam)) {
+      for (final s in src(p.exam)) {
+        (_sittingsOfPaper[s.paper] ??= []).add(s);
+      }
+    }
+    return _sittingsOfPaper[paper] ?? const [];
+  }
+
+  /// Report cards of an exam.
+  List<AReport> reportsOfExam(String exam) {
+    final src = reportsOfExamSource;
+    if (src == null) return [for (final r in reports) if (r.exam == exam) r];
+    return _cards.putIfAbsent(exam, () => src(exam));
+  }
+
+  /// A student's report cards over all exams.
+  List<AReport> reportsOfStudent(String student) {
+    final src = reportsOfStudentSource;
+    if (src == null) return [for (final r in reports) if (r.student == student) r];
+    return _cardsOf.putIfAbsent(student, () => src(student));
+  }
+
+  /// Topic -> mastery 0 to 100 for one student.
+  Map<String, int> masteryOf(String student) {
+    final src = masterySource;
+    if (src == null) return mastery[student] ?? const {};
+    return _masteryOf.putIfAbsent(student, () => src(student));
+  }
 
   Scale scaleOf(String grade) => scales[_grade[grade]?.curriculum] ?? Scale.none;
 

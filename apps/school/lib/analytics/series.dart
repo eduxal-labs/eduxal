@@ -42,14 +42,13 @@ class Lens {
   AExam? before(String exam, String grade) {
     final me = ds.exam(exam);
     if (me == null) return null;
-    AExam? best;
-    for (final e in examsOfGrade(grade)) {
-      if (e.id == exam || e.starts >= me.starts) continue;
+    // the nearest earlier exam that has marks: look back from the newest, and stop at the first
+    final older = [for (final e in examsOfGrade(grade)) if (e.id != exam && e.starts < me.starts) e]..sort((a, b) => b.starts.compareTo(a.starts));
+    for (final e in older) {
       final g = this.grade(e.id, grade);
-      if (g == null || g.entered == 0) continue;
-      if (best == null || e.starts > best.starts) best = e;
+      if (g != null && g.entered > 0) return e;
     }
-    return best;
+    return null;
   }
 
   /// The same exam a year before: same term number, same name (without the year), for the grade of that name.
@@ -80,11 +79,6 @@ class Lens {
   List<ExamPoint> history(String student) {
     final out = <ExamPoint>[];
     final grades = <String>{for (final p in ds.placements) if (p.student == student) ?ds.cls(p.stream)?.grade};
-    for (final sit in ds.sittings) {
-      if (sit.student != student) continue;
-      final p = ds.paper(sit.paper);
-      if (p != null) grades.add(p.grade);
-    }
     for (final e in ds.examsInOrder) {
       for (final gid in grades) {
         if (!ds.papersOf(e.id).any((p) => p.grade == gid)) continue;
