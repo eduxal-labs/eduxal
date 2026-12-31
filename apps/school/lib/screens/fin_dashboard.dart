@@ -80,7 +80,7 @@ class _FinDashboardState extends State<FinDashboard> {
                 for (final a in accounts)
                   Item(icon: [Icons.payments_outlined, Icons.account_balance_outlined, Icons.phone_android, LucideIcons.wallet][asInt(a['kind']).clamp(0, 3)], title: asText(a['name']), right: c(asInt(a['balance'])), rightTint: asInt(a['balance']) < 0 ? Tint.red : Tint.muted, chevron: true, onTap: () => open('bank.accounts')),
               ]),
-              GroupTitle('Income against spending'),
+              const Padding(padding: EdgeInsets.only(left: 6, top: 20, bottom: 2), child: GroupTitle('Income against spending')),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kCardBorder)),
