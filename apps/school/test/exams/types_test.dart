@@ -1,6 +1,5 @@
 // The exam types on the pages: the choice of type, a consolidated exam and a year average made from other exams (weights, missing marks, circles, counting twice), the marks and
 // what is behind each, typing the school's own, a supplementary exam with its list, the lists of exams with their type, what depends on an exam, and the report card.
-import 'dart:ui' show Size;
 
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/exams/auto_exam.dart';
@@ -20,7 +19,6 @@ import 'package:eduxal_core/eduxal_core.dart' show Tip;
 import 'package:eduxal_school/ui/filters.dart' show FilterState;
 import 'package:eduxal_school/ui/kit.dart' show Item, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:flutter/material.dart' show EditableText;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -433,6 +431,8 @@ void changingASource() {
     await t.tap(find.bySemanticsLabel(RegExp('Blue Kid 5, English')));
     await t.pump();
     await t.enterText(find.byType(EditableText).last, '48');
+    await t.testTextInput.receiveAction(TextInputAction.next);
+    await t.pump();
     await t.tap(find.text('Save 1 change'));
     await t.pumpAndSettle();
     expect(find.text('Other exams use this one'), findsOneWidget);

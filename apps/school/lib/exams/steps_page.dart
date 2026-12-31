@@ -108,7 +108,7 @@ class _ExamStepsPageState extends State<ExamStepsPage> {
         final s = School.of(context);
         final step = c.step;
         final order = [for (var i = 0; i <= _lastStep; i++) if (!(c.plan.suppExam != null && i == 1)) i];
-        final pos = order.indexOf(step) < 0 ? 0 : order.indexOf(step);
+        final pos = order.contains(step) ? order.indexOf(step) : 0;
         final issues = checkPlan(s.db, c.plan, starts: c.starts, ends: c.ends, name: c.name, term: c.term);
         final body = switch (step) {
           0 => _nameStep(context),

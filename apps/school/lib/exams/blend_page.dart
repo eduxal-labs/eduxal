@@ -66,7 +66,7 @@ class BlendExamPage extends StatelessWidget {
             leading: HeroIcon(type == typeYear ? Icons.calendar_month_outlined : Icons.layers_outlined),
             title: name,
             subtitle: '${typeName(type)} · ${v.term}',
-            lines: [Text(keepingWords(type, kind), style: Ex.text(size: 13, color: kMuted))],
+            lines: [Text(keepingShort(type, kind), style: Ex.text(size: 13, color: kMuted))],
             chips: [
               ToneChip(finished ? 'Finished' : (kept ? 'You keep the marks' : 'Follows its exams'), tone: finished ? Tone.ok : Tone.info),
               if (kept) const ToneChip('Marks kept here', tone: Tone.wait),
@@ -132,6 +132,8 @@ class BlendExamPage extends StatelessWidget {
             ),
             DependentsCard(exam: exam),
             const SizedBox(height: 14),
+            Note(keepingWords(type, kind), tint: Tint.muted),
+            const SizedBox(height: 10),
             Note(
               finished
                   ? 'Finished: the marks stay as they are, even when an exam they come from changes. Report cards are published from Exams and reports.'

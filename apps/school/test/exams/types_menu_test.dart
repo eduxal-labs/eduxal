@@ -1,10 +1,8 @@
 // A person opens the exam types through the menu, as a person does: Academics, the term, Exams, the plus, the choice of who makes it, the choice of type, and the pages that follow.
-import 'dart:ui' show Size;
 
 import 'package:eduxal_school/exams/blend_page.dart';
 import 'package:eduxal_school/exams/blend_setup.dart';
 import 'package:eduxal_school/exams/supp_setup.dart';
-import 'package:flutter/material.dart' show EditableText;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

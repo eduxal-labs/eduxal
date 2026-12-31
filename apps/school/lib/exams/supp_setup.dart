@@ -207,15 +207,16 @@ class _SuppSetupPageState extends State<SuppSetupPage> {
       },
     );
     if (widget.exam == null && _kind == kindKept) {
-      final papers = [for (final (i, sub) in subjects.indexed) (sub, int.parse(_marks[sub]?.text.trim() ?? '100'), i)];
+      // one id for each paper, the same on this device and in the school
+      final papers = [for (final (i, sub) in subjects.indexed) (sub, int.parse(_marks[sub]?.text.trim() ?? '100'), i, newId(), db.value('SELECT grade FROM subjects WHERE id = ?', [bytesOf(sub)]))];
       s.sync.act(
         'exam_work',
         'papers',
-        ExamWorkPapers(exam: id, remove: const [], papers: [for (final (sub, marks, i) in papers) ExamWorkPapers_PapersItem(id: newId(), grade: bytesOf(hexOf(db.value('SELECT grade FROM subjects WHERE id = ?', [bytesOf(sub)]))), subject: bytesOf(sub), marks: Int64(marks), position: Int64(i))]),
+        ExamWorkPapers(exam: id, remove: const [], papers: [for (final (sub, marks, i, pid, grade) in papers) ExamWorkPapers_PapersItem(id: pid, grade: grade as List<int>, subject: bytesOf(sub), marks: Int64(marks), position: Int64(i))]),
         what: 'Set the papers of $name',
         local: (l) {
-          for (final (sub, marks, i) in papers) {
-            l.put('papers', {'id': newId(), 'exam': id, 'grade': db.value('SELECT grade FROM subjects WHERE id = ?', [bytesOf(sub)]), 'subject': bytesOf(sub), 'marks': marks, 'position': i});
+          for (final (sub, marks, i, pid, grade) in papers) {
+            l.put('papers', {'id': pid, 'exam': id, 'grade': grade, 'subject': bytesOf(sub), 'marks': marks, 'position': i});
           }
         },
       );

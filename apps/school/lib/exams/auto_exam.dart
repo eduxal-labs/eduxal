@@ -53,7 +53,7 @@ class AutoExamPage extends StatelessWidget {
               leading: const HeroIcon(Icons.auto_awesome_outlined),
               title: name,
               subtitle: [if (type != typeWritten) typeName(type), dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)].join(' · '),
-              lines: [Text(keepingWords(type, kindAutomatic), style: Ex.text(size: 13, color: kMuted))],
+              lines: [Text(keepingShort(type, kindAutomatic), style: Ex.text(size: 13, color: kMuted))],
               chips: [ToneChip('Draft · step $step of ${stepWords.length - (plan.suppExam != null || type == typeSupplementary ? 1 : 0)}', tone: Tone.wait), if (type != typeWritten) ToneChip(typeName(type), tone: Tone.info)],
               closeRoom: false,
             ),
@@ -62,11 +62,14 @@ class AutoExamPage extends StatelessWidget {
               if (a.anywhere('exam_work', 'save')) Tip(icon: Icons.play_arrow_outlined, label: 'Go on', primary: true, onPressed: () => go(context, ExamStepsPage(exam: exam))),
               if (a.anywhere('exams', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, e)),
             ],
-            facts: [KeyFact('Grades', '${plan.grades.length}'), KeyFact('Papers', '${plan.allPapers.length}')],
+            facts: type == typeSupplementary
+                ? [KeyFact('On the list', '${examTakers(s.db, exam).length}'), KeyFact('Papers', '${plan.allPapers.length}')]
+                : [KeyFact('Grades', '${plan.grades.length}'), KeyFact('Papers', '${plan.allPapers.length}')],
             details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0))],
             children: [
               if (type == typeSupplementary) SuppSection(exam: exam),
               DependentsCard(exam: exam),
+              if (type != typeWritten) Padding(padding: const EdgeInsets.only(top: 14), child: Note(keepingWords(type, kindAutomatic), tint: Tint.muted)),
               const SizedBox(height: 14),
               const Note('Nothing is shown to teachers or families while this is a draft.', tint: Tint.muted),
               if (a.anywhere('exam_work', 'switch')) Padding(padding: const EdgeInsets.only(top: 14), child: SwitchKindRow(exam: exam)),
@@ -105,6 +108,7 @@ class AutoExamPage extends StatelessWidget {
           details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('State', examStates[status])],
           children: [
             if (type == typeSupplementary) SuppSection(exam: exam),
+            if (type != typeWritten) Padding(padding: const EdgeInsets.only(top: 14), child: Note(keepingWords(type, kindAutomatic), tint: Tint.muted)),
             Group(
               title: 'The exam',
               top: 18,

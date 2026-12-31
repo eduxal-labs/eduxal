@@ -1,7 +1,6 @@
 // Pictures (phone 390 and wide 1280, the real theme and fonts) of the pages of the exam types, only when SHOTS names a folder (SHOTS=/some/folder flutter test
 // test/exams/types_shots_test.dart). They are not kept in the repository.
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;

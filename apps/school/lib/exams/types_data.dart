@@ -57,6 +57,15 @@ String typeLine(int type) => switch (type) {
   _ => 'The ordinary exam: papers are sat and marked, and the results are the exam.',
 };
 
+/// The same in a short line, under the name of the exam.
+String keepingShort(int type, int kind) {
+  if (isBlendType(type)) {
+    return kind == kindAutomatic ? 'The app works out the marks and follows the exams until you finish.' : 'You keep the marks. The app starts you off with the worked out ones.';
+  }
+  if (type == typeSupplementary) return kind == kindAutomatic ? 'The app makes the papers, for the students on the list.' : 'You set and mark it yourselves, for the students on the list.';
+  return kind == kindAutomatic ? 'The app makes the questions, the papers and the exam timetable.' : 'You set and mark it yourselves. The app keeps the results.';
+}
+
 /// What the choice of automatic or record keeping means for the type, in plain words.
 String keepingWords(int type, int kind) {
   if (isBlendType(type)) {

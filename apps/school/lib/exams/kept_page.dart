@@ -91,7 +91,7 @@ class KeptExamPage extends StatelessWidget {
             leading: HeroIcon(type == typeSupplementary ? Icons.replay_outlined : Icons.fact_check_outlined),
             title: name,
             subtitle: [if (type != typeWritten) typeName(type), dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)].join(' · '),
-            lines: [Text(type == typeSupplementary ? keepingWords(type, kindKept) : 'You set and mark it yourselves. The app keeps the results.', style: Ex.text(size: 13, color: kMuted))],
+            lines: [Text(keepingShort(type, kindKept), style: Ex.text(size: 13, color: kMuted))],
             chips: [ToneChip(keptStates[status], tone: finished ? Tone.ok : Tone.wait), if (type != typeWritten) ToneChip(typeName(type), tone: Tone.info)],
             closeRoom: false,
           ),
@@ -114,6 +114,7 @@ class KeptExamPage extends StatelessWidget {
           details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('State', keptStates[status])],
           children: [
             if (type == typeSupplementary) SuppSection(exam: exam),
+            if (type == typeSupplementary) Padding(padding: const EdgeInsets.only(top: 14), child: Note(keepingWords(type, kindKept), tint: Tint.muted)),
             if (papers.isNotEmpty) FillTable(papers: papers, classes: classes, fill: fill, mine: mine.toSet(), onOpen: (c, p) => go(context, KeptResultsPage(exam: exam, stream: c, paper: p, view: 1))),
             const SizedBox(height: 14),
             Note(
@@ -278,7 +279,7 @@ class _KeptResultsPageState extends State<KeptResultsPage> {
     final words = _told ? null : dependentsWords(s.db, widget.exam);
     if (words != null) {
       final ok = await confirm(context, title: 'Other exams use this one', body: '$words Save the change?', yes: 'Save', no: 'Do not save yet');
-      if (!ok) return false;
+      if (!ok || !mounted) return false;
       _told = true;
     }
     final now = savedCells(s.db, widget.exam);
