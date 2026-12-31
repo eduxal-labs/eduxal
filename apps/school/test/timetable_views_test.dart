@@ -80,7 +80,7 @@ void main() {
     expect(b.jointNames[hexOf(Ids.joint)], 'ABC');
   });
 
-  test('the times along the top are made from the clock: no lesson numbers, breaks keep their names, other bell times have their own columns', () async {
+  test('the times along the top are made from the clock, with the number of the lesson; breaks keep their names; other bell times have their own columns', () async {
     final s = await timetableSchool();
     final b = TtBook.load(s.db, hexOf(Ids.tt), weekdays: [1, 2, 3, 4, 5]);
     final lay = fullLayout(b);
@@ -103,11 +103,15 @@ void main() {
     final b = TtBook.load(s.db, hexOf(Ids.tt), weekdays: [1, 2, 3, 4, 5]);
     final full = fullLayout(b);
     expect(full.rows.length, 5 * 4, reason: 'five days of four classes');
-    expect(full.rows.first.labels, ['Monday', 'Form 3', 'Red']);
-    expect(full.rows[1].labels, ['', 'Form 4', 'Blue'], reason: 'the day is written once, the grade once');
+    expect(full.rows.first.labels, ['Red']);
+    expect([full.rows.first.dayBand, full.rows.first.gradeBand], ['Monday', 'Form 3'], reason: 'a band for the day, a quieter one for the grade under it');
+    expect(full.rows[1].labels, ['Blue']);
+    expect([full.rows[1].dayBand, full.rows[1].gradeBand], [null, 'Form 4'], reason: 'the day band once, then a band for each grade');
     final grade = gradeLayout(b, hexOf(Ids.form4));
     expect(grade.rows.length, 5 * 3);
-    expect(grade.leftTitles, ['Day', 'Class']);
+    expect(grade.leftTitles, ['Class']);
+    expect(grade.rows.first.dayBand, 'Monday');
+    expect(grade.rows.first.gradeBand, 'Form 4', reason: 'the grade is between the day and its classes in this view too');
     final tom = teacherLayout(b, hexOf(Ids.tom));
     expect(tom.rows.length, 5);
     expect(tom.rows.first.lessons.length, 3, reason: 'Monday: Blue maths, Green maths, and the joint lesson once');

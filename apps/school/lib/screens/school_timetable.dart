@@ -1,7 +1,9 @@
-// A timetable, in four views: Full (everything on one page: a row for each day, inside it each grade, inside it each class), Grades (a tab for each
-// grade, its classes inside), Teacher (one teacher's lessons) and Subject (one subject's lessons). The times run along the top, in bold, the days
-// down the left, in bold; lessons are soft colour gradients of their teacher, subject and class (or plain, as chosen on screen). Every view prints
-// to a PDF. Someone who may read the whole school's timetable sees all four; a teacher without that sees only their own lessons.
+// A timetable, in five views: Full (a band for each day, under it a quieter band for each grade, under that a row for each class), Grades (one
+// grade), Classes (one class, the days down the left), Teacher and Subject (the days down the left). The times run along the top with the number
+// of the lesson; lessons are softly coloured boxes with a line of the subject's colour at the left (or plain, as chosen). The grid fits the window.
+// Every view prints, through the preview. Someone who may read the whole school's timetable sees all five; a teacher without that sees only their own
+// lessons. On wide screens Edit lets anybody drag the lines between the boxes (their own sizes, kept on the device) and, for those who may change the
+// timetable, drag a lesson to a free time or onto another lesson of its class.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -10,9 +12,12 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/days.dart';
 import '../data/ids.dart';
 import '../session.dart';
+import '../timetable/tt_arrange.dart';
 import '../timetable/tt_data.dart';
+import '../timetable/tt_move.dart';
 import '../timetable/tt_grid.dart';
 import '../timetable/tt_pdf.dart';
+import '../timetable/tt_sheet.dart' show SheetKind;
 import '../timetable/tt_views.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
@@ -37,11 +42,15 @@ void _setPref(String k, String? v) {
 /// May this person read the whole school's timetable (all four views), and not only their own lessons?
 bool mayReadWholeTimetable(SchoolCtx s, {bool draft = false}) => s.access.wholeTimetable(draft: draft);
 
+
+/// May this person change the lessons of the timetable (move them), by what the school has given them?
+bool mayMoveLessons(SchoolCtx s) => s.access.anywhere('slots', 'move');
+
 class TimetablePage extends StatefulWidget {
   const TimetablePage({super.key, required this.id, this.stream});
   final String id;
 
-  /// A class to start on (its grade, in the Grades view).
+  /// A class to start on (the Classes view).
   final String? stream;
   @override
   State<TimetablePage> createState() => _TimetablePageState();
@@ -49,15 +58,29 @@ class TimetablePage extends StatefulWidget {
 
 class _TimetablePageState extends State<TimetablePage> {
   TtViewKind kind = TtViewKind.full;
+  bool _chose = false;
   bool colour = true;
-  String? grade, teacher, subject;
+  String? grade, stream, teacher, subject;
 
   /// Whose lessons someone without the whole timetable looks at: null their own, or one of their children (or the student they are).
   String? who;
   int? day;
   bool _ready = false;
 
+  /// Edit is off whenever the page opens. On, the lines can be dragged and, for those who may, lessons moved.
+  bool editing = false;
+  TtArrange arrange = TtArrange.auto;
+  String _arrangeFor = '';
+  final hint = ValueNotifier<({bool ok, String text})?>(null);
+  TtMoves? _moves;
+
   String _key(String k) => 'tt:$k';
+
+  @override
+  void dispose() {
+    hint.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -66,25 +89,45 @@ class _TimetablePageState extends State<TimetablePage> {
     _ready = true;
     final s = School.of(context);
     final saved = _pref(_key('view${s.id}'));
-    kind = TtViewKind.values.where((v) => v.name == saved).firstOrNull ?? TtViewKind.full;
+    final known = TtViewKind.values.where((v) => v.name == saved).firstOrNull;
+    kind = known ?? TtViewKind.full;
+    _chose = known != null;
     colour = _pref(_key('colour${s.id}')) != 'plain';
     final today = nextSchoolDay(DateTime.now()).weekday;
     day = today;
     if (widget.stream != null) {
-      kind = TtViewKind.grades;
-      final g = s.db.value('SELECT grade FROM streams WHERE id = ?', [bytesOf(widget.stream!)]);
-      grade = g == null ? null : hexOf(g);
+      kind = TtViewKind.classes;
+      _chose = true;
+      stream = widget.stream;
     }
   }
 
   void _setKind(SchoolCtx s, TtViewKind k) {
-    setState(() => kind = k);
+    setState(() {
+      kind = k;
+      _chose = true;
+    });
     _setPref(_key('view${s.id}'), k.name);
   }
 
   void _setColour(SchoolCtx s, bool on) {
     setState(() => colour = on);
     _setPref(_key('colour${s.id}'), on ? 'colour' : 'plain');
+  }
+
+  /// The person's own sizes for this view, read when the view changes.
+  TtArrange _arrangement(SchoolCtx s, TtViewKind k) {
+    final id = '${s.id}|${k.name}';
+    if (_arrangeFor != id) {
+      _arrangeFor = id;
+      arrange = loadArrange(s.id, k.name);
+    }
+    return arrange;
+  }
+
+  void _arrange(SchoolCtx s, TtViewKind k, TtArrange a) {
+    setState(() => arrange = a);
+    saveArrange(s.id, k.name, a);
   }
 
   @override
@@ -110,6 +153,8 @@ class _TimetablePageState extends State<TimetablePage> {
         'students',
         'grades',
         'settings',
+        'limits',
+        'limit_times',
       },
       query: (db, s) => TtBook.load(db, widget.id, weekdays: teachingWeekdays(readDays(db))),
       builder: (context, full) {
@@ -120,21 +165,29 @@ class _TimetablePageState extends State<TimetablePage> {
         final kid = students.where((x) => x.id == who).firstOrNull ?? (own.lessons.isEmpty ? students.firstOrNull : null);
         final book = kid == null ? own : TtBook.load(s.db, widget.id, weekdays: teachingWeekdays(readDays(s.db)), student: kid.id);
         final grades = book.grades;
+        final classes = book.classes();
         final teachers = book.teachersWithLessons, subjects = book.subjectsWithLessons;
         final g = grades.any((x) => x.id == grade) ? grade : grades.firstOrNull?.id;
+        final c = classes.any((x) => x.id == stream) ? stream : classes.firstOrNull?.id;
         final t = teachers.contains(teacher) ? teacher : (teachers.contains(s.me) ? s.me : teachers.firstOrNull);
         final sub = subjects.contains(subject) ? subject : subjects.firstOrNull;
-        final shownKind = whole ? kind : (kid == null ? TtViewKind.teacher : TtViewKind.grades);
+        // a teacher who has not chosen a view yet opens on their own lessons
+        final shownKind = !whole ? (kid == null ? TtViewKind.teacher : TtViewKind.classes) : (!_chose && teachers.contains(s.me) ? TtViewKind.teacher : kind);
         final today = teachingWeekdays(readDays(s.db));
-        final oneDay = !wide && kid == null && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades);
+        final oneDay = tableOnPhone(context) && kid == null && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades);
         final d = today.contains(day) ? day : today.firstOrNull;
-        final layout = kid != null ? studentLayout(book, kid.stream) : switch (shownKind) {
-          TtViewKind.full => fullLayout(book, onlyDay: oneDay ? d : null, narrow: oneDay),
-          TtViewKind.grades => g == null ? null : gradeLayout(book, g, onlyDay: oneDay ? d : null, narrow: oneDay),
+        final layout = kid != null ? classLayout(book, kid.stream) : switch (shownKind) {
+          TtViewKind.full => fullLayout(book, onlyDay: oneDay ? d : null),
+          TtViewKind.grades => g == null ? null : gradeLayout(book, g, onlyDay: oneDay ? d : null),
+          TtViewKind.classes => c == null ? null : classLayout(book, c),
           TtViewKind.teacher => t == null ? null : teacherLayout(book, whole ? t : s.me),
           TtViewKind.subject => sub == null ? null : subjectLayout(book, sub),
         };
         final title = whole ? book.name : (kid == null || kid.id == s.access.self ? 'My lessons' : kid.name);
+        final canEdit = wide && layout != null && layout.rows.isNotEmpty;
+        final arr = _arrangement(s, shownKind);
+        final move = canEdit && editing && whole && mayMoveLessons(s) && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades || shownKind == TtViewKind.classes);
+        final mover = move ? (_moves = TtMoves(s, book, widget.id, published: full.status == 1, context: context)) : null;
         final controls = _controls(
           context,
           s,
@@ -145,15 +198,20 @@ class _TimetablePageState extends State<TimetablePage> {
           teaches: own.lessons.isNotEmpty,
           kind: shownKind,
           grades: grades,
+          classes: classes,
           teachers: teachers,
           subjects: subjects,
           grade: g,
+          stream: c,
           teacher: t,
           subject: sub,
           oneDay: oneDay,
           days: today,
           day: d,
           layout: layout,
+          canEdit: canEdit,
+          canMove: move,
+          arrangement: arr,
         );
         final body = layout == null || layout.rows.isEmpty
             ? const Padding(
@@ -161,12 +219,17 @@ class _TimetablePageState extends State<TimetablePage> {
                 child: Note('This timetable has no lessons here on this device.', tint: Tint.muted),
               )
             : TtGrid(
-                key: ValueKey('${shownKind.name}-${g ?? ''}-${t ?? ''}-${sub ?? ''}-${oneDay ? d : 0}-${kid?.id ?? ''}'),
+                key: ValueKey('${shownKind.name}-${g ?? ''}-${c ?? ''}-${t ?? ''}-${sub ?? ''}-${oneDay ? d : 0}-${kid?.id ?? ''}'),
                 book: book,
                 layout: layout,
                 kind: shownKind,
                 colour: colour,
                 onTap: (l) => showLesson(context, book, l),
+                arrange: arr,
+                editing: editing && canEdit,
+                onArrange: (a) => _arrange(s, shownKind, a),
+                mover: mover,
+                onHint: (h) => hint.value = h,
               );
         final tools = _manage(context, s, full);
         final subtitle =
@@ -175,6 +238,18 @@ class _TimetablePageState extends State<TimetablePage> {
                 : book.status == 0
                 ? ' · draft'
                 : ''}';
+        final hintBar = ValueListenableBuilder<({bool ok, String text})?>(
+          valueListenable: hint,
+          builder: (context, h, _) => h == null
+              ? const SizedBox.shrink()
+              : Container(
+                  key: const ValueKey('drag-hint'),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(color: h.ok ? Ex.tealSoft : Ex.redSoft, borderRadius: BorderRadius.circular(12)),
+                  child: Text(h.text, style: Ex.text(size: 14, weight: FontWeight.w600, color: h.ok ? Ex.tealInk : Ex.redInk)),
+                ),
+        );
         if (!wide) {
           return Scaffold(
             appBar: AppBar(
@@ -225,11 +300,13 @@ class _TimetablePageState extends State<TimetablePage> {
                 ],
                 controls,
                 const SizedBox(height: 10),
+                hintBar,
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
+                        color: Ex.white,
                         border: Border.all(color: kCardBorder),
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -287,65 +364,125 @@ class _TimetablePageState extends State<TimetablePage> {
     required bool teaches,
     required TtViewKind kind,
     required List<({String id, String name})> grades,
+    required List<TtStream> classes,
     required List<String> teachers,
     required List<String> subjects,
     required String? grade,
+    required String? stream,
     required String? teacher,
     required String? subject,
     required bool oneDay,
     required List<int> days,
     required int? day,
     required TtLayout? layout,
+    required bool canEdit,
+    required bool canMove,
+    required TtArrange arrangement,
   }) {
     final wide = isWide(context);
-    Widget pick(String? value, String placeholder, Future<void> Function() onTap) => SizedBox(
+    Widget pick<T>(String label, T? value, List<ExChoice<T>> choices, ValueChanged<T?> on) => SizedBox(
       width: wide ? 320 : double.infinity,
-      child: PickField(value: value, placeholder: placeholder, onTap: onTap),
+      child: ExSelect<T>(label: label, choices: choices, value: value, onChanged: on, showLabel: false, hint: 'Choose'),
+    );
+    final printing = Tip(
+      icon: Icons.print_outlined,
+      label: 'Print',
+      onPressed: layout == null || layout.rows.isEmpty
+          ? null
+          : () => printTimetable(
+              context,
+              book,
+              kind: kind,
+              grade: grade,
+              stream: stream,
+              teacher: whole ? teacher : s.me,
+              subject: subject,
+              school: s.name,
+              whole: whole,
+              arrange: arrangement,
+              sections: kid == null ? null : [TtSection(book.streamLabel(kid.stream), layout, TtViewKind.classes, sheet: SheetKind.classSheet, ref: kid.stream)],
+            ),
+    );
+    final views = Segments<TtViewKind>(
+      items: const [
+        (TtViewKind.full, 'Full'),
+        (TtViewKind.grades, 'Grades'),
+        (TtViewKind.classes, 'Classes'),
+        (TtViewKind.teacher, 'Teacher'),
+        (TtViewKind.subject, 'Subject'),
+      ],
+      value: kind,
+      expand: wide,
+      height: wide ? 36 : 44,
+      onChanged: (k) => _setKind(s, k),
+    );
+    final colourTip = Tip(icon: colour ? Icons.palette_outlined : Icons.grid_on_outlined, label: colour ? 'Plain' : 'Colour', onPressed: () => _setColour(s, !colour));
+    final dayPills = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final d in days)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Toggle(dayNames[d - 1].substring(0, 3), on: day == d, onTap: () => setState(() => this.day = d)),
+            ),
+        ],
+      ),
     );
     return Padding(
       padding: EdgeInsets.fromLTRB(wide ? 0 : 14, wide ? 0 : 10, wide ? 0 : 14, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              if (whole)
+          if (wide)
+            Row(
+              children: [
+                if (whole) Expanded(child: views) else const Spacer(),
+                if (canEdit) ...[
+                  const SizedBox(width: 14),
+                  Text('Edit', style: Ex.text(size: 14, weight: FontWeight.w600)),
+                  const SizedBox(width: 8),
+                  ExSwitch(value: editing, semanticLabel: 'Edit', onChanged: (v) => setState(() => editing = v)),
+                ],
+                const SizedBox(width: 8),
+                colourTip,
+                const SizedBox(width: 8),
+                printing,
+              ],
+            )
+          else ...[
+            if (whole) views,
+            if (whole) const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: oneDay && days.length > 1 ? dayPills : const SizedBox.shrink()),
+                const SizedBox(width: 8),
+                colourTip,
+                const SizedBox(width: 8),
+                printing,
+              ],
+            ),
+          ],
+          if (canEdit && editing) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
                 Expanded(
-                  child: Segments<TtViewKind>(
-                    items: const [(TtViewKind.full, 'Full'), (TtViewKind.grades, 'Grades'), (TtViewKind.teacher, 'Teacher'), (TtViewKind.subject, 'Subject')],
-                    value: kind,
-                    onChanged: (k) => _setKind(s, k),
+                  child: Text(
+                    canMove ? 'Drag the lines to change the sizes. Drag a lesson to a free time, or onto another lesson of its class.' : 'Drag the lines to change the sizes. They are kept on this device.',
+                    style: Ex.text(size: 13, color: kMuted),
                   ),
-                )
-              else
-                const Spacer(),
-              const SizedBox(width: 8),
-              Tip(icon: colour ? Icons.palette_outlined : Icons.grid_on_outlined, label: colour ? 'Plain' : 'Colour', onPressed: () => _setColour(s, !colour)),
-              const SizedBox(width: 8),
-              Tip(
-                icon: Icons.print_outlined,
-                label: 'Print',
-                onPressed: layout == null || layout.rows.isEmpty
-                    ? null
-                    : () => printTimetable(
-                        context,
-                        book,
-                        kind: kind,
-                        grade: grade,
-                        teacher: whole ? teacher : s.me,
-                        subject: subject,
-                        days: days,
-                        school: s.name,
-                        whole: whole,
-                        sections: kid == null || layout.rows.isEmpty ? null : [TtSection(kid.name, layout, kind)],
-                      ),
-              ),
-            ],
-          ),
+                ),
+                if (!arrangement.isAuto) Tip(icon: Icons.grid_on_outlined, label: 'Fit the window', onPressed: () => _arrange(s, kind, TtArrange.auto)),
+                if (canMove && _moves != null && _moves!.canUndo) ...[const SizedBox(width: 8), Tip(icon: Icons.undo, label: 'Undo', onPressed: () => _moves!.undo())],
+              ],
+            ),
+          ],
           if (!whole && students.length + (teaches ? 1 : 0) > 1) ...[
             const SizedBox(height: 10),
             Segments<String>(
               items: [if (teaches) ('', 'My lessons'), for (final x in students) (x.id, x.name)],
+              height: wide ? 36 : 44,
               value: kid?.id ?? '',
               expand: false,
               onChanged: (v) => setState(() => who = v),
@@ -355,39 +492,33 @@ class _TimetablePageState extends State<TimetablePage> {
             const SizedBox(height: 10),
             Segments<String>(
               items: [for (final g in grades) (g.id, g.name)],
+              height: wide ? 36 : 44,
               value: grade ?? grades.first.id,
               expand: false,
               onChanged: (v) => setState(() => this.grade = v),
             ),
           ],
+          if (whole && kind == TtViewKind.classes && classes.length > 1) ...[
+            const SizedBox(height: 10),
+            Segments<String>(
+              items: [for (final c in classes) (c.id, c.label)],
+              height: wide ? 36 : 44,
+              value: stream ?? classes.first.id,
+              expand: false,
+              onChanged: (v) => setState(() => this.stream = v),
+            ),
+          ],
           if (whole && kind == TtViewKind.teacher) ...[
             const SizedBox(height: 10),
-            pick(teacher == null ? null : book.teacherName(teacher), 'Choose a teacher', () async {
-              final v = await pickOne<String>(context, title: 'Choose a teacher', options: [for (final t in teachers) (t, book.teacherName(t), null)]);
+            pick<String>('Teacher', teacher, [for (final t in teachers) ExChoice(t, book.teacherName(t))], (v) {
               if (v != null) setState(() => this.teacher = v);
             }),
           ],
           if (whole && kind == TtViewKind.subject) ...[
             const SizedBox(height: 10),
-            pick(subject == null ? null : book.subjectName(subject), 'Choose a subject', () async {
-              final v = await pickOne<String>(context, title: 'Choose a subject', options: [for (final x in subjects) (x, book.subjectName(x), null)]);
+            pick<String>('Subject', subject, [for (final x in subjects) ExChoice(x, book.subjectName(x))], (v) {
               if (v != null) setState(() => this.subject = v);
             }),
-          ],
-          if (oneDay && days.length > 1) ...[
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final d in days)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Toggle(dayNames[d - 1].substring(0, 3), on: day == d, onTap: () => setState(() => this.day = d)),
-                    ),
-                ],
-              ),
-            ),
           ],
           const SizedBox(height: 6),
         ],

@@ -769,7 +769,10 @@ class Toggle extends StatelessWidget {
     child: InkWell(
       borderRadius: BorderRadius.circular(Rad.chip),
       onTap: onTap,
-      child: Padding(
+      child: ConstrainedBox(
+        // a touch target of at least 44 on a phone
+        constraints: BoxConstraints(minHeight: isWide(context) ? 0 : 44),
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -781,6 +784,7 @@ class Toggle extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     ),
   );
