@@ -99,21 +99,44 @@ class Takes {
 }
 
 /// Who, of a class, is taught in this allocation: null when that is the whole class (a compulsory subject outside any joint subject).
-bool Function(String student)? takersOf(Db db, String allocation) {
+/// [all] hands over the school's choices when many allocations are asked about in a row: they are read once, and only when one needs them.
+bool Function(String student)? takersOf(Db db, String allocation, {Takes Function()? all}) {
   final a = db.first('SELECT subject, member FROM allocations WHERE id = ?', [bytesOf(allocation)]);
   if (a == null) return null;
-  final subject = hexOf(a['subject']), takes = Takes.of(db);
+  final subject = hexOf(a['subject']);
+  if (a['member'] == null && !_chosen(db, a['subject'])) return null;
+  final takes = all == null ? Takes.of(db) : all();
   if (a['member'] != null) {
     final member = hexOf(a['member']);
     return (st) => takes.inMember(st, member);
   }
-  return takes.chosen(subject) ? (st) => takes.takes(st, subject) : null;
+  return (st) => takes.takes(st, subject);
 }
+
+/// [Takes.chosen] of one subject, without reading everybody's choices.
+bool _chosen(Db db, Object? subject) =>
+    db.count('SELECT count(*) FROM subjects WHERE id = ? AND optional = 1', [subject]) > 0 ||
+    (db.hasTable('joints') && db.count('SELECT count(*) FROM joint_members WHERE subject = ?', [subject]) > 0);
 
 /// The same for a piece of work (an assessment or homework).
 bool Function(String student)? takersOfWork(Db db, String item) {
   final a = db.value('SELECT allocation FROM assessments WHERE id = ? UNION ALL SELECT allocation FROM homeworks WHERE id = ?', [bytesOf(item), bytesOf(item)]);
   return a == null ? null : takersOf(db, hexOf(a));
+}
+
+/// Who a piece of work is for: those who take its subject (for a joint subject, its member), and whoever has a paper, a page, a mark or an absence
+/// of it already, so a student who stopped taking the subject is still shown with what they have. Null when it is the whole class.
+bool Function(String student)? workStudentsOf(Db db, String item) => withKept(db, item, takersOfWork(db, item));
+
+/// [takes] and whoever has something of this piece of work already.
+bool Function(String student)? withKept(Db db, String item, bool Function(String student)? takes) {
+  if (takes == null) return null;
+  final b = bytesOf(item);
+  final kept = <String>{
+    for (final t in const ['picks', 'results', 'sheets', 'absences'])
+      for (final r in db.select('SELECT DISTINCT student FROM $t WHERE item = ? AND student IS NOT NULL', [b])) hexOf(r['student']),
+  };
+  return (st) => takes(st) || kept.contains(st);
 }
 
 /// SQL: this subject row (alias [t]) may have exams, marks and report cards (only a subject the school made itself can be without).

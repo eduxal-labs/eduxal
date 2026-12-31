@@ -6,6 +6,7 @@ import '../content/paper_state.dart';
 import '../content/pins.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../data/takes.dart';
 import '../screens/classes_data.dart';
 import '../screens/office_a_common.dart' show waitingIds;
 
@@ -45,6 +46,7 @@ class StudentRow {
     this.released = false,
     this.waiting = false,
     this.hasPaper = true,
+    this.stopped = false,
     this.pages = const [],
     this.message,
   });
@@ -63,6 +65,13 @@ class StudentRow {
   final int of;
   final List<int> missing;
   final List<int> pages;
+
+  /// Does not take the subject (any more) but has a paper, a page, a mark or an absence of this work, so is still here.
+  final bool stopped;
+
+  /// Is the work waiting for this student, or done with them? Not when absent; and someone who stopped the subject is not waited for, but what
+  /// they handed in or were given a mark for counts.
+  bool get counts => !absent && (!stopped || hasScore || mark == ScanMark.complete || mark == ScanMark.busy || mark == ScanMark.problem);
 
   /// What the paper still lacks, in plain words ("Page 2 of 3 is missing"), or null.
   final String? message;
@@ -104,7 +113,7 @@ abstract final class Show {
   static const done = 'done';
 
   static bool matches(String? how, StudentRow r) => switch (how) {
-    notScanned => r.mark == ScanMark.none && !r.absent && !r.hasScore,
+    notScanned => r.mark == ScanMark.none && r.counts && !r.hasScore,
     missing => r.mark == ScanMark.partial || r.missingPages,
     review => r.unsure > 0 || r.mark == ScanMark.problem,
     absent => r.absent,
@@ -116,7 +125,7 @@ abstract final class Show {
 class WorkProgress {
   const WorkProgress({required this.present, required this.scanned, required this.marked, required this.toReview, this.average});
 
-  /// Students who sat it (not absent).
+  /// Students who sat it (not absent, and not those who stopped the subject without handing anything in).
   final int present;
   final int scanned;
   final int marked;
@@ -141,7 +150,13 @@ class WorkState {
 /// The marks of a paper that is made for nobody in particular are out of the work's marks.
 WorkState workState(Db db, Work w, {int waitingUploads = 0, int failedUploads = 0}) {
   final item = bytesOf(w.id);
-  final present = db.select('SELECT st.id, st.name, st.number, st.photo FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [bytesOf(w.stream)]);
+  // Those who take the subject (a joint subject's member), and whoever has a paper, a page, a mark or an absence of it, though they stopped taking it.
+  final stoppedBy = takersOfWork(db, w.id);
+  final takes = withKept(db, w.id, stoppedBy);
+  final present = [
+    for (final r in db.select('SELECT st.id, st.name, st.number, st.photo FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [bytesOf(w.stream)]))
+      if (takes == null || takes(hexOf(r['id']))) r,
+  ];
   final results = {for (final r in db.select('SELECT student, score, status, released FROM results WHERE item = ?', [item])) hexOf(r['student']): r};
   final unsure = {for (final r in db.select('SELECT student, count(*) AS n FROM answers WHERE item = ? AND unsure IS NOT NULL GROUP BY student', [item])) hexOf(r['student']): r['n'] as int};
   final sheets = <String, List<Map<String, Object?>>>{};
@@ -195,9 +210,10 @@ WorkState workState(Db db, Work w, {int waitingUploads = 0, int failedUploads = 
       released: res?['released'] != null,
       waiting: waiting.contains(id),
       hasPaper: w.shared ? (w.list != null) : pins.containsKey(id),
+      stopped: stoppedBy != null && !stoppedBy(id),
     ));
   }
-  final here = rows.where((r) => !r.absent).toList();
+  final here = rows.where((r) => r.counts).toList();
   final marked = here.where((r) => r.hasScore).length;
   final scores = [for (final r in here) if (r.hasScore) r.score!];
   final progress = WorkProgress(
@@ -230,5 +246,5 @@ WorkStatus statusOf(Work w, List<StudentRow> here, bool pagesNeedYou, bool uploa
 /// Who still lacks which page, in words: "Amina: page 2 of 3".
 List<String> missingWords(List<StudentRow> rows) => [
   for (final r in rows)
-    if (!r.absent && r.mark == ScanMark.partial && r.missing.isNotEmpty) '${r.name}: ${r.missing.length == 1 ? 'page' : 'pages'} ${r.missing.join(', ')}${r.of > 0 ? ' of ${r.of}' : ''}',
+    if (r.counts && r.mark == ScanMark.partial && r.missing.isNotEmpty) '${r.name}: ${r.missing.length == 1 ? 'page' : 'pages'} ${r.missing.join(', ')}${r.of > 0 ? ' of ${r.of}' : ''}',
 ];

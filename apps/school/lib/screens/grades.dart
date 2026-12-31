@@ -715,6 +715,9 @@ class _SubjectPageState extends State<SubjectPage> {
         final klass = streamName(s.db, stream);
         final subject = (row['sname'] as String?) ?? 'Subject';
         final taught = Taught(widget.allocation, stream, hexOf(row['subject']), subject, klass, size);
+        // Marks of students who stopped the subject are among the results, so they are among the students too.
+        final takes = takersOf(s.db, widget.allocation);
+        int stoppedWith(Object? item) => takes == null ? 0 : s.db.select('SELECT student FROM results WHERE item = ?', [item]).where((r) => !takes(hexOf(r['student']))).length;
         void add() => go(context, NewWorkPage(homework: _tab == 'assignments', allocation: widget.allocation, given: taught));
         final canAdd = _tab == 'topics'
             ? false
@@ -730,7 +733,7 @@ class _SubjectPageState extends State<SubjectPage> {
               Item(
                 icon: homework ? Icons.assignment_outlined : Icons.description_outlined,
                 title: (w['title'] as String?) ?? '',
-                meta: [if (w['accepted'] == null && w['shared'] != null) 'Draft', if (w['due'] != null) 'Due ${date(w['due'] as int)}', '${w['marks']} marks', '${w['got']} of $size results'].join(' · '),
+                meta: [if (w['accepted'] == null && w['shared'] != null) 'Draft', if (w['due'] != null) 'Due ${date(w['due'] as int)}', '${w['marks']} marks', '${w['got']} of ${size + stoppedWith(w['id'])} results'].join(' · '),
                 onTap: () => classes.openWork(context, hexOf(w['id'])),
                 trailing: WorkMenu(id: hexOf(w['id'])),
               ),

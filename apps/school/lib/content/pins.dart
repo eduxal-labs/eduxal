@@ -67,9 +67,10 @@ WorkSpec? workSpec(SchoolCtx s, String item) {
   return WorkSpec(item: item, title: w.title, homework: w.homework, subject: hexOf(subject), subjectName: w.subjectName, stream: w.stream, streamName: w.streamName, topics: topics, lesson: lesson, marks: w.marks, due: w.due, minutes: w.minutes, shared: w.shared, list: w.list);
 }
 
-/// The students placed in a class now, by name; with a piece of work, those who take its subject.
-List<Pick> classPicks(Db db, String stream, String streamName, {String? item}) {
-  final takes = item == null ? null : takersOfWork(db, item);
+/// The students placed in a class now, by name; with a piece of work, those who take its subject and those who have something of it already.
+/// [kept] false: only those who take the subject (who a piece of work waits for), not also those who stopped but have something of it.
+List<Pick> classPicks(Db db, String stream, String streamName, {String? item, bool kept = true}) {
+  final takes = item == null ? null : (kept ? workStudentsOf(db, item) : takersOfWork(db, item));
   return [
   for (final r in db.select('SELECT st.id, st.name, st.number FROM placements p JOIN students st ON st.id = p.student WHERE p.stream = ? AND p."left" IS NULL ORDER BY st.name', [bytesOf(stream)]))
     if (takes == null || takes(hexOf(r['id']))) Pick(hexOf(r['id']), (r['name'] as String?) ?? '', '${r['number'] ?? ''}', streamName),
@@ -125,7 +126,8 @@ void pinPapers(SchoolCtx s, String item, String stream, Iterable<StudentPaper> p
 /// The papers of a piece of work for these students (all of the class when [only] is null): pinned ones as they were, new ones chosen
 /// now and pinned. Throws [ContentMissing] when a question is not on this device and cannot be fetched.
 Future<List<StudentPaper>> papersFor(SchoolCtx s, WorkSpec w, {Set<String>? only, bool gaps = true, bool unreviewed = false, bool strict = true}) async {
-  final all = classPicks(s.db, w.stream, w.streamName, item: w.item);
+  // The whole class means those who take the subject; a student who stopped but has a paper is printed when chosen.
+  final all = classPicks(s.db, w.stream, w.streamName, item: w.item, kept: only != null);
   final students = [for (final p in all) if (only == null || only.contains(p.student)) p];
   final incomplete = <String>{};
   final papers = await composePapers(
