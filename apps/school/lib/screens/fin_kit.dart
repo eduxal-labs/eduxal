@@ -576,7 +576,7 @@ class _SubsState extends State<Subs> {
     final few = widget.items.length <= 2;
     final body = TabBody(id: key, child: widget.build(context, key));
     final tabs = widget.items.length > 1 ? Segments<String>(items: widget.items, value: key, onChanged: (v) => setState(() => _key = v)) : null;
-    if (!hoist && tabs == null) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (top != null) top, body]);
+    if (!hoist && tabs == null) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?top, body]);
     return ListPage(
       tabs: tabs,
       tools: [
@@ -586,7 +586,7 @@ class _SubsState extends State<Subs> {
       add: main == null ? null : AddAction(main.$1, main.$3, icon: main.$2),
       addIsTab: few,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!hoist && top != null) top,
+        ?(!hoist ? top : null),
         if (!wide && words.isNotEmpty) ActionBar(actions: words),
         body,
       ]),

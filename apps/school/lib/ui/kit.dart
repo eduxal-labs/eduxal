@@ -1512,6 +1512,16 @@ class _ToBarState extends State<_ToBar> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
+/// What a page's add button is called when the page already shows it (in its tabs row, or as its floating +): an empty state under it then
+/// does not offer a second, identical button.
+class AddShown extends InheritedWidget {
+  const AddShown({super.key, required this.tooltip, required super.child});
+  final String? tooltip;
+  static String? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AddShown>()?.tooltip;
+  @override
+  bool updateShouldNotify(AddShown old) => old.tooltip != tooltip;
+}
+
 /// A page (or tab) with nothing in it yet: icon, what is missing, one line on what goes here and,
 /// for people who may add, one icon button that joins + with the item's icon (Geek, Dec 25: like
 /// Console's add-user button, e.g. LucideIcons.calendarPlus for a term). Never leave a page blank.
@@ -1536,13 +1546,13 @@ class EmptyPage extends StatelessWidget {
     title: title,
     body: body,
     action: make == null
-        ? (onAdd == null || addIcon == null ? null : Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: onAdd))
+        ? (onAdd == null || addIcon == null || AddShown.of(context) == (addLabel ?? title) ? null : Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: onAdd))
         : MakeAnchor(
             make: make,
             onManual: onAdd == null || addIcon == null ? null : onAdd,
             manualTip: addLabel,
             builder: (c, press) {
-              if (press != null && addIcon != null) return Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: press);
+              if (press != null && addIcon != null && AddShown.of(context) != (addLabel ?? title)) return Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: press);
               // nothing to add by hand here, but a Test school's owner can still generate
               return MakeTool(make: make!);
             },

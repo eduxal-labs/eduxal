@@ -6,7 +6,6 @@
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
-import 'kit.dart';
 
 /// One choice: the value it stands for (never an empty string), the words shown, and a hint under them.
 typedef SelectChoice<T> = ExChoice<T>;

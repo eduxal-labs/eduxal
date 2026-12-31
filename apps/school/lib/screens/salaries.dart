@@ -428,7 +428,6 @@ class _PayEditorPageState extends State<PayEditorPage> {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final field = box(hint: '').copyWith(prefixIcon: null);
     return AreaPage(
       title: 'Pay for ${widget.name}',
       subtitle: 'Each month',

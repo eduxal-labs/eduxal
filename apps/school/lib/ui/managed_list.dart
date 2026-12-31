@@ -323,14 +323,16 @@ class _ListPageState extends State<ListPage> {
         if (mounted && _parent == want) want.registerAdd(this, add: add, tools: tools);
       });
     }
-    if (widget.tabs == null && (!wide || want != null)) return widget.child;
+    // where the add button is drawn: in the tabs row (own row, or the page's), or as the page's floating +
+    final shown = widget.add == null ? null : (wide ? (widget.tabs != null || want != null) : (want != null || (widget.tabs != null && widget.addIsTab))) ? widget.add!.tooltip : null;
+    if (widget.tabs == null && (!wide || want != null)) return AddShown(tooltip: shown, child: widget.child);
     return ChromeHost(
       builder: (context, chrome) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ChromeRow(chrome: chrome, row: (c, ch) => TabsRow(tabs: widget.tabs, tools: widget.tools, filter: ch.filter, add: widget.add, addIsTab: widget.addIsTab)),
           SizedBox(height: widget.gap),
-          widget.child,
+          AddShown(tooltip: shown, child: widget.child),
         ],
       ),
     );

@@ -1,7 +1,7 @@
 // Roles: Permissions (a switch for each action: on adds the line, off removes it, a lockout is refused, an "only where" condition
 // is shown in words and changed with the picker, what cannot be given is not offered) and Assignments (who holds which role,
 // those ending soon first and marked, give and take away).
-import 'package:eduxal_core/eduxal_core.dart' show ExFab, ExField, ExSwitch;
+import 'package:eduxal_core/eduxal_core.dart' show ExFab, ExField, ExSwitch, Tip;
 import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/office_a_grant.dart' show giveRole;
@@ -350,6 +350,25 @@ void main() {
       expect(find.text('Librarian'), findsWidgets);
       await t.pump(const Duration(seconds: 8));
     });
+  });
+
+  group('sizes', () {
+    for (final (size, text) in [(const Size(320, 640), 2.0), (const Size(390, 844), 1.0), (const Size(1024, 768), 1.0), (const Size(1280, 800), 1.0)]) {
+      shellTest('the list of roles, a role page and both its tabs draw without overflow at ${size.width.toInt()} wide, text ${text.toInt()}', (t) async {
+        final s = ownerCtx();
+        await pumpPage(t, s, const RolesPlace(), size: size, text: text);
+        expect(t.takeException(), isNull, reason: 'the list');
+        for (final tab in ['permissions', 'assignments']) {
+          await pumpPage(t, s, RolePage(id: hexId(161), tab: tab), size: size, text: text);
+          expect(t.takeException(), isNull, reason: tab);
+          // every control in a row is at least 44 to touch
+          for (final tip in t.widgetList(find.byType(Tip))) {
+            expect(t.getSize(find.byWidget(tip)).shortestSide, greaterThanOrEqualTo(44));
+          }
+        }
+        await t.pump(const Duration(seconds: 12));
+      });
+    }
   });
 
   group('Assignments (a tab of the role page)', () {

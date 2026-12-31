@@ -119,6 +119,7 @@ ThemeData eduxalTheme() {
     scaffoldBackgroundColor: Ex.paper,
     fontFamily: Ex.body,
     dividerColor: Ex.line,
+    textSelectionTheme: TextSelectionThemeData(cursorColor: Ex.ink, selectionColor: Ex.teal.withValues(alpha: 0.25), selectionHandleColor: Ex.tealInk),
     dividerTheme: const DividerThemeData(color: Ex.line, space: 1, thickness: 1),
     textTheme: TextTheme(
       displaySmall: Ex.heading(size: 30, weight: FontWeight.w800),

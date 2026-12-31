@@ -27,7 +27,6 @@ import 'office_a_common.dart';
 import 'office_a_grant.dart';
 import 'office_a_role.dart';
 import 'office_a_where.dart';
-import 'office_b_common.dart' show box;
 import 'office_roles.dart';
 
 /// The areas a role's actions are grouped under, and the resources (tables) in each. A table not named falls under Other.
@@ -547,10 +546,8 @@ class _RolePanelState extends State<RolePanel> {
         }
         final a = s.access;
         final name = r['name'] as String;
-        final on = r['enabled'] == 1;
         final canAdd = a.anywhere('permissions', 'add');
         final canRemove = a.anywhere('permissions', 'remove');
-        final desc = (r['description'] as String?) ?? '';
         final byResource = <int, Map<int, _Line>>{};
         for (final l in d.lines) {
           byResource.putIfAbsent(l.resource, () => {})[l.action] = l;

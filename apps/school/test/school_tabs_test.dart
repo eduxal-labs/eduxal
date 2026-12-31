@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:eduxal_core/eduxal_core.dart' show TokenStore, toastHost;
+import 'package:eduxal_school/screens/roles_tab.dart' show RolesPlace;
 import 'package:eduxal_school/data/access.dart';
 import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/db.dart';
@@ -242,7 +243,8 @@ void main() {
       expect(find.text('Student 1'), findsWidgets);
       set(() => at = PlaceAt(tab: 'roles'));
       await t.pump(const Duration(milliseconds: 400));
-      expect(find.text('Permissions'), findsOneWidget);
+      expect(find.byType(RolesPlace), findsOneWidget, reason: 'the Roles tab is the list of roles');
+      expect(find.text('Permissions'), findsNothing, reason: 'its tabs are on a role\'s own page');
     });
   });
 

@@ -90,7 +90,6 @@ class MakeAnchor extends StatelessWidget {
     make: make,
     builder: (c, can) {
       if (!can || onManual == null) return builder(c, onManual);
-      final svc = MakeService.of(School.of(c).id);
       // the menu hangs from the button that was pressed: the builder's context is the button's own
       return Builder(
         builder: (box) => builder(box, () async {

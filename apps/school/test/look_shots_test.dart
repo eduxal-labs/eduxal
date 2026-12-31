@@ -4,10 +4,9 @@
 //   SHOTS=/some/folder flutter test test/look_shots_test.dart
 // Without SHOTS the file does nothing.
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:eduxal_core/eduxal_core.dart';
-import 'package:eduxal_school/ui/kit.dart' show Segments, schoolTheme;
+import 'package:eduxal_school/ui/kit.dart' show Segments, confirm, done, openSheet, schoolTheme;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,6 +128,72 @@ void main() {
       }
       await snap(t, 'role-assignments-$label');
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('dialogs, forms, sheets and toasts ($label)', (t) async {
+      t.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(RepaintBoundary(
+        key: shellBoundary,
+        child: MaterialApp(
+          theme: schoolTheme(),
+          debugShowCheckedModeBanner: false,
+          builder: toastHost,
+          home: Scaffold(
+            body: Builder(
+              builder: (c) => Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton(key: const Key('confirm'), onPressed: () => confirm(c, title: 'Delete Bursar?', body: 'Everyone holding it loses what it allows at once. This cannot be undone.', yes: 'Delete', danger: true), child: const Text('confirm')),
+                  FilledButton(
+                    key: const Key('form'),
+                    onPressed: () => openForm(
+                      c,
+                      title: 'New expense',
+                      submit: 'Save',
+                      fields: [
+                        const FieldSpec('payee', 'Paid to', required: true),
+                        const FieldSpec('how', 'How', type: FieldType.select, options: [('0', 'Cash'), ('1', 'M-Pesa'), ('2', 'Bank')], value: '0'),
+                        FieldSpec('day', 'Day', type: FieldType.date, value: DateTime(2026, 3, 18).millisecondsSinceEpoch),
+                        FieldSpec('at', 'When', type: FieldType.dateTime),
+                        const FieldSpec('who', 'For', type: FieldType.multi, options: [('a', 'Grade 1'), ('b', 'Grade 2')], placeholder: 'Choose'),
+                        const FieldSpec('paid', 'Paid', type: FieldType.checkbox, hint: 'Money has left the account.'),
+                        const FieldSpec('note', 'Note', type: FieldType.textarea),
+                      ],
+                      onSubmit: (v) async {},
+                    ),
+                    child: const Text('form'),
+                  ),
+                  FilledButton(key: const Key('sheet'), onPressed: () => openSheet<void>(c, title: 'Choose', builder: (c) => const Text('Anything a sheet holds.')), child: const Text('sheet')),
+                  FilledButton(key: const Key('toast'), onPressed: () => done('Saved. Safaricom accepted the details.'), child: const Text('toast')),
+                  FilledButton(key: const Key('bad'), onPressed: () => toast('Could not save.', bad: true), child: const Text('bad')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.pump(const Duration(milliseconds: 400));
+      for (final k in ['confirm', 'form', 'sheet', 'toast', 'bad']) {
+        await t.tap(find.byKey(Key(k)));
+        for (var i = 0; i < 4; i++) {
+          await t.pump(const Duration(milliseconds: 300));
+        }
+        await snap(t, 'dialog-$k-$label');
+        expect(t.takeException(), isNull, reason: k);
+        if (k == 'form') {
+          await t.tap(find.widgetWithText(ExField, 'Cash'), warnIfMissed: false);
+          for (var i = 0; i < 3; i++) {
+            await t.pump(const Duration(milliseconds: 300));
+          }
+          await snap(t, 'dialog-form-select-$label');
+          await systemBack(t);
+        }
+        if (k != 'toast' && k != 'bad') await systemBack(t);
+        await t.pump(const Duration(seconds: 7));
+      }
     });
 
     testWidgets('own controls opened ($label)', (t) async {

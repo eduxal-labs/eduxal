@@ -16,7 +16,6 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
-import '../ui/filters.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
 import '../ui/scope.dart';
