@@ -188,7 +188,7 @@ class _CommentsPageState extends State<CommentsPage> {
         const SizedBox(height: 2),
         Text(e.hint, style: Ex.text(size: 13, color: kMuted)),
         const SizedBox(height: 8),
-        TextField(
+        ExTextField(
           controller: e.ctrl,
           minLines: 2,
           maxLines: 5,
@@ -439,7 +439,7 @@ class _ScoresPageState extends State<ScoresPage> {
                       ),
                       SizedBox(
                         width: 84,
-                        child: TextField(
+                        child: ExTextField(
                           controller: _ctrl[k.id],
                           keyboardType: TextInputType.number,
                           textAlign: TextAlign.center,

@@ -47,8 +47,9 @@ void main() {
     'invites': (PeopleArea, 'Invited Person'),
     'departments': (DepartmentsPlace, 'Sciences'),
     'guardians': (GuardiansPlace, 'Guardian 1'),
-    'roles': (PermissionsTab, 'Class teacher'),
-    'people.roles.assignments': (AssignmentsTab, 'Sciences'),
+    'roles': (RolesPlace, 'Class teacher'),
+    'people.roles.permissions': (RolesPlace, 'Class teacher'),
+    'people.roles.assignments': (RolesPlace, 'Class teacher'),
     // Administration
     'health': (HealthArea, null),
     'discipline': (DisciplineArea, null),
@@ -182,7 +183,7 @@ void main() {
         expect(find.text('Teacher 1'), findsWidgets);
         expect(find.byType(StudentsArea), findsNothing);
         await follow(t, 'roles');
-        expect(find.byType(PermissionsTab), findsOneWidget);
+        expect(find.byType(RolesPlace), findsOneWidget);
         await follow(t, 'guardians');
         expect(find.byType(GuardiansPlace), findsOneWidget);
         await follow(t, 'people');

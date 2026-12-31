@@ -455,17 +455,13 @@ class StructurePage extends StatelessWidget {
                       rightTint: Tint.ink,
                       onTap: canEditLine ? () => openLine(context, st, line: f) : null,
                       trailing: canEditLine || canRemove
-                          ? PopupMenuButton<String>(
+                          ? ExMenu<String>(
                               tooltip: 'More',
-                              icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                               onSelected: (v) => v == 'edit' ? openLine(context, st, line: f) : removeLine(context, st, f),
-                              itemBuilder: (_) => [
-                                if (canEditLine) const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                              items: [
+                                if (canEditLine) ExMenuItem('edit', 'Edit'),
                                 if (canRemove)
-                                  PopupMenuItem(
-                                    value: 'remove',
-                                    child: Text('Remove', style: Ex.text(size: 15, color: Ex.redInk)),
-                                  ),
+                                  ExMenuItem('remove', 'Remove', danger: true),
                               ],
                             )
                           : null,

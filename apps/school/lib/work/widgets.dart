@@ -24,7 +24,7 @@ class IconBtn extends StatelessWidget {
     final enabled = onPressed != null;
     final fg = primary ? (enabled ? Ex.white : Ex.faint) : (danger ? Ex.redInk : (on ? Ex.white : Ex.ink));
     final bg = primary ? (enabled ? Ex.ink : Ex.paper3) : (on ? Ex.ink : Ex.white);
-    return Tooltip(
+    return ExHint(
       message: label,
       child: Semantics(
         button: true,
@@ -36,13 +36,13 @@ class IconBtn extends StatelessWidget {
           height: size,
           child: Material(
             color: bg,
-            shape: CircleBorder(side: BorderSide(color: primary || on ? Ex.ink : Ex.line3)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.icon), side: BorderSide(color: primary || on ? Ex.ink : Ex.line3)),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: busy ? null : onPressed,
               child: Center(
                 child: busy
-                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+                    ? SizedBox(width: 18, height: 18, child: ExSpinner(strokeWidth: 2, color: fg))
                     : Icon(icon, size: 19, color: enabled ? fg : fg.withValues(alpha: 0.5)),
               ),
             ),

@@ -14,6 +14,7 @@ import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../screens/children.dart' show ChildChips, openPay, pickedChild, pickedChildOf;
 import '../ui/kit.dart';
+import '../ui/lists.dart' show AddAction;
 import '../ui/scope.dart';
 import 'class_page.dart';
 import 'classroom_page.dart';
@@ -124,14 +125,7 @@ class _Learner extends StatelessWidget {
             Heading(
               'Lessons',
               quiet: true,
-              trailing: can && isWide(context)
-                  ? MakeAnchor(
-                      make: Make('enrolments', context: {'student': student}),
-                      onManual: add,
-                      manualTip: 'Take a subject',
-                      builder: (c, press) => FilledButton.icon(onPressed: press, icon: const Icon(Icons.add, size: 18), label: const Text('Enrol')),
-                    )
-                  : null,
+              trailing: can && isWide(context) ? AddAction('Take a subject', add, make: Make('enrolments', context: {'student': student})).tip() : null,
             ),
             ?top,
             if (!s.access.studentOnly)
@@ -297,12 +291,14 @@ Future<void> takeSubject(BuildContext context, {required String student, require
           const SizedBox(height: 8),
           Text(kind == 1 ? 'Goes over the topics the class finds hardest.' : 'Every topic, from the first one.', style: Ex.mutedSmall),
           const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            initialValue: grade,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Grade'),
-            items: [for (final g in grades.entries) DropdownMenuItem(value: g.key, child: Text(g.value))],
-            onChanged: (v) => set(() => (grade = v!, pick = null)),
+          ExSelect<String>(
+            label: 'Grade',
+            value: grade,
+            choices: [for (final g in grades.entries) ExChoice(g.key, g.value)],
+            onChanged: (v) => set(() {
+              grade = v!;
+              pick = null;
+            }),
           ),
           const SizedBox(height: 14),
           CardList([

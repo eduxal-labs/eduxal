@@ -1,5 +1,6 @@
 // Pages inside a menu (Library, Boarding, Laboratories ...) have no title and no wordy button: the add button is a floating icon button on
 // phones and an icon button at the far right of the tabs row on wide screens, never in the right corner of the tabs on a phone.
+import 'package:eduxal_core/eduxal_core.dart' show ExFab;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -82,7 +83,7 @@ void main() {
       final r = t.getRect(add.first);
       expect(r.right, greaterThan(1280 - 80), reason: 'at the far right');
       expect(r.top, lessThan(160), reason: 'in the tabs row at the top');
-      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(ExFab), findsNothing);
       expect(t.takeException(), isNull);
     });
 
@@ -93,8 +94,8 @@ void main() {
       School.of(t.element(find.byType(Scaffold).first)).openSection(key);
       await settle(t);
       await snap(t, 'phone-$key');
-      expect(find.byType(FloatingActionButton), findsOneWidget);
-      final fab = t.getRect(find.byType(FloatingActionButton));
+      expect(find.byType(ExFab), findsOneWidget);
+      final fab = t.getRect(find.byType(ExFab));
       expect(fab.bottom, greaterThan(844 - 200), reason: 'at the bottom');
       expect(fab.right, greaterThan(390 - 40), reason: 'at the right');
       final add = find.byWidgetPredicate((w) => w is Tooltip && (w.message ?? '').toLowerCase().startsWith('add') && w.child is! FloatingActionButton);

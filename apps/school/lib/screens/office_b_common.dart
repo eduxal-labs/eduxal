@@ -83,9 +83,15 @@ class AreaPage extends StatelessWidget {
   Widget _body(BuildContext context, {required bool wide, required bool back, required bool named}) => ChromeHost(builder: (context, chrome) => _page(context, chrome, wide: wide, back: back, named: named));
 
   Widget _page(BuildContext context, PageChrome chrome, {required bool wide, required bool back, required bool named}) {
+    // what a list or a tabs row inside gives (its add button and tools) shows in this page's row, and on a phone as its floating +
+    return ListenableBuilder(listenable: chrome, builder: (context, _) => _section(context, chrome, wide: wide, back: back, named: named));
+  }
+
+  Widget _section(BuildContext context, PageChrome chrome, {required bool wide, required bool back, required bool named}) {
     return SectionPage(
       rail: wide ? rail : const [],
-      fab: action == null || !asFab ? null : AddFab(tooltip: action!, onPressed: onAction, make: make),
+      fabSlot: true,
+      fab: action != null && asFab ? AddFab(tooltip: action!, onPressed: onAction, make: make) : (!wide && chrome.add != null ? chrome.add!.fab() : null),
       bottom: action == null || asFab
           ? null
           : FilledButton(
@@ -102,6 +108,7 @@ class AreaPage extends StatelessWidget {
               children: [
                 Expanded(child: tabs!),
                 for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                for (final t in ch.tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
                 if (ch.filter != null) Padding(padding: const EdgeInsets.only(left: 8), child: ch.filter),
               ],
             ),
@@ -117,15 +124,16 @@ class AreaPage extends StatelessWidget {
                 children: [
                   ChromeRow(
                     chrome: chrome,
-                    row: (c, ch) => tabs != null || allTools.isNotEmpty || ch.filter != null || (wide && action != null)
+                    row: (c, ch) => tabs != null || allTools.isNotEmpty || ch.filter != null || ch.tools.isNotEmpty || (wide && (action != null || ch.add != null))
                         ? Row(
                             children: [
                               Expanded(
                                 child: Align(alignment: Alignment.centerLeft, child: tabs == null ? const SizedBox.shrink() : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: tabs!)),
                               ),
                               for (final t in allTools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
+                              for (final t in ch.tools) Padding(padding: const EdgeInsets.only(left: 8), child: t),
                               if (ch.filter != null) Padding(padding: const EdgeInsets.only(left: 8), child: ch.filter),
-                              if (wide && action != null) ...[const SizedBox(width: 8), _addButton()],
+                              if (wide && action != null) ...[const SizedBox(width: 8), _addButton()] else if (wide && ch.add != null) ...[const SizedBox(width: 8), ch.add!.tip()],
                             ],
                           )
                         : const SizedBox.shrink(),
@@ -478,7 +486,7 @@ class Choice extends StatelessWidget {
                   ],
                 ),
               ),
-              if (check) ...[const SizedBox(width: 12), Switch(value: selected, onChanged: (_) => onTap())],
+              if (check) ...[const SizedBox(width: 12), ExSwitch(value: selected, onChanged: (_) => onTap())],
             ],
           ),
         ),
@@ -554,34 +562,16 @@ InputDecoration box({String? hint, String? prefix}) => InputDecoration(
 
 /// A tappable field that shows a value and opens a picker.
 class PickField extends StatelessWidget {
-  const PickField({super.key, required this.value, required this.onTap, this.placeholder = 'Choose', this.icon = Icons.unfold_more});
+  const PickField({super.key, required this.value, this.onTap, this.onTapAt, this.placeholder = 'Choose', this.icon = Icons.unfold_more});
   final String? value;
   final String placeholder;
-  final VoidCallback onTap;
+
+  /// What a tap does. [onTapAt] gets the context of the field itself, to hang a popover from (a date, a time).
+  final VoidCallback? onTap;
+  final void Function(BuildContext box)? onTapAt;
   final IconData icon;
   @override
-  Widget build(BuildContext context) => Material(
-    color: Ex.white,
-    shape: RoundedRectangleBorder(
-      side: const BorderSide(color: kCardBorder),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(value ?? placeholder, style: Ex.text(size: 15, color: value == null ? Ex.faint : Ex.ink)),
-            ),
-            Icon(icon, size: 18, color: kMuted),
-          ],
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => ExField(text: value, hint: placeholder, trailing: icon, onTap: (box) => onTapAt != null ? onTapAt!(box) : onTap?.call());
 }
 
 /// One student found by the picker.
@@ -635,11 +625,7 @@ class _StudentSearchState extends State<_StudentSearch> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          autofocus: isWide(context),
-          decoration: box(hint: 'Name or admission number').copyWith(prefixIcon: const Icon(Icons.search)),
-          onChanged: (v) => setState(() => q = v),
-        ),
+        ExSearchField(autofocus: isWide(context), onChanged: (v) => setState(() => q = v), hint: 'Name or admission number'),
         const SizedBox(height: 10),
         if (hits.isEmpty)
           Padding(
@@ -647,13 +633,7 @@ class _StudentSearchState extends State<_StudentSearch> {
             child: Text('No student matches.', style: Ex.text(size: 14, color: kMuted)),
           ),
         for (final h in hits)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            leading: Face(h.name, size: 34),
-            title: Text(h.name, style: Ex.text(size: 15, weight: FontWeight.w600)),
-            subtitle: Text(h.line, style: Ex.text(size: 13, color: kMuted)),
-            onTap: () => Navigator.of(context).pop(h),
-          ),
+          Item(icon: Icons.person_outline, leading: Face(h.name, size: 34), title: h.name, meta: h.line, onTap: () => Navigator.of(context).pop(h)),
       ],
     );
   }
@@ -710,11 +690,11 @@ BuildContext devCtx(BuildContext c) {
 /// A small centred message with one button (things that cannot be done yet, and why).
 Future<void> inform(BuildContext context, {required String title, required String body, String ok = 'OK'}) => openOnce(
   'inform:$title',
-  () => showDialog<void>(
+  () => showExDialog<void>(
     context: context,
-    builder: (c) => AlertDialog(
+    builder: (c) => ExDialog(
       title: Text(title),
-      content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
+      content: Text(body),
       actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(ok))],
     ),
   ),
@@ -785,9 +765,9 @@ class Toggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: on ? Tint.teal.bg : Ex.white,
-    shape: StadiumBorder(side: BorderSide(color: on ? Ex.tealInk : kCardBorder)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip), side: BorderSide(color: on ? Ex.tealInk : kCardBorder)),
     child: InkWell(
-      customBorder: const StadiumBorder(),
+      borderRadius: BorderRadius.circular(Rad.chip),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

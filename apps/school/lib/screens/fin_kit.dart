@@ -16,6 +16,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../api.dart';
 import '../data/db.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 
 /// What the books said once, and when.
@@ -221,7 +222,7 @@ class _BooksViewState extends State<BooksView> {
           ]),
         );
       }
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))));
+      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: SizedBox(width: 26, height: 26, child: ExSpinner(strokeWidth: 2.5))));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_error != null) KeptNote(at: _at, error: _error),
@@ -315,6 +316,40 @@ class Period {
 
 int dayOfMs(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch;
 
+/// A day of the books (midnight UTC, in ms) as a field that opens the app's calendar; [future] lets a day after today be chosen.
+class DayField extends StatelessWidget {
+  const DayField({super.key, required this.ms, required this.onChanged, this.label = 'Date', this.future = false});
+  final int ms;
+  final ValueChanged<int> onChanged;
+  final String label;
+  final bool future;
+  @override
+  Widget build(BuildContext context) {
+    final u = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    final now = DateTime.now();
+    return ExDateField(
+      label: label,
+      showLabel: false,
+      value: DateTime(u.year, u.month, u.day),
+      first: DateTime(2000),
+      last: future ? DateTime(now.year + 1, now.month, now.day) : DateTime(now.year, now.month, now.day),
+      onChanged: (d) => onChanged(dayOfMs(d)),
+    );
+  }
+}
+
+/// A one-of select of (value, words) pairs for the finance forms; the label is drawn by the form's own [Field].
+Widget pickOf<T>({required String label, required T? value, required List<(T, String)> items, required ValueChanged<T?> onChanged, String? hint, String? clear, Key? key}) => ExSelect<T>(
+  key: key,
+  label: label,
+  showLabel: false,
+  hint: hint,
+  value: value,
+  clearLabel: clear,
+  choices: [for (final (v, w) in items) ExChoice<T>(v, w)],
+  onChanged: onChanged,
+);
+
 /// The periods worth offering: this month, last month, each term of this and last year, each year.
 List<Period> periodChoices(dynamic db, DateTime now) {
   final out = <Period>[];
@@ -348,12 +383,7 @@ class PeriodBar extends StatelessWidget {
           for (final p in list)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(p.name),
-                selected: p == value,
-                onSelected: (_) => onChanged(p),
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-              ),
+              child: ExChip(label: p.name, selected: p == value, onTap: () => onChanged(p)),
             ),
         ],
       ),
@@ -489,7 +519,7 @@ class Figures extends StatelessWidget {
 
 /// A switch row for settings: a word, a line under it, and the switch.
 Item switchRow({required IconData icon, required String title, String? meta, required bool value, required ValueChanged<bool>? onChanged, Tint tint = Tint.muted}) =>
-    Item(icon: icon, tint: tint, title: title, meta: meta, trailing: Switch(value: value, onChanged: onChanged));
+    Item(icon: icon, tint: tint, title: title, meta: meta, trailing: ExSwitch(value: value, onChanged: onChanged));
 
 /// An icon button with its tip, 44 px square at least.
 Widget tipButton(String tip, IconData icon, VoidCallback? onTap, {bool danger = false}) => SizedBox(width: 44, height: 44, child: Center(child: Tip(icon: icon, label: tip, onPressed: onTap, danger: danger)));
@@ -534,14 +564,42 @@ class _SubsState extends State<Subs> {
   @override
   Widget build(BuildContext context) {
     final key = widget.items.any((i) => i.$1 == _key) ? _key : widget.items.first.$1;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (widget.items.length > 1) Segments<String>(items: widget.items, value: key, onChanged: (v) => setState(() => _key = v)),
-      if (widget.items.length > 1) const SizedBox(height: 12),
-      if (widget.top != null) widget.top!(context, key),
-      TabBody(id: key, child: widget.build(context, key)),
-    ]);
+    final top = widget.top?.call(context, key);
+    // The buttons of the page that make something (an expense, an account, an order ...) are icon buttons with a tooltip in the tabs row, at
+    // the far right, as in the other sections; on a phone the main one is the floating +. Words stay only on buttons that move money.
+    final list = top is ActionBar ? [for (final a in top.actions) if (a != null && a.$3 != null) a] : const <(String, IconData, VoidCallback?, bool)>[];
+    final hoist = top is ActionBar;
+    final wide = isWide(context);
+    final icons = [for (final a in list) if (!_wordy.contains(a.$1)) a];
+    final words = [for (final a in list) if (_wordy.contains(a.$1)) a];
+    final main = icons.where((a) => a.$4).firstOrNull;
+    final few = widget.items.length <= 2;
+    final body = TabBody(id: key, child: widget.build(context, key));
+    final tabs = widget.items.length > 1 ? Segments<String>(items: widget.items, value: key, onChanged: (v) => setState(() => _key = v)) : null;
+    if (!hoist && tabs == null) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?top, body]);
+    return ListPage(
+      tabs: tabs,
+      tools: [
+        for (final a in icons) if (a != main) Tip(icon: a.$2, label: a.$1, onPressed: a.$3),
+        if (wide) for (final a in words) _wordButton(a),
+      ],
+      add: main == null ? null : AddAction(main.$1, main.$3, icon: main.$2),
+      addIsTab: few,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ?(!hoist ? top : null),
+        if (!wide && words.isNotEmpty) ActionBar(actions: words),
+        body,
+      ]),
+    );
   }
+
+  Widget _wordButton((String, IconData, VoidCallback?, bool) a) => a.$4
+      ? FilledButton.icon(onPressed: a.$3, icon: Icon(a.$2, size: 18), label: Text(a.$1))
+      : OutlinedButton.icon(onPressed: a.$3, icon: Icon(a.$2, size: 18), label: Text(a.$1));
 }
+
+/// Buttons that keep their words: they move money or close the books, where an icon would not say enough.
+const _wordy = {'Record a payment', 'Record several', 'Record money received', 'Record a sponsor\'s payment', 'Ask for a refund', 'Move money', 'Top up petty cash', 'Close a month or term'};
 
 /// The buttons of a page: one filled (the main thing to do) and the others outlined, 44 px tall.
 class ActionBar extends StatelessWidget {

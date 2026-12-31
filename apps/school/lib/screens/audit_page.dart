@@ -133,7 +133,7 @@ class _AuditPageState extends State<AuditPage> {
         _resource = r;
       case 'dates':
         final now = DateTime.now();
-        final r = await showDateRangePicker(context: context, firstDate: DateTime(now.year - 6), lastDate: now, initialDateRange: _range);
+        final r = await pickDateRange(context, title: 'Dates', first: DateTime(now.year - 6), last: now, initial: _range);
         if (r == null) return;
         _range = r;
       case 'clear':
@@ -167,24 +167,27 @@ class _AuditPageState extends State<AuditPage> {
     final canExport = s.access.anywhere('audit', 'export');
     final chips = [
       if (_user != null)
-        InputChip(
-          label: Text(_name(s.db, _user)),
+        ExChip(
+          label: _name(s.db, _user),
+          selected: true,
           onDeleted: () {
             _user = null;
             _load(reset: true);
           },
         ),
       if (_resource != null)
-        InputChip(
-          label: Text(resourceLabel(_resource!)),
+        ExChip(
+          label: resourceLabel(_resource!),
+          selected: true,
           onDeleted: () {
             _resource = null;
             _load(reset: true);
           },
         ),
       if (_range != null)
-        InputChip(
-          label: Text('${date(_range!.start.millisecondsSinceEpoch)} to ${date(_range!.end.millisecondsSinceEpoch)}'),
+        ExChip(
+          label: '${date(_range!.start.millisecondsSinceEpoch)} to ${date(_range!.end.millisecondsSinceEpoch)}',
+          selected: true,
           onDeleted: () {
             _range = null;
             _load(reset: true);
@@ -226,7 +229,7 @@ class _AuditPageState extends State<AuditPage> {
         if (_loading)
           const Padding(
             padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 3)),
+            child: Center(child: ExSpinner(strokeWidth: 3)),
           ),
         if (!_loading && !_done && _items.isNotEmpty)
           Padding(

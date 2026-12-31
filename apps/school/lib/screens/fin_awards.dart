@@ -100,11 +100,10 @@ class AwardsTab extends StatelessWidget {
             title: '${w['sname']} · ${waiverLine(s, w, kind: false)}',
             meta: '${waiverKinds[((w['kind'] as int?) ?? 0).clamp(0, 4)]} · ${w['ended'] != null ? 'ended' : w['staff'] == null ? 'waiting for approval' : 'in force'} · ${waiverLasts(s.db, w)}${w['spname'] != null ? ' · ${w['spname']}' : ''}',
             trailing: w['ended'] == null && (w['staff'] == null ? (a.anywhere('waivers', 'approve') || a.anywhere('waivers', 'delete')) : a.anywhere('waivers', 'end'))
-                ? PopupMenuButton<String>(
+                ? ExMenu<String>(
                     tooltip: 'More',
-                    icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                     onSelected: (v) => v == 'approve' ? approveWaiver(context, w, '${w['sname']}') : endWaiver(context, w, '${w['sname']}'),
-                    itemBuilder: (_) => [if (w['staff'] == null && a.anywhere('waivers', 'approve')) const PopupMenuItem(value: 'approve', child: Text('Approve')), PopupMenuItem(value: 'end', child: Text(w['staff'] == null ? 'Delete' : 'End it'))],
+                    items: [if (w['staff'] == null && a.anywhere('waivers', 'approve')) ExMenuItem('approve', 'Approve'), ExMenuItem('end', w['staff'] == null ? 'Delete' : 'End it')],
                   )
                 : null,
           ),
@@ -197,7 +196,7 @@ class SponsorPage extends StatelessWidget {
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     if (a.anywhere('sponsor_pays', 'split') && sp['closed'] != 1) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.add, size: 18), label: const Text('Record their payment'), onPressed: () => splitSponsorPayment(context, sponsor: id)),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Statement as PDF'), onPressed: () async {
+                    Tip(icon: Icons.download_outlined, label: 'Statement as PDF', onPressed: () async {
                       final head = await letterhead(context);
                       final bytes = await tablePdf(head: head, title: 'Sponsor statement: ${sp['name']}', subtitle: 'Promised ${c(promised)}, paid ${c(paid)}', heads: const ['Student', 'Paid', 'Awards'], rows: [for (final x in students) ['${x['name']}', c(asInt(x['paid'])), '${asInt(x['awards'])}']], sums: ['${students.length} students', c(students.fold<int>(0, (t, x) => t + asInt(x['paid']))), ''], footer: ['Payments received: ${pays.length}. Money shared out over students: ${c(asInt(d['shared']))}.']);
                       if (context.mounted) await saveFile(context, title: 'Save the statement', name: 'sponsor-${sp['name']}.pdf', bytes: bytes, said: 'Statement saved as a PDF.');
@@ -283,15 +282,12 @@ class _SponsorSplitPageState extends State<SponsorSplitPage> {
       appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text('A sponsor\'s payment', style: Ex.heading(size: 17))),
       body: SectionPage(children: [
         const Explain('One payment from a sponsor for several students. Choose the students and how it is shared; each student gets their share as a payment of their own, with its own receipt. The shares must add up to the whole.'),
-        Field(label: 'Sponsor', child: DropdownButtonFormField<String>(initialValue: _sponsor, isExpanded: true, decoration: box(), items: [for (final r in sponsors) DropdownMenuItem(value: hexOf(r['id']), child: Text('${r['name']}'))], onChanged: (v) => setState(() => _sponsor = v ?? _sponsor))),
-        Field(label: 'Amount received', child: TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(prefix: s.currency, hint: '0'), onChanged: (_) => setState(() { if (!_custom) _equal(); }))),
+        Field(label: 'Sponsor', child: pickOf<String>(label: 'Sponsor', value: _sponsor, items: [for (final r in sponsors) (hexOf(r['id']), '${r['name']}')], onChanged: (v) => setState(() => _sponsor = v ?? _sponsor))),
+        Field(label: 'Amount received', child: ExTextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(prefix: s.currency, hint: '0'), onChanged: (_) => setState(() { if (!_custom) _equal(); }))),
         Field(label: 'How it was paid', child: Wrap(spacing: 8, runSpacing: 8, children: [for (final (v, w) in methodOptions()) Toggle(w, on: _method == v, onTap: () => setState(() => _method = v))])),
-        Field(label: 'Into which account', child: DropdownButtonFormField<String>(initialValue: _account, decoration: box(), items: [for (final (v, w) in accountOptions(s.db)) DropdownMenuItem(value: v, child: Text(w))], onChanged: (v) => setState(() => _account = v ?? ''))),
-        Field(label: 'Reference', hint: needRef ? 'Needed for a bank deposit or a cheque' : null, child: TextField(controller: _reference, decoration: box(), onChanged: (_) => setState(() {}))),
-        Field(label: 'Date', child: OutlinedButton.icon(icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(dayText(_day)), onPressed: () async {
-          final d = await showDatePicker(context: context, initialDate: DateTime.fromMillisecondsSinceEpoch(_day, isUtc: true), firstDate: DateTime(2000), lastDate: DateTime.now());
-          if (d != null) setState(() => _day = dayOfMs(d));
-        })),
+        Field(label: 'Into which account', child: pickOf<String>(label: 'Into which account', value: _account, items: accountOptions(s.db), onChanged: (v) => setState(() => _account = v ?? ''))),
+        Field(label: 'Reference', hint: needRef ? 'Needed for a bank deposit or a cheque' : null, child: ExTextField(controller: _reference, decoration: box(), onChanged: (_) => setState(() {}))),
+        Field(label: 'Date', child: DayField(ms: _day, onChanged: (v) => setState(() => _day = v))),
         Group(
           title: 'Students',
           count: _who.length,
@@ -307,7 +303,7 @@ class _SponsorSplitPageState extends State<SponsorSplitPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 child: Row(children: [
                   Expanded(child: Text('${h.name}\n${h.line}', style: Ex.text(size: 14, height: 1.3))),
-                  SizedBox(width: 130, child: TextField(controller: _shares.putIfAbsent(h.id, () => TextEditingController()), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Share'), onChanged: (_) => setState(() => _custom = true))),
+                  SizedBox(width: 130, child: ExTextField(controller: _shares.putIfAbsent(h.id, () => TextEditingController()), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Share'), onChanged: (_) => setState(() => _custom = true))),
                   tipButton('Take out', Icons.close, () => setState(() { _who.remove(h); _shares.remove(h.id); if (!_custom) _equal(); })),
                 ]),
               ),

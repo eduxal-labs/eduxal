@@ -90,24 +90,21 @@ class MakeAnchor extends StatelessWidget {
     make: make,
     builder: (c, can) {
       if (!can || onManual == null) return builder(c, onManual);
-      final svc = MakeService.of(School.of(c).id);
-      return MenuAnchor(
-        style: MenuStyle(
-          backgroundColor: const WidgetStatePropertyAll(Ex.white),
-          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kCardBorder))),
-        ),
-        menuChildren: [
-          Tooltip(
-            message: manualTip ?? 'Fill in by hand',
-            child: MenuItemButton(key: const Key('makeManual'), leadingIcon: const Icon(Icons.edit_outlined, size: 18), onPressed: onManual, child: const Text('Manual')),
-          ),
-          Tooltip(
-            message: 'Generate ${svc.noun(make!.kind)}',
-            child: MenuItemButton(key: const Key('makeGenerate'), leadingIcon: const Icon(Icons.auto_fix_high, size: 18), onPressed: () => openMake(c, make!), child: const Text('Generate')),
-          ),
-        ],
-        builder: (c, controller, _) => builder(c, () => controller.isOpen ? controller.close() : controller.open()),
+      // the menu hangs from the button that was pressed: the builder's context is the button's own
+      return Builder(
+        builder: (box) => builder(box, () async {
+          final v = await showExMenu<String>(
+            box,
+            width: 200,
+            label: 'Add',
+            items: [
+              ExMenuItem('manual', 'Manual', icon: Icons.edit_outlined, key: const Key('makeManual')),
+              ExMenuItem('generate', 'Generate', icon: Icons.auto_fix_high, key: const Key('makeGenerate')),
+            ],
+          );
+          if (v == 'manual') onManual?.call();
+          if (v == 'generate' && c.mounted) openMake(c, make!);
+        }),
       );
     },
   );
@@ -212,18 +209,7 @@ class _MakeFabState extends State<MakeFab> with SingleTickerProviderStateMixin {
             opacity: _open ? 0 : 1,
             child: Semantics(
               expanded: _open,
-              child: FloatingActionButton(
-                key: const Key('addFab'),
-                focusNode: _focus,
-                heroTag: null,
-                tooltip: widget.tooltip,
-                onPressed: _show,
-                backgroundColor: Ex.ink,
-                foregroundColor: Ex.white,
-                elevation: 3,
-                shape: const CircleBorder(),
-                child: Icon(widget.icon, size: 24),
-              ),
+              child: ExFab(key: const Key('addFab'), focusNode: _focus, tooltip: widget.tooltip, onPressed: _show, child: Icon(widget.icon, size: 24)),
             ),
           ),
         ),
@@ -294,17 +280,7 @@ class _Dial extends StatelessWidget {
                     followerAnchor: Alignment.bottomRight,
                     child: Semantics(
                       expanded: true,
-                      child: FloatingActionButton(
-                        key: const Key('makeClose'),
-                        heroTag: null,
-                        tooltip: 'Close',
-                        onPressed: onClose,
-                        backgroundColor: Ex.ink,
-                        foregroundColor: Ex.white,
-                        elevation: 3,
-                        shape: const CircleBorder(),
-                        child: Transform.rotate(angle: v * math.pi / 4, child: Icon(icon, size: 24)),
-                      ),
+                      child: ExFab(key: const Key('makeClose'), tooltip: 'Close', onPressed: onClose, child: Transform.rotate(angle: v * math.pi / 4, child: Icon(icon, size: 24))),
                     ),
                   ),
                 ],
@@ -346,9 +322,8 @@ class _Mini extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     decoration: BoxDecoration(
                       color: Ex.white,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: kCardBorder),
-                      boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))],
+                      borderRadius: BorderRadius.circular(Rad.button),
+                      border: Border.all(color: Ex.line3),
                     ),
                     child: Text(label, style: Ex.text(size: 13.5, weight: FontWeight.w600)),
                   ),
@@ -357,20 +332,7 @@ class _Mini extends StatelessWidget {
               const SizedBox(width: 10),
               Transform.scale(
                 scale: 0.8 + 0.2 * show,
-                child: Semantics(
-                  label: label,
-                  child: FloatingActionButton.small(
-                    heroTag: null,
-                    tooltip: tip,
-                    autofocus: autofocus,
-                    onPressed: onTap,
-                    backgroundColor: Ex.white,
-                    foregroundColor: Ex.ink,
-                    elevation: 3,
-                    shape: const CircleBorder(),
-                    child: Icon(icon, size: 20),
-                  ),
-                ),
+                child: ExFab(tooltip: tip, semanticLabel: label, autofocus: autofocus, onPressed: onTap, small: true, light: true, child: Icon(icon, size: 20)),
               ),
             ],
           ),

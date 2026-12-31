@@ -300,9 +300,8 @@ class _GradePageState extends State<GradePage> {
             title: Text(d.name, style: Ex.heading(size: 17)),
             actions: [
               if (canClose || canCloseGrade)
-                PopupMenuButton<String>(
+                ExMenu<String>(
                   tooltip: 'More',
-                  icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                   onSelected: (v) async {
                     if (v == 'stream') {
                       if (await deleteStream(context, tab) && mounted) setState(() => _tab = 'all');
@@ -310,26 +309,13 @@ class _GradePageState extends State<GradePage> {
                       if (await deleteGrade(context, widget.grade, widget.year) && context.mounted) Navigator.of(context).maybePop();
                     }
                   },
-                  itemBuilder: (_) => [
+                  items: [
                     // One word per item: a "Delete" heading, then what goes.
-                    PopupMenuItem(
-                      enabled: false,
-                      height: 32,
-                      child: Text(
-                        'Delete',
-                        style: Ex.text(size: 12.5, weight: FontWeight.w600, color: kMuted),
-                      ),
-                    ),
+                    const ExMenuItem<String>.header('Delete'),
                     if (canClose)
-                      PopupMenuItem(
-                        value: 'stream',
-                        child: Text('Class', style: Ex.text(size: 15, color: Ex.redInk)),
-                      ),
+                      ExMenuItem('stream', 'Class', danger: true),
                     if (canCloseGrade)
-                      PopupMenuItem(
-                        value: 'grade',
-                        child: Text('Grade', style: Ex.text(size: 15, color: Ex.redInk)),
-                      ),
+                      ExMenuItem('grade', 'Grade', danger: true),
                   ],
                 ),
               const SizedBox(width: 6),
@@ -760,9 +746,8 @@ class _SubjectPageState extends State<SubjectPage> {
             ),
             actions: [
               if (s.access.can('allocations', 'teacher', chain) || s.access.can('allocations', 'remove', chain))
-                PopupMenuButton<String>(
+                ExMenu<String>(
                   tooltip: 'More',
-                  icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                   onSelected: (v) async {
                     if (v == 'teacher') {
                       await assignTeacher(context, stream: stream, grade: grade, subject: hexOf(row['subject']));
@@ -770,13 +755,10 @@ class _SubjectPageState extends State<SubjectPage> {
                       if (await removeSubject(context, widget.allocation) && context.mounted) Navigator.of(context).maybePop();
                     }
                   },
-                  itemBuilder: (_) => [
-                    if (s.access.can('allocations', 'teacher', chain)) const PopupMenuItem(value: 'teacher', child: Text('Reassign')),
+                  items: [
+                    if (s.access.can('allocations', 'teacher', chain)) ExMenuItem('teacher', 'Reassign'),
                     if (s.access.can('allocations', 'remove', chain))
-                      PopupMenuItem(
-                        value: 'remove',
-                        child: Text('Remove', style: Ex.text(size: 15, color: Ex.redInk)),
-                      ),
+                      ExMenuItem('remove', 'Remove', danger: true),
                   ],
                 ),
               const SizedBox(width: 6),
@@ -970,7 +952,7 @@ class _ClassLessonPageState extends State<ClassLessonPage> {
               builder: (context, snap) => !snap.hasData
                   ? const Padding(
                       padding: EdgeInsets.only(top: 40),
-                      child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+                      child: Center(child: ExSpinner(strokeWidth: 2.5)),
                     )
                   : Padding(
                       padding: const EdgeInsets.only(top: 12),

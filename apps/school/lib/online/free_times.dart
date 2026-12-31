@@ -92,7 +92,7 @@ class _Day extends StatelessWidget {
                     for (final s in spans)
                       Container(
                         padding: const EdgeInsets.only(left: 12),
-                        decoration: BoxDecoration(color: Tint.teal.bg, borderRadius: BorderRadius.circular(999)),
+                        decoration: BoxDecoration(color: Tint.teal.bg, borderRadius: BorderRadius.circular(Rad.badge)),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -119,13 +119,12 @@ class _Day extends StatelessWidget {
 Future<void> addTimes(BuildContext context, List<Span> now, ValueChanged<List<Span>> save, {int? day}) async {
   final days = {?day};
   var from = 18 * 60, to = 20 * 60;
-  DropdownButtonFormField<int> pick(String label, int value, Iterable<int> options, ValueChanged<int> onChanged) => DropdownButtonFormField<int>(
+  Widget pick(String label, int value, Iterable<int> options, ValueChanged<int> onChanged) => ExSelect<int>(
     key: ValueKey('$label$value'),
-    initialValue: value,
-    isExpanded: true,
-    menuMaxHeight: 320,
-    decoration: InputDecoration(labelText: label),
-    items: [for (final m in options) DropdownMenuItem(value: m, child: Text(hm(m)))],
+    label: label,
+    value: value,
+    searchAbove: 100,
+    choices: [for (final m in options) ExChoice(m, hm(m))],
     onChanged: (v) => onChanged(v!),
   );
   await openSheet<void>(

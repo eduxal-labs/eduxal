@@ -109,9 +109,9 @@ class _NewPinState extends State<_NewPin> {
       children: [
         Text('You type it each time Eduxal opens on this computer. It is kept on this device only.', style: Ex.text(size: 13.5, color: kMuted, height: 1.4)),
         const SizedBox(height: 14),
-        TextField(controller: _a, autofocus: true, obscureText: true, keyboardType: TextInputType.number, maxLength: 8, inputFormatters: digits, decoration: dec('PIN')),
+        ExTextField(controller: _a, autofocus: true, obscureText: true, keyboardType: TextInputType.number, maxLength: 8, inputFormatters: digits, decoration: dec('PIN')),
         const SizedBox(height: 10),
-        TextField(
+        ExTextField(
           controller: _b,
           obscureText: true,
           keyboardType: TextInputType.number,
@@ -241,7 +241,7 @@ class _LockScreenState extends State<_LockScreen> {
                 ),
                 const SizedBox(height: 18),
                 if (widget.pin) ...[
-                  TextField(
+                  ExTextField(
                     controller: _c,
                     focusNode: _focus,
                     autofocus: true,

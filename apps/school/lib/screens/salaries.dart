@@ -100,7 +100,7 @@ class _StaffTabState extends State<StaffTab> {
           ManagedList<StaffPay>(
             id: 'staff-pay',
             what: 'people',
-            search: TextField(key: const Key('pay-search'), decoration: box(hint: 'Search name or job title').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => setState(() => _q = v)),
+            search: ExSearchField(key: const Key('pay-search'), onChanged: (v) => setState(() => _q = v), hint: 'Search name or job title'),
             specs: [
               FilterSpec('title', 'Job title', [for (final t in {for (final p in all) p.title}.where((t) => t.isNotEmpty).toList()..sort()) (t, t)]),
               const FilterSpec('pay', 'Pay', [('set', 'Set'), ('none', 'Not set')]),
@@ -184,16 +184,16 @@ class _PickStaffState extends State<_PickStaff> {
     final q = _q.trim().toLowerCase();
     final shown = [for (final p in widget.people) if (q.isEmpty || p.name.toLowerCase().contains(q) || p.title.toLowerCase().contains(q)) p];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(autofocus: isWide(context), decoration: box(hint: 'Name or job title').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => setState(() => _q = v)),
+      ExSearchField(autofocus: isWide(context), onChanged: (v) => setState(() => _q = v), hint: 'Name or job title'),
       const SizedBox(height: 10),
       for (final p in shown)
-        ListTile(
+        Item(
           key: ValueKey('pick-${p.id}'),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          icon: Icons.person_outline,
           leading: UserPhoto(user: p.id, name: p.name, stamp: p.photo, size: 34),
-          title: Text(p.name, style: Ex.text(size: 15, weight: FontWeight.w600)),
-          subtitle: Text('${p.title}${p.basic == null ? ' · Not set' : ''}', style: Ex.text(size: 13, color: kMuted)),
-          trailing: p.basic == null ? null : Text(School.of(context).cash(p.basic), style: Ex.text(size: 13, color: kMuted)),
+          title: p.name,
+          meta: '${p.title}${p.basic == null ? ' · Not set' : ''}',
+          right: p.basic == null ? null : School.of(context).cash(p.basic),
           onTap: () => Navigator.of(context).pop(p),
         ),
       if (shown.isEmpty) Padding(padding: const EdgeInsets.all(12), child: Text('No one matches.', style: Ex.text(size: 14, color: kMuted))),
@@ -258,7 +258,7 @@ class _BulkPayPageState extends State<BulkPayPage> {
           Item(key: const Key('bulk-all'), icon: Icons.select_all, title: 'Everyone', meta: people_(people.length), onTap: () => setState(() => _chosen..clear()..addAll(people.map((p) => p.id)))),
         ]),
         const SizedBox(height: 14),
-        TextField(key: const Key('bulk-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Basic pay each month', prefix: s.currency).copyWith(errorText: _error), onChanged: (_) => setState(() => _error = null)),
+        ExTextField(key: const Key('bulk-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Basic pay each month', prefix: s.currency).copyWith(errorText: _error), onChanged: (_) => setState(() => _error = null)),
         Group(title: '${_chosen.length} chosen', top: 18, children: [
           for (final p in people)
             Item(
@@ -428,7 +428,6 @@ class _PayEditorPageState extends State<PayEditorPage> {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final field = box(hint: '').copyWith(prefixIcon: null);
     return AreaPage(
       title: 'Pay for ${widget.name}',
       subtitle: 'Each month',
@@ -439,7 +438,7 @@ class _PayEditorPageState extends State<PayEditorPage> {
         const SizedBox(height: 14),
         Text('Basic pay', style: Ex.text(size: 13, weight: FontWeight.w600, color: kMuted)),
         const SizedBox(height: 6),
-        TextField(key: const Key('pay-basic'), controller: _basic, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Basic pay each month', prefix: s.currency)),
+        ExTextField(key: const Key('pay-basic'), controller: _basic, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Basic pay each month', prefix: s.currency)),
         const SizedBox(height: 18),
         Text('Allowances (added) and deductions (taken off)', style: Ex.text(size: 13, weight: FontWeight.w600, color: kMuted)),
         const SizedBox(height: 6),
@@ -451,7 +450,7 @@ class _PayEditorPageState extends State<PayEditorPage> {
             decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kCardBorder)),
             child: Column(children: [
               Row(children: [
-                Expanded(child: TextField(key: Key('line-name-$i'), controller: l.name, decoration: box(hint: 'Name, for example: Housing'))),
+                Expanded(child: ExTextField(key: Key('line-name-$i'), controller: l.name, decoration: box(hint: 'Name, for example: Housing'))),
                 Tip(icon: Icons.close, label: 'Remove line', size: 18, onPressed: () => setState(() => _lines.remove(l))),
               ]),
               const SizedBox(height: 8),
@@ -460,17 +459,17 @@ class _PayEditorPageState extends State<PayEditorPage> {
                 child: Row(children: [
                   SizedBox(
                     width: 140,
-                    child: DropdownButtonFormField<int>(initialValue: l.kind, isExpanded: true, decoration: field, items: const [DropdownMenuItem(value: 0, child: Text('Adds')), DropdownMenuItem(value: 1, child: Text('Takes off'))], onChanged: (v) => setState(() => l.kind = v ?? 0)),
+                    child: ExSelect<int>(label: 'Kind', showLabel: false, value: l.kind, choices: const [ExChoice(0, 'Adds'), ExChoice(1, 'Takes off')], onChanged: (v) => setState(() => l.kind = v ?? 0)),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: TextField(key: Key('line-amount-$i'), controller: l.amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Amount', prefix: s.currency))),
+                  Expanded(child: ExTextField(key: Key('line-amount-$i'), controller: l.amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Amount', prefix: s.currency))),
                 ]),
               ),
             ]),
           ),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('add-line'), onPressed: () => setState(() => _lines.add(_Line(0, '', ''))), icon: const Icon(Icons.add), label: const Text('Add a line'))),
         const SizedBox(height: 8),
-        TextField(controller: _note, decoration: box(hint: 'Note (optional)'), maxLength: 200),
+        ExTextField(controller: _note, decoration: box(hint: 'Note (optional)'), maxLength: 200),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Note(_error!, tint: Tint.red, icon: Icons.error_outline)),
         const SizedBox(height: 10),
         const Note('Eduxal works out no tax: enter what the school takes off. Saving replaces the person\'s lines with these.'),

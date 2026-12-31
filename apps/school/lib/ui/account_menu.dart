@@ -76,8 +76,6 @@ class _AccountMenu extends StatelessWidget {
     final a = session.account;
     return Material(
       color: Ex.white,
-      elevation: 3,
-      shadowColor: const Color(0x22141A4A),
       surfaceTintColor: Colors.transparent,
       borderRadius: BorderRadius.circular(16),
       child: Container(

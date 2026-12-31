@@ -1,11 +1,10 @@
-// Roles (a tab of People), two parts:
-//  - Permissions: pick a role, then switch on or off what it may do. Phones: the list of roles, then the role's page. Wide
-//    screens: the roles on the left, the chosen role on the right. The actions are grouped by area, each with a switch, in the
-//    catalogue's plain words, with search. An action with an "only where" condition shows it in words and the condition is
-//    changed with the picker of office_a_where.dart. New role, rename, copy, turn off and delete stay here.
-//  - Assignments: who holds which role (people, departments or everyone), where and until when; give a role, take it away.
-// The rules are the old role page's: only actions that can be put on a role and that the person may pass on are offered,
-// nobody locks themselves out of role management (refuseLockout).
+// Roles (a tab of People): the LIST of roles, full width (name, how many people hold it, how many actions, on or off), with search (a role, or
+// a person or department that holds one), a filter and the add button. Opening a role opens the ROLE PAGE (phones and wide screens alike) with
+// two tabs: Permissions (pick what the role may do: a switch for each action, grouped by area, with search; an action with an "only where"
+// condition shows it in words) and Assignments (who holds THIS role, where and until when; give it to people or a department, take it away).
+// Rename, copy, turn off and delete are icon buttons on the role page. The rules are the old role page's: only actions that can be put on a
+// role and that the person may pass on are offered, nobody locks themselves out of role management (refuseLockout). Old keys (roles,
+// permissions, assignments) all land on the list.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -17,7 +16,7 @@ import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/selection.dart';
-import '../ui/tabs_row.dart' show AddAction;
+import '../ui/tabs_row.dart' show AddAction, TabsRow;
 import '../ui/managed_list.dart';
 import '../ui/filters.dart';
 import '../ui/person_row.dart';
@@ -28,7 +27,6 @@ import 'office_a_common.dart';
 import 'office_a_grant.dart';
 import 'office_a_role.dart';
 import 'office_a_where.dart';
-import 'office_b_common.dart' show box;
 import 'office_roles.dart';
 
 /// The areas a role's actions are grouped under, and the resources (tables) in each. A table not named falls under Other.
@@ -36,14 +34,103 @@ const roleAreas = <(String, List<String>)>[
   ('People', ['users', 'memberships', 'staff', 'teachers', 'departments', 'assignments', 'contacts']),
   ('Students', ['students', 'identifiers', 'guardians', 'placements', 'records', 'transfers']),
   ('Roles and settings', ['roles', 'permissions', 'relations', 'audit', 'settings', 'keeping', 'idcard', 'channels']),
-  ('Classes and teaching', ['curriculums', 'grades', 'subjects', 'topics', 'lessons', 'formats', 'bands', 'terms', 'streams', 'allocations', 'schedules', 'periods', 'timetables', 'slots', 'progress', 'registers', 'attendance', 'assessments', 'homeworks', 'coverage']),
+  (
+    'Classes and teaching',
+    [
+      'curriculums',
+      'grades',
+      'subjects',
+      'topics',
+      'lessons',
+      'formats',
+      'bands',
+      'terms',
+      'streams',
+      'allocations',
+      'schedules',
+      'periods',
+      'timetables',
+      'slots',
+      'progress',
+      'registers',
+      'attendance',
+      'assessments',
+      'homeworks',
+      'coverage',
+    ],
+  ),
   ('Exams', ['exams', 'papers', 'results', 'answers', 'attempts', 'reports', 'lines', 'sheets']),
   ('Fees', ['structures', 'fees', 'choices', 'invoices', 'items', 'waivers', 'payments', 'settlements', 'requests', 'charges', 'reversals', 'picks']),
   ('Spending and pay', ['categories', 'expenses', 'purchases', 'needs', 'deliveries', 'pay', 'adjusts', 'runs', 'payslips', 'closings', 'tallies', 'advances', 'recoveries', 'payrules']),
-  ('Books and accounts', ['accounts', 'journals', 'jlines', 'mapping', 'counters', 'numbers', 'finrules', 'fin_limits', 'fyears', 'ledger', 'bankaccts', 'moves', 'recons', 'recon_lines', 'ticks', 'asks', 'repeats', 'budgets', 'budget_lines', 'amendments', 'suppliers', 'quotes', 'quote_lines', 'orders', 'sinvoices', 'spays', 'stat_rates', 'slip_stat', 'remits', 'sponsors', 'sponsor_pays', 'unmatched', 'refunds', 'printlog', 'statement_log']),
+  (
+    'Books and accounts',
+    [
+      'accounts',
+      'journals',
+      'jlines',
+      'mapping',
+      'counters',
+      'numbers',
+      'finrules',
+      'fin_limits',
+      'fyears',
+      'ledger',
+      'bankaccts',
+      'moves',
+      'recons',
+      'recon_lines',
+      'ticks',
+      'asks',
+      'repeats',
+      'budgets',
+      'budget_lines',
+      'amendments',
+      'suppliers',
+      'quotes',
+      'quote_lines',
+      'orders',
+      'sinvoices',
+      'spays',
+      'stat_rates',
+      'slip_stat',
+      'remits',
+      'sponsors',
+      'sponsor_pays',
+      'unmatched',
+      'refunds',
+      'printlog',
+      'statement_log',
+    ],
+  ),
   ('Health and discipline', ['incidents', 'cases', 'statements', 'levels', 'conditions', 'visits', 'doses', 'restocks']),
   ('Notices', ['notices', 'targets', 'reads']),
-  ('Facilities and stock', ['stores', 'stock', 'batches', 'movements', 'counts', 'assets', 'services', 'books', 'copies', 'loans', 'houses', 'housestaff', 'cubes', 'beds', 'rolls', 'leaves', 'menus', 'meals', 'labs', 'bookings', 'damages', 'shares']),
+  (
+    'Facilities and stock',
+    [
+      'stores',
+      'stock',
+      'batches',
+      'movements',
+      'counts',
+      'assets',
+      'services',
+      'books',
+      'copies',
+      'loans',
+      'houses',
+      'housestaff',
+      'cubes',
+      'beds',
+      'rolls',
+      'leaves',
+      'menus',
+      'meals',
+      'labs',
+      'bookings',
+      'damages',
+      'shares',
+    ],
+  ),
   ('Online school', ['hours', 'enrolments', 'offers', 'meetings', 'presence', 'prices', 'rates', 'skills', 'payouts', 'tasks', 'replies', 'limits']),
 ];
 
@@ -55,9 +142,7 @@ String roleAreaOf(String table) {
   return 'Other';
 }
 
-String _lastRolesSub = 'permissions';
-
-/// Roles: Permissions and Assignments.
+/// Roles: the list. [sub] is an old key (permissions, assignments): it lands here too.
 class RolesPlace extends StatefulWidget {
   const RolesPlace({super.key, this.sub});
   final String? sub;
@@ -66,245 +151,329 @@ class RolesPlace extends StatefulWidget {
 }
 
 class _RolesPlaceState extends State<RolesPlace> {
-  late String _sub = widget.sub == 'assignments' || widget.sub == 'permissions' ? widget.sub! : _lastRolesSub;
-
-  @override
-  void didUpdateWidget(covariant RolesPlace old) {
-    super.didUpdateWidget(old);
-    if (widget.sub != old.sub && (widget.sub == 'assignments' || widget.sub == 'permissions')) _sub = widget.sub!;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final wide = isWide(context);
-    final seg = Padding(
-      padding: EdgeInsets.fromLTRB(wide ? 32 : 16, wide ? 16 : 12, wide ? 32 : 16, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: wide ? 360 : double.infinity),
-          child: Segments<String>(
-            items: const [('permissions', 'Permissions'), ('assignments', 'Assignments')],
-            value: _sub,
-            onChanged: (v) => setState(() => _lastRolesSub = _sub = v),
-          ),
-        ),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        seg,
-        Expanded(child: _sub == 'assignments' ? const AssignmentsTab() : const PermissionsTab()),
-      ],
-    );
-  }
-}
-
-// ---------- permissions ----------
-
-/// The roles, and (wide) the chosen one beside them.
-class PermissionsTab extends StatefulWidget {
-  const PermissionsTab({super.key});
-  @override
-  State<PermissionsTab> createState() => _PermissionsTabState();
-}
-
-class _PermissionsTabState extends State<PermissionsTab> {
-  String? _picked;
   String _q = '';
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
     final canCreate = s.access.anywhere('roles', 'create');
-    return NoChrome(child: SchoolWatch<List<RoleRow>>(
-      tables: roleTables,
-      query: (db, s) => roleRows(db),
-      builder: (context, roles) {
-        final wide = isWide(context);
-        final q = _q.trim().toLowerCase();
-        final picked = roles.any((r) => r.id == _picked) ? _picked : (wide && roles.isNotEmpty ? roles.first.id : null);
-        final newRole = canCreate ? Tip(icon: LucideIcons.squarePlus, label: 'New role', primary: true, onPressed: () => _create(context)) : null;
-        final search = TextField(
-          decoration: box(hint: 'Find a role').copyWith(prefixIcon: const Icon(Icons.search)),
-          onChanged: (v) => setState(() => _q = v),
-        );
-        final kinds = {for (final r in roles) r.kind};
-        final a = s.access;
-        // roles that go together in one bulk action are weighed together: each alone may be harmless, both may lock this person out
-        final gone = <String>{};
-        const lockout = 'it would take away your own access to roles';
-        Widget list({required bool selectable}) => ManagedList<RoleRow>(
-          id: 'roles',
-          what: 'roles',
-          specs: [
-            if (kinds.length > 1) FilterSpec('kind', 'Kind', [for (final k in kinds.toList()..sort()) (k, k)]),
-            const FilterSpec('state', 'State', [('on', 'On'), ('off', 'Off')]),
-            const FilterSpec('held', 'Held', [('some', 'Held by someone'), ('nobody', 'Nobody holds it')]),
-          ],
-          search: wide ? Row(children: [Expanded(child: search), if (newRole != null) ...[const SizedBox(width: 8), newRole]]) : search,
-          rowsFor: (f) => [
-            for (final r in roles)
-              if ((q.isEmpty || r.name.toLowerCase().contains(q)) &&
-                  (f['kind'] == null || r.kind == f['kind']) &&
-                  (f['state'] == null || (f['state'] == 'on') == r.on) &&
-                  (f['held'] == null || (f['held'] == 'some') == (r.held > 0)))
-                r,
-          ],
-          keyOf: (r) => r.id,
-          actions: [
-            if (a.anywhere('roles', 'enable')) ...[
-              BulkAction<RoleRow>(
-                icon: LucideIcons.toggleRight,
-                label: 'Turn on',
-                done: 'turned on',
-                reason: (r) => r.on ? 'already on' : null,
-                run: (r) async {
-                  setRoleOn(s, r.id, r.name, true);
-                  return null;
-                },
-              ),
-              BulkAction<RoleRow>(
-                icon: LucideIcons.toggleLeft,
-                label: 'Turn off',
-                danger: true,
-                done: 'turned off',
-                reason: (r) => !r.on ? 'already off' : (losesRoleManagement(s, role: r.id, gone: true) ? 'it gives you your own access to roles' : null),
-                ask: BulkAsk(title: 'Turn these roles off?', yes: 'Turn off', names: (r) => '${r.name} (${people(r.held)})'),
-                run: (r) async {
-                  if (losesRoleManagement(s, role: r.id, gone: true, goneToo: gone)) return lockout;
-                  gone.add(r.id);
-                  setRoleOn(s, r.id, r.name, false);
-                  return null;
-                },
-              ),
+    return NoChrome(
+      child: SchoolWatch<({List<RoleRow> roles, Map<String, List<Holding>> held})>(
+        tables: roleTables,
+        query: (db, s) {
+          final held = <String, List<Holding>>{};
+          for (final h in assignmentsOf(db)) {
+            (held[h.role] ??= []).add(h);
+          }
+          return (roles: roleRows(db), held: held);
+        },
+        builder: (context, d) {
+          final roles = d.roles;
+          final wide = isWide(context);
+          final q = _q.trim().toLowerCase();
+          final newRole = canCreate ? Tip(icon: LucideIcons.squarePlus, label: 'New role', primary: true, onPressed: () => _create(context)) : null;
+          final search = ExSearchField(onChanged: (v) => setState(() => _q = v), hint: 'Find a role, a person or a department');
+          final kinds = {for (final r in roles) r.kind};
+          final a = s.access;
+          // what in a holding the search matched: the person or department, or where it applies
+          bool hit(Holding h) => q.isNotEmpty && (h.who.toLowerCase().contains(q) || h.where.toLowerCase().contains(q));
+          // roles that go together in one bulk action are weighed together: each alone may be harmless, both may lock this person out
+          final gone = <String>{};
+          const lockout = 'it would take away your own access to roles';
+          Widget list() => ManagedList<RoleRow>(
+            id: 'roles',
+            what: 'roles',
+            specs: [
+              if (kinds.length > 1) FilterSpec('kind', 'Kind', [for (final k in kinds.toList()..sort()) (k, k)]),
+              const FilterSpec('state', 'State', [('on', 'On'), ('off', 'Off')]),
+              const FilterSpec('held', 'Held', [('some', 'Held by someone'), ('nobody', 'Nobody holds it')]),
             ],
-            if (a.anywhere('roles', 'delete'))
-              BulkAction<RoleRow>(
-                icon: LucideIcons.trash2,
-                label: 'Delete',
-                danger: true,
-                done: 'deleted',
-                reason: (r) => losesRoleManagement(s, role: r.id, gone: true) ? 'it gives you your own access to roles' : null,
-                ask: BulkAsk(title: 'Delete these roles?', yes: 'Delete', names: (r) => '${r.name} (${people(r.held)})'),
-                run: (r) async {
-                  if (losesRoleManagement(s, role: r.id, gone: true, goneToo: gone)) return lockout;
-                  gone.add(r.id);
-                  deleteRoleNow(s, r.id, r.name);
-                  return null;
-                },
-              ),
-          ],
-          builder: (context, shown, sel) => Group(
-            title: plural(shown.length, 'role'),
-            top: 14,
-            empty: 'No role matches.',
-            children: [
-              for (final r in shown)
-                SelectableItem(
-                  id: r.id,
-                  item: Item(
-                    icon: Icons.key_outlined,
-                    tint: r.on ? (selectable && r.id == picked ? Tint.teal : Tint.ink) : Tint.muted,
-                    title: r.name,
-                    tag: r.on ? null : 'Off',
-                    tagTint: Tint.red,
-                    waiting: r.waiting,
-                    meta: '${people(r.held)} · ${plural(r.actions, 'action')}',
-                    onTap: () => selectable ? setState(() => _picked = r.id) : go(context, RolePage(id: r.id)),
-                  ),
+            search: wide
+                ? Row(
+                    children: [
+                      Expanded(child: search),
+                      if (newRole != null) ...[const SizedBox(width: 8), newRole],
+                    ],
+                  )
+                : search,
+            rowsFor: (f) => [
+              for (final r in roles)
+                if ((q.isEmpty || r.name.toLowerCase().contains(q) || (d.held[r.id] ?? const []).any(hit)) &&
+                    (f['kind'] == null || r.kind == f['kind']) &&
+                    (f['state'] == null || (f['state'] == 'on') == r.on) &&
+                    (f['held'] == null || (f['held'] == 'some') == (r.held > 0)))
+                  r,
+            ],
+            keyOf: (r) => r.id,
+            actions: [
+              if (a.anywhere('roles', 'enable')) ...[
+                BulkAction<RoleRow>(
+                  icon: LucideIcons.toggleRight,
+                  label: 'Turn on',
+                  done: 'turned on',
+                  reason: (r) => r.on ? 'already on' : null,
+                  run: (r) async {
+                    setRoleOn(s, r.id, r.name, true);
+                    return null;
+                  },
+                ),
+                BulkAction<RoleRow>(
+                  icon: LucideIcons.toggleLeft,
+                  label: 'Turn off',
+                  danger: true,
+                  done: 'turned off',
+                  reason: (r) => !r.on ? 'already off' : (losesRoleManagement(s, role: r.id, gone: true) ? 'it gives you your own access to roles' : null),
+                  ask: BulkAsk(title: 'Turn these roles off?', yes: 'Turn off', names: (r) => '${r.name} (${people(r.held)})'),
+                  run: (r) async {
+                    if (losesRoleManagement(s, role: r.id, gone: true, goneToo: gone)) return lockout;
+                    gone.add(r.id);
+                    setRoleOn(s, r.id, r.name, false);
+                    return null;
+                  },
+                ),
+              ],
+              if (a.anywhere('roles', 'delete'))
+                BulkAction<RoleRow>(
+                  icon: LucideIcons.trash2,
+                  label: 'Delete',
+                  danger: true,
+                  done: 'deleted',
+                  reason: (r) => losesRoleManagement(s, role: r.id, gone: true) ? 'it gives you your own access to roles' : null,
+                  ask: BulkAsk(title: 'Delete these roles?', yes: 'Delete', names: (r) => '${r.name} (${people(r.held)})'),
+                  run: (r) async {
+                    if (losesRoleManagement(s, role: r.id, gone: true, goneToo: gone)) return lockout;
+                    gone.add(r.id);
+                    deleteRoleNow(s, r.id, r.name);
+                    return null;
+                  },
                 ),
             ],
-          ),
-        );
-        if (roles.isEmpty) {
-          return SectionPage(
-            children: [
-              EmptyPage(
-                icon: Icons.key_outlined,
-                title: 'No roles yet',
-                body: canCreate ? 'Owners can do everything. Make a role, such as Bursar or Class teacher, to let others do part of it.' : 'Roles the school makes show here.',
-                addIcon: LucideIcons.shieldPlus,
-                addLabel: 'New role',
-                onAdd: canCreate ? () => _create(context) : null,
-              ),
-            ],
+            builder: (context, shown, sel) => Group(
+              title: plural(shown.length, 'role'),
+              top: 14,
+              empty: 'No role matches.',
+              children: [
+                for (final r in shown)
+                  SelectableItem(
+                    id: r.id,
+                    item: Item(
+                      key: ValueKey('role-${r.id}'),
+                      icon: Icons.key_outlined,
+                      tint: r.on ? Tint.ink : Tint.muted,
+                      title: r.name,
+                      waiting: r.waiting,
+                      meta: [
+                        people(r.held),
+                        plural(r.actions, 'action'),
+                        if (q.isNotEmpty) ...[for (final h in (d.held[r.id] ?? const <Holding>[]).where(hit).take(2)) '${h.who}, ${h.where}${h.expires == null ? '' : ' until ${date(h.expires)}'}'],
+                      ].join(' · '),
+                      right: r.on ? 'On' : 'Off',
+                      rightTint: r.on ? Tint.teal : Tint.red,
+                      onTap: () => go(context, RolePage(id: r.id)),
+                    ),
+                  ),
+              ],
+            ),
           );
-        }
-        if (!wide) {
+          if (roles.isEmpty) {
+            return SectionPage(
+              children: [
+                EmptyPage(
+                  icon: Icons.key_outlined,
+                  title: 'No roles yet',
+                  body: canCreate ? 'Owners can do everything. Make a role, such as Bursar or Class teacher, to let others do part of it.' : 'Roles the school makes show here.',
+                  addIcon: LucideIcons.shieldPlus,
+                  addLabel: 'New role',
+                  onAdd: canCreate ? () => _create(context) : null,
+                ),
+              ],
+            );
+          }
           return SectionPage(
             fab: canCreate ? areaFab(context, 'New role', () => _create(context)) : null,
             children: [
-              const Padding(padding: EdgeInsets.only(top: 4), child: Note('Pick a role, then switch on what it may do. Owners can do everything.', tint: Tint.muted)),
-              const SizedBox(height: 10),
-              list(selectable: false),
+              if (!wide)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4, bottom: 10),
+                  child: Note('Open a role to switch on what it may do and to see who holds it. Owners can do everything.', tint: Tint.muted),
+                ),
+              list(),
             ],
           );
-        }
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 320,
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 32),
-                  children: [list(selectable: true)],
-                ),
-              ),
-              const SizedBox(width: 24),
-              Expanded(
-                child: picked == null
-                    ? const SizedBox.shrink()
-                    : SingleChildScrollView(
-                        padding: const EdgeInsets.only(bottom: 40),
-                        child: RolePanel(key: ValueKey('panel-$picked'), id: picked, onGone: () => setState(() => _picked = null)),
-                      ),
-              ),
-            ],
-          ),
-        );
-      },
-    ));
+        },
+      ),
+    );
   }
 
+  /// A new role opens on its own page.
   Future<void> _create(BuildContext context) async {
     final db = School.of(context).db;
-    final wide = isWide(context);
     final before = {for (final r in db.select('SELECT id FROM roles')) hexOf(r['id'])};
     await createRole(context, open: false);
     if (!mounted) return;
     final made = [for (final r in db.select('SELECT id FROM roles')) hexOf(r['id'])].where((id) => !before.contains(id)).firstOrNull;
     if (made == null) return;
-    if (wide) {
-      setState(() => _picked = made);
-    } else {
-      // ignore: use_build_context_synchronously
-      go(this.context, RolePage(id: made));
-    }
+    // ignore: use_build_context_synchronously
+    go(this.context, RolePage(id: made));
   }
 }
 
-/// A role's own page on a phone: its name, what it may do, with the switches.
-class RolePage extends StatelessWidget {
-  const RolePage({super.key, required this.id});
+/// The page of one role, on phones and on wide screens: its name and kind, icon buttons to rename, copy, turn off or on, and delete it, and
+/// two tabs: Permissions (what it may do) and Assignments (who holds it).
+class RolePage extends StatefulWidget {
+  const RolePage({super.key, required this.id, this.tab});
   final String id;
+
+  /// 'permissions' (the default) or 'assignments'.
+  final String? tab;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      titleSpacing: 4,
-      leadingWidth: 62,
-      leading: const Center(child: BackSquare(size: 40)),
-      title: SchoolWatch<String?>(
-        tables: const {'roles'},
-        query: (db, s) => db.value('SELECT name FROM roles WHERE id = ?', [bytesOf(id)]) as String?,
-        builder: (context, name) => Text(name ?? 'Role', style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis),
+  State<RolePage> createState() => _RolePageState();
+}
+
+class _RolePageState extends State<RolePage> {
+  late String _tab = widget.tab == 'assignments' ? 'assignments' : 'permissions';
+  bool _leaving = false;
+
+  String get id => widget.id;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final wide = isWide(context);
+    final rid = bytesOf(id);
+    return ChromeHost(
+      builder: (context, chrome) => SchoolWatch(
+        tables: roleTables,
+        query: (db, s) {
+          final role = db.first('SELECT r.*, p.name AS parent_name FROM roles r LEFT JOIN roles p ON p.id = r.parent WHERE r.id = ?', [rid]);
+          return (
+            role: role,
+            lines: [
+              for (final p in db.select('SELECT resource, action, guard, relation, path FROM permissions WHERE role = ?', [rid]))
+                _Line(p['resource'] as int, p['action'] as int, p['guard'] as int?, p['relation'] as int?, p['path'] as String?),
+            ],
+            kind: roleKind(db, id, role?['parent_name'] as String?),
+            everyone: heldByEveryone(db, id),
+            holders: db.count('SELECT count(*) FROM relations WHERE role = ? AND kind = 0 AND (expires IS NULL OR expires > ?)', [rid, DateTime.now().millisecondsSinceEpoch]),
+            waiting: waitingIds(db, 'permissions').contains(id),
+          );
+        },
+        builder: (context, d) {
+          final r = d.role;
+          if (r == null) {
+            if (!_leaving) {
+              _leaving = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
+            }
+            return Scaffold(
+              body: SectionPage(children: const [Note('This role was deleted.', tint: Tint.muted)]),
+            );
+          }
+          final a = s.access;
+          final name = r['name'] as String;
+          final on = r['enabled'] == 1;
+          final desc = (r['description'] as String?) ?? '';
+          final canGive = a.anywhere('relations', 'assign');
+          final add = _tab == 'assignments' && canGive ? AddAction('Give this role', () => go(context, GrantPage(role: id))) : null;
+          final tools = <Widget>[
+            if (a.anywhere('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Rename', onPressed: () => editRole(context, id, r)),
+            if (a.anywhere('roles', 'clone')) Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _clone(context, name, d.lines)),
+            if (a.anywhere('roles', 'enable'))
+              Tip(icon: on ? LucideIcons.toggleRight : LucideIcons.toggleLeft, label: on ? 'Turn off' : 'Turn on', onPressed: () => toggleRole(context, id, name, on)),
+            if (a.anywhere('roles', 'delete')) Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders)),
+          ];
+          final tabs = ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? 380 : double.infinity),
+            child: Segments<String>(items: const [('permissions', 'Permissions'), ('assignments', 'Assignments')], value: _tab, onChanged: (v) => setState(() => _tab = v)),
+          );
+          return Scaffold(
+            appBar: wide
+                ? null
+                : AppBar(
+                    titleSpacing: 4,
+                    leadingWidth: 62,
+                    leading: const Center(child: BackSquare(size: 40)),
+                    title: Text(name, style: Ex.heading(size: 17), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+            body: SectionPage(
+              fabSlot: true,
+              fab: !wide && add != null ? add.fab() : null,
+              children: [
+                if (wide) ...[const Align(alignment: Alignment.centerLeft, child: BackSquare()), const SizedBox(height: 6)],
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (wide) Text(name, style: Ex.heading(size: 24, weight: FontWeight.w700)),
+                            Text(
+                              '${d.kind} · ${d.everyone ? 'held by everyone in the school' : plural(d.holders, 'person', 'people')}${on ? '' : ' · off'}',
+                              style: Ex.text(size: 13.5, color: kMuted),
+                            ),
+                            if (desc.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(desc, style: Ex.text(size: 14, color: kBody)),
+                              ),
+                          ],
+                        ),
+                      ),
+                      for (final (i, t) in tools.indexed)
+                        Padding(
+                          padding: EdgeInsets.only(left: i == 0 ? 8 : 6),
+                          child: t,
+                        ),
+                    ],
+                  ),
+                ),
+                if (d.waiting)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Note('Changes to what it allows are waiting to sync.', tint: Tint.amber),
+                  ),
+                ChromeRow(
+                  chrome: chrome,
+                  row: (c, ch) => TabsRow(tabs: tabs, filter: ch.filter, add: add),
+                ),
+                const SizedBox(height: 6),
+                TabBody(
+                  id: _tab,
+                  child: _tab == 'assignments' ? AssignmentsTab(role: id) : RolePanel(id: id, onGone: () => Navigator.of(context).maybePop()),
+                ),
+              ],
+            ),
+          );
+        },
       ),
-    ),
-    body: SectionPage(children: [RolePanel(id: id, onGone: () => Navigator.of(context).maybePop())]),
-  );
+    );
+  }
+
+  Future<void> _clone(BuildContext context, String name, List<_Line> lines) async {
+    final s = School.of(context);
+    final cat = Catalogue.current!;
+    final copy = await cloneRole(context, id, name, [
+      for (final l in lines)
+        if (cat.id(l.resource)?.actionId(l.action) != null) (l.resource, cat.id(l.resource)!.actionId(l.action)!, l.guard, l.relation, l.path),
+    ]);
+    if (copy == null || !context.mounted) return;
+    done('Copy made.', offline: !s.sync.online);
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => School(
+          ctx: s,
+          child: RolePage(id: copy),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _delete(BuildContext context, String name, int holders) async {
+    if (await deleteRole(context, id, name, holders) && mounted) Navigator.of(context).maybePop();
+  }
 }
 
 /// One switch of a role, as a selection sees it.
@@ -329,7 +498,7 @@ class _Line {
   int get key => resource * 1000 + action;
 }
 
-/// One role: its name and actions (rename, copy, turn off, delete), then every area with a switch for each action.
+/// What one role may do (the Permissions tab of its page): every area with a switch for each action, with search.
 class RolePanel extends StatefulWidget {
   const RolePanel({super.key, required this.id, required this.onGone});
   final String id;
@@ -377,10 +546,8 @@ class _RolePanelState extends State<RolePanel> {
         }
         final a = s.access;
         final name = r['name'] as String;
-        final on = r['enabled'] == 1;
         final canAdd = a.anywhere('permissions', 'add');
         final canRemove = a.anywhere('permissions', 'remove');
-        final desc = (r['description'] as String?) ?? '';
         final byResource = <int, Map<int, _Line>>{};
         for (final l in d.lines) {
           byResource.putIfAbsent(l.resource, () => {})[l.action] = l;
@@ -394,12 +561,18 @@ class _RolePanelState extends State<RolePanel> {
         for (final res in resources) {
           final have = byResource[res.id] ?? const <int, _Line>{};
           final give = {for (final x in givable(s, res)) x.id};
-          final acts = [for (final x in res.actions) if (have.containsKey(x.id) || give.contains(x.id)) x];
+          final acts = [
+            for (final x in res.actions)
+              if (have.containsKey(x.id) || give.contains(x.id)) x,
+          ];
           if (acts.isEmpty) continue;
           final label = resourceLabel(res.table);
           final area = roleAreaOf(res.table);
           final hit = q.isEmpty || label.toLowerCase().contains(q) || area.toLowerCase().contains(q);
-          final shown = [for (final x in acts) if (hit || x.label.toLowerCase().contains(q)) x];
+          final shown = [
+            for (final x in acts)
+              if (hit || x.label.toLowerCase().contains(q)) x,
+          ];
           if (shown.isEmpty) continue;
           anyShown = true;
           final onCount = have.length;
@@ -432,50 +605,11 @@ class _RolePanelState extends State<RolePanel> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (isWide(context)) Text(name, style: Ex.heading(size: 22, weight: FontWeight.w700)),
-                        Text(d.everyone ? '${d.kind} · held by everyone in the school' : '${d.kind} · ${plural(d.holders, 'person', 'people')}', style: Ex.text(size: 13.5, color: kMuted)),
-                        if (desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(desc, style: Ex.text(size: 14, color: kBody))),
-                      ],
-                    ),
-                  ),
-                  if (a.anywhere('roles', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Rename', onPressed: () => _edit(context, r)),
-                  if (a.anywhere('roles', 'clone')) ...[const SizedBox(width: 6), Tip(icon: Icons.copy_outlined, label: 'Copy', onPressed: () => _clone(context, name, d.lines))],
-                  if (a.anywhere('roles', 'delete')) ...[const SizedBox(width: 6), Tip(icon: Icons.delete_outline, label: 'Delete', danger: true, onPressed: () => _delete(context, name, d.everyone ? -1 : d.holders))],
-                ],
-              ),
-            ),
-            if (d.waiting) const Padding(padding: EdgeInsets.only(top: 8), child: Note('Changes to what it allows are waiting to sync.', tint: Tint.amber)),
-            if (a.anywhere('roles', 'enable'))
-              Group(
-                title: 'State',
-                top: 14,
-                children: [
-                  _SwitchLine(
-                    icon: Icons.key_outlined,
-                    title: 'Role is on',
-                    meta: on ? 'Holders get what it allows.' : 'Off. Holders keep it, but it allows nothing.',
-                    value: on,
-                    onChanged: (v) => _toggle(context, name, !v),
-                  ),
-                ],
-              ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 4),
             ManagedList<_Act>(
               id: 'role-$id',
               what: 'actions',
-              search: TextField(
-                decoration: box(hint: 'Find an action').copyWith(prefixIcon: const Icon(Icons.search)),
-                onChanged: (v) => setState(() => _q = v),
-              ),
+              search: ExSearchField(onChanged: (v) => setState(() => _q = v), hint: 'Find an action'),
               rowsFor: (f) => switches,
               keyOf: (x) => x.key,
               actions: [
@@ -487,10 +621,22 @@ class _RolePanelState extends State<RolePanel> {
                     reason: (x) => x.line != null ? 'already on' : (x.have.isEmpty && d.everyone ? 'say where it applies on one action first' : null),
                     batch: (rows) async {
                       for (final res in {for (final x in rows) x.res}) {
-                        final mine = [for (final x in rows) if (x.res == res) x];
+                        final mine = [
+                          for (final x in rows)
+                            if (x.res == res) x,
+                        ];
                         final same = {for (final l in mine.first.have.values) (l.relation, l.path, l.guard)};
                         final lim = same.length == 1 ? (relation: same.first.$1, path: same.first.$2, guard: same.first.$3) : (relation: null, path: null, guard: null);
-                        addPerms(s, id, res, [for (final x in mine) x.action], guard: lim.guard, relation: lim.relation, path: lim.path, what: 'Change what $name allows on ${mine.first.label.toLowerCase()}');
+                        addPerms(
+                          s,
+                          id,
+                          res,
+                          [for (final x in mine) x.action],
+                          guard: lim.guard,
+                          relation: lim.relation,
+                          path: lim.path,
+                          what: 'Change what $name allows on ${mine.first.label.toLowerCase()}',
+                        );
                       }
                       return null;
                     },
@@ -506,87 +652,43 @@ class _RolePanelState extends State<RolePanel> {
                     batch: (rows) async {
                       if (refuseLockout(s, role: id, lose: {for (final x in rows) x.res.id * 1000 + x.action.id})) return 'it would take away your own access to roles';
                       for (final res in {for (final x in rows) x.res}) {
-                        final mine = [for (final x in rows) if (x.res == res) x];
+                        final mine = [
+                          for (final x in rows)
+                            if (x.res == res) x,
+                        ];
                         removePerms(s, id, res, [for (final x in mine) x.action], what: 'Change what $name allows on ${mine.first.label.toLowerCase()}');
                       }
                       return null;
                     },
                   ),
               ],
-              empty: Padding(padding: const EdgeInsets.only(top: 18), child: Note(q.isEmpty ? 'Nothing here can be switched on by you.' : 'No action matches.', tint: Tint.muted)),
+              empty: Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: Note(q.isEmpty ? 'Nothing here can be switched on by you.' : 'No action matches.', tint: Tint.muted),
+              ),
               builder: (context, rows, sel) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!anyShown)
-                    Padding(padding: const EdgeInsets.only(top: 18), child: Note(q.isEmpty ? 'Nothing here can be switched on by you.' : 'No action matches.', tint: Tint.muted))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 18),
+                      child: Note(q.isEmpty ? 'Nothing here can be switched on by you.' : 'No action matches.', tint: Tint.muted),
+                    )
                   else
                     for (final area in areaOrder)
-                      if (blocks[area] case final list? when list.isNotEmpty) ...[
-                        Padding(padding: const EdgeInsets.only(top: 22, bottom: 8), child: GroupTitle(area)),
-                        CardList(list),
-                      ],
+                      if (blocks[area] case final list? when list.isNotEmpty) ...[Padding(padding: const EdgeInsets.only(top: 22, bottom: 8), child: GroupTitle(area)), CardList(list)],
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                'A shield under an action means it works only where a condition holds. Tap it to change.',
-                style: Ex.text(size: 12.5, color: kMuted),
-              ),
+              child: Text('A shield under an action means it works only where a condition holds. Tap it to change.', style: Ex.text(size: 12.5, color: kMuted)),
             ),
           ],
         );
       },
     );
   }
-
-  // ---------- the role itself ----------
-
-  Future<void> _edit(BuildContext context, Map<String, Object?> r) => editRole(context, id, r);
-
-  Future<void> _clone(BuildContext context, String name, List<_Line> lines) async {
-    final s = School.of(context);
-    final cat = Catalogue.current!;
-    final copy = await cloneRole(context, id, name, [
-      for (final l in lines)
-        if (cat.id(l.resource)?.actionId(l.action) != null) (l.resource, cat.id(l.resource)!.actionId(l.action)!, l.guard, l.relation, l.path),
-    ]);
-    if (copy == null || !context.mounted) return;
-    done('Copy made.', offline: !s.sync.online);
-    if (isWide(context)) {
-      // the right side shows the copy: ask the list to pick it
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => School(ctx: s, child: RolePage(id: copy))));
-    } else {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => School(ctx: s, child: RolePage(id: copy))));
-    }
-  }
-
-  Future<void> _toggle(BuildContext context, String name, bool on) => toggleRole(context, id, name, on);
-
-  Future<void> _delete(BuildContext context, String name, int holders) async {
-    if (await deleteRole(context, id, name, holders) && mounted) widget.onGone();
-  }
-}
-
-/// A row with a switch (the title, a line of words, the app's Switch).
-class _SwitchLine extends StatelessWidget {
-  const _SwitchLine({required this.icon, required this.title, required this.value, required this.onChanged, this.meta});
-  final IconData icon;
-  final String title;
-  final String? meta;
-  final bool value;
-  final void Function(bool) onChanged;
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    toggled: value,
-    label: title,
-    onTap: () => onChanged(!value),
-    child: ExcludeSemantics(
-      child: Item(icon: icon, tint: value ? Tint.teal : Tint.muted, title: title, meta: meta, onTap: () => onChanged(!value), trailing: Switch(value: value, onChanged: onChanged)),
-    ),
-  );
 }
 
 /// One resource inside a role: its name and how many actions are on, then (open) a switch for each action.
@@ -670,7 +772,7 @@ class _ResourceBlock extends StatelessWidget {
                   title: x.label,
                   meta: x.read ? 'See only' : null,
                   onTap: enabled ? () => _flip(context, x, line) : null,
-                  trailing: Switch(value: on, onChanged: enabled ? (_) => _flip(context, x, line) : null),
+                  trailing: ExSwitch(value: on, onChanged: enabled ? (_) => _flip(context, x, line) : null),
                 ),
               ),
             ),
@@ -688,7 +790,9 @@ class _ResourceBlock extends StatelessWidget {
                     children: [
                       Icon(guardIcon, size: 16, color: Ex.ink),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(cap(words), style: Ex.text(size: 13, weight: FontWeight.w600))),
+                      Expanded(
+                        child: Text(cap(words), style: Ex.text(size: 13, weight: FontWeight.w600)),
+                      ),
                       if (canAdd) const Icon(Icons.edit_outlined, size: 16, color: kMuted),
                     ],
                   ),
@@ -749,13 +853,7 @@ class _ResourceBlock extends StatelessWidget {
   Future<void> _clear(BuildContext context) async {
     final s = School.of(context);
     if (refuseLockout(s, role: role, lose: {for (final l in lines.values) l.key})) return;
-    final ok = await confirm(
-      context,
-      title: 'Clear $label from $roleName?',
-      body: 'Everyone holding the role loses these ${plural(lines.length, 'action')} at once.',
-      yes: 'Clear',
-      danger: true,
-    );
+    final ok = await confirm(context, title: 'Clear $label from $roleName?', body: 'Everyone holding the role loses these ${plural(lines.length, 'action')} at once.', yes: 'Clear', danger: true);
     if (!ok) return;
     removePerms(s, role, res, [for (final l in lines.values) res.actionId(l.action)!], what: 'Remove ${label.toLowerCase()} from $roleName');
     done('$label cleared.', offline: !s.sync.online);
@@ -764,9 +862,11 @@ class _ResourceBlock extends StatelessWidget {
 
 // ---------- assignments ----------
 
-/// Who holds which role: people, departments or everyone, where and until when. Those ending soon come first, marked.
+/// Who holds THIS role (the Assignments tab of its page): people, departments or everyone, where and until when. Those ending soon come
+/// first, marked. Give it (the button of the tabs row) and take it away (one, or several at once).
 class AssignmentsTab extends StatefulWidget {
-  const AssignmentsTab({super.key});
+  const AssignmentsTab({super.key, required this.role});
+  final String role;
   @override
   State<AssignmentsTab> createState() => _AssignmentsTabState();
 }
@@ -818,111 +918,126 @@ class _AssignmentsTabState extends State<AssignmentsTab> {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final canGive = s.access.anywhere('relations', 'assign');
     final canTake = s.access.anywhere('relations', 'revoke');
+    final id = 'held-${widget.role}';
     return SchoolWatch<List<Holding>>(
       tables: roleTables,
-      query: (db, s) => assignmentsOf(db),
+      query: (db, s) => [
+        for (final h in assignmentsOf(db))
+          if (h.role == widget.role) h,
+      ],
       builder: (context, all) {
         final wide = isWide(context);
         final now = DateTime.now().millisecondsSinceEpoch;
         final q = _q.trim().toLowerCase();
-        final names = {for (final h in all) h.role: h.roleName};
-        final search = TextField(
-          decoration: box(hint: 'Person, department or role').copyWith(prefixIcon: const Icon(Icons.search)),
+        final search = ExSearchField(
           onChanged: (v) => setState(() {
             _q = v;
             _shown = pageSize;
           }),
+          hint: 'Person or department',
         );
         bool soonOf(Holding h) => h.expires != null && h.expires! - now <= endingSoonDays * 86400000;
         String keyOf(Holding h) => '${h.role}-${h.kind}-${h.holder}-${h.scope}-${h.object}';
         final specs = [
-          FilterSpec('role', 'Role', [for (final e in names.entries.toList()..sort((a, b) => a.value.compareTo(b.value))) (e.key, e.value)]),
           const FilterSpec('holder', 'Held by', [('${Holder.user}', 'People'), ('${Holder.department}', 'Departments'), ('${Holder.everyone}', 'Everyone')]),
           const FilterSpec('ends', 'Ends', [('soon', 'Ends soon'), ('set', 'Has an end date'), ('never', 'No end date')]),
         ];
         List<Holding> rowsFor(FilterState f) => [
           for (final h in all)
-            if ((f['role'] == null || h.role == f['role']) &&
-                (f['holder'] == null || '${h.kind}' == f['holder']) &&
+            if ((f['holder'] == null || '${h.kind}' == f['holder']) &&
                 (f['ends'] == null || (f['ends'] == 'soon' ? soonOf(h) : (f['ends'] == 'set' ? h.expires != null : h.expires == null))) &&
-                (q.isEmpty || h.who.toLowerCase().contains(q) || h.roleName.toLowerCase().contains(q) || h.where.toLowerCase().contains(q)))
+                (q.isEmpty || h.who.toLowerCase().contains(q) || h.where.toLowerCase().contains(q)))
               h,
         ];
         // holdings taken away together are weighed together, so nobody locks themselves out
         final revoked = <(String, int, String, int)>{};
-        void give() => go(context, GrantPage(role: FilterState.of('assignments')['role']));
-        return SectionPage(
-          fab: canGive ? areaFab(context, 'Give a role', give) : null,
-          children: [
-            ListPage(
-              add: canGive ? AddAction('Give a role', give, icon: Icons.key_outlined) : null,
-              child: all.isEmpty
-                  ? const Padding(padding: EdgeInsets.only(top: 22), child: Note('No role is held by anyone yet.', tint: Tint.muted))
-                  : ManagedList<Holding>(
-                      id: 'assignments',
-                      what: 'holdings',
-                      specs: specs,
-                      search: Align(alignment: Alignment.centerLeft, child: SizedBox(width: wide ? 420 : double.infinity, child: search)),
-                      rowsFor: rowsFor,
-                      keyOf: keyOf,
-                      actions: [
-                        if (canTake)
-                          BulkAction<Holding>(
-                            icon: LucideIcons.x,
-                            label: 'Take away',
-                            danger: true,
-                            done: 'taken away',
-                            reason: (h) => losesRoleManagement(s, role: h.role, revoke: (h.role, h.scope, h.object, h.kind)) ? 'it would take away your own access to roles' : null,
-                            ask: BulkAsk(title: 'Take these roles away?', yes: 'Take away', names: (h) => '${h.roleName} from ${h.kind == Holder.everyone ? 'everyone' : h.who}'),
-                            run: (h) async {
-                              final it = (h.role, h.scope, h.object, h.kind);
-                              if (losesRoleManagement(s, role: h.role, revoke: it, revokedToo: revoked)) return 'it would take away your own access to roles';
-                              revoked.add(it);
-                              revokeRole(s, role: h.role, roleName: h.roleName, scope: h.scope, object: h.object, kind: h.kind, holder: h.holder, holderName: h.kind == Holder.everyone ? 'everyone in the school' : h.who);
-                              return null;
-                            },
-                          ),
-                      ],
-                      builder: (context, rows, sel) => Group(
-                        title: plural(rows.length, 'holding'),
-                        top: 18,
-                        children: [
-                          for (final h in rows.take(_shown))
-                            SelectableItem(
-                              id: keyOf(h),
-                              item: Item(
-                                key: ValueKey('held-${keyOf(h)}'),
-                                leading: h.kind == Holder.department || h.kind == Holder.everyone ? null : userFace(h.holder, h.who),
-                                icon: switch (h.kind) {
-                                  Holder.department => Icons.apartment_outlined,
-                                  Holder.everyone => Icons.groups_outlined,
-                                  _ => Icons.person_outline,
-                                },
-                                tint: soonOf(h) ? Tint.amber : (h.kind == Holder.everyone ? Tint.teal : Tint.ink),
-                                title: h.who,
-                                tag: soonOf(h) ? 'Ends soon' : null,
-                                tagTint: Tint.amber,
-                                meta: '${h.roleName} · ${h.where} · ${h.expires == null ? 'no end date' : 'until ${date(h.expires)}'}${h.kind == Holder.department ? ' · everyone in it' : ''}',
-                                trailing: canTake
-                                    ? Tip(
-                                        icon: LucideIcons.x,
-                                        label: 'Remove',
-                                        hint: 'Take ${h.roleName} away from ${h.who}',
-                                        size: 16,
-                                        danger: true,
-                                        onPressed: () => takeRole(context, role: h.role, roleName: h.roleName, scope: h.scope, object: h.object, kind: h.kind, holder: h.holder, holderName: h.kind == Holder.everyone ? 'everyone in the school' : h.who),
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          if (rows.length > _shown) ShowMore(shown: _shown, onPressed: () => setState(() => _shown += pageSize)),
-                        ],
-                      ),
-                    ),
-            ),
+        if (all.isEmpty)
+          return const Padding(
+            padding: EdgeInsets.only(top: 18),
+            child: Note('Nobody holds this role yet.', tint: Tint.muted),
+          );
+        return ManagedList<Holding>(
+          id: id,
+          what: 'holdings',
+          specs: specs,
+          search: Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(width: wide ? 420 : double.infinity, child: search),
+          ),
+          rowsFor: rowsFor,
+          keyOf: keyOf,
+          actions: [
+            if (canTake)
+              BulkAction<Holding>(
+                icon: LucideIcons.x,
+                label: 'Take away',
+                danger: true,
+                done: 'taken away',
+                reason: (h) => losesRoleManagement(s, role: h.role, revoke: (h.role, h.scope, h.object, h.kind)) ? 'it would take away your own access to roles' : null,
+                ask: BulkAsk(title: 'Take these roles away?', yes: 'Take away', names: (h) => '${h.roleName} from ${h.kind == Holder.everyone ? 'everyone' : h.who}'),
+                run: (h) async {
+                  final it = (h.role, h.scope, h.object, h.kind);
+                  if (losesRoleManagement(s, role: h.role, revoke: it, revokedToo: revoked)) return 'it would take away your own access to roles';
+                  revoked.add(it);
+                  revokeRole(
+                    s,
+                    role: h.role,
+                    roleName: h.roleName,
+                    scope: h.scope,
+                    object: h.object,
+                    kind: h.kind,
+                    holder: h.holder,
+                    holderName: h.kind == Holder.everyone ? 'everyone in the school' : h.who,
+                  );
+                  return null;
+                },
+              ),
           ],
+          builder: (context, rows, sel) => Group(
+            title: plural(rows.length, 'holding'),
+            top: 18,
+            children: [
+              for (final h in rows.take(_shown))
+                SelectableItem(
+                  id: keyOf(h),
+                  item: Item(
+                    key: ValueKey('held-${keyOf(h)}'),
+                    leading: h.kind == Holder.department || h.kind == Holder.everyone ? null : userFace(h.holder, h.who),
+                    icon: switch (h.kind) {
+                      Holder.department => Icons.apartment_outlined,
+                      Holder.everyone => Icons.groups_outlined,
+                      _ => Icons.person_outline,
+                    },
+                    tint: soonOf(h) ? Tint.amber : (h.kind == Holder.everyone ? Tint.teal : Tint.ink),
+                    title: h.who,
+                    tag: soonOf(h) ? 'Ends soon' : null,
+                    tagTint: Tint.amber,
+                    meta: '${h.where} · ${h.expires == null ? 'no end date' : 'until ${date(h.expires)}'}${h.kind == Holder.department ? ' · everyone in it' : ''}',
+                    trailing: canTake
+                        ? Tip(
+                            icon: LucideIcons.x,
+                            label: 'Remove',
+                            hint: 'Take ${h.roleName} away from ${h.who}',
+                            size: 16,
+                            danger: true,
+                            onPressed: () => takeRole(
+                              context,
+                              role: h.role,
+                              roleName: h.roleName,
+                              scope: h.scope,
+                              object: h.object,
+                              kind: h.kind,
+                              holder: h.holder,
+                              holderName: h.kind == Holder.everyone ? 'everyone in the school' : h.who,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              if (rows.length > _shown) ShowMore(shown: _shown, onPressed: () => setState(() => _shown += pageSize)),
+            ],
+          ),
         );
       },
     );

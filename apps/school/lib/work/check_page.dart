@@ -173,7 +173,7 @@ class _CheckPageState extends State<CheckPage> {
             const SizedBox(height: 12),
             for (final (i, r) in reasons.indexed) OptionTile(title: r, on: reason == i, onTap: () => set(() => reason = i)),
             const SizedBox(height: 4),
-            TextField(
+            ExTextField(
               controller: body,
               minLines: 2,
               maxLines: 5,
@@ -273,7 +273,7 @@ class _CheckPageState extends State<CheckPage> {
       child: ListenableBuilder(
         listenable: d,
         builder: (context, _) {
-          if (d.loading) return DrillPage(title: 'Check', subtitle: '${w.title} · ${w.streamName}', children: const [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))]);
+          if (d.loading) return DrillPage(title: 'Check', subtitle: '${w.title} · ${w.streamName}', children: const [Padding(padding: EdgeInsets.all(40), child: Center(child: ExSpinner()))]);
           if (d.error != null) {
             return DrillPage(
               title: 'Check',

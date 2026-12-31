@@ -108,13 +108,7 @@ class _FindPersonState extends State<FindPerson> {
   }
 
   Future<void> _pickCountry() async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 520),
-      builder: (c) => CountrySheet(countries: _list, value: _country ?? 'KE'),
-    );
+    final picked = await showExSheet<String>(context, maxWidth: 520, full: true, builder: (c) => CountrySheet(countries: _list, value: _country ?? 'KE'));
     if (picked != null && picked != _country) {
       setState(() => _country = picked);
       _reset();
@@ -230,7 +224,7 @@ class _FindPersonState extends State<FindPerson> {
         const SizedBox(height: 6),
         Row(
           children: [
-            Tooltip(
+            ExHint(
               message: 'Country',
               child: OutlinedButton(
                 onPressed: busy ? null : _pickCountry,
@@ -251,7 +245,7 @@ class _FindPersonState extends State<FindPerson> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: TextField(
+              child: ExTextField(
                 controller: _local,
                 autofocus: widget.autofocus,
                 enabled: !busy,
@@ -267,7 +261,7 @@ class _FindPersonState extends State<FindPerson> {
             SizedBox(
               width: 52,
               height: 52,
-              child: Tooltip(
+              child: ExHint(
                 message: 'Find this number',
                 child: FilledButton(
                   style: FilledButton.styleFrom(
@@ -276,7 +270,7 @@ class _FindPersonState extends State<FindPerson> {
                   ),
                   onPressed: canFind ? () => _find(s) : null,
                   child: busy
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(width: 18, height: 18, child: ExSpinner(strokeWidth: 2, color: Colors.white))
                       : const Icon(LucideIcons.search, size: 22, semanticLabel: 'Find'),
                 ),
               ),

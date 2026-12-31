@@ -540,7 +540,7 @@ class _StockQuantityState extends State<_StockQuantity> {
       children: [
         Text('In stock now: ${widget.now} ${widget.unit}', style: Ex.text(size: 14, color: kMuted)),
         const SizedBox(height: 12),
-        TextField(
+        ExTextField(
           controller: _to,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],

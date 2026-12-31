@@ -2,7 +2,7 @@
 // Same pattern as records_settings.dart: the change shows at once and is put back if the school refuses it.
 // Each action changes only its own column, so one setting never clears another.
 
-import 'package:eduxal_core/eduxal_core.dart' show LucideIcons, toast;
+import 'package:eduxal_core/eduxal_core.dart' show ExSwitch, LucideIcons, toast;
 import 'package:eduxal_school/ui/icons.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -113,7 +113,7 @@ class FinanceSettingsTab extends StatelessWidget {
                 tint: v.relaxed ? Tint.amber : Tint.muted,
                 title: 'One person may do every step',
                 meta: 'For a small school. Normally the person who asks, the person who approves and the person who pays must be different.',
-                trailing: Switch(value: v.relaxed, onChanged: (on) => switchRelax(context, on)),
+                trailing: ExSwitch(value: v.relaxed, onChanged: (on) => switchRelax(context, on)),
               ),
             Item(icon: Icons.payments_outlined, title: 'Currency', meta: v.currency ?? s.currency, chevron: canCur, onTap: canCur ? () => editCurrency(context, v.currency) : null),
             Item(icon: Icons.schedule, title: 'Time zone', meta: zoneName, chevron: canZone, onTap: canZone ? () => editZone(context, v.zone) : null),

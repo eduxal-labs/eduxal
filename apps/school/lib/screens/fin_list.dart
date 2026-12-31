@@ -3,14 +3,12 @@
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
 import '../ui/filters.dart';
 import '../ui/kit.dart';
 import '../ui/managed_list.dart';
 import '../ui/selection.dart';
-import 'office_b_common.dart' show box;
 
 typedef Row_ = Map<String, Object?>;
 
@@ -73,10 +71,7 @@ class _FinListState extends State<FinList> {
       actions: widget.actions,
       empty: widget.empty,
       leading: widget.leading,
-      search: TextField(
-        decoration: box(hint: widget.hint ?? 'Search').copyWith(prefixIcon: const Icon(Icons.search)),
-        onChanged: (v) => setState(() => (_q = v, _shown = 0)),
-      ),
+      search: ExSearchField(onChanged: (v) => setState(() => (_q = v, _shown = 0)), hint: widget.hint ?? 'Search'),
       rowsFor: (f) {
         final q = _q.trim().toLowerCase();
         return [for (final r in widget.rows) if ((q.isEmpty || widget.text(r).toLowerCase().contains(q)) && (widget.match?.call(r, f) ?? true)) r];

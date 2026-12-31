@@ -56,6 +56,28 @@ abstract final class Ex {
   static const logo = AssetImage('assets/logo.png', package: 'eduxal_core');
 }
 
+/// The corner radii of the whole app, in one place. Buttons, icon buttons, tabs, choice chips and fields share one small
+/// smooth radius (no pills); badges are smaller; only photos, avatars, dots and switches are round.
+abstract final class Rad {
+  static const double button = 10;
+  static const double chip = 10;
+  static const double icon = 10;
+  static const double field = 10;
+  static const double badge = 6;
+  static const double tip = 8;
+  static const double menu = 14;
+  static const double card = 18;
+  static const double dialog = 18;
+  static const double sheet = 24;
+
+  static BorderRadius get b => BorderRadius.circular(button);
+  static BorderRadius get f => BorderRadius.circular(field);
+  static BorderRadius get g => BorderRadius.circular(badge);
+}
+
+/// The one height of a control in a row: buttons, fields, selects, search, icon buttons and tabs. Also the smallest touch target.
+const double kControl = 44;
+
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= Ex.wide;
 
 ThemeData eduxalTheme() {
@@ -77,20 +99,27 @@ ThemeData eduxalTheme() {
     outline: Ex.line3,
     outlineVariant: Ex.line,
   );
-  final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(999));
-  const btnSize = Size(64, 40);
+  final rect = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.button));
+  const btnSize = Size(64, kControl);
   final btnText = Ex.text(size: 14, weight: FontWeight.w600);
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(Rad.field),
     borderSide: BorderSide(color: c, width: w),
   );
 
   return ThemeData(
     useMaterial3: true,
+    // No ripples, no ink splashes: a press is a quiet tint.
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Ex.ink.withValues(alpha: 0.05),
+    hoverColor: Ex.ink.withValues(alpha: 0.04),
+    focusColor: Ex.ink.withValues(alpha: 0.06),
     colorScheme: scheme,
     scaffoldBackgroundColor: Ex.paper,
     fontFamily: Ex.body,
     dividerColor: Ex.line,
+    textSelectionTheme: TextSelectionThemeData(cursorColor: Ex.ink, selectionColor: Ex.teal.withValues(alpha: 0.25), selectionHandleColor: Ex.tealInk),
     dividerTheme: const DividerThemeData(color: Ex.line, space: 1, thickness: 1),
     textTheme: TextTheme(
       displaySmall: Ex.heading(size: 30, weight: FontWeight.w800),
@@ -119,8 +148,9 @@ ThemeData eduxalTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: Ex.ink,
         foregroundColor: Colors.white,
-        shape: pill,
+        shape: rect,
         minimumSize: btnSize,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         textStyle: btnText,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         disabledBackgroundColor: Ex.paper3,
@@ -132,17 +162,23 @@ ThemeData eduxalTheme() {
         foregroundColor: Ex.ink,
         backgroundColor: Ex.white,
         side: const BorderSide(color: Ex.line3),
-        shape: pill,
+        shape: rect,
         minimumSize: btnSize,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         textStyle: btnText,
         padding: const EdgeInsets.symmetric(horizontal: 18),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: Ex.tealInk, textStyle: btnText, shape: pill),
+      style: TextButton.styleFrom(foregroundColor: Ex.tealInk, textStyle: btnText, shape: rect, minimumSize: btnSize, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(foregroundColor: Ex.ink, hoverColor: Ex.paper3),
+      style: IconButton.styleFrom(
+        foregroundColor: Ex.ink,
+        hoverColor: Ex.paper3,
+        minimumSize: const Size(kControl, kControl),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.icon)),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -150,7 +186,9 @@ ThemeData eduxalTheme() {
       // As the web: inputs keep their white fill on hover.
       hoverColor: Colors.transparent,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      constraints: const BoxConstraints(minHeight: kControl),
+      floatingLabelBehavior: FloatingLabelBehavior.never,
       border: border(Ex.line3),
       enabledBorder: border(Ex.line3),
       focusedBorder: border(Ex.teal, 2),
@@ -170,21 +208,21 @@ ThemeData eduxalTheme() {
       labelStyle: Ex.text(size: 13, weight: FontWeight.w600),
       secondaryLabelStyle: Ex.text(size: 13, weight: FontWeight.w600, color: Colors.white),
       checkmarkColor: Colors.white,
-      shape: pill,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip)),
       showCheckmark: false,
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: Ex.white,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.dialog)),
       titleTextStyle: Ex.heading(size: 18),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: Ex.paper,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       dragHandleColor: Ex.line3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Rad.sheet))),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Ex.white,
@@ -202,13 +240,14 @@ ThemeData eduxalTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
+      elevation: 0,
       backgroundColor: Ex.ink,
       contentTextStyle: Ex.text(size: 14, color: Colors.white),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.card)),
       width: null,
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: Ex.ink, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: Ex.ink, borderRadius: BorderRadius.circular(Rad.tip)),
       textStyle: Ex.text(size: 12.5, color: Colors.white, weight: FontWeight.w500),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       // Above the control, so it is never cut off at the bottom of the window.
@@ -220,13 +259,13 @@ ThemeData eduxalTheme() {
       style: MenuStyle(
         backgroundColor: const WidgetStatePropertyAll(Ex.white),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(10),
-        shadowColor: WidgetStatePropertyAll(Ex.ink.withValues(alpha: 0.35)),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
         padding: const WidgetStatePropertyAll(EdgeInsets.all(10)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Ex.line),
+            borderRadius: BorderRadius.circular(Rad.menu),
+            side: const BorderSide(color: Ex.line3),
           ),
         ),
       ),
@@ -235,7 +274,7 @@ ThemeData eduxalTheme() {
       style: MenuItemButton.styleFrom(
         minimumSize: const Size(0, 38),
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.button)),
         textStyle: Ex.text(size: 14.5, weight: FontWeight.w500),
         foregroundColor: Ex.ink,
         iconColor: Ex.muted,
@@ -247,7 +286,7 @@ ThemeData eduxalTheme() {
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(Rad.field),
             side: const BorderSide(color: Ex.line),
           ),
         ),
@@ -258,7 +297,7 @@ ThemeData eduxalTheme() {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rad.card),
         side: const BorderSide(color: Ex.line),
       ),
     ),
@@ -273,7 +312,7 @@ ThemeData eduxalTheme() {
     ),
     listTileTheme: ListTileThemeData(
       iconColor: Ex.muted,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.field)),
       titleTextStyle: Ex.text(size: 15, weight: FontWeight.w600),
       subtitleTextStyle: Ex.text(size: 13, color: Ex.muted),
     ),
@@ -292,9 +331,10 @@ ThemeData eduxalTheme() {
       color: Ex.white,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rad.menu),
         side: const BorderSide(color: Ex.line),
       ),
+      elevation: 0,
       textStyle: Ex.text(size: 14),
     ),
     visualDensity: VisualDensity.standard,

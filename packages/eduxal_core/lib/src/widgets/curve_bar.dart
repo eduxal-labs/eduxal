@@ -167,7 +167,7 @@ class _CurveBarState extends State<CurveBar> with SingleTickerProviderStateMixin
                           decoration: BoxDecoration(
                             color: Ex.ink,
                             shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 6))],
+                            border: Border.all(color: Ex.white, width: 2),
                           ),
                           child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 220),

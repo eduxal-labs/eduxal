@@ -174,7 +174,7 @@ class _CashbookTabState extends State<CashbookTab> {
     final bank = banks.firstWhere((b) => hexOf(b['id']) == _bank, orElse: () => banks.first);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Explain('The cashbook of an account lists money in (debit) and out (credit) with the balance after each entry.'),
-      Field(label: 'Account', child: DropdownButtonFormField<String>(initialValue: hexOf(bank['id']), isExpanded: true, decoration: box(), items: [for (final b in banks) DropdownMenuItem(value: hexOf(b['id']), child: Text('${b['name']}'))], onChanged: (v) => setState(() => _bank = v))),
+      Field(label: 'Account', child: pickOf<String>(label: 'Account', value: hexOf(bank['id']), items: [for (final b in banks) (hexOf(b['id']), '${b['name']}')], onChanged: (v) => setState(() => _bank = v))),
       CashbookOf(key: ValueKey(hexOf(bank['id'])), bank: bank),
     ]);
   }
@@ -459,16 +459,11 @@ class _ReconPageState extends State<ReconPage> {
                       }),
                     ]),
                   if (!open)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      label: const Text('Print or save'),
-                      onPressed: () async {
+                    Tip(icon: Icons.print_outlined, label: 'Print or save', onPressed: () async {
                         final head = await letterhead(context);
                         final bytes = await tablePdf(head: head, title: 'Bank reconciliation: ${r['bname']}', subtitle: '${dayText(r['starts'] as int?)} to ${dayText(r['ends'] as int?)}. Finished ${when(r['finished'] as int?)}', notes: ['Statement opening ${c(r['opening'] as int?)}, closing ${c(r['closing'] as int?)}. Difference ${c(diff)}.'], heads: const ['Line', 'Amount', 'Matched'], rows: [for (final l in lines) ['${dayText(asInt(l['day']))} ${l['text']}${l['reference'] != null ? ' (${l['reference']})' : ''}', c(asInt(l['amount'])), asInt(l['status']) == 2 ? 'Bank charge added' : 'Matched']], sums: ['Total of the statement lines', c(asInt(d['statement'])), '']);
                         if (context.mounted) await saveFile(context, title: 'Save the reconciliation', name: 'reconciliation-${r['bname']}.pdf', bytes: bytes, said: 'Saved as a PDF.');
-                      },
-                    ),
+                      }),
                   const SizedBox(height: 12),
                   if (lines.isEmpty) const Note('No lines yet. Add the lines of the statement from a file, or one by one.') else
                     Group(title: 'Statement lines', top: 6, children: [
@@ -570,11 +565,12 @@ class _StatementColumnsPageState extends State<StatementColumnsPage> {
           Field(
             label: _words[f]!,
             hint: _from[f] == null ? null : 'For example: ${t.sample(_from[f]!)}',
-            child: DropdownButtonFormField<int?>(
-              initialValue: _from[f],
-              isExpanded: true,
-              decoration: box(),
-              items: [const DropdownMenuItem(value: null, child: Text('Not in the file')), for (var i = 0; i < t.width; i++) DropdownMenuItem(value: i, child: Text(t.columns[i], overflow: TextOverflow.ellipsis))],
+            child: pickOf<int>(
+              label: _words[f]!,
+              value: _from[f],
+              clear: 'Not in the file',
+              hint: 'Not in the file',
+              items: [for (var i = 0; i < t.width; i++) (i, t.columns[i])],
               onChanged: (v) => setState(() => v == null ? _from.remove(f) : _from[f] = v),
             ),
           ),

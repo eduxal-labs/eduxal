@@ -1,6 +1,7 @@
 // Found in the review of the timetable work: lists hold only the students taught (each of two teachers of a joint subject has their own), a
 // teacher of an older school and a guardian see only what is theirs, a joint lesson is one lesson on Today, "Only" says what it does to the
 // other days, a kept joint lesson that is no longer whole is placed again, and a subject of the school can be copied and removed.
+import 'package:eduxal_core/eduxal_core.dart' show ExSelect;
 import 'dart:convert';
 
 import 'package:eduxal_school/content/pins.dart' show classPicks;
@@ -18,7 +19,7 @@ import 'package:eduxal_school/timetable/rules_page.dart';
 import 'package:eduxal_school/timetable/solver.dart';
 import 'package:eduxal_school/timetable/tt_data.dart' as tt;
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:material_ui/material_ui.dart' show Builder, DropdownButtonFormField, Key, Size, SizedBox, Text, TextButton;
+import 'package:material_ui/material_ui.dart' show Builder, Key, Size, SizedBox, Text, TextButton;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'solver_test.dart' show bells;
@@ -75,7 +76,7 @@ void main() {
     await pumpPage(t, s, Builder(builder: (c) => TextButton(onPressed: () => addPaper(c, exam: exam), child: const Text('go'))), size: const Size(1280, 900));
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await t.tap(find.byType(ExSelect<String>));
     await t.pumpAndSettle();
     expect(find.textContaining('English'), findsWidgets, reason: 'the list of papers is open');
     expect(find.textContaining('Swimming'), findsNothing);

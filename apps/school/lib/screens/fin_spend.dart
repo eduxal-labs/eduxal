@@ -16,8 +16,8 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
-import '../ui/filters.dart';
 import '../ui/kit.dart';
+import '../ui/lists.dart';
 import '../ui/scope.dart';
 import 'finance.dart' show ExpensesTab, monthName;
 import 'finance_data.dart';
@@ -343,14 +343,13 @@ class RepeatsList extends StatelessWidget {
                   action: due.isNotEmpty && s.access.anywhere('repeats', 'post') ? 'Post' : null,
                   onAction: due.isEmpty ? null : () => postRepeat(context, r, due.first),
                   trailing: s.access.anywhere('repeats', 'edit')
-                      ? PopupMenuButton<String>(
+                      ? ExMenu<String>(
                           tooltip: 'More',
-                          icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                           onSelected: (v) {
                             if (v == 'edit') openRepeat(context, repeat: r);
                             if (v == 'stop') s.sync.act('repeats', r['active'] == 1 ? 'stop' : 'start', r['active'] == 1 ? RepeatsStop(id: r['id'] as List<int>) : RepeatsStart(id: r['id'] as List<int>), what: r['active'] == 1 ? 'Stopped ${r['payee']}' : 'Started ${r['payee']}', local: (l) => l.put('repeats', {...r, 'active': r['active'] == 1 ? 0 : 1}));
                           },
-                          itemBuilder: (_) => [const PopupMenuItem(value: 'edit', child: Text('Change')), PopupMenuItem(value: 'stop', child: Text(r['active'] == 1 ? 'Stop' : 'Start again'))],
+                          items: [ExMenuItem('edit', 'Change'), ExMenuItem('stop', r['active'] == 1 ? 'Stop' : 'Start again')],
                         )
                       : null,
                 );
@@ -421,8 +420,9 @@ class FinBudgets extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context), a = s.access;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ActionBar(actions: [('New budget', Icons.add, a.anywhere('budgets', 'create') ? () => openBudgetForm(context) : null, true)]),
+    return ListPage(
+      add: a.anywhere('budgets', 'create') ? AddAction('New budget', () => openBudgetForm(context)) : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Explain('A budget says what the school plans to take in and spend, by account, for a year or a term. Once it is approved it changes only by an amendment that says why.'),
       SchoolWatch<List<Map<String, Object?>>>(
         tables: const {'budgets', 'departments', 'terms'},
@@ -438,7 +438,8 @@ class FinBudgets extends StatelessWidget {
           item: (context, b) => Item(icon: Icons.savings_outlined, tint: b['status'] == 2 ? Tint.teal : Tint.amber, title: '${b['name']}', meta: '${b['kind'] == 1 ? '${b['tname'] ?? 'Term'}' : 'Year ${b['year']}'} · ${b['dname'] ?? 'Whole school'} · ${budgetSteps[((b['status'] as int?) ?? 0).clamp(0, 2)]}', chevron: true, onTap: () => go(context, BudgetPage(id: hexOf(b['id'])))),
         ),
       ),
-    ]);
+    ]),
+    );
   }
 }
 

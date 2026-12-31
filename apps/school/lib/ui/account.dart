@@ -151,7 +151,7 @@ class _AccountBodyState extends State<AccountBody> {
                   icon: LucideIcons.lock,
                   title: 'App lock',
                   meta: AppLock.on ? (AppLock.usesPin ? 'On · app PIN' : 'On · this device\'s lock') : 'Off',
-                  trailing: Switch(value: AppLock.on, onChanged: (v) => _toggleLock(v)),
+                  trailing: ExSwitch(value: AppLock.on, onChanged: (v) => _toggleLock(v)),
                   onTap: () => _toggleLock(!AppLock.on),
                 ),
                 if (_show('prefs'))
@@ -311,7 +311,7 @@ class _SessionsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = sessions;
-    if (list == null) return const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator());
+    if (list == null) return const Padding(padding: EdgeInsets.all(16), child: ExBar());
     final sorted = [...list]..sort((x, y) => (y['current'] == true ? 1 : 0) - (x['current'] == true ? 1 : 0));
     return CardList([for (final d in sorted) SessionRow(key: ValueKey(d.str('id')), session: d, onSignOut: () => onRevoke(d))]);
   }
@@ -481,13 +481,13 @@ class _PhotoHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Ex.white,
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))],
+                border: Border.all(color: kCardBorder),
               ),
               child: const MyPhoto(size: 104),
             ),
             if (busy)
               const Positioned.fill(
-                child: Center(child: SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3))),
+                child: Center(child: SizedBox(width: 32, height: 32, child: ExSpinner(strokeWidth: 3))),
               ),
             Positioned(
               left: 0,
@@ -499,7 +499,7 @@ class _PhotoHeader extends StatelessWidget {
                   if (q == null) return const SizedBox.shrink();
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: q.up == FileUp.failed ? Ex.redSoft : Ex.amberSoft, borderRadius: BorderRadius.circular(99)),
+                    decoration: BoxDecoration(color: q.up == FileUp.failed ? Ex.redSoft : Ex.amberSoft, borderRadius: BorderRadius.circular(Rad.badge)),
                     child: Text(q.up == FileUp.failed ? 'Not sent' : 'Waiting', style: Ex.text(size: 11.5, weight: FontWeight.w700, color: q.up == FileUp.failed ? Ex.redInk : Ex.amberInk)),
                   );
                 },
@@ -508,7 +508,7 @@ class _PhotoHeader extends StatelessWidget {
             Positioned(
               right: 0,
               bottom: 2,
-              child: Tooltip(
+              child: ExHint(
                 message: 'Change your photo',
                 child: Container(
                   width: 34,
@@ -627,13 +627,7 @@ class _ChangePhoneState extends State<ChangePhone> {
             children: [
               OutlinedButton(
                 onPressed: () async {
-                  final picked = await showModalBottomSheet<String>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    builder: (c) => CountrySheet(countries: _list, value: _country),
-                  );
+                  final picked = await showExSheet<String>(context, maxWidth: 520, full: true, builder: (c) => CountrySheet(countries: _list, value: _country));
                   if (picked != null) setState(() => _country = picked);
                 },
                 style: OutlinedButton.styleFrom(
@@ -652,7 +646,7 @@ class _ChangePhoneState extends State<ChangePhone> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: TextField(
+                child: ExTextField(
                   controller: _local,
                   autofocus: true,
                   keyboardType: TextInputType.phone,

@@ -1,5 +1,6 @@
 // Generate on each page: + opening into Manual and Generate in a Test school (for its owner) and nowhere else, the menu on wide
 // screens, the form for every field type, the preview, what is missing, progress, a lost answer, undo, and the Generated page.
+import 'package:eduxal_core/eduxal_core.dart' show ExFab;
 import 'package:eduxal_school/screens/office_a_common.dart';
 import 'package:eduxal_school/ui/icons.dart';
 import 'package:eduxal_school/screens/office_b_common.dart';
@@ -49,7 +50,7 @@ void main() {
       expect(find.byTooltip('Admit a student'), findsWidgets);
       expect(find.byTooltip('Generate students'), findsOneWidget);
       // the choices are small round buttons with an icon each
-      expect(find.byType(FloatingActionButton), findsNWidgets(4), reason: 'the + under, Close, Manual, Generate');
+      expect(find.byType(ExFab), findsNWidgets(4), reason: 'the + under, Close, Manual, Generate');
       await t.tap(find.byKey(const Key('makeManual')).last);
       await t.pumpAndSettle();
       expect(tapped, ['manual']);
@@ -141,10 +142,10 @@ void main() {
       ]) {
         await setUpSchool(t, owner: owner, test: test, server: server);
         await pumpPage(t, s, area());
-        await t.tap(find.byType(FloatingActionButton));
+        await t.tap(find.byType(ExFab));
         await t.pumpAndSettle();
         expect(find.text('Generate'), findsNothing, reason: name);
-        expect(find.byType(FloatingActionButton), findsOneWidget, reason: name);
+        expect(find.byType(ExFab), findsOneWidget, reason: name);
         expect(tapped, ['manual'], reason: '$name: + works at once');
         tapped.clear();
       }
@@ -153,7 +154,7 @@ void main() {
     testWidgets('a page with no maker keeps its plain +, even in a Test school', (t) async {
       await setUpSchool(t);
       await pumpPage(t, s, area(make: null));
-      await t.tap(find.byType(FloatingActionButton));
+      await t.tap(find.byType(ExFab));
       await t.pumpAndSettle();
       expect(tapped, ['manual']);
       expect(fake.log.where((l) => l.startsWith('GET make')), isEmpty, reason: 'the school is not even asked');

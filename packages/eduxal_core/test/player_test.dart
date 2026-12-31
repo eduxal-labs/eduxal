@@ -1,7 +1,7 @@
 // The lesson player: controls, keys, words, thumbnail, and the old behaviours (fallback, pausing in the
 // background, full screen), with a fake player. Every layout is also tried on a 320 px phone with large text.
 import 'package:eduxal_core/content.dart';
-import 'package:eduxal_core/eduxal_core.dart' show eduxalTheme;
+import 'package:eduxal_core/eduxal_core.dart' show eduxalTheme, ExSpinner;
 import 'package:eduxal_core/testing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -235,13 +235,13 @@ void main() {
       final p = FakePlayer();
       await _host(t, _player(p));
       await _start(t);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ExSpinner), findsNothing);
       p.set(p.value.copyWith(isBuffering: true));
       await t.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(ExSpinner), findsOneWidget);
       p.set(p.value.copyWith(isBuffering: false));
       await t.pump();
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ExSpinner), findsNothing);
       await _end(t);
     });
 

@@ -273,7 +273,7 @@ class ScanView extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: child,
         );
-        if (snap.connectionState != ConnectionState.done) return box(const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)));
+        if (snap.connectionState != ConnectionState.done) return box(const SizedBox(width: 22, height: 22, child: ExSpinner(strokeWidth: 2)));
         final pdf = b != null && b.length > 4 && b[0] == 0x25 && b[1] == 0x50 && b[2] == 0x44 && b[3] == 0x46;
         if (b == null || pdf) {
           return box(Padding(

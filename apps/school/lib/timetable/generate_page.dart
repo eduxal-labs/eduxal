@@ -325,7 +325,7 @@ class _GeneratePageState extends State<GeneratePage> {
           else
             Column(
               children: [
-                const SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 3.5)),
+                const SizedBox(width: 44, height: 44, child: ExSpinner(strokeWidth: 3.5)),
                 const SizedBox(height: 22),
                 Text(
                   'Placing ${plural(lessons, 'lesson')} for ${plural(d.streams.length, 'class', 'classes')}…',

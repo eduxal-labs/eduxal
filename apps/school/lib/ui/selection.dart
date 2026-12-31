@@ -307,14 +307,11 @@ class SelectionBar<T> extends StatelessWidget {
           ),
           for (final a in inBar) ...[Tip(icon: a.icon, label: a.label, danger: a.danger, onPressed: () => runBulk<T>(context, a, chosen, controller)), const SizedBox(width: 6)],
           if (menu.isNotEmpty)
-            PopupMenuButton<BulkAction<T>>(
+            ExMenu<BulkAction<T>>(
               tooltip: 'More',
-              icon: const Icon(LucideIcons.ellipsis, size: 20),
+              icon: LucideIcons.ellipsis,
               onSelected: (a) => runBulk<T>(context, a, chosen, controller),
-              itemBuilder: (c) => [
-                for (final a in menu)
-                  PopupMenuItem(value: a, child: Row(children: [Icon(a.icon, size: 18, color: a.danger ? Ex.redInk : Ex.ink), const SizedBox(width: 10), Text(a.label, style: Ex.text(size: 14.5, color: a.danger ? Ex.redInk : Ex.ink))])),
-              ],
+              items: [for (final a in menu) ExMenuItem(a, a.label, icon: a.icon, danger: a.danger)],
             ),
         ],
       ),

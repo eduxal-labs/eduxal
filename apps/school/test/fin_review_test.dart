@@ -2,7 +2,7 @@
 // closed without a connection, the head of a department reads the department's budget, and a line on what students owe always names the student.
 import 'dart:convert';
 
-import 'package:eduxal_core/eduxal_core.dart' show ApiError;
+import 'package:eduxal_core/eduxal_core.dart' show ApiError, ExTextField;
 import 'package:eduxal_school/screens/fin_accounts.dart';
 import 'package:eduxal_school/screens/fin_buy.dart';
 import 'package:eduxal_school/screens/fin_kit.dart';
@@ -108,7 +108,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('1200 Fees owed by students').last);
     await t.pumpAndSettle();
-    await t.enterText(find.widgetWithText(TextField, 'Debit').first, '5000');
+    await t.enterText(find.widgetWithText(ExTextField, 'Debit').first, '5000');
     await t.pumpAndSettle();
     expect(find.textContaining('Choose the student or the supplier'), findsOneWidget);
     await t.tap(find.text('Enter the opening balances'), warnIfMissed: false);

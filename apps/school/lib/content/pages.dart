@@ -106,7 +106,7 @@ class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
                         OutlinedButton(onPressed: () => setState(() => _content = _store.topic(widget.topic)), child: const Text('Retry')),
                       ],
                     )
-                  : const CircularProgressIndicator(strokeWidth: 2.5),
+                  : const ExSpinner(strokeWidth: 2.5),
             ),
           );
         } else if (_tab == 'lessons') {
@@ -195,7 +195,7 @@ class _QuestionCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             if (q == null)
-              snap.hasError ? Text('Not on this device yet.', style: Ex.text(size: 14, color: kMuted)) : const LinearProgressIndicator(minHeight: 2)
+              snap.hasError ? Text('Not on this device yet.', style: Ex.text(size: 14, color: kMuted)) : const ExBar(minHeight: 2)
             else
               QuestionView(q: q, lesson: p.lesson, load: store.media, answers: answers),
           ],
@@ -251,7 +251,7 @@ class _LessonPageState extends State<LessonPage> with RetryWhenOnline {
                       textAlign: TextAlign.center,
                       style: Ex.text(size: 14, color: kMuted),
                     )
-                  : const CircularProgressIndicator(strokeWidth: 2.5),
+                  : const ExSpinner(strokeWidth: 2.5),
             ),
           )
         else

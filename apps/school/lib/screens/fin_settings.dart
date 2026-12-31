@@ -95,7 +95,7 @@ class RulesTab extends StatelessWidget {
                 meta: c['builtin'] == 1 ? 'Built in' : null,
                 trailing: c['builtin'] == 1 || !(a.anywhere('categories', 'rename') || a.anywhere('categories', 'remove'))
                     ? null
-                    : PopupMenuButton<String>(tooltip: 'More', icon: const Icon(LucideIcons.ellipsisVertical, size: 20), onSelected: (v) => v == 'rename' ? _rename(context, c) : _remove(context, c), itemBuilder: (_) => [if (a.anywhere('categories', 'rename')) const PopupMenuItem(value: 'rename', child: Text('Rename')), if (a.anywhere('categories', 'remove')) const PopupMenuItem(value: 'remove', child: Text('Remove'))]),
+                    : ExMenu<String>(tooltip: 'More', onSelected: (v) => v == 'rename' ? _rename(context, c) : _remove(context, c), items: [if (a.anywhere('categories', 'rename')) ExMenuItem('rename', 'Rename'), if (a.anywhere('categories', 'remove')) ExMenuItem('remove', 'Remove')]),
               ),
           ]),
           if (a.anywhere('permissions', 'view') || a.owner)

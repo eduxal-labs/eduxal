@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'icon_map.g.dart';
+import 'widgets/controls.dart';
 
 IconData _icon(String symbol) => lucideIcons[symbol] ?? lucideIcons[fallbackActionSymbol]!;
 
@@ -66,7 +67,7 @@ class ActionBadge extends StatelessWidget {
     return Semantics(
       label: '$action${guarded ? ', guarded' : ''}${on ? '' : ', not granted'}',
       button: onTap != null,
-      child: Tooltip(
+      child: ExHint(
         message: tooltip ?? action,
         child: onTap == null ? box : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(size * 0.3), child: box),
       ),

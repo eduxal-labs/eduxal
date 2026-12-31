@@ -148,16 +148,11 @@ class ArrearsTab extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 14),
                 child: Wrap(spacing: 8, runSpacing: 8, children: [
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-                    icon: const Icon(Icons.download_outlined, size: 18),
-                    label: const Text('Save as PDF'),
-                    onPressed: () async {
+                  Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: () async {
                       final head = await letterhead(context);
                       final bytes = await tablePdf(head: head, title: 'Fees owed by age', subtitle: 'On ${dayText(_midnight(_now()))}', heads: const ['Student', '0-30', '31-60', '61-90', 'Over 90', 'Owed'], rows: [for (final r in rows) ['${r['name']}', c(asInt(r['b0'])), c(asInt(r['b31'])), c(asInt(r['b61'])), c(asInt(r['b90'])), c(asInt(r['total']))]], sums: ['${rows.length} students', c(buckets[0]), c(buckets[1]), c(buckets[2]), c(buckets[3]), c(asInt(d['total']))]);
                       if (context.mounted) await saveFile(context, title: 'Save the arrears list', name: 'fees-owed-by-age.pdf', bytes: bytes, said: 'Saved as a PDF.');
-                    },
-                  ),
+                    }),
                 ]),
               ),
           ]);
@@ -276,7 +271,7 @@ class _StatementsOfClassState extends State<StatementsOfClass> {
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size(44, 48)),
-          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_outlined, size: 18),
+          icon: _busy ? const SizedBox(width: 16, height: 16, child: ExSpinner(strokeWidth: 2)) : const Icon(Icons.download_outlined, size: 18),
           label: const Text('Statements as one PDF'),
           onPressed: _busy
               ? null
@@ -353,7 +348,7 @@ class StatementPage extends StatelessWidget {
               Figures(children: [Figure(label: 'Charged', value: c(asInt(d['charged']))), Figure(label: 'Paid', value: c(asInt(d['paid'])), tint: Tint.teal), Figure(label: closing >= 0 ? 'Owed now' : 'In credit', value: c(closing.abs()), tint: closing > 0 ? Tint.red : Tint.teal)]),
               const SizedBox(height: 14),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 48)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Save as PDF'), onPressed: pdf),
+                Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: pdf),
                 if (s.access.anywhere('invoices', 'statement'))
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(minimumSize: const Size(44, 48)),

@@ -332,13 +332,14 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
     }
   }
 
-  Future<void> _pickExpiry() async {
+  Future<void> _pickExpiry(BuildContext box) async {
     final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365)),
-      initialDate: expires == null ? now.add(const Duration(days: 14)) : DateTime.fromMillisecondsSinceEpoch(expires!),
+    final d = await pickDate(
+      box,
+      title: 'Remove after',
+      first: now,
+      last: now.add(const Duration(days: 365)),
+      initial: expires == null ? now.add(const Duration(days: 14)) : DateTime.fromMillisecondsSinceEpoch(expires!),
     );
     if (d != null) {
       setState(() {
@@ -379,7 +380,7 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
           const SizedBox(height: 14),
           Field(
             label: 'Title',
-            child: TextField(
+            child: ExTextField(
               controller: title,
               decoration: box(hint: 'For example: Closing day moved'),
               onChanged: (_) => _touch(),
@@ -388,7 +389,7 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
           Field(
             label: 'Message',
             hint: 'Plain text, no formatting.',
-            child: TextField(
+            child: ExTextField(
               controller: body,
               minLines: 5,
               maxLines: 12,
@@ -431,9 +432,9 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
             child: Row(
               children: [
                 Expanded(
-                  child: PickField(value: expires == null ? null : longDate(expires), placeholder: 'Never', icon: Icons.event, onTap: _pickExpiry),
+                  child: PickField(value: expires == null ? null : longDate(expires), placeholder: 'Never', icon: Icons.event, onTapAt: _pickExpiry),
                 ),
-                if (expires != null) IconButton(tooltip: 'No end date', onPressed: () => setState(() => expires = null), icon: const Icon(Icons.close)),
+                if (expires != null) Tip(icon: LucideIcons.x, label: 'No end date', onPressed: () => setState(() => expires = null)),
               ],
             ),
           ),
@@ -466,7 +467,7 @@ class _WriteNoticePageState extends State<WriteNoticePage> {
               side: const BorderSide(color: kCardBorder),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: SwitchListTile(
+            child: ExSwitchTile(
               value: pinned,
               onChanged: (v) => setState(() {
                 pinned = v;

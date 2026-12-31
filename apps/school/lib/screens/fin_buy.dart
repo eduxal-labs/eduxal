@@ -173,18 +173,13 @@ class SupplierPage extends StatelessWidget {
                   Group(title: 'Payments to them', top: 18, empty: 'Nothing paid yet.', children: [for (final p in pays.take(30)) Item(icon: Icons.payments_outlined, title: '${p['reverses'] != null ? 'Reversal ' : ''}${c(asInt(p['amount']))}', meta: '${dayText(asInt(p['day']))} · ${methodNames[asInt(p['method']).clamp(0, 5)]}${p['reference'] != null ? ' · ${p['reference']}' : ''}')]),
                   Padding(
                     padding: const EdgeInsets.only(top: 14),
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-                      icon: const Icon(Icons.download_outlined, size: 18),
-                      label: const Text('Statement as PDF'),
-                      onPressed: () async {
+                    child: Tip(icon: Icons.download_outlined, label: 'Statement as PDF', onPressed: () async {
                         final st = await Books.get(s.id, 'statement', {'supplier': id});
                         final head = await letterhead(context);
                         final rows = asRows(st['rows']);
                         final bytes = await tablePdf(head: head, title: 'Statement: ${r['name']}', subtitle: 'What the school owes ${r['name']}', heads: const ['Entry', 'Invoiced', 'Paid', 'Owed'], rows: [for (final x in rows) ['${dayText(asInt(x['day']))} ${x['memo']}', asInt(x['charge']) == 0 ? '' : c(asInt(x['charge'])), asInt(x['paid']) == 0 ? '' : c(asInt(x['paid'])), c(asInt(x['balance']))]], sums: ['Totals', c(asInt(st['charged'])), c(asInt(st['paid'])), c(asInt(st['closing']))]);
                         if (context.mounted) await saveFile(context, title: 'Save the statement', name: 'statement-${r['name']}.pdf', bytes: bytes, said: 'Statement saved as a PDF.');
-                      },
-                    ),
+                      }),
                   ),
                 ]);
               }),
@@ -268,7 +263,7 @@ class QuotesPage extends StatelessWidget {
                   tint: q['status'] == 2 ? Tint.teal : q['status'] == 3 ? Tint.muted : Tint.ink,
                   title: '${q['sname']}${(q['status'] as int) >= 1 ? ' · ${c(total(q))}' : ''}',
                   meta: ['Asked', 'Prices in', 'Chosen', 'Not chosen'][(q['status'] as int).clamp(0, 3)] + (q['reason'] != null ? ': ${q['reason']}' : '') + switch (deptFilesOf(q['files']).length) { 0 => '', 1 => ' · 1 file', final n => ' · $n files' },
-                  trailing: open && (q['status'] as int) < 2 ? PopupMenuButton<String>(tooltip: 'More', icon: const Icon(LucideIcons.ellipsisVertical, size: 20), onSelected: (v) => _quoteMenu(context, v, p, q, needs), itemBuilder: (_) => [if (a.anywhere('quotes', 'receive')) const PopupMenuItem(value: 'prices', child: Text('Enter the prices')), const PopupMenuItem(value: 'files', child: Text('Files')), if ((q['status'] as int) == 1 && a.anywhere('quotes', 'choose')) const PopupMenuItem(value: 'choose', child: Text('Choose this one')), if (a.anywhere('quotes', 'remove')) const PopupMenuItem(value: 'remove', child: Text('Remove'))]) : null,
+                  trailing: open && (q['status'] as int) < 2 ? ExMenu<String>(tooltip: 'More', onSelected: (v) => _quoteMenu(context, v, p, q, needs), items: [if (a.anywhere('quotes', 'receive')) ExMenuItem('prices', 'Enter the prices'), ExMenuItem('files', 'Files'), if ((q['status'] as int) == 1 && a.anywhere('quotes', 'choose')) ExMenuItem('choose', 'Choose this one'), if (a.anywhere('quotes', 'remove')) ExMenuItem('remove', 'Remove')]) : null,
                   onTap: open && (q['status'] as int) == 0 && a.anywhere('quotes', 'receive') ? () => enterPrices(context, q, needs) : () => openQuoteFiles(context, q),
                 ),
             ]),
@@ -438,7 +433,7 @@ class OrderPage extends StatelessWidget {
           subtitle: '${o['ptitle']} · ${['Issued', 'Sent', 'Cancelled'][(o['status'] as int).clamp(0, 2)]}',
           children: [
             Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Save as PDF'), onPressed: () => pdf()),
+              Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: () => pdf()),
               if (!cancelled && o['status'] == 0 && a.anywhere('orders', 'send')) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.send_outlined, size: 18), label: const Text('Save and mark as sent'), onPressed: () => pdf(send: true)),
               OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), onPressed: () => go(context, PurchasePage(id: hexOf(o['purchase']))), child: const Text('Goods received')),
               if (!cancelled && a.anywhere('orders', 'cancel')) OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46), foregroundColor: Ex.redInk), onPressed: () => _cancel(context, o), child: const Text('Cancel the order')),

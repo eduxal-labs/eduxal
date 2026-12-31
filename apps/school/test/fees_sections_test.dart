@@ -1,5 +1,6 @@
 // Fees as a list of sections, waivers by kind and by how long they last, a structure that goes to chosen students, the fees a new
 // student may take, requests from a part of the school, the Finance settings and the desktop sidebar.
+import 'package:eduxal_core/eduxal_core.dart' show ExSwitch;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:eduxal_school/data/ids.dart';
@@ -195,7 +196,7 @@ void main() {
     );
     expect(find.text('Bus'), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
-    await t.tap(find.byType(Switch));
+    await t.tap(find.byType(ExSwitch));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextFormField), '30');
     expect((on.single, off.values.single), (fees.single.id, '30'));

@@ -368,9 +368,9 @@ class NowStrip extends StatelessWidget {
               final t = i.tone == Tone.bad ? Tint.red : Tint.amber;
               return Material(
                 color: t.bg,
-                shape: const StadiumBorder(),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip)),
                 child: InkWell(
-                  customBorder: const StadiumBorder(),
+                  borderRadius: BorderRadius.circular(Rad.chip),
                   onTap: i.onTap,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -445,7 +445,7 @@ class _Pinned extends SliverPersistentHeaderDelegate {
     padding: EdgeInsets.fromLTRB(side, 6, side, 6),
     alignment: Alignment.centerLeft,
     child: overlaps
-        ? DecoratedBox(decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 4))]), child: child)
+        ? DecoratedBox(decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kCardBorder))), child: child)
         : child,
   );
   @override
@@ -473,9 +473,9 @@ class ClassQuick extends StatelessWidget {
     if (now.isEmpty && actions.isEmpty) return const SizedBox.shrink();
     Widget pill({required String label, IconData? icon, required Color bg, required Color fg, Color? border, VoidCallback? onTap}) => Material(
       color: bg,
-      shape: StadiumBorder(side: border == null ? BorderSide.none : BorderSide(color: border)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip), side: border == null ? BorderSide.none : BorderSide(color: border)),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(Rad.chip),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),

@@ -185,8 +185,8 @@ class _ReceiptPageState extends State<ReceiptPage> {
             if (p['receipt'] == null && !pending) const Note('The number comes from the school. It shows here as soon as this device is online.', tint: Tint.amber),
             Field(label: 'Paper', child: Wrap(spacing: 8, runSpacing: 8, children: [Toggle('A4', on: _size == ReceiptSize.a4, onTap: () => setState(() => _size = ReceiptSize.a4)), Toggle('A5', on: _size == ReceiptSize.a5, onTap: () => setState(() => _size = ReceiptSize.a5)), Toggle('80 mm roll', on: _size == ReceiptSize.roll, onTap: () => setState(() => _size = ReceiptSize.roll))])),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton.icon(onPressed: pending ? null : () => _build(s, p, print: true), icon: const Icon(Icons.print_outlined, size: 18), label: const Text('Print'), style: FilledButton.styleFrom(minimumSize: const Size(44, 48))),
-              OutlinedButton.icon(onPressed: pending ? null : () => _build(s, p, print: false), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Save as PDF'), style: OutlinedButton.styleFrom(minimumSize: const Size(44, 48))),
+              Tip(icon: Icons.print_outlined, label: 'Print', onPressed: pending ? null : () => _build(s, p, print: true)),
+              Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: pending ? null : () => _build(s, p, print: false)),
               if (canSend && !reversed && !pending)
                 OutlinedButton.icon(
                   onPressed: () async {

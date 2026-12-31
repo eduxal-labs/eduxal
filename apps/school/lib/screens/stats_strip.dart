@@ -81,7 +81,7 @@ class _Cell extends StatelessWidget {
       button: true,
       label: '$label: $value',
       excludeSemantics: true,
-      child: Tooltip(
+      child: ExHint(
         message: hint ?? label,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),

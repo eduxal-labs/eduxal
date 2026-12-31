@@ -1,4 +1,5 @@
 // Stage 4b: the shared rules, the new queries against the real school schema, and the medicine sheet.
+import 'package:eduxal_core/eduxal_core.dart' show ExTextField;
 import 'dart:convert';
 import 'dart:io';
 
@@ -175,7 +176,7 @@ void main() {
     await t.tap(find.text('Give'));
     await t.pump();
     expect(gave, isEmpty, reason: 'no reason, no medicine');
-    await t.enterText(find.widgetWithText(TextField, 'Why it is safe'), 'Doctor confirmed');
+    await t.enterText(find.widgetWithText(ExTextField, 'Why it is safe'), 'Doctor confirmed');
     await t.pump();
     await t.tap(find.text('Give'));
     await t.pump();
@@ -184,7 +185,7 @@ void main() {
     await t.tap(find.text('Panadol'));
     await t.pump();
     expect(find.text('Allergy: Penicillin'), findsNothing);
-    await t.enterText(find.widgetWithText(TextField, '1'), '4');
+    await t.enterText(find.widgetWithText(ExTextField, '1'), '4');
     await t.pump();
     await t.tap(find.text('Give'));
     await t.pump();

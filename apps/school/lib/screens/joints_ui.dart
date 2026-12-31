@@ -752,7 +752,7 @@ class _JointEditPageState extends State<JointEditPage> {
               ),
             Field(
               label: 'Name',
-              child: TextField(
+              child: ExTextField(
                 controller: name,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(hintText: 'ABC'),
@@ -825,6 +825,6 @@ class SwitchRow extends StatelessWidget {
     title: c.name,
     tint: on ? Tint.teal : Tint.muted,
     onTap: () => onChanged(!on),
-    trailing: Switch(value: on, onChanged: onChanged),
+    trailing: ExSwitch(value: on, onChanged: onChanged),
   );
 }

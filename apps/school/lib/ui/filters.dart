@@ -113,7 +113,7 @@ class FilterButton extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(color: Ex.teal, borderRadius: BorderRadius.circular(9), border: Border.all(color: Ex.white, width: 1.5)),
+              decoration: BoxDecoration(color: Ex.teal, borderRadius: BorderRadius.circular(Rad.badge), border: Border.all(color: Ex.white, width: 1.5)),
               child: Text('${state.count}', textAlign: TextAlign.center, style: Ex.text(size: 10.5, weight: FontWeight.w700, color: Ex.white)),
             ),
           ),
@@ -174,7 +174,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.only(left: 10, right: 2),
-    decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(16)),
+    decoration: BoxDecoration(color: Ex.tealSoft, borderRadius: BorderRadius.circular(Rad.chip)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [

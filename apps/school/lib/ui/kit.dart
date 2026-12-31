@@ -14,6 +14,47 @@ import '../testing/make.dart' show Make;
 import 'make_kit.dart';
 import 'scope.dart';
 
+// The app's own controls (they live in the shared core so Console has them too); a page that imports the kit has them all.
+export 'package:eduxal_core/eduxal_core.dart'
+    show
+        ExBar,
+        ExCalendar,
+        ExChip,
+        ExChoice,
+        ExDateField,
+        ExDateRangeField,
+        ExDateTimeField,
+        ExDialog,
+        ExField,
+        ExHint,
+        ExMenu,
+        ExMenuItem,
+        ExOption,
+        ExSearchField,
+        ExSelect,
+        ExSelectMany,
+        ExSlider,
+        ExSpinner,
+        ExSwitch,
+        ExSwitchTile,
+        ExTextField,
+        ExTimeField,
+        Rad,
+        dayTimeWords,
+        dayWords,
+        clockWords,
+        kControl,
+        panelDecoration,
+        pickDate,
+        pickDateRange,
+        pickDateTime,
+        pickTime,
+        showExChooser,
+        showExDialog,
+        showExMenu,
+        showExPopover,
+        showExSheet;
+
 // pages say which maker they belong to (Make) and the kit does the rest
 export '../testing/make.dart' show Make;
 export 'make_kit.dart' show MakeAnchor, MakeTool, MakeGate;
@@ -247,7 +288,7 @@ class Item extends StatelessWidget {
   }
 }
 
-/// A small rounded label.
+/// A small label (a rectangle with a small radius, never a pill).
 class Pill extends StatelessWidget {
   const Pill(this.text, {super.key, this.tint = Tint.ink});
   final String text;
@@ -255,7 +296,7 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    decoration: BoxDecoration(color: tint == Tint.ink ? const Color(0xFFEEF0F6) : tint.bg, borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: tint == Tint.ink ? const Color(0xFFEEF0F6) : tint.bg, borderRadius: BorderRadius.circular(Rad.badge)),
     child: Text(
       text,
       style: Ex.text(size: 12, weight: FontWeight.w600, color: tint == Tint.ink ? kBody : tint.fg),
@@ -501,7 +542,10 @@ class Heading extends StatelessWidget {
 
 /// Scrolling page body with the app's padding; on desktop an optional right rail (360 px).
 class SectionPage extends StatelessWidget {
-  const SectionPage({super.key, required this.children, this.rail = const [], this.bottom, this.fab});
+  const SectionPage({super.key, required this.children, this.rail = const [], this.bottom, this.fab, this.fabSlot = false});
+
+  /// The page may get a floating button later (from a list inside it): keep the same layout with or without it, so what is inside is not rebuilt.
+  final bool fabSlot;
   final List<Widget> children;
   final List<Widget> rail;
 
@@ -516,12 +560,12 @@ class SectionPage extends StatelessWidget {
     final wide = isWide(context);
     if (!wide) {
       final list0 = ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, fab == null ? 28 : 96), children: [...children, ...rail]);
-      final list = fab == null
+      final list = fab == null && !fabSlot
           ? list0
           : Stack(
               children: [
                 Positioned.fill(child: list0),
-                Positioned(right: 16, bottom: 16, child: fab!),
+                if (fab != null) Positioned(right: 16, bottom: 16, child: fab!),
               ],
             );
       if (bottom == null) return list;
@@ -766,30 +810,7 @@ Future<T?> _openSheet<T>(
       ),
     );
   }
-  return showModalBottomSheet<T>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (c) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.88),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(title, style: Ex.heading(size: 19)),
-            ),
-            Flexible(child: body2(c)),
-          ],
-        ),
-      ),
-    ),
-  );
+  return showExSheet<T>(context, title: title, builder: body2);
 }
 
 /// Label / value lines used inside sheets.
@@ -842,11 +863,11 @@ class Note extends StatelessWidget {
 Future<bool> confirm(BuildContext context, {required String title, required String body, required String yes, bool danger = false, String no = 'Cancel'}) async {
   final r = await openOnce(
     'confirm:$title',
-    () => showDialog<bool>(
+    () => showExDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => ExDialog(
         title: Text(title),
-        content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
+        content: Text(body),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
           FilledButton(
@@ -944,7 +965,7 @@ class BackSquare extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(size * 0.3),
         onTap: onPressed ?? () => Navigator.of(context).maybePop(),
-        child: Tooltip(
+        child: ExHint(
           message: tooltip,
           child: Icon(Icons.chevron_left, size: size * 0.55, color: Ex.ink),
         ),
@@ -977,7 +998,7 @@ class ArrowSquare extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(size * 0.3),
           onTap: onPressed,
-          child: Tooltip(
+          child: ExHint(
             message: tip ?? (next ? 'Next' : 'Previous'),
             child: Icon(next ? LucideIcons.chevronRight : LucideIcons.chevronLeft, size: size * 0.5, color: on ? Ex.ink : kMuted.withValues(alpha: 0.5)),
           ),
@@ -1013,7 +1034,7 @@ class StepNav extends StatelessWidget {
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: saving ? null : onSave,
-              child: saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Ex.white)) : Text(save),
+              child: saving ? const SizedBox(width: 20, height: 20, child: ExSpinner(strokeWidth: 2.2, color: Ex.white)) : Text(save),
             ),
           ),
         ],
@@ -1042,7 +1063,7 @@ ThemeData schoolTheme() {
     bottomSheetTheme: t.bottomSheetTheme.copyWith(
       backgroundColor: kBg,
       surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Rad.sheet))),
     ),
     cardTheme: t.cardTheme.copyWith(
       color: Ex.white,
@@ -1064,16 +1085,7 @@ class AddFab extends StatelessWidget {
   final Make? make;
   @override
   Widget build(BuildContext context) {
-    final plain = FloatingActionButton(
-      heroTag: null,
-      tooltip: tooltip,
-      onPressed: onPressed,
-      backgroundColor: Ex.ink,
-      foregroundColor: Ex.white,
-      elevation: 3,
-      shape: const CircleBorder(),
-      child: Icon(icon, size: 24),
-    );
+    final plain = ExFab(tooltip: tooltip, onPressed: onPressed, child: Icon(icon, size: 24));
     if (make == null) return plain;
     return MakeGate(make: make, builder: (c, can) => can ? MakeFab(make: make!, tooltip: tooltip, onManual: onPressed, icon: icon) : plain);
   }
@@ -1135,7 +1147,7 @@ class Segments<T> extends StatelessWidget {
         final left = at <= 0 ? 0.0 : widths.take(at).fold<double>(0, (a, b) => a + b);
         final track = Container(
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: const Color(0xFFEBEDF1), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: const Color(0xFFEBEDF1), borderRadius: BorderRadius.circular(Rad.button)),
           child: SizedBox(
             height: 36,
             width: widths.fold<double>(0, (a, b) => a + b),
@@ -1152,8 +1164,8 @@ class Segments<T> extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Ex.white,
-                        borderRadius: BorderRadius.circular(9),
-                        boxShadow: [BoxShadow(color: Ex.ink.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 1))],
+                        borderRadius: BorderRadius.circular(Rad.button - 3),
+                        border: Border.all(color: Ex.line3),
                       ),
                     ),
                   ),
@@ -1500,6 +1512,16 @@ class _ToBarState extends State<_ToBar> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
+/// What a page's add button is called when the page already shows it (in its tabs row, or as its floating +): an empty state under it then
+/// does not offer a second, identical button.
+class AddShown extends InheritedWidget {
+  const AddShown({super.key, required this.tooltip, required super.child});
+  final String? tooltip;
+  static String? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AddShown>()?.tooltip;
+  @override
+  bool updateShouldNotify(AddShown old) => old.tooltip != tooltip;
+}
+
 /// A page (or tab) with nothing in it yet: icon, what is missing, one line on what goes here and,
 /// for people who may add, one icon button that joins + with the item's icon (Geek, Dec 25: like
 /// Console's add-user button, e.g. LucideIcons.calendarPlus for a term). Never leave a page blank.
@@ -1524,13 +1546,13 @@ class EmptyPage extends StatelessWidget {
     title: title,
     body: body,
     action: make == null
-        ? (onAdd == null || addIcon == null ? null : Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: onAdd))
+        ? (onAdd == null || addIcon == null || AddShown.of(context) == (addLabel ?? title) ? null : Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: onAdd))
         : MakeAnchor(
             make: make,
             onManual: onAdd == null || addIcon == null ? null : onAdd,
             manualTip: addLabel,
             builder: (c, press) {
-              if (press != null && addIcon != null) return Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: press);
+              if (press != null && addIcon != null && AddShown.of(context) != (addLabel ?? title)) return Tip(icon: addIcon!, label: addLabel ?? title, primary: true, onPressed: press);
               // nothing to add by hand here, but a Test school's owner can still generate
               return MakeTool(make: make!);
             },

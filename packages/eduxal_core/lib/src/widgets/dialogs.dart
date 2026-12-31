@@ -1,14 +1,16 @@
 // Toasts, form dialogs, confirmations and side panels. On desktop a form is a centred dialog and a
 // detail is a side panel; on phones both open as full-height sheets/pages (never a squeezed desktop dialog).
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
-import '../icons.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 
 import '../api/client.dart';
 import '../theme.dart';
 import 'basics.dart';
+import 'controls.dart';
+import 'pickers.dart';
+import 'popover.dart';
 import 'time_range.dart';
 
 /// Set as MaterialApp.scaffoldMessengerKey so toasts work from anywhere.
@@ -94,28 +96,34 @@ class _ToastLayerState extends State<_ToastLayer> {
                   liveRegion: true,
                   child: Material(
                     color: t.bad ? Ex.redInk : Ex.ink,
-                    elevation: 6,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(Rad.button),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(Rad.button),
                       onTap: () => _toast.value = null,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                         child: Row(
                           children: [
-                            Icon(t.bad ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 18),
+                            Icon(t.bad ? LucideIcons.circleAlert : LucideIcons.circleCheck, color: Colors.white, size: 18),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(t.text, style: Ex.text(size: 14, color: Colors.white)),
                             ),
                             if (t.action != null)
                               TextButton(
-                                style: TextButton.styleFrom(foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                ),
                                 onPressed: () {
                                   _toast.value = null;
                                   t.onAction?.call();
                                 },
-                                child: Text(t.action!, style: Ex.text(size: 14, weight: FontWeight.w700, color: Colors.white)),
+                                child: Text(
+                                  t.action!,
+                                  style: Ex.text(size: 14, weight: FontWeight.w700, color: Colors.white),
+                                ),
                               ),
                           ],
                         ),
@@ -185,7 +193,10 @@ extension ValuesRead on Values {
   }
 
   /// What was ticked in a multi field.
-  List<String> many(String k) => [for (final x in '${this[k] ?? ''}'.split(',')) if (x.isNotEmpty) x];
+  List<String> many(String k) => [
+    for (final x in '${this[k] ?? ''}'.split(','))
+      if (x.isNotEmpty) x,
+  ];
 
   bool flag(String k) => this[k] == true;
   int? ms(String k) => this[k] is int ? this[k] as int : null;
@@ -204,12 +215,20 @@ Future<bool> openForm(
 }) async {
   final body = _FormBody(title: title, intro: intro, fields: fields, submit: submit, danger: danger, onSubmit: onSubmit);
   final ok = isWide(context)
-      ? await showDialog<bool>(
+      ? await showExDialog<bool>(
           context: context,
           barrierDismissible: false,
-          builder: (_) => Dialog(
-            insetPadding: const EdgeInsets.all(24),
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: body),
+          builder: (_) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: DecoratedBox(
+                  decoration: panelDecoration(radius: Rad.dialog),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(Rad.dialog), child: body),
+                ),
+              ),
+            ),
           ),
         )
       : await showModalBottomSheet<bool>(
@@ -230,11 +249,11 @@ Future<bool> openForm(
 
 /// Asks before throwing away typed changes in the form called [title]; true = discard.
 Future<bool> confirmDiscard(BuildContext context, String title) async =>
-    await showDialog<bool>(
+    await showExDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Discard your changes?', style: Ex.heading(size: 18)),
-        content: Text('What you typed in "$title" is not saved.', style: Ex.text(size: 14, color: Ex.muted, height: 1.45)),
+      builder: (c) => ExDialog(
+        title: const Text('Discard your changes?'),
+        content: Text('What you typed in "$title" is not saved.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Keep')),
           FilledButton(
@@ -329,7 +348,7 @@ class _FormBodyState extends State<_FormBody> {
               Row(
                 children: [
                   Expanded(child: Text(widget.title, style: Ex.heading(size: 19))),
-                  Tip(icon: Icons.close, label: 'Close', size: 18, onPressed: _busy ? null : _leave),
+                  Tip(icon: LucideIcons.x, label: 'Close', size: 18, onPressed: _busy ? null : _leave),
                 ],
               ),
               if (widget.intro != null) ...[const SizedBox(height: 6), Text(widget.intro!, style: Ex.text(size: 14, color: Ex.muted, height: 1.45))],
@@ -343,10 +362,10 @@ class _FormBodyState extends State<_FormBody> {
                 Container(
                   margin: const EdgeInsets.only(top: 8),
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Ex.redSoft, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: Ex.redSoft, borderRadius: BorderRadius.circular(Rad.button)),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, size: 18, color: Ex.redInk),
+                      const Icon(LucideIcons.circleAlert, size: 18, color: Ex.redInk),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(_error!, style: Ex.text(size: 13.5, color: Ex.redInk)),
@@ -376,8 +395,6 @@ class _FormBodyState extends State<_FormBody> {
   }
 }
 
-final _dayFmt = DateFormat('d MMM y');
-final _dayTimeFmt = DateFormat('d MMM y, HH:mm');
 
 /// One field of a form, also usable on its own.
 class FieldInput extends StatelessWidget {
@@ -436,8 +453,16 @@ class FieldInput extends StatelessWidget {
               onChanged(v ?? '');
               state.didChange(v);
             }),
-            if (state.hasError) Padding(padding: const EdgeInsets.only(top: 6, left: 12), child: Text(state.errorText!, style: Ex.text(size: 12.5, color: Ex.redInk))),
-            if (f.hint != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(f.hint!, style: Ex.text(size: 13, color: Ex.muted))),
+            if (state.hasError)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 12),
+                child: Text(state.errorText!, style: Ex.text(size: 12.5, color: Ex.redInk)),
+              ),
+            if (f.hint != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(f.hint!, style: Ex.text(size: 13, color: Ex.muted)),
+              ),
           ],
         ),
       );
@@ -447,51 +472,35 @@ class FieldInput extends StatelessWidget {
     switch (f.type) {
       case FieldType.checkbox:
         // The label and its hint, with the switch at the right edge.
-        return InkWell(
-          borderRadius: BorderRadius.circular(8),
-          hoverColor: Colors.transparent,
-          onTap: () => onChanged(value != true),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(f.label, style: Ex.text(size: 14)),
-                      if (f.hint != null) ...[const SizedBox(height: 2), Text(f.hint!, style: Ex.mutedSmall)],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Switch(value: value == true, onChanged: onChanged),
-              ],
-            ),
-          ),
+        return ExSwitchTile(
+          title: Text(f.label, style: Ex.text(size: 14)),
+          subtitle: f.hint == null ? null : Text(f.hint!),
+          value: value == true,
+          onChanged: onChanged,
+          contentPadding: EdgeInsets.zero,
         );
       case FieldType.select:
         final v = value is String && value != '' && f.options.any((o) => o.$1 == value) ? value as String : null;
         // an option for "none" is written ('', 'None'); the select itself holds null for it, never an empty string
-        return DropdownButtonFormField<String>(
+        return FormField<String>(
           initialValue: v,
-          isExpanded: true,
-          decoration: deco,
-          validator: (x) => f.required && (x == null || x.isEmpty) ? 'Choose ${f.label.toLowerCase()}.' : null,
-          icon: const Icon(Icons.expand_more, size: 18, color: Ex.muted),
-          hint: f.placeholder == null ? null : Text(f.placeholder!, style: Ex.text(size: 15)),
-          disabledHint: f.placeholder == null ? null : Text(f.placeholder!, style: Ex.text(size: 15, color: Ex.muted)),
-          style: Ex.text(size: 15),
-          borderRadius: BorderRadius.circular(12),
-          dropdownColor: Ex.white,
-          items: [
-            for (final o in f.options)
-              DropdownMenuItem(
-                value: o.$1.isEmpty ? null : o.$1,
-                child: Text(o.$2, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (x) => onChanged(x ?? ''),
+          validator: (x) => f.required && (v == null || v.isEmpty) ? 'Choose ${f.label.toLowerCase()}.' : null,
+          builder: (state) => ExSelect<String>(
+            label: f.label,
+            showLabel: false,
+            hint: f.placeholder,
+            choices: [
+              for (final o in f.options)
+                if (o.$1.isNotEmpty) ExChoice(o.$1, o.$2),
+            ],
+            clearLabel: f.options.where((o) => o.$1.isEmpty).map((o) => o.$2).firstOrNull,
+            value: v,
+            error: state.errorText,
+            onChanged: (x) {
+              onChanged(x ?? '');
+              state.didChange(x);
+            },
+          ),
         );
       case FieldType.times:
         final now = readTimes(value) ?? (start: 480, end: 520);
@@ -508,32 +517,40 @@ class FieldInput extends StatelessWidget {
         return FormField<int>(
           initialValue: ms,
           validator: (_) => f.required && value == null ? 'Choose ${f.label.toLowerCase()}.' : null,
-          builder: (state) => InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () async {
-              final now = DateTime.now();
-              final cur = ms == null ? now : DateTime.fromMillisecondsSinceEpoch(ms);
-              final d = await showDatePicker(context: context, initialDate: cur, firstDate: DateTime(now.year - 10), lastDate: DateTime(now.year + 10));
-              if (d == null || !context.mounted) return;
-              var out = DateTime(d.year, d.month, d.day);
-              if (withTime) {
-                final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(cur));
-                if (t == null) return;
-                out = DateTime(d.year, d.month, d.day, t.hour, t.minute);
-              }
-              onChanged(out.millisecondsSinceEpoch);
-              state.didChange(out.millisecondsSinceEpoch);
-            },
-            child: InputDecorator(
-              decoration: deco.copyWith(errorText: state.errorText, suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18)),
-              isEmpty: ms == null,
-              child: Text(ms == null ? '' : (withTime ? _dayTimeFmt : _dayFmt).format(DateTime.fromMillisecondsSinceEpoch(ms)), style: Ex.text(size: 15)),
-            ),
-          ),
+          builder: (state) {
+            final now = DateTime.now();
+            final cur = ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+            void set(DateTime d) {
+              onChanged(d.millisecondsSinceEpoch);
+              state.didChange(d.millisecondsSinceEpoch);
+            }
+
+            return withTime
+                ? ExDateTimeField(
+                    label: f.label,
+                    showLabel: false,
+                    value: cur,
+                    hint: f.placeholder ?? 'Choose a day and time',
+                    first: DateTime(now.year - 10),
+                    last: DateTime(now.year + 10),
+                    error: state.errorText,
+                    onChanged: set,
+                  )
+                : ExDateField(
+                    label: f.label,
+                    showLabel: false,
+                    value: cur,
+                    hint: f.placeholder ?? 'Choose a day',
+                    first: DateTime(now.year - 10),
+                    last: DateTime(now.year + 10),
+                    error: state.errorText,
+                    onChanged: set,
+                  );
+          },
         );
       default:
         final multi = f.type == FieldType.textarea;
-        return TextFormField(
+        return ExTextField(
           initialValue: value is String ? value as String : '',
           autofocus: autofocus && isWide(context),
           decoration: deco,
@@ -542,7 +559,7 @@ class FieldInput extends StatelessWidget {
           maxLines: multi ? 8 : 1,
           validator: _check,
           textInputAction: multi ? TextInputAction.newline : TextInputAction.done,
-          onFieldSubmitted: multi ? null : (_) => onSubmit?.call(),
+          onSubmitted: multi ? null : (_) => onSubmit?.call(),
           keyboardType: switch (f.type) {
             FieldType.tel => TextInputType.phone,
             FieldType.email => TextInputType.emailAddress,
@@ -588,7 +605,7 @@ Future<T?> openPanel<T>(
                     children: [
                       ...?actions?.call(c),
                       const SizedBox(width: 6),
-                      Tip(icon: Icons.close, label: 'Close', onPressed: () => Navigator.of(c).pop()),
+                      Tip(icon: LucideIcons.x, label: 'Close', onPressed: () => Navigator.of(c).pop()),
                     ],
                   ),
                 ),
@@ -611,8 +628,6 @@ Future<T?> openPanel<T>(
       alignment: Alignment.centerRight,
       child: Material(
         color: Ex.paper,
-        elevation: 12,
-        shadowColor: Ex.ink.withValues(alpha: 0.3),
         child: Container(
           width: wide ? 760 : 460,
           height: double.infinity,
@@ -633,7 +648,7 @@ Future<T?> openPanel<T>(
                     children: [
                       ...?actions?.call(c),
                       const SizedBox(width: 6),
-                      Tip(icon: Icons.close, label: 'Close', onPressed: () => Navigator.of(c).pop()),
+                      Tip(icon: LucideIcons.x, label: 'Close', onPressed: () => Navigator.of(c).pop()),
                     ],
                   ),
                 ),
@@ -670,7 +685,7 @@ Future<T?> openModalSheet<T>(
             Expanded(child: Text(title, style: Ex.heading(size: 20))),
             ...?actions?.call(c),
             const SizedBox(width: 6),
-            Tip(icon: Icons.close, label: 'Close', onPressed: () => Navigator.of(c).pop()),
+            Tip(icon: LucideIcons.x, label: 'Close', onPressed: () => Navigator.of(c).pop()),
           ],
         ),
       ),
@@ -690,7 +705,7 @@ Future<T?> openModalSheet<T>(
       useSafeArea: true,
       showDragHandle: true,
       backgroundColor: Ex.paper,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Rad.sheet))),
       builder: (c) => SizedBox(height: MediaQuery.sizeOf(c).height * 0.92, child: sheet(c, const EdgeInsets.fromLTRB(16, 0, 10, 8))),
     );
   }
@@ -705,8 +720,6 @@ Future<T?> openModalSheet<T>(
       alignment: Alignment.centerRight,
       child: Material(
         color: Ex.paper,
-        elevation: 12,
-        shadowColor: Ex.ink.withValues(alpha: 0.3),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.horizontal(left: Radius.circular(20)),
           side: BorderSide(color: Ex.line),
@@ -732,33 +745,19 @@ Future<T?> openModalSheet<T>(
 Future<T?> pickOne<T>(BuildContext context, {required String title, required List<(T, String, String?)> options}) {
   Widget list(BuildContext c) => ListView(
     shrinkWrap: true,
-    children: [for (final o in options) ListTile(title: Text(o.$2), subtitle: o.$3 == null ? null : Text(o.$3!), onTap: () => Navigator.of(c).pop(o.$1))],
+    padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+    children: [for (final o in options) ExOption(label: o.$2, hint: o.$3, check: false, onTap: () => Navigator.of(c).pop(o.$1))],
   );
   if (isWide(context)) {
-    return showDialog<T>(
+    return showExDialog<T>(
       context: context,
-      builder: (c) => SimpleDialog(
+      builder: (c) => ExDialog(
         title: Text(title),
-        children: [SizedBox(width: 420, child: list(c))],
+        content: SizedBox(width: 420, child: list(c)),
       ),
     );
   }
-  return showModalBottomSheet<T>(
-    context: context,
-    useRootNavigator: true,
-    useSafeArea: true,
-    builder: (c) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text(title, style: Ex.heading(size: 17)),
-        ),
-        Flexible(child: list(c)),
-      ],
-    ),
-  );
+  return showExSheet<T>(context, title: title, builder: list);
 }
 
 /// A bottom sheet body of [fraction] of the screen that stays above the keyboard (for sheets with a search field).
@@ -785,11 +784,10 @@ Future<T?> loadFirst<T>(BuildContext context, Future<T> Function() load) async {
   _loadingFirst = true;
   final nav = Navigator.of(context, rootNavigator: true);
   var open = true;
-  showDialog<void>(
+  showExDialog<void>(
     context: context,
     barrierDismissible: false,
-    barrierColor: const Color(0x14000000),
-    builder: (_) => const Center(child: SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 3))),
+    builder: (_) => const Center(child: ExSpinner()),
   ).then((_) => open = false);
   try {
     return await load();
@@ -811,53 +809,35 @@ class _MultiSelect extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final picked = {for (final x in value.split(',')) if (x.isNotEmpty) x};
-    final words = [for (final o in spec.options) if (picked.contains(o.$1)) o.$2].join(', ');
-    void tick(String id, FormFieldState<String> field) {
-      final next = id == spec.alone
-          ? {if (!picked.contains(id)) id}
-          : picked.contains(id)
-          ? picked.difference({id})
-          : {...picked.difference({spec.alone}), id};
-      // In the order they are listed, so ticking and unticking again changes nothing.
-      final v = [for (final o in spec.options) if (next.contains(o.$1)) o.$1].join(',');
-      field.didChange(v);
-      onChanged(v);
-    }
-
+    final picked = {
+      for (final x in value.split(','))
+        if (x.isNotEmpty) x,
+    };
     return FormField<String>(
       initialValue: value,
       validator: (_) => spec.required && value.isEmpty ? 'Choose ${spec.label.toLowerCase()}.' : null,
-      builder: (field) => LayoutBuilder(
-        builder: (context, box) => MenuAnchor(
-          crossAxisUnconstrained: false,
-          style: MenuStyle(
-            backgroundColor: const WidgetStatePropertyAll(Ex.white),
-            shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            minimumSize: WidgetStatePropertyAll(Size(box.maxWidth, 0)),
-            maximumSize: WidgetStatePropertyAll(Size(box.maxWidth, 320)),
-          ),
-          menuChildren: [
+      builder: (field) => ExSelectMany<String>(
+        key: Key('multi_${spec.name}'),
+        label: spec.label,
+        showLabel: false,
+        hint: spec.placeholder,
+        alone: spec.alone,
+        choices: [for (final o in spec.options) ExChoice(o.$1, o.$2)],
+        values: [
+          for (final o in spec.options)
+            if (picked.contains(o.$1)) o.$1,
+        ],
+        error: field.errorText,
+        optionKey: (id) => Key('multi_${spec.name}_$id'),
+        onChanged: (list) {
+          // In the order they are listed, so ticking and unticking again changes nothing.
+          final v = [
             for (final o in spec.options)
-              MenuItemButton(
-                key: Key('multi_${spec.name}_${o.$1}'),
-                closeOnActivate: false,
-                onPressed: () => tick(o.$1, field),
-                trailingIcon: IgnorePointer(child: Switch(value: picked.contains(o.$1), onChanged: (_) {})),
-                child: Text(o.$2, style: Ex.text(size: 15)),
-              ),
-          ],
-          builder: (context, menu, _) => InkWell(
-            key: Key('multi_${spec.name}'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => menu.isOpen ? menu.close() : menu.open(),
-            child: InputDecorator(
-              decoration: InputDecoration(hintText: spec.placeholder, errorText: field.errorText, suffixIcon: const Icon(Icons.expand_more, size: 18, color: Ex.muted)),
-              isEmpty: words.isEmpty,
-              child: Text(words, maxLines: 3, overflow: TextOverflow.ellipsis, style: Ex.text(size: 15)),
-            ),
-          ),
-        ),
+              if (list.contains(o.$1)) o.$1,
+          ].join(',');
+          field.didChange(v);
+          onChanged(v);
+        },
       ),
     );
   }

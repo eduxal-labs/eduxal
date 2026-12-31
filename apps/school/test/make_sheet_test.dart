@@ -118,7 +118,7 @@ void main() {
       // date
       await t.tap(find.byKey(const Key('date_d')));
       await t.pumpAndSettle();
-      await t.tap(find.text('OK'));
+      await t.tap(find.text('Today'));
       await t.pumpAndSettle();
       expect(values['d'], isA<int>());
       expect(values.containsKey('z'), isTrue, reason: 'the school’s default for what the app does not draw stays');

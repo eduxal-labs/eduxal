@@ -244,10 +244,7 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
             )
           else ...[
             const SizedBox(height: 14),
-            TextField(
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 20), hintText: 'Name or number', isDense: true),
-              onChanged: (v) => setState(() => _q = v.trim()),
-            ),
+            ExSearchField(onChanged: (v) => setState(() => _q = v.trim()), hint: 'Name or number'),
             Group(
               title: 'Not in a class for $year',
               count: free.length,
@@ -260,7 +257,7 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
                     leading: PersonPhoto(kind: PersonKind.student, id: f.$1, name: f.$2, size: 36),
                     title: f.$2,
                     meta: f.$3 == null ? null : 'Admission ${f.$3}',
-                    trailing: Switch(value: _picked.contains(f.$1), onChanged: (v) => setState(() => v ? _picked.add(f.$1) : _picked.remove(f.$1))),
+                    trailing: ExSwitch(value: _picked.contains(f.$1), onChanged: (v) => setState(() => v ? _picked.add(f.$1) : _picked.remove(f.$1))),
                     onTap: () => setState(() => _picked.contains(f.$1) ? _picked.remove(f.$1) : _picked.add(f.$1)),
                   ),
               ],
@@ -618,15 +615,10 @@ Future<void> moveToClass(BuildContext context, String stream, String student) as
 /// A row's ⋯ menu: [items] are (value, label, danger); nothing shows when there are none.
 Widget? rowMenu(List<(String, String, bool)> items, ValueChanged<String> onSelected) => items.isEmpty
     ? null
-    : PopupMenuButton<String>(
+    : ExMenu<String>(
         tooltip: 'More',
-        icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
         onSelected: onSelected,
-        itemBuilder: (_) => [
-          for (final i in items)
-            PopupMenuItem(
-              value: i.$1,
-              child: Text(i.$2, style: Ex.text(size: 15, color: i.$3 ? Ex.redInk : Ex.ink)),
-            ),
+        items: [
+          for (final i in items) ExMenuItem(i.$1, i.$2, danger: i.$3),
         ],
       );

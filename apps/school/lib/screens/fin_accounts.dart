@@ -177,13 +177,7 @@ class _LedgerTabState extends State<LedgerTab> {
       const Explain('The ledger of an account lists every entry in it, with the balance after each. Opening is what it held at the start of the period.'),
       Field(
         label: 'Account',
-        child: DropdownButtonFormField<String>(
-          initialValue: account,
-          isExpanded: true,
-          decoration: box(),
-          items: [for (final a in accounts) DropdownMenuItem(value: hexOf(a['id']), child: Text('${a['code']} ${a['name']}', overflow: TextOverflow.ellipsis))],
-          onChanged: (v) => setState(() => _account = v),
-        ),
+        child: pickOf<String>(label: 'Account', value: account, items: [for (final a in accounts) (hexOf(a['id']), '${a['code']} ${a['name']}')], onChanged: (v) => setState(() => _account = v)),
       ),
       PeriodBar(value: period, onChanged: (p) => setState(() => _period = p)),
       const SizedBox(height: 12),
@@ -258,7 +252,7 @@ class _LedgerOfState extends State<LedgerOf> {
   Widget build(BuildContext context) {
     final s = School.of(context), c = s.cash;
     final h = _head;
-    if (h == null) return _error != null ? Note(_error!, tint: Tint.amber) : const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
+    if (h == null) return _error != null ? Note(_error!, tint: Tint.amber) : const Padding(padding: EdgeInsets.all(30), child: Center(child: ExSpinner()));
     final acc = (h['account'] as Map).cast<String, Object?>(), natural = asInt(acc['type']) == 0 || asInt(acc['type']) == 4;
     int nat(int v) => natural ? v : -v;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -283,16 +277,11 @@ class _LedgerOfState extends State<LedgerOf> {
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Note(_error!, tint: Tint.amber)),
       Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-          icon: const Icon(Icons.download_outlined, size: 18),
-          label: const Text('Save as PDF'),
-          onPressed: () async {
+        child: Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: () async {
             final head = await letterhead(context);
             final bytes = await tablePdf(head: head, title: '${acc['code']} ${acc['name']}', subtitle: '${dayText(widget.period.from)} to ${dayText(widget.period.to)}. Opening ${c(nat(asInt(h['opening'])))}, closing ${c(nat(asInt(h['closing'])))}', heads: const ['Entry', 'Debit', 'Credit', 'Balance'], rows: [for (final r in _rows) ['${dayText(asInt(r['day']))} ${r['memo']}', asInt(r['debit']) == 0 ? '' : c(asInt(r['debit'])), asInt(r['credit']) == 0 ? '' : c(asInt(r['credit'])), c(nat(asInt(r['balance'])))]], sums: ['Movement', c(asInt(h['debit'])), c(asInt(h['credit'])), c(nat(asInt(h['closing'])))], footer: [if (_next != null) 'Only the first ${_rows.length} entries are in this file.']);
             if (context.mounted) await saveFile(context, title: 'Save the ledger', name: 'ledger-${acc['code']}.pdf', bytes: bytes, said: 'Saved as a PDF.');
-          },
-        ),
+          }),
       ),
     ]);
   }
@@ -366,7 +355,7 @@ class _JournalsTabState extends State<JournalsTab> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Explain('A journal is one entry in the books: money out of some accounts and into others, always the same amount each way. Entries made from payments, invoices and expenses open what they came from. One made by hand needs a reason and a second person to approve it.'),
       Row(children: [
-        Expanded(child: TextField(decoration: box(hint: 'Search the words of an entry').copyWith(prefixIcon: const Icon(Icons.search)), onChanged: (v) => (_q = v, _more(reset: true)))),
+        Expanded(child: ExSearchField(onChanged: (v) => (_q = v, _more(reset: true)), hint: 'Search the words of an entry')),
       ]),
       const SizedBox(height: 10),
       Segments<bool>(items: const [(false, 'Posted'), (true, 'Waiting')], value: _waiting, onChanged: (v) { _waiting = v; _more(reset: true); }),
@@ -387,7 +376,7 @@ class _JournalsTabState extends State<JournalsTab> {
             ),
         ]),
       if (_next != null) Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)), onPressed: _loading ? null : () => _more(), child: Text(_loading ? 'Loading' : 'Show more'))),
-      if (_loading && _rows.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
+      if (_loading && _rows.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: ExSpinner())),
       if (_done && _rows.isNotEmpty) const SizedBox(height: 4),
     ]);
   }
@@ -519,13 +508,10 @@ class _JournalEditorState extends State<JournalEditor> {
         Explain(widget.opening
             ? 'For a school that starts using these books in the middle of its life. Enter what each account held, what each student owes (an account of "Fees owed by students" with the student) and what is owed to each supplier. It is entered once. What is left over goes to "Opening balances" if you leave that on.'
             : 'Money out of some accounts (credit) and into others (debit), the same amount each way. A debit raises an asset or an expense; a credit raises income, what is owed or what belongs to the school. A second person approves it before it counts.'),
-        Field(label: 'Date', child: OutlinedButton.icon(icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(dayText(_day)), onPressed: () async {
-          final d = await showDatePicker(context: context, initialDate: DateTime.fromMillisecondsSinceEpoch(_day, isUtc: true), firstDate: DateTime(2000), lastDate: DateTime.now());
-          if (d != null) setState(() => _day = dayOfMs(d));
-        })),
+        Field(label: 'Date', child: DayField(ms: _day, onChanged: (v) => setState(() => _day = v))),
         if (!widget.opening) ...[
-          Field(label: 'What it is', child: TextField(controller: _memo, decoration: box(hint: 'A few words'), onChanged: (_) => setState(() {}))),
-          Field(label: 'Why it is made by hand', child: TextField(controller: _reason, decoration: box(hint: 'The reason a person will read'), onChanged: (_) => setState(() {}))),
+          Field(label: 'What it is', child: ExTextField(controller: _memo, decoration: box(hint: 'A few words'), onChanged: (_) => setState(() {}))),
+          Field(label: 'Why it is made by hand', child: ExTextField(controller: _reason, decoration: box(hint: 'The reason a person will read'), onChanged: (_) => setState(() {}))),
         ],
         for (var i = 0; i < _lines.length; i++)
           Container(
@@ -533,13 +519,16 @@ class _JournalEditorState extends State<JournalEditor> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kCardBorder)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              DropdownButtonFormField<String>(
-                initialValue: _lines[i].account,
-                isExpanded: true,
-                hint: Text('Account ${i + 1}'),
-                decoration: box(),
-                items: [for (final a in accounts) DropdownMenuItem(value: hexOf(a['id']), child: Text('${a['code']} ${a['name']}', overflow: TextOverflow.ellipsis))],
-                onChanged: (v) => setState(() => (_lines[i].account = v, _lines[i].party = null, _lines[i].partyName = '')),
+              pickOf<String>(
+                label: 'Account ${i + 1}',
+                hint: 'Account ${i + 1}',
+                value: _lines[i].account,
+                items: [for (final a in accounts) (hexOf(a['id']), '${a['code']} ${a['name']}')],
+                onChanged: (v) => setState(() {
+                  _lines[i].account = v;
+                  _lines[i].party = null;
+                  _lines[i].partyName = '';
+                }),
               ),
               if (tag(_lines[i].account) == 'receivable' || tag(_lines[i].account) == 'payable') ...[
                 const SizedBox(height: 8),
@@ -561,9 +550,9 @@ class _JournalEditorState extends State<JournalEditor> {
               ],
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: TextField(controller: _lines[i].debit, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Debit', prefix: s.currency), onChanged: (_) => setState(() {}))),
+                Expanded(child: ExTextField(controller: _lines[i].debit, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Debit', prefix: s.currency), onChanged: (_) => setState(() {}))),
                 const SizedBox(width: 8),
-                Expanded(child: TextField(controller: _lines[i].credit, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Credit', prefix: s.currency), onChanged: (_) => setState(() {}))),
+                Expanded(child: ExTextField(controller: _lines[i].credit, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(hint: 'Credit', prefix: s.currency), onChanged: (_) => setState(() {}))),
               ]),
             ]),
           ),
@@ -614,10 +603,7 @@ class _TrialTabState extends State<TrialTab> {
     final s = School.of(context), c = s.cash;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Explain('The trial balance lists every account that has money in it, as a debit or a credit. The two totals are always the same: if they were not, something would be wrong.'),
-      Field(label: 'On the day', child: OutlinedButton.icon(icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(dayText(_on)), onPressed: () async {
-        final d = await showDatePicker(context: context, initialDate: DateTime.fromMillisecondsSinceEpoch(_on, isUtc: true), firstDate: DateTime(2000), lastDate: DateTime.now().add(const Duration(days: 366)));
-        if (d != null) setState(() => _on = dayOfMs(d));
-      })),
+      Field(label: 'On the day', child: DayField(label: 'On the day', ms: _on, future: true, onChanged: (v) => setState(() => _on = v))),
       BooksView(
         what: 'trial',
         query: {'on': _on},
@@ -630,16 +616,11 @@ class _TrialTabState extends State<TrialTab> {
             if (rows.isEmpty) const Note('No entries yet.') else FinTable(heads: const ['Account', 'Debit', 'Credit'], wide: const [1, 2], rows: [for (final r in rows) ['${r['code']} ${r['name']}', asInt(r['debit']) == 0 ? '' : c(asInt(r['debit'])), asInt(r['credit']) == 0 ? '' : c(asInt(r['credit']))]], sums: ['Totals', c(asInt(d['debit'])), c(asInt(d['credit']))], onTap: (i) => go(context, AccountPage(id: '${rows[i]['id']}'))),
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)),
-                icon: const Icon(Icons.download_outlined, size: 18),
-                label: const Text('Save as PDF'),
-                onPressed: () async {
+              child: Tip(icon: Icons.download_outlined, label: 'Save as PDF', onPressed: () async {
                   final head = await letterhead(context);
                   final bytes = await tablePdf(head: head, title: 'Trial balance', subtitle: 'On ${dayText(_on)}', heads: const ['Account', 'Debit', 'Credit'], rows: [for (final r in rows) ['${r['code']} ${r['name']}', asInt(r['debit']) == 0 ? '' : c(asInt(r['debit'])), asInt(r['credit']) == 0 ? '' : c(asInt(r['credit']))]], sums: ['Totals', c(asInt(d['debit'])), c(asInt(d['credit']))]);
                   if (context.mounted) await saveFile(context, title: 'Save the trial balance', name: 'trial-balance-${dayText(_on)}.pdf', bytes: bytes, said: 'Saved as a PDF.');
-                },
-              ),
+                }),
             ),
           ]);
         },

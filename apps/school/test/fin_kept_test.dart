@@ -1,4 +1,5 @@
 // What the books last said is kept on the device: a page opens on it at once, is read again, and still shows with no connection.
+import 'package:eduxal_core/eduxal_core.dart' show ExSpinner;
 import 'dart:async';
 
 import 'package:eduxal_core/eduxal_core.dart' show ApiError;
@@ -29,7 +30,7 @@ void main() {
     Books.fake = (school, what, q) => slow.future;
     await pumpPage(t, s, page());
     expect(find.text('Total 100'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(ExSpinner), findsNothing);
     slow.complete({'total': 250});
     await t.pumpAndSettle();
     expect(find.text('Total 250'), findsOneWidget);

@@ -285,16 +285,16 @@ class _NewAssetSheetState extends State<_NewAssetSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Field(label: 'Name', child: TextField(controller: _name, onChanged: (_) => setState(() {}), decoration: box(hint: 'For example: Desk'))),
+        Field(label: 'Name', child: ExTextField(controller: _name, onChanged: (_) => setState(() {}), decoration: box(hint: 'For example: Desk'))),
         Field(
           label: 'How many',
           hint: several ? 'One record for each, with its own tag' : 'From 1 to 200',
-          child: TextField(controller: _count, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], onChanged: (_) => setState(() {}), decoration: box()),
+          child: ExTextField(controller: _count, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], onChanged: (_) => setState(() {}), decoration: box()),
         ),
         Field(
           label: several ? 'Tags start with' : 'Tag',
           hint: several ? 'Optional. Made from the name when empty: for example DE-001, DE-002' : 'The number on the label',
-          child: TextField(controller: _tag, maxLength: 12, onChanged: (_) => setState(() {}), decoration: box().copyWith(counterText: '')),
+          child: ExTextField(controller: _tag, maxLength: 12, onChanged: (_) => setState(() {}), decoration: box().copyWith(counterText: '')),
         ),
         Padding(padding: const EdgeInsets.only(bottom: 16), child: WordSelect(label: 'Kind', value: _category, options: equipmentKinds, used: used(s.db, 'assets', 'category'), onChanged: (v) => setState(() => _category = v))),
         Padding(padding: const EdgeInsets.only(bottom: 16), child: WordSelect(label: 'Where', value: _place, options: equipmentPlaces, used: usedPlaces(s.db), clearLabel: 'None', onChanged: (v) => setState(() => _place = v))),
@@ -305,10 +305,10 @@ class _NewAssetSheetState extends State<_NewAssetSheet> {
         Field(
           label: several ? 'Cost of each' : 'Cost',
           hint: 'Optional, whole amount',
-          child: TextField(controller: _cost, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], onChanged: (_) => setState(() {}), decoration: box().copyWith(errorText: okCost ? null : 'Up to 1,000,000,000.')),
+          child: ExTextField(controller: _cost, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], onChanged: (_) => setState(() {}), decoration: box().copyWith(errorText: okCost ? null : 'Up to 1,000,000,000.')),
         ),
         Padding(padding: const EdgeInsets.only(bottom: 16), child: DateSelect(label: 'Bought on', value: _bought, past: true, optional: true, onChanged: (v) => setState(() => _bought = v))),
-        Field(label: 'Note', hint: 'Optional', child: TextField(controller: _note, maxLength: 300, minLines: 1, maxLines: 3, decoration: box().copyWith(counterText: ''))),
+        Field(label: 'Note', hint: 'Optional', child: ExTextField(controller: _note, maxLength: 300, minLines: 1, maxLines: 3, decoration: box().copyWith(counterText: ''))),
         SheetButtons(
           primary: several ? 'Add $n' : 'Add',
           onPrimary: !ok

@@ -53,10 +53,7 @@ class _DirectoryPageState extends State<DirectoryPage> {
               [like, like],
             ),
       builder: (context, rows) {
-        final search = TextField(
-          decoration: box(hint: widget.staff ? 'Name or job title' : 'Name or admission number').copyWith(prefixIcon: const Icon(Icons.search)),
-          onChanged: (v) => setState(() => q = v),
-        );
+        final search = ExSearchField(onChanged: (v) => setState(() => q = v), hint: widget.staff ? 'Name or job title' : 'Name or admission number');
         final canView = s.access.anywhere(widget.staff ? 'staff' : 'students', 'view');
         final contact = s.access.anywhere('users', 'contact');
         final subtitle = widget.staff ? 'Everyone the school employs' : '${plural(rows.length, 'student')}${q.isEmpty ? '' : ' found'}';

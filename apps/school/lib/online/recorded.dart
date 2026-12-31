@@ -74,7 +74,7 @@ class _RecordedPageState extends State<RecordedPage> {
         ] else if (!v.hasData)
           const Padding(
             padding: EdgeInsets.only(top: 60),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: ExSpinner()),
           )
         else
           Group(
@@ -327,7 +327,7 @@ class _WatchPageState extends State<WatchPage> {
         : ColoredBox(
             color: const Color(0xFF10131F),
             child: _tape == null
-                ? const Center(child: CircularProgressIndicator(color: Colors.white))
+                ? const Center(child: ExSpinner(color: Colors.white))
                 : _picture == null
                 ? Center(child: Icon(LucideIcons.audioLines, size: 44, color: Colors.white.withValues(alpha: .7)))
                 : InteractiveViewer(
@@ -412,10 +412,9 @@ class _WatchPageState extends State<WatchPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Slider(
+          ExSlider(
             value: (_drag ?? _at.toDouble()).clamp(0, length.toDouble()),
             max: length.toDouble(),
-            activeColor: Tint.teal.fg,
             onChanged: (v) {
               setState(() => _drag = v);
               _show(v.round());

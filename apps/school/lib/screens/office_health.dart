@@ -369,14 +369,14 @@ class _ConditionSheetState extends State<_ConditionSheet> {
       children: [
         Field(
           label: 'Condition',
-          child: TextField(
+          child: ExTextField(
             controller: name,
             decoration: box(hint: 'For example: peanut allergy, asthma'),
           ),
         ),
         Field(
           label: 'What the school should know',
-          child: TextField(
+          child: ExTextField(
             controller: notes,
             minLines: 2,
             maxLines: 4,
@@ -482,7 +482,7 @@ class _OutcomeSheetState extends State<_OutcomeSheet> {
         Line('Complaint', '${v['complaint']} · since ${time(v['time'] as int?)}'),
         Field(
           label: 'Given',
-          child: TextField(
+          child: ExTextField(
             controller: given,
             decoration: box(hint: 'For example: paracetamol 250 mg at 10:10'),
           ),
@@ -563,8 +563,8 @@ class _VisitPageState extends State<VisitPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).maybePop() : null);
   }
 
-  Future<void> _time() async {
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(at));
+  Future<void> _time(BuildContext box) async {
+    final t = await pickTime(box, title: 'Time of the visit', initial: TimeOfDay.fromDateTime(at));
     if (t != null) setState(() => at = DateTime(at.year, at.month, at.day, t.hour, t.minute));
   }
 
@@ -620,7 +620,7 @@ class _VisitPageState extends State<VisitPage> {
               ),
               Field(
                 label: 'Complaint',
-                child: TextField(
+                child: ExTextField(
                   controller: complaint,
                   decoration: box(hint: 'For example: twisted ankle at games'),
                   onChanged: (_) => setState(() {}),
@@ -628,7 +628,7 @@ class _VisitPageState extends State<VisitPage> {
               ),
               Field(
                 label: 'Treatment',
-                child: TextField(
+                child: ExTextField(
                   controller: treatment,
                   minLines: 2,
                   maxLines: 5,
@@ -638,7 +638,7 @@ class _VisitPageState extends State<VisitPage> {
               ),
               Field(
                 label: 'Time',
-                child: PickField(value: 'Today ${time(at.millisecondsSinceEpoch)}', icon: Icons.schedule, onTap: _time),
+                child: PickField(value: 'Today ${time(at.millisecondsSinceEpoch)}', icon: Icons.schedule, onTapAt: _time),
               ),
               Field(
                 label: 'Now',

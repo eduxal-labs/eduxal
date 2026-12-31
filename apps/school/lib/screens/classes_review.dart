@@ -226,7 +226,7 @@ class _ReviewPageState extends State<ReviewPage> {
         const SizedBox(height: 12),
       ],
       if (lookedLike(_cur.manner) case final looks?) ...[
-        Tooltip(
+        ExHint(
           message: 'An estimate from this answer alone. It does not change the mark.',
           child: Row(
             children: [
@@ -282,7 +282,7 @@ class _ReviewPageState extends State<ReviewPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Tooltip(
+                ExHint(
                   message: tip,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 1),
@@ -309,7 +309,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Widget _stepper() {
     final changed = _score(_i) != _cur.score;
-    Widget round(String label, String tip, VoidCallback f) => Tooltip(
+    Widget round(String label, String tip, VoidCallback f) => ExHint(
       message: tip,
       child: SizedBox(
         width: 48,

@@ -791,12 +791,12 @@ void _tell(BuildContext context, Kid k) {
       children: [
         Text('For ${k.name}. The nurse sees it at once; teachers only see it if the nurse marks it critical.', style: Ex.text(size: 14, color: kMuted, height: 1.45)),
         const SizedBox(height: 14),
-        TextField(
+        ExTextField(
           controller: name,
           decoration: const InputDecoration(labelText: 'Condition', hintText: 'For example: peanut allergy, asthma'),
         ),
         const SizedBox(height: 12),
-        TextField(
+        ExTextField(
           controller: notes,
           minLines: 2,
           maxLines: 4,

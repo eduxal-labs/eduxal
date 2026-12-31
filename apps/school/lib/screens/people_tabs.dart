@@ -200,13 +200,10 @@ class _StaffPlaceState extends State<StaffPlace> {
             : ('Add someone', () => go(context, const InvitePage()));
         final make = teachers ? const Make('teachers') : const Make('staff');
         final invitesButton = keep && d.invites > 0 ? _InvitesButton(count: d.invites, onPressed: () => go(context, const PeopleArea(tab: 'invites', only: true))) : null;
-        final search = TextField(
-          decoration: box(hint: 'Name or job title').copyWith(prefixIcon: const Icon(Icons.search)),
-          onChanged: (v) => setState(() {
+        final search = ExSearchField(onChanged: (v) => setState(() {
             _q = v;
             _shown = pageSize;
-          }),
-        );
+          }), hint: 'Name or job title');
         final depts = [for (final r in s.db.select('SELECT id, name FROM departments ORDER BY name')) (hexOf(r['id']), r['name'] as String)];
         final roleChoices = [for (final r in s.db.select('SELECT id, name FROM roles WHERE enabled = 1 ORDER BY name')) (hexOf(r['id']), r['name'] as String)];
         final specs = teachers
@@ -440,13 +437,13 @@ class _InvitesButton extends StatelessWidget {
   final int count;
   final VoidCallback onPressed;
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => ExHint(
     message: 'Invites waiting',
     child: Material(
       color: Tint.amber.bg,
-      shape: const StadiumBorder(),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip)),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(Rad.chip),
         onTap: onPressed,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -532,13 +529,10 @@ class _GuardiansPlaceState extends State<GuardiansPlace> {
         }
 
         String kids(_Guardian g) => g.kids.isEmpty ? 'No child linked' : g.kids.map((k) => k.klass.isEmpty ? k.name : '${k.name} (${k.klass})').join(', ');
-        final search = TextField(
-          decoration: box(hint: 'Guardian or child').copyWith(prefixIcon: const Icon(Icons.search)),
-          onChanged: (v) => setState(() {
+        final search = ExSearchField(onChanged: (v) => setState(() {
             _q = v;
             _shown = pageSize;
-          }),
-        );
+          }), hint: 'Guardian or child');
         final classes = <String, String>{
           for (final g in all)
             for (final k in g.kids)

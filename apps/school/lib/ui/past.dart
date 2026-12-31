@@ -61,7 +61,7 @@ class _PastPageState extends State<PastPage> {
               ),
               title: Text('Past school', style: Ex.heading(size: 17)),
             ),
-            body: const Center(child: CircularProgressIndicator()),
+            body: const Center(child: ExSpinner()),
           );
         }
         final j = snap.data;
@@ -158,10 +158,9 @@ class _PastPageState extends State<PastPage> {
 
   void _report(BuildContext context, Json r) {
     final lines = [for (final l in (r['lines'] as List? ?? const [])) (l as Map).cast<String, dynamic>()];
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
+    showExSheet<void>(
+      context,
+      full: true,
       builder: (c) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.85),

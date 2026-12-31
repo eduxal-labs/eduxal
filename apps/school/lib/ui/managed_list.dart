@@ -22,9 +22,10 @@ class PageChrome extends ChangeNotifier {
   SelectionController? _selection;
   Widget Function(BuildContext)? _bar;
   Object? _listOwner;
-  AddAction? _add;
-  List<Widget> _tools = const [];
-  Object? _addOwner;
+  // What each owner gave: the newest owner (the page that came last) is the one shown, so a page that is fading out and still builds cannot
+  // take the button from the one that replaced it.
+  final _adds = <Object, ({int seq, AddAction? add, List<Widget> tools})>{};
+  int _seq = 0;
   bool _dead = false;
 
   /// A slot given up while the tree is being taken down changes the row afterwards, not in the middle of it.
@@ -40,8 +41,9 @@ class PageChrome extends ChangeNotifier {
 
   Widget? get filter => _filter;
   SelectionController? get selection => _selection;
-  AddAction? get add => _add;
-  List<Widget> get tools => _tools;
+  ({int seq, AddAction? add, List<Widget> tools})? get _newest => _adds.values.isEmpty ? null : _adds.values.reduce((a, b) => a.seq >= b.seq ? a : b);
+  AddAction? get add => _newest?.add;
+  List<Widget> get tools => _newest?.tools ?? const [];
 
   /// The selection bar (when something is selected), else null.
   Widget? bar(BuildContext context) => (_selection?.active ?? false) && _bar != null ? _bar!(context) : null;
@@ -64,17 +66,12 @@ class PageChrome extends ChangeNotifier {
   }
 
   void registerAdd(Object owner, {AddAction? add, List<Widget> tools = const []}) {
-    _addOwner = owner;
-    _add = add;
-    _tools = tools;
+    _adds[owner] = (seq: _adds[owner]?.seq ?? ++_seq, add: add, tools: tools);
     notifyListeners();
   }
 
   void unregisterAdd(Object owner) {
-    if (_addOwner != owner) return;
-    _addOwner = null;
-    _add = null;
-    _tools = const [];
+    if (_adds.remove(owner) == null) return;
     _later();
   }
 }
@@ -312,26 +309,30 @@ class _ListPageState extends State<ListPage> {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    if (!wide && widget.tabs == null) return widget.child;
-    final parent = widget.tabs == null ? ChromeScope.maybeOf(context) : null;
-    if (parent != _parent) {
+    // Inside a page that has a tabs row of its own (a menu's page), a list without tabs gives its add button and tools to THAT row. On a phone
+    // any list there gives its add button to the page, which draws it as its floating + (unless a tabs row of the list's own has room: addIsTab).
+    final outer = ChromeScope.maybeOf(context);
+    final want = wide ? (widget.tabs == null ? outer : null) : (widget.add != null && !widget.addIsTab ? outer : null);
+    if (want != _parent) {
       _parent?.unregisterAdd(this);
-      _parent = parent;
+      _parent = want;
     }
-    if (parent != null) {
-      final add = widget.add, tools = widget.tools;
+    if (want != null) {
+      final add = widget.add, tools = wide ? widget.tools : const <Widget>[];
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _parent == parent) parent.registerAdd(this, add: add, tools: tools);
+        if (mounted && _parent == want) want.registerAdd(this, add: add, tools: tools);
       });
-      return widget.child;
     }
+    // where the add button is drawn: in the tabs row (own row, or the page's), or as the page's floating +
+    final shown = widget.add == null ? null : (wide ? (widget.tabs != null || want != null) : (want != null || (widget.tabs != null && widget.addIsTab))) ? widget.add!.tooltip : null;
+    if (widget.tabs == null && (!wide || want != null)) return AddShown(tooltip: shown, child: widget.child);
     return ChromeHost(
       builder: (context, chrome) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ChromeRow(chrome: chrome, row: (c, ch) => TabsRow(tabs: widget.tabs, tools: widget.tools, filter: ch.filter, add: widget.add, addIsTab: widget.addIsTab)),
           SizedBox(height: widget.gap),
-          widget.child,
+          AddShown(tooltip: shown, child: widget.child),
         ],
       ),
     );

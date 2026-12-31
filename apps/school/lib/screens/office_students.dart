@@ -154,10 +154,7 @@ class _StudentsAreaState extends State<StudentsArea> {
             ],
           );
         }
-        final search = TextField(
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 20), hintText: 'Name or number', isDense: true),
-          onChanged: (v) => setState(() => _q = v.trim()),
-        );
+        final search = ExSearchField(onChanged: (v) => setState(() => _q = v.trim()), hint: 'Name or number');
         final specs = [
           FilterSpec('class', 'Class', [for (final e in sortedClasses) (e.key, e.value)]),
           const FilterSpec('gender', 'Gender', [('0', 'Boys'), ('1', 'Girls')]),

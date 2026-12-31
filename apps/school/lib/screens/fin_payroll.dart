@@ -43,6 +43,9 @@ class _FinPayrollState extends State<FinPayroll> {
     return Subs(
       start: widget.start,
       items: [('salaries', 'Salaries'), if (a.anywhere('stat_rates', 'list')) ('statutory', 'Statutory')],
+      top: (context, key) => ActionBar(actions: [
+        if (key == 'statutory') ('Add a rate', Icons.add, a.anywhere('stat_rates', 'add') ? () => addRate(context) : null, true),
+      ]),
       build: (context, key) => key == 'statutory' ? const StatutoryTab() : SalariesTab(sub: _sal, onSub: (v) => setState(() => _sal = v)),
     );
   }
@@ -114,7 +117,6 @@ class _StatutoryTabState extends State<StatutoryTab> {
           ]),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            if (a.anywhere('stat_rates', 'add')) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(Icons.add, size: 18), label: const Text('Add a rate'), onPressed: () => addRate(context)),
             if (a.anywhere('stat_rates', 'kenya') && !{'paye', 'nssf', 'shif', 'housing'}.every(codes.contains)) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), icon: const Icon(LucideIcons.download, size: 18), label: const Text('Load Kenya\'s starting rates'), onPressed: () async {
               if (!await sure(context, title: 'Load Kenya\'s starting rates?', body: 'PAYE with its bands and relief, NSSF, SHIF and the housing levy, from 1 January 2025. They are only a starting point: check each with your accountant or KRA. The calculation stays off until you turn it on.', yes: 'Load them')) return;
               s.sync.act('stat_rates', 'kenya', StatRatesKenya(ids: [for (var i = 0; i < 4; i++) newId()]), what: 'Loaded Kenya\'s starting rates');
@@ -122,10 +124,18 @@ class _StatutoryTabState extends State<StatutoryTab> {
           ]),
           const SizedBox(height: 20),
           GroupTitle('To hand in each month'),
-          Field(label: 'Month', child: OutlinedButton.icon(icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(monthName(_month)), onPressed: () async {
-            final d = await showDatePicker(context: context, initialDate: DateTime(_month ~/ 100, _month % 100), firstDate: DateTime(2020), lastDate: DateTime.now());
-            if (d != null) setState(() => _month = d.year * 100 + d.month);
-          })),
+          Field(
+            label: 'Month',
+            child: ExDateField(
+              label: 'Month',
+              showLabel: false,
+              value: DateTime(_month ~/ 100, _month % 100),
+              first: DateTime(2020),
+              last: DateTime.now(),
+              format: (d) => monthName(d.year * 100 + d.month),
+              onChanged: (d) => setState(() => _month = d.year * 100 + d.month),
+            ),
+          ),
           if (a.anywhere('ledger', 'view')) HandIn(month: _month, remitsCount: remits.length),
           if (remits.isNotEmpty)
             Group(title: 'Paid to the bodies', top: 18, children: [
@@ -172,8 +182,8 @@ class HandIn extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Wrap(spacing: 8, runSpacing: 8, children: [
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('PDF'), onPressed: () => _pdf(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList(), t)),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(LucideIcons.fileSpreadsheet, size: 18), label: const Text('CSV'), onPressed: () => _csv(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList())),
+                    Tip(icon: Icons.download_outlined, label: 'PDF', onPressed: () => _pdf(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList(), t)),
+                    Tip(icon: LucideIcons.fileSpreadsheet, label: 'CSV', onPressed: () => _csv(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList())),
                     if (a.anywhere('remits', 'pay') && asInt(t['employee']) + asInt(t['employer']) > asInt(t['remitted'])) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Record the payment'), onPressed: () => payRemit(context, '${t['code']}', asInt(t['employee']) + asInt(t['employer']) - asInt(t['remitted']), month)),
                   ]),
                 ),

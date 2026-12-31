@@ -254,7 +254,7 @@ class NowCard extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: Ex.teal, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: Ex.teal, borderRadius: BorderRadius.circular(Rad.badge)),
                 child: Text(
                   c != null ? 'NOW' : 'NEXT',
                   style: Ex.text(size: 11.5, weight: FontWeight.w800, color: Ex.ink),
@@ -278,7 +278,7 @@ class NowCard extends StatelessWidget {
             const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: pct, minHeight: 5, backgroundColor: Colors.white24, color: Ex.teal),
+              child: ExBar(value: pct, minHeight: 5, backgroundColor: Colors.white24, color: Ex.teal),
             ),
           ],
           if (c != null && next != null) ...[
