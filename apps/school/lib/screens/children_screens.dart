@@ -19,6 +19,8 @@ import '../ui/kit.dart';
 import '../ui/photo.dart' show ScanView;
 import '../ui/scope.dart';
 import 'children.dart' show openPay, teacherRow;
+import '../exams/report_parts.dart';
+import '../exams/types_data.dart' show typeSupplementary;
 import 'children_data.dart';
 import 'report_pdf.dart';
 import 'children_kit.dart';
@@ -186,18 +188,20 @@ class ReportPage extends StatelessWidget {
   final String? report;
 
   @override
-  Widget build(BuildContext context) => SchoolWatch<(Kid, List<Report>, List<ReportLine>, Attendance, List<Teacher>)?>(
-    tables: const {'reports', 'lines', 'bands', 'exams', 'subjects', 'users', 'attendance', 'terms', 'relations', 'allocations'},
+  Widget build(BuildContext context) => SchoolWatch<(Kid, List<Report>, List<ReportLine>, Attendance, List<Teacher>, List<CardPart>, String?)?>(
+    tables: const {'reports', 'lines', 'bands', 'exams', 'subjects', 'users', 'attendance', 'terms', 'relations', 'allocations', 'exam_marks'},
     query: (db, s) {
       final k = kidOf(db, kid);
       if (k == null) return null;
       final reps = reportsOf(db, k);
       final r = reps.where((x) => x.id == report).firstOrNull ?? reps.firstOrNull;
-      return (k, reps, r == null ? <ReportLine>[] : linesOf(db, r.id), attendanceOf(db, k, currentTerm(db)), teachersOf(db, k, s.me));
+      final lines = r == null ? <ReportLine>[] : linesOf(db, r.id);
+      final parts = r?.exam == null ? <CardPart>[] : cardParts(db, exam: r!.exam!, student: r.student ?? k.id, type: r.type, subjects: [for (final l in lines) (l.subjectId, l.subject)]);
+      return (k, reps, lines, attendanceOf(db, k, currentTerm(db)), teachersOf(db, k, s.me), parts, r?.exam == null ? null : cardIntro(db, exam: r!.exam!, type: r.type));
     },
     builder: (context, v) {
       if (v == null) return _gone();
-      final (k, reps, lines, att, teachers) = v;
+      final (k, reps, lines, att, teachers, parts, intro) = v;
       final r = reps.where((x) => x.id == report).firstOrNull ?? reps.firstOrNull;
       if (r == null) {
         return DrillPage(
@@ -214,13 +218,19 @@ class ReportPage extends StatelessWidget {
       final ranked = r.rank != null;
       return DetailPage(
         kind: 'Report card',
-        hero: DetailHero(leading: const HeroIcon(Icons.description_outlined), title: r.title, subtitle: [k.name, k.cls].join(' · '), closeRoom: false),
+        hero: DetailHero(
+          leading: const HeroIcon(Icons.description_outlined),
+          title: r.title,
+          subtitle: [?cardTypeName(r.type), k.name, k.cls].join(' · '),
+          lines: [if (intro != null) Text(intro, style: Ex.text(size: 13, color: kMuted), textAlign: isWide(context) ? TextAlign.start : TextAlign.center)],
+          closeRoom: false,
+        ),
         actions: [
           Tip(
             icon: Icons.download_outlined,
             label: 'PDF',
             primary: true,
-            onPressed: () => saveReportPdf(school: School.of(context).name, kid: k, r: r, lines: lines, att: att, classTeacher: classTeacher?.name),
+            onPressed: () => saveReportPdf(school: School.of(context).name, kid: k, r: r, lines: lines, att: att, classTeacher: classTeacher?.name, kindName: cardTypeName(r.type), intro: intro, parts: parts),
           ),
         ],
         facts: [
@@ -242,6 +252,14 @@ class ReportPage extends StatelessWidget {
               empty: 'The subject lines are not out yet.',
             ),
           ),
+          if (parts.isNotEmpty)
+            Group(
+              title: r.type == typeSupplementary ? 'The two marks' : 'How the marks were worked out',
+              count: parts.length,
+              children: [
+                for (final p in parts) Item(icon: Icons.menu_book_outlined, tint: Tint.muted, title: p.subject, meta: p.lines.join('\n')),
+              ],
+            ),
           Group(
             title: 'Comments',
             children: [

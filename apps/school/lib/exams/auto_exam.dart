@@ -19,7 +19,10 @@ import 'generate_exam.dart';
 import 'plan.dart';
 import 'steps_ctl.dart';
 import 'steps_page.dart';
+import 'supp_section.dart';
 import 'switch_kind.dart';
+import 'types_data.dart';
+import 'types_ui.dart';
 import 'tt_views.dart';
 
 class AutoExamPage extends StatelessWidget {
@@ -30,7 +33,7 @@ class AutoExamPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<(Map<String, Object?>?, Map<String, Object?>?, List<XmPaper>, ExamTt)>(
-      tables: const {'exams', 'exam_setups', 'papers', 'exam_sittings', 'exam_duties', 'results', 'users'},
+      tables: const {'exams', 'exam_setups', 'papers', 'exam_sittings', 'exam_duties', 'results', 'users', 'exam_rules', 'exam_takers', 'exam_marks', 'exam_sources'},
       query: (db, s) => (db.first('SELECT * FROM exams WHERE id = ?', [bytesOf(exam)]), db.first('SELECT * FROM exam_setups WHERE exam = ?', [bytesOf(exam)]), examPapers(db, exam), loadExamTt(db, exam)),
       builder: (context, v) {
         final (e, setup, papers, tt) = v;
@@ -41,6 +44,7 @@ class AutoExamPage extends StatelessWidget {
         final built = !tt.isEmpty || setup?['built'] != null;
         final published = e['timetable'] != null;
         final plan = ExamPlan.decode(setup?['plan'] as String?);
+        final type = examTypeOf(e);
         if (!built) {
           final step = (((setup?['step'] as int?) ?? 0) + 1).clamp(1, stepWords.length);
           return DetailPage(
@@ -48,9 +52,9 @@ class AutoExamPage extends StatelessWidget {
             hero: DetailHero(
               leading: const HeroIcon(Icons.auto_awesome_outlined),
               title: name,
-              subtitle: dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0),
-              lines: [Text('The app makes the questions, the papers and the exam timetable.', style: Ex.text(size: 13, color: kMuted))],
-              chips: [ToneChip('Draft · step $step of ${stepWords.length}', tone: Tone.wait)],
+              subtitle: [if (type != typeWritten) typeName(type), dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)].join(' · '),
+              lines: [Text(keepingWords(type, kindAutomatic), style: Ex.text(size: 13, color: kMuted))],
+              chips: [ToneChip('Draft · step $step of ${stepWords.length - (plan.suppExam != null || type == typeSupplementary ? 1 : 0)}', tone: Tone.wait), if (type != typeWritten) ToneChip(typeName(type), tone: Tone.info)],
               closeRoom: false,
             ),
             attention: [(text: 'The steps are kept. Go on from step $step: ${stepWords[step - 1].toLowerCase()}.', tone: Tone.wait)],
@@ -61,6 +65,8 @@ class AutoExamPage extends StatelessWidget {
             facts: [KeyFact('Grades', '${plan.grades.length}'), KeyFact('Papers', '${plan.allPapers.length}')],
             details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0))],
             children: [
+              if (type == typeSupplementary) SuppSection(exam: exam),
+              DependentsCard(exam: exam),
               const SizedBox(height: 14),
               const Note('Nothing is shown to teachers or families while this is a draft.', tint: Tint.muted),
               if (a.anywhere('exam_work', 'switch')) Padding(padding: const EdgeInsets.only(top: 14), child: SwitchKindRow(exam: exam)),
@@ -77,7 +83,7 @@ class AutoExamPage extends StatelessWidget {
             leading: const HeroIcon(Icons.auto_awesome_outlined),
             title: name,
             subtitle: dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0),
-            chips: [ToneChip(published ? 'Timetable published' : 'Timetable is a draft', tone: published ? Tone.ok : Tone.wait), ToneChip(examStates[status], tone: status == 4 ? Tone.ok : Tone.info)],
+            chips: [ToneChip(published ? 'Timetable published' : 'Timetable is a draft', tone: published ? Tone.ok : Tone.wait), ToneChip(examStates[status], tone: status == 4 ? Tone.ok : Tone.info), if (type != typeWritten) ToneChip(typeName(type), tone: Tone.info)],
             closeRoom: false,
           ),
           attention: [
@@ -98,6 +104,7 @@ class AutoExamPage extends StatelessWidget {
           ],
           details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('State', examStates[status])],
           children: [
+            if (type == typeSupplementary) SuppSection(exam: exam),
             Group(
               title: 'The exam',
               top: 18,
@@ -107,6 +114,7 @@ class AutoExamPage extends StatelessWidget {
                 if (a.anywhere('exam_work', 'save')) Item(icon: Icons.tune, title: 'The steps', meta: 'Change the grades, papers, days or rules, then make the exam timetable again', chevron: true, onTap: () => go(context, ExamStepsPage(exam: exam))),
               ],
             ),
+            DependentsCard(exam: exam),
             const SizedBox(height: 14),
             Note(
               published

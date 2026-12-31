@@ -18,7 +18,10 @@ import 'entry_grid.dart';
 import 'exam_data.dart';
 import 'kept_import.dart';
 import 'kept_setup.dart';
+import 'supp_section.dart';
 import 'switch_kind.dart';
+import 'types_data.dart';
+import 'types_ui.dart';
 
 /// How much of a paper a class has filled in: students who sit it, and how many of them have a result or an absence.
 class Fill {
@@ -32,6 +35,7 @@ class Fill {
 Map<String, Fill> fillOf(Db db, String exam, List<XmPaper> papers, List<XmClass> classes) {
   final takes = Takes.of(db);
   final saved = savedCells(db, exam);
+  final list = suppListOf(db, exam);
   final out = <String, Fill>{};
   for (final c in classes) {
     final kids = classStudents(db, c.id);
@@ -40,7 +44,7 @@ Map<String, Fill> fillOf(Db db, String exam, List<XmPaper> papers, List<XmClass>
       var total = 0, got = 0;
       for (final k in kids) {
         final s = saved[cellKey(k.id, p.id)];
-        final takesIt = takes.takes(k.id, p.subject);
+        final takesIt = takes.takes(k.id, p.subject) && onList(list, k.id, p.subject);
         if (!takesIt && (s?.empty ?? true)) continue;
         total++;
         if (s != null && !s.empty) got++;
@@ -59,7 +63,7 @@ class KeptExamPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<(Map<String, Object?>?, List<XmPaper>, List<XmClass>, Map<String, Fill>)>(
-      tables: const {'exams', 'papers', 'results', 'exam_entries', 'placements', 'streams', 'takes', 'subjects'},
+      tables: const {'exams', 'papers', 'results', 'exam_entries', 'placements', 'streams', 'takes', 'subjects', 'exam_rules', 'exam_takers', 'exam_marks', 'exam_sources'},
       query: (db, s) {
         final e = db.first('SELECT * FROM exams WHERE id = ?', [bytesOf(exam)]);
         final papers = examPapers(db, exam);
@@ -75,6 +79,7 @@ class KeptExamPage extends StatelessWidget {
         final a = s.access;
         final status = ((e['status'] as int?) ?? 3).clamp(0, 4);
         final finished = status >= 4;
+        final type = examTypeOf(e);
         final name = (e['name'] as String?) ?? 'Exam';
         final total = fill.values.fold<int>(0, (n, f) => n + f.total), got = fill.values.fold<int>(0, (n, f) => n + f.done);
         final canSet = a.anywhere('exam_work', 'papers');
@@ -83,11 +88,11 @@ class KeptExamPage extends StatelessWidget {
         return DetailPage(
           kind: 'Exam',
           hero: DetailHero(
-            leading: const HeroIcon(Icons.fact_check_outlined),
+            leading: HeroIcon(type == typeSupplementary ? Icons.replay_outlined : Icons.fact_check_outlined),
             title: name,
-            subtitle: dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0),
-            lines: [Text('You set and mark it yourselves. The app keeps the results.', style: Ex.text(size: 13, color: kMuted))],
-            chips: [ToneChip(keptStates[status], tone: finished ? Tone.ok : Tone.wait)],
+            subtitle: [if (type != typeWritten) typeName(type), dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)].join(' · '),
+            lines: [Text(type == typeSupplementary ? keepingWords(type, kindKept) : 'You set and mark it yourselves. The app keeps the results.', style: Ex.text(size: 13, color: kMuted))],
+            chips: [ToneChip(keptStates[status], tone: finished ? Tone.ok : Tone.wait), if (type != typeWritten) ToneChip(typeName(type), tone: Tone.info)],
             closeRoom: false,
           ),
           attention: [
@@ -108,6 +113,7 @@ class KeptExamPage extends StatelessWidget {
           ],
           details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('State', keptStates[status])],
           children: [
+            if (type == typeSupplementary) SuppSection(exam: exam),
             if (papers.isNotEmpty) FillTable(papers: papers, classes: classes, fill: fill, mine: mine.toSet(), onOpen: (c, p) => go(context, KeptResultsPage(exam: exam, stream: c, paper: p, view: 1))),
             const SizedBox(height: 14),
             Note(
@@ -116,6 +122,7 @@ class KeptExamPage extends StatelessWidget {
                   : 'Means, grades and positions are made as results come in. Report cards are published from Exams and reports when the results are in.',
               tint: Tint.muted,
             ),
+            DependentsCard(exam: exam),
             if (a.anywhere('exam_work', 'switch') && !finished) Padding(padding: const EdgeInsets.only(top: 14), child: SwitchKindRow(exam: exam)),
             if (a.anywhere('exams', 'delete') && papers.isEmpty) const SizedBox.shrink(),
           ],
@@ -325,7 +332,7 @@ class _KeptResultsPageState extends State<KeptResultsPage> {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<_Data>(
-      tables: const {'exams', 'papers', 'results', 'exam_entries', 'placements', 'students', 'takes', 'users'},
+      tables: const {'exams', 'papers', 'results', 'exam_entries', 'placements', 'students', 'takes', 'users', 'exam_takers', 'exam_rules'},
       query: (db, s) => _Data.read(db, s, widget.exam),
       builder: (context, d) {
         if (d.exam == null) return const DrillPage(title: 'Results', children: [SizedBox(height: 16), Note('This exam is no longer on this device.', tint: Tint.muted)]);
@@ -345,7 +352,7 @@ class _KeptResultsPageState extends State<KeptResultsPage> {
           return (value: value, changed: e != null, saved: sv != null && !sv.empty);
         }
 
-        bool takesIt(String st, XmPaper p) => takes.takes(st, p.subject) || !(d.saved[cellKey(st, p.id)]?.empty ?? true);
+        bool takesIt(String st, XmPaper p) => (takes.takes(st, p.subject) && onList(d.list, st, p.subject)) || !(d.saved[cellKey(st, p.id)]?.empty ?? true);
         bool may(XmPaper p) => stream != null && d.open && mayEnter(s, p, stream);
 
         Widget grid;
@@ -466,7 +473,7 @@ class _KeptResultsPageState extends State<KeptResultsPage> {
 }
 
 class _Data {
-  _Data(this.exam, this.papers, this.classes, this.saved, this.staff, this.open);
+  _Data(this.exam, this.papers, this.classes, this.saved, this.staff, this.open, this.list);
   final Map<String, Object?>? exam;
   final List<XmPaper> papers;
   final List<XmClass> classes;
@@ -474,12 +481,15 @@ class _Data {
   final Map<String, String> staff;
   final bool open;
 
+  /// The list of a supplementary exam (none for any other).
+  final Map<String, Set<String>>? list;
+
   static _Data read(Db db, SchoolCtx s, String exam) {
     final e = db.first('SELECT * FROM exams WHERE id = ?', [bytesOf(exam)]);
     final papers = examPapers(db, exam);
     final grades = {for (final p in papers) p.grade};
     final classes = [for (final c in classesWithStudents(db)) if (grades.contains(c.grade)) c];
     final staff = {for (final u in db.select('SELECT id, name FROM users')) hexOf(u['id']): (u['name'] as String?) ?? ''};
-    return _Data(e, papers, classes, savedCells(db, exam), staff, e != null && ((e['status'] as int?) ?? 0) >= 2);
+    return _Data(e, papers, classes, savedCells(db, exam), staff, e != null && ((e['status'] as int?) ?? 0) >= 2, suppListOf(db, exam));
   }
 }

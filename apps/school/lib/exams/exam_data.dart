@@ -115,6 +115,21 @@ class Saved {
 
 String cellKey(String student, String paper) => '$student|$paper';
 
+/// The students on the list of a supplementary exam, by subject; null for any other exam (everyone who takes the subject sits it).
+Map<String, Set<String>>? suppListOf(Db db, String exam) {
+  if (!db.hasTable('exam_takers')) return null;
+  final rule = db.first('SELECT type FROM exam_rules WHERE exam = ?', [bytesOf(exam)]);
+  if (rule == null || rule['type'] != 3) return null;
+  final out = <String, Set<String>>{};
+  for (final r in db.select('SELECT student, subject FROM exam_takers WHERE exam = ?', [bytesOf(exam)])) {
+    (out[hexOf(r['subject'])] ??= {}).add(hexOf(r['student']));
+  }
+  return out;
+}
+
+/// Does this student sit this subject, by the list of the exam (none: whoever takes it)?
+bool onList(Map<String, Set<String>>? list, String student, String subject) => list == null || (list[subject]?.contains(student) ?? false);
+
 /// Every saved result and absence of an exam, by `student|paper`.
 Map<String, Saved> savedCells(Db db, String exam) {
   final out = <String, Saved>{};

@@ -19,6 +19,7 @@ import '../ui/kit.dart';
 import '../ui/lists.dart';
 import '../ui/scope.dart';
 import '../data/takes.dart';
+import '../exams/types_ui.dart' show DependentsCard;
 import 'classes_data.dart' show patch, streamName;
 import 'office_a_common.dart' show PlusButton;
 import 'office_b_common.dart' show dateRange, inform, longDate;
@@ -122,7 +123,7 @@ class ExamPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<(Map<String, Object?>?, List<Map<String, Object?>>)>(
-      tables: const {'exams', 'papers', 'results', 'placements', 'streams', 'subjects', 'grades'},
+      tables: const {'exams', 'papers', 'results', 'placements', 'streams', 'subjects', 'grades', 'exam_rules', 'exam_sources'},
       query: (db, s) => (
         db.first('SELECT * FROM exams WHERE id = ?', [bytesOf(exam)]),
         _withTakers(db, db.select(
@@ -195,6 +196,7 @@ class ExamPage extends StatelessWidget {
           ],
           details: [('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0)), ('Status', examStates[status])],
           children: [
+            DependentsCard(exam: exam),
             AnswerTools(items: {exam, for (final p in papers) hexOf(p['id'])}),
             ManagedList<Map<String, Object?>>(
               id: 'exam-papers',
@@ -670,6 +672,19 @@ void deleteExamNow(SchoolCtx s, List<int> id, String name) {
     local: (l) {
       for (final p in s.db.select('SELECT id FROM papers WHERE exam = ?', [id])) {
         l.remove('papers', {'id': p['id']});
+      }
+      // what the exam types keep for it goes too
+      if (s.db.hasTable('exam_rules')) {
+        l.remove('exam_rules', {'exam': id});
+        for (final r in s.db.select('SELECT source FROM exam_sources WHERE exam = ?', [id])) {
+          l.remove('exam_sources', {'exam': id, 'source': r['source']});
+        }
+        for (final r in s.db.select('SELECT student, subject FROM exam_takers WHERE exam = ?', [id])) {
+          l.remove('exam_takers', {'exam': id, 'student': r['student'], 'subject': r['subject']});
+        }
+        for (final r in s.db.select('SELECT student, subject FROM exam_marks WHERE exam = ?', [id])) {
+          l.remove('exam_marks', {'exam': id, 'student': r['student'], 'subject': r['subject']});
+        }
       }
       l.remove('exams', {'id': id});
     },

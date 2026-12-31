@@ -295,7 +295,7 @@ List<Answer> answersOf(Db db, Kid k, String item) => [
 ];
 
 class Report {
-  Report(this.id, this.title, this.term, this.mean, this.band, this.rank, this.cohort, this.comment, this.remark, this.published, this.updated, this.stream);
+  Report(this.id, this.title, this.term, this.mean, this.band, this.rank, this.cohort, this.comment, this.remark, this.published, this.updated, this.stream, {this.exam, this.type = 1, this.student});
   final String id;
   final String title;
   final String term;
@@ -308,6 +308,11 @@ class Report {
   final int? published;
   final int updated;
   final String stream;
+
+  /// The exam the report is of (none: the term report), its type (1 written test, 2 consolidated exam, 3 supplementary exam, 4 year average) and the student.
+  final String? exam;
+  final int type;
+  final String? student;
 
   String get meanText => mean == null ? '—' : '${(mean! / 100).round()}%';
   String get position => rank == null ? '—' : '${ordinal(rank!)} of ${cohort ?? '—'}';
@@ -330,7 +335,7 @@ String ordinal(int n) {
 List<Report> reportsOf(Db db, Kid k) => [
   for (final r in db.select(
     '''
-    SELECT r.*, e.name AS ename, t.name AS tname, b.label AS blabel
+    SELECT r.*, e.name AS ename, e.type AS etype, t.name AS tname, b.label AS blabel
     FROM reports r LEFT JOIN exams e ON e.id = r.exam LEFT JOIN terms t ON t.id = r.term LEFT JOIN bands b ON b.id = r.band
     WHERE r.student = ? AND r.status = 1
     ORDER BY coalesce(r.published, r.updated) DESC''',
@@ -349,6 +354,9 @@ List<Report> reportsOf(Db db, Kid k) => [
       r['published'] as int?,
       (r['updated'] as int?) ?? 0,
       hexOf(r['stream']),
+      exam: r['exam'] == null ? null : hexOf(r['exam']),
+      type: (r['etype'] as int?) ?? 1,
+      student: hexOf(r['student']),
     ),
 ];
 
@@ -356,7 +364,8 @@ List<Report> reportsOf(Db db, Kid k) => [
 String _reportName(String exam) => exam.toLowerCase().endsWith(' exam') ? '${exam.substring(0, exam.length - 5)} report' : '$exam report';
 
 class ReportLine {
-  ReportLine(this.subject, this.score, this.band, this.comment, this.teacher);
+  ReportLine(this.subject, this.score, this.band, this.comment, this.teacher, {this.subjectId = ''});
+  final String subjectId;
   final String subject;
   final int? score;
   final String band;
@@ -367,7 +376,7 @@ class ReportLine {
 List<ReportLine> linesOf(Db db, String report) => [
   for (final r in db.select(
     '''
-    SELECT sub.name AS subject, l.score, b.label AS band, l.comment, u.name AS teacher
+    SELECT sub.name AS subject, l.subject AS sid, l.score, b.label AS band, l.comment, u.name AS teacher
     FROM lines l LEFT JOIN subjects sub ON sub.id = l.subject LEFT JOIN bands b ON b.id = l.band LEFT JOIN users u ON u.id = l.teacher
     WHERE l.report = ? ORDER BY sub.position, sub.name''',
     [bytesOf(report)],
@@ -378,6 +387,7 @@ List<ReportLine> linesOf(Db db, String report) => [
       (r['band'] as String?) ?? '',
       (r['comment'] as String?) ?? '',
       (r['teacher'] as String?) ?? '',
+      subjectId: r['sid'] == null ? '' : hexOf(r['sid']),
     ),
 ];
 

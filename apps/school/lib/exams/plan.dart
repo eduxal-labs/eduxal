@@ -11,6 +11,7 @@ import '../data/takes.dart';
 import '../screens/classes_data.dart' show streamName;
 import 'exam_data.dart';
 import 'solver.dart';
+import 'types_data.dart';
 
 const _day = 86400000;
 final _heavy = RegExp(r'math|science|physics|chemistry|biology', caseSensitive: false);
@@ -105,6 +106,9 @@ class ExamPlan {
   /// How far the person has been (the steps before it are complete).
   var reached = 0;
 
+  /// A supplementary exam: only the students on its list sit it (the exam, whose list is read from the school). Its grades are those of the exam it is a second chance for.
+  String? suppExam;
+
   Iterable<PlanPaper> get allPapers sync* {
     for (final g in grades) {
       for (final s in subjects[g] ?? const <PlanSubject>[]) {
@@ -147,6 +151,7 @@ class ExamPlan {
     'ru': [rules.maxPerDay, rules.restMinutes, rules.heavyApart ? 1 : 0, rules.subjectApart ? 1 : 0, rules.practicalAlone ? 1 : 0],
     if (fixed.isNotEmpty) 'fx': {for (final e in fixed.entries) e.key: [e.value.$1, e.value.$2]},
     'rc': reached,
+    if (suppExam != null) 'sx': suppExam,
   };
 
   String encode() => jsonEncode(toJson());
@@ -185,6 +190,7 @@ class ExamPlan {
         p.fixed['${e.key}'] = (v[0] as int, v[1] as int);
       }
       p.reached = (j['rc'] as num?)?.toInt() ?? 0;
+      p.suppExam = j['sx'] as String?;
     } catch (_) {
       return ExamPlan();
     }
@@ -289,6 +295,34 @@ ExamPlan startingPlan(Db db, {required int termNumber}) {
   return p;
 }
 
+/// The plan of a supplementary exam: the grades and classes of the students on its list, and only the subjects somebody sits.
+ExamPlan suppPlan(Db db, String exam, {required int termNumber}) {
+  final p = startingPlan(db, termNumber: termNumber);
+  final takers = examTakers(db, exam);
+  final subjects = {for (final t in takers) t.subject};
+  final inClass = <String>{};
+  for (final t in takers) {
+    final c = db.value('SELECT s.id FROM placements p JOIN streams s ON s.id = p.stream WHERE p.student = ? AND p."left" IS NULL AND s.closed IS NULL LIMIT 1', [bytesOf(t.student)]);
+    if (c != null) inClass.add(hexOf(c));
+  }
+  p.suppExam = exam;
+  for (final g in [...p.grades]) {
+    final list = [for (final s in p.subjects[g] ?? const <PlanSubject>[]) if (subjects.contains(s.subject)) s];
+    final classes = classesOfGrade(db, g).where((c) => inClass.contains(c.id)).toList();
+    if (list.isEmpty || classes.isEmpty) {
+      p.grades.remove(g);
+      p.subjects.remove(g);
+      continue;
+    }
+    p.subjects[g] = list;
+    for (final c in classesOfGrade(db, g)) {
+      if (!inClass.contains(c.id)) p.leftOut.add(c.id);
+    }
+  }
+  p.cover.removeWhere((k, _) => p.subjectOfPaper(k) == null);
+  return p;
+}
+
 /// Subjects of a grade that came later (the school added a class or subject since the draft): the plan keeps its own and adds the new ones switched off.
 void refreshPlan(Db db, ExamPlan p, int termNumber) {
   for (final g in p.grades) {
@@ -384,6 +418,14 @@ Map<String, Map<int, List<(int, int)>>> lessonsByTeacher(Db db, Set<String> inEx
 /// The input of the solver, read from the plan and the school. [starts] and [ends] are the exam's first and last day.
 XInput buildInput(Db db, ExamPlan p, {required int starts, required int ends, int seed = 1, Map<String, XTime> keep = const {}, int effort = 1}) {
   final takes = Takes.of(db);
+  // A supplementary exam: a student sits a subject only when on its list.
+  final listed = <String, Set<String>>{};
+  if (p.suppExam != null) {
+    for (final t in examTakers(db, p.suppExam!)) {
+      (listed[t.subject] ??= {}).add(t.student);
+    }
+  }
+  bool sits(String student, String subject) => p.suppExam == null || (listed[subject]?.contains(student) ?? false);
   final dates = examDates(p, starts, ends);
   final days = [for (final d in dates) XDay(d, [for (final s in slotsOn(p, d)) XSlot(s.start, s.end)])];
   final papers = <XPaper>[];
@@ -404,7 +446,7 @@ XInput buildInput(Db db, ExamPlan p, {required int starts, required int ends, in
         final students = <String>{};
         final inClasses = <String>[];
         for (final c in cs) {
-          final mine = [for (final k in kids[c.id]!) if (takes.takes(k.id, s.subject)) k.id];
+          final mine = [for (final k in kids[c.id]!) if (takes.takes(k.id, s.subject) && sits(k.id, s.subject)) k.id];
           if (mine.isNotEmpty) inClasses.add(c.id);
           students.addAll(mine);
         }

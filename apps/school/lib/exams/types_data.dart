@@ -157,7 +157,7 @@ class Taker {
   String get key => '$student|$subject';
 }
 
-List<Taker> takersOf(Db db, String exam) {
+List<Taker> examTakers(Db db, String exam) {
   if (!db.hasTable('exam_takers')) return const [];
   return [for (final r in db.select('SELECT student, subject, why FROM exam_takers WHERE exam = ?', [bytesOf(exam)])) Taker(hexOf(r['student']), hexOf(r['subject']), (r['why'] as int?) ?? whyAdded)];
 }
@@ -607,3 +607,26 @@ void localBlend(Local l, Db db, String exam, {required bool kept}) {
     });
   }
 }
+
+/// The exams that may be given a second chance in the year of this term: those that have marks and no second chance yet (and not the exam itself).
+List<({String id, String name, String term, int type})> supplementBases(Db db, {required String term, String? exam}) {
+  final year = db.value('SELECT year FROM terms WHERE id = ?', [bytesOf(term)]) as int?;
+  final out = <({String id, String name, String term, int type})>[];
+  for (final e in db.select('SELECT e.id, e.name, e.type, t.name AS tname FROM exams e JOIN terms t ON t.id = e.term WHERE t.year = ? ORDER BY e.starts, e.name', [year])) {
+    final id = hexOf(e['id']);
+    if (id == exam) continue;
+    if (exam != null && reaches(db, id, exam)) continue;
+    if (db.count('SELECT count(*) FROM reports WHERE exam = ?', [e['id']]) == 0) continue;
+    final taken = db.hasTable('exam_rules') ? db.count('SELECT count(*) FROM exam_rules WHERE base = ? AND type = ? AND exam IS NOT ?', [e['id'], typeSupplementary, exam == null ? null : bytesOf(exam)]) : 0;
+    if (taken > 0) continue;
+    out.add((id: id, name: (e['name'] as String?) ?? 'Exam', term: (e['tname'] as String?) ?? '', type: examTypeOf(e)));
+  }
+  return out;
+}
+
+/// "Mathematics · absent" for a line of the list of a supplementary exam.
+String takerWhy(int why, {int? below}) => switch (why) {
+  whyAbsent => 'Was absent',
+  whyLow => below == null ? 'Below the mark' : 'Below ${markText(below)}',
+  _ => 'Added by the school',
+};

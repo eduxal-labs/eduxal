@@ -10,13 +10,20 @@ import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'exam_data.dart';
+import 'types_data.dart';
 
 /// What switching would do, in words, and whether it is allowed: (allowed, what happens or why not).
 ({bool allowed, String words}) switchPlan(SchoolCtx s, String exam, int to) {
   final db = s.db;
-  final e = db.first('SELECT status, kind FROM exams WHERE id = ?', [bytesOf(exam)]);
+  final e = db.first('SELECT status, kind, type FROM exams WHERE id = ?', [bytesOf(exam)]);
   if (e == null) return (allowed: false, words: 'This exam is no longer here.');
   if (((e['status'] as int?) ?? 0) >= 4) return (allowed: false, words: 'A finished exam keeps its kind.');
+  if (isBlendType(examTypeOf(e))) {
+    final typed = db.hasTable('exam_marks') ? db.count('SELECT count(*) FROM exam_marks WHERE exam = ? AND changed = 1', [bytesOf(exam)]) : 0;
+    if (to == kindKept) return (allowed: true, words: 'The app stops following the exams it is made of by itself. The marks stay as they are, and you may type or import your own: where you change one, the page shows both and who changed it.');
+    if (typed > 0) return (allowed: false, words: '${plural(typed, 'mark')} you typed would be lost. Work the marks out again first, from the page of the exam.');
+    return (allowed: true, words: 'The app works every mark out from the exams it is made of, and follows them until you finish.');
+  }
   final papers = db.count('SELECT count(*) FROM papers WHERE exam = ?', [bytesOf(exam)]);
   final results = db.count('SELECT count(*) FROM results r JOIN papers p ON p.id = r.item WHERE p.exam = ?', [bytesOf(exam)]);
   if (to == kindKept) {
@@ -61,8 +68,10 @@ class SwitchKindRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final kind = examKind(s.db.first('SELECT kind FROM exams WHERE id = ?', [bytesOf(exam)]));
+    final row = s.db.first('SELECT kind, type FROM exams WHERE id = ?', [bytesOf(exam)]);
+    final kind = examKind(row);
     final to = kind == kindKept ? kindAutomatic : kindKept;
+    final blend = isBlendType(examTypeOf(row));
     final p = switchPlan(s, exam, to);
     return Group(
       title: 'Kind of exam',
@@ -70,7 +79,7 @@ class SwitchKindRow extends StatelessWidget {
       children: [
         Item(
           icon: Icons.swap_horiz,
-          title: to == kindKept ? 'Keep the results yourselves' : 'Let the app make it',
+          title: to == kindKept ? (blend ? 'Keep the marks yourselves' : 'Keep the results yourselves') : (blend ? 'Let the app work them out' : 'Let the app make it'),
           meta: p.allowed ? 'Nothing is lost. Tap to see what happens.' : p.words,
           tint: p.allowed ? Tint.ink : Tint.muted,
           onTap: () => switchKind(context, exam, to),

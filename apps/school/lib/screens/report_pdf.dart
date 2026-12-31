@@ -14,6 +14,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../ui/kit.dart';
+import '../exams/report_parts.dart';
 import 'children_data.dart';
 
 bool _unicode = false;
@@ -34,6 +35,9 @@ Future<Uint8List> reportPdf({
   required List<ReportLine> lines,
   required Attendance att,
   String? classTeacher,
+  String? kindName,
+  String? intro,
+  List<CardPart> parts = const [],
 }) async {
   final ink = PdfColor.fromInt(0xFF141A4A);
   final muted = PdfColor.fromInt(0xFF6B7280);
@@ -89,7 +93,8 @@ Future<Uint8List> reportPdf({
                   pw.Text(_latin(school), style: pw.TextStyle(fontSize: 11, color: teal, fontWeight: pw.FontWeight.bold)),
                   pw.SizedBox(height: 4),
                   pw.Text(_latin(r.title), style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: ink)),
-                  pw.Text(_latin([kid.name, kid.cls, if (r.term.isNotEmpty) r.term].join('  ·  ')), style: pw.TextStyle(fontSize: 11, color: muted)),
+                  pw.Text(_latin([?kindName, kid.name, kid.cls, if (r.term.isNotEmpty) r.term].join('  ·  ')), style: pw.TextStyle(fontSize: 11, color: muted)),
+                  if (intro != null) pw.Padding(padding: const pw.EdgeInsets.only(top: 3), child: pw.Text(_latin(intro), style: pw.TextStyle(fontSize: 9.5, color: muted))),
                 ],
               ),
             ),
@@ -130,6 +135,23 @@ Future<Uint8List> reportPdf({
           headerAlignments: {0: pw.Alignment.centerLeft, 1: pw.Alignment.centerRight, 2: pw.Alignment.center, 3: pw.Alignment.centerLeft, 4: pw.Alignment.centerLeft},
         ),
         if (lines.isEmpty) pw.Padding(padding: const pw.EdgeInsets.all(8), child: pw.Text('The subject lines are not out yet.', style: pw.TextStyle(fontSize: 10, color: muted))),
+        if (parts.isNotEmpty) ...[
+          pw.SizedBox(height: 14),
+          pw.Text('HOW THE MARKS WERE WORKED OUT', style: pw.TextStyle(fontSize: 8, color: muted, letterSpacing: 0.6)),
+          pw.SizedBox(height: 4),
+          pw.TableHelper.fromTextArray(
+            headers: const ['Subject', 'Parts'],
+            data: [for (final p in parts) [_latin(p.subject), _latin(p.lines.join('\n'))]],
+            border: pw.TableBorder(horizontalInside: pw.BorderSide(color: line), bottom: pw.BorderSide(color: line)),
+            headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: muted),
+            headerDecoration: pw.BoxDecoration(color: PdfColor.fromInt(0xFFF5F6F8)),
+            cellStyle: pw.TextStyle(fontSize: 9, color: ink),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            columnWidths: {0: const pw.FlexColumnWidth(2), 1: const pw.FlexColumnWidth(7)},
+            cellAlignments: {0: pw.Alignment.centerLeft, 1: pw.Alignment.centerLeft},
+            headerAlignments: {0: pw.Alignment.centerLeft, 1: pw.Alignment.centerLeft},
+          ),
+        ],
         pw.SizedBox(height: 18),
         if ((r.comment ?? '').isNotEmpty) ...[
           pw.Text(_latin(classTeacher == null ? 'CLASS TEACHER' : 'CLASS TEACHER  ·  ${classTeacher.toUpperCase()}'), style: pw.TextStyle(fontSize: 8, color: muted, letterSpacing: 0.6)),
@@ -156,9 +178,12 @@ Future<void> saveReportPdf({
   required List<ReportLine> lines,
   required Attendance att,
   String? classTeacher,
+  String? kindName,
+  String? intro,
+  List<CardPart> parts = const [],
 }) async {
   try {
-    final bytes = await reportPdf(school: school, kid: kid, r: r, lines: lines, att: att, classTeacher: classTeacher);
+    final bytes = await reportPdf(school: school, kid: kid, r: r, lines: lines, att: att, classTeacher: classTeacher, kindName: kindName, intro: intro, parts: parts);
     final name = '${kid.name}-${r.title}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
     final path = await FilePicker.platform.saveFile(dialogTitle: 'Save ${kid.first}\'s report card', fileName: '$name.pdf', type: FileType.custom, allowedExtensions: const ['pdf'], bytes: bytes);
     if (path == null) return;

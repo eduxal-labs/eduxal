@@ -23,6 +23,11 @@ void main() {
     expect(find.text('I keep the results'), findsOneWidget);
     await t.tap(find.text('I keep the results'));
     await t.pumpAndSettle();
+    // then what kind of exam it is: four choices, each with a line that says what it is; the written test is the exam as it always was
+    expect(find.text('What kind of exam is it?'), findsOneWidget);
+    expect(find.text('Written test'), findsOneWidget);
+    await t.tap(find.text('Written test'));
+    await t.pumpAndSettle();
     expect(find.text('Keep the results of an exam'), findsOneWidget);
   });
 

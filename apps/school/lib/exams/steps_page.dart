@@ -20,6 +20,7 @@ import 'steps_ctl.dart';
 import 'steps_days.dart';
 import 'steps_rooms.dart';
 import 'steps_subjects.dart';
+import 'types_data.dart';
 
 const _lastStep = 7;
 const _dayMs = 86400000;
@@ -50,10 +51,13 @@ class _ExamStepsPageState extends State<ExamStepsPage> {
       final term = e == null ? null : hexOf(e['term']);
       final plan = ExamPlan.decode(u?['plan'] as String?);
       final c = StepsCtl(s, exam: widget.exam, term: term, plan: plan, name: (e?['name'] as String?) ?? '', starts: (e?['starts'] as int?) ?? 0, ends: (e?['ends'] as int?) ?? 0, step: ((u?['step'] as int?) ?? 0).clamp(0, _lastStep));
-      if (plan.grades.isEmpty && plan.subjects.isEmpty) {
+      final supp = examTypeOf(e) == typeSupplementary;
+      if (supp && plan.suppExam == null) {
+        c.plan = suppPlan(db, widget.exam!, termNumber: c.termNumber);
+      } else if (plan.grades.isEmpty && plan.subjects.isEmpty) {
         final fresh = startingPlan(db, termNumber: c.termNumber);
         c.plan = fresh;
-      } else {
+      } else if (!supp) {
         refreshPlan(db, plan, c.termNumber);
       }
       return c;
@@ -79,6 +83,8 @@ class _ExamStepsPageState extends State<ExamStepsPage> {
 
   void _go(int to) {
     final c = _c!;
+    // A supplementary exam has no step for the grades: they are those of the exam it is a second chance for.
+    if (c.plan.suppExam != null && to == 1) to = c.step >= 2 ? 0 : 2;
     if (to < 0 || to > _lastStep) return;
     if (c.step == 0 && to > 0 && !c.ready) {
       toast(c.name.trim().isEmpty ? 'Give the exam a name first.' : (c.term == null ? 'Choose the term first.' : 'The last day cannot come before the first day.'), bad: true);
@@ -101,6 +107,8 @@ class _ExamStepsPageState extends State<ExamStepsPage> {
       builder: (context, _) {
         final s = School.of(context);
         final step = c.step;
+        final order = [for (var i = 0; i <= _lastStep; i++) if (!(c.plan.suppExam != null && i == 1)) i];
+        final pos = order.indexOf(step) < 0 ? 0 : order.indexOf(step);
         final issues = checkPlan(s.db, c.plan, starts: c.starts, ends: c.ends, name: c.name, term: c.term);
         final body = switch (step) {
           0 => _nameStep(context),
@@ -116,11 +124,11 @@ class _ExamStepsPageState extends State<ExamStepsPage> {
           title: 'Steps',
           top: wide ? 0 : 22,
           children: [
-            for (var i = 0; i <= _lastStep; i++)
+            for (final i in order)
               Item(
                 icon: i == step ? Icons.radio_button_checked : (issues.any((x) => x.step == i && x.problem) && i <= c.plan.reached ? Icons.warning_amber_rounded : (i < step || i <= c.plan.reached ? Icons.check_circle_outline : Icons.radio_button_unchecked)),
                 tint: i == step ? Tint.ink : (issues.any((x) => x.step == i && x.problem) && i <= c.plan.reached ? Tint.amber : (i <= c.plan.reached ? Tint.teal : Tint.muted)),
-                title: '${i + 1}. ${stepWords[i]}',
+                title: '${order.indexOf(i) + 1}. ${stepWords[i]}',
                 onTap: () => _go(i),
               ),
           ],
@@ -128,15 +136,15 @@ class _ExamStepsPageState extends State<ExamStepsPage> {
         return PopScope(
           canPop: step == 0,
           onPopInvokedWithResult: (popped, _) {
-            if (!popped) _go(step - 1);
+            if (!popped) _go(order[(pos - 1).clamp(0, order.length - 1)]);
           },
           child: DrillPage(
             title: c.name.trim().isEmpty ? 'New exam' : c.name.trim(),
-            subtitle: 'Step ${step + 1} of ${_lastStep + 1} · ${stepWords[step]}',
-            nav: StepNav(first: step == 0, last: step == _lastStep, onPrevious: () => _go(step - 1), onNext: () => _go(step + 1), onSave: () => _make2(context, issues), save: 'Make the exam timetable', nextTip: 'Continue'),
+            subtitle: 'Step ${pos + 1} of ${order.length} · ${stepWords[step]}',
+            nav: StepNav(first: pos == 0, last: pos == order.length - 1, onPrevious: () => _go(order[(pos - 1).clamp(0, order.length - 1)]), onNext: () => _go(order[(pos + 1).clamp(0, order.length - 1)]), onSave: () => _make2(context, issues), save: 'Make the exam timetable', nextTip: 'Continue'),
             rail: wide ? narrow([steps]) : const [],
             children: [
-              if (!wide) _Dots(step: step, count: _lastStep + 1),
+              if (!wide) _Dots(step: pos, count: order.length),
               const SizedBox(height: 14),
               ...body,
             ],

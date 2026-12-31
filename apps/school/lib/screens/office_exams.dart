@@ -15,6 +15,7 @@ import '../ui/scope.dart';
 import 'academics.dart' show scopedTerm;
 import 'exam_marks.dart';
 import '../exams/exam_data.dart' show keptStates, kindKept, kindAutomatic;
+import '../exams/types_data.dart';
 import '../exams/new_exam.dart';
 import 'area_requests.dart' show RequestsRow;
 import 'office.dart';
@@ -95,6 +96,18 @@ List<ReportSet> reportSets(Db db, Object? term) {
   return out;
 }
 
+/// The line under an exam in a list: its type first, then dates and papers (an exam of the types that are not sat has no papers).
+String examMeta(Map<String, Object?> e) {
+  final type = examTypeOf(e);
+  final kind = e['kind'] == kindKept ? (isBlendType(type) ? 'marks kept here' : 'results kept here') : (e['kind'] == kindAutomatic ? (isBlendType(type) ? 'worked out by the app' : 'made by the app') : '');
+  return [
+    typeName(type),
+    if (!isBlendType(type)) dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0),
+    if (!isBlendType(type)) plural((e['papers'] as int?) ?? 0, 'paper'),
+    if (kind.isNotEmpty) kind,
+  ].join(' · ');
+}
+
 /// Which half of the area a term page shows: its exams, or its grades (report cards by class).
 enum ExamsPart { both, exams, grades }
 
@@ -107,11 +120,11 @@ class ExamsArea extends StatelessWidget {
     final s = School.of(context);
     final scoped = scopedTerm(context);
     return SchoolWatch<(String, List<Map<String, Object?>>, List<ReportSet>)>(
-      tables: const {'exams', 'papers', 'reports', 'terms', 'placements'},
+      tables: const {'exams', 'papers', 'reports', 'terms', 'placements', 'exam_sources', 'exam_rules'},
       query: (db, s) {
         final t = scoped ?? currentTerm(db);
         final exams = db.select(
-          'SELECT e.id, e.name, e.starts, e.ends, e.status, e.kind, (SELECT count(*) FROM papers p WHERE p.exam = e.id) AS papers FROM exams e WHERE e.term = ? ORDER BY e.starts',
+          'SELECT e.id, e.name, e.starts, e.ends, e.status, e.kind, e.type, (SELECT count(*) FROM papers p WHERE p.exam = e.id) AS papers FROM exams e WHERE e.term = ? ORDER BY e.starts',
           [t?.id],
         );
         return (t?.name ?? '', exams, reportSets(db, t?.id));
@@ -145,8 +158,14 @@ class ExamsArea extends StatelessWidget {
               ManagedList<Map<String, Object?>>(
                 id: 'exams',
                 what: 'exams',
-                specs: [FilterSpec('state', 'State', [for (var i = 0; i < examStates.length; i++) ('$i', examStates[i])])],
-                rowsFor: (f) => [for (final e in exams) if (f['state'] == null || '${(e['status'] as int?) ?? 0}' == f['state']) e],
+                specs: [
+                  FilterSpec('type', 'Type', [for (final t in const [typeWritten, typeConsolidated, typeSupplementary, typeYear]) ('$t', typeName(t))]),
+                  FilterSpec('state', 'State', [for (var i = 0; i < examStates.length; i++) ('$i', examStates[i])]),
+                ],
+                rowsFor: (f) => [
+                  for (final e in exams)
+                    if ((f['state'] == null || '${(e['status'] as int?) ?? 0}' == f['state']) && (f['type'] == null || '${examTypeOf(e)}' == f['type'])) e,
+                ],
                 keyOf: (e) => hexOf(e['id']),
                 actions: [
                   if (s.access.anywhere('exams', 'delete'))
@@ -155,7 +174,7 @@ class ExamsArea extends StatelessWidget {
                       label: 'Delete',
                       danger: true,
                       done: 'deleted',
-                      reason: (e) => ((e['status'] as int?) ?? 0) == 0 ? null : 'only a draft can be deleted',
+                      reason: (e) => ((e['status'] as int?) ?? 0) == 0 || (examTypeOf(e) != typeWritten && ((e['status'] as int?) ?? 0) < 4) ? null : 'only a draft can be deleted',
                       ask: BulkAsk(title: 'Delete these exams?', yes: 'Delete', names: (e) => (e['name'] as String?) ?? 'Exam'),
                       run: (e) async {
                         deleteExamNow(s, e['id'] as List<int>, (e['name'] as String?) ?? 'the exam');
@@ -186,8 +205,8 @@ class ExamsArea extends StatelessWidget {
                           icon: Icons.description_outlined,
                           tint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.ink,
                           title: (e['name'] as String?) ?? 'Exam',
-                          meta: '${dateRange((e['starts'] as int?) ?? 0, (e['ends'] as int?) ?? 0)} · ${plural((e['papers'] as int?) ?? 0, 'paper')}${e['kind'] == kindKept ? ' · results kept here' : (e['kind'] == kindAutomatic ? ' · made by the app' : '')}',
-                          right: e['kind'] == kindKept ? keptStates[((e['status'] as int?) ?? 0).clamp(0, 4)] : examStates[((e['status'] as int?) ?? 0).clamp(0, 4)],
+                          meta: examMeta(e),
+                          right: isBlendType(examTypeOf(e)) ? (((e['status'] as int?) ?? 0) >= 4 ? 'Finished' : (e['kind'] == kindKept ? 'Keeping marks' : 'Follows its exams')) : (e['kind'] == kindKept ? keptStates[((e['status'] as int?) ?? 0).clamp(0, 4)] : examStates[((e['status'] as int?) ?? 0).clamp(0, 4)]),
                           rightTint: (e['status'] as int? ?? 0) >= 3 ? Tint.teal : Tint.muted,
                           onTap: () => openExam(context, hexOf(e['id'])),
                         ),
@@ -364,7 +383,7 @@ class ClassReportsPage extends StatelessWidget {
           hero: DetailHero(
             leading: const HeroIcon(Icons.groups_outlined),
             title: '${x.cls} · ${x.examName}',
-            subtitle: 'Reports',
+            subtitle: [if (x.exam != null && examTypeOf(s.db.first('SELECT type FROM exams WHERE id = ?', [x.exam])) != typeWritten) typeName(examTypeOf(s.db.first('SELECT type FROM exams WHERE id = ?', [x.exam]))), 'Reports'].join(' · '),
             chips: [ToneChip(x.state, tone: x.allPublished ? Tone.ok : (x.marking ? Tone.wait : Tone.info))],
             closeRoom: false,
           ),

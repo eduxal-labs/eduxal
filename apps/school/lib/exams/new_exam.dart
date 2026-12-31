@@ -12,7 +12,11 @@ import 'auto_exam.dart';
 import 'exam_data.dart';
 import 'kept_page.dart';
 import 'kept_setup.dart';
+import 'blend_page.dart';
+import 'blend_setup.dart';
 import 'steps_page.dart';
+import 'supp_setup.dart';
+import 'types_data.dart';
 
 /// The plus of the list of exams: the choice of kind when the person may make exams that way, else the old way (one paper at a time).
 Future<void> startNewExam(BuildContext context, {required Object? term, required String termName}) async {
@@ -22,10 +26,11 @@ Future<void> startNewExam(BuildContext context, {required Object? term, required
   return go<void>(context, NewExamPage(term: hexOf(term), termName: termName));
 }
 
-/// Opens an exam on the page of its kind.
+/// Opens an exam on the page of its type and kind.
 Future<void> openExam(BuildContext context, String exam) {
   final s = School.of(context);
-  final e = s.db.first('SELECT kind, status FROM exams WHERE id = ?', [bytesOf(exam)]);
+  final e = s.db.first('SELECT kind, status, type FROM exams WHERE id = ?', [bytesOf(exam)]);
+  if (isBlendType(examTypeOf(e))) return go<void>(context, BlendExamPage(exam: exam));
   return switch (examKind(e)) {
     kindKept => go<void>(context, KeptExamPage(exam: exam)),
     kindAutomatic => go<void>(context, AutoExamPage(exam: exam)),
@@ -41,6 +46,7 @@ Future<void> openPaperMarks(BuildContext context, {required String paper, requir
   return go<void>(context, KeptResultsPage(exam: hexOf(e!['id']), stream: stream, paper: paper, view: 1));
 }
 
+/// Making an exam starts with a question: who makes it (two large plain choices), then what kind of exam it is (its type). Each choice says in a line what it is.
 class NewExamPage extends StatelessWidget {
   const NewExamPage({super.key, required this.term, required this.termName});
   final String term;
@@ -53,13 +59,13 @@ class NewExamPage extends StatelessWidget {
       icon: Icons.auto_awesome_outlined,
       title: 'The app makes it',
       words: 'The app makes the questions, the papers and the exam timetable. You print the papers, scan them, and the app marks them.',
-      onTap: () => goReplace<void, void>(context, ExamStepsPage(term: term, termName: termName)),
+      onTap: () => goReplace<void, void>(context, NewExamTypePage(term: term, termName: termName, kind: kindAutomatic)),
     );
     final kept = _Choice(
       icon: Icons.fact_check_outlined,
       title: 'I keep the results',
       words: 'You set and mark the exam yourselves. You only fill in the results, and the app works out the means, grades and positions.',
-      onTap: () => goReplace<void, void>(context, const KeptSetupPage()),
+      onTap: () => goReplace<void, void>(context, NewExamTypePage(term: term, termName: termName, kind: kindKept)),
     );
     return DrillPage(
       title: 'New exam',
@@ -76,6 +82,108 @@ class NewExamPage extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The second question: what kind of exam it is. Four choices, each with a line that says what it is; the choice opens the pages of that type.
+class NewExamTypePage extends StatelessWidget {
+  const NewExamTypePage({super.key, required this.term, required this.termName, required this.kind});
+  final String term;
+  final String termName;
+  final int kind;
+
+  void _next(BuildContext context, int type) {
+    final Widget page = switch ((type, kind)) {
+      (typeWritten, kindAutomatic) => ExamStepsPage(term: term, termName: termName),
+      (typeWritten, _) => const KeptSetupPage(),
+      (typeSupplementary, _) => SuppSetupPage(term: term, termName: termName, kind: kind),
+      _ => BlendSetupPage(term: term, termName: termName, type: type, kind: kind),
+    };
+    goReplace<void, void>(context, page);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    final rows = [for (final t in const [typeWritten, typeConsolidated, typeSupplementary, typeYear]) _TypeRow(type: t, onTap: () => _next(context, t))];
+    return DrillPage(
+      title: 'New exam',
+      subtitle: '$termName · ${kind == kindAutomatic ? 'the app makes it' : 'you keep the results'}',
+      children: [
+        const SizedBox(height: 8),
+        Text('What kind of exam is it?', style: Ex.heading(size: 19)),
+        const SizedBox(height: 14),
+        if (wide)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: rows[0]), const SizedBox(width: 12), Expanded(child: rows[1])]),
+              const SizedBox(height: 12),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: rows[2]), const SizedBox(width: 12), Expanded(child: rows[3])]),
+            ],
+          )
+        else
+          for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 10), child: r),
+        const SizedBox(height: 10),
+        Text(
+          kind == kindAutomatic
+              ? 'The app makes it: for a written test or a supplementary exam it makes the papers and the exam timetable. For a consolidated exam or a year average it works every mark out, and works it out again when a mark in one of its exams changes, until you finish.'
+              : 'You keep the results: you set and mark a written test or a supplementary exam yourselves. For a consolidated exam or a year average the app starts you with the marks worked out from its exams, and you type or import your own.',
+          style: Ex.text(size: 13, color: kMuted, height: 1.4),
+        ),
+      ],
+    );
+  }
+}
+
+class _TypeRow extends StatelessWidget {
+  const _TypeRow({required this.type, required this.onTap});
+  final int type;
+  final VoidCallback onTap;
+
+  static IconData _icon(int t) => switch (t) {
+    typeConsolidated => Icons.layers_outlined,
+    typeSupplementary => Icons.replay_outlined,
+    typeYear => Icons.calendar_month_outlined,
+    _ => Icons.description_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '${typeName(type)}. ${typeLine(type)}',
+    excludeSemantics: true,
+    child: Material(
+      color: Ex.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: kCardBorder)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(_icon(type), size: 24, color: Ex.ink),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(typeName(type), style: Ex.heading(size: 16)),
+                      const SizedBox(height: 2),
+                      Text(typeLine(type), style: Ex.text(size: 13.5, color: kBody, height: 1.35)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Choice extends StatelessWidget {
