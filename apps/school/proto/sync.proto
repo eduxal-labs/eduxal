@@ -91,4 +91,6 @@ enum Relation {
   RELATION_STUDENT = 10; // The student they are, their class and teachers
   RELATION_BELONGS = 11; // Departments they are a member of
   RELATION_HEADS = 12; // Departments they head, and the departments under them
+  RELATION_DEPUTIES = 13; // Departments they are deputy of, and the departments under them
+  RELATION_DEPUTY = 14; // Departments they are deputy of, and the staff in them
 }

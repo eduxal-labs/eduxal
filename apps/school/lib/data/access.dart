@@ -57,6 +57,8 @@ abstract final class Rel {
   static const student = 10;
   static const belongs = 11;
   static const heads = 12;
+  static const deputies = 13;
+  static const deputy = 14;
 }
 
 /// What one relationship covers for this user. `universal` true = everything, false = nothing
@@ -342,10 +344,12 @@ class Access {
             f.departments.addAll([for (final r in db.select('SELECT department FROM assignments WHERE staff = ? AND head = 1', [me])) hexOf(r['department'])]);
           case Rel.belongs:
             f.departments.addAll([for (final r in db.select('SELECT department FROM assignments WHERE staff = ?', [me])) hexOf(r['department'])]);
-          case Rel.heads:
-            // the departments they head, and every one beneath them
+          case Rel.deputy:
+            f.departments.addAll([for (final r in db.select('SELECT department FROM assignments WHERE staff = ? AND deputy = 1', [me])) hexOf(r['department'])]);
+          case Rel.heads || Rel.deputies:
+            // the departments they head (or are deputy of), and every one beneath them
             final parent = {for (final r in db.select('SELECT id, parent FROM departments WHERE parent IS NOT NULL')) hexOf(r['id']): hexOf(r['parent'])};
-            final mine = {for (final r in db.select('SELECT department FROM assignments WHERE staff = ? AND head = 1', [me])) hexOf(r['department'])};
+            final mine = {for (final r in db.select('SELECT department FROM assignments WHERE staff = ? AND ${id == Rel.heads ? 'head' : 'deputy'} = 1', [me])) hexOf(r['department'])};
             f.departments.addAll(mine);
             for (final d in parent.keys) {
               String? up = d;

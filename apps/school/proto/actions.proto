@@ -144,6 +144,7 @@ enum Resource {
   RESOURCE_DEPT_MINUTES = 209;
   RESOURCE_DEPT_TASKS = 210;
   RESOURCE_DEPT_RECORDS = 211;
+  RESOURCE_DEPT_ENTRIES = 214;
   RESOURCE_ACCOUNTS = 220;
   RESOURCE_JOURNALS = 221;
   RESOURCE_JLINES = 222;
@@ -334,10 +335,13 @@ enum AssignmentsAction {
   ASSIGNMENTS_ADD = 1; // Add to department
   ASSIGNMENTS_REMOVE = 2; // Remove
   ASSIGNMENTS_HEAD = 3; // Set or unset head
+  ASSIGNMENTS_RANK = 4; // Make member, deputy or head
 }
 message AssignmentsAdd {
   bytes staff = 1; // 12-byte id
   bytes department = 2; // 12-byte id
+  optional sint64 rank = 3;
+  optional sint64 demote = 4;
 }
 message AssignmentsRemove {
   bytes staff = 1; // 12-byte id
@@ -347,6 +351,12 @@ message AssignmentsHead {
   bytes staff = 1; // 12-byte id
   bytes department = 2; // 12-byte id
   bool head = 3;
+}
+message AssignmentsRank {
+  bytes staff = 1; // 12-byte id
+  bytes department = 2; // 12-byte id
+  sint64 rank = 3;
+  optional sint64 demote = 4;
 }
 
 // ---- roles (6) ----
@@ -3426,6 +3436,7 @@ enum DeptMinutesAction {
   DEPT_MINUTES_SAVE = 2; // Save a draft
   DEPT_MINUTES_PUBLISH = 3; // Publish
   DEPT_MINUTES_DISCARD = 4; // Discard a draft
+  DEPT_MINUTES_WRITE = 5; // Save a draft of entries
 }
 message DeptMinutesSave {
   bytes id = 1; // 12-byte id
@@ -3445,6 +3456,22 @@ message DeptMinutesPublish {
 }
 message DeptMinutesDiscard {
   bytes id = 1; // 12-byte id
+}
+message DeptMinutesWrite {
+  bytes id = 1; // 12-byte id
+  bytes meeting = 2; // 12-byte id
+  message EntriesItem {
+    bytes id = 1; // 12-byte id
+    sint64 pos = 2;
+    optional bytes person = 3; // 12-byte id
+    string said = 4;
+    sint64 kind = 5;
+    optional bytes who = 6; // 12-byte id
+    optional sint64 due = 7; // ms since 1970
+    sint64 at = 8; // ms since 1970
+  }
+  repeated EntriesItem entries = 3;
+  repeated bytes removed = 4; // 12-byte id
 }
 
 // ---- dept_tasks (210) ----
@@ -3484,6 +3511,12 @@ message DeptRecordsEdit {
 }
 message DeptRecordsRemove {
   bytes id = 1; // 12-byte id
+}
+
+// ---- dept_entries (214) ----
+enum DeptEntriesAction {
+  DEPT_ENTRIES_LIST = 0; // List (read)
+  DEPT_ENTRIES_DRAFTS = 1; // View drafts (read)
 }
 
 // ---- accounts (220) ----

@@ -6,6 +6,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/access.dart';
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -13,13 +14,15 @@ import '../ui/filters.dart';
 import '../ui/kit.dart';
 import '../ui/managed_list.dart';
 import '../ui/selection.dart';
-import '../ui/person_row.dart';
 import '../ui/scope.dart';
 import 'grades_class.dart' show confirmDelete;
-import 'office_a_common.dart';
 import 'office_a_people.dart';
 import 'office_b_common.dart' show inform;
 import 'department_work.dart';
+import 'dept_kit.dart';
+import 'dept_people.dart';
+import '../ui/tabs_row.dart';
+import '../ui/photo.dart' show UserPhoto;
 import 'office_people.dart' show peopleTables;
 
 /// The icon of a department, and of adding one (+ joined with it).
@@ -27,19 +30,23 @@ const departmentIcon = LucideIcons.folderTree;
 const departmentAddIcon = LucideIcons.folderPlus;
 
 class DeptRow {
-  const DeptRow(this.id, this.name, this.description, this.parent, this.members, this.head);
+  const DeptRow(this.id, this.name, this.description, this.parent, this.members, this.head, [this.deputies = const []]);
   final String id;
   final String name;
   final String? description;
   final String? parent;
   final int members;
   final String? head;
+
+  /// The names of its deputies.
+  final List<String> deputies;
 }
 
 List<DeptRow> departmentsOf(Db db) => [
   for (final r in db.select(
     'SELECT d.id, d.name, d.description, d.parent, (SELECT count(*) FROM assignments a WHERE a.department = d.id) AS members, '
-    '(SELECT u.name FROM assignments a JOIN users u ON u.id = a.staff WHERE a.department = d.id AND a.head = 1 LIMIT 1) AS head '
+    '(SELECT u.name FROM assignments a JOIN users u ON u.id = a.staff WHERE a.department = d.id AND a.head = 1 LIMIT 1) AS head, '
+    "(SELECT group_concat(u.name, char(1)) FROM assignments a JOIN users u ON u.id = a.staff WHERE a.department = d.id AND a.deputy = 1) AS deputies "
     'FROM departments d ORDER BY d.name',
   ))
     DeptRow(
@@ -49,6 +56,7 @@ List<DeptRow> departmentsOf(Db db) => [
       r['parent'] == null ? null : hexOf(r['parent']),
       (r['members'] as int?) ?? 0,
       r['head'] as String?,
+      [for (final x in '${r['deputies'] ?? ''}'.split('\u0001')) if (x.isNotEmpty) x],
     ),
 ];
 
@@ -125,7 +133,7 @@ class DepartmentsTab extends StatelessWidget {
               item: Item(
                 icon: departmentIcon,
                 title: d.parent == null ? d.name : departmentPath(s.db, d.id),
-                meta: [plural(d.members, 'member'), if (d.head != null) 'Head: ${d.head}'].join(' · '),
+                meta: [plural(d.members, 'member'), if (d.head != null) 'Head: ${d.head}', if (d.deputies.isNotEmpty) d.deputies.length == 1 ? 'Deputy: ${d.deputies.first}' : '${d.deputies.length} deputies'].join(' · '),
                 onTap: () => go(context, DepartmentPage(id: d.id)),
               ),
             ),
@@ -152,12 +160,13 @@ void deleteDepartment(SchoolCtx s, String id, String name) {
   );
 }
 
-/// One department: its members (with the head), what sits under it, and edit / move / delete.
+/// One department: its people (the head and deputies first), its meetings and its requests, and what sits under it. Rename, move and delete are the
+/// icons at the top; adding is the icon at the far right of the tabs row (a round button at the bottom right of a phone).
 class DepartmentPage extends StatefulWidget {
   const DepartmentPage({super.key, required this.id, this.tab});
   final String id;
 
-  /// The tab to open on: members, meetings, records or requests.
+  /// The tab to open on: members, meetings or requests.
   final String? tab;
 
   @override
@@ -166,13 +175,12 @@ class DepartmentPage extends StatefulWidget {
 
 class _DepartmentPageState extends State<DepartmentPage> {
   String get id => widget.id;
-  late String tab = widget.tab ?? 'members';
+  late String tab = widget.tab == 'records' ? 'members' : (widget.tab ?? 'members');
 
-  /// What this person may see of a department besides its members: Meetings, Records, Requests.
+  /// What this person may see of a department besides its members: Meetings and Requests.
   List<(String, String)> _tabs(SchoolCtx s) => [
     ('members', 'Members'),
     if (s.access.anywhere('dept_meetings', 'list')) ('meetings', 'Meetings'),
-    if (s.access.anywhere('dept_records', 'all') || s.access.anywhere('dept_records', 'list')) ('records', 'Records'),
     if (s.access.anywhere('purchases', 'list') || s.access.anywhere('purchases', 'create')) ('requests', 'Requests'),
   ];
 
@@ -181,173 +189,167 @@ class _DepartmentPageState extends State<DepartmentPage> {
     final s = School.of(context);
     final key = bytesOf(id);
     return SchoolWatch(
-      tables: peopleTables,
+      tables: {...peopleTables, 'dept_records', 'dept_meetings'},
       query: (db, s) => (
         d: db.first('SELECT name, description, parent FROM departments WHERE id = ?', [key]),
-        members: db.select(
-          'SELECT a.staff, a.head, u.name, st.title FROM assignments a JOIN users u ON u.id = a.staff LEFT JOIN staff st ON st.user = a.staff WHERE a.department = ? ORDER BY a.head DESC, u.name',
-          [key],
-        ),
+        members: deptMembers(db, id),
         under: db.select('SELECT id, name FROM departments WHERE parent = ? ORDER BY name', [key]),
         roles: db.count('SELECT count(*) FROM relations WHERE kind = 1 AND holder = ?', [key]),
         staff: db.count('SELECT count(*) FROM staff WHERE user NOT IN (SELECT staff FROM assignments WHERE department = ?)', [key]),
+        records: db.count('SELECT count(*) FROM dept_records WHERE department = ?', [key]),
       ),
       builder: (context, x) {
         final d = x.d;
         if (d == null) {
-          return const DrillPage(
-            title: 'Department',
-            children: [Note('This department is no longer on this device.', tint: Tint.muted)],
-          );
+          return const DrillPage(title: 'Department', children: [Note('This department is no longer on this device.', tint: Tint.muted)]);
         }
         final name = d['name'] as String;
         final a = s.access;
-        final canAdd = a.anywhere('assignments', 'add') && x.staff > 0;
-        final canRemove = a.anywhere('assignments', 'remove');
-        final canHead = a.anywhere('assignments', 'head');
+        final here = (scope: Scope.department, object: id);
+        final canAdd = a.can('assignments', 'add', [here]) && x.staff > 0;
         final parent = d['parent'] == null ? null : hexOf(d['parent']);
+        final tabs = _tabs(s);
+        final shown = tabs.any((t) => t.$1 == tab) ? tab : 'members';
+        final add = switch (shown) {
+          'members' when canAdd => AddAction('Add someone', () => addToThisDepartment(context, dept: id, deptName: name), icon: LucideIcons.userPlus),
+          'meetings' when a.canFully('dept_meetings', 'plan', [here]) => AddAction('Plan a meeting', () => planMeeting(context, id, name), icon: LucideIcons.calendarPlus),
+          'requests' when mayAsk(s) => AddAction('Ask for something', () => askFinance(context, id, name), icon: LucideIcons.filePlus),
+          _ => null,
+        };
         return DrillPage(
           title: name,
           subtitle: parent == null ? (d['description'] as String?) : 'Under ${departmentPath(s.db, parent)}',
+          fab: phoneAdd(context, add),
           actions: [
-            if (a.anywhere('departments', 'edit'))
-              Tip(icon: LucideIcons.pencil, label: 'Rename or describe', onPressed: () => _edit(context, name, d['description'] as String?)),
-            if (a.anywhere('departments', 'move'))
-              Tip(icon: LucideIcons.folderInput, label: 'Put under another department', onPressed: () => _move(context, name, parent)),
+            if (a.anywhere('departments', 'edit')) DeptIcon(icon: LucideIcons.pencil, tooltip: 'Rename or describe', onPressed: () => _edit(context, name, d['description'] as String?)),
+            if (a.anywhere('departments', 'move')) DeptIcon(icon: LucideIcons.folderInput, tooltip: 'Put under another department', onPressed: () => _move(context, name, parent)),
             if (a.anywhere('departments', 'delete'))
               Padding(
-                padding: EdgeInsets.only(right: isWide(context) ? 0 : 12, left: 4),
-                child: Tip(
-                  icon: LucideIcons.trash2,
-                  label: 'Delete $name',
-                  danger: true,
-                  onPressed: () => _delete(context, name, x.under.length, x.members, x.roles),
-                ),
+                padding: EdgeInsets.only(right: isWide(context) ? 0 : 8),
+                child: DeptIcon(icon: LucideIcons.trash2, tooltip: 'Delete $name', danger: true, onPressed: () => _delete(context, name, x.under.length, x.members.length, x.roles)),
               ),
           ],
           children: [
-            if (_tabs(s).length > 1)
-              Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: Segments<String>(
-                  items: _tabs(s),
-                  value: _tabs(s).any((t) => t.$1 == tab) ? tab : 'members',
-                  expand: false,
-                  onChanged: (v) => setState(() => tab = v),
-                ),
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: TabsRow(
+                tabs: tabs.length > 1 ? Segments<String>(items: tabs, value: shown, expand: false, onChanged: (v) => setState(() => tab = v)) : null,
+                add: add,
               ),
-            if (tab == 'meetings') DepartmentMeetings(dept: id, name: name),
-            if (tab == 'records') DepartmentRecords(dept: id, name: name),
-            if (tab == 'requests') DepartmentRequests(dept: id, name: name),
-            if (tab == 'members' || !_tabs(s).any((t) => t.$1 == tab)) ...[
-              if (parent != null && d['description'] != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(d['description'] as String, style: Ex.text(size: 14, color: kMuted)),
-                ),
-              ManagedList<Map<String, Object?>>(
-                id: 'department-members',
-                what: 'members',
-                rowsFor: (f) => x.members,
-                keyOf: (m) => hexOf(m['staff']),
-                actions: [
-                  if (canRemove)
-                    BulkAction<Map<String, Object?>>(
-                      icon: Icons.person_remove_outlined,
-                      label: 'Take out',
-                      danger: true,
-                      done: 'taken out',
-                      ask: BulkAsk(title: 'Take out of $name?', yes: 'Take out', names: (m) => m['name'] as String),
-                      run: (m) async {
-                        s.sync.act(
-                          'assignments',
-                          'remove',
-                          AssignmentsRemove(staff: m['staff'] as List<int>, department: bytesOf(id)),
-                          what: 'Take ${m['name']} out of $name',
-                          local: (l) => l.remove('assignments', {'staff': m['staff'], 'department': bytesOf(id)}),
-                        );
-                        return null;
-                      },
-                    ),
-                ],
-                empty: Group(
-                  title: 'Members',
-                  top: 18,
-                  empty: 'Nobody in this department yet.',
-                  trailing: canAdd ? PlusButton(tooltip: 'Add someone to $name', icon: LucideIcons.userPlus, onPressed: () => _addMember(context, name)) : null,
-                  children: const [],
-                ),
-                builder: (context, members, sel) => Group(
-                  title: 'Members',
-                  count: members.length,
-                  top: 18,
-                  trailing: canAdd ? PlusButton(tooltip: 'Add someone to $name', icon: LucideIcons.userPlus, onPressed: () => _addMember(context, name)) : null,
-                  children: [
-                    for (final m in members)
-                      SelectableItem(
-                        id: hexOf(m['staff']),
-                        item: Item(
-                          icon: Icons.person_outline,
-                          leading: PersonPhoto(kind: PersonKind.user, id: hexOf(m['staff']), name: m['name'] as String, size: 36),
-                          title: m['name'] as String,
-                          tag: m['head'] == 1 ? 'Head' : null,
-                          tagTint: Tint.teal,
-                          meta: (m['title'] as String?) ?? 'Staff',
-                          onTap: () => go(context, PersonPage(user: hexOf(m['staff']))),
-                          trailing: canHead || canRemove
-                              ? Tip(
-                                  icon: Icons.more_horiz,
-                                  label: 'Head or remove',
-                                  size: 16,
-                                  onPressed: () => departmentMember(
-                                    context,
-                                    user: hexOf(m['staff']),
-                                    name: m['name'] as String,
-                                    dept: id,
-                                    deptName: name,
-                                    head: m['head'] == 1,
-                                    canHead: canHead,
-                                    canRemove: canRemove,
-                                  ),
-                                )
-                              : null,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (x.under.isNotEmpty || a.anywhere('departments', 'create'))
-                Group(
-                  title: 'Within $name',
-                  count: x.under.length,
-                  empty: 'No department sits under this one.',
-                  trailing: a.anywhere('departments', 'create')
-                      ? PlusButton(
-                          tooltip: 'Create a department under $name',
-                          icon: departmentAddIcon,
-                          onPressed: () => createDepartment(context, parent: id),
-                          make: const Make('departments'),
-                        )
-                      : null,
-                  children: [
-                    for (final u in x.under)
-                      Item(
-                        icon: departmentIcon,
-                        title: u['name'] as String,
-                        onTap: () => go(context, DepartmentPage(id: hexOf(u['id']))),
-                      ),
-                  ],
-                ),
-              if (x.roles > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: Note('${plural(x.roles, 'role')} given to $name reach everyone in it.', tint: Tint.muted),
-                ),
-            ],
+            ),
+            if (shown == 'meetings') DepartmentMeetings(dept: id, name: name),
+            if (shown == 'requests') DepartmentRequests(dept: id, name: name),
+            if (shown == 'members') ..._members(context, s, x, name, parent, d['description'] as String?, here),
           ],
         );
       },
     );
+  }
+
+  List<Widget> _members(BuildContext context, SchoolCtx s, dynamic x, String name, String? parent, String? description, Place here) {
+    final a = s.access;
+    final List<DeptMember> people = x.members;
+    final canRank = mayRank(s, id);
+    final canRemove = a.can('assignments', 'remove', [here]);
+    final canAdd = a.can('assignments', 'add', [here]) && (x.staff as int) > 0;
+    return [
+      if (parent != null && description != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(description, style: Ex.text(size: 14, color: kMuted))),
+      ManagedList<DeptMember>(
+        id: 'department-members',
+        what: 'members',
+        rowsFor: (f) => people,
+        keyOf: (m) => m.id,
+        actions: [
+          if (canRemove)
+            BulkAction<DeptMember>(
+              icon: Icons.person_remove_outlined,
+              label: 'Take out',
+              danger: true,
+              done: 'taken out',
+              reason: (m) => m.rank != Rank.member && !canRank ? 'only someone who may choose heads and deputies takes them out' : null,
+              ask: BulkAsk(title: 'Take out of $name?', yes: 'Take out', names: (m) => m.name),
+              run: (m) async {
+                s.sync.act(
+                  'assignments',
+                  'remove',
+                  AssignmentsRemove(staff: bytesOf(m.id), department: bytesOf(id)),
+                  what: 'Take ${m.name} out of $name',
+                  local: (l) => l.remove('assignments', {'staff': bytesOf(m.id), 'department': bytesOf(id)}),
+                );
+                return null;
+              },
+            ),
+        ],
+        empty: Group(title: 'Members', top: 18, empty: 'Nobody in this department yet.', children: const []),
+        builder: (context, members, sel) => Group(
+          title: 'Members',
+          count: members.length,
+          top: 18,
+          children: [
+            for (final m in members)
+              SelectableItem(
+                id: m.id,
+                item: Item(
+                  icon: Icons.person_outline,
+                  leading: UserPhoto(user: m.id, name: m.name, size: 40),
+                  title: m.name,
+                  tag: rankTag(m.rank),
+                  tagTint: rankTint(m.rank),
+                  meta: m.title ?? 'Staff',
+                  onTap: () => go(context, PersonPage(user: m.id)),
+                  trailing: canRank || mayTakeOut(s, id, m)
+                      ? DeptIcon(
+                          icon: Icons.more_horiz,
+                          tooltip: 'Change what ${m.name} is, or take out',
+                          onPressed: () => departmentMember(context, user: m.id, name: m.name, dept: id, deptName: name, rank: m.rank),
+                        )
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      ),
+      if (canAdd && people.isEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Align(alignment: Alignment.centerLeft, child: DeptButton('Add someone', icon: LucideIcons.userPlus, onPressed: () => addToThisDepartment(context, dept: id, deptName: name)))),
+      if ((x.under as List).isNotEmpty || a.anywhere('departments', 'create'))
+        Group(
+          title: 'Within $name',
+          count: (x.under as List).length,
+          empty: 'No department sits under this one.',
+          top: 24,
+          trailing: a.anywhere('departments', 'create')
+              ? MakeAnchor(
+                  make: const Make('departments'),
+                  onManual: () => createDepartment(context, parent: id),
+                  manualTip: 'Create a department under $name',
+                  builder: (c, press) => DeptIcon(icon: departmentAddIcon, tooltip: 'Create a department under $name', onPressed: press),
+                )
+              : null,
+          children: [
+            for (final u in (x.under as List<Map<String, Object?>>)) Item(icon: departmentIcon, title: u['name'] as String, onTap: () => go(context, DepartmentPage(id: hexOf(u['id'])))),
+          ],
+        ),
+      if ((x.roles as int) > 0) Padding(padding: const EdgeInsets.only(top: 14), child: Note('${plural(x.roles as int, 'role')} given to $name reach everyone in it.', tint: Tint.muted)),
+      if ((x.records as int) > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: InkWell(
+            onTap: () => go(context, DepartmentRecordsPage(dept: id, name: name)),
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  const Icon(Icons.description_outlined, size: 18, color: kMuted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('${plural(x.records as int, 'record')} written before', style: Ex.text(size: 13.5, color: kMuted))),
+                  Text('Read', style: Ex.text(size: 13.5, color: Ex.tealInk, weight: FontWeight.w600)),
+                  const Icon(Icons.chevron_right, size: 18, color: Ex.faint),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ];
   }
 
   Future<void> _edit(BuildContext context, String name, String? description) async {
@@ -409,7 +411,7 @@ class _DepartmentPageState extends State<DepartmentPage> {
     done(to.isEmpty ? '$name is on its own now.' : '$name is now under ${departmentPath(s.db, to)}.', offline: !s.sync.online);
   }
 
-  Future<void> _delete(BuildContext context, String name, int under, List<Map<String, Object?>> members, int roles) async {
+  Future<void> _delete(BuildContext context, String name, int under, int members, int roles) async {
     final s = School.of(context);
     if (under > 0) {
       await inform(
@@ -419,7 +421,7 @@ class _DepartmentPageState extends State<DepartmentPage> {
       );
       return;
     }
-    final goes = [if (members.isNotEmpty) '${plural(members.length, 'member')} leave it', if (roles > 0) '${plural(roles, 'role')} given through it end'];
+    final goes = [if (members > 0) '${plural(members, 'member')} leave it', if (roles > 0) '${plural(roles, 'role')} given through it end'];
     final ok = await confirmDelete(
       context,
       name: name,
@@ -435,7 +437,7 @@ class _DepartmentPageState extends State<DepartmentPage> {
       DepartmentsDelete(id: bytesOf(id)),
       what: 'Delete the $name department',
       local: (l) {
-        for (final m in members) {
+        for (final m in s.db.select('SELECT staff FROM assignments WHERE department = ?', [bytesOf(id)])) {
           l.remove('assignments', {'staff': m['staff'], 'department': bytesOf(id)});
         }
         l.remove('departments', {'id': bytesOf(id)});
@@ -445,100 +447,6 @@ class _DepartmentPageState extends State<DepartmentPage> {
     if (context.mounted) Navigator.of(context).maybePop();
   }
 
-  Future<void> _addMember(BuildContext context, String name) async {
-    final s = School.of(context);
-    final people = s.db.select(
-      'SELECT st.user, u.name, st.title FROM staff st JOIN users u ON u.id = st.user LEFT JOIN memberships m ON m.user = st.user '
-      'WHERE (m.status IS NULL OR m.status IN (0, 1)) AND st.user NOT IN (SELECT staff FROM assignments WHERE department = ?) ORDER BY u.name',
-      [bytesOf(id)],
-    );
-    final pick = await pickOne<String>(
-      context,
-      title: 'Add to $name',
-      options: [for (final p in people) (hexOf(p['user']), p['name'] as String, p['title'] as String?)],
-    );
-    if (pick == null || !context.mounted) return;
-    _assign(s, pick, people.firstWhere((p) => hexOf(p['user']) == pick)['name'] as String, id, name);
-  }
-}
-
-void _assign(SchoolCtx s, String user, String name, String dept, String deptName) {
-  s.sync.act(
-    'assignments',
-    'add',
-    AssignmentsAdd(staff: bytesOf(user), department: bytesOf(dept)),
-    what: 'Add $name to $deptName',
-    local: (l) => l.put('assignments', {'staff': bytesOf(user), 'department': bytesOf(dept), 'head': 0, 'created': DateTime.now().millisecondsSinceEpoch}),
-  );
-  done('$name is now in $deptName.', offline: !s.sync.online);
-}
-
-/// From a person's page: pick a department to add them to.
-Future<void> addToDepartment(BuildContext context, {required String user, required String name}) async {
-  final s = School.of(context);
-  final mine = {
-    for (final r in s.db.select('SELECT department FROM assignments WHERE staff = ?', [bytesOf(user)])) hexOf(r['department']),
-  };
-  final options = [
-    for (final d in departmentsOf(s.db))
-      if (!mine.contains(d.id)) (d.id, departmentPath(s.db, d.id), plural(d.members, 'member')),
-  ];
-  final pick = await pickOne<String>(context, title: 'Add $name to', options: options);
-  if (pick == null || !context.mounted) return;
-  _assign(s, user, name, pick, departmentPath(s.db, pick));
-}
-
-/// A member of a department: make or stop being its head, or take them out of it.
-Future<void> departmentMember(
-  BuildContext context, {
-  required String user,
-  required String name,
-  required String dept,
-  required String deptName,
-  required bool head,
-  required bool canHead,
-  required bool canRemove,
-}) async {
-  final s = School.of(context);
-  final pick = canHead && canRemove
-      ? await pickOne<int>(
-          context,
-          title: '$name in $deptName',
-          options: [
-            (0, head ? 'No longer the head' : 'Make head of $deptName', null),
-            (1, 'Take out of $deptName', 'Roles given to the department stop reaching them'),
-          ],
-        )
-      : (canHead ? 0 : 1);
-  if (pick == null || !context.mounted) return;
-  final pk = {'staff': bytesOf(user), 'department': bytesOf(dept)};
-  if (pick == 0) {
-    s.sync.act(
-      'assignments',
-      'head',
-      AssignmentsHead(staff: bytesOf(user), department: bytesOf(dept), head: !head),
-      what: head ? '$name is no longer head of $deptName' : 'Make $name head of $deptName',
-      local: (l) => l.put('assignments', {...pk, 'head': head ? 0 : 1}),
-    );
-    done(head ? '$name is no longer the head.' : '$name is now head of $deptName.', offline: !s.sync.online);
-    return;
-  }
-  final ok = await confirm(
-    context,
-    title: 'Take $name out of $deptName?',
-    body: 'They stay on the staff. Roles given to $deptName stop reaching them.',
-    yes: 'Remove',
-    danger: true,
-  );
-  if (!ok || !context.mounted) return;
-  s.sync.act(
-    'assignments',
-    'remove',
-    AssignmentsRemove(staff: bytesOf(user), department: bytesOf(dept)),
-    what: 'Take $name out of $deptName',
-    local: (l) => l.remove('assignments', pk),
-  );
-  done('$name is no longer in $deptName.', offline: !s.sync.online);
 }
 
 /// Creates a department, optionally under another.
@@ -557,8 +465,9 @@ Future<void> createDepartment(BuildContext context, {String? parent}) async {
     ],
     onSubmit: (v) async {
       final name = v.text('name')!;
-      if (s.db.count('SELECT count(*) FROM departments WHERE name = ?', [name]) > 0)
+      if (s.db.count('SELECT count(*) FROM departments WHERE name = ?', [name]) > 0) {
         throw ApiError(409, 'name_taken', 'There is already a department called $name.');
+      }
       final under = parent ?? v.text('parent');
       final id = newId();
       s.sync.act(

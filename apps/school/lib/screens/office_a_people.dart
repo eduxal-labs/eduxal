@@ -32,6 +32,8 @@ import 'office_a_existing.dart';
 import 'office_a_grant.dart';
 import 'office_people.dart';
 import 'office_departments.dart';
+import 'dept_kit.dart';
+import 'dept_people.dart';
 import 'office_b_common.dart' show inform;
 
 String _key(SchoolCtx s) => 'officea:invites:${s.id}';
@@ -519,7 +521,7 @@ class PersonPage extends StatelessWidget {
           [now, id, id],
         ),
         teaches: db.select('SELECT a.stream, s.name AS subject, a.weekly FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? AND $openClass ORDER BY s.name', [id]),
-        depts: db.select('SELECT d.id, d.name, a.head FROM assignments a JOIN departments d ON d.id = a.department WHERE a.staff = ? ORDER BY d.name', [id]),
+        depts: db.select('SELECT d.id, d.name, a.head, a.deputy FROM assignments a JOIN departments d ON d.id = a.department WHERE a.staff = ? ORDER BY d.name', [id]),
         waiting: waitingIds(db, 'relations'),
         owners: db.count('SELECT count(*) FROM memberships WHERE owner = 1 AND status = 1'),
         allDepts: db.count('SELECT count(*) FROM departments'),
@@ -605,17 +607,18 @@ class PersonPage extends StatelessWidget {
           children: [for (final n in mine) Item(icon: Icons.menu_book_outlined, title: n, meta: 'Trained to teach it, in every grade')],
         );
         final canAssign = s.access.anywhere('assignments', 'add') && d.allDepts > d.depts.length && p['created'] != null;
-        final canUnassign = s.access.anywhere('assignments', 'remove');
-        final canHead = s.access.anywhere('assignments', 'head');
         final depts = Group(
           title: 'Departments',
           count: d.depts.length,
           empty: 'Not in a department.',
           trailing: canAssign
-              ? PlusButton(
-                  tooltip: 'Add to a department',
+              ? DeptIcon(
+                  tooltip: 'Add to departments',
                   icon: LucideIcons.building2,
-                  onPressed: () => addToDepartment(context, user: user, name: name),
+                  onPressed: () {
+                    final mine = {for (final dp in d.depts) hexOf(dp['id'])};
+                    addToDepartments(context, user: user, name: name, choices: [for (final x in departmentsOf(s.db)) if (!mine.contains(x.id)) (id: x.id, name: x.name, path: departmentPath(s.db, x.id))]);
+                  },
                 )
               : null,
           children: [
@@ -623,19 +626,18 @@ class PersonPage extends StatelessWidget {
               Item(
                 icon: Icons.apartment_outlined,
                 title: dp['name'] as String,
-                meta: dp['head'] == 1 ? 'Head of department' : 'Member of the department',
-                onTap: canHead || canUnassign
-                    ? () => departmentMember(
-                        context,
-                        user: user,
-                        name: name,
-                        dept: hexOf(dp['id']),
-                        deptName: dp['name'] as String,
-                        head: dp['head'] == 1,
-                        canHead: canHead,
-                        canRemove: canUnassign,
-                      )
-                    : null,
+                tag: rankTag(Rank.of(dp['head'], dp['deputy'])),
+                tagTint: rankTint(Rank.of(dp['head'], dp['deputy'])),
+                meta: switch (Rank.of(dp['head'], dp['deputy'])) {
+                  Rank.head => 'Head of the department',
+                  Rank.deputy => 'Deputy of the department',
+                  Rank.member => 'Member of the department',
+                },
+                onTap: () {
+                  final dept = hexOf(dp['id']), rank = Rank.of(dp['head'], dp['deputy']);
+                  if (!mayRank(s, dept) && !(s.access.can('assignments', 'remove', [(scope: Scope.department, object: dept)]) && rank == Rank.member)) return;
+                  departmentMember(context, user: user, name: name, dept: dept, deptName: dp['name'] as String, rank: rank);
+                },
               ),
           ],
         );
