@@ -95,11 +95,15 @@ void main() {
     final s = await timetableSchool(owner: false);
     insertRow(s.db, 'students', {'id': idOf(90), 'name': 'Amina Noor', 'number': 1, 'gender': 0, 'created': now0, 'updated': now0});
     insertRow(s.db, 'placements', {'stream': Ids.blue, 'student': idOf(90), 'joined': now0, 'left': null});
-    await pumpPage(t, s, child.TimetablePage(kid: hexOf(idOf(90))), size: const Size(1280, 900));
+    await pumpPage(t, s, child.TimetablePage(kid: hexOf(idOf(90))), size: const Size(1920, 1000));
     expect(find.byType(TtGridBox), findsOneWidget);
     expect(find.text('Monday'), findsWidgets);
     expect(find.text('Mathematics'), findsWidgets);
     expect(find.text('Tom O.'), findsWidgets, reason: 'the teacher is named');
+    expect(t.takeException(), isNull);
+    // in a narrower window the whole week is made smaller, and the boxes say less: the short code of the subject
+    await pumpPage(t, s, child.TimetablePage(kid: hexOf(idOf(90))), size: const Size(1024, 900));
+    expect(find.text('MATH'), findsWidgets);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 10));

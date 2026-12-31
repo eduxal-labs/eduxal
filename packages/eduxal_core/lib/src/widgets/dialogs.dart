@@ -23,7 +23,38 @@ bool _hostMounted = false;
 
 /// MaterialApp(builder: toastHost): draws toasts above all routes, so they show over side sheets and dialogs
 /// (a ScaffoldMessenger snackbar sits under them on wide screens).
-Widget toastHost(BuildContext context, Widget? child) => Stack(children: [child ?? const SizedBox.shrink(), const _ToastLayer()]);
+/// On Android it also keeps the whole app clear of the phone's own buttons ([_ClearOfButtons]).
+Widget toastHost(BuildContext context, Widget? child) => _ClearOfButtons(child: Stack(children: [child ?? const SizedBox.shrink(), const _ToastLayer()]));
+
+/// Android draws an app under the phone's back, home and recents buttons, and what lies there cannot be tapped. Every page, sheet, dialog and
+/// message ends above them (beside them when the phone is on its side), so no page has to think of it; the strip under the buttons is
+/// white, as the app's own bar. While the keyboard is open, or a video fills the screen, there is no strip.
+class _ClearOfButtons extends StatelessWidget {
+  const _ClearOfButtons({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Theme.of(context).platform != TargetPlatform.android) return child;
+    final mq = MediaQuery.of(context);
+    // No status bar: a video fills the screen, and what is left at the sides is only the camera's cut-out.
+    final sides = mq.padding.top > 0;
+    final gap = EdgeInsets.only(left: sides ? mq.padding.left : 0, right: sides ? mq.padding.right : 0, bottom: mq.padding.bottom);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(systemNavigationBarIconBrightness: Brightness.dark),
+      child: ColoredBox(
+        color: Ex.white,
+        child: Padding(
+          padding: gap,
+          child: MediaQuery(
+            data: mq.removePadding(removeLeft: sides, removeRight: sides, removeBottom: true).copyWith(size: gap.deflateSize(mq.size)),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// A short message. With [action] (one word, e.g. Undo) it carries a button that runs [onAction] and stays a little longer.
 void toast(String text, {bool bad = false, String? action, VoidCallback? onAction}) {

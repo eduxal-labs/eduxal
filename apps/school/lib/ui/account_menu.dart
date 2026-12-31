@@ -182,8 +182,8 @@ class AccountTile extends StatelessWidget {
     return Builder(
       builder: (tileContext) => InkWell(
         onTap: () {
-          final box = tileContext.findRenderObject() as RenderBox;
-          final at = box.localToGlobal(Offset.zero) & box.size;
+          final at = rectOf(tileContext);
+          if (at == null) return;
           openAccountMenu(tileContext, at, school: School.of(tileContext), sync: sync);
         },
         child: Padding(

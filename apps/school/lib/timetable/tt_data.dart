@@ -6,6 +6,7 @@
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../data/takes.dart';
+import '../screens/class_teacher.dart' show classTeachersOf;
 import '../ui/swatches.dart';
 
 class TtStream {
@@ -38,6 +39,9 @@ class TtPeriod {
   final int position;
 }
 
+/// One class's share of a lesson: its subject and the teacher who takes it.
+typedef TtPart = ({String stream, String subject, String teacher});
+
 /// One lesson, in one class's row or (a joint lesson) in all of its classes' rows.
 class TtLesson {
   TtLesson({
@@ -53,10 +57,19 @@ class TtLesson {
     this.joint,
     this.room,
     this.allocations = const [],
+    this.span = 1,
     Set<String>? schedules,
-  }) : schedules = schedules ?? {};
+    List<TtPart>? parts,
+  }) : schedules = schedules ?? {},
+       parts = parts ?? [];
   final List<String> slots;
   final List<String> allocations;
+
+  /// Who takes part, one for each allocation: which class has which subject with which teacher (a joint lesson has several).
+  final List<TtPart> parts;
+
+  /// How many periods the lesson takes (a double is 2).
+  final int span;
   final int day;
 
   /// 0 every week, 1 and 2 the weeks that alternate.
@@ -79,11 +92,18 @@ class TtLesson {
 
 /// A column of the time row: from [starts] to [ends]; [name] is kept for a break or another period that is not a lesson.
 class TtCol {
-  const TtCol(this.starts, this.ends, this.lesson, this.name);
+  const TtCol(this.starts, this.ends, this.lesson, this.name, [this.numbers = const []]);
   final int starts;
   final int ends;
   final bool lesson;
   final String? name;
+
+  /// The number of the lesson in the day of the classes that use this time (1, 2, 3 ...). A break has none. When two bell times that share
+  /// this time count it differently, both numbers are here.
+  final List<int> numbers;
+
+  /// What the head shows above the times: the number only ("3", or "2/3" where bell times disagree), nothing for a break.
+  String get number => lesson ? numbers.join('/') : '';
 }
 
 class TtBook {
@@ -103,6 +123,7 @@ class TtBook {
     required this.subjectGrades,
     this.variants = const {},
     this.mainSchedule = const {},
+    this.classTeachers = const {},
   });
   final String id;
   final String name;
@@ -125,6 +146,9 @@ class TtBook {
 
   /// A class -> the bell times its lessons here sit in (not those it follows now, when they were changed since).
   final Map<String, String> mainSchedule;
+
+  /// A class -> the names of its class teachers (empty when the book is only one teacher's own lessons).
+  final Map<String, List<String>> classTeachers;
 
   static String _s(Object? v) => hexOf(v);
 
@@ -208,6 +232,7 @@ class TtBook {
         final l = TtLesson(
           slots: [_s(r['id'])],
           allocations: [_s(r['allocation'])],
+          span: span,
           day: day,
           week: week,
           starts: p.starts,
@@ -219,6 +244,7 @@ class TtBook {
           joint: joint,
           room: room,
           schedules: {p.schedule},
+          parts: [(stream: a.stream, subject: a.subject, teacher: a.teacher)],
         );
         groups[key] = l;
         out.add(l);
@@ -226,6 +252,7 @@ class TtBook {
         existing.slots.add(_s(r['id']));
         existing.allocations.add(_s(r['allocation']));
         existing.schedules.add(p.schedule);
+        existing.parts.add((stream: a.stream, subject: a.subject, teacher: a.teacher));
         if (!existing.streams.contains(a.stream)) existing.streams.add(a.stream);
         if (!existing.subjects.contains(a.subject)) existing.subjects.add(a.subject);
         if (!existing.teachers.contains(a.teacher)) existing.teachers.add(a.teacher);
@@ -265,7 +292,21 @@ class TtBook {
       subjectGrades: {for (final r in subjects) _s(r['id']): _s(r['grade'])},
       variants: variants,
       mainSchedule: mainSchedule,
+      classTeachers: _classTeachers(db, {for (final l in out) ...l.streams}),
     );
+  }
+
+  static Map<String, List<String>> _classTeachers(Db db, Set<String> ids) {
+    final out = <String, List<String>>{};
+    try {
+      for (final id in ids) {
+        final names = [for (final h in classTeachersOf(db, id)) h.name];
+        if (names.isNotEmpty) out[id] = names;
+      }
+    } catch (_) {
+      // a school that has no roles yet
+    }
+    return out;
   }
 
   /// Only the lessons a teacher takes part in.
@@ -289,6 +330,20 @@ class TtBook {
     variants: variants,
     mainSchedule: mainSchedule,
   );
+
+  /// The periods of the bell times a class follows on a day (the stand-in of a short day), in order.
+  List<TtPeriod> periodsOf(String stream, int day) {
+    final base = mainSchedule[stream] ?? streams[stream]?.schedule;
+    if (base == null) return const [];
+    var schedule = base;
+    for (final v in variants[base] ?? const <(String, int)>[]) {
+      if (v.$2 & (1 << (day - 1)) != 0) schedule = v.$1;
+    }
+    return [
+      for (final p in periods.values)
+        if (p.schedule == schedule) p,
+    ]..sort((a, b) => a.position != b.position ? a.position.compareTo(b.position) : a.starts.compareTo(b.starts));
+  }
 
   /// The times (start, end) a class has on a day: the bell times it follows, or those that stand in for them that day (a short Friday).
   Set<(int, int)> intervalsOf(String stream, int day) {
@@ -340,11 +395,29 @@ class TtBook {
   /// lesson column unless every class that has that time has a break or another named period there.
   List<TtCol> columns(Iterable<TtLesson> shown, Iterable<String> streamIds) {
     final cols = <(int, int), (bool, String?)>{};
+    final numbers = <(int, int), List<int>>{};
+    // the number of a lesson period in its own bell times: breaks do not count
+    final numberOf = <String, int>{};
+    final bySch = <String, List<TtPeriod>>{};
+    for (final p in periods.values) {
+      if (p.kind == 0) (bySch[p.schedule] ??= []).add(p);
+    }
+    for (final l in bySch.values) {
+      l.sort((a, b) => a.position != b.position ? a.position.compareTo(b.position) : a.starts.compareTo(b.starts));
+      for (var i = 0; i < l.length; i++) {
+        numberOf[l[i].id] = i + 1;
+      }
+    }
     void add(TtPeriod p) {
       final k = (p.starts, p.ends);
       final old = cols[k];
       final lesson = p.kind == 0;
       cols[k] = (lesson || (old?.$1 ?? false), lesson ? null : (old?.$2 ?? p.name));
+      final n = numberOf[p.id];
+      if (n != null) {
+        final list = numbers[k] ??= [];
+        if (!list.contains(n)) list.add(n);
+      }
     }
 
     // the bell times each class has lessons in (a short Friday has its own), and what it follows besides
@@ -361,13 +434,13 @@ class TtBook {
       if (used.contains(p.schedule)) add(p);
     }
     final keys = cols.keys.toList()..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
-    return [for (final k in keys) TtCol(k.$1, k.$2, cols[k]!.$1, cols[k]!.$2)];
+    return [for (final k in keys) TtCol(k.$1, k.$2, cols[k]!.$1, cols[k]!.$2, [...?numbers[k]]..sort())];
   }
 }
 
 /// A row of a view: its labels (day, grade, class), and the lessons that go in it.
 class TtRow {
-  TtRow({required this.labels, required this.lessons, this.day = 0, this.stream, this.firstOfDay = false, this.firstOfGroup = false, this.has});
+  TtRow({required this.labels, required this.lessons, this.day = 0, this.stream, this.firstOfDay = false, this.firstOfGroup = false, this.has, this.dayBand, this.gradeBand});
   final List<String> labels;
   final List<TtLesson> lessons;
   final int day;
@@ -377,6 +450,10 @@ class TtRow {
 
   /// The times this row's class has on its day (a column not in it is not part of its bell times); null when the row is not one class.
   final Set<(int, int)>? has;
+
+  /// The words of the day band that stands above this row (the first row of a day), and of the grade band (the first of a grade in it).
+  final String? dayBand;
+  final String? gradeBand;
 }
 
 /// The columns a lesson sits under: the one with its own first period's times, and on to the last that is over by the time the lesson

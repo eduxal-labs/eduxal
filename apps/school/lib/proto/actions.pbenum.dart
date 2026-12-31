@@ -197,6 +197,12 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(91, _omitEnumNames ? '' : 'RESOURCE_OWN_VERSIONS');
   static const Resource RESOURCE_COMMENTS =
       Resource._(92, _omitEnumNames ? '' : 'RESOURCE_COMMENTS');
+  static const Resource RESOURCE_QUESTION_FIXES =
+      Resource._(93, _omitEnumNames ? '' : 'RESOURCE_QUESTION_FIXES');
+  static const Resource RESOURCE_QUESTION_VERSIONS =
+      Resource._(94, _omitEnumNames ? '' : 'RESOURCE_QUESTION_VERSIONS');
+  static const Resource RESOURCE_QUESTION_NEWS =
+      Resource._(95, _omitEnumNames ? '' : 'RESOURCE_QUESTION_NEWS');
   static const Resource RESOURCE_STORES =
       Resource._(110, _omitEnumNames ? '' : 'RESOURCE_STORES');
   static const Resource RESOURCE_STOCK =
@@ -454,6 +460,9 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_OWN_QUESTIONS,
     RESOURCE_OWN_VERSIONS,
     RESOURCE_COMMENTS,
+    RESOURCE_QUESTION_FIXES,
+    RESOURCE_QUESTION_VERSIONS,
+    RESOURCE_QUESTION_NEWS,
     RESOURCE_STORES,
     RESOURCE_STOCK,
     RESOURCE_BATCHES,
@@ -2964,6 +2973,81 @@ class CommentsAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const CommentsAction._(super.value, super.name);
+}
+
+/// ---- question_fixes (93) ----
+class QuestionFixesAction extends $pb.ProtobufEnum {
+  static const QuestionFixesAction QUESTION_FIXES_LIST =
+      QuestionFixesAction._(0, _omitEnumNames ? '' : 'QUESTION_FIXES_LIST');
+  static const QuestionFixesAction QUESTION_FIXES_VIEW =
+      QuestionFixesAction._(1, _omitEnumNames ? '' : 'QUESTION_FIXES_VIEW');
+  static const QuestionFixesAction QUESTION_FIXES_CORRECT =
+      QuestionFixesAction._(2, _omitEnumNames ? '' : 'QUESTION_FIXES_CORRECT');
+  static const QuestionFixesAction QUESTION_FIXES_RESTORE =
+      QuestionFixesAction._(3, _omitEnumNames ? '' : 'QUESTION_FIXES_RESTORE');
+  static const QuestionFixesAction QUESTION_FIXES_USE_EDUXAL =
+      QuestionFixesAction._(
+          4, _omitEnumNames ? '' : 'QUESTION_FIXES_USE_EDUXAL');
+  static const QuestionFixesAction QUESTION_FIXES_KEEP_OWN =
+      QuestionFixesAction._(5, _omitEnumNames ? '' : 'QUESTION_FIXES_KEEP_OWN');
+
+  static const $core.List<QuestionFixesAction> values = <QuestionFixesAction>[
+    QUESTION_FIXES_LIST,
+    QUESTION_FIXES_VIEW,
+    QUESTION_FIXES_CORRECT,
+    QUESTION_FIXES_RESTORE,
+    QUESTION_FIXES_USE_EDUXAL,
+    QUESTION_FIXES_KEEP_OWN,
+  ];
+
+  static final $core.List<QuestionFixesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static QuestionFixesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const QuestionFixesAction._(super.value, super.name);
+}
+
+/// ---- question_versions (94) ----
+class QuestionVersionsAction extends $pb.ProtobufEnum {
+  static const QuestionVersionsAction QUESTION_VERSIONS_LIST =
+      QuestionVersionsAction._(
+          0, _omitEnumNames ? '' : 'QUESTION_VERSIONS_LIST');
+
+  static const $core.List<QuestionVersionsAction> values =
+      <QuestionVersionsAction>[
+    QUESTION_VERSIONS_LIST,
+  ];
+
+  static final $core.List<QuestionVersionsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static QuestionVersionsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const QuestionVersionsAction._(super.value, super.name);
+}
+
+/// ---- question_news (95) ----
+class QuestionNewsAction extends $pb.ProtobufEnum {
+  static const QuestionNewsAction QUESTION_NEWS_LIST =
+      QuestionNewsAction._(0, _omitEnumNames ? '' : 'QUESTION_NEWS_LIST');
+  static const QuestionNewsAction QUESTION_NEWS_VIEW =
+      QuestionNewsAction._(1, _omitEnumNames ? '' : 'QUESTION_NEWS_VIEW');
+  static const QuestionNewsAction QUESTION_NEWS_CHOOSE =
+      QuestionNewsAction._(2, _omitEnumNames ? '' : 'QUESTION_NEWS_CHOOSE');
+
+  static const $core.List<QuestionNewsAction> values = <QuestionNewsAction>[
+    QUESTION_NEWS_LIST,
+    QUESTION_NEWS_VIEW,
+    QUESTION_NEWS_CHOOSE,
+  ];
+
+  static final $core.List<QuestionNewsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static QuestionNewsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const QuestionNewsAction._(super.value, super.name);
 }
 
 /// ---- stores (110) ----

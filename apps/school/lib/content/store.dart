@@ -16,7 +16,7 @@ import 'package:eduxal_core/eduxal_core.dart' show Json;
 
 /// A published item in a topic: a lesson or a question, with the version to show or print.
 class Published {
-  Published({required this.id, required this.version, this.name = '', this.position = 0, this.lesson, this.kind = 0, this.marks = 0, this.difficulty = 0, this.unreviewed = false});
+  Published({required this.id, required this.version, this.name = '', this.position = 0, this.lesson, this.kind = 0, this.marks = 0, this.difficulty = 0, this.unreviewed = false, this.school = false, this.eduxal, this.newer});
   final String id;
   final String version;
   final String name;
@@ -28,6 +28,13 @@ class Published {
 
   /// Not reviewed by System yet: only a Test school is given these.
   final bool unreviewed;
+
+  /// The school's own version (its own question, or its correction of one of Eduxal's), in place of Eduxal's.
+  final bool school;
+
+  /// For a correction: the version Eduxal has now, and a later one the school has not chosen about yet.
+  final String? eduxal;
+  final String? newer;
 }
 
 class TopicContent {
@@ -50,6 +57,9 @@ class TopicContent {
           kind: (q['kind'] as num?)?.toInt() ?? 0,
           marks: (q['marks'] as num?)?.toInt() ?? 0,
           difficulty: (q['difficulty'] as num?)?.toInt() ?? 0,
+          school: q['school'] == true,
+          eduxal: q['eduxal'] as String?,
+          newer: q['newer'] as String?,
         ),
     ],
   );
@@ -98,7 +108,20 @@ class ContentStore {
   // kept apart ("-part") so it is never taken for the whole question.
   Future<void> _keepVersion(String kind, String id, String version, Json j, {required bool whole}) async {
     final f = await _file('$kind-$id-$version${whole ? '' : '-part'}.json');
-    if (!await f.exists()) await f.writeAsString(jsonEncode(j));
+    if (!await f.exists()) await _writeWhole(f, jsonEncode(j));
+  }
+
+  /// A file is written whole or not at all: to a name of its own first, then moved into place.
+  static Future<void> _writeWhole(File f, String text) async {
+    final tmp = File('${f.path}.tmp');
+    try {
+      await tmp.writeAsString(text, flush: true);
+      await tmp.rename(f.path);
+    } catch (_) {
+      try {
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
+    }
   }
 
   Future<Json> _version(String kind, String id, String version) async {
@@ -120,6 +143,17 @@ class ContentStore {
           }
         }))!
         as Json;
+  }
+
+  /// The version as the school sent it (a plain map), for editing.
+  Future<Json> raw(String kind, String id, String version) => _version(kind, id, version);
+
+  /// Keeps a version written on this device (a correction), so it opens at once and offline; it is the school's to keep for good.
+  Future<void> keepVersion(String kind, String id, String version, Json body) async {
+    _mem['$school/$kind/$id/$version'] = Future<Object?>.value(body);
+    if (demoMode) return;
+    final f = await _file('$kind-$id-$version.json');
+    await _writeWhole(f, jsonEncode(body));
   }
 
   Future<Lesson> lesson(String id, String version) async => Lesson.of(await _version('lessons', id, version));
