@@ -195,6 +195,7 @@ void main() {
         Go.register => 'the register',
         Go.review => 'the AI marks to review',
         Go.scan => 'the scans of the work',
+        Go.work => 'the work, to choose which version of a changed question its papers use',
         Go.comments => 'the report comments',
         Go.transfer => 'the transfer of a child',
         Go.transfers => 'People > Students',

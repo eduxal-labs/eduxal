@@ -29,7 +29,7 @@ void main() {
     await t.runAsync(() async {
       await _katex();
       final qs = [for (final p in demoTopic('t').questions) PaperQuestion(p.id, p.version, p.lesson, Question.of(demoVersion('questions', p.id)))];
-      StudentPaper paper((String, String, String) s, {bool reverse = false}) => StudentPaper(student: s.$1, name: s.$2, number: s.$3, klass: '7 Blue', questions: reverse ? qs.reversed.toList() : qs);
+      StudentPaper paper((String, String, String) s, {bool reverse = false}) => StudentPaper(student: s.$1, name: s.$2, number: s.$3, klass: '7 Blue', questions: reverse ? [for (final (i, q) in qs.reversed.indexed) i == 0 ? PaperQuestion(q.id, '6763a1f0a1b2c3d4e5f60c02', q.lesson, q.q) : q] : qs);
       final info = PaperInfo(school: 'Sunrise Academy', title: 'Fractions · Redo 1', subject: 'Mathematics', item: item, due: 'Friday 25 December');
       final out = Platform.environment['PAPERS_DIR'];
       final manifest = <Map<String, Object?>>[];
@@ -44,6 +44,8 @@ void main() {
         }
         manifest.add(entry);
         final total = (entry['students']! as List).fold<int>(0, (a, s) => a + ((s as Map)['pages'] as int));
+        // the second student's first question is the same question at another VERSION: its code names that version, and marking follows it
+        expect((entry['students']! as List).map((x) => ((x as Map)['questions'] as List).first).toSet().length, 2);
         expect(pagesOf(all), total, reason: 'each student starts on a page of their own');
         if (out != null) File('$out/${entry['file']}').writeAsBytesSync(all);
       }

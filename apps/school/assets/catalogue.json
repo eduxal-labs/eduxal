@@ -10275,6 +10275,344 @@
    ]
   },
   {
+   "n": 93,
+   "name": "question_fixes",
+   "table": {
+    "synced": true,
+    "pk": [
+     "question"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "lesson"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "question",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "lesson",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "version",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "base",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "difficulty",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "stem",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "status",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "author",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "newer",
+      "type": "id",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "correct",
+     "label": "Correct a question",
+     "kind": "write",
+     "message": "QuestionFixesCorrect"
+    },
+    {
+     "n": 3,
+     "key": "restore",
+     "label": "Make an older version current",
+     "kind": "write",
+     "message": "QuestionFixesRestore"
+    },
+    {
+     "n": 4,
+     "key": "use_eduxal",
+     "label": "Use Eduxal's version again",
+     "kind": "write",
+     "message": "QuestionFixesUseEduxal"
+    },
+    {
+     "n": 5,
+     "key": "keep_own",
+     "label": "Keep the school's version",
+     "kind": "write",
+     "message": "QuestionFixesKeepOwn"
+    }
+   ]
+  },
+  {
+   "n": 94,
+   "name": "question_versions",
+   "table": {
+    "synced": true,
+    "pk": [
+     "question",
+     "version"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "question"
+     ],
+     [
+      "lesson"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "question",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "version",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "lesson",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "parent",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "author",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "changes",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "restored",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "stem",
+      "type": "text",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 95,
+   "name": "question_news",
+   "table": {
+    "synced": true,
+    "pk": [
+     "item",
+     "question",
+     "version"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "item"
+     ],
+     [
+      "teacher"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "item",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "question",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "version",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "old",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "lesson",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "teacher",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "state",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "who",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "at",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 10,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    },
+    {
+     "n": 2,
+     "key": "choose",
+     "label": "Choose a version for work",
+     "kind": "write",
+     "message": "QuestionNewsChoose"
+    }
+   ]
+  },
+  {
    "n": 110,
    "name": "stores",
    "table": {
@@ -18357,6 +18695,14 @@
   "CREATE TABLE IF NOT EXISTS \"comments\" (\"id\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"lesson\" BLOB NOT NULL, \"item\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"part\" TEXT, \"reason\" INTEGER NOT NULL, \"body\" TEXT NOT NULL, \"sender\" BLOB NOT NULL, \"state\" INTEGER NOT NULL, \"reply\" TEXT, \"test\" INTEGER NOT NULL, \"delivered\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"comments_item\" ON \"comments\" (\"item\")",
   "CREATE INDEX IF NOT EXISTS \"comments_sender\" ON \"comments\" (\"sender\")",
+  "CREATE TABLE IF NOT EXISTS \"question_fixes\" (\"question\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"base\" BLOB, \"kind\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"difficulty\" INTEGER NOT NULL, \"stem\" TEXT NOT NULL, \"status\" INTEGER NOT NULL, \"author\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"newer\" BLOB, PRIMARY KEY (\"question\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"question_fixes_lesson\" ON \"question_fixes\" (\"lesson\")",
+  "CREATE TABLE IF NOT EXISTS \"question_versions\" (\"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"parent\" BLOB, \"author\" BLOB NOT NULL, \"created\" INTEGER NOT NULL, \"marks\" INTEGER NOT NULL, \"changes\" TEXT, \"restored\" BLOB, \"stem\" TEXT NOT NULL, PRIMARY KEY (\"question\", \"version\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"question_versions_question\" ON \"question_versions\" (\"question\")",
+  "CREATE INDEX IF NOT EXISTS \"question_versions_lesson\" ON \"question_versions\" (\"lesson\")",
+  "CREATE TABLE IF NOT EXISTS \"question_news\" (\"item\" BLOB NOT NULL, \"question\" BLOB NOT NULL, \"version\" BLOB NOT NULL, \"old\" BLOB NOT NULL, \"lesson\" BLOB NOT NULL, \"teacher\" BLOB, \"state\" INTEGER NOT NULL, \"who\" BLOB, \"at\" INTEGER, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"item\", \"question\", \"version\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"question_news_item\" ON \"question_news\" (\"item\")",
+  "CREATE INDEX IF NOT EXISTS \"question_news_teacher\" ON \"question_news\" (\"teacher\")",
   "CREATE TABLE IF NOT EXISTS \"stores\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"stock\" (\"id\" BLOB NOT NULL, \"store\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"unit\" TEXT NOT NULL, \"low\" INTEGER NOT NULL, \"balance\" INTEGER NOT NULL, \"unitcost\" INTEGER, \"hazard\" TEXT, \"note\" TEXT, \"archived\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"store\", \"name\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"stock_store\" ON \"stock\" (\"store\")",

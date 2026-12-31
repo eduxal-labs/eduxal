@@ -39,7 +39,7 @@ void main() {
       await open(t, s);
       expect(find.text('Fractions quiz'), findsWidgets);
       expect(find.textContaining('not one you teach'), findsNothing);
-      for (final tip in ['Scan', 'PDF', 'Questions', 'More']) {
+      for (final tip in ['Scan', 'Papers', 'Questions', 'More']) {
         expect(find.descendant(of: find.byKey(const Key('workTools')), matching: find.byTooltip(tip)), findsOneWidget, reason: tip);
       }
       expect(t.takeException(), isNull);
@@ -59,7 +59,7 @@ void main() {
       final s = await school('teacher', grants: _all);
       await open(t, s);
       expect(find.byTooltip('Scan'), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const Key('workTools')), matching: find.byTooltip('PDF')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('workTools')), matching: find.byTooltip('Papers')), findsOneWidget);
       expect(find.descendant(of: find.byKey(const Key('workTools')), matching: find.byTooltip('More')), findsOneWidget);
     });
 
@@ -98,7 +98,7 @@ void main() {
       expect([for (final h in search(teacher, 'Fractions quiz')) h.title], ['Fractions quiz'], reason: 'the teacher finds it');
       await open(t, s);
       expect(find.textContaining('you may not open it'), findsOneWidget);
-      expect(find.byTooltip('PDF'), findsNothing);
+      expect(find.byTooltip('Papers'), findsNothing);
     });
 
     testWidgets('someone who just made work for a class they may set work for (not teaching it) opens it', (t) async {

@@ -35,6 +35,18 @@ Questions button of a student's row on the scan page (`screens/classes_papers.da
 scanned). `content/paper_state.dart` says what a scanned paper still lacks, by the rule the school keeps (a paper is marked only when complete).
 `test/paper_layouts_test.dart` writes real PDFs when `PAPERS_DIR` is set, for the school's reader to read (services `school/test/printed.mjs`).
 
+## Correcting a question, and papers as PDFs
+A teacher who teaches a subject (and the principal and owners) sees an edit button on a question wherever it is shown (checking the questions, the questions of a student's paper, a marked answer, a lesson):
+`work/question_tools.dart` (edit, history, tell Eduxal), `work/question_editor.dart` (wording, options, answer, marking points with their marks; the school's own checks are in
+`content/corrections.dart` `bodyProblems` and told as you type). Saving makes a NEW version; the history (`QuestionHistoryPage`) lists every version and can make an older one current again.
+For a question of Eduxal's the new version belongs to this school alone (`question_fixes`) and Eduxal's is never touched. Every correction is written on the device first (`correctQuestion`),
+with the rows it asks of work worked out at once (`raiseLocal`), then sent. Work that still holds an older version shows a notice (`NewsBanner`, a Today item) and the choice page
+(`work/question_news.dart`: old and new side by side with changes marked; Keep the version it has, or Use the new version, and how many papers were printed already).
+"Papers" on the work page opens the shared PDF preview (`work/papers_preview.dart`): whole class, one student or the marking scheme, with answer space or compact. A finished PDF is kept
+(`content/kept_papers.dart`) under a key made of everything that changes the page, so it opens at once, also offline; it is limited in space, written whole or not at all, and removed at sign out,
+when a school is left or reset, and when the person may no longer see the work or its scheme. Tests: `corrections_test`, `question_editor_test`, `papers_kept_test`;
+`SHOTS=/some/folder flutter test test/questions_shots_test.dart` writes pictures and PDFs (not kept in the repository).
+
 ## Pay and Finance
 Finance has Overview, Fees, Expenses, Requests and Salaries. Salaries has Staff (everyone paid, and their pay), Runs and Advances; Requests lists each department's requests still going.
 Every staff member and teacher has their own **Pay** page (payslips, advances) whatever else they may do. A refusal by the school is said at once where the person is
