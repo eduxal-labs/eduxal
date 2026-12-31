@@ -301,7 +301,7 @@ Future<void> openRelease(BuildContext context, {required String student, require
   final r = await openSheet<(bool, bool)>(
     context,
     title: 'Transfer $name to another school',
-    builder: (c) => _ReleaseSheet(name: name, owed: owed == 0 ? null : s.cash(owed)),
+    builder: (c) => _ReleaseSheet(name: name, owed: owed > 0),
   );
   if (r == null) return;
   releaseTransfer(s, student: student, name: name, health: r.$1, incidents: r.$2);
@@ -311,7 +311,7 @@ Future<void> openRelease(BuildContext context, {required String student, require
 class _ReleaseSheet extends StatefulWidget {
   const _ReleaseSheet({required this.name, required this.owed});
   final String name;
-  final String? owed;
+  final bool owed;
   @override
   State<_ReleaseSheet> createState() => _ReleaseSheetState();
 }
@@ -329,10 +329,10 @@ class _ReleaseSheetState extends State<_ReleaseSheet> {
           'A guardian approves next and can change what goes. Then the school gets a code to give the new school. $first keeps the same records there.',
           style: Ex.text(size: 14, color: kMuted, height: 1.45),
         ),
-        if (widget.owed != null) ...[
+        if (widget.owed) ...[
           const SizedBox(height: 12),
           Note(
-            '$first owes ${widget.owed}. The transfer is held until the fees are settled, or until someone who can lifts the hold.',
+            '$first still owes fees. The transfer is held until the fees are settled, or until someone who can lifts the hold.',
             tint: Tint.amber,
             icon: Icons.warning_amber_rounded,
           ),
@@ -385,7 +385,7 @@ Future<void> liftHold(BuildContext context, Transfer t) async {
     context,
     title: 'Lift the fee hold?',
     body:
-        '${t.first}${owed > 0 ? ' still owes ${s.cash(owed)}' : '\'s fees are settled'}. Lifting the hold lets a guardian approve the transfer. What is owed stays on ${t.first}\'s account here.',
+        '${t.first}${owed > 0 ? ' still owes fees' : '\'s fees are settled'}. Lifting the hold lets a guardian approve the transfer. What is owed stays on ${t.first}\'s account in Finance.',
     yes: 'Lift',
   );
   if (!ok) return;
@@ -448,7 +448,6 @@ class TransferOfficePage extends StatelessWidget {
       final canOverride = t.status == 1 && a.can('transfers', 'override', chain);
       final canApprove = t.status == 0 && a.can('transfers', 'approve', chain);
       final canSave = t.status >= 3 && t.status != 5 && a.can('transfers', 'download', chain);
-      final owed = owedBy(s.db, t.student);
       final who = (s.db.value('SELECT name FROM users WHERE id = ?', [t.row['user']]) as String?) ?? 'Someone';
       return DetailPage(
         kind: 'Transfer',
@@ -463,7 +462,7 @@ class TransferOfficePage extends StatelessWidget {
           closeRoom: false,
         ),
         attention: [
-          if (t.status == 1) (text: '${t.first} owes ${s.cash(owed)}: the transfer waits until the fees are settled', tone: Tone.bad),
+          if (t.status == 1) (text: '${t.first} owes fees: the transfer waits until the fees are settled', tone: Tone.bad),
           if (t.status == 6) (text: 'The code expired before the new school used it. Start a new transfer if the student still moves', tone: Tone.wait),
         ],
         actions: [
@@ -473,7 +472,6 @@ class TransferOfficePage extends StatelessWidget {
           if (canCancel) Tip(icon: Icons.cancel_outlined, label: 'Withdraw', danger: true, onPressed: () => _cancel(context, t)),
         ],
         facts: [
-          if (t.leaving) KeyFact('Owed to the school', s.cash(owed), tone: owed > 0 ? Tone.bad : Tone.ok),
           KeyFact('Last change', ago(t.updated)),
           if (!t.leaving) KeyFact('Received', date(t.updated)),
         ],

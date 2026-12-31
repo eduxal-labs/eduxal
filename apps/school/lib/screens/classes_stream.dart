@@ -18,6 +18,7 @@ import '../ui/photo.dart' show StudentPhoto;
 import '../ui/scope.dart';
 import '../idcard/idcard_view.dart' show mayShowIdCard, printClassIdCards;
 import 'class_board.dart';
+import 'class_teacher.dart';
 import 'classes.dart';
 import 'grades_class.dart' show AttendanceTab;
 import 'student_edit.dart' show openStudentEdit, mayEditStudent;
@@ -392,6 +393,7 @@ class _StreamPageState extends State<StreamPage> {
           ] else
             _Head(title: d.name, subtitle: sub),
           if (wide) ...[NowStrip(now), DetailActions(actions)] else ClassQuick(now: now, actions: actions),
+          ClassTeacherLine(stream: stream),
           board,
           const SizedBox(height: 6),
         ];
