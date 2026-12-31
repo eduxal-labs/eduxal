@@ -6,6 +6,7 @@
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../data/takes.dart';
+import '../screens/class_teacher.dart' show classTeachersOf;
 import '../ui/swatches.dart';
 
 class TtStream {
@@ -38,6 +39,9 @@ class TtPeriod {
   final int position;
 }
 
+/// One class's share of a lesson: its subject and the teacher who takes it.
+typedef TtPart = ({String stream, String subject, String teacher});
+
 /// One lesson, in one class's row or (a joint lesson) in all of its classes' rows.
 class TtLesson {
   TtLesson({
@@ -55,9 +59,14 @@ class TtLesson {
     this.allocations = const [],
     this.span = 1,
     Set<String>? schedules,
-  }) : schedules = schedules ?? {};
+    List<TtPart>? parts,
+  }) : schedules = schedules ?? {},
+       parts = parts ?? [];
   final List<String> slots;
   final List<String> allocations;
+
+  /// Who takes part, one for each allocation: which class has which subject with which teacher (a joint lesson has several).
+  final List<TtPart> parts;
 
   /// How many periods the lesson takes (a double is 2).
   final int span;
@@ -114,6 +123,7 @@ class TtBook {
     required this.subjectGrades,
     this.variants = const {},
     this.mainSchedule = const {},
+    this.classTeachers = const {},
   });
   final String id;
   final String name;
@@ -136,6 +146,9 @@ class TtBook {
 
   /// A class -> the bell times its lessons here sit in (not those it follows now, when they were changed since).
   final Map<String, String> mainSchedule;
+
+  /// A class -> the names of its class teachers (empty when the book is only one teacher's own lessons).
+  final Map<String, List<String>> classTeachers;
 
   static String _s(Object? v) => hexOf(v);
 
@@ -231,6 +244,7 @@ class TtBook {
           joint: joint,
           room: room,
           schedules: {p.schedule},
+          parts: [(stream: a.stream, subject: a.subject, teacher: a.teacher)],
         );
         groups[key] = l;
         out.add(l);
@@ -238,6 +252,7 @@ class TtBook {
         existing.slots.add(_s(r['id']));
         existing.allocations.add(_s(r['allocation']));
         existing.schedules.add(p.schedule);
+        existing.parts.add((stream: a.stream, subject: a.subject, teacher: a.teacher));
         if (!existing.streams.contains(a.stream)) existing.streams.add(a.stream);
         if (!existing.subjects.contains(a.subject)) existing.subjects.add(a.subject);
         if (!existing.teachers.contains(a.teacher)) existing.teachers.add(a.teacher);
@@ -277,7 +292,21 @@ class TtBook {
       subjectGrades: {for (final r in subjects) _s(r['id']): _s(r['grade'])},
       variants: variants,
       mainSchedule: mainSchedule,
+      classTeachers: _classTeachers(db, {for (final l in out) ...l.streams}),
     );
+  }
+
+  static Map<String, List<String>> _classTeachers(Db db, Set<String> ids) {
+    final out = <String, List<String>>{};
+    try {
+      for (final id in ids) {
+        final names = [for (final h in classTeachersOf(db, id)) h.name];
+        if (names.isNotEmpty) out[id] = names;
+      }
+    } catch (_) {
+      // a school that has no roles yet
+    }
+    return out;
   }
 
   /// Only the lessons a teacher takes part in.

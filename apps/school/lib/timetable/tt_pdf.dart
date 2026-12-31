@@ -21,16 +21,26 @@ import '../screens/office_a_common.dart' show hm;
 import '../ui/kit.dart';
 import '../ui/pdf_preview.dart';
 import 'tt_arrange.dart';
+import 'tt_sheet.dart';
 import 'tt_data.dart';
 import 'tt_grid.dart' show TtMetrics, cellLines, lessonEdge, lessonTints;
 import 'tt_views.dart';
 
 /// One printed section: a table on its own page (or pages).
 class TtSection {
-  const TtSection(this.title, this.layout, this.kind);
+  const TtSection(this.title, this.layout, this.kind, {this.sheet, this.ref, this.day = 0});
   final String title;
   final TtLayout layout;
   final TtViewKind kind;
+
+  /// Null prints the whole-week table of the view; else one of the sheets (class, teacher, subject, poster by day).
+  final SheetKind? sheet;
+
+  /// The class, teacher or subject the sheet is of.
+  final String? ref;
+
+  /// For a poster: 0 every day, else the weekday.
+  final int day;
 }
 
 /// Bold words. The app's fonts are variable ones, and a PDF draws those at their lightest, so the strokes of the letters are drawn too.
@@ -68,10 +78,11 @@ String _latin(String s) => _unicode
 
 PdfColor _pdf(Color c) => PdfColor(c.r, c.g, c.b);
 
-pw.Widget _text(String t, double size, {bool bold = false, PdfColor? color, int? maxLines, pw.TextAlign? align}) {
+pw.Widget _text(String t, double size, {bool bold = false, PdfColor? color, int? maxLines, pw.TextAlign? align, bool wrap = true}) {
   final w = pw.Text(
     _latin(t),
     maxLines: maxLines,
+    softWrap: wrap,
     textAlign: align,
     style: pw.TextStyle(fontSize: size, fontWeight: bold ? pw.FontWeight.bold : null, renderingMode: bold ? _strokes : null, color: color ?? PdfColors.black, lineSpacing: 0),
   );
@@ -217,23 +228,35 @@ Future<Uint8List> timetablePdf(
 }) async {
   pw.ThemeData? theme;
   _unicode = false;
+  pw.Font plainFont = pw.Font.helvetica(), boldFont = pw.Font.helveticaBold();
   if (useFonts) {
     try {
       final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
       final bold = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/PlusJakartaSans.ttf'));
       theme = pw.ThemeData.withFont(base: base, bold: bold);
+      plainFont = base;
+      boldFont = bold;
       _unicode = true;
     } catch (_) {
       _unicode = false;
     }
   }
-  final doc = pw.Document(theme: theme, title: _latin('$school - ${book.name}'), author: _latin(school), creator: 'Eduxal', compress: compress);
+  // how wide a text is at size 1 in the font that draws it (the letters drawn bold are a little wider for their stroke)
+  final cache = <String, double>{};
+  late final pw.Document doc;
+  late final PdfFont pdfPlain, pdfBold;
+  double measure(String s, bool bold) => cache.putIfAbsent('${bold ? 'b' : 'p'}$s', () => (bold ? pdfBold : pdfPlain).stringMetrics(_latin(s)).advanceWidth + (bold && _unicode ? 0.05 : 0.0));
+  doc = pw.Document(theme: theme, title: _latin('$school - ${book.name}'), author: _latin(school), creator: 'Eduxal', compress: compress);
+  pdfPlain = plainFont.getFont(pw.Context(document: doc.document));
+  pdfBold = boldFont.getFont(pw.Context(document: doc.document));
   final page = landscape ? format.landscape : format.portrait;
   final big = format.width > 1000 || format.height > 1000;
   final margin = big ? 30.0 : 24.0;
   final when = DateFormat('d MMM yyyy').format(printed ?? DateTime.now());
   final totalPages = <int>[];
   final plans = <(TtSection, List<List<PageLine>>)>[];
+  final sheets = <(TtSection, List<SheetPage>)>[];
+  final made = DateFormat('d MMM yyyy').format(printed ?? DateTime.now());
   final headH = big ? 44.0 : 36.0;
   final tableH = page.height - 2 * margin - headH;
   final tableW = page.width - 2 * margin;
@@ -241,6 +264,19 @@ Future<Uint8List> timetablePdf(
   final minRow = big ? 28.0 : 20.0;
   for (final sec in sections) {
     if (sec.layout.cols.isEmpty) continue;
+    if (sec.sheet != null) {
+      final pages = planSheet(
+        book,
+        sec.sheet!,
+        sec.layout,
+        SheetOptions(width: page.width, height: page.height, colour: colour, measure: measure, school: _latin(school), made: made, day: sec.day),
+        ref: sec.ref,
+        title: _latin(sec.title),
+        subjectColour: (id) => book.colours.subject[id],
+      );
+      if (pages.isNotEmpty) sheets.add((sec, pages));
+      continue;
+    }
     final capacity = (tableH - 36) / minRow;
     final pages = paginate(sec.layout.lines, capacity: capacity, perPage: daysPerPage, banded: sec.layout.banded);
     if (pages.isEmpty) continue;
@@ -249,6 +285,11 @@ Future<Uint8List> timetablePdf(
   }
   final count = totalPages.fold<int>(0, (a, b) => a + b);
   var n = 0;
+  for (final (_, pages) in sheets) {
+    for (final p in pages) {
+      doc.addPage(pw.Page(pageFormat: page, margin: pw.EdgeInsets.zero, build: (c) => _sheetWidget(p, colour)));
+    }
+  }
   for (final (sec, pages) in plans) {
     for (var pi = 0; pi < pages.length; pi++) {
       n++;
@@ -277,6 +318,68 @@ Future<Uint8List> timetablePdf(
     );
   }
   return doc.save();
+}
+
+/// A planned sheet (tt_sheet.dart) drawn: the boxes, then the thin and the thick lines, then the words.
+pw.Widget _sheetWidget(SheetPage p, bool colour) {
+  const black = PdfColors.black;
+  final k = math.max(p.width, p.height) / 841.89;
+  final thin = 0.5 * k;
+  final out = <pw.Widget>[];
+  for (final c in p.cells) {
+    final fill = c.fill != null ? PdfColor.fromInt(c.fill!) : (c.kind == 'band' ? PdfColor.fromInt(0xFFE2E2E2) : null);
+    out.add(
+      pw.Positioned(
+        left: c.rect.left,
+        top: c.rect.top,
+        child: pw.Container(width: c.rect.width, height: c.rect.height, decoration: pw.BoxDecoration(color: fill, border: pw.Border.all(color: black, width: thin))),
+      ),
+    );
+  }
+  for (final l in p.lines) {
+    final horizontal = (l.y2 - l.y1).abs() < 0.001;
+    out.add(
+      pw.Positioned(
+        left: horizontal ? l.x1 - l.width / 2 : l.x1 - l.width / 2,
+        top: horizontal ? l.y1 - l.width / 2 : l.y1 - l.width / 2,
+        child: pw.Container(width: horizontal ? (l.x2 - l.x1) + l.width : l.width, height: horizontal ? l.width : (l.y2 - l.y1) + l.width, color: black),
+      ),
+    );
+  }
+  for (final t in p.texts) {
+    final lineH = t.size * 1.06;
+    final slack = 3.0;
+    for (var i = 0; i < t.lines.length; i++) {
+      if (t.rotated) {
+        out.add(
+          pw.Positioned(
+            left: t.rect.left,
+            top: t.rect.top,
+            child: pw.SizedBox(
+              width: t.rect.width,
+              height: t.rect.height,
+              child: pw.Center(child: pw.Transform.rotateBox(unconstrained: true, angle: math.pi / 2, child: _text(t.lines[i], t.size, bold: t.bold, wrap: false))),
+            ),
+          ),
+        );
+        continue;
+      }
+      final (left, width, align) = switch (t.align) {
+        SheetAlign.left => (t.rect.left, t.rect.width + slack, pw.Alignment.topLeft),
+        SheetAlign.right => (t.rect.left - slack, t.rect.width + slack, pw.Alignment.topRight),
+        SheetAlign.center => (t.rect.left - slack / 2, t.rect.width + slack, pw.Alignment.topCenter),
+      };
+      out.add(
+        pw.Positioned(
+          left: left,
+          // the letters sit 0.12 of their size lower than the middle of their line in these fonts: lifted, capitals are centred in their box
+          top: t.rect.top + i * lineH - 0.12 * t.size,
+          child: pw.SizedBox(width: width, height: lineH, child: pw.Align(alignment: align, child: _text(t.lines[i], t.size, bold: t.bold, wrap: false))),
+        ),
+      );
+    }
+  }
+  return pw.SizedBox(width: p.width, height: p.height, child: pw.Stack(overflow: pw.Overflow.clip, children: out));
 }
 
 final _muted = PdfColor.fromInt(0xFF4A4F63);
@@ -572,9 +675,10 @@ pw.LinearGradient _gradient(TtBook b, TtLesson l, TtViewKind kind) =>
 // What to print
 
 /// The sections to print for what the person chose. [all] puts every grade, class, teacher or subject on a page of its own.
-List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? grade, String? stream, String? teacher, String? subject, bool all = false}) {
+List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? grade, String? stream, String? teacher, String? subject, bool all = false, bool poster = false, int day = 0}) {
   switch (kind) {
     case TtViewKind.full:
+      if (poster) return [TtSection('Full timetable', fullLayout(b), kind, sheet: SheetKind.poster, day: day)];
       return [TtSection('Full timetable', fullLayout(b), kind)];
     case TtViewKind.grades:
       final gs = all
@@ -583,7 +687,7 @@ List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? gra
               for (final g in b.grades)
                 if (g.id == grade) g,
             ];
-      return [for (final g in gs) TtSection(g.name, gradeLayout(b, g.id), kind)];
+      return [for (final g in gs) TtSection(g.name, gradeLayout(b, g.id), kind, sheet: poster ? SheetKind.poster : null, day: day)];
     case TtViewKind.classes:
       final cs = all
           ? b.classes()
@@ -591,13 +695,13 @@ List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? gra
               for (final c in b.classes())
                 if (c.id == stream) c,
             ];
-      return [for (final c in cs) TtSection(c.label, classLayout(b, c.id), kind)];
+      return [for (final c in cs) TtSection(c.label, classLayout(b, c.id), kind, sheet: SheetKind.classSheet, ref: c.id)];
     case TtViewKind.teacher:
       final ts = all ? b.teachersWithLessons : [?teacher];
-      return [for (final t in ts) TtSection(b.teacherName(t), teacherLayout(b, t), kind)];
+      return [for (final t in ts) TtSection(b.teacherName(t), teacherLayout(b, t), kind, sheet: SheetKind.teacherSheet, ref: t)];
     case TtViewKind.subject:
       final ss = all ? b.subjectsWithLessons : [?subject];
-      return [for (final s in ss) TtSection(b.subjectName(s), subjectLayout(b, s), kind)];
+      return [for (final s in ss) TtSection(b.subjectName(s), subjectLayout(b, s), kind, sheet: SheetKind.subjectSheet, ref: s)];
   }
 }
 

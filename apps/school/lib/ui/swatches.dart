@@ -17,6 +17,9 @@ export 'package:eduxal_core/eduxal_core.dart' show swatchCount, swatches, swatch
 /// Colours by id for the school's classes, teachers, subjects and joint subjects, with a good different one for each that has none.
 class Colours {
   Colours._(this.stream, this.teacher, this.subject, this.joint);
+
+  /// Colours given directly (a timetable made in memory).
+  const Colours.from({this.stream = const {}, this.teacher = const {}, this.subject = const {}, this.joint = const {}});
   final Map<String, int> stream;
   final Map<String, int> teacher;
   final Map<String, int> subject;
