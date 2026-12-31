@@ -59,6 +59,12 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# flutter_timezone links to icu.dll, which older Windows 10 does not have, and the app would not start there. Its target is built from
+# our own source instead, which looks for that file while the app runs.
+set_target_properties(flutter_timezone_plugin PROPERTIES
+  SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/timezone/timezone_plugin.cpp"
+  LINK_LIBRARIES "flutter;flutter_wrapper_plugin")
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
