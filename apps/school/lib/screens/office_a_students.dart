@@ -615,7 +615,7 @@ class StudentPage extends StatelessWidget {
             ('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
           ],
           detailRows: detailRows,
-          children: [?transferGroup(context, d.transfer, chain), QueuedPhotos(under: 'students/$student/photo', title: 'Photo on this device'), guardians, history, StudentSubjects(student: student), recordsOfStudent(context, student)],
+          children: [?transferGroup(context, d.transfer, chain), QueuedPhotos(under: 'students/$student/photo', title: 'Photo on this device'), StudentSubjects(student: student), guardians, history, recordsOfStudent(context, student)],
         );
         return release
             ? After(
