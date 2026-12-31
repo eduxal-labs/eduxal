@@ -435,15 +435,22 @@ class _PdfPreviewPageState extends State<PdfPreviewPage> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    if (ready) ...[
-                      _Sq(icon: LucideIcons.chevronLeft, tip: 'Previous page', onTap: _page > 0 ? () => _go(_page - 1) : null),
-                      Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: num),
-                      _Sq(icon: LucideIcons.chevronRight, tip: 'Next page', onTap: _page < _info.count - 1 ? () => _go(_page + 1) : null),
-                    ],
-                    const Spacer(),
-                    ...tools.where((t) => t is _Sq ? t.tip != 'Save' && t.tip != 'Print' : true),
+                    if (ready)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _Sq(icon: LucideIcons.chevronLeft, tip: 'Previous page', onTap: _page > 0 ? () => _go(_page - 1) : null),
+                          Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: num),
+                          _Sq(icon: LucideIcons.chevronRight, tip: 'Next page', onTap: _page < _info.count - 1 ? () => _go(_page + 1) : null),
+                        ],
+                      ),
+                    Row(mainAxisSize: MainAxisSize.min, children: [...tools.where((t) => t is _Sq ? t.tip != 'Save' && t.tip != 'Print' : true)]),
                   ],
                 ),
               ],

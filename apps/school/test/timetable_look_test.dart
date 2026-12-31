@@ -1,7 +1,7 @@
 // The look of the timetable: the number of the lesson above the times (only the number, none for a break, right for classes with other bell times),
 // a band for each day with a quieter band for each grade under it in every view, the grid taking exactly the width it has at every size and following
 // the window, sideways scrolling only where columns would be unreadable, many rows built as they come into view, the views a person may see.
-import 'package:eduxal_core/eduxal_core.dart' show ExSelect;
+import 'package:eduxal_core/eduxal_core.dart' show ExSelect, ExSwitch;
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/session.dart';
@@ -232,4 +232,23 @@ void main() {
     expect(find.byType(ExSelect<String>), findsNothing);
     expect(t.takeException(), isNull);
   });
+
+  for (final (label, size, text) in [('320 text 2', const Size(320, 640), 2.0), ('390', const Size(390, 844), 1.0), ('1024 text 2', const Size(1024, 700), 2.0), ('1280', const Size(1280, 800), 1.0), ('1920', const Size(1920, 1080), 1.0)]) {
+    testWidgets('all five views at $label: no overflow, with Edit on where there is Edit', (t) async {
+      await startShellTests(t);
+      final big = await bigSchool(grades: 2, perGrade: 6);
+      final s = big.school;
+      for (final k in ['full', 'grades', 'classes', 'teacher', 'subject']) {
+        session.user.put('tt:view${s.id}', k);
+        await pumpPage(t, s, TimetablePage(key: ValueKey('$label$k'), id: big.id), size: size, text: text);
+        expect(t.takeException(), isNull, reason: '$k at $label');
+        if (find.text('Edit').evaluate().isNotEmpty) {
+          await t.tap(find.byType(ExSwitch));
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull, reason: '$k at $label with Edit on');
+        }
+      }
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 }

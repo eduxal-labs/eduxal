@@ -12,7 +12,6 @@ import 'package:eduxal_school/timetable/tt_data.dart';
 import 'package:eduxal_school/timetable/tt_pdf.dart';
 import 'package:eduxal_school/timetable/tt_views.dart';
 import 'package:eduxal_school/ui/pdf_preview.dart';
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:pdf/pdf.dart';
@@ -290,6 +289,29 @@ void main() {
       final up = pdfPages(seen.last).sizes.first;
       expect(up.$1, closeTo(842, 1));
       expect(up.$2, closeTo(1191, 1));
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    });
+  }
+
+  for (final (label, size, text) in [('320 text 2', const Size(320, 640), 2.0), ('1024 text 2', const Size(1024, 700), 2.0), ('1920', const Size(1920, 1080), 1.0)]) {
+    testWidgets('the preview at $label has no overflow, with its choices', (t) async {
+      await startShellTests(t);
+      final s = await timetableSchool();
+      session.user.put('tt:view${s.id}', 'full');
+      pdfPageImager = (pdf, page, dpi) async => null;
+      await pumpPage(t, s, TimetablePage(id: hexOf(Ids.tt)), size: size, text: text);
+      await t.tap(find.byTooltip('Print'));
+      for (var i = 0; i < 10; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(PdfPreviewPage), findsOneWidget);
+      if (find.byKey(const ValueKey('pdf-choices')).evaluate().isNotEmpty) {
+        await t.tap(find.byKey(const ValueKey('pdf-choices')));
+        await t.pumpAndSettle();
+      }
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));

@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' show ExSwitch, eduxalTheme, toastHost;
 import 'package:eduxal_school/data/ids.dart';
+import 'package:eduxal_school/screens/children_screens.dart' as child;
+import 'package:eduxal_school/timetable/generate_page.dart';
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/timetable/tt_arrange.dart';
@@ -21,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 
 import 'support/big_tt.dart';
+import 'support/harness.dart' show idOf, insertRow;
 import 'support/shell_kit.dart' show startShellTests;
 import 'support/tt_school.dart';
 
@@ -142,6 +145,40 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
       }
       await shot(t, 'preview-$label');
+    });
+  }
+
+  for (final (label, size) in [('wide', const Size(1280, 800)), ('phone', const Size(390, 844))]) {
+    testWidgets('child and new timetable $label', (t) async {
+      await startShellTests(t);
+      final s = await timetableSchool(owner: false);
+      insertRow(s.db, 'students', {'id': idOf(90), 'name': 'Amina Noor', 'number': 1, 'gender': 0, 'created': now0, 'updated': now0});
+      insertRow(s.db, 'placements', {'stream': Ids.blue, 'student': idOf(90), 'joined': now0, 'left': null});
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      Widget wrap(Widget home) => RepaintBoundary(
+        key: key,
+        child: School(
+          ctx: s,
+          child: MaterialApp(debugShowCheckedModeBanner: false, theme: eduxalTheme(), builder: (c, w) => toastHost(c, w), home: Scaffold(body: home)),
+        ),
+      );
+      await t.pumpWidget(wrap(child.TimetablePage(kid: hexOf(idOf(90)))));
+      await t.pumpAndSettle();
+      await shot(t, 'child-week-$label');
+      final owner = await timetableSchool();
+      t.view.physicalSize = size;
+      await t.pumpWidget(RepaintBoundary(
+        key: key,
+        child: School(ctx: owner, child: MaterialApp(debugShowCheckedModeBanner: false, theme: eduxalTheme(), builder: (c, w) => toastHost(c, w), home: GeneratePage(term: hexOf(Ids.term), termName: 'Term 1', name: 'Term 1 new'))),
+      ));
+      for (var i = 0; i < 300 && find.text('By class').evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await t.pump();
+      }
+      await t.pumpAndSettle();
+      await shot(t, 'generated-$label');
     });
   }
 

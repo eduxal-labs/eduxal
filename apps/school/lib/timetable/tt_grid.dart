@@ -271,6 +271,9 @@ class TtGridBox extends StatelessWidget {
 
 /// What moving a lesson needs from the page (tt_move.dart): whether a place is free and why not, and the move itself.
 abstract class TtMover {
+  /// May this person move this lesson at all (a lesson of a class they may not change cannot be picked up).
+  bool mayMove(TtLesson lesson);
+
   /// Null when the lesson may go to this class (or day) and time; otherwise the reason, in plain words.
   String? why(TtLesson lesson, TtRow row, TtCol col, {TtLesson? onto});
 
@@ -752,7 +755,7 @@ class _TtGridState extends State<TtGrid> {
     );
     final mover = widget.mover;
     Widget child = box;
-    if (mover != null) {
+    if (mover != null && mover.mayMove(l)) {
       child = DragTarget<TtLesson>(
         onWillAcceptWithDetails: (d) => d.data != l && _judge(d.data, row, cols[first], l),
         onLeave: (_) => widget.onHint?.call(null),
@@ -908,7 +911,7 @@ class _LessonBox extends StatelessWidget {
       ],
     );
     final shaped = Container(
-      decoration: lifted ? BoxDecoration(borderRadius: BorderRadius.circular(8), boxShadow: const [BoxShadow(color: Color(0x33141A4A), blurRadius: 12, offset: Offset(0, 4))]) : null,
+      foregroundDecoration: lifted ? BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: Ex.tealInk, width: 2)) : null,
       child: ClipRRect(borderRadius: BorderRadius.circular(8), child: inner),
     );
     return Semantics(

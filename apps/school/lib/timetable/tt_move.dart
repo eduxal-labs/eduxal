@@ -8,6 +8,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 
+import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -148,8 +149,16 @@ class TtMoves implements TtMover {
     return null;
   }
 
+  /// May this person change this lesson: the school lets them move lessons of every class it is in (school-wide, or of those classes or grades)?
+  @override
+  bool mayMove(TtLesson l) => l.streams.every((st) {
+    final grade = book.streams[st]?.grade;
+    return s.access.can('slots', 'move', [(scope: Scope.stream, object: st), if (grade != null && grade.isNotEmpty) (scope: Scope.grade, object: grade)]);
+  });
+
   @override
   String? why(TtLesson l, TtRow row, TtCol col, {TtLesson? onto}) {
+    if (!mayMove(l) || (onto != null && !mayMove(onto))) return 'You may not change the timetable of this class.';
     final day = row.day;
     final stream = row.stream;
     if (stream == null || !l.streams.contains(stream)) return 'A lesson stays with its own class.';
