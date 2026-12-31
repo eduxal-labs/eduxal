@@ -281,7 +281,7 @@ Future<SchoolCtx> cardSchool({
       'number': 3,
       'name': 'Term 3',
       'starts': DateTime.utc(y, 8, 25).millisecondsSinceEpoch,
-      'ends': DateTime.utc(y, 12, 31).millisecondsSinceEpoch,
+      'ends': DateTime.utc(y, 12, 31, 23, 59).millisecondsSinceEpoch, // the last minute of the year: a term that ends at midnight is over on its last day
       'created': now,
     });
   }
