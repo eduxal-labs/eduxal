@@ -1,4 +1,4 @@
-// Office > Students: every enrolled student with class, guardians and balance; search and a class
+// Office > Students: every enrolled student with class and guardians; search and a class
 // filter. Content and actions only (the numbers are on Home): search, a filter button and a
 // transfers button at its edge, then the list (phone rows, desktop table); admit is the + button. The admit form and one
 // student's staff page are in office_a_students.dart; transfers (in progress, receive a student)
@@ -20,7 +20,6 @@ import '../ui/selection.dart';
 import '../ui/summary.dart';
 import '../ui/tabs_row.dart';
 import 'boarding_data.dart';
-import 'invoices_send.dart';
 import 'records_data.dart' show boardingOn;
 import 'records_kit.dart' show RIcons, pickAction, pickFrom;
 import 'students_actions.dart';
@@ -30,10 +29,10 @@ import 'office_a_common.dart';
 import 'office_a_students.dart';
 import 'transfers.dart';
 
-const studentTables = {'students', 'placements', 'guardians', 'users', 'memberships', 'invoices', 'settlements', 'streams', 'identifiers', 'changes', 'transfers'};
+const studentTables = {'students', 'placements', 'guardians', 'users', 'memberships', 'streams', 'identifiers', 'changes', 'transfers'};
 
 class StudentRow {
-  const StudentRow(this.id, this.name, this.number, this.stream, this.klass, this.guardians, this.inApp, this.balance, this.created, this.waiting,
+  const StudentRow(this.id, this.name, this.number, this.stream, this.klass, this.guardians, this.inApp, this.created, this.waiting,
       {this.photo, this.gender = 0, this.boarder = false, this.bed = false, this.status = 0});
   final String id;
   final String name;
@@ -42,7 +41,6 @@ class StudentRow {
   final String klass;
   final String guardians;
   final int inApp;
-  final int balance;
   final int created;
   final bool waiting;
   final int? photo;
@@ -54,12 +52,7 @@ class StudentRow {
   final int status;
 }
 
-/// What a student owes: invoices less waivers, less what was paid against them.
-const balanceSql =
-    '(SELECT coalesce(sum(i.total - coalesce(i.waived, 0)), 0) FROM invoices i WHERE i.student = st.id) - '
-    '(SELECT coalesce(sum(se.amount), 0) FROM settlements se JOIN invoices i ON i.id = se.invoice WHERE i.student = st.id)';
-
-/// The students on this device with their class, guardians and balance: the active ones, or all of them with [all].
+/// The students on this device with their class and guardians: the active ones, or all of them with [all].
 List<StudentRow> studentRows(Db db, {bool all = false}) {
   final wait = waitingIds(db, 'students');
   final names = <String, String>{};
@@ -68,7 +61,7 @@ List<StudentRow> studentRows(Db db, {bool all = false}) {
       'SELECT st.id, st.name, st.number, st.created, st.photo, st.gender, st.status, p.stream, '
       "(SELECT group_concat(CASE WHEN instr(u.name, ' ') > 0 THEN substr(u.name, 1, instr(u.name, ' ') - 1) ELSE u.name END, ' · ') FROM guardians g JOIN users u ON u.id = g.user WHERE g.student = st.id) AS guardians, "
       '(SELECT count(*) FROM guardians g JOIN memberships m ON m.user = g.user AND m.status = 1 WHERE g.student = st.id) AS inapp, '
-      '$balanceSql AS balance, $boarderSql AS boarder, $hasBedSql AS bed '
+      '$boarderSql AS boarder, $hasBedSql AS bed '
       'FROM students st LEFT JOIN placements p ON p.student = st.id AND p."left" IS NULL ${all ? '' : 'WHERE st.status = 0'} ORDER BY st.name',
     ))
       StudentRow(
@@ -79,7 +72,6 @@ List<StudentRow> studentRows(Db db, {bool all = false}) {
         r['stream'] == null ? 'No class' : names.putIfAbsent(hexOf(r['stream']), () => streamName(db, hexOf(r['stream']))),
         (r['guardians'] as String?) ?? '',
         (r['inapp'] as int?) ?? 0,
-        (r['balance'] as int?) ?? 0,
         (r['created'] as int?) ?? 0,
         wait.contains(hexOf(r['id'])),
         photo: r['photo'] as int?,
@@ -106,7 +98,6 @@ class _StudentsAreaState extends State<StudentsArea> {
     final a = s.access;
     final canAdmit = a.anywhere('students', 'admit');
     final boarding = boardingOn(s.db);
-    final money = a.anywhere('invoices', 'list');
     return SchoolWatch<List<StudentRow>>(
       tables: {...studentTables, 'beds', 'keeping'},
       query: (db, s) => studentRows(db, all: true),
@@ -134,8 +125,7 @@ class _StudentsAreaState extends State<StudentsArea> {
                 (f['gender'] == null || '${r.gender}' == f['gender']) &&
                 (f['lodging'] == null || (f['lodging'] == 'boarder') == r.boarder) &&
                 (f['bed'] != 'none' || (r.boarder && !r.bed)) &&
-                (f['app'] != 'none' || r.inApp == 0) &&
-                (f['fees'] != 'owing' || r.balance > 0))
+                (f['app'] != 'none' || r.inApp == 0))
               r,
         ];
         void admit() => go(context, const AdmitPage());
@@ -161,7 +151,6 @@ class _StudentsAreaState extends State<StudentsArea> {
           if (boarding) const FilterSpec('lodging', 'Day or boarding', [('day', 'Day scholars'), ('boarder', 'Boarders')]),
           if (boarding) const FilterSpec('bed', 'Bed', [('none', 'Boarders with no bed')]),
           const FilterSpec('app', 'Guardians', [('none', 'None in the app')]),
-          if (money) const FilterSpec('fees', 'Fees', [('owing', 'Owe fees')]),
           const FilterSpec('status', 'Status', [('1', 'Transferred'), ('2', 'Graduated'), ('3', 'Left')]),
         ];
         String guardians(StudentRow r) => r.guardians.isEmpty ? 'None in the app' : r.guardians;
@@ -201,8 +190,6 @@ class _StudentsAreaState extends State<StudentsArea> {
                           tag: r.status != 0 ? studentStatus[r.status] : (boarding ? (r.boarder ? (r.bed ? 'Boarder' : 'Boarder · no bed') : 'Day') : null),
                           tagTint: r.status != 0 ? Tint.muted : (r.boarder && !r.bed ? Tint.amber : (r.boarder ? Tint.teal : Tint.muted)),
                           meta: '${r.number} · ${r.klass} · ${guardians(r)}',
-                          right: money && r.balance > 0 ? s.cash(r.balance) : null,
-                          rightTint: Tint.red,
                           onTap: () => openStudentPage(context, r.id),
                         ),
                       ),
@@ -324,20 +311,6 @@ List<BulkAction<StudentRow>> studentBulk(BuildContext context, SchoolCtx s, {req
           setStatus(s, r.id, r.name, t);
         }
         return change.length == rows.length ? null : {'already ${studentStatus[t]!.toLowerCase()}': rows.length - change.length};
-      },
-    ),
-    BulkAction<StudentRow>(
-      icon: LucideIcons.send,
-      label: 'Send invoice',
-      reason: (r) => !a.can('invoices', 'send', studentChain(r.id, r.stream))
-          ? 'you may not send invoices'
-          : (r.balance <= 0 ? 'owes nothing' : (owing(s.db, student: r.id).any((o) => o.sendable.isNotEmpty) ? null : 'sent in the last 6 hours')),
-      ask: BulkAsk(title: 'Send invoices', yes: 'Send', names: (r) => r.name),
-      total: (rows) => s.cash(rows.fold<int>(0, (t, r) => t + r.balance)),
-      done: 'sent',
-      run: (r) async {
-        sendInvoices(s, owing(s.db, student: r.id));
-        return null;
       },
     ),
     BulkAction<StudentRow>(

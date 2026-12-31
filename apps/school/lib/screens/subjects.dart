@@ -801,7 +801,10 @@ void chooseSubjects(SchoolSync sync, List<String> students, {List<String> add = 
   );
 }
 
-/// On a student's page: the subjects they take (compulsory, chosen, and the member of a joint subject), and the choosing of the optional ones.
+/// On a student's page: the subjects of their grade, always there for a student in a class. Those who may change them get an Edit button:
+/// every subject of the grade with a check for those the student takes, added and removed and saved once. A joint subject offers its choice
+/// of member. A subject everybody in the grade takes can be taken off for one student by someone who sets up subjects: it then becomes
+/// optional in the grade (the others keep it, their work and marks stay) and is taken off for this student.
 class StudentSubjects extends StatelessWidget {
   const StudentSubjects({super.key, required this.student});
   final String student;
@@ -812,103 +815,152 @@ class StudentSubjects extends StatelessWidget {
     final stream = s.db.value('SELECT stream FROM placements WHERE student = ? AND "left" IS NULL LIMIT 1', [bytesOf(student)]);
     final chain = <Place>[(scope: Scope.student, object: student), if (stream != null) (scope: Scope.stream, object: hexOf(stream))];
     final may = s.access.can('takes', 'choose', chain), mayJoin = s.access.can('joints', 'assign', chain);
-    return SchoolWatch<({List<JointRow> missing, List<SubjectRow> mine, List<SubjectRow> optional, Set<String> takes})>(
-      tables: const {'subjects', 'takes', 'placements', 'streams', 'joint_members', 'joint_classes', 'joint_students', 'subject_groups'},
-      query: (db, s) {
-        final grade = db.value('SELECT s.grade FROM placements p JOIN streams s ON s.id = p.stream WHERE p.student = ? AND p."left" IS NULL LIMIT 1', [
-          bytesOf(student),
-        ]);
-        // in no class now: they take nothing here (never the subjects of some other grade)
-        if (grade == null) return (missing: const <JointRow>[], mine: const <SubjectRow>[], optional: const <SubjectRow>[], takes: const <String>{});
-        final d = loadGrade(db, hexOf(grade));
-        final takes = Takes.of(db);
-        return (
-          missing: [
-            for (final j in d.joints)
-              if (takes.missingChoice(j.id, student)) j,
-          ],
-          mine: [
-            for (final x in d.subjects)
-              if (takes.takes(student, x.id)) x,
-          ],
-          optional: [
-            for (final x in d.subjects)
-              if (x.optional) x,
-          ],
-          takes: {
-            for (final x in d.subjects)
-              if (takes.takes(student, x.id)) x.id,
-          },
-        );
-      },
+    return SchoolWatch<StudentSubjectsData?>(
+      tables: const {'subjects', 'takes', 'placements', 'streams', 'joints', 'joint_members', 'joint_classes', 'joint_students', 'subject_groups', 'grades'},
+      query: (db, s) => loadStudentSubjects(db, student),
       builder: (context, d) {
-        if (d.mine.isEmpty && d.optional.isEmpty && d.missing.isEmpty) return const SizedBox.shrink();
+        // in no class now: no subjects to show
+        if (d == null) return const SizedBox.shrink();
+        final mayEdit = may && (d.plain.isNotEmpty);
         return Group(
           title: 'Subjects',
           top: 22,
+          empty: 'No subjects in ${d.gradeName} yet.',
+          trailing: mayEdit ? Tip(icon: Icons.edit_outlined, label: 'Edit subjects', onPressed: () => editStudentSubjects(context, s, student, d)) : null,
           children: [
-            for (final x in d.mine)
-              Item(
-                icon: Icons.book_outlined,
-                leading: SwatchDot(x.colour, size: 26),
-                title: x.name,
-                meta: x.optional ? 'Chosen' : (x.own ? 'The school\'s own' : null),
-              ),
-            for (final j in d.missing)
+            for (final x in d.plain)
+              if (d.takes.contains(x.id))
+                Item(
+                  icon: Icons.book_outlined,
+                  leading: SwatchDot(x.colour, size: 26),
+                  title: x.name,
+                  meta: x.optional ? 'Chosen' : (x.own ? 'Everybody in ${d.gradeName} takes it · the school\'s own' : 'Everybody in ${d.gradeName} takes it'),
+                ),
+            for (final j in d.joints)
               Item(
                 icon: Icons.person_search_outlined,
-                title: 'No choice yet in ${j.name}',
-                meta: 'One of ${j.members.map((m) => m.subjectName).toSet().join(', ')}',
-                tint: Tint.amber,
-                tag: mayJoin ? 'Choose' : null,
+                leading: d.memberOf(j) == null ? null : SwatchDot(j.colour, size: 26),
+                title: d.memberOf(j)?.subjectName ?? 'No choice yet in ${j.name}',
+                meta: d.memberOf(j) == null
+                    ? 'One of ${j.members.map((m) => m.subjectName).toSet().join(', ')}'
+                    : '${j.name}${j.members.length > 1 ? ' · ${d.memberOf(j)!.teacherName}' : ''}',
+                tint: d.memberOf(j) == null ? Tint.amber : Tint.ink,
+                tag: mayJoin ? (d.memberOf(j) == null ? 'Choose' : 'Change') : null,
                 tagTint: Tint.amber,
                 chevron: mayJoin,
                 onTap: mayJoin ? () => chooseMember(context, s, j, [student]) : null,
               ),
-            if (may && d.optional.isNotEmpty)
-              Item(
-                icon: Icons.tune_outlined,
-                title: 'Choose optional subjects',
-                tint: Tint.teal,
-                chevron: true,
-                onTap: () => _choose(context, s, d.optional, d.takes),
-              ),
           ],
         );
       },
     );
   }
+}
 
-  Future<void> _choose(BuildContext context, SchoolCtx s, List<SubjectRow> optional, Set<String> have) async {
-    final ok = await openForm(
-      context,
-      title: 'Optional subjects',
-      submit: 'Save',
-      fields: [
-        FieldSpec(
-          'subjects',
-          'Takes',
-          type: FieldType.multi,
-          options: [for (final x in optional) (x.id, x.name)],
-          value: [
-            for (final x in optional)
-              if (have.contains(x.id)) x.id,
-          ].join(','),
-        ),
-      ],
-      onSubmit: (v) async {
-        final now = v.many('subjects').toSet();
-        final add = [
-          for (final x in optional)
-            if (now.contains(x.id) && !have.contains(x.id)) x.id,
-        ];
-        final remove = [
-          for (final x in optional)
-            if (!now.contains(x.id) && have.contains(x.id)) x.id,
-        ];
-        if (add.isNotEmpty || remove.isNotEmpty) chooseSubjects(s.sync, [student], add: add, remove: remove);
-      },
-    );
-    if (ok) done('Saved.', offline: !s.sync.online);
+/// What a student's Subjects part shows: the subjects of their grade that are not in a joint subject, and the joint subjects of their class.
+class StudentSubjectsData {
+  StudentSubjectsData(this.grade, this.gradeName, this.plain, this.joints, this.takes, this.members);
+  final String grade;
+  final String gradeName;
+  final List<SubjectRow> plain;
+  final List<JointRow> joints;
+  final Set<String> takes;
+
+  /// joint id -> the member this student has (null: none chosen yet and several to choose from)
+  final Map<String, MemberRow?> members;
+  MemberRow? memberOf(JointRow j) => members[j.id];
+}
+
+StudentSubjectsData? loadStudentSubjects(Db db, String student) {
+  final grade = db.value('SELECT s.grade FROM placements p JOIN streams s ON s.id = p.stream WHERE p.student = ? AND p."left" IS NULL LIMIT 1', [bytesOf(student)]);
+  if (grade == null) return null;
+  final d = loadGrade(db, hexOf(grade));
+  final takes = Takes.of(db);
+  final mine = {for (final r in db.select('SELECT stream FROM placements WHERE student = ? AND "left" IS NULL', [bytesOf(student)])) hexOf(r['stream'])};
+  // only the joint subjects of this student's own classes
+  final joints = [
+    for (final j in d.joints)
+      if (j.classes.any((c) => mine.contains(c.id))) j,
+  ];
+  final inJoint = {for (final j in joints) for (final m in j.members) m.subject};
+  final members = <String, MemberRow?>{};
+  for (final j in joints) {
+    MemberRow? have;
+    for (final m in j.members) {
+      if (takes.takes(student, m.subject) && (j.members.length == 1 || takes.inMember(student, m.id))) have = m;
+    }
+    members[j.id] = have;
   }
+  return StudentSubjectsData(
+    hexOf(grade),
+    d.grades.firstWhere((g) => g.id == hexOf(grade)).name,
+    [
+      for (final x in d.subjects)
+        if (!inJoint.contains(x.id)) x,
+    ],
+    joints,
+    {
+      for (final x in d.subjects)
+        if (takes.takes(student, x.id)) x.id,
+    },
+    members,
+  );
+}
+
+/// The Edit of a student's subjects: all the subjects of the grade, a check for those the student takes, saved once.
+Future<void> editStudentSubjects(BuildContext context, SchoolCtx s, String student, StudentSubjectsData d) async {
+  final maySetUp = s.access.can('subjects', 'setup', [(scope: Scope.grade, object: d.grade)]);
+  final ok = await openForm(
+    context,
+    title: 'Subjects of the student',
+    intro: 'Check the subjects the student takes. Everybody in ${d.gradeName} takes the ones marked "all".',
+    submit: 'Save',
+    fields: [
+      FieldSpec(
+        'subjects',
+        'Takes',
+        type: FieldType.multi,
+        options: [for (final x in d.plain) (x.id, x.optional ? x.name : '${x.name} (all)')],
+        value: [
+          for (final x in d.plain)
+            if (d.takes.contains(x.id)) x.id,
+        ].join(','),
+      ),
+    ],
+    onSubmit: (v) async {
+      final now = v.many('subjects').toSet();
+      final add = [
+        for (final x in d.plain)
+          if (x.optional && now.contains(x.id) && !d.takes.contains(x.id)) x.id,
+      ];
+      final remove = [
+        for (final x in d.plain)
+          if (x.optional && !now.contains(x.id) && d.takes.contains(x.id)) x.id,
+      ];
+      // a subject of everybody: take it off for this student only
+      final off = [
+        for (final x in d.plain)
+          if (!x.optional && !now.contains(x.id) && d.takes.contains(x.id)) x,
+      ];
+      if (off.isNotEmpty) {
+        final names = off.map((x) => x.name).join(', ');
+        if (!maySetUp) {
+          throw '$names: everybody in ${d.gradeName} takes ${off.length == 1 ? 'it' : 'them'}. Only someone who sets up the subjects of the grade can take ${off.length == 1 ? 'it' : 'them'} off for one student.';
+        }
+        final yes = await confirm(
+          context,
+          title: off.length == 1 ? 'Make $names optional in ${d.gradeName}?' : 'Make these optional in ${d.gradeName}?',
+          body:
+              '$names ${off.length == 1 ? 'is' : 'are'} taken by everybody in ${d.gradeName}. To take ${off.length == 1 ? 'it' : 'them'} off for one student, '
+              '${off.length == 1 ? 'it becomes optional' : 'they become optional'} in the grade. All the other students keep ${off.length == 1 ? 'it' : 'them'}. Work and marks stay.',
+          yes: 'Make optional',
+        );
+        if (!yes) throw 'Nothing was changed.';
+        setOptional(s.sync, [for (final x in off) (x.id, true, null)], what: '$names ${off.length == 1 ? 'becomes' : 'become'} optional');
+        remove.addAll([for (final x in off) x.id]);
+      }
+      if (add.isNotEmpty || remove.isNotEmpty) chooseSubjects(s.sync, [student], add: add, remove: remove);
+    },
+  );
+  if (ok) done('Saved.', offline: !s.sync.online);
 }

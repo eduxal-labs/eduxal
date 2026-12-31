@@ -860,7 +860,8 @@ class _LessonBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = lesson, b = book;
     final lines = cellLines(b, l, kind);
-    final edge = colour ? lessonEdge(b, l) : _ink;
+    // the plain look is soft too: a very light neutral fill, thin pale lines, a quiet accent for a joint lesson
+    final edge = colour ? lessonEdge(b, l) : (l.isJoint ? const Color(0xFF7C85B8) : const Color(0xFFB4BBE0));
     final stripe = l.isJoint ? 5.0 : 3.5;
     final room = height;
     final titleSize = font, subSize = font * 0.9, thirdSize = font * 0.82;
@@ -869,7 +870,7 @@ class _LessonBox extends StatelessWidget {
     final full = [for (final x in lines) if (x.isNotEmpty) x].join('\n');
     final fill = colour
         ? BoxDecoration(gradient: lessonGradient(b, l, kind: kind))
-        : BoxDecoration(color: Ex.white, border: Border.all(color: const Color(0xFF8E93A8), width: l.isJoint ? 1.6 : 1), borderRadius: BorderRadius.circular(8));
+        : BoxDecoration(color: l.isJoint ? const Color(0xFFEBEEF8) : const Color(0xFFF4F5FA), border: Border.all(color: l.isJoint ? const Color(0xFFB4BBE0) : const Color(0xFFE2E5EE)), borderRadius: BorderRadius.circular(8));
     final inner = Stack(
       children: [
         Positioned.fill(child: DecoratedBox(decoration: fill)),
