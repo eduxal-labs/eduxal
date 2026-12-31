@@ -8,10 +8,11 @@ import 'package:eduxal_core/eduxal_core.dart' show ExSwitch, eduxalTheme, toastH
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/session.dart';
+import 'package:eduxal_school/timetable/tt_arrange.dart';
 import 'package:eduxal_school/timetable/tt_data.dart';
 import 'package:eduxal_school/timetable/tt_pdf.dart';
 import 'package:eduxal_school/timetable/tt_views.dart';
-import 'package:eduxal_school/ui/pdf_preview.dart';
+import 'package:eduxal_school/ui/pdf_preview.dart' show pdfPageImager;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -109,10 +110,39 @@ void main() {
     await show(t, s, hexOf(Ids.tt), const Size(1280, 800), 'edit-on', kind: 'full', edit: true);
   });
 
-  Future<void> pdfs(WidgetTester t, String name, TtBook b, List<TtSection> secs, {PdfPageFormat f = PdfPageFormat.a4, bool landscape = true, bool colour = true, int days = 0}) async {
-    final bytes = await t.runAsync(() => timetablePdf(b, school: 'Eduxal Demo School', sections: secs, colour: colour, format: f, landscape: landscape, daysPerPage: days, printed: DateTime(2026, 12, 31)));
+  Future<void> pdfs(WidgetTester t, String name, TtBook b, List<TtSection> secs, {PdfPageFormat f = PdfPageFormat.a4, bool landscape = true, bool colour = true, int days = 0, TtArrange arrange = TtArrange.auto}) async {
+    final bytes = await t.runAsync(() => timetablePdf(b, school: 'Eduxal Demo School', sections: secs, colour: colour, format: f, landscape: landscape, daysPerPage: days, arrange: arrange, printed: DateTime(2026, 12, 31)));
     File('$out/$name.pdf').writeAsBytesSync(bytes!);
     Process.runSync('pdftoppm', ['-r', '70', '-png', '$out/$name.pdf', '$out/$name']);
+  }
+
+  Future<ui.Image?> poppler(Uint8List pdf, int page, double dpi) async {
+    final dir = Directory.systemTemp.createTempSync('pv');
+    try {
+      File('${dir.path}/a.pdf').writeAsBytesSync(pdf);
+      final r = await Process.run('pdftoppm', ['-r', '$dpi', '-f', '${page + 1}', '-l', '${page + 1}', '-png', '${dir.path}/a.pdf', '${dir.path}/o']);
+      if (r.exitCode != 0) return null;
+      final f = dir.listSync().whereType<File>().firstWhere((x) => x.path.endsWith('.png'));
+      final codec = await ui.instantiateImageCodec(f.readAsBytesSync());
+      return (await codec.getNextFrame()).image;
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  }
+
+  for (final (label, size) in [('wide', const Size(1280, 800)), ('phone', const Size(390, 844))]) {
+    testWidgets('preview $label', (t) async {
+      await startShellTests(t);
+      pdfPageImager = poppler;
+      final s = await timetableSchool();
+      await show(t, s, hexOf(Ids.tt), size, 'before-preview-$label', kind: 'full');
+      await t.tap(find.byTooltip('Print'));
+      for (var i = 0; i < 30; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      await shot(t, 'preview-$label');
+    });
   }
 
   testWidgets('paper', (t) async {
@@ -130,6 +160,7 @@ void main() {
     final mid = await bigSchool(grades: 2, perGrade: 6);
     final mb = TtBook.load(mid.school.db, mid.id, weekdays: [1, 2, 3, 4, 5]);
     await pdfs(t, 'p-mid-full', mb, sectionsToPrint(mb, kind: TtViewKind.full));
+    await pdfs(t, 'p-mid-mine', mb, sectionsToPrint(mb, kind: TtViewKind.full), arrange: const TtArrange(cols: {'480-520': 300}));
     await pdfs(t, 'p-mid-upright', mb, sectionsToPrint(mb, kind: TtViewKind.full), landscape: false);
   });
 }

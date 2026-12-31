@@ -238,7 +238,7 @@ Future<Uint8List> timetablePdf(
   final tableH = page.height - 2 * margin - headH;
   final tableW = page.width - 2 * margin;
   // the least a row may be: tall enough for the subject and the teacher, wide enough to read
-  final minRow = big ? 30.0 : 22.0;
+  final minRow = big ? 28.0 : 20.0;
   for (final sec in sections) {
     if (sec.layout.cols.isEmpty) continue;
     final capacity = (tableH - 36) / minRow;
@@ -381,7 +381,7 @@ pw.Widget _table(TtBook b, TtSection sec, List<PageLine> lines, bool colour, dou
             height: headH,
             color: PdfColor.fromInt(0xFFE6E8EE),
             alignment: pw.Alignment.center,
-            child: pw.Transform.rotateBox(angle: math.pi / 2, child: _text(c.name ?? 'Break', math.min(base * 0.85, colW[i] * 0.75), color: _muted, maxLines: 1)),
+            child: pw.Transform.rotateBox(unconstrained: true, angle: math.pi / 2, child: _text(c.name ?? 'Break', math.min(math.min(base * 0.85, colW[i] * 0.75), (headH - 4) / (math.max(4, (c.name ?? 'Break').length) * 0.6)), color: _muted, maxLines: 1)),
           ),
         ),
       );
@@ -719,20 +719,20 @@ class _ChoicesState extends State<_Choices> {
       children: [
         if (widget.whole) ...[
           _label('What'),
-          Segments<TtViewKind>(
-            items: const [
-              (TtViewKind.full, 'Full'),
-              (TtViewKind.grades, 'Grades'),
-              (TtViewKind.classes, 'Classes'),
-              (TtViewKind.teacher, 'Teacher'),
-              (TtViewKind.subject, 'Subject'),
+          ExSelect<TtViewKind>(
+            label: 'What',
+            showLabel: false,
+            choices: const [
+              ExChoice(TtViewKind.full, 'Full timetable'),
+              ExChoice(TtViewKind.grades, 'Grades'),
+              ExChoice(TtViewKind.classes, 'Classes'),
+              ExChoice(TtViewKind.teacher, 'Teachers'),
+              ExChoice(TtViewKind.subject, 'Subjects'),
             ],
             value: c.kind,
-            expand: false,
             onChanged: (k) => _set(() {
-              c.kind = k;
+              c.kind = k ?? c.kind;
               c.which = null;
-              if (k != TtViewKind.full) c.which = null;
             }),
           ),
           if (c.kind != TtViewKind.full) ...[

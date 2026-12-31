@@ -114,7 +114,7 @@ class TtMoves implements TtMover {
 
   /// A rule of the school that holds: no lesson at some times, or only at some times.
   String? _rules(TtLesson l, _Spot spot) {
-    final limits = limitsOf(s).all().where((x) => x.strong).toList();
+    final limits = SyncedLimits(s).all().where((x) => x.strong).toList();
     if (limits.isEmpty) return null;
     for (var i = 0; i < l.allocations.length; i++) {
       final a = _alloc[l.allocations[i]];
@@ -197,7 +197,7 @@ class TtMoves implements TtMover {
           'move',
           SlotsMove(id: bytesOf(x.slots[i]), day: Int64(day), period: bytesOf(p.id)),
           what: 'Move ${_title(x)} to ${dayLabel(day)} ${_time(spot!.starts)}',
-          local: (w) => w.put('slots', {'id': bytesOf(x.slots[i]), 'day': day, 'period': bytesOf(p.id), 'updated': DateTime.now().millisecondsSinceEpoch}),
+          local: (w) => w.put('slots', {'id': bytesOf(x.slots[i]), 'day': day, 'period': bytesOf(p.id)}),
         );
       }
     }
@@ -225,7 +225,7 @@ class TtMoves implements TtMover {
         'move',
         SlotsMove(id: bytesOf(id), day: Int64(day), period: bytesOf(period)),
         what: 'Undo: put a lesson back',
-        local: (w) => w.put('slots', {'id': bytesOf(id), 'day': day, 'period': bytesOf(period), 'updated': DateTime.now().millisecondsSinceEpoch}),
+        local: (w) => w.put('slots', {'id': bytesOf(id), 'day': day, 'period': bytesOf(period)}),
       );
     }
     done('Put back: ${u.words}');
