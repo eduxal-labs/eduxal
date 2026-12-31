@@ -77,12 +77,12 @@ void main() {
         ),
       );
       // it is made off the UI isolate, with a moving circle meanwhile
-      for (var i = 0; i < 300 && find.text('The week').evaluate().isEmpty; i++) {
+      for (var i = 0; i < 300 && find.text('By class').evaluate().isEmpty; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         await t.pump();
       }
       await t.pumpAndSettle();
-      expect(find.text('The week'), findsOneWidget);
+      expect(find.text('By class'), findsOneWidget);
       expect(find.byType(TtGridBox), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());

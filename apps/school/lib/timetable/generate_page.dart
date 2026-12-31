@@ -480,6 +480,8 @@ class _GeneratePageState extends State<GeneratePage> {
     final switcher = Segments<bool>(
       items: const [(false, 'By class'), (true, 'By teacher')],
       value: byTeacher,
+      // beside the picker in a row on a wide screen: only as wide as its words
+      expand: !wide,
       onChanged: (v) => setState(() => byTeacher = v),
     );
     final picker = Field(

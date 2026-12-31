@@ -155,7 +155,7 @@ void main() {
     testWidgets('a timetable just made, before it is saved, at $label', (t) async {
       await startShellTests(t);
       final s = await timetableSchool();
-      await show(t, s, GeneratePage(term: hexOf(Ids.term), termName: 'Term 1', name: 'Term 1 new'), size, 'made_$label', wait: 'The week');
+      await show(t, s, GeneratePage(term: hexOf(Ids.term), termName: 'Term 1', name: 'Term 1 new'), size, 'made_$label', wait: 'By class');
     });
     testWidgets('the week of a child at $label', (t) async {
       await startShellTests(t);
