@@ -483,7 +483,7 @@ class BudgetPage extends StatelessWidget {
       query: (db, s) {
         final b = db.first('SELECT b.*, d.name AS dname, t.name AS tname FROM budgets b LEFT JOIN departments d ON d.id = b.department LEFT JOIN terms t ON t.id = b.term WHERE b.id = ?', [bytesOf(id)]);
         if (b == null) return null;
-        return {...b, 'lines': db.select('SELECT l.*, a.name AS aname, a.code AS code, a.type AS atype FROM budget_lines l JOIN accounts a ON a.id = l.account WHERE l.budget = ? ORDER BY a.code', [bytesOf(id)]), 'amendments': db.select('SELECT m.*, a.name AS aname FROM amendments m JOIN budget_lines l ON l.id = m.line JOIN accounts a ON a.id = l.account WHERE l.budget = ? ORDER BY m.created DESC', [bytesOf(id)])};
+        return {...b, 'lines': db.select('SELECT l.*, a.name AS aname, a.code AS code, a.type AS atype FROM budget_lines l JOIN accounts a ON a.id = l.account WHERE l.budget = ? ORDER BY a.code', [bytesOf(id)]), 'amendments': db.select('SELECT m.*, a.name AS aname FROM amendments m JOIN budget_lines l ON l.id = m.line LEFT JOIN accounts a ON a.id = l.account WHERE l.budget = ? ORDER BY m.created DESC', [bytesOf(id)])};
       },
       builder: (context, b) {
         if (b == null) return const DrillPage(title: 'Budget', children: [Note('This budget is not here any more.')]);
@@ -514,14 +514,17 @@ class BudgetPage extends StatelessWidget {
               if (status == 1 && a.anywhere('budgets', 'approve') && mineMade && !relaxed) const Note('Someone else approves a budget you made.', tint: Tint.muted),
             ]),
             const SizedBox(height: 14),
-            if (lines.isEmpty)
+            // The head of a department has no chart of accounts on the device: the school gives the budget with the names of its accounts.
+            if (!a.anywhere('accounts', 'list'))
+              BooksView(what: 'budget', query: {'id': id}, builder: (context, d) => asRows(d['lines']).isEmpty ? const Note('No lines yet.') : BudgetMonitor(d: d, b: b))
+            else if (lines.isEmpty)
               const Note('No lines yet. Add what is planned for each income and spending account.')
             else if (status == 2)
               BooksView(what: 'budget', query: {'id': id}, refresh: lines.length, builder: (context, d) => BudgetMonitor(d: d, b: b))
             else
               BudgetDraftLines(b: b, lines: lines),
             if ((b['amendments'] as List).isNotEmpty)
-              Group(title: 'Amendments', top: 22, children: [for (final m in b['amendments'] as List<Map<String, Object?>>) Item(icon: Icons.edit_note, title: '${m['aname']}: ${s.cash(m['before'] as int?)} to ${s.cash(m['after'] as int?)}', meta: '${m['reason']} · ${userName(s.db, m['staff'])}, ${when(m['created'] as int?)}')]),
+              Group(title: 'Amendments', top: 22, children: [for (final m in b['amendments'] as List<Map<String, Object?>>) Item(icon: Icons.edit_note, title: '${m['aname'] == null ? '' : '${m['aname']}: '}${s.cash(m['before'] as int?)} to ${s.cash(m['after'] as int?)}', meta: '${m['reason']} · ${userName(s.db, m['staff'])}, ${when(m['created'] as int?)}')]),
           ],
         );
       },
@@ -555,7 +558,7 @@ class BudgetMonitor extends StatelessWidget {
   final Map<String, Object?> b;
   @override
   Widget build(BuildContext context) {
-    final s = School.of(context), c = s.cash;
+    final s = School.of(context), c = s.cash, may = b['status'] == 2 && s.access.anywhere('budget_lines', 'amend');
     final lines = asRows(d['lines']);
     List<List<String>> rows(int type) => [for (final l in lines.where((l) => asInt(l['type']) == type)) ['${l['code']} ${l['name']}', c(asInt(l['planned'])), type == 4 ? c(asInt(l['promised'])) : '', c(asInt(l['spent'])), c(asInt(l['left']))]];
     final spend = lines.where((l) => asInt(l['type']) == 4).toList(), income = lines.where((l) => asInt(l['type']) == 3).toList();
@@ -564,14 +567,14 @@ class BudgetMonitor extends StatelessWidget {
       const Explain('Planned is what the budget allows. Ordered is promised but not yet spent (approved requests and orders). Spent is in the books. Left is what remains.'),
       if (spend.isNotEmpty) ...[
         const GroupTitle('Spending'),
-        FinTable(heads: const ['Account', 'Planned', 'Ordered', 'Spent', 'Left'], wide: const [1, 2, 3, 4], rows: rows(4), sums: ['Total', c(sum(spend, 'planned')), c(sum(spend, 'promised')), c(sum(spend, 'spent')), c(sum(spend, 'left'))], onTap: (i) => _line(context, spend[i])),
+        FinTable(heads: const ['Account', 'Planned', 'Ordered', 'Spent', 'Left'], wide: const [1, 2, 3, 4], rows: rows(4), sums: ['Total', c(sum(spend, 'planned')), c(sum(spend, 'promised')), c(sum(spend, 'spent')), c(sum(spend, 'left'))], onTap: may ? (i) => _line(context, spend[i]) : null),
       ],
       if (income.isNotEmpty) ...[
         const SizedBox(height: 14),
         const GroupTitle('Income'),
-        FinTable(heads: const ['Account', 'Planned', '', 'Received', 'To come'], wide: const [1, 3, 4], rows: rows(3), sums: ['Total', c(sum(income, 'planned')), '', c(sum(income, 'spent')), c(sum(income, 'planned') - sum(income, 'spent'))], onTap: (i) => _line(context, income[i])),
+        FinTable(heads: const ['Account', 'Planned', '', 'Received', 'To come'], wide: const [1, 3, 4], rows: rows(3), sums: ['Total', c(sum(income, 'planned')), '', c(sum(income, 'spent')), c(sum(income, 'planned') - sum(income, 'spent'))], onTap: may ? (i) => _line(context, income[i]) : null),
       ],
-      if (s.access.anywhere('budget_lines', 'amend')) Padding(padding: const EdgeInsets.only(top: 14), child: OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), onPressed: () => amendBudget(context, b), icon: const Icon(Icons.edit_note, size: 18), label: const Text('Amend a figure'))),
+      if (may) Padding(padding: const EdgeInsets.only(top: 14), child: OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46)), onPressed: () => amendBudget(context, b), icon: const Icon(Icons.edit_note, size: 18), label: const Text('Amend a figure'))),
     ]);
   }
 

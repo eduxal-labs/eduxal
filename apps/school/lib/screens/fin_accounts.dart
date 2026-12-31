@@ -471,7 +471,9 @@ class _JournalEditorState extends State<JournalEditor> {
     final debit = _lines.fold<int>(0, (t, l) => t + _d(l)), credit = _lines.fold<int>(0, (t, l) => t + _c(l));
     final diff = debit - credit;
     final filled = [for (final l in _lines) if (l.account != null && (_d(l) > 0 || _c(l) > 0) && !(_d(l) > 0 && _c(l) > 0)) l];
-    final ready = filled.length >= (widget.opening ? 1 : 2) && (widget.opening ? (_balance || diff == 0) : diff == 0 && debit > 0) && (widget.opening || (_memo.text.trim().isNotEmpty && _reason.text.trim().isNotEmpty));
+    // What students owe and suppliers are owed is always somebody's.
+    final nameless = filled.where((l) => l.party == null && const ['receivable', 'payable'].contains(accounts.where((a) => hexOf(a['id']) == l.account).firstOrNull?['tag'])).isNotEmpty;
+    final ready = !nameless && filled.length >= (widget.opening ? 1 : 2) && (widget.opening ? (_balance || diff == 0) : diff == 0 && debit > 0) && (widget.opening || (_memo.text.trim().isNotEmpty && _reason.text.trim().isNotEmpty));
     String? tag(String? id) => accounts.where((a) => hexOf(a['id']) == id).map((a) => a['tag'] as String?).firstOrNull;
     return Scaffold(
       appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text(widget.opening ? 'Opening balances' : 'Make a journal', style: Ex.heading(size: 17))),
@@ -536,6 +538,7 @@ class _JournalEditorState extends State<JournalEditor> {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Text('Debits ${c(debit)} · Credits ${c(credit)} · ${diff == 0 ? 'balanced' : 'difference ${c(diff.abs())} more in ${diff > 0 ? 'debits' : 'credits'}'}', style: Ex.text(size: 13.5, color: diff == 0 ? Ex.tealInk : (widget.opening && _balance ? kMuted : Ex.redInk), weight: FontWeight.w600)),
         ),
+        if (nameless) const Note('Choose the student or the supplier each line is for.', tint: Tint.amber),
         SheetButtons(
           primary: widget.opening ? 'Enter the opening balances' : 'Send for approval',
           onPrimary: !ready

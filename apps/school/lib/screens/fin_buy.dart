@@ -4,20 +4,17 @@
 // Suppliers have their contact, tax number, what they supply, payment details, statement, what is owed and history; possible doubles are pointed out.
 // Small purchases may skip steps below the limits the school sets, and purchases made the old way keep working.
 
-import 'dart:io';
-
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare, monthName;
-import 'package:file_picker/file_picker.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
-import '../api.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/filters.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'department_work.dart' show DeptFiles, deptFilesOf;
 import 'finance_data.dart';
 import 'finance_requests.dart';
 import 'fin_forms.dart';
@@ -270,9 +267,9 @@ class QuotesPage extends StatelessWidget {
                   icon: Icons.storefront_outlined,
                   tint: q['status'] == 2 ? Tint.teal : q['status'] == 3 ? Tint.muted : Tint.ink,
                   title: '${q['sname']}${(q['status'] as int) >= 1 ? ' · ${c(total(q))}' : ''}',
-                  meta: ['Asked', 'Prices in', 'Chosen', 'Not chosen'][(q['status'] as int).clamp(0, 3)] + (q['reason'] != null ? ': ${q['reason']}' : '') + ((q['files'] as String?)?.isNotEmpty == true ? ' · ${(q['files'] as String).split(',').length} file(s)' : ''),
-                  trailing: open && (q['status'] as int) < 2 ? PopupMenuButton<String>(tooltip: 'More', icon: const Icon(LucideIcons.ellipsisVertical, size: 20), onSelected: (v) => _quoteMenu(context, v, p, q, needs), itemBuilder: (_) => [if (a.anywhere('quotes', 'receive')) const PopupMenuItem(value: 'prices', child: Text('Enter the prices')), if ((q['status'] as int) == 1 && a.anywhere('quotes', 'choose')) const PopupMenuItem(value: 'choose', child: Text('Choose this one')), if (a.anywhere('quotes', 'remove')) const PopupMenuItem(value: 'remove', child: Text('Remove'))]) : null,
-                  onTap: open && (q['status'] as int) == 0 && a.anywhere('quotes', 'receive') ? () => enterPrices(context, q, needs) : null,
+                  meta: ['Asked', 'Prices in', 'Chosen', 'Not chosen'][(q['status'] as int).clamp(0, 3)] + (q['reason'] != null ? ': ${q['reason']}' : '') + switch (deptFilesOf(q['files']).length) { 0 => '', 1 => ' · 1 file', final n => ' · $n files' },
+                  trailing: open && (q['status'] as int) < 2 ? PopupMenuButton<String>(tooltip: 'More', icon: const Icon(LucideIcons.ellipsisVertical, size: 20), onSelected: (v) => _quoteMenu(context, v, p, q, needs), itemBuilder: (_) => [if (a.anywhere('quotes', 'receive')) const PopupMenuItem(value: 'prices', child: Text('Enter the prices')), const PopupMenuItem(value: 'files', child: Text('Files')), if ((q['status'] as int) == 1 && a.anywhere('quotes', 'choose')) const PopupMenuItem(value: 'choose', child: Text('Choose this one')), if (a.anywhere('quotes', 'remove')) const PopupMenuItem(value: 'remove', child: Text('Remove'))]) : null,
+                  onTap: open && (q['status'] as int) == 0 && a.anywhere('quotes', 'receive') ? () => enterPrices(context, q, needs) : () => openQuoteFiles(context, q),
                 ),
             ]),
           ],
@@ -284,6 +281,7 @@ class QuotesPage extends StatelessWidget {
   Future<void> _quoteMenu(BuildContext context, String v, Map<String, Object?> p, Map<String, Object?> q, List<Map<String, Object?>> needs) async {
     final s = School.of(context);
     if (v == 'prices') return enterPrices(context, q, needs);
+    if (v == 'files') return openQuoteFiles(context, q);
     if (v == 'remove') {
       s.sync.act('quotes', 'remove', QuotesRemove(id: q['id'] as List<int>), what: 'Removed a quotation', local: (l) => l.remove('quotes', {'id': q['id']}));
       return;
@@ -306,10 +304,30 @@ Future<void> askSupplier(BuildContext context, Map<String, Object?> p) async {
   s.sync.act('quotes', 'ask', QuotesAsk(id: id, purchase: p['id'] as List<int>, supplier: bytesOf(v)), what: 'Asked a supplier for a quotation', local: (l) => l.put('quotes', {'id': id, 'purchase': p['id'], 'supplier': bytesOf(v), 'status': 0, 'staff': s.meBytes, 'created': _now()}));
 }
 
+/// The supplier's own papers (a PDF or a photo of the quotation): whoever enters the prices adds them until one quotation is chosen; the others open them.
+Future<void> openQuoteFiles(BuildContext context, Map<String, Object?> q) {
+  final id = hexOf(q['id']);
+  return sheet<void>(
+    context,
+    title: 'Quotation of ${q['sname']}',
+    builder: (_) => SchoolWatch<Map<String, Object?>?>(
+      tables: const {'quotes'},
+      query: (db, s) => db.first('SELECT status, files, note, reason FROM quotes WHERE id = ?', [bytesOf(id)]),
+      builder: (c, now) {
+        if (now == null) return const Note('This quotation is not here any more.');
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if ((now['note'] as String?)?.isNotEmpty == true) Line('Note', '${now['note']}'),
+          if ((now['reason'] as String?)?.isNotEmpty == true) Line('Why chosen', '${now['reason']}'),
+          DeptFiles(kind: 'quotes', of: id, files: deptFilesOf(now['files']), may: (now['status'] as int) < 2 && School.of(c).access.anywhere('quotes', 'receive'), top: 8),
+        ]);
+      },
+    ),
+  );
+}
+
 Future<void> enterPrices(BuildContext context, Map<String, Object?> q, List<Map<String, Object?>> needs) async {
   final s = School.of(context);
   final have = {for (final l in s.db.select('SELECT need, price FROM quote_lines WHERE quote = ?', [q['id']])) hexOf(l['need']): l['price'] as int};
-  final files = <String>[...(((q['files'] as String?) ?? '').split(',').where((x) => x.isNotEmpty))];
   final ok = await openForm(
     context,
     title: 'Prices of ${q['sname']}',
@@ -322,7 +340,7 @@ Future<void> enterPrices(BuildContext context, Map<String, Object?> q, List<Map<
     ],
     onSubmit: (v) async {
       final lines = [for (final n in needs) QuotesReceive_LinesItem(need: n['id'] as List<int>, price: Int64(needCents(v.text('n${hexOf(n['id'])}'), name: '${n['name']}')))];
-      s.sync.act('quotes', 'receive', QuotesReceive(id: q['id'] as List<int>, files: files.isEmpty ? null : files.join(','), note: v.text('note'), valid: v.ms('valid') == null ? null : Int64(v.ms('valid')!), lines: lines), what: 'Entered the prices of ${q['sname']}', local: (l) {
+      s.sync.act('quotes', 'receive', QuotesReceive(id: q['id'] as List<int>, note: v.text('note'), valid: v.ms('valid') == null ? null : Int64(v.ms('valid')!), lines: lines), what: 'Entered the prices of ${q['sname']}', local: (l) {
         for (final x in lines) {
           l.put('quote_lines', {'quote': q['id'], 'need': x.need, 'price': x.price.toInt()});
         }
@@ -333,21 +351,6 @@ Future<void> enterPrices(BuildContext context, Map<String, Object?> q, List<Map<
   if (ok) done('Prices saved.', offline: !s.sync.online);
 }
 
-/// Attach a quotation file (a PDF or a photo) to a quotation. It is sent to the school, so it needs a connection.
-Future<void> attachQuoteFile(BuildContext context, Map<String, Object?> q) async {
-  final s = School.of(context);
-  final picked = await FilePicker.platform.pickFiles(withData: true);
-  final f = picked?.files.firstOrNull;
-  if (f == null || f.bytes == null) return;
-  try {
-    final name = f.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    await api.putFile(s.id, 'quotes/${hexOf(q['id'])}/$name', f.bytes!, 'application/octet-stream');
-    done('File sent: $name.');
-  } catch (e) {
-    toastError(e);
-  }
-}
-
 // ---- orders ----
 
 /// The order for an approved request, from the supplier whose quotation was chosen (or one that is picked).
@@ -356,6 +359,10 @@ Future<void> issueOrder(BuildContext context, Map<String, Object?> p) async {
   final chosen = s.db.first('SELECT q.supplier, s.name FROM quotes q JOIN suppliers s ON s.id = q.supplier WHERE q.purchase = ? AND q.status = 2', [p['id']]);
   final suppliers = s.db.select('SELECT id, name FROM suppliers WHERE closed = 0 ORDER BY name');
   if (suppliers.isEmpty) return done('Add a supplier first.');
+  // An order takes the prices of the quotation that was chosen: that is the amount to check and to agree to.
+  final total = chosen == null
+      ? p['total'] as int
+      : s.db.select('SELECT n.quantity, coalesce(l.price, n.price) AS price FROM needs n LEFT JOIN quote_lines l ON l.need = n.id AND l.quote = (SELECT id FROM quotes WHERE purchase = ?1 AND status = 2) WHERE n.purchase = ?1', [p['id']]).fold<int>(0, (t, n) => t + ((n['quantity'] as int) * (n['price'] as int) / 1000).round());
   final rules = s.db.first('SELECT small, quotes FROM finrules LIMIT 1');
   final needQuotes = (rules?['quotes'] as int? ?? 0) > 0 && (p['total'] as int) > ((rules?['small'] as int?) ?? 0);
   final ok = await openForm(
@@ -368,9 +375,9 @@ Future<void> issueOrder(BuildContext context, Map<String, Object?> p) async {
       const FieldSpec('note', 'Note for the supplier', max: 300),
     ],
     onSubmit: (v) async {
-      if (!await budgetOk(context, category: (p['category'] as List<int>?) ?? bytesOf(s.db.first("SELECT id FROM categories WHERE name = 'Other'")?['id'] is List ? hexOf(s.db.first("SELECT id FROM categories WHERE name = 'Other'")!['id']) : '000000000000000000000000'), department: p['department'] as List<int>?, amount: p['total'] as int, day: _midnight(_now()))) throw ApiError(0, 'cancelled', 'Not ordered.');
+      if (!await budgetOk(context, category: (p['category'] as List<int>?) ?? bytesOf(s.db.first("SELECT id FROM categories WHERE name = 'Other'")?['id'] is List ? hexOf(s.db.first("SELECT id FROM categories WHERE name = 'Other'")!['id']) : '000000000000000000000000'), department: p['department'] as List<int>?, amount: total, day: _midnight(_now()))) throw ApiError(0, 'cancelled', 'Not ordered.');
       final name = s.db.first('SELECT name FROM suppliers WHERE id = ?', [bytesOf(v.text('supplier')!)])?['name'];
-      if (!context.mounted || !await sure(context, title: 'Order from $name?', body: 'Order "${p['title']}" from $name for about ${s.cash(p['total'] as int?)}. It gets an order number from the school.', yes: 'Order')) throw ApiError(0, 'cancelled', 'Not ordered.');
+      if (!context.mounted || !await sure(context, title: 'Order from $name?', body: 'Order "${p['title']}" from $name for ${s.cash(total)}${total != p['total'] ? ' (the prices of the chosen quotation; ${s.cash(p['total'] as int?)} was asked for)' : ''}. It gets an order number from the school.', yes: 'Order')) throw ApiError(0, 'cancelled', 'Not ordered.');
       s.sync.act('orders', 'issue', OrdersIssue(id: newId(), purchase: p['id'] as List<int>, supplier: bytesOf(v.text('supplier')!), note: v.text('note')), what: 'Ordered ${p['title']} from $name');
     },
   );
@@ -412,7 +419,7 @@ class OrderPage extends StatelessWidget {
       query: (db, s) {
         final o = db.first('SELECT o.*, s.name AS sname, s.phone AS sphone, p.title AS ptitle, p.status AS pstatus FROM orders o JOIN suppliers s ON s.id = o.supplier JOIN purchases p ON p.id = o.purchase WHERE o.id = ?', [bytesOf(id)]);
         if (o == null) return null;
-        return {...o, 'needs': db.select('SELECT * FROM needs WHERE purchase = ? ORDER BY position', [o['purchase']]), 'invoiced': db.value("SELECT sum(total) FROM sinvoices WHERE \"order\" = ? AND status = 1 AND reverses IS NULL", [o['id']]) ?? 0};
+        return {...o, 'needs': db.select('SELECT * FROM needs WHERE purchase = ? ORDER BY position', [o['purchase']]), 'invoiced': db.value("SELECT sum(i.total) FROM sinvoices i WHERE i.\"order\" = ? AND i.status = 1 AND i.reverses IS NULL AND NOT EXISTS (SELECT 1 FROM sinvoices r WHERE r.reverses = i.id)", [o['id']]) ?? 0};
       },
       builder: (context, o) {
         if (o == null) return const DrillPage(title: 'Order', children: [Note('This order is not here.')]);
@@ -493,7 +500,7 @@ class InvoicesTab extends StatelessWidget {
     final s = School.of(context);
     return SchoolWatch<List<Map<String, Object?>>>(
       tables: const {'sinvoices', 'suppliers'},
-      query: (db, s) => db.select('SELECT i.*, s.name AS sname FROM sinvoices i JOIN suppliers s ON s.id = i.supplier ORDER BY i.status = 0 DESC, i.day DESC, i.number DESC LIMIT 800'),
+      query: (db, s) => db.select('SELECT i.*, s.name AS sname, (SELECT 1 FROM sinvoices r WHERE r.reverses = i.id) AS reversed FROM sinvoices i JOIN suppliers s ON s.id = i.supplier ORDER BY i.status = 0 DESC, i.day DESC, i.number DESC LIMIT 800'),
       builder: (context, rows) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Explain('A supplier\'s invoice is what the school owes them. It is compared with the order and with what has arrived; if they differ, someone else approves it before it counts. Payment can be in parts.'),
         FinList(
@@ -502,13 +509,13 @@ class InvoicesTab extends StatelessWidget {
           rows: rows,
           text: (i) => '${i['sname']} ${i['ref'] ?? ''} ${i['number']}',
           specs: [FilterSpec('state', 'State', [for (var i = 0; i < invoiceSteps.length; i++) ('$i', invoiceSteps[i])]), const FilterSpec('paid', 'Payment', [('owed', 'Still owed'), ('paid', 'Paid')])],
-          match: (i, f) => (f['state'] == null || '${i['status']}' == f['state']) && (f['paid'] == null || (f['paid'] == 'paid') == ((i['paid'] as int) >= (i['total'] as int))),
+          match: (i, f) => (f['state'] == null || '${i['status']}' == f['state']) && (f['paid'] == null || (i['status'] == 1 && i['reverses'] == null && i['reversed'] != 1 && (f['paid'] == 'paid') == ((i['paid'] as int) >= (i['total'] as int)))),
           empty: const EmptyPage(icon: Icons.receipt_long_outlined, title: 'No supplier invoices', body: 'Enter what suppliers invoice the school, to pay them in parts and keep what is owed.'),
           item: (context, i) => Item(
             icon: Icons.receipt_long_outlined,
-            tint: i['status'] == 0 ? Tint.amber : i['status'] == 2 ? Tint.muted : Tint.ink,
+            tint: i['status'] == 0 ? Tint.amber : i['status'] == 2 || i['reversed'] == 1 ? Tint.muted : Tint.ink,
             title: '${i['reverses'] != null ? 'Reversal · ' : ''}${i['sname']} · ${s.cash(i['total'] as int?)}',
-            meta: '${i['ref'] ?? 'No. ${i['number']}'} · ${dayText(i['day'] as int?)} · ${invoiceSteps[(i['status'] as int).clamp(0, 2)]}${(i['status'] == 1 && i['reverses'] == null) ? ' · ${(i['paid'] as int) >= (i['total'] as int) ? 'paid' : '${s.cash(i['paid'] as int?)} paid'}' : ''}${i['match'] == 1 ? ' · differs from the order' : ''}',
+            meta: '${i['ref'] ?? 'No. ${i['number']}'} · ${dayText(i['day'] as int?)} · ${i['reversed'] == 1 ? 'Reversed' : invoiceSteps[(i['status'] as int).clamp(0, 2)]}${(i['status'] == 1 && i['reverses'] == null && i['reversed'] != 1) ? ' · ${(i['paid'] as int) >= (i['total'] as int) ? 'paid' : '${s.cash(i['paid'] as int?)} paid'}' : ''}${i['match'] == 1 ? ' · differs from the order' : ''}',
             chevron: true,
             onTap: () => openSupplierInvoice(context, hexOf(i['id'])),
           ),
@@ -529,19 +536,20 @@ class SupplierInvoicePage extends StatelessWidget {
     return SchoolWatch<Map<String, Object?>?>(
       tables: const {'sinvoices', 'spays', 'orders', 'deliveries', 'suppliers'},
       query: (db, s) {
-        final i = db.first('SELECT i.*, s.name AS sname FROM sinvoices i JOIN suppliers s ON s.id = i.supplier WHERE i.id = ?', [bytesOf(id)]);
+        final i = db.first('SELECT i.*, s.name AS sname, (SELECT 1 FROM sinvoices r WHERE r.reverses = i.id) AS reversed FROM sinvoices i JOIN suppliers s ON s.id = i.supplier WHERE i.id = ?', [bytesOf(id)]);
         if (i == null) return null;
         return {...i, 'pays': db.select('SELECT * FROM spays WHERE invoice = ? ORDER BY day, number', [i['id']]), 'order': i['order'] == null ? null : db.first('SELECT number, total FROM orders WHERE id = ?', [i['order']]), 'received': i['purchase'] == null ? null : db.select('SELECT quantity, price FROM deliveries WHERE purchase = ?', [i['purchase']]).fold<int>(0, (t, d) => t + ((d['quantity'] as int) * (d['price'] as int) / 1000).round())};
       },
       builder: (context, i) {
         if (i == null) return const DrillPage(title: 'Invoice', children: [Note('This invoice is not here.')]);
-        final status = i['status'] as int, owed = (i['total'] as int) - (i['paid'] as int), isRev = i['reverses'] != null;
+        final status = i['status'] as int, owed = (i['total'] as int) - (i['paid'] as int), reversed = i['reversed'] == 1, isRev = i['reverses'] != null || reversed;
         final mineEntered = i['staff'] != null && hexOf(i['staff']) == a.me, mineApproved = i['approver'] != null && hexOf(i['approver']) == a.me;
         final relaxed = (s.db.value('SELECT relaxed FROM settings LIMIT 1') as int?) == 1;
         return DrillPage(
           title: '${i['sname']} · ${c(i['total'] as int?)}',
-          subtitle: '${i['ref'] ?? 'No. ${i['number']}'} · ${invoiceSteps[status.clamp(0, 2)]}',
+          subtitle: '${i['ref'] ?? 'No. ${i['number']}'} · ${reversed ? 'Reversed' : invoiceSteps[status.clamp(0, 2)]}',
           children: [
+            if (reversed) const Padding(padding: EdgeInsets.only(bottom: 10), child: Note('This invoice was reversed: nothing is owed for it.', tint: Tint.muted)),
             if (i['order'] != null)
               FinTable(heads: const ['Check', 'Amount'], rows: [['The order ${orderNumber(s, (i['order'] as Map)['number'])}', c((i['order'] as Map)['total'] as int?)], ['What has arrived', c(i['received'] as int?)], ['This invoice', c(i['total'] as int?)], ['Difference from what arrived', c(i['diff'] as int?)]], strong: const {3}),
             if (i['match'] == 1) const Padding(padding: EdgeInsets.only(top: 10), child: Note('This invoice is not the same as what was ordered and received. Someone else checks it before it counts.', tint: Tint.amber)),
@@ -556,8 +564,8 @@ class SupplierInvoicePage extends StatelessWidget {
               if (status == 1 && !isRev && (i['paid'] as int) == 0 && a.anywhere('sinvoices', 'reverse')) OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 46), foregroundColor: Ex.redInk), onPressed: () => _reverse(context, i), child: const Text('Reverse the invoice')),
             ]),
             if (status == 1 && !isRev && owed > 0 && (mineEntered || mineApproved) && !relaxed) const Padding(padding: EdgeInsets.only(top: 10), child: Note('Someone else pays this invoice: the person who entered or approved it does not.', tint: Tint.muted)),
-            Group(title: 'Payments', top: 18, empty: 'Nothing paid yet. ${c(owed)} is owed.', children: [for (final p in i['pays'] as List<Map<String, Object?>>) Item(icon: Icons.payments_outlined, tint: p['reverses'] != null ? Tint.muted : Tint.teal, title: '${p['reverses'] != null ? 'Reversal ' : ''}${c(p['amount'] as int?)}', meta: '${dayText(p['day'] as int?)} · ${methodNames[(p['method'] as int).clamp(0, 5)]}${p['reference'] != null ? ' · ${p['reference']}' : ''}${p['reason'] != null ? ' · ${p['reason']}' : ''}', trailing: p['reverses'] == null && a.anywhere('spays', 'reverse') ? tipButton('Reverse', Icons.undo, () => _reversePay(context, p)) : null)]),
-            Padding(padding: const EdgeInsets.only(top: 10), child: Text('Paid ${c(i['paid'] as int?)} of ${c(i['total'] as int?)}. Owed now: ${c(owed < 0 ? 0 : owed)}.', style: Ex.text(size: 13, color: kMuted))),
+            Group(title: 'Payments', top: 18, empty: isRev ? 'Nothing was paid.' : 'Nothing paid yet. ${c(owed)} is owed.', children: [for (final p in i['pays'] as List<Map<String, Object?>>) Item(icon: Icons.payments_outlined, tint: p['reverses'] != null ? Tint.muted : Tint.teal, title: '${p['reverses'] != null ? 'Reversal ' : ''}${c(p['amount'] as int?)}', meta: '${dayText(p['day'] as int?)} · ${methodNames[(p['method'] as int).clamp(0, 5)]}${p['reference'] != null ? ' · ${p['reference']}' : ''}${p['reason'] != null ? ' · ${p['reason']}' : ''}', trailing: p['reverses'] == null && a.anywhere('spays', 'reverse') ? tipButton('Reverse', Icons.undo, () => _reversePay(context, p)) : null)]),
+            Padding(padding: const EdgeInsets.only(top: 10), child: Text('Paid ${c(i['paid'] as int?)} of ${c(i['total'] as int?)}. Owed now: ${c(owed < 0 || isRev ? 0 : owed)}.', style: Ex.text(size: 13, color: kMuted))),
           ],
         );
       },
@@ -616,6 +624,3 @@ Future<void> payInvoice(BuildContext context, Map<String, Object?> i) async {
   );
   if (ok) done('Recorded. The payment gets its number from the school.', offline: !s.sync.online);
 }
-
-/// For the shared helper: a file path on disk (unused on the web).
-bool fileExists(String path) => File(path).existsSync();

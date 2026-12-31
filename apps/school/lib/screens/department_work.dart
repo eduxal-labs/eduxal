@@ -752,6 +752,9 @@ class DeptFiles extends StatelessWidget {
   final bool may;
   final double top;
 
+  /// Where the school keeps them: a quotation's files (kind quotes) are beside the department's.
+  String get _base => kind == 'quotes' ? 'quotes/$of' : 'departments/$kind/$of';
+
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
@@ -775,7 +778,7 @@ class DeptFiles extends StatelessWidget {
   Future<void> _open(BuildContext context, SchoolCtx s, DeptFile f) async {
     if (!s.sync.online) return toast('Opening a file needs a connection.', bad: true);
     try {
-      final bytes = await api.getFile(s.id, 'departments/$kind/$of/${f.id}');
+      final bytes = await api.getFile(s.id, '$_base/${f.id}');
       if (!context.mounted) return;
       if (f.picture) {
         return await openSheet<void>(
@@ -804,7 +807,7 @@ class DeptFiles extends StatelessWidget {
     if (f == null || f.bytes == null) return;
     final mime = switch ((f.extension ?? '').toLowerCase()) { 'pdf' => 'application/pdf', 'png' => 'image/png', 'webp' => 'image/webp', _ => 'image/jpeg' };
     try {
-      await api.putFile(s.id, 'departments/$kind/$of/${hexOf(newId())}?name=${Uri.encodeComponent(f.name)}', f.bytes!, mime);
+      await api.putFile(s.id, '$_base/${hexOf(newId())}?name=${Uri.encodeComponent(f.name)}', f.bytes!, mime);
       done('File added.');
     } catch (e) {
       toast('The file was not sent: ${errorText(e)}', bad: true);
@@ -815,7 +818,7 @@ class DeptFiles extends StatelessWidget {
     if (!s.sync.online) return toast('Removing a file needs a connection.', bad: true);
     if (!await confirm(context, title: 'Remove ${f.name}?', body: 'The file goes for everyone.', yes: 'Remove', danger: true)) return;
     try {
-      await api.deleteFile(s.id, 'departments/$kind/$of/${f.id}');
+      await api.deleteFile(s.id, '$_base/${f.id}');
       done('File removed.');
     } catch (e) {
       toast('The file was not removed: ${errorText(e)}', bad: true);

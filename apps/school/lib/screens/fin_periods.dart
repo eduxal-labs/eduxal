@@ -106,21 +106,21 @@ Future<void> closeWithChecklist(BuildContext context) async {
         to = _midnight(t['ends'] as int);
         name = '${t['name']}';
       }
+      var unchecked = '';
       if (s.access.anywhere('ledger', 'view')) {
+        List<Map<String, Object?>>? open;
         try {
-          final d = await Books.get(s.id, 'checklist', {'from': from, 'to': to});
-          final open = asRows(d['open']);
-          if (open.isNotEmpty) {
-            final list = open.map((i) => '${asInt(i['count'])} · ${i['label']}').join('\n');
-            if (!context.mounted || !await sure(context, title: 'Some things are still open', body: '$name is not ready:\n$list\n\nClose it anyway?', yes: 'Close anyway', danger: true)) throw ApiError(0, 'cancelled', 'Not closed.');
-          }
-        } on ApiError {
-          rethrow;
+          open = asRows((await Books.get(s.id, 'checklist', {'from': from, 'to': to}))['open']);
         } catch (_) {
-          // No connection: the school checks nothing here, and says so.
+          // No connection: what is still open cannot be asked for. The question below says so.
+        }
+        if (open == null) unchecked = '\n\nThere is no connection, so what is still open in it could not be checked.';
+        if (open != null && open.isNotEmpty) {
+          final list = open.map((i) => '${asInt(i['count'])} · ${i['label']}').join('\n');
+          if (!context.mounted || !await sure(context, title: 'Some things are still open', body: '$name is not ready:\n$list\n\nClose it anyway?', yes: 'Close anyway', danger: true)) throw ApiError(0, 'cancelled', 'Not closed.');
         }
       }
-      if (!context.mounted || !await sure(context, title: 'Close $name?', body: 'Nothing new can be posted in $name after this. Only someone who may reopen a period can open it again, and they must say why.', yes: 'Close', danger: true)) throw ApiError(0, 'cancelled', 'Not closed.');
+      if (!context.mounted || !await sure(context, title: 'Close $name?', body: 'Nothing new can be posted in $name after this. Only someone who may reopen a period can open it again, and they must say why.$unchecked', yes: 'Close', danger: true)) throw ApiError(0, 'cancelled', 'Not closed.');
       s.sync.act('closings', 'close', ClosingsClose(id: id, kind: Int64(month ? 1 : 0), term: month ? null : bytesOf(w.substring(2)), month: month ? Int64(int.parse(w.substring(2))) : null), what: 'Closed $name', local: (l) => l.put('closings', {'id': id, 'kind': month ? 1 : 0, 'term': month ? null : bytesOf(w.substring(2)), 'month': month ? int.parse(w.substring(2)) : null, 'closed': _now(), 'closer': s.meBytes}));
     },
   );

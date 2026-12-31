@@ -100,14 +100,15 @@ class _StatutoryTabState extends State<StatutoryTab> {
           ),
           Group(title: 'Rates', top: 18, empty: 'No rates yet. Load Kenya\'s starting rates, or add your own named deduction.', children: [
             for (final code in codes) ...[
-              for (final (i, r) in rates.where((r) => r['code'] == code).indexed)
+              // Newest first: the one in force is the latest that has started.
+              for (final (r, now) in [for (final r in rates.where((r) => r['code'] == code)) (r, rates.where((x) => x['code'] == code && (x['starts'] as int) <= _now()).firstOrNull)])
                 Item(
                   icon: Icons.account_balance_outlined,
-                  tint: i == 0 ? Tint.ink : Tint.muted,
+                  tint: r == now ? Tint.ink : Tint.muted,
                   title: '${r['name']} (${code.toUpperCase()}) · from ${dayText(r['starts'] as int?)}',
                   meta: '${rateWords(s, r)}${r['before'] == 1 ? ' · taken off before the bands' : ''}${r['note'] != null ? '\n${r['note']}' : ''}',
-                  tag: i == 0 ? 'in force' : 'older',
-                  tagTint: i == 0 ? Tint.teal : Tint.muted,
+                  tag: (r['starts'] as int) > _now() ? 'to come' : r == now ? 'in force' : 'older',
+                  tagTint: r == now ? Tint.teal : Tint.muted,
                 ),
             ],
           ]),
@@ -173,7 +174,7 @@ class HandIn extends StatelessWidget {
                   child: Wrap(spacing: 8, runSpacing: 8, children: [
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(Icons.download_outlined, size: 18), label: const Text('PDF'), onPressed: () => _pdf(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList(), t)),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(LucideIcons.fileSpreadsheet, size: 18), label: const Text('CSV'), onPressed: () => _csv(context, '${t['code']}', rows.where((r) => r['code'] == t['code']).toList())),
-                    if (a.anywhere('remits', 'pay')) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Record the payment'), onPressed: () => payRemit(context, '${t['code']}', asInt(t['employee']) + asInt(t['employer']), month)),
+                    if (a.anywhere('remits', 'pay') && asInt(t['employee']) + asInt(t['employer']) > asInt(t['remitted'])) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(44, 44)), icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Record the payment'), onPressed: () => payRemit(context, '${t['code']}', asInt(t['employee']) + asInt(t['employer']) - asInt(t['remitted']), month)),
                   ]),
                 ),
               ]),
