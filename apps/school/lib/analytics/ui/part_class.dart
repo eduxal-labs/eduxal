@@ -152,13 +152,11 @@ class ClassPart extends StatelessWidget {
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Tooltip(
-                      message: 'Save for a spreadsheet',
-                      child: IconButton(
-                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                        onPressed: () => saveMarkList(context, ds: c.ds, g: g, cr: cr, subjects: [for (final s in seen) s.id], before: prev, exam: c.ds.exam(e)!.name),
-                        icon: const Icon(LucideIcons.fileSpreadsheet, size: 22),
-                      ),
+                    IconButton(
+                      tooltip: 'Save for a spreadsheet',
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      onPressed: () => saveMarkList(context, ds: c.ds, g: g, cr: cr, subjects: [for (final s in seen) s.id], before: prev, exam: c.ds.exam(e)!.name),
+                      icon: const Icon(LucideIcons.fileSpreadsheet, size: 22),
                     ),
                   ],
                 )

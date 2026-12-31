@@ -2,7 +2,6 @@
 import 'package:eduxal_school/analytics/insights.dart';
 import 'package:eduxal_school/analytics/load.dart';
 import 'package:eduxal_school/analytics/rights.dart';
-import 'package:eduxal_school/analytics/series.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:flutter_test/flutter_test.dart';
 

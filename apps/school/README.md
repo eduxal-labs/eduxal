@@ -53,3 +53,12 @@ them, `minutes_model.dart` writes each entry on the device at once and queues `d
 START = school/section[/screen]: schools `sunrise` (owner, teaches Maths, parent of Amina) and
 `hillside` (parent only). Each section's `dev()` opens its screens by key. Demo rows: `lib/data/demo*.dart`.
 Against servers: `--dart-define=API=http://localhost:8790 --dart-define=SYNC=ws://localhost:8790`.
+
+## Exam analysis
+`lib/analytics/` works out everything on the device from rows the app already has (no service, offline): `engine.dart` is the one place for the sums
+(the same rules as the school's report cards: absent is never 0, missing marks are counted, weights, ties, curriculums that do not rank), `series.dart`
+the exam before / last year / one student over time, `value.dart` value added, forecasts and goals, `attention.dart`, `topics.dart`, `insights.dart`
+(sentences from fixed rules, each with its proof), `rights.dart` (what a person may see, from `s.access`), `load.dart` (rows read one exam at a time and kept
+until a table changes), `pdf.dart` (five print documents through `ui/pdf_preview.dart`) and `ui/` (the page, opened from an exam, a grade, a class, a subject
+or a child's report card). Tests: `test/analytics/` (`SHOTS=/some/folder flutter test test/analytics/shots_test.dart` writes pictures, `PDFS=/some/folder` the
+PDFs of `pdf_test.dart`; neither is kept in the repository).

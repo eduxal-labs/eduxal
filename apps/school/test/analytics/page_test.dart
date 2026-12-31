@@ -3,7 +3,7 @@
 import 'package:eduxal_school/analytics/ui/analysis_page.dart';
 import 'package:eduxal_school/analytics/ui/env.dart';
 import 'package:eduxal_school/analytics/ui/family_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/exam_school.dart';

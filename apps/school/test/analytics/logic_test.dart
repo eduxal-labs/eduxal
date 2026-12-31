@@ -2,13 +2,12 @@
 import 'package:eduxal_school/analytics/attention.dart';
 import 'package:eduxal_school/analytics/dataset.dart';
 import 'package:eduxal_school/analytics/engine.dart';
-import 'package:eduxal_school/analytics/model.dart';
 import 'package:eduxal_school/analytics/series.dart';
 import 'package:eduxal_school/analytics/topics.dart';
 import 'package:eduxal_school/analytics/value.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'hand_test.dart' show small, scale, g7, blue, maths, english, science;
+import 'hand_test.dart' show small, scale, g7, blue, maths, english;
 
 /// Two classes of [n] students in a grade of two subjects; the first class does worse in Mathematics than in English by [dip].
 Dataset twoClasses(int n, {int dip = 1000}) {

@@ -1,7 +1,6 @@
 // Exams, classes, terms and years side by side, the same students only or all; the mark list as a table; points of a family's view.
 import 'package:eduxal_school/analytics/compare.dart';
 import 'package:eduxal_school/analytics/dataset.dart';
-import 'package:eduxal_school/analytics/engine.dart';
 import 'package:eduxal_school/analytics/export.dart';
 import 'package:eduxal_school/analytics/series.dart';
 import 'package:eduxal_school/analytics/student.dart';

@@ -24,13 +24,11 @@ class PrintButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final job = printJob(env, tab);
     if (job == null) return const SizedBox.shrink();
-    return Tooltip(
-      message: 'Print or save as PDF',
-      child: IconButton(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: const Icon(LucideIcons.printer),
-        onPressed: () => openPdfPreview(context, title: job.title, file: job.file, make: job.make),
-      ),
+    return IconButton(
+      tooltip: 'Print or save as PDF',
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      icon: const Icon(LucideIcons.printer),
+      onPressed: () => openPdfPreview(context, title: job.title, file: job.file, make: job.make),
     );
   }
 }

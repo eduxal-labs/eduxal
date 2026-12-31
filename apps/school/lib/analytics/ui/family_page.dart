@@ -42,7 +42,7 @@ class _ChildProgressPageState extends State<ChildProgressPage> {
   @override
   Widget build(BuildContext context) {
     final c = _c;
-    if (c == null) return const DrillPage(title: 'Progress', children: [SizedBox(height: 40), Center(child: CircularProgressIndicator())]);
+    if (c == null) return const DrillPage(title: 'Progress', children: [SizedBox(height: 40), Center(child: ExSpinner())]);
     if (!c.reach.ownChild(widget.student)) return const DrillPage(title: 'Progress', children: [Note('You may see the progress of your own children only.', tint: Tint.muted)]);
     final name = c.ds.student(widget.student)?.name ?? '';
     final env = Env(c, Sel(student: widget.student), (_, {tab}) {}, PageTab.student);
