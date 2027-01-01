@@ -134,7 +134,7 @@ Future<bool> systemBack(WidgetTester t) async {
 
 /// One kind of person: what the school says they may do, what is true of them, and what they must get.
 class Who {
-  const Who(this.name, {this.owner = false, this.can = const [], this.me = const {}, this.boarding = false, required this.dests, this.people = const [], this.admin = const [], this.finance = const [], this.academics = const []});
+  const Who(this.name, {this.owner = false, this.can = const [], this.me = const {}, this.boarding = false, required this.dests, this.people = const [], this.admin = const [], this.finance = const [], this.academics = const [], this.settings = const []});
   final String name;
   final bool owner;
   final List<(String, String)> can;
@@ -150,6 +150,9 @@ class Who {
   final List<String> admin;
   final List<String> finance;
   final List<String> academics;
+
+  /// The parts of Settings they get.
+  final List<String> settings;
 }
 
 const _pay = [('payslips', 'mine'), ('advances', 'request')];
@@ -157,17 +160,18 @@ const _ask = [('purchases', 'create')];
 
 /// The twelve kinds of person every menu is checked for.
 const whos = <Who>[
-  Who('owner', owner: true, dests: ['people', 'academics', 'finance', 'notices', 'library', 'labs', 'kitchen', 'stores', 'equipment', 'admin'], people: ['students', 'staff', 'guardians', 'departments', 'roles'], admin: ['settings', 'health', 'discipline', 'history'], finance: ['dashboard', 'fees', 'payments', 'receipts', 'expenditure', 'budgets', 'accounting', 'bank', 'payroll', 'scholarships', 'procurement', 'reports', 'periods', 'settings'], academics: ['grades', 'exams', 'timetable']),
+  Who('owner', owner: true, dests: ['people', 'academics', 'finance', 'notices', 'library', 'labs', 'kitchen', 'stores', 'equipment', 'admin', 'settings'], people: ['students', 'staff', 'guardians', 'departments', 'roles'], admin: ['health', 'discipline', 'history'], finance: ['dashboard', 'fees', 'payments', 'receipts', 'expenditure', 'budgets', 'accounting', 'bank', 'payroll', 'scholarships', 'procurement', 'reports', 'periods'], academics: ['grades', 'exams', 'timetable'], settings: ['school', 'academics', 'finance', 'idcards', 'records']),
   Who(
     'head',
     can: [
       ('students', 'list'), ('students', 'view'), ('staff', 'list'), ('staff', 'add'), ('memberships', 'invite'), ('roles', 'list'), ('roles', 'enable'), ('guardians', 'list'), ('guardians', 'contact'),
       ('departments', 'list'), ('departments', 'create'), ('terms', 'create'), ('timetables', 'publish'), ('notices', 'list'), ('notices', 'draft'), ('notices', 'pin'), ('audit', 'view'), ('keeping', 'boarding'),
     ],
-    dests: ['people', 'academics', 'notices', 'admin'],
+    dests: ['people', 'academics', 'notices', 'admin', 'settings'],
     people: ['students', 'staff', 'guardians', 'departments', 'roles'],
-    admin: ['settings', 'history'],
+    admin: ['history'],
     academics: ['grades', 'timetable'],
+    settings: ['school', 'academics', 'records'],
   ),
   Who(
     'bursar',
@@ -176,14 +180,14 @@ const whos = <Who>[
       ('students', 'list'), ('students', 'view'), ('guardians', 'list'), ('guardians', 'contact'), ('settings', 'currency'), ..._pay,
     ],
     me: {'staff'},
-    dests: ['people', 'finance', 'notices', 'admin'],
+    dests: ['people', 'finance', 'notices', 'settings'],
     people: ['students', 'guardians'],
-    admin: ['settings'],
-    finance: ['dashboard', 'fees', 'expenditure', 'payroll', 'procurement', 'settings', 'pay'],
+    finance: ['dashboard', 'fees', 'expenditure', 'payroll', 'procurement', 'pay'],
+    settings: ['finance'],
   ),
   Who('teacher', can: [('notices', 'list'), ('timetables', 'list'), ..._pay, ..._ask], me: {'staff', 'teacher'}, dests: ['classes', 'academics', 'finance', 'notices'], finance: ['pay', 'requests'], academics: ['grades']),
   Who('class teacher', can: [('notices', 'list'), ('students', 'list'), ('students', 'view'), ('guardians', 'list'), ('guardians', 'contact')], me: {'staff', 'teacher'}, dests: ['classes', 'people', 'academics', 'notices'], people: ['students', 'guardians'], academics: ['grades']),
-  Who('librarian', can: [('books', 'list'), ('books', 'add'), ('keeping', 'library')], dests: ['notices', 'library']),
+  Who('librarian', can: [('books', 'list'), ('books', 'add'), ('keeping', 'library')], dests: ['notices', 'library', 'settings'], settings: ['records']),
   Who('cook', can: [('menus', 'list'), ('menus', 'set')], dests: ['notices', 'kitchen']),
   Who('matron', can: [('houses', 'list'), ('houses', 'add')], boarding: true, dests: ['notices', 'boarding']),
   Who('lab person', can: [('labs', 'list'), ('labs', 'add')], dests: ['notices', 'labs']),

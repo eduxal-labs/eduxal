@@ -160,7 +160,7 @@ void main() {
           Go.waivers => ['fees/todo'],
           Go.term => ['academics'],
           Go.timetable => ['terms'],
-          Go.invites => ['people'],
+          Go.invites => ['people.staff.invites'],
           Go.incident => ['discipline'],
           Go.reports => ['exams'],
           Go.visit => ['health'],
@@ -179,6 +179,7 @@ void main() {
           _ => null,
         };
         if (menu != null) expect((link?.dest, link?.tab), menu, reason: where);
+        if (it.go == Go.invites) expect(link?.sub, 'invites', reason: where);
         if (it.go == Go.reports) expect(link?.section, 'exams', reason: where);
         if (it.go == Go.timetable) expect(link?.section, 'timetable', reason: where);
         // close whatever opened before the next
@@ -206,7 +207,7 @@ void main() {
         Go.incident => 'Administration > Discipline',
         Go.reports => 'Academics > Exams',
         Go.notice => 'the notice',
-        Go.invites => 'People > Staff, with the invites',
+        Go.invites => 'People > Staff > Invites',
         Go.term => 'Academics, where terms are made',
         Go.timetable => 'Academics > Timetable',
         Go.rejected => 'the refused change, with Retry and Discard',

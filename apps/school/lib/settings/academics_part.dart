@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../screens/subjects.dart' show mayManageSubjects;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'academic_settings.dart';
@@ -33,10 +34,12 @@ class _AcademicsPartState extends State<AcademicsPart> {
   @override
   Widget build(BuildContext context) {
     final entries = academicSettings(context);
+    final subjects = mayManageSubjects(School.of(context).access);
     return SectionPage(
       children: [
         ...entries,
         const SubjectsEntry(),
+        if (entries.isEmpty && !subjects) const Note('Nothing in Academics is yours to change yet.', tint: Tint.muted),
       ],
     );
   }

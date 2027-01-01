@@ -16,6 +16,7 @@ import 'package:eduxal_school/screens/office_fees.dart';
 import 'package:eduxal_school/screens/office_people.dart' show rolesOf, teachesOf;
 import 'package:eduxal_school/screens/records_library.dart';
 import 'package:eduxal_school/screens/admin_tab.dart';
+import 'package:eduxal_school/settings/settings_place.dart';
 import 'package:eduxal_school/screens/people_tabs.dart';
 import 'package:eduxal_school/screens/places.dart';
 import 'package:eduxal_school/screens/waiver_new.dart';
@@ -156,10 +157,15 @@ void main() {
       await rest(t);
     });
 
-    testWidgets('the settings of the school have Finance, and People has its tabs ($label)', (t) async {
+    testWidgets('the settings of the school have Finance and the time zone, and People has its tabs ($label)', (t) async {
       final s = await school();
-      await pumpPage(t, s, AdminPlace(at: PlaceAt(tab: 'settings')), size: size);
-      for (final x in ['M-Pesa', 'Currency', 'Time zone']) {
+      await pumpPage(t, s, SettingsPlace(at: PlaceAt(tab: 'finance', sub: 'payments')), size: size);
+      for (final x in ['M-Pesa', 'Currency']) {
+        expect(find.text(x), findsOneWidget, reason: x);
+      }
+      await rest(t);
+      await pumpPage(t, s, SettingsPlace(at: PlaceAt(tab: 'school')), size: size);
+      for (final x in ['Teaching days', 'Time zone']) {
         expect(find.text(x), findsOneWidget, reason: x);
       }
       await rest(t);

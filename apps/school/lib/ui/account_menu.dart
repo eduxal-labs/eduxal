@@ -174,8 +174,11 @@ class _Row extends StatelessWidget {
 /// The profile tile at the bottom of the sidebar: photo, name and the state of syncing. Trouble (offline, work not sent) shows in amber, with a
 /// dot on the photo, so it is seen without opening anything. Pressing it opens the account menu above it.
 class AccountTile extends StatelessWidget {
-  const AccountTile({super.key, required this.sync});
+  const AccountTile({super.key, required this.sync, this.compact = false});
   final SchoolSync sync;
+
+  /// The sidebar is folded: only the picture.
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final name = session.account.str('name');
@@ -192,6 +195,7 @@ class AccountTile extends StatelessWidget {
             listenable: sync,
             builder: (context, _) {
               final st = syncState(sync);
+              if (compact) return Center(child: ExHint(message: '$name · ${st.text}', child: Badge(isLabelVisible: st.trouble, backgroundColor: Ex.amberInk, smallSize: 10, child: const MyPhoto(size: 36))));
               return Row(
                 children: [
                   Badge(isLabelVisible: st.trouble, backgroundColor: Ex.amberInk, smallSize: 10, child: const MyPhoto(size: 36)),

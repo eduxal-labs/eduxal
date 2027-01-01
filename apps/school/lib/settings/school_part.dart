@@ -20,9 +20,9 @@ class SchoolPart extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final a = s.access;
-    final info = session.user.school(s.id);
+    final info = _info(s.id);
     final country = _countries[info?['country'] as String?] ?? (info?['country'] as String?);
-    final kind = schoolKindName(schoolKind(s.id, s.sync.ready));
+    final kind = info == null ? null : schoolKindName(schoolKind(s.id, s.sync.ready));
     return SchoolWatch<({int days, String? zone})>(
       tables: const {'settings'},
       query: (db, s) => (days: readDays(db), zone: financeSettings(db).zone),
@@ -37,9 +37,9 @@ class SchoolPart extends StatelessWidget {
               children: [
                 Item(
                   icon: Icons.apartment_outlined,
-                  leading: SchoolLogo(name: s.name, id: s.id, size: 40),
+                  leading: SchoolLogo(name: s.name, id: info == null ? null : s.id, size: 40),
                   title: s.name,
-                  meta: [if (s.sync.ready != null || info != null) '$kind school', ?country].join(' · '),
+                  meta: [if (kind != null) '$kind school', ?country].join(' · '),
                 ),
               ],
             ),
@@ -63,6 +63,15 @@ class SchoolPart extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// What the user file says of this school; null where there is no signed-in user (a page shown by itself in a test).
+Map<String, Object?>? _info(String id) {
+  try {
+    return session.user.school(id);
+  } catch (_) {
+    return null;
   }
 }
 

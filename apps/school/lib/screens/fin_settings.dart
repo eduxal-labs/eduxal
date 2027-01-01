@@ -31,13 +31,13 @@ class FinSettings extends StatelessWidget {
         if (a.anywhere('mapping', 'list')) ('accounts', 'Accounts'),
         if (a.anywhere('fin_limits', 'list')) ('limits', 'Limits'),
         if (a.anywhere('counters', 'list')) ('numbers', 'Numbers'),
-        if (canSetFinanceSettings(a)) ('school', 'Payments'),
+        if (canSetFinanceSettings(a)) ('payments', 'Payments'),
       ],
       build: (context, key) => switch (key) {
         'accounts' => const MappingTab(),
         'limits' => const LimitsTab(),
         'numbers' => const NumbersTab(),
-        'school' => const FinanceSettingsTab(),
+        'payments' => const FinanceSettingsTab(),
         _ => const RulesTab(),
       },
     );

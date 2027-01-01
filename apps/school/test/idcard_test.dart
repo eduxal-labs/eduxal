@@ -15,7 +15,7 @@ import 'package:eduxal_school/idcard/idcard_pdf.dart';
 import 'package:eduxal_school/idcard/idcard_settings.dart';
 import 'package:eduxal_school/idcard/idcard_view.dart';
 import 'package:eduxal_school/screens/office_a_students.dart' show StudentPage;
-import 'package:eduxal_school/screens/places.dart' show adminTabKeys;
+import 'package:eduxal_school/settings/settings_parts.dart' show settingsPartsFor;
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
@@ -909,18 +909,13 @@ void main() {
     testWidgets(
       'who sees the settings: those who may change the school\'s settings, not teachers',
       (t) async {
+        List<String> parts(SchoolCtx s) => [for (final p in settingsPartsFor(s.access)) p.key];
         for (final owner in [true]) {
           final s = await as(const {}, owner: owner);
-          expect(adminTabKeys(s.access), contains('settings'));
+          expect(parts(s), contains('idcards'));
         }
-        expect(
-          adminTabKeys((await as(officeMay)).access),
-          contains('settings'),
-        );
-        expect(
-          adminTabKeys((await as(staffMay)).access),
-          isNot(contains('settings')),
-        );
+        expect(parts(await as(officeMay)), contains('idcards'));
+        expect(parts(await as(staffMay)), isNot(contains('idcards')));
         expect(mayChangeIdCard(await as(staffMay)), isFalse);
         expect(mayChangeIdCard(await as(officeMay)), isTrue);
         expect(mayChangeIdCard(await as(const {}, owner: true)), isTrue);
