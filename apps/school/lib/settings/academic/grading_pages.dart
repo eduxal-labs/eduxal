@@ -103,14 +103,6 @@ class GradeGradingPage extends StatelessWidget {
       return DrillPage(
         title: d.name,
         subtitle: 'Grading of its subjects',
-        actions: [
-          if (d.own > 0)
-            ExMenu<String>(
-              tooltip: 'More',
-              items: const [ExMenuItem('reset', 'Use the curriculum\'s grading for all', icon: LucideIcons.rotateCcw)],
-              onSelected: (_) => _resetAll(context, grade, d.name),
-            ),
-        ],
         children: [
           Group(title: 'The whole grade', children: [row('Overall grade', null, Icons.leaderboard_outlined)]),
           Group(
@@ -119,6 +111,14 @@ class GradeGradingPage extends StatelessWidget {
             empty: 'This grade has no subjects with exams.',
             children: [for (final x in d.subjects) row((x['name'] as String?) ?? '', hexOf(x['id']), Icons.menu_book_outlined)],
           ),
+          if (d.own > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(style: TextButton.styleFrom(foregroundColor: Ex.redInk), onPressed: () => _resetAll(context, grade, d.name), icon: const Icon(LucideIcons.rotateCcw, size: 16), label: const Text('Use the curriculum\'s grading for all')),
+              ),
+            ),
         ],
       );
     },
@@ -333,6 +333,11 @@ class _ScalePageState extends State<ScalePage> {
     );
   }
 
+  Future<void> _pickSet() async {
+    final i = await pickOne<int>(context, title: 'Start from', options: [for (final (i, set) in readySets.indexed) (i, set.name, set.about)]);
+    if (i != null) _useSet(readySets[i]);
+  }
+
   Future<String?> _otherLabel(BuildContext context) async {
     String? out;
     await openForm(
@@ -358,21 +363,6 @@ class _ScalePageState extends State<ScalePage> {
       subtitle: 'Grading in $_gradeName',
       action: 'Save grading',
       onAction: _changed && problem == null ? _save : null,
-      actions: [
-        ExMenu<String>(
-          tooltip: 'More',
-          items: [
-            for (final (i, set) in readySets.indexed) ExMenuItem('set$i', 'Start from: ${set.name}', icon: LucideIcons.listOrdered),
-            if (saved) const ExMenuItem('copy', 'Copy to other subjects', icon: LucideIcons.copy, divider: true),
-            if (_own) const ExMenuItem('reset', 'Use the curriculum\'s grading', icon: LucideIcons.rotateCcw, danger: true, divider: true),
-          ],
-          onSelected: (v) {
-            if (v.startsWith('set')) return _useSet(readySets[int.parse(v.substring(3))]);
-            if (v == 'copy') return unawaited(_copy());
-            unawaited(_reset());
-          },
-        ),
-      ],
       children: [
         Center(
           child: ConstrainedBox(
@@ -412,6 +402,16 @@ class _ScalePageState extends State<ScalePage> {
                   child: OutlinedButton.icon(onPressed: _add, icon: const Icon(LucideIcons.plus, size: 16), label: const Text('Add a grade')),
                 ),
                 if (problem != null && _rows.isNotEmpty) Hint(problem, bad: true),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  children: [
+                    if (_rows.isNotEmpty) TextButton.icon(onPressed: _pickSet, icon: const Icon(LucideIcons.listOrdered, size: 16), label: const Text('Start from a ready set')),
+                    if (saved) TextButton.icon(onPressed: _copy, icon: const Icon(LucideIcons.copy, size: 16), label: const Text('Copy to other subjects')),
+                    if (_own) TextButton.icon(style: TextButton.styleFrom(foregroundColor: Ex.redInk), onPressed: _reset, icon: const Icon(LucideIcons.rotateCcw, size: 16), label: const Text('Use the curriculum\'s grading')),
+                  ],
+                ),
                 if (!s.sync.online) const Hint('You are offline. The change is saved on this device and sent when you are online.'),
                 const SizedBox(height: 16),
               ],

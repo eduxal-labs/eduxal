@@ -2,6 +2,7 @@
 // Ids are the 24-letter hex text used everywhere in the app.
 
 import 'model.dart';
+import 'school_grading.dart' show gradeScaleKey;
 
 class AStudent {
   const AStudent(this.id, this.name, this.number, this.gender);
@@ -349,7 +350,7 @@ class Dataset {
     return _masteryOf.putIfAbsent(student, () => src(student));
   }
 
-  Scale scaleOf(String grade) => scales[_grade[grade]?.curriculum] ?? Scale.none;
+  Scale scaleOf(String grade) => scales[gradeScaleKey(grade)] ?? scales[_grade[grade]?.curriculum] ?? Scale.none;
 
   final _marksOf = <String, List<AMark>>{};
 

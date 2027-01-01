@@ -74,12 +74,8 @@ List<TermPlan> planFor(int terms) {
   return [for (var i = 1; i <= terms; i++) TermPlan(i, teaching, Unit.weeks, i == terms ? 8 : 4, Unit.weeks)];
 }
 
-/// A calendar for another number of terms: what was chosen is kept for the terms that stay, new terms get the ready plan.
-Calendar withTerms(Calendar c, int terms) {
-  if (terms == c.terms) return c;
-  final ready = planFor(terms);
-  return Calendar(terms, c.month, c.day, [for (var i = 0; i < terms; i++) i < c.plan.length && c.terms <= terms ? c.plan[i] : ready[i]]);
-}
+/// A calendar for another number of terms: the ready plan for that many, which fits a year (the person then changes what they want).
+Calendar withTerms(Calendar c, int terms) => terms == c.terms ? c : Calendar(terms, c.month, c.day, planFor(terms));
 
 /// A date moved on by some days, weeks or months. Months keep the day of the month, or fall back to the end of a shorter month.
 DateTime addSpan(DateTime d, int n, Unit u) {

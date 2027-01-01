@@ -1289,7 +1289,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
         ),
       Group(
         title: 'The draft',
-        trailing: scoped == null && s.access.anywhere('terms', 'create')
+        trailing: scoped == null && s.access.anywhere('terms', 'year')
             ? PlusButton(tooltip: 'Create an academic year', onPressed: () => createAcademicYear(context), make: const Make('terms'))
             : null,
         children: [
