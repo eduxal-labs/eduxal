@@ -219,7 +219,7 @@ Widget _subjectRow(BuildContext context, SchoolCtx s, GradeData d, SubjectRow x)
     title: x.name,
     tag: x.own ? 'Own' : null,
     tagTint: Tint.teal,
-    meta: [if (!x.exams) 'No exams or report cards', x.optional ? 'Optional · ${x.takers} take it' : 'Everyone takes it'].join(' · '),
+    meta: [if (!x.exams) 'No exams or report cards', if (x.optional) 'Optional · ${x.takers} take it'].join(' · '),
     chevron: edits && more.isEmpty,
     onTap: edits ? () => editSubject(context, x) : null,
     trailing: more.isEmpty

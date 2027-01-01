@@ -8,7 +8,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/db.dart';
 import '../data/ids.dart';
-import '../screens/subjects.dart' show GradeSubjects, addOwnSubject, mayManageSubjects;
+import '../screens/subjects.dart' show GradeSubjects, mayManageSubjects;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 
@@ -101,8 +101,6 @@ class _SubjectsGradesPageState extends State<SubjectsGradesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final s = School.of(context);
-    final mayAdd = s.access.anywhere('subjects', 'add');
     return SchoolWatch<List<GradeLine>>(
       tables: subjectTables,
       query: (db, s) => gradeLines(db),
@@ -110,16 +108,6 @@ class _SubjectsGradesPageState extends State<SubjectsGradesPage> {
         final open = grades.any((g) => g.id == _open) ? _open : null;
         return DrillPage(
           title: 'Subjects',
-          actions: [
-            if (mayAdd && grades.isNotEmpty)
-              Tip(
-                icon: Icons.add,
-                label: 'Add',
-                hint: open == null ? 'Add a subject of the school to one grade or several' : 'Add a subject of the school to ${grades.firstWhere((g) => g.id == open).name}',
-                primary: true,
-                onPressed: () => addOwnSubject(context, open ?? grades.first.id),
-              ),
-          ],
           children: [
             const SizedBox(height: 4),
             if (grades.isEmpty) const Note('The school has no grades yet.', tint: Tint.muted),

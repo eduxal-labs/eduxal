@@ -330,7 +330,9 @@ void main() {
       await _settle(t);
       await t.tap(find.byKey(const Key('settings-subjects')));
       await _settle(t);
-      await t.tap(find.byTooltip('Add'));
+      await t.tap(find.byKey(Key('grade-${hexOf(idOf(10))}')));
+      await _settle(t);
+      await t.tap(find.byTooltip('Add a subject to Grade 7'));
       await _settle(t);
       expect(find.text('A subject of the school'), findsOneWidget);
       expect(find.text('For these grades'), findsOneWidget);
