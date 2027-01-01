@@ -99,6 +99,7 @@ class ClassExamsTab extends StatelessWidget {
     },
     builder: (context, v) {
       final (exams, grade, sets) = v;
+      final crowded = !isWide(context) && (MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13);
       if (exams.isEmpty && sets.isEmpty) {
         return Container(
           margin: const EdgeInsets.only(top: 12),
@@ -123,8 +124,9 @@ class ClassExamsTab extends StatelessWidget {
                     title: e.name,
                     tag: e.state,
                     tagTint: e.done ? Tint.teal : Tint.muted,
-                    meta: e.line,
-                    right: e.right,
+                    // on a small screen or with big text the mean goes under the name, not beside it where it would squeeze the name
+                    meta: crowded ? [e.line, if (e.right != null) e.right!.toLowerCase()].where((x) => x.isNotEmpty).join(' · ') : e.line,
+                    right: crowded ? null : e.right,
                     rightTint: e.done ? Tint.teal : Tint.muted,
                     onTap: grade == null ? null : () => go(context, ExamGradePage(exam: e.id, grade: grade, stream: stream, only: true)),
                   ),
@@ -138,7 +140,7 @@ class ClassExamsTab extends StatelessWidget {
 }
 
 /// What a report set is waiting for, in a few words.
-String _reportLine(ReportSet x) => x.allPublished ? '${plural(x.reports, 'report card')}' : (x.marking ? '${x.results} of ${x.students} results in' : '${x.comments} of ${x.reports} comments written');
+String _reportLine(ReportSet x) => x.allPublished ? plural(x.reports, 'report card') : (x.marking ? '${x.results} of ${x.students} results in' : '${x.comments} of ${x.reports} comments written');
 
 /// Report cards: of one class, one row per exam; of a grade ([byClass]), a group per exam with a row per class. A tap opens the class's reports.
 class ReportCards extends StatelessWidget {

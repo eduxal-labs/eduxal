@@ -42,7 +42,7 @@ Future<SchoolCtx> richSchool({String role = 'owner', List<(String, String)> gran
   if (guardians) {
     for (var i = 0; i < 6; i++) {
       final u = cid(300 + i);
-      ins(db, 'users', {'id': u, 'name': ['Jane', 'Peter', 'Mary', 'John', 'Agnes', 'Paul'][i] + ' ${lastNames[(i * 7) % 10]}', 'phone': '+2547123400${10 + i}'});
+      ins(db, 'users', {'id': u, 'name': '${['Jane', 'Peter', 'Mary', 'John', 'Agnes', 'Paul'][i]} ${lastNames[(i * 7) % 10]}', 'phone': '+2547123400${10 + i}'});
       if (i != 1) ins(db, 'memberships', {'user': u, 'owner': 0, 'status': 1, 'created': now, 'updated': now});
       ins(db, 'guardians', {'student': kid(i), 'user': u, 'kind': i % 2, 'primary': 1, 'fees': 1, 'pickup': i % 2, 'created': now, 'updated': now});
     }
@@ -84,7 +84,7 @@ Future<SchoolCtx> richSchool({String role = 'owner', List<(String, String)> gran
       'due': now - (n % 5 - 1) * day * 2,
       'created': now - 12 * day,
       'updated': now,
-      if (shared != null) 'shared': shared,
+      'shared': ?shared,
       if (shared != null) 'accepted': now - 11 * day,
     });
     for (var i = 0; i < 30; i++) {

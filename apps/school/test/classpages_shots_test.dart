@@ -53,4 +53,17 @@ void main() {
     }
     expect(classExams(s.db, stream).length, 2);
   });
+
+  testWidgets('pictures at the extremes: 320 wide with text twice as large, and 1024', (t) async {
+    await loadFonts(t);
+    final s = await richSchool();
+    final year = DateTime.now().year;
+    await shoot(t, s, StudentPage(student: kidHex(0), tab: 'guardians'), const Size(320, 640), 'student-guardians-320-text2', text: 2);
+    await shoot(t, s, const SizedBox(), const Size(320, 640), 'none', write: false);
+    await shoot(t, s, StudentPage(student: kidHex(0)), const Size(1024, 768), 'student-overview-1024');
+    await shoot(t, s, const SizedBox(), const Size(1024, 768), 'none', write: false);
+    classTabMemory[stream] = 'exams';
+    await shoot(t, s, GradePage(grade: hexOf(cid(10)), year: year, stream: stream), const Size(320, 640), 'grade-class-exams-320-text2', text: 2);
+    expect(t.takeException(), isNull);
+  });
 }

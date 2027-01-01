@@ -334,8 +334,8 @@ void main() {
         expect(find.text('Opener'), findsWidgets);
         expect(find.text('Midterm'), findsWidgets);
         expect(find.textContaining('30 of 30 have marks'), findsWidgets);
-        expect(find.textContaining('Mean 55%'), findsOneWidget);
-        expect(find.textContaining('Mean 61%'), findsOneWidget);
+        expect(find.textContaining('ean 55%'), findsOneWidget, reason: 'beside the name, or under it on a small screen');
+        expect(find.textContaining('ean 61%'), findsOneWidget);
         expect(find.text('REPORT CARDS'), findsOneWidget);
         expect(t.takeException(), isNull);
       });
