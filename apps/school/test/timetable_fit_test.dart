@@ -44,7 +44,9 @@ void main() {
       for (final kind in ['full', 'grades', 'classes', 'teacher', 'subject']) {
         for (final size in sizes) {
           session.user.put('tt:view${school.id}', kind);
-          await pumpPage(t, school, TimetablePage(id: id), size: size);
+          // the week of one class is what Grades shows for a class (the link that opens a class)
+          final cls = kind == 'classes' ? book.classes().first.id : null;
+          await pumpPage(t, school, TimetablePage(id: id, stream: cls), size: size);
           final why = '$label $kind at $size';
           expect(t.takeException(), isNull, reason: why);
           expect(sideways(t), closeTo(0, 0.5), reason: '$why scrolls sideways');
@@ -152,11 +154,12 @@ void main() {
     final mid = await bigSchool(grades: 1, perGrade: 3, lessons: 12);
     session.user.put('tt:view${mid.school.id}', 'classes');
     session.user.put('tt:class${mid.school.id}', null);
+    final cls = hexOf(mid.school.db.first('SELECT id FROM streams ORDER BY name LIMIT 1')!['id']);
     // room: the full names and the teachers
-    await pumpPage(t, mid.school, TimetablePage(id: mid.id), size: const Size(1920, 1080));
+    await pumpPage(t, mid.school, TimetablePage(id: mid.id, stream: cls), size: const Size(1920, 1080));
     expect(find.descendant(of: find.byType(TtGrid), matching: find.text('Mathematics')), findsWidgets);
     // 12 lessons in 1024: smaller, the codes take the place of the names
-    await pumpPage(t, mid.school, TimetablePage(id: mid.id), size: const Size(1024, 700));
+    await pumpPage(t, mid.school, TimetablePage(id: mid.id, stream: cls), size: const Size(1024, 700));
     expect(find.descendant(of: find.byType(TtGrid), matching: find.text('Mathematics')), findsNothing);
     expect(find.descendant(of: find.byType(TtGrid), matching: find.text('MATH')), findsWidgets);
     // the whole lesson is in the hint of the box, and a tap opens it

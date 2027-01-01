@@ -404,7 +404,12 @@ SheetPage _page(
   final shownLessons = [for (final r in rows) ...r.lessons];
   final foot = footer ?? _footer(b, codes, kind, o, k, shownLessons, streamIds ?? [for (final r in layout.rows) ?r.stream], rows.length, ref: ref);
   final tableTop = margin + topH + 3 * k;
-  final tableBottom = o.height - margin - foot.height;
+  var tableBottom = o.height - margin - foot.height;
+  // a sheet of one day or two (a week narrowed to a day) is not stretched over the whole page: no row is taller than a quarter of the body
+  if (!poster && rows.isNotEmpty && rows.length < 4) {
+    final body0 = tableBottom - (tableTop + _headHeight(o, k));
+    tableBottom = tableTop + _headHeight(o, k) + body0 / 4 * rows.length;
+  }
   final tableW = o.width - 2 * margin;
   final table = Rect.fromLTRB(margin, tableTop, margin + tableW, tableBottom);
   final page = SheetPage(width: o.width, height: o.height, margin: margin, table: table, kind: kind);

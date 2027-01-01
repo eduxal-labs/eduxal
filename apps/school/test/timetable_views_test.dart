@@ -128,7 +128,7 @@ void main() {
     for (final (label, size, text) in [('phone', const Size(390, 844), 1.0), ('small', const Size(320, 640), 2.0), ('wide', const Size(1280, 800), 1.0), ('wide-large', const Size(1024, 700), 2.0)]) {
       await show(t, s, size, text: text, name: 'full-$label');
       expect(find.text('Full'), findsWidgets);
-      for (final v in ['Grades', 'Teacher', 'Subject']) {
+      for (final v in ['Grades', 'Teachers', 'Subjects']) {
         await t.ensureVisible(find.text(v).first);
         await t.pumpAndSettle();
         await t.tap(find.text(v).first);

@@ -71,6 +71,14 @@ later; making a head or deputy needs `assignments.head`. The minutes are a list 
 them, `minutes_model.dart` writes each entry on the device at once and queues `dept_minutes.write`; `minutes_pdf.dart` prints them by person). Tests: `test/department_work_test.dart`,
 `test/department_people_test.dart`; `SHOTS=/some/folder flutter test test/departments_shots_test.dart` writes pictures (not kept in the repository).
 
+## Timetable
+Four views: Full, Grades, Teachers, Subjects (`screens/school_timetable.dart`). In Grades the grades are tabs at the left and, at the opposite end of the same line, All and each class of the chosen grade
+(on phones the classes are a second line); All is the grade with its classes, a class is its week. A link that opens a class (`TimetablePage(stream:)`) opens Grades on that grade and class.
+Teachers and Subjects have filters for grade, class and day (`timetable/tt_filter.dart` `TtFilter`, `tt_bar.dart`), alone or together, the classes following the grade, and Full and Grades the day; what is chosen is always
+on view, "Show everything" clears it, a filter that leaves nothing says so, and the choices of Teachers and Subjects are kept on the device. Print (`tt_pdf.dart`) puts exactly what is shown on paper, with a heading that
+names the teacher or subject, grade, class and day; "The whole set" (every grade, every class of a grade, every teacher, every subject) is one tap away. Someone without the whole timetable sees only their own
+lessons (and their children's) and filters those. Tests: `test/timetable_filters_test.dart`; `SHOTS=/some/folder flutter test test/timetable_shots_test.dart` writes pictures (not kept in the repository).
+
 ## Run and check
     flutter build linux --debug --dart-define=DEMO=true --dart-define=START=sunrise/classes
     tool/shot.sh /tmp/x.png 390x844      # phone size; 1280x800 for desktop

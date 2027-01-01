@@ -62,9 +62,11 @@ void main() {
     });
   }
 
-  Future<void> show(WidgetTester t, SchoolCtx s, String id, Size size, String name, {double text = 1, String? view, String? kind, bool edit = false, String? stream, bool plain = false}) async {
+  Future<void> show(WidgetTester t, SchoolCtx s, String id, Size size, String name, {double text = 1, String? view, String? kind, bool edit = false, String? stream, bool plain = false, String? filter}) async {
     session.user.put('tt:colour${s.id}', plain ? 'plain' : null);
     session.user.put('tt:view${s.id}', kind);
+    session.user.put('tt:filter${s.id}:teacher', filter);
+    session.user.put('tt:filter${s.id}:subject', filter);
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -93,9 +95,13 @@ void main() {
     testWidgets('small school $label', (t) async {
       await startShellTests(t);
       final s = await timetableSchool();
-      for (final k in ['full', 'grades', 'classes', 'teacher', 'subject']) {
+      for (final k in ['full', 'grades', 'teacher', 'subject']) {
         await show(t, s, hexOf(Ids.tt), size, 'small-$k-$label', text: text, kind: k);
       }
+      // a class of a grade (the link that opens a class), and the filters of a teacher
+      await show(t, s, hexOf(Ids.tt), size, 'small-class-$label', text: text, kind: 'grades', stream: hexOf(Ids.green));
+      await show(t, s, hexOf(Ids.tt), size, 'small-teacher-filtered-$label', text: text, kind: 'teacher', filter: '${hexOf(Ids.form4)}|${hexOf(Ids.green)}|1');
+      await show(t, s, hexOf(Ids.tt), size, 'small-teacher-nothing-$label', text: text, kind: 'teacher', filter: '${hexOf(Ids.form3)}||2');
     });
   }
   for (final (label, size) in [('wide1280', const Size(1280, 800)), ('wide1920', const Size(1920, 1080)), ('phone390', const Size(390, 844))]) {
@@ -104,14 +110,14 @@ void main() {
       final big = await bigSchool(grades: 3, perGrade: 10);
       await show(t, big.school, big.id, size, 'big-full-$label', kind: 'full');
       await show(t, big.school, big.id, size, 'big-grades-$label', kind: 'grades');
-      await show(t, big.school, big.id, size, 'big-classes-$label', kind: 'classes');
+      await show(t, big.school, big.id, size, 'big-class-$label', kind: 'grades', stream: hexOf(big.school.db.first('SELECT id FROM streams ORDER BY name LIMIT 1')!['id']));
     });
   }
   testWidgets('plain', (t) async {
     await startShellTests(t);
     final big = await bigSchool(grades: 2, perGrade: 4);
     await show(t, big.school, big.id, const Size(1280, 800), 'plain-full', kind: 'full', plain: true);
-    await show(t, big.school, big.id, const Size(1280, 800), 'plain-classes', kind: 'classes', plain: true);
+    await show(t, big.school, big.id, const Size(1280, 800), 'plain-class', kind: 'grades', stream: hexOf(big.school.db.first('SELECT id FROM streams ORDER BY name LIMIT 1')!['id']), plain: true);
   });
 
   testWidgets('edit on', (t) async {
@@ -145,7 +151,7 @@ void main() {
       await startShellTests(t);
       pdfPageImager = poppler;
       final s = await timetableSchool();
-      await show(t, s, hexOf(Ids.tt), size, 'before-preview-$label', kind: 'full');
+      await show(t, s, hexOf(Ids.tt), size, 'before-preview-$label', kind: 'teacher', filter: '${hexOf(Ids.form4)}||1');
       await t.tap(find.byTooltip('Print'));
       for (var i = 0; i < 30; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));

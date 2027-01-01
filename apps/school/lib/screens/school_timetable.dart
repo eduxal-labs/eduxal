@@ -1,7 +1,8 @@
-// A timetable, in five views: Full (a band for each day, under it a quieter band for each grade, under that a row for each class), Grades (one
-// grade), Classes (one class, the days down the left), Teacher and Subject (the days down the left). The times run along the top with the number
+// A timetable, in four views: Full (a band for each day, under it a quieter band for each grade, under that a row for each class), Grades (the grades
+// as tabs at the left and All and each class of the grade at the right: All shows the grade with its classes, a class its week, the days down the left),
+// Teachers and Subjects (the days down the left, narrowed by grade, class and day). Full and Grades have the day filter too. The times run along the top with the number
 // of the lesson; lessons are softly coloured boxes with a line of the subject's colour at the left (or plain, as chosen). The grid fits the window.
-// Every view prints, through the preview. Someone who may read the whole school's timetable sees all five; a teacher without that sees only their own
+// Every view prints, through the preview, as it is shown with its filters. Someone who may read the whole school's timetable sees all four; a teacher without that sees only their own
 // lessons. On wide screens Edit lets anybody drag the lines between the boxes (their own sizes, kept on the device) and, for those who may change the
 // timetable, drag a lesson to a free time or onto another lesson of its class.
 
@@ -13,7 +14,9 @@ import '../data/days.dart';
 import '../data/ids.dart';
 import '../session.dart';
 import '../timetable/tt_arrange.dart';
+import '../timetable/tt_bar.dart';
 import '../timetable/tt_data.dart';
+import '../timetable/tt_filter.dart';
 import '../timetable/tt_move.dart';
 import '../timetable/tt_grid.dart';
 import '../timetable/tt_pdf.dart';
@@ -22,7 +25,6 @@ import '../timetable/tt_views.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_a_terms.dart' show archiveTimetable, deleteTimetable, publishTimetable, renameTimetable;
-import 'office_b_common.dart';
 
 /// What the person chose last (the view, colour or plain), kept on this device. Nothing is kept where there is no device store (a test).
 String? _pref(String k) {
@@ -50,7 +52,7 @@ class TimetablePage extends StatefulWidget {
   const TimetablePage({super.key, required this.id, this.stream});
   final String id;
 
-  /// A class to start on (the Classes view).
+  /// A class to start on: the Grades view, its grade and this class.
   final String? stream;
   @override
   State<TimetablePage> createState() => _TimetablePageState();
@@ -60,11 +62,14 @@ class _TimetablePageState extends State<TimetablePage> {
   TtViewKind kind = TtViewKind.full;
   bool _chose = false;
   bool colour = true;
-  String? grade, stream, teacher, subject;
+  String? teacher, subject;
+
+  /// What each view is narrowed to (grade, class, day). Grades keeps its grade and class tabs here too. Kept while the page is open; the filters of
+  /// Teachers and Subjects are also kept on this device.
+  final _filters = <String, TtFilter>{};
 
   /// Whose lessons someone without the whole timetable looks at: null their own, or one of their children (or the student they are).
   String? who;
-  int? day;
   bool _ready = false;
 
   /// Edit is off whenever the page opens. On, the lines can be dragged and, for those who may, lessons moved.
@@ -93,13 +98,25 @@ class _TimetablePageState extends State<TimetablePage> {
     kind = known ?? TtViewKind.full;
     _chose = known != null;
     colour = _pref(_key('colour${s.id}')) != 'plain';
-    final today = nextSchoolDay(DateTime.now()).weekday;
-    day = today;
-    if (widget.stream != null) {
-      kind = TtViewKind.classes;
-      _chose = true;
-      stream = widget.stream;
+    if (kind == TtViewKind.classes) kind = TtViewKind.grades;
+    for (final k in const [TtViewKind.teacher, TtViewKind.subject]) {
+      final saved = _pref(_key('filter${s.id}:${k.name}'));
+      if (saved != null) _filters[k.name] = TtFilter.decode(saved);
     }
+    final st = widget.stream;
+    if (st != null) {
+      kind = TtViewKind.grades;
+      _chose = true;
+      final grade = s.db.first('SELECT grade FROM streams WHERE id = ?', [bytesOf(st)])?['grade'];
+      _filters[TtViewKind.grades.name] = TtFilter(grade: grade == null ? null : hexOf(grade), stream: st);
+    }
+  }
+
+  TtFilter _filter(TtViewKind k) => _filters[k.name] ?? TtFilter.none;
+
+  void _setFilter(SchoolCtx s, TtViewKind k, TtFilter f) {
+    setState(() => _filters[k.name] = f);
+    if (k == TtViewKind.teacher || k == TtViewKind.subject) _setPref(_key('filter${s.id}:${k.name}'), f.isEmpty ? null : f.encode());
   }
 
   void _setKind(SchoolCtx s, TtViewKind k) {
@@ -164,30 +181,37 @@ class _TimetablePageState extends State<TimetablePage> {
         final own = whole ? full : full.only(teacher: s.me);
         final kid = students.where((x) => x.id == who).firstOrNull ?? (own.lessons.isEmpty ? students.firstOrNull : null);
         final book = kid == null ? own : TtBook.load(s.db, widget.id, weekdays: teachingWeekdays(readDays(s.db)), student: kid.id);
-        final grades = book.grades;
-        final classes = book.classes();
         final teachers = book.teachersWithLessons, subjects = book.subjectsWithLessons;
-        final g = grades.any((x) => x.id == grade) ? grade : grades.firstOrNull?.id;
-        final c = classes.any((x) => x.id == stream) ? stream : classes.firstOrNull?.id;
         final t = teachers.contains(teacher) ? teacher : (teachers.contains(s.me) ? s.me : teachers.firstOrNull);
         final sub = subjects.contains(subject) ? subject : subjects.firstOrNull;
         // a teacher who has not chosen a view yet opens on their own lessons
         final shownKind = !whole ? (kid == null ? TtViewKind.teacher : TtViewKind.classes) : (!_chose && teachers.contains(s.me) ? TtViewKind.teacher : kind);
-        final today = teachingWeekdays(readDays(s.db));
-        final oneDay = tableOnPhone(context) && kid == null && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades);
-        final d = today.contains(day) ? day : today.firstOrNull;
-        final layout = kid != null ? classLayout(book, kid.stream) : switch (shownKind) {
-          TtViewKind.full => fullLayout(book, onlyDay: oneDay ? d : null),
-          TtViewKind.grades => g == null ? null : gradeLayout(book, g, onlyDay: oneDay ? d : null),
-          TtViewKind.classes => c == null ? null : classLayout(book, c),
-          TtViewKind.teacher => t == null ? null : teacherLayout(book, whole ? t : s.me),
-          TtViewKind.subject => sub == null ? null : subjectLayout(book, sub),
+        final weekdays = teachingWeekdays(readDays(s.db));
+        // what the view is narrowed to, as this timetable can still show it
+        var f = _filter(shownKind).valid(book);
+        // Grades always has a grade chosen
+        if (shownKind == TtViewKind.grades) f = TtFilter(grade: f.grade ?? book.grades.firstOrNull?.id, stream: f.stream, day: f.day).valid(book);
+        // a phone shows one day of a table of classes at a time
+        final oneDay = tableOnPhone(context) && kid == null && (shownKind == TtViewKind.full || (shownKind == TtViewKind.grades && f.stream == null));
+        final today = weekdays.contains(nextSchoolDay(DateTime.now()).weekday) ? nextSchoolDay(DateTime.now()).weekday : weekdays.firstOrNull;
+        final d = oneDay ? (f.day ?? today) : f.day;
+        final who1 = whole ? t : s.me;
+        final layout = kid != null ? classLayout(book, kid.stream, day: f.day) : switch (shownKind) {
+          TtViewKind.full => fullLayout(book, onlyDay: d),
+          TtViewKind.grades => f.grade == null ? null : (f.stream != null ? classLayout(book, f.stream!, day: f.day) : gradeLayout(book, f.grade!, onlyDay: d)),
+          TtViewKind.classes => null,
+          TtViewKind.teacher => who1 == null ? null : teacherLayout(book, who1, filter: f),
+          TtViewKind.subject => sub == null ? null : subjectLayout(book, sub, filter: f),
         };
+        // the grid paints a class's week as a class's, a grade's table as a table
+        final gridKind = kid != null || (shownKind == TtViewKind.grades && f.stream != null) ? TtViewKind.classes : shownKind;
         final title = whole ? book.name : (kid == null || kid.id == s.access.self ? 'My lessons' : kid.name);
         final canEdit = wide && layout != null && layout.rows.isNotEmpty;
-        final arr = _arrangement(s, shownKind);
+        final arr = _arrangement(s, gridKind);
         final move = canEdit && editing && whole && full.status == 0 && mayMoveLessons(s) && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades || shownKind == TtViewKind.classes);
         final mover = move ? (_moves = TtMoves(s, book, widget.id)) : null;
+        // a filter that leaves nothing: one line says so, and there is nothing to print
+        final nothing = layout != null && !f.isEmpty && layout.isEmpty;
         final controls = _controls(
           context,
           s,
@@ -197,18 +221,16 @@ class _TimetablePageState extends State<TimetablePage> {
           students: students,
           teaches: own.lessons.isNotEmpty,
           kind: shownKind,
-          grades: grades,
-          classes: classes,
+          filter: f,
           teachers: teachers,
           subjects: subjects,
-          grade: g,
-          stream: c,
           teacher: t,
           subject: sub,
           oneDay: oneDay,
-          days: today,
+          days: weekdays,
           day: d,
           layout: layout,
+          nothing: nothing,
           canEdit: canEdit,
           canMove: move,
           arrangement: arr,
@@ -218,16 +240,28 @@ class _TimetablePageState extends State<TimetablePage> {
                 padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
                 child: Note('This timetable has no lessons here on this device.', tint: Tint.muted),
               )
+            : nothing
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Note(
+                  nothingFor(book, switch (shownKind) {
+                    TtViewKind.teacher => whole ? book.teacherName(t ?? '') : null,
+                    TtViewKind.subject => sub == null ? null : book.subjectName(sub),
+                    _ => null,
+                  }, oneDay ? f.withDay(d) : f),
+                  tint: Tint.muted,
+                ),
+              )
             : TtGrid(
-                key: ValueKey('${shownKind.name}-${g ?? ''}-${c ?? ''}-${t ?? ''}-${sub ?? ''}-${oneDay ? d : 0}-${kid?.id ?? ''}'),
+                key: ValueKey('${gridKind.name}-${f.encode()}-${d ?? 0}-${t ?? ''}-${sub ?? ''}-${kid?.id ?? ''}'),
                 book: book,
                 layout: layout,
-                kind: shownKind,
+                kind: gridKind,
                 colour: colour,
                 onTap: (l) => showLesson(context, book, l),
                 arrange: arr,
                 editing: editing && canEdit,
-                onArrange: (a) => _arrange(s, shownKind, a),
+                onArrange: (a) => _arrange(s, gridKind, a),
                 mover: mover,
                 onHint: (h) => hint.value = h,
               );
@@ -363,53 +397,49 @@ class _TimetablePageState extends State<TimetablePage> {
     required List<({String id, String name, String stream})> students,
     required bool teaches,
     required TtViewKind kind,
-    required List<({String id, String name})> grades,
-    required List<TtStream> classes,
+    required TtFilter filter,
     required List<String> teachers,
     required List<String> subjects,
-    required String? grade,
-    required String? stream,
     required String? teacher,
     required String? subject,
     required bool oneDay,
     required List<int> days,
     required int? day,
     required TtLayout? layout,
+    required bool nothing,
     required bool canEdit,
     required bool canMove,
     required TtArrange arrangement,
   }) {
     final wide = isWide(context);
-    Widget pick<T>(String label, T? value, List<ExChoice<T>> choices, ValueChanged<T?> on) => SizedBox(
-      width: wide ? 320 : double.infinity,
-      child: ExSelect<T>(label: label, choices: choices, value: value, onChanged: on, showLabel: false, hint: 'Choose'),
-    );
+    final inClass = kind == TtViewKind.grades && filter.stream != null;
+    final gridKind = kid != null || inClass ? TtViewKind.classes : kind;
     final printing = Tip(
       icon: Icons.print_outlined,
       label: 'Print',
-      onPressed: layout == null || layout.rows.isEmpty
+      onPressed: layout == null || layout.rows.isEmpty || nothing
           ? null
           : () => printTimetable(
               context,
               book,
               kind: kind,
-              grade: grade,
-              stream: stream,
+              grade: filter.grade,
+              stream: filter.stream,
               teacher: whole ? teacher : s.me,
               subject: subject,
+              filter: kind == TtViewKind.full || kind == TtViewKind.grades ? TtFilter(day: day) : filter,
               school: s.name,
               whole: whole,
               arrange: arrangement,
-              sections: kid == null ? null : [TtSection(book.streamLabel(kid.stream), layout, TtViewKind.classes, sheet: SheetKind.classSheet, ref: kid.stream)],
+              sections: kid == null ? null : [TtSection(filteredTitle(book, book.streamLabel(kid.stream), TtFilter(day: filter.day)), layout, TtViewKind.classes, sheet: SheetKind.classSheet, ref: kid.stream)],
             ),
     );
     final views = Segments<TtViewKind>(
       items: const [
         (TtViewKind.full, 'Full'),
         (TtViewKind.grades, 'Grades'),
-        (TtViewKind.classes, 'Classes'),
-        (TtViewKind.teacher, 'Teacher'),
-        (TtViewKind.subject, 'Subject'),
+        (TtViewKind.teacher, 'Teachers'),
+        (TtViewKind.subject, 'Subjects'),
       ],
       value: kind,
       expand: wide,
@@ -417,18 +447,38 @@ class _TimetablePageState extends State<TimetablePage> {
       onChanged: (k) => _setKind(s, k),
     );
     final colourTip = Tip(icon: colour ? Icons.palette_outlined : Icons.grid_on_outlined, label: colour ? 'Plain' : 'Colour', onPressed: () => _setColour(s, !colour));
-    final dayPills = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final d in days)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: Toggle(dayNames[d - 1].substring(0, 3), on: day == d, onTap: () => setState(() => this.day = d)),
-            ),
-        ],
-      ),
+    void narrow(TtFilter f) => _setFilter(s, kind, f);
+    Widget pick<T>(String label, T? value, List<ExChoice<T>> choices, ValueChanged<T?> on) => SizedBox(
+      width: wide ? 260 : double.infinity,
+      child: ExSelect<T>(label: label, choices: choices, value: value, onChanged: on, showLabel: false, hint: 'Choose'),
     );
+    // the chosen teacher or subject, then the filters that narrow it
+    final lead = whole && kind == TtViewKind.teacher
+        ? pick<String>('Teacher', teacher, [for (final t in teachers) ExChoice(t, book.teacherName(t))], (v) {
+            if (v != null) setState(() => this.teacher = v);
+          })
+        : whole && kind == TtViewKind.subject
+        ? pick<String>('Subject', subject, [for (final x in subjects) ExChoice(x, book.subjectName(x))], (v) {
+            if (v != null) setState(() => this.subject = v);
+          })
+        : null;
+    final filters = kid != null
+        ? TtFilterBar(book: book, filter: filter, days: days, showGrade: false, showStream: false, onChanged: narrow)
+        : switch (kind) {
+            TtViewKind.teacher || TtViewKind.subject => TtFilterBar(book: book, filter: filter, days: days, lead: lead, onChanged: narrow),
+            TtViewKind.full => TtFilterBar(book: book, filter: filter, days: days, showGrade: false, showStream: false, allDays: !oneDay, shownDay: day, onChanged: narrow),
+            TtViewKind.grades => TtFilterBar(book: book, filter: filter, days: days, showGrade: false, showStream: false, allDays: !oneDay, shownDay: day, onChanged: narrow),
+            TtViewKind.classes => const SizedBox.shrink(),
+          };
+    final tabs = whole && kind == TtViewKind.grades
+        ? TtGradeTabs(
+            book: book,
+            grade: filter.grade,
+            stream: filter.stream,
+            onGrade: (g) => narrow(filter.chooseGrade(book, g)),
+            onStream: (c) => narrow(c == null ? TtFilter(grade: filter.grade, day: filter.day) : filter.chooseStream(book, c)),
+          )
+        : null;
     return Padding(
       padding: EdgeInsets.fromLTRB(wide ? 0 : 14, wide ? 0 : 10, wide ? 0 : 14, 4),
       child: Column(
@@ -455,8 +505,7 @@ class _TimetablePageState extends State<TimetablePage> {
             if (whole) const SizedBox(height: 8),
             Row(
               children: [
-                Expanded(child: oneDay && days.length > 1 ? dayPills : const SizedBox.shrink()),
-                const SizedBox(width: 8),
+                const Spacer(),
                 colourTip,
                 const SizedBox(width: 8),
                 printing,
@@ -473,7 +522,7 @@ class _TimetablePageState extends State<TimetablePage> {
                     style: Ex.text(size: 13, color: kMuted),
                   ),
                 ),
-                if (!arrangement.isAuto) Tip(icon: Icons.grid_on_outlined, label: 'Fit the window', onPressed: () => _arrange(s, kind, TtArrange.auto)),
+                if (!arrangement.isAuto) Tip(icon: Icons.grid_on_outlined, label: 'Fit the window', onPressed: () => _arrange(s, gridKind, TtArrange.auto)),
                 if (canMove && _moves != null && _moves!.canUndo) ...[const SizedBox(width: 8), Tip(icon: Icons.undo, label: 'Undo', onPressed: () => _moves!.undo())],
               ],
             ),
@@ -488,38 +537,9 @@ class _TimetablePageState extends State<TimetablePage> {
               onChanged: (v) => setState(() => who = v),
             ),
           ],
-          if (whole && kind == TtViewKind.grades && grades.length > 1) ...[
-            const SizedBox(height: 10),
-            Segments<String>(
-              items: [for (final g in grades) (g.id, g.name)],
-              height: wide ? 36 : 44,
-              value: grade ?? grades.first.id,
-              expand: false,
-              onChanged: (v) => setState(() => this.grade = v),
-            ),
-          ],
-          if (whole && kind == TtViewKind.classes && classes.length > 1) ...[
-            const SizedBox(height: 10),
-            Segments<String>(
-              items: [for (final c in classes) (c.id, c.label)],
-              height: wide ? 36 : 44,
-              value: stream ?? classes.first.id,
-              expand: false,
-              onChanged: (v) => setState(() => this.stream = v),
-            ),
-          ],
-          if (whole && kind == TtViewKind.teacher) ...[
-            const SizedBox(height: 10),
-            pick<String>('Teacher', teacher, [for (final t in teachers) ExChoice(t, book.teacherName(t))], (v) {
-              if (v != null) setState(() => this.teacher = v);
-            }),
-          ],
-          if (whole && kind == TtViewKind.subject) ...[
-            const SizedBox(height: 10),
-            pick<String>('Subject', subject, [for (final x in subjects) ExChoice(x, book.subjectName(x))], (v) {
-              if (v != null) setState(() => this.subject = v);
-            }),
-          ],
+          if (tabs != null) ...[const SizedBox(height: 10), tabs],
+          const SizedBox(height: 10),
+          filters,
           const SizedBox(height: 6),
         ],
       ),
