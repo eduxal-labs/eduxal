@@ -127,8 +127,8 @@ class _SubjectsStepState extends State<SubjectsStep> {
       title: 'Copy to other grades',
       builder: (x) => _CopySheet(names: names, others: others),
     );
-    if (picked == null || picked.isEmpty) return;
-    final n = copyPapers(School.of(context).db, c.plan, from, picked);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final n = copyPapers(School.of(this.context).db, c.plan, from, picked);
     c.changed();
     toast(n == 0 ? 'No subject has the same name in those grades.' : 'Copied to ${plural(n, 'subject')}.');
   }
