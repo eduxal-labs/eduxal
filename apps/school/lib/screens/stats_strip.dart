@@ -11,10 +11,13 @@ import '../ui/kit.dart';
 import 'home_board.dart';
 
 class StatsStrip extends StatelessWidget {
-  const StatsStrip({super.key, required this.tiles, this.minis = const [], this.title = 'Numbers'});
+  const StatsStrip({super.key, required this.tiles, this.minis = const [], this.title = 'Numbers', this.lead});
   final List<Tile> tiles;
   final List<Mini> minis;
   final String title;
+
+  /// The first figure, a cell of its own (the class teacher of a class).
+  final Widget? lead;
 
   void _charts(BuildContext context) => openSheet<void>(
     context,
@@ -39,6 +42,7 @@ class StatsStrip extends StatelessWidget {
 
   Widget _build(BuildContext context, bool wide, double grow) {
     final cells = <Widget>[
+      ?lead,
       for (final t in tiles) _Cell(value: t.value, label: t.label, tint: t.tint, spark: t.picture is Spark ? t.picture as Spark : null, hint: t.sub, onTap: t.onTap ?? () => _charts(context), wide: wide),
       for (final m in minis) _Cell(value: m.value, label: m.label, tint: m.tint, onTap: m.onTap ?? () => _charts(context), wide: wide),
     ];
@@ -49,7 +53,7 @@ class StatsStrip extends StatelessWidget {
       child: wide
           ? Row(
               children: [
-                for (final (i, c) in cells.indexed) ...[if (i > 0) const VerticalDivider(width: 1, indent: 16, endIndent: 16, color: kLine), Expanded(child: c)],
+                for (final (i, c) in cells.indexed) ...[if (i > 0) const VerticalDivider(width: 1, indent: 16, endIndent: 16, color: kLine), Expanded(flex: lead != null && i == 0 ? 2 : 1, child: c)],
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: charts),
               ],
             )
@@ -58,7 +62,7 @@ class StatsStrip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               children: [
                 Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: charts)),
-                for (final c in cells) SizedBox(width: 118 * grow, child: c),
+                for (final (i, c) in cells.indexed) SizedBox(width: (lead != null && i == 0 ? 176 : 118) * grow, child: c),
               ],
             ),
     );

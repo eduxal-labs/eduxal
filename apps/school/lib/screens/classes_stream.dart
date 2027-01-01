@@ -3,26 +3,22 @@
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../analytics/ui/analysis_page.dart' show openAnalysis;
 import '../data/days.dart';
 import '../content/pages.dart';
 
-import '../data/db.dart' show Rec;
 import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
-import '../ui/photo.dart' show StudentPhoto;
 import '../ui/scope.dart';
 import '../idcard/idcard_view.dart' show mayShowIdCard, printClassIdCards;
 import 'class_board.dart';
-import 'class_teacher.dart';
+import 'class_exams.dart' show ClassExamsTab;
 import 'classes.dart';
 import 'grades_class.dart' show AttendanceTab;
-import 'student_edit.dart' show openStudentEdit, mayEditStudent;
 import 'classes_data.dart';
 import 'classes_ui.dart';
 import 'work_edit.dart' show WorkMenu, canDeleteWork, deleteWorkNow, workDeleteProblem;
@@ -150,6 +146,7 @@ class _StreamPageState extends State<StreamPage> {
         // the tabs this person may see
         final tabs = <(String, String)>[
           ('students', 'Students'),
+          ('exams', 'Exams'),
           if (d.subjects.isNotEmpty || d.work.isNotEmpty) ('work', 'Work'),
           if (d.held || reg != null || d.board.days.isNotEmpty) ('attendance', 'Attendance'),
           if (d.subject != null) ('lessons', 'Lessons'),
@@ -167,13 +164,13 @@ class _StreamPageState extends State<StreamPage> {
           registerDue: due,
           weekend: weekend,
           held: d.held,
-          classTeacher: d.classTeacher ? 'You' : null,
           coverUntil: d.cover == null ? null : longDay(d.cover!),
           reportsWritten: showReports ? (d.classTeacher ? d.reports!.classWritten : d.reports!.lineWritten) : null,
           reportsTotal: showReports ? (d.classTeacher ? d.reports!.total : d.reports!.lineTotal) : null,
         );
         final board = ClassBoard(
           data: d.board,
+          stream: stream,
           extra: extra,
           go: BoardGo(
             students: () => toTab('students'),
@@ -382,6 +379,7 @@ class _StreamPageState extends State<StreamPage> {
         );
 
         final body = switch (tab) {
+          'exams' => ClassExamsTab(stream: stream),
           'work' => workTab,
           'attendance' => attendanceTab,
           'lessons' => lessonsTab,
@@ -396,7 +394,6 @@ class _StreamPageState extends State<StreamPage> {
           ] else
             _Head(title: d.name, subtitle: sub),
           if (wide) ...[NowStrip(now), DetailActions(actions)] else ClassQuick(now: now, actions: actions),
-          ClassTeacherLine(stream: stream),
           board,
           const SizedBox(height: 6),
         ];
@@ -434,206 +431,6 @@ class _StreamPageState extends State<StreamPage> {
   }
 }
 
-
-// ---------- one student ----------
-
-class _StudentData {
-  _StudentData(
-    this.name,
-    this.number,
-    this.streamName,
-    this.mine,
-    this.att,
-    this.absences,
-    this.subject,
-    this.mastery,
-    this.weak,
-    this.report,
-    this.guardians,
-    this.results,
-    this.conditions,
-  );
-  final String name;
-  final int number;
-  final String streamName;
-  final bool mine;
-  final double? att;
-  final List<Rec> absences;
-  final Taught? subject;
-  final double? mastery;
-  final String? weak;
-  final Rec? report;
-  final List<Rec> guardians;
-  final List<(Work, Rec)> results;
-  final List<Rec> conditions;
-}
-
-class StudentPage extends StatelessWidget {
-  const StudentPage({super.key, required this.student, this.stream});
-  final String student;
-  final String? stream;
-
-  static _StudentData _load(SchoolCtx s, String student, String? stream0) {
-    final db = s.db;
-    final a = s.access;
-    final id = bytesOf(student);
-    final st = db.first('SELECT name, number FROM students WHERE id = ?', [id]);
-    final stream = stream0 ?? hexOf(db.value('SELECT stream FROM placements WHERE student = ? AND "left" IS NULL', [id]));
-    final from = (currentTerm(db)?['starts'] as int?) ?? 0;
-    final subject = taught(db, a, stream: stream).firstOrNull;
-    final work = works(db, a, stream: stream);
-    final results = <(Work, Rec)>[];
-    for (final w in work) {
-      final r = db.first(
-        'SELECT score, marker, status, updated, (SELECT count(*) FROM answers a WHERE a.student = r.student AND a.item = r.item AND a.unsure IS NOT NULL) AS unsure FROM results r WHERE student = ? AND item = ? AND status > 0',
-        [id, bytesOf(w.id)],
-      );
-      if (r != null) results.add((w, r));
-    }
-    return _StudentData(
-      (st?['name'] as String?) ?? 'Student',
-      (st?['number'] as int?) ?? 0,
-      streamName(db, stream),
-      a.children.contains(student),
-      attendanceRate(db, stream, student),
-      db.select('SELECT day, status, reason FROM attendance WHERE student = ? AND day >= ? ORDER BY day DESC', [id, from]),
-      subject,
-      subject == null ? null : mastery(db, subject.subject, student: student),
-      subject == null ? null : weakestTopic(db, subject.subject, student),
-      db.first('SELECT mean, rank, cohort, comment FROM reports WHERE student = ? ORDER BY updated DESC LIMIT 1', [id]),
-      db.select(
-        'SELECT g.kind, g."primary", g.fees, g.pickup, u.name, u.phone, u.id FROM guardians g LEFT JOIN users u ON u.id = g.user WHERE g.student = ? ORDER BY g."primary" DESC',
-        [id],
-      ),
-      results,
-      db.select('SELECT name, notes, severity FROM conditions WHERE student = ? ORDER BY severity DESC', [id]),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = School.of(context);
-    return SchoolWatch<_StudentData>(
-      tables: classTables,
-      query: (db, s) => _load(s, student, stream),
-      builder: (context, d) {
-        final wide = isWide(context);
-        final away = d.absences.where((r) => r['status'] != Att.late && r['status'] != Att.leftEarly).length;
-        final subName = d.subject == null ? null : shortSubject(d.subject!.subjectName);
-        final r = d.report;
-        final facts = [
-          KeyFact('Attendance', pct(d.att), tone: away == 0 ? Tone.ok : null),
-          KeyFact('Days absent', '$away', tone: away > 0 ? Tone.wait : null),
-          if (subName != null) KeyFact('$subName mastery', pct(d.mastery == null ? null : d.mastery! / 100), tone: (d.mastery ?? 100) < 60 ? Tone.wait : null),
-          if (subName != null || (r != null && r['mean'] != null))
-            r != null && r['mean'] != null
-                ? KeyFact(
-                    r['rank'] == null ? 'Report mean' : 'Report mean · ${ordinal(r['rank'] as int)} of ${r['cohort']}',
-                    '${((r['mean'] as int) / 100).round()}%',
-                    tone: Tone.ok,
-                  )
-                : const KeyFact('Report mean', 'Not out yet'),
-        ];
-        final toReview = d.results.where((x) => (x.$2['unsure'] as int) > 0).length;
-        final guardians = Group(
-          title: 'Guardians',
-          count: d.guardians.isEmpty ? null : d.guardians.length,
-          empty: 'No guardian uses the app yet.',
-          children: [
-            for (final g in d.guardians)
-              Item(
-                icon: Icons.person_outline,
-                leading: PersonPhoto(kind: PersonKind.user, id: hexOf(g['id']), name: '${g['name'] ?? 'Guardian'}', size: 36),
-                title: sameId(g['id'], s.meBytes) ? '${g['name'] ?? 'Guardian'} (you)' : '${g['name'] ?? 'Guardian'}',
-                meta: ['Guardian', if (g['primary'] == 1) 'primary', if (g['fees'] == 1) 'pays fees', if (g['pickup'] == 1) 'can collect'].join(' · '),
-                trailing: sameId(g['id'], s.meBytes) || (g['phone'] as String? ?? '').isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Call',
-                        onPressed: () => _call(context, g['name'] as String? ?? 'Guardian', g['phone'] as String? ?? ''),
-                        icon: const Icon(Icons.call_outlined, size: 20),
-                      ),
-                onTap: sameId(g['id'], s.meBytes) || (g['phone'] as String? ?? '').isEmpty
-                    ? null
-                    : () => _call(context, g['name'] as String? ?? 'Guardian', g['phone'] as String? ?? ''),
-              ),
-          ],
-        );
-        final work = Group(
-          title: subName == null ? 'Work with you' : '$subName with you',
-          count: d.results.isEmpty ? null : d.results.length,
-          empty: subName == null ? null : 'No results yet.',
-          children: [
-            for (final (w, x) in d.results)
-              Item(
-                icon: Icons.description_outlined,
-                tint: (x['unsure'] as int) > 0 ? Tint.amber : Tint.teal,
-                title: w.title,
-                meta:
-                    '${x['score']} of ${w.marks}${bandFor(s.db, w.marks == 0 ? null : (x['score'] as int) * 100 / w.marks) == null ? '' : ' · ${bandFor(s.db, (x['score'] as int) * 100 / w.marks)}'}${x['status'] == 1 && x['marker'] == 0 ? ' · to review' : ''}',
-                right: shortDay(w.due ?? w.created),
-                onTap: () => (x['unsure'] as int) > 0 ? openReview(context, w.id, student: student) : openScores(context, w.id),
-              ),
-          ],
-        );
-        final absences = Group(
-          title: 'Absences and late days',
-          count: d.absences.isEmpty ? null : d.absences.length,
-          children: [
-            for (final a in d.absences)
-              Item(
-                icon: a['status'] == Att.late || a['status'] == Att.leftEarly ? Icons.schedule : Icons.event_busy_outlined,
-                tint: a['status'] == Att.late || a['status'] == Att.leftEarly ? Tint.amber : Tint.red,
-                title:
-                    '${longDay(a['day'] as int)} · ${a['status'] == Att.late
-                        ? 'late'
-                        : a['status'] == Att.leftEarly
-                        ? 'left early'
-                        : 'absent'}',
-                meta: (a['reason'] as String?) ?? (a['status'] == Att.late || a['status'] == Att.leftEarly ? 'Reason not given' : 'Reason not known yet'),
-              ),
-          ],
-        );
-        final health = Group(
-          title: 'For emergencies',
-          children: [
-            for (final c in d.conditions) Item(icon: Icons.warning_amber_rounded, tint: Tint.amber, title: c['name'] as String? ?? 'Condition', meta: c['notes'] as String?),
-          ],
-        );
-        final note = d.mine
-            ? const Padding(
-                padding: EdgeInsets.only(top: 22),
-                child: Note('You can edit their marks and attendance because you teach them. Because they are your child, each edit is noted for the head.', tint: Tint.muted),
-              )
-            : const SizedBox.shrink();
-        return DetailPage(
-          kind: 'Student',
-          hero: DetailHero(
-            leading: StudentPhoto(student: student, name: d.name, size: wide ? 56 : 72),
-            title: d.name,
-            subtitle: [d.streamName, if (d.mine) 'your child'].join(' · '),
-            closeRoom: false,
-          ),
-          attention: [
-            for (final c in d.conditions.where((c) => (c['severity'] as int? ?? 0) >= 2)) (text: 'Critical condition · ${c['name'] ?? 'see below'}', tone: Tone.bad),
-            if (toReview > 0) (text: '${plural(toReview, 'result')} to review', tone: Tone.wait),
-          ],
-          actions: [
-            if (mayEditStudent(s, student, stream)) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => openStudentEdit(context, student)),
-          ],
-          facts: facts,
-          details: [('Admission number', '${d.number}'), ('Class', d.streamName), if (d.weak != null) ('Weakest topic', d.weak!)],
-          children: [work, guardians, absences, health, note],
-        );
-      },
-    );
-  }
-
-  Future<void> _call(BuildContext context, String name, String phone) async {
-    final ok = await confirm(context, title: 'Call $name?', body: '$phone\n\nThis opens your phone app. Calls are not made through Eduxal.', yes: 'Call');
-    if (ok) await launchUrl(Uri.parse('tel:${phone.replaceAll(' ', '')}'));
-  }
-}
 
 /// The title block on a phone: the class and who you are to it, small so the board stays in view.
 class _Head extends StatelessWidget {
