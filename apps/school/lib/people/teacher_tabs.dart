@@ -34,8 +34,8 @@ class PersonEmpty extends StatelessWidget {
 
 // ---------- Classes and subjects ----------
 
-class ClassesTab extends StatelessWidget {
-  const ClassesTab({super.key, required this.user, required this.name});
+class PersonClasses extends StatelessWidget {
+  const PersonClasses({super.key, required this.user, required this.name});
   final String user, name;
 
   @override
@@ -105,8 +105,8 @@ class ClassesTab extends StatelessWidget {
 
 // ---------- Timetable ----------
 
-class TimetableTab extends StatelessWidget {
-  const TimetableTab({super.key, required this.user});
+class PersonTimetable extends StatelessWidget {
+  const PersonTimetable({super.key, required this.user});
   final String user;
 
   @override
@@ -141,8 +141,8 @@ class TimetableTab extends StatelessWidget {
 // ---------- Work ----------
 
 /// What a teacher has set, and what is still to mark or to enter: the work of their classes, and the exam papers of their subjects.
-class WorkTab extends StatelessWidget {
-  const WorkTab({super.key, required this.user});
+class PersonWork extends StatelessWidget {
+  const PersonWork({super.key, required this.user});
   final String user;
 
   @override
@@ -293,8 +293,8 @@ TeacherWork readTeacherWork(Db db, String user) {
 
 // ---------- Departments and specialties ----------
 
-class DepartmentsTab extends StatelessWidget {
-  const DepartmentsTab({super.key, required this.user, required this.name, required this.facts});
+class PersonDepartments extends StatelessWidget {
+  const PersonDepartments({super.key, required this.user, required this.name, required this.facts});
   final String user, name;
   final PersonFacts facts;
 

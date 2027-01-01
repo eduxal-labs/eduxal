@@ -14,6 +14,7 @@ import '../data/identifiers.dart';
 import '../data/ids.dart';
 import '../data/takes.dart';
 import '../exams/results/student_results.dart';
+import '../ui/detail_tabs.dart';
 import '../ui/kit.dart';
 import '../ui/person_row.dart' show PersonKind, PersonPhoto;
 import '../ui/scope.dart';
@@ -29,14 +30,14 @@ import 'office_a_students.dart';
 import 'records.dart' show recordsOfStudent;
 import 'records_data.dart' show boardingOn;
 import 'student_manage.dart';
-import 'student_page.dart' show StudentHead, callGuardian, genderWord, guardianKind;
+import 'student_page.dart' show StudentHead, genderWord, guardianKind;
 import 'student_signin.dart';
 import 'subjects.dart' show StudentSubjects;
 import 'transfers.dart';
 
 // ---------- the bar ----------
 
-typedef StudentTabDef = ({String key, String label, IconData icon});
+typedef StudentTabDef = DetailTabDef;
 
 const studentTabList = <StudentTabDef>[
   (key: 'overview', label: 'Overview', icon: LucideIcons.layoutGrid),
@@ -47,111 +48,6 @@ const studentTabList = <StudentTabDef>[
   (key: 'assignments', label: 'Assignments', icon: LucideIcons.fileCheck),
   (key: 'homework', label: 'Homework', icon: LucideIcons.house),
 ];
-
-/// The tabs as words; where the words do not fit, as icons (each with its name as a tooltip and for screen readers) and the open tab's name
-/// is shown on the page under them ([StudentTabFrame]).
-class StudentTabBar extends StatefulWidget {
-  const StudentTabBar({super.key, required this.value, required this.onChanged});
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<StudentTabBar> createState() => _StudentTabBarState();
-
-  /// Whether the words fit in [room] at this text size.
-  static bool wordsFit(BuildContext context, double room) => _fits(context, room);
-}
-
-bool _fits(BuildContext context, double room) {
-  final scaler = MediaQuery.textScalerOf(context);
-  final style = Ex.text(size: 13, weight: FontWeight.w600);
-  var total = 8.0;
-  for (final t in studentTabList) {
-    total += (TextPainter(text: TextSpan(text: t.label, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout()).width + 24;
-  }
-  return total <= room;
-}
-
-class _StudentTabBarState extends State<StudentTabBar> {
-  final _open = GlobalKey();
-  String get value => widget.value;
-  ValueChanged<String> get onChanged => widget.onChanged;
-
-  @override
-  void didUpdateWidget(StudentTabBar old) {
-    super.didUpdateWidget(old);
-    // the open icon stays in view when the row scrolls sideways
-    if (old.value != widget.value) WidgetsBinding.instance.addPostFrameCallback((_) => _open.currentContext == null ? null : Scrollable.ensureVisible(_open.currentContext!, duration: const Duration(milliseconds: 200), alignment: 0.5));
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      if (_fits(context, box.maxWidth)) {
-        return Segments<String>(items: [for (final t in studentTabList) (t.key, t.label)], value: value, onChanged: onChanged);
-      }
-      const cell = 44.0;
-      final need = cell * studentTabList.length + 8;
-      final track = Container(
-        key: const Key('student-tabs-icons'),
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: const Color(0xFFEBEDF1), borderRadius: BorderRadius.circular(Rad.button)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final t in studentTabList)
-              Semantics(
-                key: t.key == value ? _open : null,
-                button: true,
-                selected: t.key == value,
-                label: t.label,
-                excludeSemantics: true,
-                child: ExHint(
-                  message: t.label,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(Rad.button - 3),
-                    onTap: () => onChanged(t.key),
-                    child: Container(
-                      width: box.maxWidth.isFinite && need <= box.maxWidth ? (box.maxWidth - 8) / studentTabList.length : cell,
-                      height: cell,
-                      decoration: t.key == value ? BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(Rad.button - 3), border: Border.all(color: Ex.line3)) : null,
-                      child: Icon(t.icon, size: 20, color: t.key == value ? Ex.ink : kMuted),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-      if (box.maxWidth.isFinite && need <= box.maxWidth) return track;
-      return Align(alignment: Alignment.centerLeft, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: track));
-    },
-  );
-}
-
-/// Round the body of a tab: a narrow column on wide screens, and (when the bar shows icons only) the open tab's name at the top.
-class StudentTabFrame extends StatelessWidget {
-  const StudentTabFrame({super.key, required this.tab, required this.child});
-  final String tab;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final wide = isWide(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final icons = !StudentTabBar.wordsFit(context, box.maxWidth);
-        final name = studentTabList.firstWhere((t) => t.key == tab).label;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (icons) Padding(padding: const EdgeInsets.only(top: 6, bottom: 2, left: 4), child: Semantics(header: true, child: Text(name, style: Ex.heading(size: 17)))),
-            if (wide && tab != 'overview') Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 920), child: child)) else child,
-          ],
-        );
-      },
-    );
-  }
-}
 
 /// A tab with nothing in it: one line, and the button that adds something when the person may.
 class TabEmpty extends StatelessWidget {
@@ -458,7 +354,7 @@ class GuardiansTab extends StatelessWidget {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (((g['phone'] as String?) ?? '').isNotEmpty) Tip(icon: Icons.call_outlined, label: 'Call ${(g['name'] as String).split(' ').first}', onPressed: () => callGuardian(context, g['name'] as String, g['phone'] as String)),
+                if (((g['phone'] as String?) ?? '').isNotEmpty) Tip(icon: Icons.call_outlined, label: 'Call ${(g['name'] as String).split(' ').first}', onPressed: () => callPerson(context, g['name'] as String, g['phone'] as String)),
                 ?rowMenu([
                   if (canFlags) ('edit', 'Edit', false),
                   if (canUnlink) ('remove', 'Remove', true),

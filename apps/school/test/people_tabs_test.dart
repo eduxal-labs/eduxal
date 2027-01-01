@@ -84,7 +84,7 @@ void main() {
   group('a teacher', () {
     testWidgets('Classes and subjects: what they teach and the class they lead', (t) async {
       final s = await peopleSchool();
-      await show(t, s, ClassesTab(user: teacher, name: 'Mary Teacher'));
+      await show(t, s, PersonClasses(user: teacher, name: 'Mary Teacher'));
       expect(find.text('CLASS TEACHER OF'), findsOneWidget);
       expect(find.textContaining('Mathematics · 7 Blue'), findsOneWidget);
       expect(find.textContaining('English · 7 Red'), findsOneWidget);
@@ -94,13 +94,13 @@ void main() {
 
     testWidgets('Classes and subjects: a person who teaches nothing is told so', (t) async {
       final s = await peopleSchool();
-      await show(t, s, ClassesTab(user: bursar, name: 'Peter Bursar'));
+      await show(t, s, PersonClasses(user: bursar, name: 'Peter Bursar'));
       expect(find.text('Teaches no class yet.'), findsOneWidget);
     });
 
     testWidgets('Work: marks still to give, and the topics their work covers', (t) async {
       final s = await peopleSchool(kidsInClass: 6);
-      await show(t, s, WorkTab(user: teacher));
+      await show(t, s, PersonWork(user: teacher));
       // the midterm paper of Mathematics in 7 Blue: 6 students, 2 marks in
       expect(find.text('EXAM MARKS TO GIVE'), findsOneWidget);
       expect(find.text('4 to give'), findsOneWidget);
@@ -115,21 +115,21 @@ void main() {
 
     testWidgets('Work: nothing owed is said as done, and a person with no work has one line', (t) async {
       final s = await peopleSchool(kidsInClass: 2);
-      await show(t, s, WorkTab(user: teacher));
+      await show(t, s, PersonWork(user: teacher));
       expect(find.text('Done'), findsOneWidget, reason: 'both students have a midterm mark');
       expect(find.text('STILL TO MARK'), findsOneWidget, reason: 'the homework has no marks');
-      await show(t, s, WorkTab(user: bursar));
+      await show(t, s, PersonWork(user: bursar));
       expect(find.text('No work set and no exam marks to give.'), findsOneWidget);
     });
 
     testWidgets('Departments and specialties', (t) async {
       final s = await peopleSchool();
-      await show(t, s, DepartmentsTab(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)));
+      await show(t, s, PersonDepartments(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)));
       expect(find.text('Sciences'), findsOneWidget);
       expect(find.text('Head of the department'), findsOneWidget);
       expect(find.text('SPECIALTIES'), findsOneWidget);
       expect(find.text('Mathematics'), findsOneWidget);
-      await show(t, s, DepartmentsTab(user: bursar, name: 'Peter Bursar', facts: readFacts(s.db, bursar)));
+      await show(t, s, PersonDepartments(user: bursar, name: 'Peter Bursar', facts: readFacts(s.db, bursar)));
       expect(find.text('Not in a department.'), findsOneWidget);
       expect(find.text('SPECIALTIES'), findsNothing, reason: 'only a teacher has specialties');
     });
@@ -138,11 +138,11 @@ void main() {
   group('staff', () {
     testWidgets('Attendance and leave: status, registers taken', (t) async {
       final s = await peopleSchool();
-      await show(t, s, LeaveTab(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)));
+      await show(t, s, PersonLeave(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)));
       expect(find.text('Active'), findsOneWidget);
       expect(find.text('REGISTERS TAKEN'), findsOneWidget);
       expect(find.textContaining('Blue'), findsWidgets);
-      await show(t, s, LeaveTab(user: bursar, name: 'Peter Bursar', facts: readFacts(s.db, bursar)));
+      await show(t, s, PersonLeave(user: bursar, name: 'Peter Bursar', facts: readFacts(s.db, bursar)));
       expect(find.text('On leave'), findsOneWidget);
       expect(find.text('REGISTERS TAKEN'), findsNothing, reason: 'they take none and are not a teacher');
       expect(find.text('Change'), findsOneWidget, reason: 'the owner may change the status');
@@ -150,7 +150,7 @@ void main() {
 
     testWidgets('Pay of somebody else: the pay the school set, for those who keep it', (t) async {
       final s = await peopleSchool(viewer: 'bursar');
-      await show(t, s, PayTab(user: teacher, name: 'Mary Teacher'));
+      await show(t, s, PersonPay(user: teacher, name: 'Mary Teacher'));
       expect(find.text('Basic pay'), findsOneWidget);
       expect(find.text('Not set'), findsOneWidget);
       expect(find.text('Set pay'), findsOneWidget);
@@ -158,20 +158,20 @@ void main() {
 
     testWidgets('Documents and ID: the licence of a teacher; nothing for others', (t) async {
       final s = await peopleSchool();
-      await show(t, s, DocsTab(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)));
+      await show(t, s, PersonDocs(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)));
       expect(find.text('TSC-4471'), findsOneWidget);
       expect(find.text('Change the licence'), findsOneWidget);
-      await show(t, s, DocsTab(user: bursar, name: 'Peter Bursar', facts: readFacts(s.db, bursar)));
+      await show(t, s, PersonDocs(user: bursar, name: 'Peter Bursar', facts: readFacts(s.db, bursar)));
       expect(find.text('Nothing is kept here for them.'), findsOneWidget);
     });
 
     testWidgets('Roles and access: in the app, and the roles they hold', (t) async {
       final s = await peopleSchool();
-      await show(t, s, AccessTab(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)));
+      await show(t, s, PersonAccess(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)));
       expect(find.text('Uses the app'), findsOneWidget);
       expect(find.text('Class teacher'), findsOneWidget);
       expect(find.text('Send again'), findsNothing);
-      await show(t, s, AccessTab(user: newcomer, name: 'Nia Newcomer', facts: readFacts(s.db, newcomer)));
+      await show(t, s, PersonAccess(user: newcomer, name: 'Nia Newcomer', facts: readFacts(s.db, newcomer)));
       expect(find.text('Invited, not in yet'), findsOneWidget);
       expect(find.text('Send again'), findsOneWidget);
       expect(find.text('No role yet.'), findsOneWidget);
@@ -179,7 +179,7 @@ void main() {
 
     testWidgets('Duties of other staff with none given', (t) async {
       final s = await peopleSchool();
-      await show(t, s, const DutiesTab(user: '000000000000000000000004'));
+      await show(t, s, const PersonDuties(user: '000000000000000000000004'));
       expect(find.text('No duties are given to them.'), findsOneWidget);
     });
   });
@@ -187,7 +187,7 @@ void main() {
   group('a guardian', () {
     testWidgets('Children: each with how they are related and what the guardian does for them', (t) async {
       final s = await peopleSchool();
-      await show(t, s, ChildrenTab(user: guardian));
+      await show(t, s, PersonChildren(user: guardian));
       expect(find.text('Student 1'), findsOneWidget);
       expect(find.text('Student 2'), findsOneWidget);
       expect(find.text('First contact'), findsOneWidget);
@@ -198,7 +198,7 @@ void main() {
 
     testWidgets('Fees and payments: what is owed for their children and what was paid', (t) async {
       final s = await peopleSchool();
-      await show(t, s, FeesTab(user: guardian));
+      await show(t, s, PersonFees(user: guardian));
       // 50,000 billed, 5,000 waived, 10,000 settled: 35,000 owed for Student 1
       expect(find.textContaining('35,000'), findsWidgets);
       expect(find.text('Paid up'), findsOneWidget, reason: 'Student 2 owes nothing');
@@ -208,7 +208,7 @@ void main() {
 
     testWidgets('Notices: what was sent to guardians, read or not', (t) async {
       final s = await peopleSchool();
-      await show(t, s, NoticesTab(user: guardian));
+      await show(t, s, PersonNotices(user: guardian));
       expect(find.text('Sports day'), findsOneWidget);
       expect(find.text('Fees reminder'), findsOneWidget);
       expect(find.text('Staff meeting'), findsNothing, reason: 'it was for staff');
@@ -219,7 +219,7 @@ void main() {
 
     testWidgets('a person with no child gets one line on each family tab', (t) async {
       final s = await peopleSchool();
-      await show(t, s, ChildrenTab(user: bursar));
+      await show(t, s, PersonChildren(user: bursar));
       expect(find.text('No child is linked to them.'), findsOneWidget);
     });
   });
@@ -229,15 +229,15 @@ void main() {
       testWidgets('every tab at ${w.toInt()} wide, text $text: no overflow', (t) async {
         final s = await peopleSchool();
         for (final tab in [
-          ClassesTab(user: teacher, name: 'Mary Teacher'),
-          WorkTab(user: teacher),
-          DepartmentsTab(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)),
-          LeaveTab(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)),
-          DocsTab(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)),
-          AccessTab(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)),
-          ChildrenTab(user: guardian),
-          FeesTab(user: guardian),
-          NoticesTab(user: guardian),
+          PersonClasses(user: teacher, name: 'Mary Teacher'),
+          PersonWork(user: teacher),
+          PersonDepartments(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)),
+          PersonLeave(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)),
+          PersonDocs(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)),
+          PersonAccess(user: teacher, name: 'Mary Teacher', facts: readFacts(s.db, teacher)),
+          PersonChildren(user: guardian),
+          PersonFees(user: guardian),
+          PersonNotices(user: guardian),
         ]) {
           await show(t, s, tab, size: Size(w, h), text: text);
           expect(t.takeException(), isNull, reason: '${tab.runtimeType}');

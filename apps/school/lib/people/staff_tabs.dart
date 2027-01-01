@@ -25,8 +25,8 @@ import 'teacher_tabs.dart' show PersonEmpty;
 // ---------- Attendance and leave ----------
 
 /// Whether they are at work or on leave (and the button that changes it), the registers they took lately, and the students they let out.
-class LeaveTab extends StatelessWidget {
-  const LeaveTab({super.key, required this.user, required this.name, required this.facts});
+class PersonLeave extends StatelessWidget {
+  const PersonLeave({super.key, required this.user, required this.name, required this.facts});
   final String user, name;
   final PersonFacts facts;
 
@@ -89,8 +89,8 @@ class LeaveTab extends StatelessWidget {
 // ---------- Pay ----------
 
 /// Their own payslips and advances (and the button that asks for one); for someone else, what the school pays them, for those who keep the pay.
-class PayTab extends StatelessWidget {
-  const PayTab({super.key, required this.user, required this.name});
+class PersonPay extends StatelessWidget {
+  const PersonPay({super.key, required this.user, required this.name});
   final String user, name;
 
   @override
@@ -112,8 +112,8 @@ class PayTab extends StatelessWidget {
 
 // ---------- Documents and ID ----------
 
-class DocsTab extends StatelessWidget {
-  const DocsTab({super.key, required this.user, required this.name, required this.facts});
+class PersonDocs extends StatelessWidget {
+  const PersonDocs({super.key, required this.user, required this.name, required this.facts});
   final String user, name;
   final PersonFacts facts;
 
@@ -154,8 +154,8 @@ class DocsTab extends StatelessWidget {
 
 // ---------- Roles and access ----------
 
-class AccessTab extends StatelessWidget {
-  const AccessTab({super.key, required this.user, required this.name, required this.facts});
+class PersonAccess extends StatelessWidget {
+  const PersonAccess({super.key, required this.user, required this.name, required this.facts});
   final String user, name;
   final PersonFacts facts;
 
@@ -242,8 +242,8 @@ class AccessTab extends StatelessWidget {
 // ---------- Duties ----------
 
 /// What a member of staff who does not teach is given to do: the exams they invigilate.
-class DutiesTab extends StatelessWidget {
-  const DutiesTab({super.key, required this.user});
+class PersonDuties extends StatelessWidget {
+  const PersonDuties({super.key, required this.user});
   final String user;
 
   @override

@@ -19,7 +19,7 @@ import '../ui/paging.dart';
 import '../ui/person_row.dart';
 import '../ui/tabs_row.dart';
 import '../ui/scope.dart';
-import 'office.dart' show openPerson, openStudent;
+import 'office.dart' show openPerson;
 import 'office_a_common.dart';
 import 'office_a_people.dart';
 import 'office_b_common.dart';
@@ -517,16 +517,8 @@ class _GuardiansPlaceState extends State<GuardiansPlace> {
         final wide = isWide(context);
         final q = _q.trim().toLowerCase();
         bool match(_Guardian g) => q.isEmpty || g.name.toLowerCase().contains(q) || g.kids.any((k) => k.name.toLowerCase().contains(q));
-        Future<void> open(_Guardian g) async {
-          if (g.kids.isEmpty) return;
-          var id = g.kids.first.id;
-          if (g.kids.length > 1) {
-            final pick = await pickOne<String>(context, title: g.name, options: [for (final k in g.kids) (k.id, k.name, k.klass.isEmpty ? 'No class' : k.klass)]);
-            if (pick == null || !context.mounted) return;
-            id = pick;
-          }
-          openStudent(context, id);
-        }
+        // a guardian has a page of their own: their children, what is owed, what the school sent them, how they get in
+        void open(_Guardian g) => openPersonPage(context, g.id);
 
         String kids(_Guardian g) => g.kids.isEmpty ? 'No child linked' : g.kids.map((k) => k.klass.isEmpty ? k.name : '${k.name} (${k.klass})').join(', ');
         final search = ExSearchField(onChanged: (v) => setState(() {
@@ -597,7 +589,7 @@ class _GuardiansPlaceState extends State<GuardiansPlace> {
                                 tag: g.inApp ? 'In the app' : null,
                                 tagTint: Tint.teal,
                                 meta: [kids(g), if (contact && g.phone.isNotEmpty) phoneShort(g.phone)].join(' · '),
-                                onTap: canOpen && g.kids.isNotEmpty ? () => open(g) : null,
+                                onTap: canOpen ? () => open(g) : null,
                               ),
                             ),
                           if (rows.length > _shown) ShowMore(shown: _shown, onPressed: () => setState(() => _shown += pageSize)),

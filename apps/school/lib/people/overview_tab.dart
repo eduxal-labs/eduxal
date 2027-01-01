@@ -74,7 +74,6 @@ class PersonOverview extends StatelessWidget {
                 title: 'At the school',
                 top: 18,
                 children: [
-                  if (facts.title.isNotEmpty || facts.isStaff) InfoRow('Job title', facts.title.isEmpty ? (facts.owner ? 'Owner' : 'Not given') : facts.title),
                   if (facts.isStaff) InfoRow('Status', staffStatus[status] ?? 'Active'),
                   if (p['member'] == 1 && p['joined'] != null) InfoRow('Joined', date(p['joined'] as int?)),
                   if (facts.isTeacher && !facts.isStaff) const InfoRow('Teaching', 'Teacher'),

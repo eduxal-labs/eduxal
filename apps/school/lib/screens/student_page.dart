@@ -6,17 +6,16 @@
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart' show Place, Scope;
 import '../data/ids.dart';
 import '../idcard/idcard_view.dart' show StudentIdPage, mayShowIdCard;
+import '../ui/detail_tabs.dart';
 import '../ui/kit.dart';
 import '../ui/photo.dart';
 import '../ui/scope.dart';
 import 'boarding_house.dart' show placeStudent;
-import 'class_board.dart' show ClassScroll;
 import 'children_screens.dart' show After;
 import 'classes_data.dart' show streamName;
 import 'file_queue.dart' show pendingFor, queueChanged;
@@ -147,7 +146,7 @@ class _StudentPageState extends State<StudentPage> {
 
     // the most used first; the rest go under More (a danger one last)
     final actions = <Tip>[
-      if (caller != null) Tip(icon: Icons.call_outlined, label: 'Call', hint: 'Call ${caller['name']}', onPressed: () => callGuardian(context, '${caller['name']}', '${caller['phone']}')),
+      if (caller != null) Tip(icon: Icons.call_outlined, label: 'Call', hint: 'Call ${caller['name']}', onPressed: () => callPerson(context, '${caller['name']}', '${caller['phone']}')),
       if (mayEditStudent(s, student, stream)) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => openStudentEdit(context, student)),
       if (canMove) Tip(icon: Icons.swap_horiz, label: current == null ? 'Place in class' : 'Move class', onPressed: () => moveStudent(context, student, name, stream)),
       if (mayShowIdCard(s, student, chain)) Tip(icon: LucideIcons.idCard, label: 'ID', onPressed: () => go(context, StudentIdPage(student: student))),
@@ -177,36 +176,18 @@ class _StudentPageState extends State<StudentPage> {
       subtitle: status == 0 ? '$klass · admission ${st['number']}' : '${studentStatus[status] ?? 'Not active'} · admission ${st['number']}',
       closeRoom: false,
     );
-    final top = <Widget>[
-      if (wide) ...[const Align(alignment: Alignment.centerLeft, child: BackSquare()), const SizedBox(height: 14)],
-      hero,
-      DetailActions(actions, keep: wide ? 6 : 4),
-      const SizedBox(height: 4),
-    ];
-    final content = ClassScroll(
-      top: top,
-      tabs: StudentTabBar(value: tab, onChanged: _pick),
-      tabsExtent: wide ? 56 : 64,
-      body: TabBody(id: tab, child: Padding(padding: const EdgeInsets.only(top: 6), child: StudentTabFrame(tab: tab, child: body))),
+    final page = TabbedDetail(
+      kind: 'Student',
+      name: 'student',
+      hero: hero,
+      actions: actions,
+      tabs: studentTabList,
+      tab: tab,
+      onTab: _pick,
+      body: body,
     );
-    final page = wide
-        ? Scaffold(body: content)
-        : Scaffold(
-            appBar: AppBar(
-              leadingWidth: 68,
-              leading: Navigator.of(context).canPop() ? const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())) : null,
-              title: Text('Student', style: Ex.heading(size: 17)),
-            ),
-            body: content,
-          );
     return widget.release ? After(when: canRelease, run: (c) => openRelease(c, student: student, name: name), child: page) : page;
   }
-}
-
-/// Asks, then opens the phone app to call a guardian (calls are not made through Eduxal).
-Future<void> callGuardian(BuildContext context, String name, String phone) async {
-  final ok = await confirm(context, title: 'Call $name?', body: '$phone\n\nThis opens your phone app. Calls are not made through Eduxal.', yes: 'Call');
-  if (ok) await launchUrl(Uri.parse('tel:${phone.replaceAll(' ', '')}'));
 }
 
 /// The words for a guardian's relation and the student's gender, for the tabs.

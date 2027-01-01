@@ -18,8 +18,8 @@ import 'teacher_tabs.dart' show PersonEmpty;
 
 // ---------- Children ----------
 
-class ChildrenTab extends StatelessWidget {
-  const ChildrenTab({super.key, required this.user});
+class PersonChildren extends StatelessWidget {
+  const PersonChildren({super.key, required this.user});
   final String user;
 
   @override
@@ -62,8 +62,8 @@ class ChildrenTab extends StatelessWidget {
 
 // ---------- Fees and payments ----------
 
-class FeesTab extends StatelessWidget {
-  const FeesTab({super.key, required this.user});
+class PersonFees extends StatelessWidget {
+  const PersonFees({super.key, required this.user});
   final String user;
 
   @override
@@ -126,8 +126,8 @@ class FeesTab extends StatelessWidget {
 
 // ---------- Notices ----------
 
-class NoticesTab extends StatelessWidget {
-  const NoticesTab({super.key, required this.user});
+class PersonNotices extends StatelessWidget {
+  const PersonNotices({super.key, required this.user});
   final String user;
 
   @override
