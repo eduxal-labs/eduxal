@@ -2,6 +2,7 @@
 // spending by month, what waits for someone, and budgets nearly used. Every figure is read from the school's books, so it is the same
 // as the ledger, a statement and the reports; each opens the list behind it.
 
+import '../finance/books_keeper.dart';
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
@@ -36,6 +37,7 @@ class _FinDashboardState extends State<FinDashboard> {
     if (!mounted) return;
     final s = School.of(context);
     if (!s.access.anywhere('ledger', 'view')) return;
+    BooksKeeper.watch(s);
     final p = defaultPeriod(s.db);
     Map<String, Object?> report(String kind, [String? by]) => {'kind': kind, 'from': p.from, 'to': p.to, 'compare': 1, 'by': by};
     Books.readAhead(s, [

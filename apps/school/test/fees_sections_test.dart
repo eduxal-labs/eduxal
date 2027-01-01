@@ -245,10 +245,10 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('09:01 to 09:41'), findsOneWidget);
       expect(t.takeException(), isNull);
-      // saved on Continue: the periods hold the times
-      await t.ensureVisible(find.byTooltip('Continue'));
+      // saved on Save and continue: the periods hold the times
+      await t.ensureVisible(find.byTooltip('Save and continue'));
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Continue'));
+      await t.tap(find.byTooltip('Save and continue'));
       await t.pumpAndSettle();
       final p = s.db.select('SELECT starts, ends FROM periods ORDER BY position');
       expect([for (final r in p) (r['starts'], r['ends'])], [(541, 581), (581, 626)]);

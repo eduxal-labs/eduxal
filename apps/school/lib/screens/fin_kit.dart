@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../api.dart';
+import '../finance/books_keeper.dart';
 import '../data/db.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
@@ -40,6 +41,11 @@ class Books {
   /// answer is kept for the next time.
   static Future<Map<String, Object?>> get(String school, String what, [Map<String, Object?> query = const {}, Db? keep]) async {
     final q = _query(query);
+    // what this device can work out from its own copy of the books is answered here, first, online or not
+    if (keep != null) {
+      final own = BooksKeeper.localAnswer(school, keep, what, q);
+      if (own != null) return own;
+    }
     try {
       final out = fake != null ? await fake!(school, what, q) : await api.c.get('/schools/$school/books/$what', q);
       if (keep != null) _keep(keep, _key(what, q), out);
@@ -190,6 +196,7 @@ class _BooksViewState extends State<BooksView> {
   Future<void> _load() async {
     if (!mounted) return;
     final s = School.of(context), gen = ++_gen;
+    BooksKeeper.watch(s);
     try {
       final d = await Books.get(s.id, widget.what, widget.query, s.db);
       if (mounted && gen == _gen) setState(() => (_data = d, _at = DateTime.now().millisecondsSinceEpoch, _error = null));
