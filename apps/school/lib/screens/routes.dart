@@ -15,6 +15,7 @@ import '../ui/kit.dart' show CardList, Item, openSheet;
 import '../ui/notifications.dart';
 import '../ui/scope.dart';
 import '../ui/search.dart';
+import '../ui/snooze_button.dart';
 import '../ui/today_items.dart';
 import 'children.dart' as children;
 import 'classes.dart' as classes;
@@ -64,7 +65,7 @@ void openItem(BuildContext context, TodayItem item) {
     case Go.waivers:
       s.openSection('fees/todo');
     case Go.invites:
-      s.openSection('people');
+      s.openSection('people.staff.invites');
     case Go.incident:
       s.openSection('discipline');
     case Go.reports:
@@ -95,7 +96,7 @@ void openItem(BuildContext context, TodayItem item) {
 
 /// Everything on Today to deal with: the changes the school refused, then Needs you.
 List<TodayItem> needsOf(SchoolCtx s, {List<Map<String, Object?>>? invites}) {
-  final d = computeToday(s.db, s.access, cash: s.cash, invites: invites ?? pendingInvites());
+  final d = computeToday(s.db, s.access, cash: s.cash, invites: invites ?? pendingInvites(), school: s.id);
   return [...d.rejected, ...d.needs];
 }
 
@@ -118,6 +119,7 @@ void openNeeds(BuildContext context, {List<Map<String, Object?>>? invites}) {
             tag: it.tag,
             action: it.action,
             primary: it.primary,
+            trailing: it.snooze == null ? null : SnoozeButton(item: it),
             onTap: () {
               Navigator.of(c).pop();
               openItem(context, it);

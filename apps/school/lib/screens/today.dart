@@ -12,6 +12,8 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/shell.dart';
+import '../data/snooze.dart' show isSnoozed, snoozeKinds;
+import '../ui/snooze_button.dart';
 import '../ui/today_items.dart';
 import 'children.dart' as children;
 import 'glance.dart';
@@ -41,6 +43,8 @@ class TodayScreen extends StatelessWidget {
   Widget _page(BuildContext context, SchoolCtx s) {
     return Ticker(
       builder: (context) => SchoolWatch<(TodayData, Lesson?, Lesson?, List<Lesson>, Glance?, Board?)>(
+        // a reminder that wakes up (its day is over) comes back without anything else changing: the page is read again then
+        key: ValueKey('today-${snoozeKinds.where((k) => isSnoozed(s.id, k)).length}'),
         tables: {...todayTables, ...glanceTables, if (!single) ...boardTables, 'slots', 'periods', 'timetables'},
         query: (db, s) {
           final day = myDay(db, s.access.liveTeaching.map((t) => t.allocation).toSet());
@@ -49,7 +53,7 @@ class TodayScreen extends StatelessWidget {
           final cur = day.where((l) => l.starts <= mins && mins < l.ends).firstOrNull;
           final next = day.where((l) => l.starts > mins).firstOrNull;
           final glance = single ? null : computeGlance(db, s, s.openSection);
-          return (computeToday(db, s.access, cash: s.cash, invites: pendingInvites()), cur, next, day, glance, glance == null ? null : computeBoard(db, s, glance, s.openSection));
+          return (computeToday(db, s.access, cash: s.cash, invites: pendingInvites(), school: s.id), cur, next, day, glance, glance == null ? null : computeBoard(db, s, glance, s.openSection));
         },
         builder: (context, v) {
           final (data, cur, next, day, glance, board) = v;
@@ -66,6 +70,7 @@ class TodayScreen extends StatelessWidget {
                 waiting: it.waiting,
                 action: it.action,
                 primary: it.primary,
+                trailing: it.snooze == null ? null : SnoozeButton(item: it),
                 onTap: () => openItem(context, it),
               ),
           ];

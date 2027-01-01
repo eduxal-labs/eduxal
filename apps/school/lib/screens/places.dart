@@ -105,7 +105,7 @@ PlaceLink? resolveKey(String key, Access a, Set<String> dests) {
     'students' || 'departments' || 'guardians' || 'roles' => _at('people', key),
     'people' || 'staff' => _at('people', 'staff', 'subordinate'),
     'teachers' => _at('people', 'staff', 'teachers'),
-    'invites' => _at('people', 'staff', null, 'invites'),
+    'invites' => _at('people', 'staff', 'invites'),
     'health' || 'discipline' || 'history' || 'settings' => _at('admin', key),
     'admin' => _at('admin'),
     'school' => dests.contains('admin') ? _at('admin') : _at('notices'),
