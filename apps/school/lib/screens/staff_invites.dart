@@ -146,43 +146,46 @@ class InvitesReminder extends StatelessWidget {
       query: (db, s) => snoozedUntil(s.id, 'invites'),
       builder: (context, until) {
         final asleep = until != null;
+        final fg = asleep ? Tint.muted.fg : Tint.amber.fg;
+        final words = Text(asleep ? 'The reminder on Home sleeps until ${wakesWords(until)}.' : '${plural(count, 'invite')} not accepted yet.', style: Ex.text(size: 13.5, weight: FontWeight.w600, color: fg));
+        final button = InkWell(
+          key: Key(asleep ? 'invites-wake' : 'invites-snooze'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: () {
+            if (asleep) {
+              wake(s.id, 'invites');
+              s.db.touch(const {'changes'});
+              done('The reminder is back on Home.');
+            } else {
+              snoozeReminder(context, 'invites');
+            }
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Center(widthFactor: 1, child: Text(asleep ? 'Wake it' : 'Remind me tomorrow', style: Ex.text(size: 13.5, weight: FontWeight.w700, color: fg))),
+            ),
+          ),
+        );
+        final icon = Icon(asleep ? LucideIcons.bellOff : LucideIcons.bell, size: 18, color: fg);
         return Container(
           padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
           decoration: BoxDecoration(color: asleep ? Tint.muted.bg : Tint.amber.bg, borderRadius: BorderRadius.circular(12)),
-          child: Row(
-            children: [
-              Icon(asleep ? LucideIcons.bellOff : LucideIcons.bell, size: 18, color: asleep ? Tint.muted.fg : Tint.amber.fg),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  asleep ? 'The reminder on Home sleeps until ${wakesWords(until)}.' : '${plural(count, 'invite')} not accepted yet.',
-                  style: Ex.text(size: 13.5, weight: FontWeight.w600, color: asleep ? Tint.muted.fg : Tint.amber.fg),
-                ),
-              ),
-              InkWell(
-                key: Key(asleep ? 'invites-wake' : 'invites-snooze'),
-                borderRadius: BorderRadius.circular(10),
-                onTap: () {
-                  if (asleep) {
-                    wake(s.id, 'invites');
-                    s.db.touch(const {'changes'});
-                    done('The reminder is back on Home.');
-                  } else {
-                    snoozeReminder(context, 'invites');
-                  }
-                },
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Text(asleep ? 'Wake it' : 'Remind me tomorrow', style: Ex.text(size: 13.5, weight: FontWeight.w700, color: asleep ? Tint.muted.fg : Tint.amber.fg)),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          // on a narrow screen (or with big text) the button goes under the words
+          child: LayoutBuilder(
+            builder: (context, box) => box.maxWidth < 420
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, right: 8),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [icon, const SizedBox(width: 10), Expanded(child: words)]),
+                      ),
+                      Align(alignment: Alignment.centerRight, child: button),
+                    ],
+                  )
+                : Row(children: [icon, const SizedBox(width: 10), Expanded(child: words), button]),
           ),
         );
       },

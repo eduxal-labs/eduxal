@@ -47,12 +47,14 @@ List<NavNode> navFor(
   } else if (teaching.length > 1) {
     out.add(NavNode('teaching', 'Teaching', Icons.menu_book_outlined, [for (final t in teaching) leaf(t)]));
   }
-  // People: Students, Teachers, Subordinate staff, Guardians, Departments, Roles
+  // People: Students, Teachers, Subordinate staff, Invites, Guardians, Departments, Roles
   final people = <NavNode>[
     for (final t in peopleTabsFor(a))
       if (t.key == 'staff') ...[
         NavNode('people.staff.teachers', 'Teachers', LucideIcons.graduationCap),
         NavNode('people.staff.subordinate', 'Subordinate staff', t.icon),
+        // the invites that were not accepted: a third tab of Staff for those who keep the staff
+        if (a.officeAreas.any((x) => x.key == 'people')) NavNode('people.staff.invites', 'Invites', Icons.person_add_alt),
       ] else
         NavNode('people.${t.key}', t.label, t.icon),
   ];
