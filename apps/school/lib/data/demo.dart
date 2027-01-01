@@ -7,6 +7,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'term_words.dart';
 
 import '../env.dart';
 import '../session.dart';
@@ -68,11 +69,14 @@ class Demo {
         fresh.tx(() {
           b.ins('users', {'id': bytesOf(demoMe), 'name': 'Grace Achieng', 'phone': '+254711000345'});
           b.ins('memberships', {'user': bytesOf(demoMe), 'owner': 1, 'status': 1, 'created': b.ms, 'updated': b.ms});
+          final yearId = b.id();
+          b.ins('years', {'id': yearId, 'name': '${b.now.year}', 'number': b.now.year, 'starts': b.ms - 30 * 86400000, 'ends': b.ms + 160 * 86400000, 'created': b.ms, 'updated': b.ms});
           b.ins('terms', {
             'id': b.id(),
+            'academic': yearId,
             'year': b.now.year,
             'number': 1,
-            'name': 'Term 1 ${b.now.year}',
+            'name': termTitle(1, '${b.now.year}'),
             'starts': b.ms - 30 * 86400000,
             'ends': b.ms + 60 * 86400000,
             'created': b.ms,
@@ -276,7 +280,9 @@ void _sunrise(Db db) {
     // terms
     final y = s.now.year;
     final term = s.id();
-    s.ins('terms', {'id': term, 'year': y, 'number': 1, 'name': 'Term 1 $y', 'starts': s.ms - 30 * 86400000, 'ends': s.ms + 60 * 86400000, 'created': s.ms});
+    final yearId = s.id();
+    s.ins('years', {'id': yearId, 'name': '$y', 'number': y, 'starts': s.ms - 30 * 86400000, 'ends': s.ms + 160 * 86400000, 'created': s.ms, 'updated': s.ms});
+    s.ins('terms', {'id': term, 'academic': yearId, 'year': y, 'number': 1, 'name': termTitle(1, '$y'), 'starts': s.ms - 30 * 86400000, 'ends': s.ms + 60 * 86400000, 'created': s.ms});
 
     // bell schedule
     final sched = s.id();
@@ -368,7 +374,7 @@ void _sunrise(Db db) {
 
     // timetable (published): today's lessons for me
     final tt = s.id();
-    s.ins('timetables', {'id': tt, 'term': term, 'name': 'Term 1 $y', 'status': 1, 'staff': me, 'created': s.ms, 'updated': s.ms});
+    s.ins('timetables', {'id': tt, 'term': term, 'name': termTitle(1, '$y'), 'status': 1, 'staff': me, 'created': s.ms, 'updated': s.ms});
     for (var d = 1; d <= 5; d++) {
       var p = 0;
       for (final k in alloc.keys) {

@@ -4,6 +4,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'term_words.dart';
 import 'catalogue.dart';
 import 'demo.dart';
 import 'ids.dart';
@@ -571,10 +572,17 @@ void seedOfficeA(Seed s, Uint8List me) {
 
   // terms and timetable: last year's term 3, a second bell schedule, a draft timetable
   final y = s.now.year;
-  s.ins('terms', {'id': s.id(), 'year': y - 1, 'number': 3, 'name': 'Term 3 ${y - 1}', 'starts': s.ms - 150 * 86400000, 'ends': s.ms - 90 * 86400000, 'created': s.ms});
-  s.ins('terms', {'id': s.id(), 'year': y - 1, 'number': 2, 'name': 'Term 2 ${y - 1}', 'starts': s.ms - 250 * 86400000, 'ends': s.ms - 170 * 86400000, 'created': s.ms});
-  s.ins('terms', {'id': s.id(), 'year': y - 1, 'number': 1, 'name': 'Term 1 ${y - 1}', 'starts': s.ms - 350 * 86400000, 'ends': s.ms - 270 * 86400000, 'created': s.ms});
-  s.ins('terms', {'id': s.id(), 'year': y, 'number': 2, 'name': 'Term 2 $y', 'starts': s.ms + 75 * 86400000, 'ends': s.ms + 160 * 86400000, 'created': s.ms});
+  final lastYear = s.id();
+  s.ins('years', {'id': lastYear, 'name': '${y - 1}', 'number': y - 1, 'starts': s.ms - 350 * 86400000, 'ends': s.ms - 90 * 86400000, 'created': s.ms, 'updated': s.ms});
+  final thisYear = s.db.first('SELECT id FROM years WHERE number = ?', [y])?['id'];
+  for (final (year, ac, number, from, to) in [
+    (y - 1, lastYear, 3, -150, -90),
+    (y - 1, lastYear, 2, -250, -170),
+    (y - 1, lastYear, 1, -350, -270),
+    (y, thisYear, 2, 75, 160),
+  ]) {
+    s.ins('terms', {'id': s.id(), 'academic': ac, 'year': year, 'number': number, 'name': termTitle(number, '$year'), 'starts': s.ms + from * 86400000, 'ends': s.ms + to * 86400000, 'created': s.ms});
+  }
   final lower = s.id();
   s.ins('schedules', {'id': lower, 'name': 'Lower primary', 'created': s.ms});
   final times = [
@@ -591,7 +599,7 @@ void seedOfficeA(Seed s, Uint8List me) {
   }
   final term = db.value('SELECT id FROM terms WHERE starts <= ? AND ends >= ? LIMIT 1', [s.ms, s.ms]);
   if (term != null)
-    s.ins('timetables', {'id': s.id(), 'term': term, 'name': 'Term 1 $y (draft 2)', 'status': 0, 'staff': me, 'created': s.ms - 86400000, 'updated': s.ms - 3600000});
+    s.ins('timetables', {'id': s.id(), 'term': term, 'name': '${termTitle(1, '$y')} (draft 2)', 'status': 0, 'staff': me, 'created': s.ms - 86400000, 'updated': s.ms - 3600000});
 }
 
 /// Office > Exams, Fees, Notices, Health, Discipline: exams with papers, report comments, more
