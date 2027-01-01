@@ -16,7 +16,7 @@ import '../ui/scope.dart';
 enum PersonRole { teacher, staff, guardian }
 
 class PersonFacts {
-  PersonFacts({required this.user, required this.p, required this.classes, required this.kids, required this.depts, required this.classTeacherOf, required this.lessons});
+  PersonFacts({required this.user, required this.p, required this.classes, required this.kids, required this.depts, required this.classTeacherOf, required this.lessons, required this.owners, required this.teachesNow});
   final String user;
 
   /// users + staff + memberships + teachers in one row; null when the person is not on this device.
@@ -24,6 +24,9 @@ class PersonFacts {
 
   /// The classes they teach (distinct), and the lessons a week they are given.
   final int classes, lessons;
+
+  /// How many owners the school has (the last one cannot stop being one), and how many classes they teach now (a teacher who still teaches cannot stop).
+  final int owners, teachesNow;
 
   /// Children they are guardian of, departments they belong to, classes they are class teacher of.
   final int kids, depts, classTeacherOf;
@@ -63,6 +66,8 @@ PersonFacts readFacts(Db db, String user) {
     p: p,
     classes: {for (final r in rows) hexOf(r['stream'])}.length,
     lessons: rows.fold<int>(0, (n, r) => n + ((r['weekly'] as int?) ?? 0)),
+    owners: db.count('SELECT count(*) FROM memberships WHERE owner = 1 AND status = 1'),
+    teachesNow: rows.length,
     kids: db.count('SELECT count(*) FROM guardians WHERE user = ?', [id]),
     depts: db.count('SELECT count(*) FROM assignments WHERE staff = ?', [id]),
     classTeacherOf: db.count(
