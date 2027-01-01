@@ -92,3 +92,13 @@ PDFs of `pdf_test.dart`; neither is kept in the repository).
 Exam types: a consolidated exam and a year average are lines without papers (from `exam_marks`); they are set against the one of their type before them and are never a point in a line over time beside
 the exams they are made of (`Dataset.countsAlone`). A supplementary exam is about the students on its list only (`secondChance`), with no positions and nothing to compare. By hand in `test/analytics/types_test.dart`;
 the way through the menu in `menu_test.dart`; from making an exam to its report card in `test/exams/whole_way_test.dart`.
+
+## Results of an exam for a grade
+`exams/results/grade_page.dart` (`ExamGradePage(exam, grade, stream, only)`) shows what one exam gave one grade: tabs All and one for each class, a strip of figures (students, sat, mean,
+mean grade, passed, best), how the grades are spread with the strongest and weakest subjects, the classes side by side (All), and the merit list (`merit_table.dart`). The sums are
+`analytics/merit.dart` and `analytics/cohort.dart`, built on the engine's lines: a one-paper subject is shown in marks, a subject with several papers as a percent; the total adds them and is
+out of what they could give; when totals are out of different maximums (other subjects, a mark missing) the mean decides and the page says so; ties share a position; absent is AB, missing a dash,
+never 0; a curriculum that does not rank has no positions. Rights are `analytics/rights.dart`: the office sees all, a class teacher their class, a subject teacher their subjects with no totals,
+families never. `merit_pdf.dart` makes the landscape PDF (head and column heads on every page) and the spreadsheet file from the same list. `student_results.dart` (`StudentExams`) is a student's exams
+by term for the student page. `fill_link.dart` holds the stand-ins for filling in results until `exams/fill_marks.dart` is joined.
+Tests: `test/analytics/merit_test.dart` (by hand), `test/exams/results/page_test.dart`; `SHOTS=/some/folder flutter test test/exams/results/shots_test.dart` writes pictures (not kept in the repository).
