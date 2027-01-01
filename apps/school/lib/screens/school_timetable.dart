@@ -640,7 +640,7 @@ class _TimetablePageState extends State<TimetablePage> {
     final e = _edit!;
     final steps = e.done;
     final words = e.dirty
-        ? '${e.summary}. ${steps.last.say}'
+        ? (steps.last.isMove ? '${e.summary}. ${steps.last.say}' : '${e.summary}.')
         : (canMove
               ? 'Drag the lines to change the sizes. Drag a lesson to a free time, or onto another lesson of its class. Nothing is kept until you save.'
               : 'Drag the lines to change the sizes.${whole && book.status == 1 && mayMoveLessons(s) ? ' Lessons are moved in a draft, before it is published.' : ''} Nothing is kept until you save.');

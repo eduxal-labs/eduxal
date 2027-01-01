@@ -111,7 +111,8 @@ class _SaveBar extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     key: const ValueKey('bell-save-bar'),
     children: [
-      Expanded(child: Text(c.changed ? 'Changed, not saved yet.' : 'Nothing to save.', style: Ex.text(size: 13, color: c.changed ? Ex.ink : kMuted))),
+      // what is changed is said by the note above; only an empty bar says so
+      Expanded(child: c.changed ? const SizedBox.shrink() : Text('Nothing to save.', style: Ex.text(size: 13, color: kMuted))),
       Tip(icon: Icons.undo, label: 'Undo', onPressed: c.canUndo ? c.undo : null),
       Tip(icon: LucideIcons.redo2, label: 'Redo', onPressed: c.canRedo ? c.redo : null),
       const SizedBox(width: 6),

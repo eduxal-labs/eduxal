@@ -403,7 +403,7 @@ void main() {
     await pumpPage(t, s, const SetupPage());
     await makeDay(t);
     expect(find.byKey(const ValueKey('bell-save-bar')), findsOneWidget);
-    expect(find.text('Changed, not saved yet.'), findsOneWidget);
+    expect(find.textContaining('Changed, not saved yet'), findsOneWidget);
     Future<void> toSecondStep() async {
       await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
       await t.pumpAndSettle();
@@ -427,7 +427,7 @@ void main() {
     expect(count(s, 'SELECT count(*) FROM periods'), 0);
     await t.pumpWidget(const SizedBox());
     await pumpPage(t, s, const SetupPage());
-    expect(find.text('Changed, not saved yet.'), findsNothing, reason: 'dropped on purpose');
+    expect(find.textContaining('Changed, not saved yet'), findsNothing, reason: 'dropped on purpose');
     // Save
     await makeDay(t);
     await toSecondStep();
@@ -452,12 +452,12 @@ void main() {
     }
     expect(find.text('Nothing to save.'), findsOneWidget);
     await tapOn(t, find.byTooltip('Redo'));
-    expect(find.text('Changed, not saved yet.'), findsOneWidget);
+    expect(find.textContaining('Changed, not saved yet'), findsOneWidget);
     expect(count(s, 'SELECT count(*) FROM periods'), 0);
     await tapOn(t, find.descendant(of: find.byKey(const ValueKey('bell-save-bar')), matching: find.text('Save')));
     expect(find.text('Step 1 of 6 · Days and bell times'), findsOneWidget, reason: 'Save stays');
     expect(count(s, 'SELECT count(*) FROM streams WHERE schedule IS NOT NULL'), greaterThan(0));
-    expect(find.text('Changed, not saved yet.'), findsNothing);
+    expect(find.textContaining('Changed, not saved yet'), findsNothing);
     await rest(t);
   });
 
@@ -471,7 +471,7 @@ void main() {
     expect(count(s, 'SELECT count(*) FROM changes'), 0, reason: 'nothing sent');
     await t.pumpWidget(const SizedBox());
     await pumpPage(t, s, const SetupPage());
-    expect(find.text('Changed, not saved yet.'), findsOneWidget, reason: 'the draft came back');
+    expect(find.textContaining('Changed, not saved yet'), findsOneWidget, reason: 'the draft came back');
     expect(count(s, 'SELECT count(*) FROM periods'), 0);
     // (the page opens scrolled to the times; the button is pressed as it stands)
     t.widget<FilledButton>(find.descendant(of: find.byKey(const ValueKey('bell-save-bar')), matching: find.byType(FilledButton))).onPressed!();
@@ -479,7 +479,7 @@ void main() {
     expect(count(s, 'SELECT count(*) FROM periods'), 6, reason: 'Save keeps what came back');
     await t.pumpWidget(const SizedBox());
     await pumpPage(t, s, const SetupPage());
-    expect(find.text('Changed, not saved yet.'), findsNothing, reason: 'the draft is gone once saved');
+    expect(find.textContaining('Changed, not saved yet'), findsNothing, reason: 'the draft is gone once saved');
     await rest(t);
   });
 
