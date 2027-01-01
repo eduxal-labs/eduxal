@@ -42,6 +42,9 @@ PdfColor _band(int i, int n) {
 
 PdfColor _on(PdfColor c) => (0.299 * c.red + 0.587 * c.green + 0.114 * c.blue) > 0.62 ? _ink : PdfColors.white;
 
+/// The app's own fonts for a document (null when they cannot be read: the built-in ones are used).
+Future<pw.ThemeData?> pdfTheme() => _theme();
+
 Future<pw.ThemeData?> _theme() async {
   try {
     final base = pw.Font.ttf(await rootBundle.load('packages/eduxal_core/fonts/Inter.ttf'));
