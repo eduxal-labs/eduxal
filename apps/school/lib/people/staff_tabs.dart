@@ -5,6 +5,7 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../exams/duties.dart' show examsWithDuties;
 import '../exams/tt_views.dart' show ExamTimetablePage;
@@ -68,7 +69,7 @@ class LeaveTab extends StatelessWidget {
                 top: 18,
                 empty: 'No register taken in the last 30 days.',
                 children: [
-                  for (final r in d.registers) Item(icon: Icons.fact_check_outlined, title: placeName(s.db, 3, r['stream']), meta: date(r['day'] as int?)),
+                  for (final r in d.registers) Item(icon: Icons.fact_check_outlined, title: placeName(s.db, Scope.stream, r['stream']), meta: date(r['day'] as int?)),
                   if (d.taken > d.registers.length) Item(icon: Icons.more_horiz, tint: Tint.muted, title: '${d.taken} registers in the last 30 days'),
                 ],
               ),
