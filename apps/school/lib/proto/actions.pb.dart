@@ -48099,6 +48099,286 @@ class ExamWorkRework extends $pb.GeneratedMessage {
   void clearTyped() => $_clearField(2);
 }
 
+class ExamWorkMaxmark extends $pb.GeneratedMessage {
+  factory ExamWorkMaxmark({
+    $core.List<$core.int>? paper,
+    $fixnum.Int64? marks,
+  }) {
+    final result = ExamWorkMaxmark._();
+    if (paper != null) result.paper = paper;
+    if (marks != null) result.marks = marks;
+    return result;
+  }
+
+  ExamWorkMaxmark._();
+
+  factory ExamWorkMaxmark.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkMaxmark()..mergeFromBuffer(data, registry);
+  factory ExamWorkMaxmark.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkMaxmark()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkMaxmark',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkMaxmark.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'paper', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'marks', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkMaxmark clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkMaxmark copyWith(void Function(ExamWorkMaxmark) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkMaxmark))
+          as ExamWorkMaxmark;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExamWorkMaxmark() / ExamWorkMaxmark.new instead')
+  static ExamWorkMaxmark create() => ExamWorkMaxmark._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkMaxmark._();
+  @$core.override
+  ExamWorkMaxmark createEmptyInstance() => ExamWorkMaxmark._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkMaxmark getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExamWorkMaxmark>(
+          ExamWorkMaxmark.$_createMessage);
+  static ExamWorkMaxmark? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get paper => $_getN(0);
+  @$pb.TagNumber(1)
+  set paper($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPaper() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPaper() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get marks => $_getI64(1);
+  @$pb.TagNumber(2)
+  set marks($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMarks() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMarks() => $_clearField(2);
+}
+
+class ExamWorkFill extends $pb.GeneratedMessage {
+  factory ExamWorkFill({
+    $core.List<$core.int>? exam,
+    $core.List<$core.int>? grade,
+    $core.List<$core.int>? stream,
+    $core.List<$core.int>? subject,
+    $core.bool? again,
+  }) {
+    final result = ExamWorkFill._();
+    if (exam != null) result.exam = exam;
+    if (grade != null) result.grade = grade;
+    if (stream != null) result.stream = stream;
+    if (subject != null) result.subject = subject;
+    if (again != null) result.again = again;
+    return result;
+  }
+
+  ExamWorkFill._();
+
+  factory ExamWorkFill.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkFill()..mergeFromBuffer(data, registry);
+  factory ExamWorkFill.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkFill()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkFill',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkFill.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'exam', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'grade', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'stream', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..aOB(5, _omitFieldNames ? '' : 'again')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkFill clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkFill copyWith(void Function(ExamWorkFill) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkFill))
+          as ExamWorkFill;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExamWorkFill() / ExamWorkFill.new instead')
+  static ExamWorkFill create() => ExamWorkFill._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkFill._();
+  @$core.override
+  ExamWorkFill createEmptyInstance() => ExamWorkFill._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkFill getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExamWorkFill>(
+          ExamWorkFill.$_createMessage);
+  static ExamWorkFill? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get exam => $_getN(0);
+  @$pb.TagNumber(1)
+  set exam($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasExam() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearExam() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get grade => $_getN(1);
+  @$pb.TagNumber(2)
+  set grade($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGrade() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGrade() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get stream => $_getN(2);
+  @$pb.TagNumber(3)
+  set stream($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStream() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStream() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get subject => $_getN(3);
+  @$pb.TagNumber(4)
+  set subject($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSubject() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSubject() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get again => $_getBF(4);
+  @$pb.TagNumber(5)
+  set again($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAgain() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAgain() => $_clearField(5);
+}
+
+class ExamWorkClear extends $pb.GeneratedMessage {
+  factory ExamWorkClear({
+    $core.List<$core.int>? exam,
+    $core.List<$core.int>? grade,
+    $core.List<$core.int>? stream,
+    $core.List<$core.int>? subject,
+  }) {
+    final result = ExamWorkClear._();
+    if (exam != null) result.exam = exam;
+    if (grade != null) result.grade = grade;
+    if (stream != null) result.stream = stream;
+    if (subject != null) result.subject = subject;
+    return result;
+  }
+
+  ExamWorkClear._();
+
+  factory ExamWorkClear.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkClear()..mergeFromBuffer(data, registry);
+  factory ExamWorkClear.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExamWorkClear()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExamWorkClear',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: ExamWorkClear.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'exam', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'grade', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'stream', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkClear clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExamWorkClear copyWith(void Function(ExamWorkClear) updates) =>
+      super.copyWith((message) => updates(message as ExamWorkClear))
+          as ExamWorkClear;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExamWorkClear() / ExamWorkClear.new instead')
+  static ExamWorkClear create() => ExamWorkClear._();
+  static $pb.GeneratedMessage $_createMessage() => ExamWorkClear._();
+  @$core.override
+  ExamWorkClear createEmptyInstance() => ExamWorkClear._();
+  @$core.pragma('dart2js:noInline')
+  static ExamWorkClear getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExamWorkClear>(
+          ExamWorkClear.$_createMessage);
+  static ExamWorkClear? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get exam => $_getN(0);
+  @$pb.TagNumber(1)
+  set exam($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasExam() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearExam() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get grade => $_getN(1);
+  @$pb.TagNumber(2)
+  set grade($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGrade() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGrade() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get stream => $_getN(2);
+  @$pb.TagNumber(3)
+  set stream($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStream() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStream() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get subject => $_getN(3);
+  @$pb.TagNumber(4)
+  set subject($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSubject() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSubject() => $_clearField(4);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

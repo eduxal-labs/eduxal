@@ -745,6 +745,13 @@
    "label": "I am author of an exam_log"
   },
   {
+   "key": "paper_log.staff.id",
+   "name": "author",
+   "of": 300,
+   "of_name": "paper_log",
+   "label": "I am author of a paper_log"
+  },
+  {
    "key": "exam_mark_log.staff.id",
    "name": "author",
    "of": 279,
@@ -18712,6 +18719,27 @@
      "label": "Work the marks out again",
      "kind": "write",
      "message": "ExamWorkRework"
+    },
+    {
+     "n": 17,
+     "key": "maxmark",
+     "label": "Change the most marks of a paper",
+     "kind": "write",
+     "message": "ExamWorkMaxmark"
+    },
+    {
+     "n": 18,
+     "key": "fill",
+     "label": "Fill in marks",
+     "kind": "write",
+     "message": "ExamWorkFill"
+    },
+    {
+     "n": 19,
+     "key": "clear",
+     "label": "Take filled marks away",
+     "kind": "write",
+     "message": "ExamWorkClear"
     }
    ]
   },
@@ -19532,6 +19560,137 @@
      "kind": "read"
     }
    ]
+  },
+  {
+   "n": 300,
+   "name": "paper_log",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "paper"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "paper",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "exam",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "before",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "after",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "staff",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "at",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    },
+    {
+     "n": 1,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 301,
+   "name": "exam_fills",
+   "table": {
+    "synced": true,
+    "pk": [
+     "student",
+     "paper"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "paper"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "paper",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "score",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "absent",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "at",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -19897,6 +20056,10 @@
   "CREATE INDEX IF NOT EXISTS \"exam_marks_student\" ON \"exam_marks\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"exam_mark_log\" (\"id\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"before\" INTEGER, \"after\" INTEGER, \"why\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"at\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"exam_mark_log_exam\" ON \"exam_mark_log\" (\"exam\")",
-  "CREATE INDEX IF NOT EXISTS \"exam_mark_log_student\" ON \"exam_mark_log\" (\"student\")"
+  "CREATE INDEX IF NOT EXISTS \"exam_mark_log_student\" ON \"exam_mark_log\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"paper_log\" (\"id\" BLOB NOT NULL, \"paper\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"before\" INTEGER NOT NULL, \"after\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"at\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"paper_log_paper\" ON \"paper_log\" (\"paper\")",
+  "CREATE TABLE IF NOT EXISTS \"exam_fills\" (\"student\" BLOB NOT NULL, \"paper\" BLOB NOT NULL, \"score\" INTEGER, \"absent\" INTEGER NOT NULL, \"at\" INTEGER NOT NULL, PRIMARY KEY (\"student\", \"paper\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"exam_fills_paper\" ON \"exam_fills\" (\"paper\")"
  ]
 }

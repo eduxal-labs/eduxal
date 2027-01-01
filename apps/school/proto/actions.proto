@@ -194,6 +194,8 @@ enum Resource {
   RESOURCE_EXAM_TAKERS = 277;
   RESOURCE_EXAM_MARKS = 278;
   RESOURCE_EXAM_MARK_LOG = 279;
+  RESOURCE_PAPER_LOG = 300;
+  RESOURCE_EXAM_FILLS = 301;
 }
 
 // ---- users (0) ----
@@ -4372,6 +4374,9 @@ enum ExamWorkAction {
   EXAM_WORK_EXTRA = 14; // Set a supplementary exam
   EXAM_WORK_MARK = 15; // Type the marks of an exam
   EXAM_WORK_REWORK = 16; // Work the marks out again
+  EXAM_WORK_MAXMARK = 17; // Change the most marks of a paper
+  EXAM_WORK_FILL = 18; // Fill in marks
+  EXAM_WORK_CLEAR = 19; // Take filled marks away
 }
 message ExamWorkStart {
   bytes id = 1; // 12-byte id
@@ -4521,6 +4526,23 @@ message ExamWorkRework {
   bytes exam = 1; // 12-byte id
   optional bool typed = 2;
 }
+message ExamWorkMaxmark {
+  bytes paper = 1; // 12-byte id
+  sint64 marks = 2;
+}
+message ExamWorkFill {
+  bytes exam = 1; // 12-byte id
+  optional bytes grade = 2; // 12-byte id
+  optional bytes stream = 3; // 12-byte id
+  optional bytes subject = 4; // 12-byte id
+  optional bool again = 5;
+}
+message ExamWorkClear {
+  bytes exam = 1; // 12-byte id
+  optional bytes grade = 2; // 12-byte id
+  optional bytes stream = 3; // 12-byte id
+  optional bytes subject = 4; // 12-byte id
+}
 
 // ---- exam_setups (270) ----
 enum ExamSetupsAction {
@@ -4578,4 +4600,15 @@ enum ExamMarksAction {
 // ---- exam_mark_log (279) ----
 enum ExamMarkLogAction {
   EXAM_MARK_LOG_VIEW = 0; // View (read)
+}
+
+// ---- paper_log (300) ----
+enum PaperLogAction {
+  PAPER_LOG_LIST = 0; // List (read)
+  PAPER_LOG_VIEW = 1; // View (read)
+}
+
+// ---- exam_fills (301) ----
+enum ExamFillsAction {
+  EXAM_FILLS_LIST = 0; // List (read)
 }
