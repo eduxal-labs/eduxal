@@ -50,7 +50,8 @@ import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
 import '../screens/finance.dart';
 import '../screens/file_queue.dart';
-import '../screens/subjects.dart' show SubjectsPage;
+import '../settings/settings_parts.dart' show hasSettings;
+import '../settings/settings_place.dart' show SettingsPlace;
 import 'nav.dart';
 import '../screens/office.dart';
 import '../screens/mpesa.dart' show ChannelsPage;
@@ -104,6 +105,8 @@ const _destInfo = {
   'notices': Dest('notices', 'Notices', Icons.campaign_outlined, 'School'),
   // the old School section: Settings, Health, Discipline and History
   'admin': Dest('admin', 'Administration', Icons.account_balance_outlined, 'School'),
+  // the school's own settings, in parts: School, Academics, Finance, Online, ID cards, Records
+  'settings': Dest('settings', 'Settings', LucideIcons.settings, 'School'),
   // what the old Records page held, one page each (see recordAreas in access.dart)
   'library': Dest('library', 'Library', LucideIcons.library, 'Facilities'),
   'labs': Dest('labs', 'Laboratories', LucideIcons.flaskConical, 'Facilities'),
@@ -131,7 +134,7 @@ const _oldNames = {
 const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'people', 'academics', 'finance', 'notices', 'library', 'labs', 'boarding', 'kitchen', 'stores', 'equipment', 'admin'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'people', 'academics', 'finance', 'notices', 'library', 'labs', 'boarding', 'kitchen', 'stores', 'equipment', 'admin', 'settings'];
 
 /// The destinations that hold tabs and have a bottom bar of their own on phones.
 const tabbedDests = {'people', 'admin'};
@@ -153,6 +156,7 @@ List<Dest> destsFor(Access a) {
           (k == 'finance' && hasFinanceMenu(a)) ||
           k == 'notices' ||
           (k == 'admin' && adminTabsFor(a).isNotEmpty) ||
+          (k == 'settings' && hasSettings(a)) ||
           records.contains(k))
         k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
@@ -179,7 +183,7 @@ List<NavNode> navOf(Access a, {required bool hasCurrentTerm}) {
 /// The menus whose tabs the sidebar shows as its own rows (so the pages inside leave their row of tabs out).
 Set<String> navShown(List<NavNode> nodes) => {
   for (final n in nodes)
-    if (n.group && const {'people', 'academics', 'finance', 'admin'}.contains(n.key)) ...[n.key, if (n.key == 'people') 'people.staff'],
+    if (n.group && const {'people', 'academics', 'finance', 'admin', 'settings'}.contains(n.key)) ...[n.key, if (n.key == 'people') 'people.staff'],
 };
 
 /// The phone bar: Home, up to three destinations, and More when anything is left over.
@@ -213,10 +217,11 @@ Widget destPage(String key, {PlaceAt? at}) => switch (key) {
   'classes' => const ClassesScreen(),
   'people' => PeoplePlace(at: at),
   'admin' => AdminPlace(at: at),
+  'settings' => SettingsPlace(at: at),
   'notices' => NoticesPlace(sub: at?.sub),
   'more' => const MorePage(),
   'today' => const TodayScreen(),
-  'academics' => at?.tab == 'subjects' ? const SubjectsPage(embedded: true) : const AcademicsScreen(),
+  'academics' => const AcademicsScreen(),
   'finance' => FinanceScreen(at: at),
   'fees/todo' => const FeesArea(tab: 'todo', only: true),
   'fees/structures' => const FeesArea(tab: 'structures', only: true),
@@ -403,7 +408,7 @@ class _SchoolShellState extends State<SchoolShell> {
     final at = link.tab != null || link.sub != null || link.arg != null ? PlaceAt(tab: link.tab, sub: link.sub, arg: link.arg) : null;
     final onTop = ModalRoute.of(context)?.isCurrent ?? true;
     // someone with no bar (a guardian, staff with no role) has only Home: a menu they may open comes as a page of its own
-    final alone = _single && const {'people', 'academics', 'finance', 'notices', 'admin'}.contains(dest);
+    final alone = _single && const {'people', 'academics', 'finance', 'notices', 'admin', 'settings'}.contains(dest);
     if (alone || (!wide && (!_barKeys.contains(dest) || !onTop))) {
       // a menu already open as a page of its own switches tab instead of opening a second one
       if (at != null && (_pushed[dest] ?? 0) > 0) {

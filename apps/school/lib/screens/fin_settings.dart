@@ -31,7 +31,7 @@ class FinSettings extends StatelessWidget {
         if (a.anywhere('mapping', 'list')) ('accounts', 'Accounts'),
         if (a.anywhere('fin_limits', 'list')) ('limits', 'Limits'),
         if (a.anywhere('counters', 'list')) ('numbers', 'Numbers'),
-        if (canSetFinanceSettings(a)) ('school', 'School'),
+        if (canSetFinanceSettings(a)) ('school', 'Payments'),
       ],
       build: (context, key) => switch (key) {
         'accounts' => const MappingTab(),

@@ -8,14 +8,13 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart';
 import '../ui/nav.dart' show NavShows;
-import 'subjects.dart' show mayManageSubjects;
+import '../settings/settings_parts.dart' show maySeeAcademicsPart, settingsPages, settingsPartsFor;
 import '../ui/kit.dart';
 import '../ui/tab_icons.dart';
 import '../ui/managed_list.dart';
 import '../ui/tabs_row.dart';
 import 'academics.dart' show termSectionsFor;
 import 'finance.dart' show financeTabsOf;
-import 'finance_settings.dart' show canSetFinanceSettings;
 
 /// What each Finance place was called before the fourteen, so that people still find it by the old name.
 const _financeOld = {'dashboard': 'overview home', 'expenditure': 'expenses spending', 'payroll': 'salaries pay staff', 'procurement': 'requests purchases buying orders', 'scholarships': 'waivers bursaries sponsors', 'accounting': 'ledger journals books', 'periods': 'year end close months'};
@@ -34,7 +33,6 @@ const _staff = PlaceTab('staff', 'Staff', Icons.badge_outlined);
 const _guardians = PlaceTab('guardians', 'Guardians', LucideIcons.heartHandshake);
 const _departments = PlaceTab('departments', 'Departments', LucideIcons.folderTree);
 const _roles = PlaceTab('roles', 'Roles', Icons.key_outlined);
-const _settings = PlaceTab('settings', 'Settings', LucideIcons.settings);
 const _health = PlaceTab('health', 'Health', Icons.medical_services_outlined);
 const _discipline = PlaceTab('discipline', 'Discipline', Icons.flag_outlined);
 const _history = PlaceTab('history', 'History', Icons.history);
@@ -55,11 +53,10 @@ List<PlaceTab> peopleTabsFor(Access a) {
   ];
 }
 
-/// The tabs of Administration: Settings, Health, Discipline, History.
+/// The tabs of Administration: Health, Discipline, History (the school's settings have a place of their own: settings/settings_place.dart).
 List<PlaceTab> adminTabsFor(Access a) {
   final areas = _areaKeys(a);
   return [
-    if (a.anywhere('keeping', 'boarding') || a.anywhere('idcard', 'set') || canSetFinanceSettings(a) || (a.owner && a.test)) _settings,
     if (areas.contains('health')) _health,
     if (areas.contains('discipline')) _discipline,
     if (a.anywhere('audit', 'view')) _history,
@@ -94,9 +91,13 @@ PlaceLink? resolveKey(String key, Access a, Set<String> dests) {
   }
 
   final dots = key.split('.');
-  if (dots.length > 1 && const {'people', 'admin', 'finance', 'notices', 'academics'}.contains(dots[0])) {
+  if (dots.length > 1 && const {'people', 'admin', 'finance', 'notices', 'academics', 'settings'}.contains(dots[0])) {
     final dest = dots[0];
-    if (dest == 'academics' && dots[1] == 'subjects') return mayManageSubjects(a) ? checked(_at('academics', 'subjects')) : null;
+    // what used to be the Subjects page of Academics, the settings of Administration and of Finance now live in Settings
+    if (dest == 'academics' && dots[1] == 'subjects') return maySeeAcademicsPart(a) ? checked(_at('settings', 'academics', 'subjects')) : null;
+    if (dest == 'admin' && dots[1] == 'settings') return checked(_at('settings'));
+    if (dest == 'finance' && dots[1] == 'settings') return settingsPartsFor(a).any((p) => p.key == 'finance') ? checked(_at('settings', 'finance', dots.length > 2 ? dots[2] : null)) : null;
+    if (dest == 'settings') return settingsPartsFor(a).any((p) => p.key == dots[1]) ? checked(_at('settings', dots[1], dots.length > 2 ? dots[2] : null)) : null;
     if (dest == 'academics') return termKeys.contains(dots[1]) ? checked(_at('academics', null, null, null, dots[1])) : null;
     if (dest == 'notices') return checked(_at('notices', null, dots[1]));
     return checked(_at(dest, dots[1], dots.length > 2 ? dots[2] : null));
@@ -106,7 +107,8 @@ PlaceLink? resolveKey(String key, Access a, Set<String> dests) {
     'people' || 'staff' => _at('people', 'staff', 'subordinate'),
     'teachers' => _at('people', 'staff', 'teachers'),
     'invites' => _at('people', 'staff', 'invites'),
-    'health' || 'discipline' || 'history' || 'settings' => _at('admin', key),
+    'health' || 'discipline' || 'history' => _at('admin', key),
+    'settings' => _at('settings'),
     'admin' => _at('admin'),
     'school' => dests.contains('admin') ? _at('admin') : _at('notices'),
     'notices' => _at('notices'),
@@ -225,8 +227,10 @@ List<({String title, String words, IconData icon, String key})> innerPages(Acces
     (title: 'Assignments', words: 'people roles who holds a role cover', icon: _roles.icon, key: 'people.roles.assignments'),
   ],
   for (final t in adminTabsFor(a)) (title: t.label, words: 'administration', icon: t.icon, key: 'admin.${t.key}'),
+  ...settingsPages(a),
   for (final (k, label) in financeTabsOf(a)) (title: label, words: 'finance money ${_financeOld[k] ?? ''}', icon: Icons.account_balance_wallet_outlined, key: 'finance.$k'),
   for (final t in termSectionsFor(a)) (title: '${t.label} this term', words: 'academics term ${t.key}', icon: t.icon, key: t.key),
+  if (_areaKeys(a).contains('people')) (title: 'Invites', words: 'people staff invited not accepted waiting send again cancel', icon: Icons.person_add_alt, key: 'people.staff.invites'),
   (title: 'Inbox', words: 'notices announcements', icon: Icons.campaign_outlined, key: 'notices.inbox'),
   if (mayWriteNotices(a)) (title: 'Sent notices', words: 'notices announcements drafts readers write', icon: Icons.campaign_outlined, key: 'notices.sent'),
 ];

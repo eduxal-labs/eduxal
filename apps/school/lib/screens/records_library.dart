@@ -33,7 +33,6 @@ class LibraryPage extends StatelessWidget {
       RTab('books', 'Books', add: s.access.anywhere('books', 'add') && s.db.count('SELECT count(*) FROM books') > 0 ? 'Add a book' : null, onAdd: s.access.anywhere('books', 'add') ? (c) => addBookWithCopies(c) : null, make: const Make('books')),
       RTab('loans', 'Loans', add: s.access.anywhere('loans', 'lend') ? 'Lend a book' : null, onAdd: s.access.anywhere('loans', 'lend') ? (c) => lendABook(c) : null, make: const Make('loans')),
       const RTab('overdue', 'Overdue'),
-      if (s.access.anywhere('keeping', 'view') || s.access.anywhere('keeping', 'library')) const RTab('limits', 'Limits'),
       if (storesOf(s.db, const [kindLibrary]).isNotEmpty) RTab('stock', 'Stock', add: s.access.anywhere('stock', 'add') ? 'Add an item' : null, onAdd: s.access.anywhere('stock', 'add') ? (c) => addItem(c, kinds: const [kindLibrary]) : null, make: const Make('stock')),
     ],
     numbers: (c, s, open) {
@@ -48,7 +47,6 @@ class LibraryPage extends StatelessWidget {
     body: (c, s, tab) => switch (tab) {
       'loans' => loansList(c, s),
       'overdue' => overdueList(c, s),
-      'limits' => limitsList(c, s),
       'stock' => stockGroups(c, s, const [kindLibrary]),
       _ => booksList(c, s),
     },
@@ -257,21 +255,6 @@ List<Widget> loansList(BuildContext context, SchoolCtx s) {
 }
 
 List<Widget> overdueList(BuildContext context, SchoolCtx s) => [_outList(context, s, id: 'loans-overdue', title: 'Overdue', empty: 'Nothing is overdue.', overdueOnly: true)];
-
-/// How many books a person may hold and for how long: the school's rule for lending.
-List<Widget> limitsList(BuildContext context, SchoolCtx s) {
-  final lim = loanLimits(s.db), may = s.access.anywhere('keeping', 'library');
-  return [
-    Group(
-      title: 'Borrowing limits',
-      children: [
-        Item(icon: RIcons.book, title: 'Books at a time', meta: 'Most one person may hold', right: '${lim.max}', onTap: may ? () => editBookLimits(context) : null),
-        Item(icon: Icons.schedule, title: 'Days to keep a book', meta: 'Before it is due back', right: '${lim.days}', onTap: may ? () => editBookLimits(context) : null),
-        if (may) Item(icon: Icons.edit_outlined, title: 'Change the limits', onTap: () => editBookLimits(context)),
-      ],
-    ),
-  ];
-}
 
 /// How many books a person may hold at once and for how many days (the school's rule for lending).
 Future<void> editBookLimits(BuildContext context) async {
