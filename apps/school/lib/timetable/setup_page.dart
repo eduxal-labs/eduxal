@@ -37,7 +37,7 @@ import '../screens/subjects.dart' show addOwnSubject;
 import '../ui/swatches.dart';
 import '../screens/office_a_common.dart' show narrow, PlusButton;
 import '../screens/academics.dart' show scopedTerm;
-import '../screens/office_a_terms.dart' show createTerm;
+import '../screens/office_a_terms.dart' show createAcademicYear;
 import '../screens/office_b_common.dart' show Field, PickField;
 import '../screens/office_days.dart';
 import '../ui/kit.dart';
@@ -1290,7 +1290,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       Group(
         title: 'The draft',
         trailing: scoped == null && s.access.anywhere('terms', 'create')
-            ? PlusButton(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms'))
+            ? PlusButton(tooltip: 'Create an academic year', onPressed: () => createAcademicYear(context), make: const Make('terms'))
             : null,
         children: [
           Item(

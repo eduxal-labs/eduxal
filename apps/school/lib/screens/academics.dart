@@ -9,20 +9,20 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/access.dart';
 import '../data/ids.dart';
+import '../settings/academic/new_year_page.dart';
+import '../settings/academic/year_card.dart';
+import '../settings/academic/year_actions.dart' show editTermDates;
+import '../settings/academic/years_data.dart';
 import '../ui/kit.dart';
-import '../ui/selection.dart';
 import '../ui/managed_list.dart';
-import '../ui/filters.dart';
 import '../ui/scope.dart';
 import '../ui/tab_icons.dart';
 import '../ui/tabs_row.dart';
 import 'children_data.dart' show Term, currentTerm;
-import 'office_a_terms.dart' show createTerm, editTerm;
-import 'office_terms.dart' show nextTermName;
 import 'grades.dart';
-import 'grades_class.dart' show deleteTerm, deleteTermNow, termUses;
 import 'office_exams.dart';
 import 'office_terms.dart' show TermsArea;
+import 'grades_class.dart' show deleteTerm;
 import 'places.dart' show termKeys;
 import 'school_timetable.dart' show TimetablePage;
 import '../data/db.dart';
@@ -140,130 +140,86 @@ class PublishedTimetables extends StatelessWidget {
   }
 }
 
-class AcademicsScreen extends StatelessWidget {
+/// Academics: the school's academic years, newest first, the current one marked. A tap opens a year to show its terms (one year is open at a time); a term opens its page. The
+/// floating + makes a year, with all its terms worked out from the school calendar.
+class AcademicsScreen extends StatefulWidget {
   const AcademicsScreen({super.key});
+  @override
+  State<AcademicsScreen> createState() => _AcademicsScreenState();
+}
+
+class _AcademicsScreenState extends State<AcademicsScreen> {
+  String? _open;
+  bool _chosen = false;
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
     if (onlyPublishedTimetables(s.access)) return const PublishedTimetables();
-    return SchoolWatch<List<(int, Term)>>(
-      tables: const {'terms'},
-      query: (db, s) => [
-        for (final r in db.select('SELECT id, year, name, starts, ends FROM terms ORDER BY starts DESC'))
-          (
-            (r['year'] as int?) ?? DateTime.fromMillisecondsSinceEpoch((r['starts'] as int?) ?? 0).year,
-            Term(hexOf(r['id']), (r['name'] as String?) ?? '', (r['starts'] as int?) ?? 0, (r['ends'] as int?) ?? 0),
-          ),
-      ],
-      builder: (context, rows) {
-        final terms = [for (final r in rows) r.$2];
-        final cur = currentTerm(s.db)?.id;
+    return SchoolWatch<List<YearRow>>(
+      tables: const {'years', 'terms'},
+      query: (db, s) => readYears(db),
+      builder: (context, years) {
         final now = DateTime.now().millisecondsSinceEpoch;
-        final canCreate = s.access.anywhere('terms', 'create');
-        final byYear = <int, List<Term>>{};
-        for (final (y, t) in rows) {
-          byYear.putIfAbsent(y, () => []).add(t);
+        final canCreate = s.access.anywhere('terms', 'year');
+        // the year that is on now is open at first; one the person opened or closed stays as they left it
+        final here = years.where((y) => y.current(now)).firstOrNull ?? years.where((y) => y.starts > now).lastOrNull ?? years.firstOrNull;
+        final open = _chosen ? _open : here?.id;
+        void toggle(YearRow y) => setState(() {
+          _chosen = true;
+          _open = open == y.id ? null : y.id;
+        });
+        Future<void> create() async {
+          final id = await go<String>(context, const NewYearPage());
+          if (id != null && mounted) setState(() => (_chosen = true, _open = id));
         }
+
+        final aheadOrNow = years.any((y) => y.ends >= now);
         return SectionPage(
-          fab: canCreate && terms.isNotEmpty && isWide(context) == false ? AddFab(tooltip: 'Create a term', onPressed: () => createTerm(context), make: const Make('terms')) : null,
+          fab: canCreate && years.isNotEmpty && !isWide(context) ? AddFab(tooltip: 'Create an academic year', onPressed: create, make: const Make('terms')) : null,
           children: [
             ListPage(
-              add: canCreate && terms.isNotEmpty ? AddAction('Create a term', () => createTerm(context), make: const Make('terms'), icon: LucideIcons.calendarPlus) : null,
+              add: canCreate && years.isNotEmpty ? AddAction('Create an academic year', create, make: const Make('terms'), icon: LucideIcons.calendarPlus) : null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-            if (terms.isEmpty)
-              EmptyPage(
-                icon: Icons.calendar_month_outlined,
-                title: 'No terms yet',
-                body: canCreate ? 'Create the first term. Exams, grades, fees and the rest are kept by term.' : 'Exams, grades, fees and the rest show here once the school creates a term.',
-                addIcon: LucideIcons.calendarPlus,
-                addLabel: 'Create a term',
-                onAdd: canCreate ? () => createTerm(context) : null,
-                make: const Make('terms'),
-              ),
-            // before the first term, the classes, bell times and teaching days (kept on the Timetable page of each term) still have a way in
-            if (terms.isEmpty && keepsTimetables(s.access))
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: CardList([
-                  Item(icon: Icons.event_outlined, title: 'Classes and bell times', meta: 'Classes, bell times and teaching days', chevron: true, onTap: () => go(context, const TermsArea())),
-                ]),
-              ),
-            if (terms.isNotEmpty && canCreate && !terms.any((t) => t.starts > now))
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: CardList([
-                  Item(
-                    icon: Icons.event_outlined,
-                    tint: Tint.amber,
-                    title: nextTermName(s.db),
-                    meta: 'Not created yet · fee structures and the timetable need it',
-                    action: 'Create',
-                    primary: true,
-                    onAction: () => createTerm(context),
-                  ),
-                ]),
-              ),
-            if (terms.isNotEmpty)
-              ManagedList<(int, Term)>(
-                id: 'terms',
-                what: 'terms',
-                specs: [
-                  FilterSpec('year', 'Year', [for (final y in byYear.keys) ('$y', '$y')]),
-                  const FilterSpec('when', 'When', [('now', 'Current'), ('next', 'Coming'), ('past', 'Over')]),
-                ],
-                rowsFor: (f) => [
-                  for (final r in rows)
-                    if ((f['year'] == null || '${r.$1}' == f['year']) &&
-                        (f['when'] == null || (f['when'] == 'now' ? r.$2.id == cur : (f['when'] == 'next' ? r.$2.starts > now : (r.$2.ends < now && r.$2.id != cur)))))
-                      r,
-                ],
-                keyOf: (r) => r.$2.id,
-                actions: [
-                  if (s.access.anywhere('terms', 'delete'))
-                    BulkAction<(int, Term)>(
-                      icon: LucideIcons.trash2,
-                      label: 'Delete',
-                      danger: true,
-                      done: 'deleted',
-                      reason: (r) {
-                        final uses = termUses(s.db, r.$2.id);
-                        return uses.isEmpty ? null : 'has ${uses.join(', ')}';
-                      },
-                      ask: BulkAsk(title: 'Delete these terms?', yes: 'Delete', names: (r) => r.$2.name),
-                      run: (r) async {
-                        deleteTermNow(s, r.$2);
-                        return null;
-                      },
+                  if (years.isEmpty)
+                    EmptyPage(
+                      icon: Icons.calendar_month_outlined,
+                      title: 'No academic years yet',
+                      body: canCreate ? 'Create the first year. Its terms are made with it, from the school calendar. Exams, grades, fees and the rest are kept by term.' : 'Exams, grades, fees and the rest show here once the school creates a year.',
+                      addIcon: LucideIcons.calendarPlus,
+                      addLabel: 'Create an academic year',
+                      onAdd: canCreate ? create : null,
+                      make: const Make('terms'),
                     ),
-                ],
-                builder: (context, shown, sel) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final y in {for (final r in shown) r.$1}) ...[
-                      _YearDivider(y),
-                      CardList([
-                        for (final r in shown)
-                          if (r.$1 == y)
-                            SelectableItem(
-                              id: r.$2.id,
-                              item: Item(
-                                icon: Icons.calendar_month_outlined,
-                                tint: r.$2.id == cur ? Tint.teal : (r.$2.ends < now ? Tint.muted : Tint.ink),
-                                title: r.$2.name,
-                                tag: r.$2.id == cur ? 'Current' : (r.$2.starts > now ? 'Next' : null),
-                                tagTint: r.$2.id == cur ? Tint.teal : Tint.amber,
-                                meta: '${date(r.$2.starts)} to ${date(r.$2.ends)}',
-                                onTap: () => openTerm(context, r.$2),
-                              ),
-                            ),
+                  // before the first year, the classes, bell times and teaching days (kept on the Timetable page of each term) still have a way in
+                  if (years.isEmpty && keepsTimetables(s.access))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: CardList([
+                        Item(icon: Icons.event_outlined, title: 'Classes and bell times', meta: 'Classes, bell times and teaching days', chevron: true, onTap: () => go(context, const TermsArea())),
                       ]),
-                    ],
+                    ),
+                  if (years.isNotEmpty && canCreate && !aheadOrNow)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: CardList([
+                        Item(
+                          icon: Icons.event_outlined,
+                          tint: Tint.amber,
+                          title: 'The next year is not made yet',
+                          meta: 'Fee structures and the timetable need its terms',
+                          action: 'Create',
+                          primary: true,
+                          onAction: create,
+                        ),
+                      ]),
+                    ),
+                  for (final y in years) ...[
+                    YearCard(year: y, now: now, open: open == y.id, onToggle: () => toggle(y), onOpenTerm: (t) => openTerm(context, Term(t.id, t.title, t.starts, t.ends))),
+                    const SizedBox(height: 12),
                   ],
-                ),
-              ),
                 ],
               ),
             ),
@@ -272,25 +228,6 @@ class AcademicsScreen extends StatelessWidget {
       },
     );
   }
-}
-
-class _YearDivider extends StatelessWidget {
-  const _YearDivider(this.year);
-  final int year;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
-    child: Row(
-      children: [
-        Text(
-          '$year',
-          style: Ex.text(size: 13, weight: FontWeight.w700, color: kMuted),
-        ),
-        const SizedBox(width: 12),
-        const Expanded(child: Divider(height: 1, color: kLine)),
-      ],
-    ),
-  );
 }
 
 void openTerm(BuildContext context, Term t, {String? section}) => go(context, TermPage(term: t, section: section));
@@ -386,7 +323,10 @@ class _TermPageState extends State<TermPage> {
           IconButton(
             tooltip: 'Edit this term',
             icon: const Icon(LucideIcons.pencil, size: 20),
-            onPressed: () => editTerm(context, {'id': bytesOf(t.id), 'name': t.name, 'starts': t.starts, 'ends': t.ends}),
+            onPressed: () {
+              final term = allTerms(readYears(School.of(context).db)).where((x) => x.id == t.id).firstOrNull;
+              if (term != null) editTermDates(context, term);
+            },
           ),
         const SizedBox(width: 8),
       ],
