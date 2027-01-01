@@ -2,29 +2,21 @@
 // them. Every place that would clash is refused with the reason in words: the class or a teacher already has a lesson then (a joint lesson counts all
 // its classes and teachers), the room is taken, the time is a break or not in the class's bell times, a double would run over a break, or a rule of
 // the school forbids it. A move is sent with the school's own action (slots.move), once for a lesson: a joint lesson moves as a whole, and a swap changes
-// both in one go. The last moves can be undone. Only a draft can be changed (the school refuses anything else), so a published timetable has no moving.
+// both in one go. Nothing is sent while Edit is on: a move is one step of the edit (tt_edit.dart), shown at once and judged with the unsaved moves before it;
+// Save sends the steps together. Only a draft can be changed (the school refuses anything else), so a published timetable has no moving.
 
-import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 
 import '../data/access.dart' show Scope;
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
-import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'limits.dart';
 import 'solver.dart' show TtLimit;
 import 'tt_data.dart';
+import 'tt_edit.dart';
 import 'tt_grid.dart' show TtMover;
 import 'tt_views.dart' show dayLabel, shortName;
-
-class _Undo {
-  const _Undo(this.words, this.back);
-  final String words;
-  final void Function() back;
-}
-
-final _stack = <String, List<_Undo>>{};
 
 class _Spot {
   const _Spot({required this.day, required this.starts, required this.ends, required this.first});
@@ -36,13 +28,13 @@ class _Spot {
 }
 
 class TtMoves implements TtMover {
-  TtMoves(this.s, this.book, this.timetable);
+  /// [book] already shows the unsaved moves; [periodNow] says the period a slot has in it; [onStep] takes each move made (nothing is sent here).
+  TtMoves(this.s, this.book, this.timetable, {required this.periodNow, required this.onStep});
   final SchoolCtx s;
   final TtBook book;
   final String timetable;
-
-  List<_Undo> get _undos => _stack[timetable] ??= [];
-  bool get canUndo => _undos.isNotEmpty;
+  final String? Function(String slot) periodNow;
+  final void Function(TtMoveStep step) onStep;
 
   late final Map<String, ({String stream, String subject, String teacher})> _alloc = {
     for (final r in s.db.select('SELECT id, stream, subject, teacher FROM allocations')) hexOf(r['id']): (stream: hexOf(r['stream']), subject: hexOf(r['subject']), teacher: hexOf(r['teacher'])),
@@ -205,70 +197,69 @@ class TtMoves implements TtMover {
     return _clash(l, a, moving, placed) ?? _clash(onto, b, moving, placed) ?? _rules(l, a) ?? _rules(onto, b) ?? _most(l, a, moving, placed) ?? _most(onto, b, moving, placed);
   }
 
-  /// Sends one move of a whole lesson (a joint lesson moves with all its classes from any one of its slots) and writes the same on the device at once.
-  /// [other]: the two lessons change places in one go, as the school does it (one after the other would clash).
-  void _send(TtLesson x, int day, Map<String, String> periods, String what, {TtLesson? other, int? otherDay, Map<String, String>? otherPeriods}) {
-    final id = x.slots.firstWhere(periods.containsKey);
-    s.sync.act(
-      'slots',
-      'move',
-      SlotsMove(id: bytesOf(id), day: Int64(day), period: bytesOf(periods[id]!), other: other == null ? null : bytesOf(other.slots.first)),
-      what: what,
-      local: (w) {
-        for (final e in periods.entries) {
-          w.put('slots', {'id': bytesOf(e.key), 'day': day, 'period': bytesOf(e.value)});
-        }
-        for (final e in (otherPeriods ?? const <String, String>{}).entries) {
-          w.put('slots', {'id': bytesOf(e.key), 'day': otherDay, 'period': bytesOf(e.value)});
-        }
-      },
-    );
-  }
-
   /// For each slot of a lesson, the period it takes in [spot].
   Map<String, String> _periodsAt(TtLesson x, _Spot spot) => {
     for (var i = 0; i < x.slots.length; i++)
       if (spot.first[_alloc[x.allocations[i]]?.stream] case final p?) x.slots[i]: p.id,
   };
 
-  /// For each slot of a lesson, the period it has now.
+  /// For each slot of a lesson, the period it has now (with the unsaved moves).
   Map<String, String> _periodsNow(TtLesson x) => {
     for (final id in x.slots)
-      if (s.db.first('SELECT period FROM slots WHERE id = ?', [bytesOf(id)]) case final r?) id: hexOf(r['period']),
+      if (periodNow(id) case final p?) id: p,
   };
+
+  /// Sends one move of a whole lesson (a joint lesson moves with all its classes from any one of its slots) as the school's own action, and writes the
+  /// same on the device at once. A swap changes both lessons in one go, as one after the other would clash.
+  static void send(SchoolCtx s, TtMoveStep m) {
+    s.sync.act(
+      'slots',
+      'move',
+      SlotsMove(id: bytesOf(m.slot), day: Int64(m.day), period: bytesOf(m.periods[m.slot]!), other: m.otherSlot == null ? null : bytesOf(m.otherSlot!)),
+      what: m.what,
+      local: (w) {
+        for (final e in m.periods.entries) {
+          w.put('slots', {'id': bytesOf(e.key), 'day': m.day, 'period': bytesOf(e.value)});
+        }
+        for (final e in (m.otherPeriods ?? const <String, String>{}).entries) {
+          w.put('slots', {'id': bytesOf(e.key), 'day': m.otherDay, 'period': bytesOf(e.value)});
+        }
+      },
+    );
+  }
 
   @override
   Future<String?> move(TtLesson l, TtRow row, TtCol col, {TtLesson? onto}) async {
     if (why(l, row, col, onto: onto) != null) return null;
-    final dayL = l.day, was = _periodsNow(l);
-    final String words;
-    final void Function() back;
+    final was = _periodsNow(l);
     if (onto == null) {
       final to = _periodsAt(l, _spot(l, row.day, col).$1!);
       if (to.isEmpty || was.isEmpty) return null;
-      words = '${_title(l)} moved to ${dayLabel(row.day)} ${_time(col.starts)}.';
-      _send(l, row.day, to, 'Move ${_title(l)} to ${dayLabel(row.day)} ${_time(col.starts)}');
-      back = () => _send(l, dayL, was, 'Undo: put a lesson back');
-    } else {
-      final dayO = onto.day, wasO = _periodsNow(onto);
-      if (was.isEmpty || wasO.isEmpty) return null;
-      // both are lessons of one class, so each takes exactly the period the other has
-      final a = l.slots.first, b = onto.slots.first;
-      final toL = {a: wasO[b]!}, toO = {b: was[a]!};
-      words = '${_title(l)} and ${_title(onto)} swapped places.';
-      _send(l, dayO, toL, 'Swap ${_title(l)} and ${_title(onto)}', other: onto, otherDay: dayL, otherPeriods: toO);
-      back = () => _send(l, dayL, {a: was[a]!}, 'Undo: put two lessons back', other: onto, otherDay: dayO, otherPeriods: {b: wasO[b]!});
+      final words = '${_title(l)} moved to ${dayLabel(row.day)} ${_time(col.starts)}.';
+      final slot = l.slots.firstWhere(to.containsKey);
+      onStep(TtMoveStep(words: words, what: 'Move ${_title(l)} to ${dayLabel(row.day)} ${_time(col.starts)}', lesson: l.slots.first, day: row.day, stream: row.stream!, starts: col.starts, ends: col.ends, slot: slot, periods: to));
+      return null;
     }
-    _undos.add(_Undo(words, back));
-    toast(words, action: 'Undo', onAction: undo);
+    final wasO = _periodsNow(onto);
+    if (was.isEmpty || wasO.isEmpty) return null;
+    // both are lessons of one class, so each takes exactly the period the other has
+    final a = l.slots.first, b = onto.slots.first;
+    final words = '${_title(l)} and ${_title(onto)} swapped places.';
+    onStep(TtMoveStep(
+      words: words,
+      what: 'Swap ${_title(l)} and ${_title(onto)}',
+      lesson: a,
+      onto: b,
+      day: row.day,
+      stream: row.stream!,
+      starts: col.starts,
+      ends: col.ends,
+      slot: a,
+      periods: {a: wasO[b]!},
+      otherSlot: b,
+      otherDay: l.day,
+      otherPeriods: {b: was[a]!},
+    ));
     return null;
-  }
-
-  /// Puts the last move back.
-  void undo() {
-    if (_undos.isEmpty) return;
-    final u = _undos.removeLast();
-    u.back();
-    done('Put back: ${u.words}');
   }
 }

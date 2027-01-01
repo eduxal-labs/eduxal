@@ -388,6 +388,8 @@ class TtGrid extends StatefulWidget {
     this.arrange = TtArrange.auto,
     this.editing = false,
     this.onArrange,
+    this.onArrangeStart,
+    this.onArrangeEnd,
     this.mover,
     this.onHint,
   });
@@ -403,6 +405,9 @@ class TtGrid extends StatefulWidget {
   final TtArrange arrange;
   final bool editing;
   final ValueChanged<TtArrange>? onArrange;
+
+  /// A drag of a line starts and ends (one drag is one step of Undo).
+  final VoidCallback? onArrangeStart, onArrangeEnd;
 
   /// Set when this person may move lessons and Edit is on.
   final TtMover? mover;
@@ -603,8 +608,14 @@ class _TtGridState extends State<TtGrid> {
       cursor: horizontal ? SystemMouseCursors.resizeColumn : SystemMouseCursors.resizeRow,
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: horizontal ? (_) => widget.onArrangeStart?.call() : null,
         onHorizontalDragUpdate: horizontal ? (d) => onDrag(d.delta.dx) : null,
+        onHorizontalDragEnd: horizontal ? (_) => widget.onArrangeEnd?.call() : null,
+        onHorizontalDragCancel: horizontal ? () => widget.onArrangeEnd?.call() : null,
+        onVerticalDragStart: horizontal ? null : (_) => widget.onArrangeStart?.call(),
         onVerticalDragUpdate: horizontal ? null : (d) => onDrag(d.delta.dy),
+        onVerticalDragEnd: horizontal ? null : (_) => widget.onArrangeEnd?.call(),
+        onVerticalDragCancel: horizontal ? null : () => widget.onArrangeEnd?.call(),
         child: Center(
           child: Container(
             width: horizontal ? 2 : double.infinity,

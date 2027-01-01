@@ -10,12 +10,18 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import 'dart:async';
+
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+
 import '../data/days.dart';
+import '../data/db.dart' show Db;
 import '../data/ids.dart';
 import '../session.dart';
 import '../timetable/tt_arrange.dart';
 import '../timetable/tt_bar.dart';
 import '../timetable/tt_data.dart';
+import '../timetable/tt_edit.dart';
 import '../timetable/tt_filter.dart';
 import '../timetable/tt_move.dart';
 import '../timetable/tt_grid.dart';
@@ -23,6 +29,7 @@ import '../timetable/tt_pdf.dart';
 import '../timetable/tt_sheet.dart' show SheetKind;
 import '../timetable/tt_views.dart';
 import '../ui/kit.dart';
+import '../ui/leave_guard.dart';
 import '../ui/scope.dart';
 import 'office_a_terms.dart' show archiveTimetable, deleteTimetable, publishTimetable, renameTimetable;
 
@@ -73,16 +80,24 @@ class _TimetablePageState extends State<TimetablePage> {
   bool _ready = false;
 
   /// Edit is off whenever the page opens. On, the lines can be dragged and, for those who may, lessons moved.
-  bool editing = false;
+  TtEdit? _edit;
+  bool get editing => _edit != null;
+
+  /// A line being dragged now: the sizes while it moves, and what they were before.
+  TtArrange? _drag, _dragFrom;
+  String _dragView = '';
+  final _focus = FocusNode();
+  late final Future<bool> Function() _askFn = _ask;
   TtArrange arrange = TtArrange.auto;
   String _arrangeFor = '';
   final hint = ValueNotifier<({bool ok, String text})?>(null);
-  TtMoves? _moves;
 
   String _key(String k) => 'tt:$k';
 
   @override
   void dispose() {
+    LeaveGuard.clear(_askFn);
+    _focus.dispose();
     hint.dispose();
     super.dispose();
   }
@@ -119,7 +134,8 @@ class _TimetablePageState extends State<TimetablePage> {
     if (k == TtViewKind.teacher || k == TtViewKind.subject) _setPref(_key('filter${s.id}:${k.name}'), f.isEmpty ? null : f.encode());
   }
 
-  void _setKind(SchoolCtx s, TtViewKind k) {
+  Future<void> _setKind(SchoolCtx s, TtViewKind k) async {
+    if (!await _ask() || !mounted) return;
     setState(() {
       kind = k;
       _chose = true;
@@ -132,26 +148,237 @@ class _TimetablePageState extends State<TimetablePage> {
     _setPref(_key('colour${s.id}'), on ? 'colour' : 'plain');
   }
 
-  /// The person's own sizes for this view, read when the view changes.
+  /// The person's own sizes for this view: kept on the device, or (Edit on) what is dragged and not kept yet.
   TtArrange _arrangement(SchoolCtx s, TtViewKind k) {
     final id = '${s.id}|${k.name}';
     if (_arrangeFor != id) {
       _arrangeFor = id;
       arrange = loadArrange(s.id, k.name);
     }
-    return arrange;
+    if (_drag != null && _dragView == k.name) return _drag!;
+    return _edit?.sizes(k.name) ?? arrange;
   }
 
-  void _arrange(SchoolCtx s, TtViewKind k, TtArrange a) {
-    setState(() => arrange = a);
-    saveArrange(s.id, k.name, a);
+  void _dragStart(TtViewKind k, TtArrange now) {
+    if (_edit == null) return;
+    _dragFrom = now;
+    _drag = now;
+    _dragView = k.name;
+  }
+
+  void _arrange(TtViewKind k, TtArrange a) {
+    if (_edit == null) return;
+    setState(() {
+      _dragView = k.name;
+      _drag = a;
+    });
+  }
+
+  /// One drag of a line is one step of Undo.
+  void _dragEnd() {
+    final from = _dragFrom, to = _drag;
+    _drag = _dragFrom = null;
+    if (_edit != null && from != null && to != null && from != to) _edit!.add(TtStep.size(_dragView, before: from, to: to));
+    if (mounted) setState(() {});
+  }
+
+  void _fit(TtViewKind k, TtArrange now) {
+    if (_edit == null || now.isAuto) return;
+    setState(() => _edit!.add(TtStep.size(k.name, before: now, to: TtArrange.auto)));
+  }
+
+  /// Edit on: nothing is kept or sent until Save.
+  void _begin() {
+    setState(() => _edit = TtEdit());
+    LeaveGuard.set(_askFn);
+    _focus.requestFocus();
+  }
+
+  void _end() {
+    LeaveGuard.clear(_askFn);
+    _drag = _dragFrom = null;
+    hint.value = null;
+    if (mounted) setState(() => _edit = null);
+  }
+
+  Future<void> _stop() async {
+    if (await _ask() && mounted) _end();
+  }
+
+  void _undo() {
+    if (_edit == null || !_edit!.canUndo) return;
+    setState(() => _edit!.undo());
+    hint.value = null;
+  }
+
+  void _redo() {
+    if (_edit == null || !_edit!.canRedo) return;
+    setState(() => _edit!.redo());
+    hint.value = null;
+  }
+
+  void _cancel() {
+    _edit?.clear();
+    _end();
+  }
+
+  void _step(TtMoveStep m) {
+    if (_edit == null) return;
+    setState(() => _edit!.add(TtStep.move(m)));
+  }
+
+  String? _periodNow(SchoolCtx s, String slot) {
+    final o = _edit?.overrides[slot];
+    if (o != null) return o.period;
+    final r = s.db.first('SELECT period FROM slots WHERE id = ?', [bytesOf(slot)]);
+    return r == null ? null : hexOf(r['period']);
+  }
+
+  /// The slots of the timetable as they would stand with the unsaved moves, or null when there are none.
+  List<Map<String, Object?>>? _virtual(Db db) {
+    final o = _edit?.overrides;
+    if (o == null || o.isEmpty) return null;
+    final rows = [
+      for (final r in db.select('SELECT id, day, period, span, week, allocation, room FROM slots WHERE timetable = ?', [bytesOf(widget.id)]))
+        {
+          ...r,
+          if (o[hexOf(r['id'])] case final x?) ...{'day': x.day, 'period': bytesOf(x.period)},
+        },
+    ];
+    rows.sort((a, b) {
+      final d = (a['day'] as int).compareTo(b['day'] as int);
+      return d != 0 ? d : hexOf(a['period']).compareTo(hexOf(b['period']));
+    });
+    return rows;
+  }
+
+  /// Leaving with changes not kept: Save, Don't save or Stay. True when it is all right to go on (nothing left unsaved).
+  Future<bool> _ask() async {
+    final e = _edit;
+    if (e == null || !e.dirty || !mounted) return true;
+    final r = await showExDialog<String>(
+      context: context,
+      builder: (c) => ExDialog(
+        title: const Text('Keep your changes?'),
+        content: Text('${e.summary}.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, 'stay'), child: const Text('Stay')),
+          TextButton(onPressed: () => Navigator.pop(c, 'drop'), child: const Text("Don't save")),
+          FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (!mounted) return false;
+    if (r == 'drop') {
+      _cancel();
+      await WidgetsBinding.instance.endOfFrame;
+      return true;
+    }
+    if (r == 'save') {
+      final ok = await _save();
+      await WidgetsBinding.instance.endOfFrame;
+      return ok;
+    }
+    return false;
+  }
+
+  /// Keeps the sizes and sends the moves together. Each move is judged again against the timetable as it is now (somebody else may have changed it):
+  /// what no longer fits is said and stays in the edit, the rest is sent. True when everything was kept.
+  Future<bool> _save() async {
+    final e = _edit;
+    if (e == null) return true;
+    final s = School.of(context);
+    final days = teachingWeekdays(readDays(s.db));
+    final sizes = e.allSizes;
+    final before = {for (final v in sizes.keys) v: loadArrange(s.id, v)};
+    final sent = <TtMoveStep>[], undo = <TtMoveStep>[], kept = <TtMoveStep>[], why = <String>[];
+    for (final m in e.moves) {
+      final live = TtBook.load(s.db, widget.id, weekdays: days);
+      TtMoveStep? fresh;
+      final mover = TtMoves(s, live, widget.id, periodNow: (x) => _periodNow0(s, x), onStep: (x) => fresh = x);
+      TtLesson? find(String? slot) => slot == null ? null : live.lessons.where((l) => l.slots.contains(slot)).firstOrNull;
+      final l = find(m.lesson), onto = find(m.onto);
+      final row = TtRow(labels: const [], lessons: const [], day: m.day, stream: m.stream);
+      final col = TtCol(m.starts, m.ends, true, null);
+      final reason = l == null || (m.onto != null && onto == null) ? 'It is not there any more.' : mover.why(l, row, col, onto: onto);
+      if (reason != null) {
+        kept.add(m);
+        why.add('${m.words.replaceAll(RegExp(r'\.$'), '')}: $reason');
+        continue;
+      }
+      await mover.move(l!, row, col, onto: onto);
+      final f = fresh;
+      if (f == null) {
+        kept.add(m);
+        why.add('${m.words.replaceAll(RegExp(r'\.$'), '')}: it cannot be done now.');
+        continue;
+      }
+      ({int day, String period})? was(String slot) {
+        final r = s.db.first('SELECT day, period FROM slots WHERE id = ?', [bytesOf(slot)]);
+        return r == null ? null : (day: r['day'] as int, period: hexOf(r['period']));
+      }
+
+      final w = {for (final k in f.after.keys) k: was(k)};
+      if (w.values.any((x) => x == null)) {
+        kept.add(m);
+        why.add('${m.words.replaceAll(RegExp(r'\.$'), '')}: it is not there any more.');
+        continue;
+      }
+      undo.add(TtMoveStep(
+        words: '',
+        what: 'Undo: ${f.what}',
+        lesson: f.lesson,
+        onto: f.onto,
+        day: w[f.slot]!.day,
+        stream: f.stream,
+        starts: f.starts,
+        ends: f.ends,
+        slot: f.slot,
+        periods: {for (final k in f.periods.keys) k: w[k]!.period},
+        otherSlot: f.otherSlot,
+        otherDay: f.otherSlot == null ? null : w[f.otherSlot]!.day,
+        otherPeriods: f.otherPeriods == null ? null : {for (final k in f.otherPeriods!.keys) k: w[k]!.period},
+      ));
+      TtMoves.send(s, f);
+      sent.add(f);
+    }
+    for (final en in sizes.entries) {
+      saveArrange(s.id, en.key, en.value);
+    }
+    _arrangeFor = '';
+    if (kept.isNotEmpty) {
+      setState(() => _edit!.keepOnly(kept));
+      hint.value = (ok: false, text: '${kept.length == 1 ? 'One change no longer fits' : '${kept.length} changes no longer fit'}, and is kept here to decide on. ${why.join(' ')}');
+      if (sent.isNotEmpty || sizes.isNotEmpty) toast('The rest is saved.');
+      return false;
+    }
+    _end();
+    void put() {
+      for (final m in undo.reversed) {
+        TtMoves.send(s, m);
+      }
+      for (final en in before.entries) {
+        saveArrange(s.id, en.key, en.value);
+      }
+      _arrangeFor = '';
+      if (mounted) setState(() {});
+      done('Put back.');
+    }
+
+    toast('Saved.', action: 'Undo', onAction: put);
+    return true;
+  }
+
+  String? _periodNow0(SchoolCtx s, String slot) {
+    final r = s.db.first('SELECT period FROM slots WHERE id = ?', [bytesOf(slot)]);
+    return r == null ? null : hexOf(r['period']);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
     final wide = isWide(context);
-    return SchoolWatch<TtBook>(
+    return _guarded(SchoolWatch<TtBook>(
       tables: const {
         'slots',
         'periods',
@@ -173,7 +400,7 @@ class _TimetablePageState extends State<TimetablePage> {
         'limits',
         'limit_times',
       },
-      query: (db, s) => TtBook.load(db, widget.id, weekdays: teachingWeekdays(readDays(db))),
+      query: (db, s) => TtBook.load(db, widget.id, weekdays: teachingWeekdays(readDays(db)), unsaved: _virtual(db)),
       builder: (context, full) {
         final whole = mayReadWholeTimetable(s, draft: full.status == 0);
         // someone who may not read the whole timetable sees their own lessons and nothing else
@@ -211,7 +438,7 @@ class _TimetablePageState extends State<TimetablePage> {
         final canEdit = wide && layout != null && layout.rows.isNotEmpty;
         final arr = _arrangement(s, gridKind);
         final move = canEdit && editing && whole && full.status == 0 && mayMoveLessons(s) && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades || shownKind == TtViewKind.classes);
-        final mover = move ? (_moves = TtMoves(s, book, widget.id)) : null;
+        final mover = move ? (TtMoves(s, book, widget.id, periodNow: (x) => _periodNow(s, x), onStep: _step)) : null;
         // a filter that leaves nothing: one line says so, and there is nothing to print
         final nothing = layout != null && !f.isEmpty && layout.isEmpty;
         final controls = _controls(
@@ -263,7 +490,9 @@ class _TimetablePageState extends State<TimetablePage> {
                 onTap: (l) => showLesson(context, book, l),
                 arrange: arr,
                 editing: editing && canEdit,
-                onArrange: (a) => _arrange(s, gridKind, a),
+                onArrange: (a) => _arrange(gridKind, a),
+                onArrangeStart: () => _dragStart(gridKind, arr),
+                onArrangeEnd: _dragEnd,
                 mover: mover,
                 onHint: (h) => hint.value = h,
               );
@@ -355,7 +584,7 @@ class _TimetablePageState extends State<TimetablePage> {
           ),
         );
       },
-    );
+    ));
   }
 
   /// What someone who keeps the timetables does with this one: publish, rename or delete a draft, archive the published one.
@@ -389,6 +618,68 @@ class _TimetablePageState extends State<TimetablePage> {
           case final r?)
         (id: id, name: (r['name'] as String?) ?? '', stream: hexOf(r['stream'])),
   ];
+
+  /// Back, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z while Edit is on.
+  Widget _guarded(Widget child) {
+    final on = editing;
+    return PopScope(
+      canPop: !(_edit?.dirty ?? false),
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await _ask() && mounted) {
+          await WidgetsBinding.instance.endOfFrame;
+          if (mounted) unawaited(Navigator.of(context).maybePop());
+        }
+      },
+      child: CallbackShortcuts(
+        bindings: on
+            ? {
+                for (final meta in const [false, true]) ...{
+                  SingleActivator(LogicalKeyboardKey.keyZ, control: !meta, meta: meta): _undo,
+                  SingleActivator(LogicalKeyboardKey.keyY, control: !meta, meta: meta): _redo,
+                  SingleActivator(LogicalKeyboardKey.keyZ, control: !meta, meta: meta, shift: true): _redo,
+                },
+              }
+            : const {},
+        child: Focus(focusNode: _focus, child: child),
+      ),
+    );
+  }
+
+  /// The bar while Edit is on: what has changed in a few words, and Undo, Redo, Cancel and Save.
+  Widget _editBar(SchoolCtx s, TtBook book, TtViewKind gridKind, TtArrange arrangement, {required bool whole, required bool canMove}) {
+    final e = _edit!;
+    final steps = e.done;
+    final words = e.dirty
+        ? '${e.summary}. ${steps.last.say}'
+        : (canMove
+              ? 'Drag the lines to change the sizes. Drag a lesson to a free time, or onto another lesson of its class. Nothing is kept until you save.'
+              : 'Drag the lines to change the sizes.${whole && book.status == 1 && mayMoveLessons(s) ? ' Lessons are moved in a draft, before it is published.' : ''} Nothing is kept until you save.');
+    return Row(
+      key: const ValueKey('edit-bar'),
+      children: [
+        Expanded(
+          child: Text(words, style: Ex.text(size: 13, color: e.dirty ? Ex.ink : kMuted), maxLines: 2, overflow: TextOverflow.ellipsis),
+        ),
+        if (!arrangement.isAuto) Tip(icon: Icons.grid_on_outlined, label: 'Fit the window', onPressed: () => _fit(gridKind, arrangement)),
+        Tip(icon: Icons.undo, label: 'Undo', onPressed: e.canUndo ? _undo : null),
+        Tip(icon: LucideIcons.redo2, label: 'Redo', onPressed: e.canRedo ? _redo : null),
+        const SizedBox(width: 6),
+        TextButton(onPressed: _cancel, child: const Text('Cancel')),
+        const SizedBox(width: 6),
+        FilledButton(
+          onPressed: e.dirty
+              ? () async {
+                  if (await _save() && mounted) {
+                    // all kept: Edit is over
+                  }
+                }
+              : null,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
 
   Widget _controls(
     BuildContext context,
@@ -494,7 +785,7 @@ class _TimetablePageState extends State<TimetablePage> {
                   const SizedBox(width: 14),
                   Text('Edit', style: Ex.text(size: 14, weight: FontWeight.w600)),
                   const SizedBox(width: 8),
-                  ExSwitch(value: editing, semanticLabel: 'Edit', onChanged: (v) => setState(() => editing = v)),
+                  ExSwitch(value: editing, semanticLabel: 'Edit', onChanged: (v) => v ? _begin() : _stop()),
                 ],
                 const SizedBox(width: 8),
                 colourTip,
@@ -516,18 +807,7 @@ class _TimetablePageState extends State<TimetablePage> {
           ],
           if (canEdit && editing) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    canMove ? 'Drag the lines to change the sizes. Drag a lesson to a free time, or onto another lesson of its class.' : 'Drag the lines to change the sizes. They are kept on this device.${whole && book.status == 1 && mayMoveLessons(s) ? ' Lessons are moved in a draft, before it is published.' : ''}',
-                    style: Ex.text(size: 13, color: kMuted),
-                  ),
-                ),
-                if (!arrangement.isAuto) Tip(icon: Icons.grid_on_outlined, label: 'Fit the window', onPressed: () => _arrange(s, gridKind, TtArrange.auto)),
-                if (canMove && _moves != null && _moves!.canUndo) ...[const SizedBox(width: 8), Tip(icon: Icons.undo, label: 'Undo', onPressed: () => _moves!.undo())],
-              ],
-            ),
+            _editBar(s, book, gridKind, arrangement, whole: whole, canMove: canMove),
           ],
           if (!whole && students.length + (teaches ? 1 : 0) > 1) ...[
             const SizedBox(height: 10),

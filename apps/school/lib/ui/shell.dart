@@ -6,6 +6,7 @@
 // staff with no role get a single page. Desktop: sidebar where People, Academics, Finance, Notices and Administration are plain
 // rows (only Facilities, Stock and Teaching open and close), the school switcher on top and the account at the bottom, search on top.
 
+import 'leave_guard.dart';
 import '../screens/academics.dart';
 import '../screens/children_data.dart' show currentTerm;
 import 'dart:async';
@@ -337,6 +338,12 @@ class _SchoolShellState extends State<SchoolShell> {
 
   /// A tab in the bottom bar or sidebar: starts fresh; tapping the open tab goes to its top.
   void _tab(String key) {
+    if (LeaveGuard.active) {
+      LeaveGuard.ok().then((ok) {
+        if (ok && mounted) _tab(key);
+      });
+      return;
+    }
     _history.tab();
     _at = null;
     _childKey = null;
@@ -360,6 +367,12 @@ class _SchoolShellState extends State<SchoolShell> {
   }
 
   void _select(String key) {
+    if (LeaveGuard.active) {
+      LeaveGuard.ok().then((ok) {
+        if (ok && mounted) _select(key);
+      });
+      return;
+    }
     // an old link, notification or saved place that pointed into Records opens the page that holds it now
     if (key == 'records' || key.startsWith('records/')) key = recordsLink(key.length > 8 ? key.substring(8) : null, _ctx?.access);
     final wide = isWide(context);
@@ -459,6 +472,12 @@ class _SchoolShellState extends State<SchoolShell> {
 
   /// Back inside the school: true when it went to an earlier screen.
   bool _back() {
+    if (LeaveGuard.active) {
+      LeaveGuard.ok().then((ok) {
+        if (ok && mounted) _back();
+      });
+      return true;
+    }
     final p = _history.back();
     if (p == null) return false;
     _go(p.section);

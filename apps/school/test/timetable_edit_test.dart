@@ -11,6 +11,7 @@ import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/timetable/tt_arrange.dart';
 import 'package:eduxal_school/timetable/tt_data.dart';
 import 'package:eduxal_school/timetable/tt_grid.dart';
+import 'package:eduxal_school/timetable/tt_edit.dart';
 import 'package:eduxal_school/timetable/tt_move.dart';
 import 'package:eduxal_school/timetable/tt_views.dart';
 import 'package:flutter/rendering.dart';
@@ -33,6 +34,18 @@ Set<int> weekdays = {1, 2, 3, 4, 5};
 
 TtBook load(dynamic s) => TtBook.load(s.db, hexOf(Ids.tt), weekdays: [1, 2, 3, 4, 5]);
 
+/// A mover over the book as it stands (nothing unsaved); the steps it makes go to [steps].
+TtMoves mv(dynamic s, TtBook b, {List<TtMoveStep>? steps}) => TtMoves(
+  s,
+  b,
+  hexOf(Ids.tt),
+  periodNow: (slot) {
+    final r = s.db.first('SELECT period FROM slots WHERE id = ?', [bytesOf(slot)]);
+    return r == null ? null : hexOf(r['period']);
+  },
+  onStep: (x) => steps?.add(x),
+);
+
 TtLesson lesson(TtBook b, {required int day, required int starts, required String stream, bool joint = false}) => b.lessons.firstWhere((l) => l.day == day && l.starts == starts && l.streams.contains(stream) && l.isJoint == joint);
 
 TtRow rowOf(TtLayout lay, int day, String stream) => lay.rows.firstWhere((r) => r.day == day && r.stream == stream);
@@ -46,7 +59,7 @@ void main() {
     final s = await timetableSchool(published: false);
     final b = load(s);
     final lay = fullLayout(b);
-    final m = TtMoves(s, b, hexOf(Ids.tt));
+    final m = mv(s, b);
     final maths = lesson(b, day: 1, starts: 480, stream: blue);
     // free: Thursday 10:20 for Blue and Tom
     expect(m.why(maths, rowOf(lay, 4, blue), col(lay, 620, 660)), isNull);
@@ -71,7 +84,7 @@ void main() {
     final s = await timetableSchool(published: false);
     final b = load(s);
     final lay = fullLayout(b);
-    final m = TtMoves(s, b, hexOf(Ids.tt));
+    final m = mv(s, b);
     final abc = lesson(b, day: 1, starts: 580, stream: blue, joint: true);
     expect(abc.slots.length, 12, reason: 'three classes, four members');
     // Tuesday 10:20? free for all three classes and the four teachers
@@ -93,7 +106,7 @@ void main() {
     final s = await timetableSchool(published: false);
     final b = load(s);
     final lay = fullLayout(b);
-    final m = TtMoves(s, b, hexOf(Ids.tt));
+    final m = mv(s, b);
     final maths = lesson(b, day: 1, starts: 480, stream: blue);
     expect(m.why(maths, rowOf(lay, 4, blue), col(lay, 620, 660)), isNull);
     // Tom is never to teach on Thursdays (day 4 = bit 8): a rule that must hold
@@ -112,53 +125,50 @@ void main() {
     expect(m.why(english, rowOf(lay, 4, blue), col(lay, 580, 620), onto: thu), isNull, reason: 'English goes to Thursday 09:40, maths to Wednesday: both free');
   });
 
-  testWidgets('a move is sent with the school\'s own action for each slot, a swap changes both, and undo puts everything back', (t) async {
+  testWidgets('a move makes a step and sends nothing; Save sends the school\'s own action for each slot, a swap changes both', (t) async {
     await startShellTests(t);
     final s = await timetableSchool(published: false);
     final b = load(s);
     final lay = fullLayout(b);
-    final m = TtMoves(s, b, hexOf(Ids.tt));
+    final steps = <TtMoveStep>[];
+    final m = mv(s, b, steps: steps);
     Map<String, Object?> slotOf(String id) => s.db.first('SELECT day, period FROM slots WHERE id = ?', [bytesOf(id)])!;
     final maths = lesson(b, day: 1, starts: 480, stream: blue);
     final before = slotOf(maths.slots.first);
     await t.runAsync(() => m.move(maths, rowOf(lay, 4, blue), col(lay, 620, 660)));
-    final after = slotOf(maths.slots.first);
-    expect(after['day'], 4);
-    expect(after['period'], isNot(before['period']));
-    expect(m.canUndo, isTrue);
-    m.undo();
-    expect(slotOf(maths.slots.first)['day'], before['day']);
-    expect(hexOf(slotOf(maths.slots.first)['period']), hexOf(before['period']));
-    // a joint lesson: all twelve slots move together
+    expect(steps, hasLength(1));
+    expect(slotOf(maths.slots.first)['day'], before['day'], reason: 'nothing is written before Save');
+    expect(movesSent(s), isEmpty);
+    // a joint lesson: all twelve slots are in ONE step
     final abc = lesson(b, day: 1, starts: 580, stream: blue, joint: true);
     await t.runAsync(() => m.move(abc, rowOf(lay, 2, blue), col(lay, 580, 620)));
-    for (final id in abc.slots) {
-      expect(slotOf(id)['day'], 2, reason: 'one slot of the joint lesson');
-    }
-    expect(movesSent(s), hasLength(3), reason: 'the first move, its undo, and ONE for the whole joint lesson');
-    m.undo();
-    for (final id in abc.slots) {
-      expect(slotOf(id)['day'], 1);
-    }
+    expect(steps, hasLength(2));
+    expect(steps[1].periods.keys.toSet(), abc.slots.toSet());
     // a swap
     final english = lesson(b, day: 3, starts: 580, stream: blue);
     final e0 = slotOf(english.slots.first), m0 = slotOf(maths.slots.first);
     await t.runAsync(() => m.move(maths, rowOf(lay, 3, blue), col(lay, 580, 620), onto: english));
+    expect(steps, hasLength(3));
+    expect(steps[2].isSwap, isTrue);
+    // Save: one action for each step
+    for (final st in steps) {
+      TtMoves.send(s, st);
+    }
     expect(slotOf(maths.slots.first)['day'], e0['day']);
     expect(hexOf(slotOf(maths.slots.first)['period']), hexOf(e0['period']));
     expect(slotOf(english.slots.first)['day'], m0['day']);
-    expect(hexOf(slotOf(english.slots.first)['period']), hexOf(m0['period']));
-    // one change for the school, naming both: two moves one after the other would clash there
+    for (final id in abc.slots) {
+      expect(slotOf(id)['day'], 2, reason: 'one slot of the joint lesson');
+    }
     final swaps = movesSent(s).where((x) => x.hasOther()).toList();
+    expect(movesSent(s), hasLength(3), reason: 'the first move, ONE for the whole joint lesson, one swap');
     expect(swaps, hasLength(1));
     expect([hexOf(swaps.single.id), hexOf(swaps.single.other), swaps.single.day.toInt()], [maths.slots.first, english.slots.first, 3]);
-    m.undo();
-    expect(slotOf(maths.slots.first)['day'], m0['day']);
-    expect(slotOf(english.slots.first)['day'], e0['day']);
-    // a refused place changes nothing
+    // a refused place makes no step
+    final n = steps.length;
     final refused = await t.runAsync(() => m.move(maths, rowOf(lay, 2, blue), col(lay, 480, 520)));
     expect(refused, isNull);
-    expect(slotOf(maths.slots.first)['day'], m0['day']);
+    expect(steps, hasLength(n));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 10));
   });
@@ -200,11 +210,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byTooltip('Fit the window'), findsOneWidget);
     expect(t.getCenter(find.byKey(const ValueKey('lesson-number')).at(1)).dx, greaterThan(before + 10), reason: 'the next column moved right');
-    final kept = loadArrange(s.id, 'full');
-    expect(kept.cols, isNotEmpty);
+    expect(loadArrange(s.id, 'full').isAuto, isTrue, reason: 'not kept before Save');
     // the names at the left
     final nameGrip = find.byWidgetPredicate((w) => w is MouseRegion && w.cursor == SystemMouseCursors.resizeColumn);
     expect(nameGrip, findsWidgets);
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    final kept = loadArrange(s.id, 'full');
+    expect(kept.cols, isNotEmpty);
     // opened again, the page has the person's sizes; the switch is off again
     await t.pumpWidget(const SizedBox());
     await pumpPage(t, s, TimetablePage(id: hexOf(Ids.tt)), size: const Size(1600, 900));
@@ -215,9 +228,13 @@ void main() {
     await t.tap(find.byTooltip('Fit the window'));
     await t.pumpAndSettle();
     expect(find.byTooltip('Fit the window'), findsNothing);
+    expect(loadArrange(s.id, 'full').isAuto, isFalse, reason: 'fitting is a step too: kept only by Save');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
     expect(loadArrange(s.id, 'full').isAuto, isTrue);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
   });
 
   testWidgets('only those who may change the timetable can drag lessons, and only with Edit on; never on a phone', (t) async {
@@ -290,8 +307,13 @@ void main() {
     expect(find.textContaining('Free'), findsOneWidget);
     await g.up();
     await t.pumpAndSettle();
-    expect(slot(maths)['day'], 4, reason: 'moved');
+    expect(slot(maths)['day'], 1, reason: 'shown at once, but not sent before Save');
+    expect(movesSent(s), isEmpty);
     expect(find.byTooltip('Undo'), findsWidgets, reason: 'there is undo');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(slot(maths)['day'], 4, reason: 'moved');
+    expect(movesSent(s), hasLength(1));
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 10));
@@ -308,7 +330,7 @@ void main() {
     expect(find.textContaining('Lessons are moved in a draft'), findsOneWidget);
     final b = load(s);
     final lay = fullLayout(b);
-    expect(TtMoves(s, b, hexOf(Ids.tt)).why(lesson(b, day: 1, starts: 480, stream: blue), rowOf(lay, 4, blue), col(lay, 620, 660)), contains('Only a draft'));
+    expect(mv(s, b).why(lesson(b, day: 1, starts: 480, stream: blue), rowOf(lay, 4, blue), col(lay, 620, 660)), contains('Only a draft'));
     await t.pumpWidget(const SizedBox());
   });
 
@@ -316,7 +338,7 @@ void main() {
     final s = await timetableSchool(published: false);
     final b = load(s);
     final lay = fullLayout(b);
-    final m = TtMoves(s, b, hexOf(Ids.tt));
+    final m = mv(s, b);
     final maths = lesson(b, day: 1, starts: 480, stream: blue);
     final english = lesson(b, day: 3, starts: 580, stream: blue);
     s.db.execute('DELETE FROM settings');
