@@ -26,7 +26,7 @@ const partAcademics = SettingsPart('academics', 'Academics', Icons.school_outlin
 const partFinance = SettingsPart('finance', 'Finance', Icons.account_balance_wallet_outlined, 'money currency m-pesa paybill till numbering budget limits accounts rules categories');
 const partOnline = SettingsPart('online', 'Online', LucideIcons.monitorPlay, 'online classes lesson length class size recording');
 const partIdCards = SettingsPart('idcards', 'ID cards', LucideIcons.idCard, 'student id card design colours contact');
-const partRecords = SettingsPart('records', 'Records', LucideIcons.library, 'boarding library books limit days loans');
+const partRecords = SettingsPart('records', 'Records', LucideIcons.library, 'boarding library limits borrowing books at a time days to keep a book loans');
 const partTest = SettingsPart('test', 'Test school', LucideIcons.wandSparkles, 'generated undo clear all test');
 
 /// The days, the time zone and boarding: the school's own facts.
