@@ -172,7 +172,7 @@ class _Body extends StatelessWidget {
     final canChangeMax = a.anywhere('exam_work', 'maxmark') && !finished && v.published == 0;
     return DetailPage(
       kind: 'Exam',
-      keepActions: wide ? 6 : 4,
+      keepActions: wide ? 8 : 4,
       hero: DetailHero(
         leading: HeroIcon(blend ? (type == typeYear ? Icons.calendar_month_outlined : Icons.layers_outlined) : (supp ? Icons.replay_outlined : (auto ? Icons.auto_awesome_outlined : Icons.fact_check_outlined))),
         title: name,

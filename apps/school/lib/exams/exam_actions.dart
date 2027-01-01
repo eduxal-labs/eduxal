@@ -232,30 +232,31 @@ Future<bool> publishExamReports(BuildContext context, Map<String, Object?> e) as
   return publishSets(context, sets);
 }
 
-/// Mark sheets to print: for each class and paper a list of students with a box for the mark, for a teacher to write in by hand.
-Future<void> printMarkSheets(BuildContext context, String exam, {Set<String>? only}) async {
-  final s = School.of(context);
+/// Mark sheets: for each class and paper a list of students with a box for the mark, for a teacher to write in by hand. `only` limits them to `class|paper` pairs.
+List<PdfTable> markSheetTables(SchoolCtx s, String exam, {Set<String>? only}) {
   final v = ExamView.read(s.db, s, exam);
   final e = v.e;
-  if (e == null) return;
-  final tables = <PdfTable>[];
+  if (e == null) return const [];
   final takes = Takes.of(s.db), saved = savedCells(s.db, exam);
-  for (final c in v.classes) {
-    for (final p in v.papers) {
-      if (p.grade != c.grade || (only != null && !only.contains('${c.id}|${p.id}'))) continue;
-      final kids = sitters(s.db, takes, p, c.id, saved);
-      tables.add(
-        PdfTable(
-          title: '${p.title} · ${c.name}',
-          subtitle: '${(e['name'] as String?) ?? 'Exam'} · out of ${p.marks}',
-          columns: const ['No.', 'Student', 'Adm', 'Mark', 'Absent'],
-          widths: const [1, 6, 2, 2, 1.5],
-          bold: const {1},
-          rows: [for (final (i, k) in kids.indexed) ['${i + 1}', k.name, '${k.number}', '', '']],
-        ),
-      );
-    }
-  }
+  return [
+    for (final c in v.classes)
+      for (final p in v.papers)
+        if (p.grade == c.grade && (only == null || only.contains('${c.id}|${p.id}')))
+          PdfTable(
+            title: '${p.title} · ${c.name}',
+            subtitle: '${(e['name'] as String?) ?? 'Exam'} · out of ${p.marks}',
+            columns: const ['No.', 'Student', 'Adm', 'Mark', 'Absent'],
+            widths: const [1, 6, 2, 2, 1.5],
+            bold: const {1},
+            rows: [for (final (i, k) in sitters(s.db, takes, p, c.id, saved).indexed) ['${i + 1}', k.name, '${k.number}', '', '']],
+          ),
+  ];
+}
+
+/// Print the mark sheets (the PDF opens in the preview).
+Future<void> printMarkSheets(BuildContext context, String exam, {Set<String>? only}) async {
+  final s = School.of(context);
+  final tables = markSheetTables(s, exam, only: only);
   if (tables.isEmpty) {
     toast('There is nothing to print yet.', bad: true);
     return;
