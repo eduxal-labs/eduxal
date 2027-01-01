@@ -1,7 +1,7 @@
 // A person opens the exam types through the menu, as a person does: Academics, the term, Exams, the plus, the choice of who makes it, the choice of type, and the pages that follow.
 
-import 'package:eduxal_school/exams/blend_page.dart';
 import 'package:eduxal_school/exams/blend_setup.dart';
+import 'package:eduxal_school/exams/exam_page.dart';
 import 'package:eduxal_school/exams/supp_setup.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,7 +63,7 @@ void main() {
       await t.tap(find.text('Create'));
       await t.pumpAndSettle();
       expect(queued(db).map((q) => q.$1), ['exam_work.start', 'exam_work.sources']);
-      expect(find.byType(BlendExamPage), findsOneWidget);
+      expect(find.byType(ExamPage), findsOneWidget);
       expect(find.text('Term 1 result'), findsWidgets);
       await snap(t, 'menu-consolidated-$label');
       // back to the list, and a supplementary exam for the end term

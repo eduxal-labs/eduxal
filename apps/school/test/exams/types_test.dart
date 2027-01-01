@@ -2,11 +2,11 @@
 // what is behind each, typing the school's own, a supplementary exam with its list, the lists of exams with their type, what depends on an exam, and the report card.
 
 import 'package:eduxal_school/data/ids.dart';
-import 'package:eduxal_school/exams/auto_exam.dart';
+import 'package:eduxal_school/exams/exam_page.dart';
 import 'package:eduxal_school/exams/blend_page.dart';
 import 'package:eduxal_school/exams/blend_setup.dart';
 import 'package:eduxal_school/exams/exam_data.dart';
-import 'package:eduxal_school/exams/kept_page.dart';
+import 'package:eduxal_school/exams/fill_results.dart';
 import 'package:eduxal_school/exams/new_exam.dart';
 import 'package:eduxal_school/exams/report_parts.dart';
 import 'package:eduxal_school/exams/plan.dart';
@@ -14,7 +14,7 @@ import 'package:eduxal_school/exams/steps_page.dart';
 import 'package:eduxal_school/exams/supp_setup.dart';
 import 'package:eduxal_school/exams/types_data.dart';
 import 'package:eduxal_school/screens/children_screens.dart' as child;
-import 'package:eduxal_school/screens/office_exams.dart' show ExamsArea, ExamsPart;
+import 'package:eduxal_school/screens/office_exams.dart' show ExamsArea;
 import 'package:eduxal_core/eduxal_core.dart' show Tip;
 import 'package:eduxal_school/ui/filters.dart' show FilterState;
 import 'package:eduxal_school/ui/kit.dart' show Item, forgetOpenDialogs;
@@ -108,7 +108,7 @@ void main() {
     // 20/30/50 of the opener, mid term and end term: (8000*2000 + 7000*3000 + 7500*5000) / 10000 = 7450; 5300; and 8625 where the opener has no mark, scaled; 2500 from the end alone
     expect([for (var i = 0; i < 4; i++) _mark(x.s, id, i, t_(x), X.maths4)['mark']], [7450, 5300, 8625, 2500]);
     expect(_mark(x.s, id, 2, t_(x), X.maths4)['flags'], flagScaled);
-    expect(find.byType(BlendExamPage), findsOneWidget, reason: 'the new exam opens on its page');
+    expect(find.byType(ExamPage), findsOneWidget, reason: 'the new exam opens on its page');
     await t.pump(const Duration(seconds: 8));
   });
 
@@ -178,8 +178,8 @@ void main() {
     final x = await typesSchool();
     final cons = _hex(blendExam(x, 'Term 1 result'));
     localWork(x, cons, kept: false);
-    await pumpPage(t, x.s, BlendExamPage(exam: cons), size: const Size(390, 1900));
-    expect(find.text('Consolidated exam · Term 1'), findsOneWidget);
+    await pumpPage(t, x.s, ExamPage(exam: cons), size: const Size(390, 1900));
+    expect(find.textContaining('Consolidated exam · Term 1'), findsOneWidget);
     expect(find.text('Follows its exams'), findsOneWidget);
     expect(find.text('20%'), findsOneWidget);
     expect(find.text('30%'), findsOneWidget);
@@ -239,7 +239,7 @@ void main() {
     final cons = _hex(blendExam(x, 'Term 1 kept', kind: kindKept));
     localWork(x, cons, kept: true);
     final look = holding(x.s, [('exams', 'list', null), ('exam_marks', 'view', null)]);
-    await pumpPage(t, look, BlendExamPage(exam: cons), size: const Size(390, 1900));
+    await pumpPage(t, look, ExamPage(exam: cons), size: const Size(390, 1900));
     expect(find.text('See marks'), findsOneWidget);
     for (final w in ['Paste or import', 'Set up', 'Finish', 'Delete', 'Work out again']) {
       expect(find.text(w), findsNothing, reason: w);
@@ -260,7 +260,7 @@ void main() {
     // the end term mark of Blue 1 changes after the exam was finished: what the exams give moves, the mark stays
     x.s.db.execute('UPDATE exam_marks SET worked = 8300 WHERE exam = ? AND student = ? AND subject = ?', [bytesOf(cons), x.kid(0), X.maths4]);
     x.s.db.touch({'exam_marks'});
-    await pumpPage(t, x.s, BlendExamPage(exam: cons), size: const Size(390, 1900));
+    await pumpPage(t, x.s, ExamPage(exam: cons), size: const Size(390, 1900));
     expect(find.textContaining('1 mark in the exams has changed since this was finished'), findsOneWidget);
     await t.tap(find.text('Work out again'));
     await t.pumpAndSettle();
@@ -274,7 +274,7 @@ void main() {
   testWidgets('an exam others are built on says so on its page, and cannot be deleted without being taken out of them', (t) async {
     final x = await typesSchool();
     final cons = _hex(blendExam(x, 'Term 1 result'));
-    await pumpPage(t, x.s, KeptExamPage(exam: x.midHex), size: const Size(390, 1900));
+    await pumpPage(t, x.s, ExamPage(exam: x.midHex), size: const Size(390, 1900));
     expect(find.text('USED BY'), findsOneWidget);
     expect(find.text('Term 1 result'), findsOneWidget);
     expect(find.textContaining('follows this change'), findsOneWidget);
@@ -285,10 +285,10 @@ void main() {
     insertRow(x.s.db, 'exam_rules', {'exam': top, 'type': 2, 'staff': X.office, 'created': 1, 'updated': 1});
     insertRow(x.s.db, 'exam_sources', {'exam': top, 'source': bytesOf(cons), 'weight': 5000, 'position': 0});
     x.s.db.touch({'exams', 'exam_rules', 'exam_sources'});
-    await pumpPage(t, x.s, BlendExamPage(exam: cons), size: const Size(390, 1900));
+    await pumpPage(t, x.s, ExamPage(exam: cons), size: const Size(390, 1900));
     await t.tap(find.text('Delete'));
     await t.pumpAndSettle();
-    expect(find.text('It cannot be deleted'), findsOneWidget);
+    expect(find.text('This exam cannot be deleted'), findsOneWidget);
     expect(find.textContaining('On top'), findsWidgets);
     expect(queued(x.s.db), isEmpty);
     await t.pump(const Duration(seconds: 8));
@@ -301,7 +301,7 @@ void main() {
     final supp = nextId();
     insertRow(x.s.db, 'exams', {'id': supp, 'name': 'Retake', 'term': X.term, 'starts': 40, 'ends': 41, 'status': 3, 'staff': X.office, 'created': 1, 'updated': 1, 'kind': 2, 'type': 3});
     x.s.db.touch({'exams'});
-    await pumpPage(t, x.s, const ExamsArea(part: ExamsPart.exams), size: const Size(1280, 900));
+    await pumpPage(t, x.s, const ExamsArea(), size: const Size(1280, 900));
     expect(find.textContaining('Written test'), findsWidgets);
     expect(find.textContaining('Consolidated exam · worked out by the app'), findsOneWidget);
     expect(find.textContaining('Year average · worked out by the app'), findsOneWidget);
@@ -370,13 +370,13 @@ void main() {
     expect((rule.base, rule.count, rule.below), (x.endHex, countBetter, 5000));
     expect(examTakers(db, id).map((k) => k.student), [_hex(x.kid(3))]);
     expect(db.count('SELECT count(*) FROM papers WHERE exam = ?', [e['id']]), 1);
-    expect(find.byType(KeptExamPage), findsOneWidget);
+    expect(find.byType(ExamPage), findsOneWidget);
     expect(find.text('A SECOND CHANCE'), findsOneWidget);
     expect(find.textContaining('The better of the two marks counts'), findsOneWidget);
     expect(find.textContaining('1 student and subject on the list'), findsOneWidget);
-    // the table of what is in only has the one who sits: 0 of 1 for Blue and nothing for the rest
-    expect(find.text('0/1'), findsOneWidget);
-    expect(find.text('0/6'), findsNothing);
+    // what is in counts only the one who sits: 0 of 1, and not the whole class
+    expect(find.text('0 of 1'), findsOneWidget);
+    expect(find.text('0 of 6'), findsNothing);
     await t.pump(const Duration(seconds: 8));
   });
 
@@ -410,8 +410,8 @@ void main() {
     insertRow(db, 'exam_takers', {'exam': supp, 'student': x.kid(3), 'subject': X.maths4, 'why': 2, 'staff': X.office, 'created': 1});
     insertRow(db, 'exam_takers', {'exam': supp, 'student': x.kid(1), 'subject': X.maths4, 'why': 3, 'staff': X.office, 'created': 1});
     db.touch({'exams', 'exam_setups', 'exam_rules', 'exam_takers'});
-    await pumpPage(t, x.s, AutoExamPage(exam: _hex(supp)), size: const Size(1280, 900));
-    expect(find.text('Supplementary exam'), findsWidgets);
+    await pumpPage(t, x.s, ExamPage(exam: _hex(supp)), size: const Size(1280, 900));
+    expect(find.textContaining('Supplementary exam'), findsWidgets);
     expect(find.textContaining('only for the students on the list'), findsOneWidget);
     expect(find.text('A SECOND CHANCE'), findsOneWidget);
     await t.pump(const Duration(seconds: 8));
@@ -427,7 +427,7 @@ void changingASource() {
     insertRow(s.db, 'exam_rules', {'exam': top, 'type': 2, 'staff': X.office, 'created': 1, 'updated': 1});
     insertRow(s.db, 'exam_sources', {'exam': top, 'source': bytesOf(exam), 'weight': 5000, 'position': 0});
     s.db.touch({'exams', 'exam_rules', 'exam_sources'});
-    await pumpPage(t, s, KeptResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(390, 900));
+    await pumpPage(t, s, FillResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(390, 900));
     await t.tap(find.bySemanticsLabel(RegExp('Blue Kid 5, English')));
     await t.pump();
     await t.enterText(find.byType(EditableText).last, '48');

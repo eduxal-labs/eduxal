@@ -1,7 +1,6 @@
 // Found in the review of the timetable work: lists hold only the students taught (each of two teachers of a joint subject has their own), a
 // teacher of an older school and a guardian see only what is theirs, a joint lesson is one lesson on Today, "Only" says what it does to the
 // other days, a kept joint lesson that is no longer whole is placed again, and a subject of the school can be copied and removed.
-import 'package:eduxal_core/eduxal_core.dart' show ExSelect;
 import 'dart:convert';
 
 import 'package:eduxal_school/content/pins.dart' show classPicks;
@@ -10,7 +9,7 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/takes.dart';
 import 'package:eduxal_school/screens/children_data.dart' show Kid, weekOf;
 import 'package:eduxal_school/screens/classes_data.dart' show pupils, streamSize, subjectHasExams;
-import 'package:eduxal_school/screens/exam_marks.dart' show addPaper;
+import 'package:eduxal_school/exams/exam_setup.dart' show ExamSetupPage;
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/screens/subjects.dart';
 import 'package:eduxal_school/screens/today.dart' show myDay;
@@ -19,7 +18,7 @@ import 'package:eduxal_school/timetable/rules_page.dart';
 import 'package:eduxal_school/timetable/solver.dart';
 import 'package:eduxal_school/timetable/tt_data.dart' as tt;
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:material_ui/material_ui.dart' show Builder, Key, Size, SizedBox, Text, TextButton;
+import 'package:material_ui/material_ui.dart' show Key, Size, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'solver_test.dart' show bells;
@@ -71,14 +70,9 @@ void main() {
     final s = await withStudents();
     expect(subjectHasExams(s.db, hexOf(Ids.swim)), isFalse);
     expect(subjectHasExams(s.db, hexOf(Ids.maths)), isTrue);
-    insertRow(s.db, 'exams', {'id': idOf(260), 'name': 'End', 'term': Ids.term, 'starts': now0, 'ends': now0, 'status': 0, 'created': now0, 'updated': now0});
-    final exam = s.db.first('SELECT * FROM exams')!;
-    await pumpPage(t, s, Builder(builder: (c) => TextButton(onPressed: () => addPaper(c, exam: exam), child: const Text('go'))), size: const Size(1280, 900));
-    await t.tap(find.text('go'));
-    await t.pumpAndSettle();
-    await t.tap(find.byType(ExSelect<String>));
-    await t.pumpAndSettle();
-    expect(find.textContaining('English'), findsWidgets, reason: 'the list of papers is open');
+    await pumpPage(t, s, const ExamSetupPage(), size: const Size(1280, 1400));
+    // the school has one grade with classes, so it is open: its subjects are there
+    expect(find.textContaining('English'), findsWidgets, reason: 'the subjects of the grade are open');
     expect(find.textContaining('Swimming'), findsNothing);
     await t.pumpWidget(const SizedBox());
   });

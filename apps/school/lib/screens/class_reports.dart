@@ -1,0 +1,309 @@
+// Report cards by class for one exam (or the term report): how far the results and comments are, publishing them (guardians are told, so it always asks first), and one
+// class's reports with each student's mean and position. Reports stay live after publishing: a corrected mark updates the mean and position.
+// The exam list does not show them any more: they are reached from the grade and class pages.
+
+import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:eduxal_school/ui/icons.dart';
+
+import '../data/db.dart';
+import '../data/ids.dart';
+import '../exams/types_data.dart';
+import '../proto/actions.pb.dart';
+import '../ui/kit.dart';
+import '../ui/lists.dart';
+import '../ui/scope.dart';
+import 'office_b_common.dart';
+
+/// Reports of one class for one exam (or the term report when exam is null).
+class ReportSet {
+  ReportSet({
+    required this.term,
+    required this.exam,
+    required this.examName,
+    required this.stream,
+    required this.cls,
+    required this.students,
+    required this.reports,
+    required this.results,
+    required this.comments,
+    required this.published,
+  });
+  final Object? term;
+  final Object? exam;
+  final String examName;
+  final Object? stream;
+  final String cls;
+  final int students;
+  final int reports;
+  final int results;
+  final int comments;
+  final int published;
+
+  bool get allPublished => reports > 0 && published >= reports;
+  int get missingComments => reports - comments;
+  bool get marking => results < students;
+  bool get ready => !allPublished && !marking && missingComments == 0 && reports > 0;
+  String get state => allPublished
+      ? 'Published'
+      : marking
+      ? 'Marking'
+      : missingComments > 0
+      ? 'Waiting for ${plural(missingComments, 'comment')}'
+      : 'Ready';
+  Tint get tint => allPublished
+      ? Tint.teal
+      : ready
+      ? Tint.ink
+      : Tint.amber;
+  int get toPublish => reports - published;
+}
+
+List<ReportSet> reportSets(Db db, Object? term) {
+  final out = <ReportSet>[];
+  for (final r in db.select(
+    '''SELECT r.exam, r.stream, e.name AS ename, count(*) AS n, sum(r.mean IS NOT NULL) AS res,
+              sum(r.comment IS NOT NULL AND r.comment != '') AS com, sum(r.status = 1) AS pub,
+              (SELECT count(*) FROM placements p WHERE p.stream = r.stream AND p."left" IS NULL) AS size
+       FROM reports r LEFT JOIN exams e ON e.id = r.exam
+       WHERE r.term = ? GROUP BY r.exam, r.stream ORDER BY e.starts, r.exam''',
+    [term],
+  )) {
+    final size = (r['size'] as int?) ?? 0;
+    out.add(
+      ReportSet(
+        term: term,
+        exam: r['exam'],
+        examName: (r['ename'] as String?) ?? 'Term report',
+        stream: r['stream'],
+        cls: streamLabel(db, r['stream']),
+        students: size == 0 ? (r['n'] as int) : size,
+        reports: r['n'] as int,
+        results: (r['res'] as int?) ?? 0,
+        comments: (r['com'] as int?) ?? 0,
+        published: (r['pub'] as int?) ?? 0,
+      ),
+    );
+  }
+  out.sort((a, b) => a.examName == b.examName ? a.cls.compareTo(b.cls) : 0);
+  return out;
+}
+
+/// Publish a list of ready class report sets after a confirm that says guardians are told.
+Future<bool> publishSets(BuildContext context, List<ReportSet> sets) async {
+  if (sets.isEmpty) return false;
+  final s = School.of(context);
+  final count = sets.fold<int>(0, (a, x) => a + x.toPublish);
+  final names = joinNames([for (final x in sets) x.cls]);
+  final kind = sets.first.examName;
+  final ok = await confirm(
+    context,
+    title: 'Publish ${kind.toLowerCase()} reports?',
+    body: 'Who: $names · ${plural(count, 'student')}.\n\nGuardians are told and can see marks, rank and comments. You can unpublish later.',
+    yes: 'Publish',
+  );
+  if (!ok) return false;
+  final now = DateTime.now().millisecondsSinceEpoch;
+  for (final x in sets) {
+    s.sync.act(
+      'reports',
+      'publish_all',
+      ReportsPublishAll(term: x.term as List<int>?, exam: x.exam as List<int>?, stream: x.stream as List<int>?),
+      what: 'Published ${x.cls} ${x.examName.toLowerCase()} reports',
+      local: (l) {
+        for (final r in s.db.select('SELECT id FROM reports WHERE term = ? AND stream = ? AND exam IS ? AND status = 0', [x.term, x.stream, x.exam])) {
+          upd(l, s.db, 'reports', {'id': r['id'], 'status': 1, 'published': now, 'updated': now});
+        }
+      },
+    );
+  }
+  done('${plural(count, 'report')} published. Guardians are being told.', offline: !s.sync.online);
+  return true;
+}
+
+/// One class's reports: each student with mean, position and whether the comment is in.
+class ClassReportsPage extends StatelessWidget {
+  const ClassReportsPage({super.key, required this.set});
+  final ReportSet set;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    return SchoolWatch<(List<Map<String, Object?>>, ReportSet?)>(
+      tables: const {'reports', 'students', 'bands'},
+      query: (db, s) {
+        final rows = db.select(
+          '''SELECT r.id, r.mean, r.rank, r.cohort, r.comment, r.remark, r.status, r.published, st.id AS sid, st.name, st.number, b.label AS band
+             FROM reports r JOIN students st ON st.id = r.student LEFT JOIN bands b ON b.id = r.band
+             WHERE r.term = ? AND r.stream = ? AND r.exam IS ? ORDER BY r.rank IS NULL, r.rank, st.name''',
+          [set.term, set.stream, set.exam],
+        );
+        final now = reportSets(db, set.term).where((x) => sameId(x.stream, set.stream) && hexOf(x.exam) == hexOf(set.exam)).firstOrNull;
+        return (rows, now);
+      },
+      builder: (context, v) {
+        final (rows, cur) = v;
+        final x = cur ?? set;
+        final missing = rows.where((r) => (r['comment'] as String?)?.isNotEmpty != true).toList();
+        final canAll = s.access.anywhere('reports', 'publish_all') && x.ready;
+        final canOne = s.access.anywhere('reports', 'publish');
+        final canUnpublish = s.access.anywhere('reports', 'unpublish');
+        final canRemark = s.access.anywhere('reports', 'remark');
+        String mean(Object? m) => m == null ? 'No marks yet' : 'Mean ${((m as int) / 100).toStringAsFixed(0)}%';
+        String pos(Map<String, Object?> r) => r['rank'] == null ? '' : '${r['rank']} of ${r['cohort']}';
+        return DetailPage(
+          kind: 'Class reports',
+          hero: DetailHero(
+            leading: const HeroIcon(Icons.groups_outlined),
+            title: '${x.cls} · ${x.examName}',
+            subtitle: [if (x.exam != null && examTypeOf(s.db.first('SELECT type FROM exams WHERE id = ?', [x.exam])) != typeWritten) typeName(examTypeOf(s.db.first('SELECT type FROM exams WHERE id = ?', [x.exam]))), 'Reports'].join(' · '),
+            chips: [ToneChip(x.state, tone: x.allPublished ? Tone.ok : (x.marking ? Tone.wait : Tone.info))],
+            closeRoom: false,
+          ),
+          attention: [
+            if (missing.isNotEmpty) (text: '${plural(missing.length, 'comment')} missing: the class teacher writes them', tone: Tone.wait),
+            if (x.marking) (text: '${x.students - x.results} results still to come in', tone: Tone.wait),
+          ],
+          actions: [
+            if (canAll) Tip(icon: LucideIcons.send, label: 'Publish', primary: true, onPressed: () => publishSets(context, [x])),
+          ],
+          facts: [
+            KeyFact('Results in', '${x.results} of ${x.students}', tone: x.marking ? Tone.wait : Tone.ok),
+            KeyFact('Comments', '${x.comments} of ${x.reports}', tone: x.missingComments > 0 ? Tone.wait : Tone.ok),
+            KeyFact('Published', '${x.published} of ${x.reports}', tone: x.allPublished ? Tone.ok : null),
+            KeyFact('To publish', '${x.toPublish}'),
+          ],
+          children: [
+            if (missing.isNotEmpty)
+              Group(
+                title: 'Comments missing',
+                count: missing.length,
+                children: [for (final r in missing) Item(icon: Icons.edit_note, tint: Tint.amber, title: (r['name'] as String?) ?? '', meta: 'The class teacher writes this')],
+              ),
+            const SizedBox(height: 22),
+            TableGroup(
+              title: 'Students',
+              cols: const [Col('Student', 3), Col('Mean', 2), Col('Position', 2), Col('Comment', 2), Col('State', 2)],
+              rows: [
+                for (final r in rows)
+                  Row4(
+                    [
+                      (r['name'] as String?) ?? '',
+                      r['mean'] == null ? '—' : '${((r['mean'] as int) / 100).toStringAsFixed(0)}%${r['band'] == null ? '' : ' · ${r['band']}'}',
+                      pos(r).isEmpty ? '—' : pos(r),
+                      (r['comment'] as String?)?.isNotEmpty == true ? 'Written' : 'Missing',
+                      r['status'] == 1 ? 'Published' : 'Draft',
+                    ],
+                    title: (r['name'] as String?) ?? '',
+                    meta: [mean(r['mean']), if (pos(r).isNotEmpty) pos(r), if ((r['comment'] as String?)?.isNotEmpty != true) 'comment missing'].join(' · '),
+                    right: r['status'] == 1 ? 'Published' : null,
+                    rightTint: Tint.teal,
+                    icon: Icons.person_outline,
+                    leading: PersonPhoto(kind: PersonKind.student, id: hexOf(r['sid']), name: (r['name'] as String?) ?? '', size: 36),
+                    tint: r['status'] == 1 ? Tint.teal : Tint.muted,
+                    onTap: canOne || canUnpublish || canRemark ? () => _open(context, r) : null,
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Note(
+                missing.isEmpty ? 'Every comment is in. Publishing tells guardians.' : 'Reports can be published for the whole class once every comment is in.',
+                tint: Tint.muted,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// One report: publish, unpublish or write the head teacher's remark, whichever the person may do.
+  Future<void> _open(BuildContext context, Map<String, Object?> r) async {
+    final a = School.of(context).access;
+    final name = (r['name'] as String?) ?? 'Report';
+    final published = r['status'] == 1;
+    final hasComment = (r['comment'] as String?)?.isNotEmpty == true;
+    final remark = (r['remark'] as String?) ?? '';
+    final options = <(String, String, String?)>[
+      if (!published && a.anywhere('reports', 'publish'))
+        ('publish', 'Publish', hasComment ? 'Guardians are told and can see it' : 'The class teacher\'s comment is still missing'),
+      if (published && a.anywhere('reports', 'unpublish')) ('unpublish', 'Unpublish', 'Guardians no longer see it until it is published again'),
+      if (a.anywhere('reports', 'remark')) ('remark', remark.isEmpty ? 'Write the head teacher\'s remark' : 'Change the head teacher\'s remark', remark.isEmpty ? null : remark),
+    ];
+    if (options.isEmpty) return;
+    final pick = await pickOne<String>(context, title: name, options: options);
+    if (pick == null || !context.mounted) return;
+    if (pick == 'publish') {
+      if (!hasComment) {
+        return inform(context, title: 'Not ready to publish', body: '$name\'s report has no class teacher comment yet. The class teacher writes it first.');
+      }
+      return _publishOne(context, r);
+    }
+    if (pick == 'unpublish') return _unpublish(context, r);
+    return _remark(context, r);
+  }
+
+  Future<void> _unpublish(BuildContext context, Map<String, Object?> r) async {
+    final s = School.of(context);
+    final name = (r['name'] as String?) ?? 'this student';
+    if (!await confirm(context, title: 'Unpublish $name\'s report?', body: 'Guardians stop seeing it until it is published again. Marks and comments stay.', yes: 'Unpublish')) {
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    s.sync.act(
+      'reports',
+      'unpublish',
+      ReportsUnpublish(id: r['id'] as List<int>),
+      what: 'Unpublished $name\'s report',
+      local: (l) => upd(l, s.db, 'reports', {'id': r['id'], 'status': 0, 'published': null, 'updated': now}),
+    );
+    done('Report unpublished.', offline: !s.sync.online);
+  }
+
+  Future<void> _remark(BuildContext context, Map<String, Object?> r) async {
+    final s = School.of(context);
+    final name = (r['name'] as String?) ?? 'this student';
+    final ok = await openForm(
+      context,
+      title: 'Head teacher\'s remark',
+      intro: 'On $name\'s report, below the class teacher\'s comment. Leave it empty to take it off.',
+      submit: 'Save',
+      fields: [FieldSpec('remark', 'Remark', type: FieldType.textarea, value: (r['remark'] as String?) ?? '', max: 500)],
+      onSubmit: (v) async {
+        final text = (v.text('remark') ?? '').trim();
+        final now = DateTime.now().millisecondsSinceEpoch;
+        s.sync.act(
+          'reports',
+          'remark',
+          ReportsRemark(id: r['id'] as List<int>, remark: text),
+          what: 'Wrote the remark on $name\'s report',
+          local: (l) => upd(l, s.db, 'reports', {'id': r['id'], 'remark': text.isEmpty ? null : text, 'updated': now}),
+        );
+      },
+    );
+    if (ok) done('Remark saved.', offline: !s.sync.online);
+  }
+
+  Future<void> _publishOne(BuildContext context, Map<String, Object?> r) async {
+    final s = School.of(context);
+    final name = (r['name'] as String?) ?? 'this student';
+    final ok = await confirm(
+      context,
+      title: 'Publish $name\'s report?',
+      body: 'Their guardians are told and can see marks, rank and comments. You can unpublish later.',
+      yes: 'Publish',
+    );
+    if (!ok) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    s.sync.act(
+      'reports',
+      'publish',
+      ReportsPublish(id: r['id'] as List<int>),
+      what: 'Published $name\'s report',
+      local: (l) => upd(l, s.db, 'reports', {'id': r['id'], 'status': 1, 'published': now, 'updated': now}),
+    );
+    done('Report published. Guardians are being told.', offline: !s.sync.online);
+  }
+}
+

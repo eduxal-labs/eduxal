@@ -14,7 +14,7 @@ import '../screens/office_b_common.dart' show Field, sheet;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'exam_data.dart';
-import 'kept_page.dart';
+import 'exam_page.dart';
 import 'steps_page.dart';
 import 'types_data.dart';
 
@@ -224,7 +224,7 @@ class _SuppSetupPageState extends State<SuppSetupPage> {
     done(widget.exam == null ? '$name is ready.' : 'Saved.', offline: !s.sync.online);
     if (!mounted) return;
     if (widget.exam == null) {
-      goReplace<void, void>(context, _kind == kindKept ? KeptExamPage(exam: hexOf(id)) : ExamStepsPage(exam: hexOf(id)));
+      goReplace<void, void>(context, _kind == kindKept ? ExamPage(exam: hexOf(id)) : ExamStepsPage(exam: hexOf(id)));
     } else {
       Navigator.of(context).maybePop();
     }

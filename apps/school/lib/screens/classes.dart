@@ -135,7 +135,7 @@ class ClassesScreen extends StatelessWidget {
                     tint: p.entered >= p.students ? Tint.teal : Tint.amber,
                     title: p.title,
                     meta: '${p.streamName} · ${p.entered} of ${p.students} marks in',
-                    onTap: () => openPaperMarks(context, paper: p.paper, stream: p.stream, old: () => PaperMarksPage(paper: p.paper, stream: p.stream)),
+                    onTap: () => openPaperMarks(context, paper: p.paper, stream: p.stream),
                   ),
               ],
             ),

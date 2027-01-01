@@ -4,13 +4,13 @@ import 'dart:ui' show Size;
 
 import 'package:eduxal_school/data/access.dart';
 import 'package:eduxal_school/data/ids.dart';
-import 'package:eduxal_school/exams/auto_exam.dart';
+import 'package:eduxal_school/exams/exam_page.dart';
 import 'package:eduxal_school/exams/exam_data.dart';
 import 'package:eduxal_school/exams/generate_exam.dart';
-import 'package:eduxal_school/exams/kept_page.dart';
+import 'package:eduxal_school/exams/fill_results.dart';
 import 'package:eduxal_school/exams/new_exam.dart';
 import 'package:eduxal_school/exams/switch_kind.dart';
-import 'package:eduxal_school/screens/exam_marks.dart';
+import 'package:eduxal_school/screens/office_exams.dart' show ExamsArea;
 import 'package:flutter/widgets.dart' show Builder, EditableText, GestureDetector, SizedBox, Text;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,7 +29,7 @@ void main() {
     s0.db.execute('UPDATE allocations SET teacher = ? WHERE stream = ? AND subject = ?', [bytesOf(meHex), X.blue, X.maths4]);
     s0.db.touch({'allocations', 'users', 'teachers'});
     final me = holding(s0, [('exam_work', 'enter', null), ('results', 'score', Rel.teaches), ('exam_entries', 'view', Rel.teaches)]);
-    await pumpPage(t, me, KeptResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(500, 1400));
+    await pumpPage(t, me, FillResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(500, 1400));
     expect(find.textContaining('You type results only for the subjects and classes you teach'), findsNothing, reason: 'they teach one of them');
     // Mathematics is theirs: it takes typing; English is not: tapping does nothing
     await t.tap(find.bySemanticsLabel(RegExp('Blue Kid 1, English')));
@@ -50,14 +50,14 @@ void main() {
     s0.db.execute('UPDATE allocations SET teacher = ?', [X.ben]);
     s0.db.touch({'allocations'});
     final nobody = holding(none, [('exam_work', 'enter', null), ('results', 'score', Rel.teaches)]);
-    await pumpPage(t, nobody, KeptResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(500, 1400));
+    await pumpPage(t, nobody, FillResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(500, 1400));
     expect(find.textContaining('You can look at these results'), findsOneWidget);
   });
 
   testWidgets('a mark someone else changed while you typed is asked about: theirs or yours; both stay in the history', (t) async {
     final (s, who) = await examSchool();
     final exam = keptExam(s.db);
-    await pumpPage(t, s, KeptResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(500, 1400));
+    await pumpPage(t, s, FillResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(500, 1400));
     await t.tap(find.bySemanticsLabel(RegExp('Blue Kid 1, Mathematics')));
     await t.pump();
     await t.enterText(find.byType(EditableText), '70');
@@ -81,7 +81,7 @@ void main() {
     final (s, _) = await examSchool();
     s.sync.forceOnline = false;
     final exam = keptExam(s.db);
-    await pumpPage(t, s, KeptResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(500, 1400));
+    await pumpPage(t, s, FillResultsPage(exam: exam, stream: hx(X.blue)), size: const Size(500, 1400));
     await t.tap(find.bySemanticsLabel(RegExp('Blue Kid 2, English')));
     await t.pump();
     await t.enterText(find.byType(EditableText), '41');
@@ -95,18 +95,19 @@ void main() {
     await t.pump(const Duration(seconds: 8));
   });
 
-  testWidgets('an exam made one paper at a time is as it was: its page lets papers be added; one with a kind sets them in its steps', (t) async {
+  testWidgets('an exam made one paper at a time has the same page: Edit sets its papers; one the app makes goes on with its steps', (t) async {
     final (s, _) = await examSchool();
     final now = DateTime.now().millisecondsSinceEpoch;
     insertRow(s.db, 'exams', {'id': eid(700), 'name': 'Old', 'term': X.term, 'starts': now, 'ends': now + 86400000, 'status': 0, 'staff': X.office, 'created': now, 'updated': now});
     s.db.touch({'exams'});
     await pumpPage(t, s, ExamPage(exam: hexOf(eid(700))), size: const Size(500, 1400));
-    expect(find.text('Add'), findsWidgets);
     expect(find.text('Edit'), findsWidgets);
+    expect(find.text('Go on'), findsNothing);
+    expect(find.textContaining('No grades or subjects yet'), findsOneWidget);
     s.db.execute('UPDATE exams SET kind = 1 WHERE id = ?', [eid(700)]);
     s.db.touch({'exams'});
     await pumpPage(t, s, ExamPage(exam: hexOf(eid(700))), size: const Size(500, 1400));
-    expect(find.text('Add'), findsNothing);
+    expect(find.text('Go on'), findsWidgets);
     await t.pump(const Duration(seconds: 2));
   });
 
@@ -117,7 +118,7 @@ void main() {
     final now = DateTime.now().millisecondsSinceEpoch;
     insertRow(s.db, 'exams', {'id': eid(701), 'name': 'Old', 'term': X.term, 'starts': now, 'ends': now + 1, 'status': 0, 'staff': X.office, 'created': now, 'updated': now});
     s.db.touch({'exams'});
-    for (final (id, page) in [(hexOf(eid(900)), KeptExamPage), (auto, AutoExamPage), (hexOf(eid(701)), ExamPage)]) {
+    for (final (id, page) in [(hexOf(eid(900)), ExamPage), (auto, ExamPage), (hexOf(eid(701)), ExamPage)]) {
       await t.pumpWidget(const SizedBox());
       await pumpPage(t, s, Builder(builder: (c) => GestureDetector(onTap: () => openExam(c, id), child: const Text('open'))), size: const Size(500, 900));
       await t.tap(find.text('open'));
@@ -150,19 +151,20 @@ void main() {
     await t.pump(const Duration(seconds: 8));
   });
 
-  testWidgets('the plus offers the two kinds only to someone who may start one; others get what they had', (t) async {
+  testWidgets('the plus offers the two kinds, and only to someone who may start an exam', (t) async {
     final (s, _) = await examSchool();
     await pumpPage(t, s, Builder(builder: (c) => GestureDetector(onTap: () => startNewExam(c, term: X.term, termName: 'Term 1'), child: const Text('plus'))), size: const Size(500, 900));
     await t.tap(find.text('plus'));
     await t.pumpAndSettle();
     expect(find.text('I keep the results'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
-    final old = holding(s, [('exams', 'create', null)]);
-    await pumpPage(t, old, Builder(builder: (c) => GestureDetector(onTap: () => startNewExam(c, term: X.term, termName: 'Term 1'), child: const Text('plus'))), size: const Size(500, 900));
-    await t.tap(find.text('plus'));
-    await t.pumpAndSettle();
-    expect(find.text('I keep the results'), findsNothing);
-    expect(find.text('New exam'), findsWidgets, reason: 'the old form');
+    // someone who may not start exams is not offered the + at all
+    final old = holding(s, [('exams', 'create', null), ('exams', 'delete', null)]);
+    await pumpPage(t, old, const ExamsArea(), size: const Size(500, 900));
+    expect(find.byTooltip('New exam'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await pumpPage(t, s, const ExamsArea(), size: const Size(500, 900));
+    expect(find.byTooltip('New exam'), findsOneWidget);
   });
 
   testWidgets('the timetable is made on the device, looked at, and saved in two actions; made again it keeps what is fixed', (t) async {
@@ -184,7 +186,7 @@ void main() {
     expect(queued(s.db).map((q) => q.$1), ['exam_work.papers', 'exam_work.timetable']);
     expect(s.db.count('SELECT count(*) FROM exam_sittings'), 6);
     expect(s.db.count('SELECT count(*) FROM exam_duties WHERE invigilator IS NULL'), 0);
-    expect(find.byType(AutoExamPage), findsOneWidget);
+    expect(find.byType(ExamPage), findsOneWidget);
     await t.pump(const Duration(seconds: 8));
   });
 }

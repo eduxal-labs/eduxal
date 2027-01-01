@@ -3,11 +3,11 @@
 import 'dart:ui' show Size;
 import 'package:flutter/foundation.dart' show FlutterError;
 
-import 'package:eduxal_school/exams/auto_exam.dart';
+import 'package:eduxal_school/exams/exam_page.dart';
 import 'package:eduxal_school/exams/exam_papers.dart';
 import 'package:eduxal_school/exams/kept_import.dart';
-import 'package:eduxal_school/exams/kept_page.dart';
-import 'package:eduxal_school/exams/kept_setup.dart';
+import 'package:eduxal_school/exams/fill_results.dart';
+import 'package:eduxal_school/exams/exam_setup.dart';
 import 'package:eduxal_school/exams/new_exam.dart';
 import 'package:eduxal_school/exams/plan.dart';
 import 'package:eduxal_school/exams/steps_ctl.dart';
@@ -35,14 +35,14 @@ void main() {
         StepsCtl ctl(int step) => StepsCtl(s, term: hx(X.term), plan: startingPlan(s.db, termNumber: 1), name: 'End of term', starts: mon, ends: mon + 18 * 86400000, step: step);
         final pages = <String, Widget Function()>{
           'kind': () => NewExamPage(term: hx(X.term), termName: 'Term 1'),
-          'kept setup': () => const KeptSetupPage(),
-          'kept page': () => KeptExamPage(exam: kept),
-          'results class': () => KeptResultsPage(exam: kept, stream: hx(X.blue)),
-          'results subject': () => KeptResultsPage(exam: kept, stream: hx(X.blue), paper: paperId(0), view: 1),
-          'results student': () => KeptResultsPage(exam: kept, stream: hx(X.blue), student: hx(who['Blue']![0]), view: 2),
+          'kept setup': () => const ExamSetupPage(),
+          'kept page': () => ExamPage(exam: kept),
+          'results class': () => FillResultsPage(exam: kept, stream: hx(X.blue)),
+          'results subject': () => FillResultsPage(exam: kept, stream: hx(X.blue), paper: paperId(0), view: 1),
+          'results student': () => FillResultsPage(exam: kept, stream: hx(X.blue), student: hx(who['Blue']![0]), view: 2),
           'import': () => KeptImportPage(exam: kept),
           for (var i = 0; i < 8; i++) 'step ${i + 1}': () => ExamStepsPage(ctl: ctl(i)),
-          'auto page': () => AutoExamPage(exam: auto),
+          'auto page': () => ExamPage(exam: auto),
           'timetable': () => ExamTimetablePage(exam: auto),
           'papers': () => ExamPapersPage(exam: auto),
         };
@@ -73,7 +73,7 @@ void main() {
   testWidgets('on a phone the cells of the results table and the calendar days are at least 44 pixels', (t) async {
     final (s, _) = await examSchool();
     final kept = keptExam(s.db);
-    await pumpPage(t, s, KeptResultsPage(exam: kept, stream: hx(X.blue)), size: const Size(320, 900));
+    await pumpPage(t, s, FillResultsPage(exam: kept, stream: hx(X.blue)), size: const Size(320, 900));
     final cell = t.getSize(find.bySemanticsLabel(RegExp('Blue Kid 1, Mathematics')));
     expect(cell.height, greaterThanOrEqualTo(44));
     expect(cell.width, greaterThanOrEqualTo(44));

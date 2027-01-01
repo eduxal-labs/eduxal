@@ -29,12 +29,15 @@ bool canRequest(SchoolCtx s) => s.access.anywhere('purchases', 'create');
 
 /// The requests of one part of the school this person may see, newest first, with the way to make one.
 class AreaRequests extends StatelessWidget {
-  const AreaRequests({super.key, required this.area});
+  const AreaRequests({super.key, required this.area, this.add = true});
   final String area;
+
+  /// The page has a + of its own (the floating button), so the list and its empty state carry none.
+  final bool add;
 
   @override
   Widget build(BuildContext context) {
-    final can = canRequest(School.of(context));
+    final can = canRequest(School.of(context)) && add;
     return SchoolWatch<List<Map<String, Object?>>>(
       tables: const {'purchases', 'needs', 'users'},
       query: (db, s) => db.select('SELECT p.*, u.name AS rname FROM purchases p LEFT JOIN users u ON u.id = p.requester WHERE p.area = ? ORDER BY p.created DESC LIMIT 100', [area]),
@@ -43,7 +46,7 @@ class AreaRequests extends StatelessWidget {
           return EmptyPage(
             icon: Icons.assignment_outlined,
             title: 'No requests yet',
-            body: 'Ask finance for what ${requestAreas[area]!.name} needs. You see who approved it, who paid it out and when it arrived.',
+            body: 'Ask finance for what ${requestAreas[area]!.name} needs. You see who approved it, who paid it out and when it arrived.${canRequest(School.of(context)) && !add ? ' Tap + to make a request.' : ''}',
             addIcon: can ? Icons.add : null,
             addLabel: can ? 'New request' : null,
             onAdd: can ? () => newPurchase(context, area: area) : null,

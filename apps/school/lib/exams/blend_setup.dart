@@ -12,7 +12,7 @@ import '../proto/actions.pb.dart';
 import '../screens/office_b_common.dart' show Field;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
-import 'blend_page.dart';
+import 'exam_page.dart';
 import 'exam_data.dart';
 import 'types_data.dart';
 
@@ -207,7 +207,7 @@ class _BlendSetupPageState extends State<BlendSetupPage> {
     done(widget.exam == null ? '$name is ready.' : 'Saved.', offline: !s.sync.online);
     if (!mounted) return;
     if (widget.exam == null) {
-      goReplace<void, void>(context, BlendExamPage(exam: hexOf(id)));
+      goReplace<void, void>(context, ExamPage(exam: hexOf(id)));
     } else {
       Navigator.of(context).maybePop();
     }
