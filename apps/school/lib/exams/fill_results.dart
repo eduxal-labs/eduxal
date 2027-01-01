@@ -210,23 +210,38 @@ class _FillResultsPageState extends State<FillResultsPage> {
           }
         }
 
+        final classPick = ExSelect<String>(
+          label: 'Class',
+          choices: [for (final c in classes) ExChoice(c.id, c.name)],
+          value: stream,
+          onChanged: (v) => _go(() => _stream = v),
+        );
+        final otherPick = _view == 1 && here.isNotEmpty
+            ? ExSelect<String>(label: 'Subject', choices: [for (final p in here) ExChoice(p.id, p.title)], value: paper, onChanged: (v) => _go(() => _paper = v))
+            : (_view == 2 && kids.isNotEmpty ? ExSelect<String>(label: 'Student', choices: [for (final k in kids) ExChoice(k.id, k.name, hint: 'Adm ${k.number}')], value: student, onChanged: (v) => _go(() => _student = v)) : null);
+        // how many of these are in: for a subject of a class, the students; for a student, the subjects
+        var got = 0, want = 0;
+        if (cls != null && _view == 1 && here.isNotEmpty) {
+          final p = here.firstWhere((x) => x.id == paper, orElse: () => here.first);
+          for (final k in kids) {
+            if (!takesIt(k.id, p)) continue;
+            want++;
+            if (!(d.saved[cellKey(k.id, p.id)]?.empty ?? true)) got++;
+          }
+        }
         final pickers = <Widget>[
           Segments<int>(items: const [(0, 'Class'), (1, 'Subject'), (2, 'Student')], value: _view, onChanged: (v) => _go(() => _view = v)),
           const SizedBox(height: 14),
-          ExSelect<String>(
-            label: 'Class',
-            choices: [for (final c in classes) ExChoice(c.id, c.name)],
-            value: stream,
-            onChanged: (v) => _go(() => _stream = v),
-          ),
-          if (_view == 1 && here.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            ExSelect<String>(label: 'Subject', choices: [for (final p in here) ExChoice(p.id, p.title)], value: paper, onChanged: (v) => _go(() => _paper = v)),
-          ],
-          if (_view == 2 && kids.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            ExSelect<String>(label: 'Student', choices: [for (final k in kids) ExChoice(k.id, k.name, hint: 'Adm ${k.number}')], value: student, onChanged: (v) => _go(() => _student = v)),
-          ],
+          // the two choices side by side when there is room, one above the other when there is not
+          if (otherPick == null)
+            classPick
+          else
+            LayoutBuilder(
+              builder: (c, box) => box.maxWidth >= 340 && MediaQuery.textScalerOf(c).scale(15) <= 19
+                  ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: classPick), const SizedBox(width: 12), Expanded(child: otherPick)])
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [classPick, const SizedBox(height: 14), otherPick]),
+            ),
+          if (want > 0) Padding(padding: const EdgeInsets.only(top: 12), child: Text(got >= want ? 'All $want are in.' : '$got of $want in.', style: Ex.text(size: 13.5, weight: FontWeight.w600, color: got >= want ? Ex.tealInk : Ex.amberInk))),
         ];
         final pending = _edits.length;
         return PopScope(

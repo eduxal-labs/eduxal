@@ -140,8 +140,8 @@ void main() {
     s.db.execute('DELETE FROM exam_sittings');
     expect(switchPlan(s, auto, kindKept).allowed, isTrue);
     expect(switchPlan(s, auto, kindKept).words, contains('draft'));
-    await pumpPage(t, s, SwitchKindRow(exam: kept), size: const Size(500, 600));
-    await t.tap(find.text('Let the app make it'));
+    await pumpPage(t, s, Builder(builder: (c) => GestureDetector(onTap: () => switchKind(c, kept, kindAutomatic), child: const Text('switch'))), size: const Size(500, 600));
+    await t.tap(find.text('switch'));
     await t.pumpAndSettle();
     expect(find.text('Let the app make Mid term?'), findsOneWidget);
     await t.tap(find.text('Change it'));

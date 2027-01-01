@@ -111,11 +111,7 @@ class _SubjectsStepState extends State<SubjectsStep> {
                         c.changed();
                       },
                     ),
-                  if (c.plan.grades.length > 1)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 4), child: Tip(icon: Icons.copy_outlined, label: 'Copy', hint: '${names[g] ?? 'Grade'}: copy these papers to other grades', onPressed: () => _copy(context, g, names))),
-                    ),
+                  if (c.plan.grades.length > 1) Item(icon: Icons.copy_outlined, tint: Tint.muted, title: 'Copy these papers to other grades', onTap: () => _copy(context, g, names)),
                 ]),
               ),
           ],

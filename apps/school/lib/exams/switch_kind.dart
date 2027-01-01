@@ -3,7 +3,6 @@
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
@@ -59,32 +58,4 @@ Future<void> switchKind(BuildContext context, String exam, int to) async {
     },
   );
   done('$name is now ${to == kindKept ? 'a kept exam' : 'made by the app'}.', offline: !s.sync.online);
-}
-
-/// The row on an exam's page that offers the other kind.
-class SwitchKindRow extends StatelessWidget {
-  const SwitchKindRow({super.key, required this.exam});
-  final String exam;
-  @override
-  Widget build(BuildContext context) {
-    final s = School.of(context);
-    final row = s.db.first('SELECT kind, type FROM exams WHERE id = ?', [bytesOf(exam)]);
-    final kind = examKind(row);
-    final to = kind == kindKept ? kindAutomatic : kindKept;
-    final blend = isBlendType(examTypeOf(row));
-    final p = switchPlan(s, exam, to);
-    return Group(
-      title: 'Kind of exam',
-      top: 8,
-      children: [
-        Item(
-          icon: Icons.swap_horiz,
-          title: to == kindKept ? (blend ? 'Keep the marks yourselves' : 'Keep the results yourselves') : (blend ? 'Let the app work them out' : 'Let the app make it'),
-          meta: p.allowed ? 'Nothing is lost. Tap to see what happens.' : p.words,
-          tint: p.allowed ? Tint.ink : Tint.muted,
-          onTap: () => switchKind(context, exam, to),
-        ),
-      ],
-    );
-  }
 }

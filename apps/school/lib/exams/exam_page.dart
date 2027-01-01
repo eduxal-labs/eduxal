@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../analytics/ui/analysis_page.dart' show openAnalysis;
+import '../data/db.dart';
 import '../data/ids.dart';
 import '../screens/exam_marks.dart' show examStates;
 import '../screens/office_b_common.dart' show Field, dateRange, longDate, sheet;
@@ -122,13 +123,13 @@ class _Body extends StatelessWidget {
       if (readySets > 0) Tip(icon: Icons.campaign_outlined, label: 'Publish', onPressed: () => publishExamReports(context, e)),
       if (markSheets) Tip(icon: LucideIcons.printer, label: 'Print', onPressed: () => printMarkSheets(context, exam, only: office ? null : {for (final m in v.mine) for (final c in m.classes) for (final p in m.papers) '${c.stream}|${p.id}'})),
       if (canFinish && step == null) Tip(icon: Icons.check_circle_outline, label: 'Finish', onPressed: () => finishExam(context, exam, name, blend: blend)),
-      if (built) Tip(icon: Icons.calendar_month_outlined, label: 'Exam timetable', onPressed: () => go(context, ExamTimetablePage(exam: exam))),
       if (built && a.anywhere('exam_work', 'publish') && !published) Tip(icon: Icons.campaign_outlined, label: 'Publish timetable', onPressed: () => publishTimetable(context, exam, name, true)),
       if (built && a.anywhere('exam_work', 'publish') && published) Tip(icon: Icons.visibility_off_outlined, label: 'Take timetable back', onPressed: () => publishTimetable(context, exam, name, false)),
       if (built && a.anywhere('exam_work', 'timetable')) Tip(icon: Icons.replay_outlined, label: 'Make timetable again', onPressed: () => _again(context)),
       if (enterAll && kept) Tip(icon: LucideIcons.clipboardPaste, label: 'Paste or import', onPressed: () => go(context, KeptImportPage(exam: exam))),
       if (blend && kept && a.anywhere('exam_work', 'mark') && counted > 0) Tip(icon: LucideIcons.clipboardPaste, label: 'Paste or import', onPressed: () => go(context, BlendImportPage(exam: exam))),
       if (blend && a.anywhere('exam_work', 'rework') && sources.isNotEmpty && (differs > 0 || finished)) Tip(icon: Icons.replay_outlined, label: 'Work out again', onPressed: () => reworkExam(context, exam, name, typed)),
+      if (kind != null && a.anywhere('exam_work', 'switch') && !finished) Tip(icon: Icons.swap_horiz, label: kept ? (blend ? 'Let the app work them out' : 'Let the app make it') : (blend ? 'Keep the marks yourselves' : 'Keep the results yourselves'), onPressed: () => switchKind(context, exam, kept ? kindAutomatic : kindKept)),
       if (mayFillMarks(s) && hasPapers && status >= 2) Tip(icon: LucideIcons.wandSparkles, label: 'Test results', onPressed: () => fillMarks(context, exam: exam)),
       if (canDelete)
         Tip(
@@ -183,7 +184,6 @@ class _Body extends StatelessWidget {
       ),
       attention: attention,
       actions: actions,
-      details: [('Term', v.term), if (kind != null) ('Kept by', kept ? 'The school' : 'The app'), ('Starts', longDate((e['starts'] as int?) ?? 0)), ('Ends', longDate((e['ends'] as int?) ?? 0))],
       children: [
         if (v.mine.isNotEmpty) _YourSubjects(exam: exam, v: v, open: status >= 2, canChangeMax: canChangeMax),
         if (supp) SuppSection(exam: exam),
@@ -229,19 +229,18 @@ class _Body extends StatelessWidget {
           ),
         DependentsCard(exam: exam),
         if (type != typeWritten) Padding(padding: const EdgeInsets.only(top: 14), child: Note(keepingWords(type, kind ?? kindKept), tint: Tint.muted)),
-        if (kind != null && a.anywhere('exam_work', 'switch') && !finished) Padding(padding: const EdgeInsets.only(top: 14), child: SwitchKindRow(exam: exam)),
       ],
     );
   }
 
-  static String _sourceMeta(dynamic db, String id) {
-    final e = db.first('SELECT t.name AS term, e.type, e.status FROM exams e LEFT JOIN terms t ON t.id = e.term WHERE e.id = ?', [bytesOf(id)]) as Map<String, Object?>?;
+  static String _sourceMeta(Db db, String id) {
+    final e = db.first('SELECT t.name AS term, e.type, e.status FROM exams e LEFT JOIN terms t ON t.id = e.term WHERE e.id = ?', [bytesOf(id)]);
     if (e == null) return 'No longer here';
     final t = examTypeOf(e);
     return [(e['term'] as String?) ?? '', if (t != typeWritten) typeName(t).toLowerCase(), if (((e['status'] as int?) ?? 0) >= 4) 'finished'].where((x) => x.isNotEmpty).join(' · ');
   }
 
-  int readyFor(dynamic db, Map<String, Object?> e) => readySets(db, [e]).length;
+  int readyFor(Db db, Map<String, Object?> e) => readySets(db, [e]).length;
 
   Future<void> _again(BuildContext context) async {
     final tt = loadExamTt(School.of(context).db, exam);

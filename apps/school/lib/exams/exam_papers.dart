@@ -25,6 +25,7 @@ import '../ui/pdf_preview.dart';
 import '../ui/scope.dart';
 import 'exam_compose.dart';
 import 'exam_data.dart';
+import 'grade_fold.dart';
 import 'plan.dart';
 
 /// What the school keeps of a paper's questions: its versions as the lists the students have, in the order of the first student who has each.
@@ -213,22 +214,35 @@ class ExamPapersPage extends StatelessWidget {
           onAction: () => _make(context, [for (final p in none) p.id]),
           children: [
             const Note('The app puts each paper together from the questions of the topics it covers: marks exactly as set, a spread over topics and levels, no question twice in the exam. Someone who teaches the subject checks and accepts it before it is printed.', tint: Tint.muted),
-            for (final g in {for (final p in papers) p.gradeName})
-              Group(
-                title: g,
-                top: 20,
-                children: [
-                  for (final p in papers.where((x) => x.gradeName == g))
-                    Item(
-                      icon: (counts[p.id] ?? 0) == 0 ? Icons.quiz_outlined : (paperState(s.db, p).startsWith('Checked') ? Icons.check_circle_outline : Icons.fact_check_outlined),
-                      tint: paperState(s.db, p).startsWith('Checked') ? Tint.teal : ((counts[p.id] ?? 0) == 0 ? Tint.muted : Tint.amber),
-                      title: p.title,
-                      meta: '${p.marks} marks · ${paperState(s.db, p)}${(counts[p.id] ?? 0) > 1 ? ' · ${counts[p.id]} versions' : ''}',
-                      chevron: true,
-                      onTap: () => go(context, ExamPaperPage(exam: exam, paper: p.id)),
-                    ),
-                ],
-              ),
+            // the grades are listed closed, each with how far its papers are; a tap opens one and closes the other
+            GradeFolds(
+              top: 20,
+              items: [
+                for (final g in {for (final p in papers) p.gradeName})
+                  () {
+                    final mine = [for (final p in papers) if (p.gradeName == g) p];
+                    final made = mine.where((p) => (counts[p.id] ?? 0) > 0).length;
+                    final checked = mine.where((p) => paperState(s.db, p).startsWith('Checked')).length;
+                    return GradeFoldItem(
+                      id: g,
+                      title: g,
+                      tint: checked == mine.length ? Tint.teal : Tint.ink,
+                      summary: '${plural(mine.length, 'paper')}, ${made == 0 ? 'none made yet' : '$made made'}${checked > 0 ? ', $checked checked' : ''}',
+                      body: (context) => foldRows([
+                        for (final p in mine)
+                          Item(
+                            icon: (counts[p.id] ?? 0) == 0 ? Icons.quiz_outlined : (paperState(s.db, p).startsWith('Checked') ? Icons.check_circle_outline : Icons.fact_check_outlined),
+                            tint: paperState(s.db, p).startsWith('Checked') ? Tint.teal : ((counts[p.id] ?? 0) == 0 ? Tint.muted : Tint.amber),
+                            title: p.title,
+                            meta: '${p.marks} marks · ${paperState(s.db, p)}${(counts[p.id] ?? 0) > 1 ? ' · ${counts[p.id]} versions' : ''}',
+                            chevron: true,
+                            onTap: () => go(context, ExamPaperPage(exam: exam, paper: p.id)),
+                          ),
+                      ]),
+                    );
+                  }(),
+              ],
+            ),
           ],
         );
       },
