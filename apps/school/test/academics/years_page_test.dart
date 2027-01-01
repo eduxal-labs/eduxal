@@ -6,6 +6,7 @@ import 'package:eduxal_school/settings/academic/new_year_page.dart';
 import 'package:eduxal_school/settings/academic/years_data.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart' show FilledButton;
 import 'package:eduxal_core/eduxal_core.dart' show date;
 
@@ -63,7 +64,8 @@ void main() {
     expect(cur.currentTerm(now)?.number, 2, reason: 'only one term is current, by its dates');
     expect(find.textContaining('${date(cur.terms[1].starts)} to ${date(cur.terms[1].ends)} · week'), findsOneWidget);
     expect(find.textContaining('${date(cur.terms[0].starts)} to ${date(cur.terms[0].ends)}'), findsOneWidget);
-    expect(find.textContaining('${date(cur.starts)} to ${date(cur.ends)} · 3 terms'), findsOneWidget);
+    String months(int ms) => DateFormat.yMMM().format(DateTime.fromMillisecondsSinceEpoch(ms));
+    expect(find.textContaining('${months(cur.starts)} to ${months(cur.ends)} · 3 terms'), findsOneWidget, reason: 'a year gives its months, a term its days');
   });
 
   testWidgets('the year of the school read from its terms: nothing is missing when no year holds a term', (t) async {
