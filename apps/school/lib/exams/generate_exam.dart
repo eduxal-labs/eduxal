@@ -15,7 +15,7 @@ import '../proto/actions.pb.dart';
 import '../screens/office_b_common.dart' show dateRange;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
-import 'auto_exam.dart';
+import 'exam_page.dart';
 import 'exam_data.dart';
 import 'exam_tt.dart';
 import 'plan.dart';
@@ -123,7 +123,7 @@ class _ExamGeneratePageState extends State<ExamGeneratePage> {
     saveExamTimetable(s, widget.exam, _plan, input, r, before: _before);
     done('The exam timetable is saved as a draft. Look at it, then publish it.', offline: !s.sync.online);
     if (!mounted) return;
-    goReplace<void, void>(context, AutoExamPage(exam: widget.exam));
+    goReplace<void, void>(context, ExamPage(exam: widget.exam));
   }
 
   @override

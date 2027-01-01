@@ -93,6 +93,23 @@ An exam has a kind (the app makes it, or the school keeps the results: `exams.ki
 Tests: `test/exams/types_sums_test.dart` (the sums against examples worked out by hand), `types_test.dart` (the pages), `types_layout_test.dart` (every page at 320, 390, 1024 and 1280, text at twice the size, 44 px), `types_menu_test.dart` (through the menu);
 `SHOTS=/some/folder flutter test test/exams/types_shots_test.dart` writes pictures (not kept in the repository).
 
+## The exam page
+Exams of a term are in two tabs, Exams and Requests (`screens/office_exams.dart`): the round + makes an exam on the first and a request on the second; choosing exams offers delete (`exams/exam_actions.dart`: one
+question that says what goes with each, and why one may not: finished, a report card published, something built on it, scanned pages; the school decides in the end), publish the report cards that are ready, and
+finish. Report cards by class are not listed here: `screens/class_reports.dart` (`ReportSet`, `reportSets`, `publishSets`, `ClassReportsPage`) is reached from the grade and class pages.
+- **One page for every exam**, of any kind and type: `exams/exam_page.dart` (`ExamPage`) with its data in `exam_view.dart`. A small head (name, type, term, dates, state, students and how far the results are), the actions that fit
+  the person and the state (Edit, Analysis, Publish, Print, Finish, Delete; the next step first; the exam timetable of an exam the app makes; a consolidated exam's marks; the rest under More), for a teacher first **Your subjects**
+  (each subject they teach in the exam with its classes, how many results are in, a button to fill them in, and what the paper is out of, which they may change until the marks are published: `exam_work.maxmark`, refused with
+  the number of marks above it; the others who teach it read who changed it from `paper_log`), then the **Grades** that take part (classes, students, how far, the mean); a grade opens `ExamGradePage`.
+- **Edit** is the one page that changes an exam (no separate Setup): `exams/exam_setup.dart` for an exam the school keeps (and one made one paper at a time), the steps for an exam the app makes, the lists for a supplementary
+  exam, what it is made of for a consolidated exam or a year average. The grades of an exam are listed closed with one line of what is set in each (`grade_fold.dart`: a tap opens one and closes the one that was open; "All subjects out
+  of ..." for everything and one in each grade); the steps of an exam the app makes list their subjects and what they cover the same way.
+- **Filling in results**: `exams/fill_results.dart` (`FillResultsPage`): a class with the subjects of its own grade, one subject of a class (students down, one column; Enter goes down, A is absent), or one student. It serves every exam
+  (`exam_work.enter`). **Print** makes mark sheets for the teachers to write on (`exam_actions.dart` `markSheetTables`).
+- **Test schools**: `exams/fill_marks.dart` (`fillMarks`, `mayFillMarks`): fills believable results for an exam, a grade, a class or a subject (what is empty, or everything again when asked), and takes away what it filled.
+Tests: `test/exams/page_test.dart`, `list_test.dart`, `page_layout_test.dart` (320, 390, 1024, 1280 and 1920 wide, text twice), `page_menu_test.dart` (through the menu, with Back), `kept_test.dart` (the set-up),
+`steps_test.dart`; `SHOTS=/some/folder flutter test test/exams/page_shots_test.dart` writes pictures (not kept in the repository).
+
 ## Exam analysis
 `lib/analytics/` works out everything on the device from rows the app already has (no service, offline): `engine.dart` is the one place for the sums
 (the same rules as the school's report cards: absent is never 0, missing marks are counted, weights, ties, curriculums that do not rank), `series.dart`

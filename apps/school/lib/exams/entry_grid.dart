@@ -196,12 +196,17 @@ class EntryGridState extends State<EntryGrid> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _grid(context, box.maxWidth));
+
+  Widget _grid(BuildContext context, double room) {
     final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
     final ts = MediaQuery.textScalerOf(context);
     final rowH = (ts.scale(13.5) * 1.4 * 2 + ts.scale(11.5) * 1.4 + 16).clamp(60.0, 400.0);
     final nameW = (118 * scale.clamp(1.0, 1.7)).toDouble();
-    final colW = (100 * scale.clamp(1.0, 1.7)).toDouble();
+    // a table of one or two columns (one subject of a class) spreads over the room it has, so that a mark is a big target; more columns scroll sideways
+    final base = (100 * scale.clamp(1.0, 1.7)).toDouble();
+    final spread = widget.cols.length <= 2 && room.isFinite ? ((room - nameW - 2) / widget.cols.length).clamp(base, widget.cols.length == 1 ? 260.0 : 200.0).toDouble() : base;
+    final colW = spread;
     final headH = (ts.scale(12) * 1.4 * 2 + ts.scale(11.5) * 1.4 + 16).clamp(66.0, 400.0);
     final cols = widget.cols;
     Widget head(GridCol c) => Container(
@@ -295,7 +300,7 @@ class EntryGridState extends State<EntryGrid> {
       );
     }
 
-    return Focus(
+    final card = Focus(
       focusNode: _hold,
       skipTraversal: true,
       child: Container(
@@ -333,5 +338,7 @@ class EntryGridState extends State<EntryGrid> {
         ),
       ),
     );
+    // one or two columns on a wide screen: the table is as wide as its columns, not the page
+    return widget.cols.length <= 2 && room.isFinite && room > nameW + colW * widget.cols.length + 40 ? Align(alignment: Alignment.topLeft, child: SizedBox(width: nameW + colW * widget.cols.length + 2, child: card)) : card;
   }
 }

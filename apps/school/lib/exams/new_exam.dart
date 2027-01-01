@@ -5,45 +5,32 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/ids.dart';
-import '../screens/exam_marks.dart' show ExamPage, newExam;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
-import 'auto_exam.dart';
 import 'exam_data.dart';
-import 'kept_page.dart';
-import 'kept_setup.dart';
-import 'blend_page.dart';
+import 'exam_page.dart';
+import 'exam_setup.dart';
+import 'fill_results.dart';
 import 'blend_setup.dart';
 import 'steps_page.dart';
 import 'supp_setup.dart';
 import 'types_data.dart';
 
-/// The plus of the list of exams: the choice of kind when the person may make exams that way, else the old way (one paper at a time).
+/// The plus of the list of exams: the choice of who makes the exam, then what kind it is.
 Future<void> startNewExam(BuildContext context, {required Object? term, required String termName}) async {
-  final s = School.of(context);
-  if (!s.access.anywhere('exam_work', 'start')) return newExam(context, term: term, termName: termName);
   if (term == null) return toast('Create the term first, in Academics.', bad: true);
   return go<void>(context, NewExamPage(term: hexOf(term), termName: termName));
 }
 
-/// Opens an exam on the page of its type and kind.
-Future<void> openExam(BuildContext context, String exam) {
-  final s = School.of(context);
-  final e = s.db.first('SELECT kind, status, type FROM exams WHERE id = ?', [bytesOf(exam)]);
-  if (isBlendType(examTypeOf(e))) return go<void>(context, BlendExamPage(exam: exam));
-  return switch (examKind(e)) {
-    kindKept => go<void>(context, KeptExamPage(exam: exam)),
-    kindAutomatic => go<void>(context, AutoExamPage(exam: exam)),
-    _ => go<void>(context, ExamPage(exam: exam)),
-  };
-}
+/// Opens an exam: one page for every kind and type of exam.
+Future<void> openExam(BuildContext context, String exam) => go<void>(context, ExamPage(exam: exam));
 
-/// The marks of a paper in a class: the table of a kept exam, the list of an exam made one paper at a time.
-Future<void> openPaperMarks(BuildContext context, {required String paper, required String stream, required Widget Function() old}) {
+/// The results of a paper in a class.
+Future<void> openPaperMarks(BuildContext context, {required String paper, required String stream}) {
   final s = School.of(context);
-  final e = s.db.first('SELECT e.id, e.kind FROM papers p JOIN exams e ON e.id = p.exam WHERE p.id = ?', [bytesOf(paper)]);
-  if (examKind(e) == null) return go<void>(context, old());
-  return go<void>(context, KeptResultsPage(exam: hexOf(e!['id']), stream: stream, paper: paper, view: 1));
+  final e = s.db.first('SELECT exam FROM papers WHERE id = ?', [bytesOf(paper)]);
+  if (e == null) return Future.value();
+  return go<void>(context, FillResultsPage(exam: hexOf(e['exam']), stream: stream, paper: paper, view: 1));
 }
 
 /// Making an exam starts with a question: who makes it (two large plain choices), then what kind of exam it is (its type). Each choice says in a line what it is.
@@ -94,7 +81,7 @@ class NewExamTypePage extends StatelessWidget {
   void _next(BuildContext context, int type) {
     final Widget page = switch ((type, kind)) {
       (typeWritten, kindAutomatic) => ExamStepsPage(term: term, termName: termName),
-      (typeWritten, _) => const KeptSetupPage(),
+      (typeWritten, _) => const ExamSetupPage(),
       (typeSupplementary, _) => SuppSetupPage(term: term, termName: termName, kind: kind),
       _ => BlendSetupPage(term: term, termName: termName, type: type, kind: kind),
     };

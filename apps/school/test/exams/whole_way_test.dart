@@ -5,12 +5,11 @@ import 'package:eduxal_school/analytics/ui/analysis_page.dart';
 import 'package:eduxal_school/content/store.dart';
 import 'package:eduxal_school/data/db.dart';
 import 'package:eduxal_school/data/ids.dart';
-import 'package:eduxal_school/exams/auto_exam.dart';
+import 'package:eduxal_school/exams/exam_page.dart';
 import 'package:eduxal_school/exams/duties.dart';
 import 'package:eduxal_school/exams/exam_data.dart';
 import 'package:eduxal_school/exams/exam_papers.dart';
-import 'package:eduxal_school/exams/kept_page.dart';
-import 'package:eduxal_school/exams/kept_setup.dart';
+import 'package:eduxal_school/exams/exam_setup.dart';
 import 'package:eduxal_school/screens/children_screens.dart' show ReportPage;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/widgets.dart';
@@ -77,7 +76,7 @@ Future<void> openTheAnalysis(WidgetTester t, SchoolCtx s, Widget page) async {
 void main() {
   testWidgets('an exam kept by hand: set up, results in, report cards and analysis', (t) async {
     final (s, who) = await examSchool();
-    await pumpPage(t, s, const KeptSetupPage(), size: const Size(390, 2600));
+    await pumpPage(t, s, const ExamSetupPage(), size: const Size(390, 2600));
     await t.enterText(find.byType(EditableText).first, 'Mid term');
     await t.pump();
     await t.tap(find.text('Create'));
@@ -98,7 +97,7 @@ void main() {
     final g = Analytics.of(s.db).lens.grade(exam, hx(X.form4))!;
     expect([for (final i in [0, 2, 3, 4]) (g.byStudent[kid(i)]!.mean, g.byStudent[kid(i)]!.rank)], [(7000, 1), (6500, 2), (5000, 3), (1000, 4)]);
     expect(g.byStudent[kid(3)]!.absent, 1);
-    await openTheAnalysis(t, s, KeptExamPage(exam: exam));
+    await openTheAnalysis(t, s, ExamPage(exam: exam));
     expect(find.textContaining('Mid term'), findsWidgets);
     expect(find.text('48.8%'), findsWidgets, reason: '(70 + 65 + 50 + 10) / 4');
     await t.pumpWidget(const SizedBox());
@@ -120,7 +119,7 @@ void main() {
     s.db.execute('UPDATE papers SET accepted = 1 WHERE exam = ?', [bytesOf(exam)]);
     s.db.execute('UPDATE exams SET status = 3 WHERE id = ?', [bytesOf(exam)]);
     // no analysis is offered while there is no mark
-    await pumpPage(t, s, AutoExamPage(exam: exam), size: const Size(1280, 2400));
+    await pumpPage(t, s, ExamPage(exam: exam), size: const Size(1280, 2400));
     expect(find.text('Analysis'), findsNothing);
     for (var i = 0; i < 5; i++) {
       insertRow(s.db, 'results', {'student': who['Blue']![i], 'item': bytesOf(maths.id), 'kind': 2, 'score': 40 + 10 * i, 'marker': 0, 'status': 1, 'updated': 1});
@@ -128,7 +127,7 @@ void main() {
     s.db.touch({'results', 'papers', 'exams'});
     derive(s.db, exam);
     sameAsCards(s.db, exam);
-    await openTheAnalysis(t, s, AutoExamPage(exam: exam));
+    await openTheAnalysis(t, s, ExamPage(exam: exam));
     expect(find.text('60.0%'), findsWidgets, reason: 'the mean of 40, 50, 60, 70 and 80');
     await t.pumpWidget(const SizedBox());
     await pumpPage(t, s, ReportPage(kid: hexOf(who['Blue']![4])), size: const Size(500, 2000));

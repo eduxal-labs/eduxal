@@ -6,12 +6,12 @@ import 'dart:ui' as ui;
 
 import 'package:eduxal_core/eduxal_core.dart' show toastHost;
 import 'package:eduxal_school/data/ids.dart';
-import 'package:eduxal_school/exams/auto_exam.dart';
+import 'package:eduxal_school/exams/exam_page.dart';
 import 'package:eduxal_school/exams/exam_papers.dart';
 import 'package:eduxal_school/exams/generate_exam.dart';
 import 'package:eduxal_school/exams/kept_import.dart';
-import 'package:eduxal_school/exams/kept_page.dart';
-import 'package:eduxal_school/exams/kept_setup.dart';
+import 'package:eduxal_school/exams/fill_results.dart';
+import 'package:eduxal_school/exams/exam_setup.dart';
 import 'package:eduxal_school/exams/new_exam.dart';
 import 'package:eduxal_school/exams/steps_ctl.dart';
 import 'package:eduxal_school/exams/steps_page.dart';
@@ -94,7 +94,7 @@ void main() {
     testWidgets('kept setup $label', (t) async {
       await startShellTests(t);
       final (s, _) = await examSchool();
-      await show(t, s, const KeptSetupPage(), Size(size.width, size.width < 500 ? 2200 : 1500), 'kept_setup_$label');
+      await show(t, s, const ExamSetupPage(), Size(size.width, size.width < 500 ? 2200 : 1500), 'kept_setup_$label');
     });
     testWidgets('kept exam page $label', (t) async {
       await startShellTests(t);
@@ -107,7 +107,7 @@ void main() {
         insertRow(s.db, 'results', {'student': who['Green']![k], 'item': eid(911), 'kind': 2, 'score': 30 + k, 'marker': 1, 'status': 1, 'updated': 0});
       }
       s.db.touch({'results'});
-      await show(t, s, KeptExamPage(exam: exam), size, 'kept_page_$label');
+      await show(t, s, ExamPage(exam: exam), size, 'kept_page_$label');
     });
     testWidgets('results table $label', (t) async {
       await startShellTests(t);
@@ -118,7 +118,7 @@ void main() {
       }
       insertRow(s.db, 'exam_entries', {'student': who['Blue']![4], 'paper': eid(910), 'absent': 1, 'staff': X.tom, 'at': 1, 'changes': 1});
       s.db.touch({'results', 'exam_entries'});
-      await show(t, s, KeptResultsPage(exam: exam, stream: hx(X.blue)), size, 'results_class_$label', then: () async {
+      await show(t, s, FillResultsPage(exam: exam, stream: hx(X.blue)), size, 'results_class_$label', then: () async {
         await t.tap(find.bySemanticsLabel(RegExp('Blue Kid 5, English')));
         await t.pump();
         await t.enterText(find.byType(EditableText).last, '48');
@@ -128,8 +128,8 @@ void main() {
       await startShellTests(t);
       final (s, who) = await examSchool();
       final exam = keptExam(s.db);
-      await show(t, s, KeptResultsPage(exam: exam, stream: hx(X.blue), paper: paperId(1), view: 1), size, 'results_subject_$label');
-      await show(t, s, KeptResultsPage(exam: exam, stream: hx(X.blue), student: hx(who['Blue']![0]), view: 2), size, 'results_student_$label');
+      await show(t, s, FillResultsPage(exam: exam, stream: hx(X.blue), paper: paperId(1), view: 1), size, 'results_subject_$label');
+      await show(t, s, FillResultsPage(exam: exam, stream: hx(X.blue), student: hx(who['Blue']![0]), view: 2), size, 'results_student_$label');
     });
     testWidgets('import check $label', (t) async {
       await startShellTests(t);
@@ -162,7 +162,7 @@ void main() {
       final (s, _) = await examSchool();
       final exam = await autoExam(s);
       await show(t, s, ExamGeneratePage(exam: exam), size, 'generate_$label');
-      await show(t, s, AutoExamPage(exam: exam), size, 'auto_$label');
+      await show(t, s, ExamPage(exam: exam), size, 'auto_$label');
       await show(t, s, ExamTimetablePage(exam: exam), size, 'tt_all_$label');
       await show(t, s, ExamTimetablePage(exam: exam, view: 'class'), size, 'tt_class_$label');
       await show(t, s, ExamTimetablePage(exam: exam, view: 'staff'), size, 'tt_staff_$label');

@@ -146,6 +146,38 @@ Map<String, Saved> savedCells(Db db, String exam) {
   return out;
 }
 
+/// How much of a paper a class has filled in: students who sit it, and how many of them have a result or an absence.
+class Fill {
+  const Fill(this.done, this.total);
+  final int done;
+  final int total;
+  bool get complete => total > 0 && done >= total;
+}
+
+/// Fill of every class and paper of an exam, by `stream|paper`.
+Map<String, Fill> fillOf(Db db, String exam, List<XmPaper> papers, List<XmClass> classes) {
+  final takes = Takes.of(db);
+  final saved = savedCells(db, exam);
+  final list = suppListOf(db, exam);
+  final out = <String, Fill>{};
+  for (final c in classes) {
+    final kids = classStudents(db, c.id);
+    for (final p in papers) {
+      if (p.grade != c.grade) continue;
+      var total = 0, got = 0;
+      for (final k in kids) {
+        final s = saved[cellKey(k.id, p.id)];
+        final takesIt = takes.takes(k.id, p.subject) && onList(list, k.id, p.subject);
+        if (!takesIt && (s?.empty ?? true)) continue;
+        total++;
+        if (s != null && !s.empty) got++;
+      }
+      if (total > 0) out['${c.id}|${p.id}'] = Fill(got, total);
+    }
+  }
+  return out;
+}
+
 /// May this person enter results of this paper in this class? An owner, or whoever may score it there: a teacher of the subject in the class.
 bool mayEnter(SchoolCtx s, XmPaper p, String stream) {
   final a = s.access;
@@ -154,9 +186,6 @@ bool mayEnter(SchoolCtx s, XmPaper p, String stream) {
   return a.teaching.any((t) => t.stream == stream && t.subject == p.subject) ||
       a.can('results', 'score', [(scope: Scope.stream, object: stream), (scope: Scope.subject, object: p.subject), (scope: Scope.grade, object: p.grade)]);
 }
-
-/// The classes whose results of this paper the person may enter.
-List<String> enterableStreams(SchoolCtx s, XmPaper p) => [for (final c in classesWithStudents(s.db)) if (c.grade == p.grade && mayEnter(s, p, c.id)) c.id];
 
 /// The students of a class who sit a paper: those who take the subject, and any who has a result or an absence of it already.
 List<XmStudent> sitters(Db db, Takes takes, XmPaper p, String stream, Map<String, Saved> saved) => [

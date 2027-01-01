@@ -3,18 +3,17 @@
 import 'dart:ui' show Size;
 
 import 'package:eduxal_school/data/ids.dart';
-import 'package:eduxal_school/exams/auto_exam.dart';
+import 'package:eduxal_school/exams/exam_page.dart';
 import 'package:eduxal_school/exams/blend_import.dart';
 import 'package:eduxal_school/exams/blend_page.dart';
 import 'package:eduxal_school/exams/blend_setup.dart';
 import 'package:eduxal_school/exams/exam_data.dart';
-import 'package:eduxal_school/exams/kept_page.dart';
 import 'package:eduxal_school/exams/new_exam.dart';
 import 'package:eduxal_school/exams/steps_page.dart';
 import 'package:eduxal_school/exams/supp_setup.dart';
 import 'package:eduxal_school/exams/types_data.dart';
 import 'package:eduxal_school/screens/children_screens.dart' as child;
-import 'package:eduxal_school/screens/office_exams.dart' show ExamsArea, ExamsPart;
+import 'package:eduxal_school/screens/office_exams.dart' show ExamsArea;
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/widgets.dart' show Key, SizedBox, ValueKey, Widget;
 import 'package:flutter_test/flutter_test.dart';
@@ -61,19 +60,19 @@ Future<(TypesSchool, Map<String, Widget Function()>)> pagesOfTypes() async {
       'consolidated setup kept': () => BlendSetupPage(term: hx(X.term), termName: 'Term 1', kind: kindKept),
       'year setup': () => BlendSetupPage(term: hx(X.term), termName: 'Term 1', type: typeYear),
       'change what it is made of': () => BlendSetupPage(exam: auto),
-      'consolidated page': () => BlendExamPage(exam: auto),
-      'consolidated kept page': () => BlendExamPage(exam: kept),
-      'year page': () => BlendExamPage(exam: year),
+      'consolidated page': () => ExamPage(exam: auto),
+      'consolidated kept page': () => ExamPage(exam: kept),
+      'year page': () => ExamPage(exam: year),
       'marks': () => BlendMarksPage(exam: kept, stream: hx(X.blue)),
       'marks auto': () => BlendMarksPage(exam: auto, stream: hx(X.blue)),
       'import': () => BlendImportPage(exam: kept),
       'supplementary setup': () => SuppSetupPage(term: hx(X.term), termName: 'Term 1', kind: kindKept, base: x.endHex),
       'supplementary setup auto': () => SuppSetupPage(term: hx(X.term), termName: 'Term 1', kind: kindAutomatic),
       'supplementary list': () => SuppSetupPage(exam: _h(supp)),
-      'supplementary kept page': () => KeptExamPage(exam: _h(supp)),
-      'supplementary auto page': () => AutoExamPage(exam: _h(suppAuto)),
+      'supplementary kept page': () => ExamPage(exam: _h(supp)),
+      'supplementary auto page': () => ExamPage(exam: _h(suppAuto)),
       'supplementary steps': () => ExamStepsPage(exam: _h(suppAuto)),
-      'exams list': () => const ExamsArea(part: ExamsPart.exams),
+      'exams list': () => const ExamsArea(),
       'report card': () => child.ReportPage(kid: _h(x.kid(0))),
     },
   );

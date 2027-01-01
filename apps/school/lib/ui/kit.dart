@@ -1334,7 +1334,11 @@ class DetailPage extends StatelessWidget {
     this.details = const [],
     this.detailRows = const [],
     this.fab,
+    this.keepActions = 4,
   });
+
+  /// How many actions show before the rest go under More (a page with many gives wide screens more room).
+  final int keepActions;
 
   /// What the page is about, in a word: the phone app bar's title.
   final String kind;
@@ -1361,7 +1365,7 @@ class DetailPage extends StatelessWidget {
         : detailRows.isEmpty
         ? Group(title: 'Details', top: 20, children: [for (final (k, v) in details) InfoRow(k, v)])
         : Group(title: 'Details', top: 20, children: [for (final (k, v) in details) InfoRow(k, v), ...detailRows]);
-    final body = <Widget>[hero, NeedsAttention(attention), DetailActions(actions), KeyFacts(facts), ...children, if (!wide) ?detail];
+    final body = <Widget>[hero, NeedsAttention(attention), DetailActions(actions, keep: keepActions), KeyFacts(facts), ...children, if (!wide) ?detail];
     if (!wide) {
       return Scaffold(
         appBar: AppBar(

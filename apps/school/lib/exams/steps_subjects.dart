@@ -9,12 +9,66 @@ import '../data/ids.dart';
 import '../screens/office_b_common.dart' show Field, sheet;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'grade_fold.dart';
 import 'plan.dart';
 import 'steps_ctl.dart';
 
-class SubjectsStep extends StatelessWidget {
+/// The line a closed grade shows: how many subjects, what they are out of, how long, and how many differ from that.
+String planSummary(List<PlanSubject> all) {
+  final on = [for (final s in all) if (s.on) s];
+  if (all.isEmpty) return 'No subjects';
+  if (on.isEmpty) return 'No subject chosen';
+  final marks = <int, int>{}, minutes = <int, int>{};
+  for (final s in on) {
+    for (final p in s.papers) {
+      marks[p.marks] = (marks[p.marks] ?? 0) + 1;
+      minutes[p.minutes] = (minutes[p.minutes] ?? 0) + 1;
+    }
+  }
+  int common(Map<int, int> m) => m.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+  final m = common(marks), t = common(minutes);
+  final differ = on.where((s) => s.papers.length > 1 || s.papers.any((p) => p.marks != m || p.minutes != t)).length;
+  final left = all.length - on.length;
+  return [plural(on.length, 'subject'), 'out of $m, $t min${differ > 0 ? '; $differ differ' : ''}', if (left > 0) '$left left out'].join(', ');
+}
+
+class SubjectsStep extends StatefulWidget {
   const SubjectsStep(this.c, {super.key});
   final StepsCtl c;
+
+  @override
+  State<SubjectsStep> createState() => _SubjectsStepState();
+}
+
+class _SubjectsStepState extends State<SubjectsStep> {
+  StepsCtl get c => widget.c;
+  final _marks = <String, TextEditingController>{};
+  final _minutes = <String, TextEditingController>{};
+
+  @override
+  void dispose() {
+    for (final x in [..._marks.values, ..._minutes.values]) {
+      x.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _m(String key) => _marks.putIfAbsent(key, () => TextEditingController(text: '100'));
+  TextEditingController _t(String key) => _minutes.putIfAbsent(key, () => TextEditingController(text: '120'));
+
+  /// Every paper of these grades takes this number of marks (or minutes).
+  void _apply(Iterable<String> grades, TextEditingController from, {required bool marks}) {
+    final v = int.tryParse(from.text.trim());
+    if (v == null || v < (marks ? 1 : 5) || v > (marks ? 1000 : 600)) return toast(marks ? 'Type a number from 1 to 1000.' : 'Type the minutes, from 5 to 600.', bad: true);
+    for (final g in grades) {
+      for (final sub in c.plan.subjects[g] ?? const <PlanSubject>[]) {
+        for (final p in sub.papers) {
+          marks ? p.marks = v : p.minutes = v;
+        }
+      }
+    }
+    c.changed();
+  }
 
   String _summary(PlanSubject s) => s.papers.map((p) => '${p.name.isEmpty ? 'One paper' : p.name} · ${p.marks} marks · ${p.minutes} min').join('   ');
 
@@ -27,27 +81,41 @@ class SubjectsStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Note('The subjects the school teaches in each grade. For each paper say how long it lasts and how many marks it has.', tint: Tint.muted),
-        for (final g in c.plan.grades)
-          Group(
-            title: names[g] ?? 'Grade',
-            top: 20,
-            empty: 'The school teaches no subject here yet.',
-            trailing: c.plan.grades.length > 1 ? Tip(icon: Icons.copy_outlined, label: 'Copy', hint: 'Copy these papers to other grades', onPressed: () => _copy(context, g, names)) : null,
-            children: [
-              for (final sub in c.plan.subjects[g] ?? const <PlanSubject>[])
-                Item(
-                  icon: sub.on ? Icons.check_box : Icons.check_box_outline_blank,
-                  tint: sub.on ? Tint.teal : Tint.muted,
-                  title: sub.name,
-                  meta: sub.on ? _summary(sub) : 'Not in this exam',
-                  trailing: sub.on ? Tip(icon: Icons.edit_outlined, label: 'Edit', hint: 'Papers, time and marks', onPressed: () => _edit(context, g, sub)) : null,
-                  onTap: () {
-                    sub.on = !sub.on;
-                    c.changed();
-                  },
-                ),
-            ],
-          ),
+        const SizedBox(height: 14),
+        CardList([
+          AllOutOfRow(label: 'All subjects out of', controller: _m('all'), onApply: () => _apply(c.plan.grades, _m('all'), marks: true)),
+          AllOutOfRow(label: 'All papers last (minutes)', controller: _t('all'), onApply: () => _apply(c.plan.grades, _t('all'), marks: false)),
+        ]),
+        // the grades are listed closed, each with one line of what is set in it; a tap opens one and closes the other
+        GradeFolds(
+          top: 14,
+          items: [
+            for (final g in c.plan.grades)
+              GradeFoldItem(
+                id: g,
+                title: names[g] ?? 'Grade',
+                summary: planSummary(c.plan.subjects[g] ?? const []),
+                body: (context) => foldRows([
+                  AllOutOfRow(label: 'All ${names[g] ?? 'Grade'} subjects out of', controller: _m(g), onApply: () => _apply([g], _m(g), marks: true)),
+                  AllOutOfRow(label: 'All ${names[g] ?? 'Grade'} papers last (minutes)', controller: _t(g), onApply: () => _apply([g], _t(g), marks: false)),
+                  if ((c.plan.subjects[g] ?? const []).isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text('The school teaches no subject here yet.', style: Ex.text(size: 14, color: kMuted))),
+                  for (final sub in c.plan.subjects[g] ?? const <PlanSubject>[])
+                    Item(
+                      icon: sub.on ? Icons.check_box : Icons.check_box_outline_blank,
+                      tint: sub.on ? Tint.teal : Tint.muted,
+                      title: sub.name,
+                      meta: sub.on ? _summary(sub) : 'Not in this exam',
+                      trailing: sub.on ? Tip(icon: Icons.edit_outlined, label: 'Edit', hint: 'Papers, time and marks', onPressed: () => _edit(context, g, sub)) : null,
+                      onTap: () {
+                        sub.on = !sub.on;
+                        c.changed();
+                      },
+                    ),
+                  if (c.plan.grades.length > 1) Item(icon: Icons.copy_outlined, tint: Tint.muted, title: 'Copy these papers to other grades', onTap: () => _copy(context, g, names)),
+                ]),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -59,8 +127,8 @@ class SubjectsStep extends StatelessWidget {
       title: 'Copy to other grades',
       builder: (x) => _CopySheet(names: names, others: others),
     );
-    if (picked == null || picked.isEmpty) return;
-    final n = copyPapers(School.of(context).db, c.plan, from, picked);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final n = copyPapers(School.of(this.context).db, c.plan, from, picked);
     c.changed();
     toast(n == 0 ? 'No subject has the same name in those grades.' : 'Copied to ${plural(n, 'subject')}.');
   }
