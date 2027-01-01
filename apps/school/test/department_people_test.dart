@@ -9,6 +9,7 @@ import 'package:eduxal_school/proto/actions.pb.dart';
 import 'package:eduxal_school/screens/dept_kit.dart';
 import 'package:eduxal_school/screens/dept_people.dart';
 import 'package:eduxal_school/screens/office_a_people.dart' show PersonPage;
+import 'support/people_school.dart' show openPersonTab;
 import 'package:eduxal_school/screens/office_departments.dart';
 import 'package:flutter/foundation.dart' show Key;
 import 'package:flutter/painting.dart' show Size;
@@ -183,6 +184,7 @@ void main() {
     insertRow(sync.db, 'departments', {'id': idOf(152), 'name': 'Games', 'created': 1});
     final s = ctxFor(sync);
     await pumpThemed(t, s, PersonPage(user: hexOf(D.guest)), size: const Size(1280, 900));
+    await openPersonTab(t, 'Departments');
     await t.tap(find.byTooltip('Add to departments'));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('multi_depts')));

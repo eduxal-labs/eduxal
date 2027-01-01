@@ -36,6 +36,25 @@ bool looksLikeSvg(Uint8List b) {
   return head.startsWith('<svg') || (head.startsWith('<?xml') && head.contains('<svg'));
 }
 
+/// The last part of a path, whichever way it is written (a Windows path uses a backslash, others a slash).
+String fileNameOf(String path) => path.split(RegExp(r'[\\/]')).last;
+
+/// What is kept in [file]: a picture as it is; a drawing (an older app kept the SVG itself as the photo) is turned into a picture and kept again.
+/// Null when the file holds a drawing that cannot be drawn: it is taken away and the picture is asked for again.
+Future<Uint8List?> _kept(File file) async {
+  final bytes = await file.readAsBytes();
+  if (!looksLikeSvg(bytes)) return bytes;
+  final png = await _shown(bytes);
+  if (png == null) {
+    try {
+      await file.delete();
+    } catch (_) {}
+    return null;
+  }
+  await file.writeAsBytes(png);
+  return png;
+}
+
 /// Three pictures at a time, the newest asked for first: a list of hundreds scrolls past many rows, and what is on the screen now comes before
 /// what was on it a moment ago (which is still fetched, and kept, afterwards).
 int _busy = 0;
@@ -93,7 +112,10 @@ int _decodeAt(BuildContext context, double size) => (size * (MediaQuery.maybeDev
 Future<Uint8List?> _photo(String school, String student, int stamp) => _cache.putIfAbsent('$student-$stamp', () async {
   final dir = Directory('${session.dir}/photos/$school');
   final file = File('${dir.path}/$student-$stamp');
-  if (await file.exists()) return file.readAsBytes();
+  if (await file.exists()) {
+    final kept = await _kept(file);
+    if (kept != null) return kept;
+  }
   if (demoMode) return null;
   try {
     // a drawing that cannot be drawn is a picture that is not there: initials, and no asking again until the stamp changes
@@ -101,7 +123,7 @@ Future<Uint8List?> _photo(String school, String student, int stamp) => _cache.pu
     if (bytes == null) return null;
     await dir.create(recursive: true);
     await for (final old in dir.list()) {
-      if (old.path.split('/').last.startsWith('$student-')) await old.delete();
+      if (fileNameOf(old.path).startsWith('$student-')) await old.delete();
     }
     await file.writeAsBytes(bytes);
     return bytes;
@@ -221,13 +243,16 @@ final _mine = <int, Future<Uint8List?>>{};
 Future<Uint8List?> _myPhoto(String id, int stamp) => _mine.putIfAbsent(stamp, () async {
   final dir = Directory('${session.dir}/photos');
   final file = File('${dir.path}/me-$stamp');
-  if (await file.exists()) return file.readAsBytes();
+  if (await file.exists()) {
+    final kept = await _kept(file);
+    if (kept != null) return kept;
+  }
   if (demoMode) return null;
   try {
     final bytes = await api.photo(id);
     await dir.create(recursive: true);
     await for (final old in dir.list()) {
-      if (old.path.split('/').last.startsWith('me-')) await old.delete();
+      if (fileNameOf(old.path).startsWith('me-')) await old.delete();
     }
     await file.writeAsBytes(bytes);
     return bytes;
@@ -374,13 +399,16 @@ final _people = <String, Future<Uint8List?>>{};
 Future<Uint8List?> _person(String user, int stamp) => _people.putIfAbsent('$user-$stamp', () async {
   final dir = Directory('${session.dir}/photos/people');
   final file = File('${dir.path}/$user-$stamp');
-  if (await file.exists()) return file.readAsBytes();
+  if (await file.exists()) {
+    final kept = await _kept(file);
+    if (kept != null) return kept;
+  }
   if (demoMode) return null;
   try {
     final bytes = await api.photo(user);
     await dir.create(recursive: true);
     await for (final old in dir.list()) {
-      if (old.path.split('/').last.startsWith('$user-')) await old.delete();
+      if (fileNameOf(old.path).startsWith('$user-')) await old.delete();
     }
     await file.writeAsBytes(bytes);
     return bytes;
@@ -409,7 +437,10 @@ final _madeUp = RegExp(r'^\+999\d{8}$');
 Future<Uint8List?> _drawnPerson(String school, String user) => _drawn.putIfAbsent('${session.myId}/$school/$user', () async {
   final dir = Directory('${session.dir}/photos/people');
   final file = File('${dir.path}/drawn-$school-$user');
-  if (await file.exists()) return file.readAsBytes();
+  if (await file.exists()) {
+    final kept = await _kept(file);
+    if (kept != null) return kept;
+  }
   if (demoMode) return null;
   try {
     final bytes = await _atATime(() async => _shown(await api.getFile(school, 'users/$user/photo')));

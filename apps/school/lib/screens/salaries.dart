@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../ui/kit.dart';
@@ -296,6 +297,19 @@ class _BulkPayPageState extends State<BulkPayPage> {
 
 // ---------- one person's pay ----------
 
+typedef PayData = ({Map<String, Object?>? pay, List<Map<String, Object?>> lines, List<Map<String, Object?>> charges, List<Map<String, Object?>> advances, List<Map<String, Object?>> slips, Map<String, Object?>? staff});
+
+const payTables = {'pay', 'adjusts', 'charges', 'advances', 'payslips', 'runs', 'staff'};
+
+PayData readPay(Db db, List<int> user) => (
+  pay: db.first('SELECT * FROM pay WHERE user = ?', [user]),
+  lines: db.select('SELECT * FROM adjusts WHERE user = ? ORDER BY kind, name', [user]),
+  charges: db.select('SELECT c.*, r.status AS rstatus FROM charges c LEFT JOIN runs r ON r.id = c.run WHERE c.user = ? ORDER BY c.month DESC, c.created DESC', [user]),
+  advances: db.select('SELECT * FROM advances WHERE user = ? ORDER BY created DESC', [user]),
+  slips: db.select('SELECT p.*, r.month AS month, r.status AS rstatus FROM payslips p JOIN runs r ON r.id = p.run WHERE p.user = ? ORDER BY r.month DESC', [user]),
+  staff: db.first('SELECT * FROM staff WHERE user = ?', [user]),
+);
+
 /// One person: basic pay, regular allowances and deductions, one-off charges, advances and what is left of them, and past payslips.
 class PayPage extends StatelessWidget {
   const PayPage({super.key, required this.user, required this.name});
@@ -306,75 +320,105 @@ class PayPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final canSet = s.access.anywhere('pay', 'set') || s.access.anywhere('pay', 'save');
-    final canCharge = s.access.anywhere('charges', 'add');
-    return SchoolWatch<({Map<String, Object?>? pay, List<Map<String, Object?>> lines, List<Map<String, Object?>> charges, List<Map<String, Object?>> advances, List<Map<String, Object?>> slips, Map<String, Object?>? staff})>(
-      tables: const {'pay', 'adjusts', 'charges', 'advances', 'payslips', 'runs', 'staff'},
-      query: (db, s) => (
-        pay: db.first('SELECT * FROM pay WHERE user = ?', [user]),
-        lines: db.select('SELECT * FROM adjusts WHERE user = ? ORDER BY kind, name', [user]),
-        charges: db.select('SELECT c.*, r.status AS rstatus FROM charges c LEFT JOIN runs r ON r.id = c.run WHERE c.user = ? ORDER BY c.month DESC, c.created DESC', [user]),
-        advances: db.select('SELECT * FROM advances WHERE user = ? ORDER BY created DESC', [user]),
-        slips: db.select('SELECT p.*, r.month AS month, r.status AS rstatus FROM payslips p JOIN runs r ON r.id = p.run WHERE p.user = ? ORDER BY r.month DESC', [user]),
-        staff: db.first('SELECT * FROM staff WHERE user = ?', [user]),
-      ),
+    return SchoolWatch<PayData>(
+      tables: payTables,
+      query: (db, s) => readPay(db, user),
       builder: (context, d) {
         final basic = d.pay?['basic'] as int?;
-        final add = d.lines.where((l) => l['kind'] == 0).toList(), cut = d.lines.where((l) => l['kind'] == 1).toList();
-        int sum(List<Map<String, Object?>> rows) => rows.fold<int>(0, (t, l) => t + (l['amount'] as int));
-        final net = (basic ?? 0) + sum(add) - sum(cut);
         final left = d.staff != null && d.staff!['status'] == 2;
         return AreaPage(
           title: name,
           subtitle: [if (d.staff?['title'] != null) d.staff!['title'], if (left) 'Left the school'].join(' · '),
           action: canSet && !left ? (basic == null ? 'Set pay' : 'Change pay') : null,
           onAction: () => go(context, PayEditorPage(user: user, name: name)),
+          children: payChildren(context, s, d, user, name),
+        );
+      },
+    );
+  }
+}
+
+/// The pay of one person without a page round it (a tab of the person's page): the same groups as [PayPage], and the button that sets it.
+class PayDetails extends StatelessWidget {
+  const PayDetails({super.key, required this.user, required this.name});
+  final List<int> user;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = School.of(context);
+    final canSet = s.access.anywhere('pay', 'set') || s.access.anywhere('pay', 'save');
+    return SchoolWatch<PayData>(
+      tables: payTables,
+      query: (db, s) => readPay(db, user),
+      builder: (context, d) {
+        final basic = d.pay?['basic'] as int?;
+        final left = d.staff != null && d.staff!['status'] == 2;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Group(title: 'Pay each month', top: 18, children: [
-              Item(icon: Icons.payments_outlined, title: 'Basic pay', right: basic == null ? 'Not set' : s.cash(basic), rightTint: basic == null ? Tint.amber : Tint.ink, onTap: canSet && !left ? () => go(context, PayEditorPage(user: user, name: name)) : null),
-              Item(icon: Icons.account_balance_wallet_outlined, tint: net > 0 ? Tint.teal : Tint.red, title: 'Pays out before charges and advances', right: s.cash(net)),
-            ]),
-            if (add.isNotEmpty) Group(title: 'Regular allowances', top: 18, children: [for (final l in add) Item(icon: Icons.add, tint: Tint.teal, title: '${l['name']}', right: s.cash(l['amount'] as int?))]),
-            if (cut.isNotEmpty) Group(title: 'Regular deductions', top: 18, children: [for (final l in cut) Item(icon: Icons.remove_circle_outline, tint: Tint.amber, title: '${l['name']}', right: s.cash(l['amount'] as int?))]),
-            Group(title: 'One-off charges', top: 18, children: [
-              for (final c in d.charges)
-                Item(
-                  icon: Icons.rule_outlined,
-                  tint: Tint.amber,
-                  title: '${c['reason']}',
-                  meta: '${monthName(c['month'] as int)} · ${chargeKind(c['kind'])} · ${c['run'] == null ? 'waiting for the run' : c['rstatus'] == 2 ? 'taken, paid' : c['rstatus'] == 1 ? 'taken, run approved' : 'on the draft run'}',
-                  right: s.cash(c['amount'] as int?),
-                  onTap: canCharge && (c['run'] == null || c['rstatus'] == 0) ? () => removeCharge(context, c) : null,
-                ),
-              if (canCharge && !left && basic != null) Item(icon: Icons.add, title: 'Add a one-off charge', onTap: () => addCharge(context, user, name)),
-            ]),
-            if (d.advances.isNotEmpty)
-              Group(title: 'Advances', top: 18, children: [
-                for (final a in d.advances)
-                  Item(
-                    icon: Icons.request_quote_outlined,
-                    tint: a['status'] == 3 || a['status'] == 4 ? Tint.muted : Tint.ink,
-                    title: '${s.cash(a['amount'] as int?)} · ${a['reason']}',
-                    meta: '${advanceState(a)} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left to recover' : ''}',
-                    onTap: s.access.anywhere('advances', 'approve') || s.access.anywhere('advances', 'pay') ? () => go(context, AdvancePage(id: hexOf(a['id']))) : null,
-                  ),
-              ]),
-            if (d.slips.isNotEmpty)
-              Group(title: 'Payslips', top: 18, children: [
-                for (final p in d.slips)
-                  Item(
-                    icon: Icons.receipt_outlined,
-                    title: monthName(p['month'] as int),
-                    meta: '${runStep(p['rstatus'])}${p['rstatus'] == 2 && p['expense'] == null ? ' · not paid' : ''}',
-                    right: s.cash(p['net'] as int?),
-                    onTap: () => go(context, PayslipPage(run: p['run'] as List<int>, user: user, name: name)),
-                  ),
-              ]),
-            const Note('Eduxal records what was paid. It does not send money, and it works out no tax: allowances and deductions are what the school entered.'),
+            if (canSet && !left)
+              Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => go(context, PayEditorPage(user: user, name: name)), icon: const Icon(Icons.edit_outlined, size: 18), label: Text(basic == null ? 'Set pay' : 'Change pay'))),
+            ...payChildren(context, s, d, user, name),
           ],
         );
       },
     );
   }
+}
+
+/// The groups of one person's pay.
+List<Widget> payChildren(BuildContext context, SchoolCtx s, PayData d, List<int> user, String name) {
+  final canSet = s.access.anywhere('pay', 'set') || s.access.anywhere('pay', 'save');
+  final canCharge = s.access.anywhere('charges', 'add');
+  final basic = d.pay?['basic'] as int?;
+  final add = d.lines.where((l) => l['kind'] == 0).toList(), cut = d.lines.where((l) => l['kind'] == 1).toList();
+  int sum(List<Map<String, Object?>> rows) => rows.fold<int>(0, (t, l) => t + (l['amount'] as int));
+  final net = (basic ?? 0) + sum(add) - sum(cut);
+  final left = d.staff != null && d.staff!['status'] == 2;
+  return [
+    Group(title: 'Pay each month', top: 18, children: [
+      Item(icon: Icons.payments_outlined, title: 'Basic pay', right: basic == null ? 'Not set' : s.cash(basic), rightTint: basic == null ? Tint.amber : Tint.ink, onTap: canSet && !left ? () => go(context, PayEditorPage(user: user, name: name)) : null),
+      Item(icon: Icons.account_balance_wallet_outlined, tint: net > 0 ? Tint.teal : Tint.red, title: 'Pays out before charges and advances', right: s.cash(net)),
+    ]),
+    if (add.isNotEmpty) Group(title: 'Regular allowances', top: 18, children: [for (final l in add) Item(icon: Icons.add, tint: Tint.teal, title: '${l['name']}', right: s.cash(l['amount'] as int?))]),
+    if (cut.isNotEmpty) Group(title: 'Regular deductions', top: 18, children: [for (final l in cut) Item(icon: Icons.remove_circle_outline, tint: Tint.amber, title: '${l['name']}', right: s.cash(l['amount'] as int?))]),
+    Group(title: 'One-off charges', top: 18, children: [
+      for (final c in d.charges)
+        Item(
+          icon: Icons.rule_outlined,
+          tint: Tint.amber,
+          title: '${c['reason']}',
+          meta: '${monthName(c['month'] as int)} · ${chargeKind(c['kind'])} · ${c['run'] == null ? 'waiting for the run' : c['rstatus'] == 2 ? 'taken, paid' : c['rstatus'] == 1 ? 'taken, run approved' : 'on the draft run'}',
+          right: s.cash(c['amount'] as int?),
+          onTap: canCharge && (c['run'] == null || c['rstatus'] == 0) ? () => removeCharge(context, c) : null,
+        ),
+      if (canCharge && !left && basic != null) Item(icon: Icons.add, title: 'Add a one-off charge', onTap: () => addCharge(context, user, name)),
+    ]),
+    if (d.advances.isNotEmpty)
+      Group(title: 'Advances', top: 18, children: [
+        for (final a in d.advances)
+          Item(
+            icon: Icons.request_quote_outlined,
+            tint: a['status'] == 3 || a['status'] == 4 ? Tint.muted : Tint.ink,
+            title: '${s.cash(a['amount'] as int?)} · ${a['reason']}',
+            meta: '${advanceState(a)} · over ${a['months']} months${a['status'] == 2 ? ' · ${s.cash(a['left'] as int?)} left to recover' : ''}',
+            onTap: s.access.anywhere('advances', 'approve') || s.access.anywhere('advances', 'pay') ? () => go(context, AdvancePage(id: hexOf(a['id']))) : null,
+          ),
+      ]),
+    if (d.slips.isNotEmpty)
+      Group(title: 'Payslips', top: 18, children: [
+        for (final p in d.slips)
+          Item(
+            icon: Icons.receipt_outlined,
+            title: monthName(p['month'] as int),
+            meta: '${runStep(p['rstatus'])}${p['rstatus'] == 2 && p['expense'] == null ? ' · not paid' : ''}',
+            right: s.cash(p['net'] as int?),
+            onTap: () => go(context, PayslipPage(run: p['run'] as List<int>, user: user, name: name)),
+          ),
+      ]),
+    const Padding(padding: EdgeInsets.only(top: 14), child: Note('Eduxal records what was paid. It does not send money, and it works out no tax: allowances and deductions are what the school entered.')),
+  ];
 }
 
 /// Basic pay, allowances and deductions in one step.

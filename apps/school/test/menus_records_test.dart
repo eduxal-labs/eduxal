@@ -4,7 +4,9 @@ import 'package:eduxal_school/screens/office_discipline.dart';
 import 'package:eduxal_school/screens/office_health.dart';
 import 'package:eduxal_school/screens/notices_tab.dart';
 import 'package:eduxal_school/screens/people_tabs.dart';
+import 'package:eduxal_school/screens/office_a_people.dart' show PersonPage;
 import 'package:eduxal_school/screens/school_directory.dart';
+import 'package:eduxal_school/screens/student_page.dart' show StudentPage;
 import 'package:eduxal_school/screens/office_students.dart' show StudentsArea;
 import 'package:eduxal_school/ui/kit.dart' show BackSquare;
 import 'package:eduxal_school/ui/scope.dart';
@@ -14,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/harness.dart' show idOf, pumpPage;
+import 'support/people_school.dart' show openPersonTab;
 import 'support/shell_kit.dart';
 
 SchoolCtx ctxOf(String who, {bool full = true, List<(String, String)>? can}) {
@@ -148,16 +151,18 @@ void main() {
       expect(find.textContaining('0710 •••'), findsWidgets, reason: 'users.contact does as well');
     });
 
-    shellTest('tapping a guardian with several children asks which; one child opens at once; nothing without the right to open', (t) async {
+    shellTest('tapping a guardian opens their own page, with all their children; a child opens from it', (t) async {
       final s = ctxOf('head');
       await pumpPage(t, s, const GuardiansPlace());
       await t.tap(find.text('Guardian 1'));
       await t.pumpAndSettle();
-      expect(find.text('Student 4'), findsOneWidget, reason: 'the choice between children');
+      expect(find.byType(PersonPage), findsOneWidget, reason: 'the guardian, not a choice between their children');
+      await openPersonTab(t, 'Children');
+      expect(find.text('Student 4'), findsOneWidget);
       expect(find.text('Student 1'), findsOneWidget);
       await t.tap(find.text('Student 4'));
       await t.pumpAndSettle();
-      expect(find.byType(GuardiansPlace, skipOffstage: true), findsNothing, reason: 'the child opened, over the list');
+      expect(find.byType(StudentPage), findsOneWidget, reason: 'the child opened, over the guardian');
       expect(t.takeException(), isNull);
     });
 

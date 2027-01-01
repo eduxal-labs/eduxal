@@ -34,7 +34,13 @@ import 'office_people.dart';
 import 'office_departments.dart';
 import 'dept_kit.dart';
 import 'dept_people.dart';
-import 'office_b_common.dart' show inform;
+import '../people/family_tabs.dart';
+import '../people/overview_tab.dart';
+import '../people/person_facts.dart';
+import '../people/person_head.dart';
+import '../people/staff_tabs.dart';
+import '../people/teacher_tabs.dart';
+import '../ui/detail_tabs.dart';
 
 String _key(SchoolCtx s) => 'officea:invites:${s.id}';
 
@@ -495,374 +501,78 @@ class _KindChoice extends StatelessWidget {
   );
 }
 
-/// One staff member: contact, title and status, roles held (where, until), what they teach,
-/// departments. Give a role, edit the title, change status, remove from the school.
-class PersonPage extends StatelessWidget {
-  const PersonPage({super.key, required this.user});
+/// The tab each person was left on while the app is open (key: the person's id).
+final Map<String, String> personTabMemory = {};
+
+/// One person: a teacher, a member of staff, a guardian, or somebody who is several of these. The picture, name, what they are, phone and state;
+/// the actions as icons with a word; then the tabs that fit them (people/person_facts.dart). Shows what the viewer's rights allow. A tab loads only
+/// when it is opened, and the page comes back on the tab it was left on.
+class PersonPage extends StatefulWidget {
+  const PersonPage({super.key, required this.user, this.tab});
   final String user;
+
+  /// The tab to open on; else the one it was left on.
+  final String? tab;
+
+  @override
+  State<PersonPage> createState() => _PersonPageState();
+}
+
+class _PersonPageState extends State<PersonPage> {
+  late String _tab = widget.tab ?? personTabMemory[widget.user] ?? 'overview';
+
+  @override
+  void didUpdateWidget(PersonPage old) {
+    super.didUpdateWidget(old);
+    if (old.user != widget.user || (widget.tab != null && old.tab != widget.tab)) _tab = widget.tab ?? personTabMemory[widget.user] ?? 'overview';
+  }
+
+  void _pick(String v) {
+    personTabMemory[widget.user] = v;
+    setState(() => _tab = v);
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
-    final id = bytesOf(user);
-    final now = DateTime.now().millisecondsSinceEpoch;
-    return SchoolWatch(
-      tables: {...peopleTables, 'specialties'},
-      query: (db, s) => (
-        p: db.first(
-          'SELECT u.name, u.phone, u.email, u.photo, st.title, st.status, st.created, m.owner, m.status AS member, m.created AS joined, t.license, t.issuer, t.user AS teacher '
-          'FROM users u LEFT JOIN staff st ON st.user = u.id LEFT JOIN memberships m ON m.user = u.id LEFT JOIN teachers t ON t.user = u.id WHERE u.id = ?',
-          [id],
-        ),
-        roles: db.select(
-          'SELECT re.role, ro.name, re.resource, re.object, re.kind, re.holder, re.expires, d.name AS dept FROM relations re JOIN roles ro ON ro.id = re.role '
-          'LEFT JOIN departments d ON re.kind = 1 AND d.id = re.holder '
-          'WHERE (re.expires IS NULL OR re.expires > ?) AND ((re.kind = 0 AND re.holder = ?) OR (re.kind = 1 AND re.holder IN (SELECT department FROM assignments WHERE staff = ?))) ORDER BY ro.name',
-          [now, id, id],
-        ),
-        teaches: db.select('SELECT a.stream, s.name AS subject, a.weekly FROM allocations a JOIN subjects s ON s.id = a.subject WHERE a.teacher = ? AND $openClass ORDER BY s.name', [id]),
-        depts: db.select('SELECT d.id, d.name, a.head, a.deputy FROM assignments a JOIN departments d ON d.id = a.department WHERE a.staff = ? ORDER BY d.name', [id]),
-        waiting: waitingIds(db, 'relations'),
-        owners: db.count('SELECT count(*) FROM memberships WHERE owner = 1 AND status = 1'),
-        allDepts: db.count('SELECT count(*) FROM departments'),
-      ),
-      builder: (context, d) {
-        final p = d.p;
-        if (p == null) {
-          return const DrillPage(
-            title: 'Person',
-            children: [Note('This person is no longer on this device.', tint: Tint.muted)],
-          );
+    final user = widget.user;
+    // a picture waiting on this device changes the page too, though no row of the school did
+    return SchoolWatch<PersonFacts>(
+      tables: {...personTables, ...peopleTables},
+      query: (db, s) => readFacts(db, user),
+      builder: (context, f) {
+        if (!f.here) {
+          return const DrillPage(title: 'Person', children: [Note('This person is no longer on this device.', tint: Tint.muted)]);
         }
-        final name = p['name'] as String;
-        final wide = isWide(context);
-        final status = (p['status'] as int?) ?? 0;
-        final canGive = s.access.anywhere('relations', 'assign') && giveableRoles(s).isNotEmpty;
-        final canRevoke = s.access.anywhere('relations', 'revoke');
-        final title = (p['title'] as String?) ?? '';
-        final isTeacher = p['license'] != null || d.teaches.isNotEmpty;
-        final roleCount = d.roles.length + (p['owner'] == 1 && d.roles.isNotEmpty ? 1 : 0);
-        final roles = Group(
-          title: 'Roles',
-          count: roleCount,
-          empty: p['owner'] == 1 ? 'Owner: can do everything here.' : 'No role yet.',
-          trailing: canGive
-              ? PlusButton(
-                  tooltip: 'Give a role',
-                  onPressed: () => go(context, GrantPage(holder: user)),
-                )
-              : null,
-          children: [
-            if (p['owner'] == 1 && d.roles.isNotEmpty) const Item(icon: Icons.verified_user_outlined, tint: Tint.teal, title: 'Owner', meta: 'Can do everything here'),
-            for (final r in d.roles)
-              Item(
-                icon: Icons.key_outlined,
-                tint: r['expires'] == null ? Tint.ink : Tint.amber,
-                title: r['name'] as String,
-                waiting: d.waiting.contains(hexOf(r['role'])),
-                meta:
-                    '${placeName(s.db, r['resource'] as int, r['object'])}'
-                    '${r['kind'] == 1 ? ' · through ${r['dept'] ?? 'a department'}' : ''}'
-                    ' · ${r['expires'] == null ? 'no end date' : 'until ${date(r['expires'] as int)}'}',
-                trailing: !(canRevoke && r['kind'] == 0)
-                    ? null
-                    : Tip(
-                        icon: LucideIcons.x,
-                        label: 'Take this role away',
-                        size: 16,
-                        danger: true,
-                        onPressed: () => takeRole(
-                          context,
-                          role: hexOf(r['role']),
-                          roleName: r['name'] as String,
-                          scope: r['resource'] as int,
-                          object: hexOf(r['object']),
-                          kind: 0,
-                          holder: user,
-                          holderName: name,
-                        ),
-                      ),
-              ),
-          ],
-        );
-        final teaches = Group(
-          title: 'Teaches',
-          count: d.teaches.length,
-          children: [
-            for (final t in d.teaches)
-              Item(
-                icon: Icons.menu_book_outlined,
-                title: '${t['subject']} · ${placeName(s.db, Scope.stream, t['stream'])}',
-                meta: ((t['weekly'] as int?) ?? 0) > 0 ? '${t['weekly']} lessons a week' : 'Lessons a week set in the timetable',
-              ),
-          ],
-        );
-        final mine = specialtiesOf(s.db, bytesOf(user));
-        final maySpecialise = isTeacher && maySetSpecialties(s, user);
-        final specialties = Group(
-          title: 'Specialties',
-          count: mine.length,
-          empty: 'None set: they can be chosen for any subject.',
-          trailing: maySpecialise ? PlusButton(tooltip: 'Set specialties', icon: Icons.edit_outlined, onPressed: () => editSpecialties(context, user: user, name: name)) : null,
-          children: [for (final n in mine) Item(icon: Icons.menu_book_outlined, title: n, meta: 'Trained to teach it, in every grade')],
-        );
-        final canAssign = s.access.anywhere('assignments', 'add') && d.allDepts > d.depts.length && p['created'] != null;
-        final depts = Group(
-          title: 'Departments',
-          count: d.depts.length,
-          empty: 'Not in a department.',
-          trailing: canAssign
-              ? DeptIcon(
-                  tooltip: 'Add to departments',
-                  icon: LucideIcons.building2,
-                  onPressed: () {
-                    final mine = {for (final dp in d.depts) hexOf(dp['id'])};
-                    addToDepartments(context, user: user, name: name, choices: [for (final x in departmentsOf(s.db)) if (!mine.contains(x.id)) (id: x.id, name: x.name, path: departmentPath(s.db, x.id))]);
-                  },
-                )
-              : null,
-          children: [
-            for (final dp in d.depts)
-              Item(
-                icon: Icons.apartment_outlined,
-                title: dp['name'] as String,
-                tag: rankTag(Rank.of(dp['head'], dp['deputy'])),
-                tagTint: rankTint(Rank.of(dp['head'], dp['deputy'])),
-                meta: switch (Rank.of(dp['head'], dp['deputy'])) {
-                  Rank.head => 'Head of the department',
-                  Rank.deputy => 'Deputy of the department',
-                  Rank.member => 'Member of the department',
-                },
-                onTap: () {
-                  final dept = hexOf(dp['id']), rank = Rank.of(dp['head'], dp['deputy']);
-                  if (!mayRank(s, dept) && !(s.access.can('assignments', 'remove', [(scope: Scope.department, object: dept)]) && rank == Rank.member)) return;
-                  departmentMember(context, user: user, name: name, dept: dept, deptName: dp['name'] as String, rank: rank);
-                },
-              ),
-          ],
-        );
-        final isOwner = p['owner'] == 1;
-        final iOwn = s.access.owner;
-        final teacherRow = p['teacher'] != null;
-        final weekly = d.teaches.fold<int>(0, (n, t) => n + ((t['weekly'] as int?) ?? 0));
-        final classes = {for (final t in d.teaches) hexOf(t['stream'])}.length;
-        final expiring = d.roles.where((r) => r['expires'] != null && (r['expires'] as int) < now + 7 * 86400000).length;
-        return DetailPage(
-          kind: isTeacher ? 'Teacher' : 'Staff member',
-          hero: DetailHero(
-            leading: UserPhoto(user: user, name: name, stamp: p['photo'] as int?, size: wide ? 56 : 72),
-            title: name,
-            subtitle: [if (p['owner'] == 1) 'Owner', title.isNotEmpty ? title : (isTeacher ? 'Teacher' : 'Staff')].join(' · '),
-            chips: [if (status != 0) Pill(staffStatus[status]!, tint: status == 1 ? Tint.amber : Tint.muted)],
-            closeRoom: false,
-          ),
-          attention: [
-            if (p['member'] == 0) (text: 'Has not accepted the invitation yet', tone: Tone.wait),
-            if (expiring > 0) (text: expiring == 1 ? '1 role ends within a week' : '$expiring roles end within a week', tone: Tone.wait),
-          ],
-          actions: [
-            if (canGive)
-              Tip(
-                icon: Icons.key_outlined,
-                label: 'Role',
-                primary: true,
-                onPressed: () => go(context, GrantPage(holder: user)),
-              ),
-            if (s.access.anywhere('staff', 'title')) Tip(icon: Icons.edit_outlined, label: 'Title', onPressed: () => _title(context, name, p['title'] as String?)),
-            if (s.access.anywhere('staff', 'status')) Tip(icon: Icons.event_busy_outlined, label: 'Status', onPressed: () => _status(context, name, status)),
-            if (teacherRow && s.access.anywhere('teachers', 'license'))
-              Tip(icon: LucideIcons.idCard, label: 'Licence', onPressed: () => _license(context, name, p['license'] as String?, p['issuer'] as String?)),
-            if (teacherRow && s.access.anywhere('teachers', 'colour'))
-              Tip(icon: Icons.palette_outlined, label: 'Colour', onPressed: () => _colour(context, name, user)),
-            if (iOwn && !isOwner && p['member'] == 1) Tip(icon: LucideIcons.shieldCheck, label: 'Owner', onPressed: () => _own(context, name)),
-            if (iOwn && isOwner) Tip(icon: LucideIcons.shieldOff, label: 'Disown', onPressed: () => _disown(context, name, d.owners)),
-            if (teacherRow && s.access.anywhere('teachers', 'remove'))
-              Tip(icon: LucideIcons.bookX, label: 'Unassign', danger: true, onPressed: () => _unteach(context, name, d.teaches.length)),
-            if (s.access.anywhere('memberships', 'revoke') && p['owner'] != 1 && user != s.me)
-              Tip(icon: Icons.person_remove_outlined, label: 'Remove', danger: true, onPressed: () => _remove(context, name)),
-          ],
-          facts: [
-            if (d.teaches.isNotEmpty) ...[KeyFact('Classes taught', '$classes'), KeyFact('Lessons a week', '$weekly')],
-            if (d.teaches.isEmpty) ...[KeyFact('Roles', p['owner'] == 1 ? 'Owner' : '${d.roles.length}'), KeyFact('Departments', '${d.depts.length}')],
-          ],
-          details: [
-            ('Phone', (p['phone'] as String?) ?? 'Not given'),
-            ('Email', (p['email'] as String?) ?? 'Not given'),
-            if (p['license'] != null) ('Teaching licence', '${p['license']}'),
-            (p['member'] == 0 ? 'Invited' : 'Joined', date(p['joined'] as int?)),
-          ],
-          children: [if (isTeacher) specialties, roles, if (d.teaches.isNotEmpty) teaches, if (d.depts.isNotEmpty || canAssign) depts],
+        final tabs = personTabs(s, f);
+        final tab = tabs.any((t) => t.key == _tab) ? _tab : 'overview';
+        final name = f.name;
+        final body = switch (tab) {
+          'classes' => PersonClasses(user: user, name: name),
+          'timetable' => PersonTimetable(user: user),
+          'work' => PersonWork(user: user),
+          'departments' => PersonDepartments(user: user, name: name, facts: f),
+          'duties' => PersonDuties(user: user),
+          'children' => PersonChildren(user: user),
+          'fees' => PersonFees(user: user),
+          'notices' => PersonNotices(user: user),
+          'leave' => PersonLeave(user: user, name: name, facts: f),
+          'pay' => PersonPay(user: user, name: name),
+          'docs' => PersonDocs(user: user, name: name, facts: f),
+          'access' => PersonAccess(user: user, name: name, facts: f),
+          _ => PersonOverview(facts: f),
+        };
+        return TabbedDetail(
+          kind: f.isTeacher ? 'Teacher' : f.works ? 'Staff member' : 'Guardian',
+          name: 'person',
+          hero: personHero(context, f),
+          actions: personActions(context, s, f),
+          tabs: [for (final t in tabs) (key: t.key, label: personTabLabel(t.key, facts: f), icon: t.icon)],
+          tab: tab,
+          onTab: _pick,
+          body: body,
         );
       },
     );
-  }
-
-  Future<void> _colour(BuildContext context, String name, String user) async {
-    final s = School.of(context);
-    final all = Colours.of(s.db).teacher;
-    final mine = all[user];
-    final v = await pickColour(context, value: mine, taken: {for (final e in all.entries) if (e.key != user) e.value}, title: 'Colour of $name');
-    if (v == null) return;
-    s.sync.act(
-      'teachers',
-      'colour',
-      TeachersColour(user: bytesOf(user), colour: Int64(v)),
-      what: 'Change the colour of $name',
-      local: (l) => l.put('teachers', {'user': bytesOf(user), 'colour': v}),
-    );
-    done('Colour saved.', offline: !s.sync.online);
-  }
-
-  Future<void> _license(BuildContext context, String name, String? license, String? issuer) async {
-    final s = School.of(context);
-    await openForm(
-      context,
-      title: 'Teaching licence of $name',
-      submit: 'Save',
-      fields: [
-        FieldSpec('license', 'Teaching licence number', required: true, value: license ?? '', max: 40, hint: 'As on their teaching certificate'),
-        wordField('issuer', 'Issued by', value: issuer, options: const ['TSC'], used: used(s.db, 'teachers', 'issuer'), hint: 'The body that registers teachers'),
-      ],
-      onSubmit: (v) async {
-        s.sync.act(
-          'teachers',
-          'license',
-          TeachersLicense(user: bytesOf(user), license: v.text('license'), issuer: v.text('issuer')),
-          what: 'Change $name\'s teaching licence',
-          local: (l) => l.put('teachers', {'user': bytesOf(user), 'license': v.text('license'), 'issuer': v.text('issuer')}),
-        );
-        done('Licence saved.', offline: !s.sync.online);
-      },
-    );
-  }
-
-  /// Stops being a teacher (they stay staff). The engine refuses while they still teach a class.
-  Future<void> _unteach(BuildContext context, String name, int classes) async {
-    final s = School.of(context);
-    if (classes > 0) {
-      await inform(
-        context,
-        title: '$name still teaches',
-        body: 'Give their ${classes == 1 ? 'subject' : '$classes subjects'} to another teacher first, under each class\'s Subjects. Then they can stop being a teacher.',
-      );
-      return;
-    }
-    final ok = await confirm(
-      context,
-      title: '$name is no longer a teacher?',
-      body: 'They stay on the staff with their job title and roles. Their teaching licence is taken off.',
-      yes: 'Remove',
-      danger: true,
-    );
-    if (!ok || !context.mounted) return;
-    s.sync.act(
-      'teachers',
-      'remove',
-      TeachersRemove(user: bytesOf(user)),
-      what: '$name is no longer a teacher',
-      local: (l) => l.remove('teachers', {'user': bytesOf(user)}),
-    );
-    done('$name is no longer a teacher.', offline: !s.sync.online);
-  }
-
-  Future<void> _own(BuildContext context, String name) async {
-    final s = School.of(context);
-    final ok = await confirm(context, title: 'Make $name an owner?', body: 'Owners can do everything at ${s.name}, including adding and removing other owners.', yes: 'Confirm');
-    if (!ok || !context.mounted) return;
-    s.sync.act(
-      'memberships',
-      'own',
-      MembershipsOwn(user: bytesOf(user)),
-      what: 'Make $name an owner',
-      local: (l) => l.put('memberships', {'user': bytesOf(user), 'owner': 1, 'updated': DateTime.now().millisecondsSinceEpoch}),
-    );
-    done('$name is now an owner.', offline: !s.sync.online);
-  }
-
-  Future<void> _disown(BuildContext context, String name, int owners) async {
-    final s = School.of(context);
-    if (owners <= 1) {
-      await inform(context, title: '${s.name} needs an owner', body: '$name is the only owner. Make someone else an owner first.');
-      return;
-    }
-    final me = user == s.me;
-    final ok = await confirm(
-      context,
-      title: me ? 'Stop being an owner?' : 'Remove $name as an owner?',
-      body: me ? 'You keep the roles you were given, but no longer do everything here.' : 'They stay at the school with the roles they were given.',
-      yes: 'Remove',
-      danger: true,
-    );
-    if (!ok || !context.mounted) return;
-    s.sync.act(
-      'memberships',
-      'disown',
-      MembershipsDisown(user: bytesOf(user)),
-      what: 'Remove $name as an owner',
-      local: (l) => l.put('memberships', {'user': bytesOf(user), 'owner': 0, 'updated': DateTime.now().millisecondsSinceEpoch}),
-    );
-    done(me ? 'You are no longer an owner.' : '$name is no longer an owner.', offline: !s.sync.online);
-  }
-
-  Future<void> _title(BuildContext context, String name, String? title) async {
-    final s = School.of(context);
-    await openForm(
-      context,
-      title: 'Job title for $name',
-      submit: 'Save',
-      fields: [wordField('title', 'Job title', required: true, value: title, options: jobTitles, used: used(s.db, 'staff', 'title'))],
-      onSubmit: (v) async {
-        s.sync.act(
-          'staff',
-          'title',
-          StaffTitle(user: bytesOf(user), title: v.text('title')),
-          what: 'Change $name\'s job title',
-          local: (l) => l.put('staff', {'user': bytesOf(user), 'title': v.text('title'), 'updated': DateTime.now().millisecondsSinceEpoch}),
-        );
-        done('Job title saved.', offline: !s.sync.online);
-      },
-    );
-  }
-
-  Future<void> _status(BuildContext context, String name, int now) async {
-    final s = School.of(context);
-    final pick = await pickOne<int>(
-      context,
-      title: '$name is',
-      options: [
-        for (final e in staffStatus.entries)
-          if (e.key != now) (e.key, e.value, null),
-      ],
-    );
-    if (pick == null) return;
-    s.sync.act(
-      'staff',
-      'status',
-      StaffStatus(user: bytesOf(user), status: Int64(pick)),
-      what: 'Mark $name as ${staffStatus[pick]!.toLowerCase()}',
-      local: (l) => l.put('staff', {'user': bytesOf(user), 'status': pick, 'updated': DateTime.now().millisecondsSinceEpoch}),
-    );
-    done('$name is now ${staffStatus[pick]!.toLowerCase()}.', offline: !s.sync.online);
-  }
-
-  Future<void> _remove(BuildContext context, String name) async {
-    final s = School.of(context);
-    final ok = await confirm(
-      context,
-      title: 'Remove $name from ${s.name}?',
-      body: 'They lose access at once and the school leaves their app. Work they recorded stays.',
-      yes: 'Remove',
-      danger: true,
-    );
-    if (!ok || !context.mounted) return;
-    s.sync.act(
-      'memberships',
-      'revoke',
-      MembershipsRevoke(user: bytesOf(user)),
-      what: 'Remove $name from the school',
-      local: (l) => l.put('memberships', {'user': bytesOf(user), 'status': 3, 'updated': DateTime.now().millisecondsSinceEpoch}),
-    );
-    done('$name removed.', offline: !s.sync.online);
-    Navigator.of(context).maybePop();
   }
 }

@@ -6,6 +6,7 @@ import 'package:eduxal_school/ui/icons.dart';
 
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'drawn_pictures.dart';
 import 'make.dart';
 
 class GeneratedPage extends StatefulWidget {
@@ -70,6 +71,7 @@ class _GeneratedPageState extends State<GeneratedPage> {
       children: [
         if (!online) const Padding(padding: EdgeInsets.only(top: 12), child: Note('This needs a connection.', tint: Tint.amber, icon: LucideIcons.wifiOff)),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Note(error!, tint: Tint.red, icon: Icons.error_outline)),
+        const DrawnPictures(),
         if (l == null && error == null) const Padding(padding: EdgeInsets.symmetric(vertical: 32), child: Center(child: ExSpinner())),
         if (l != null && l.isEmpty) const EmptyPage(icon: LucideIcons.wandSparkles, title: 'Nothing generated yet', body: 'Use + on a page and choose Generate.'),
         if (l != null && l.isNotEmpty) ...[

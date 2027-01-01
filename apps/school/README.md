@@ -78,6 +78,17 @@ Teachers and Subjects have filters for grade, class and day (`timetable/tt_filte
 on view, "Show everything" clears it, a filter that leaves nothing says so, and the choices of Teachers and Subjects are kept on the device. Print (`tt_pdf.dart`) puts exactly what is shown on paper, with a heading that
 names the teacher or subject, grade, class and day; "The whole set" (every grade, every class of a grade, every teacher, every subject) is one tap away. Someone without the whole timetable sees only their own
 lessons (and their children's) and filters those. Tests: `test/timetable_filters_test.dart`; `SHOTS=/some/folder flutter test test/timetable_shots_test.dart` writes pictures (not kept in the repository).
+## People: one person's page
+A teacher, a member of staff and a guardian each have a page (`screens/office_a_people.dart` `PersonPage`; the head, the action row and the tab bar are the student page's own,
+shared in `ui/detail_tabs.dart` `TabbedDetail`). Picture, name, what they are, phone and state; the actions as icons with a word (most used first, the rest under More); then
+the tabs that fit the person and that the viewer may see (`people/person_facts.dart` `personTabs`): Overview; for a teacher Classes and subjects, Timetable, Work (marks and exam marks still to give,
+topics covered), Departments and specialties; for other staff Departments and Duties; for a guardian Children, Fees and payments, Notices; for both Attendance and leave, Pay, Documents and ID,
+Roles and access. Somebody who is several of these has the tabs of all, each once. A tab loads when it is opened and the page comes back on the tab it was left on. Tests: `people_tabs_test`,
+`people_page_test`, `people_menu_test`; `SHOTS=/some/folder flutter test test/people_shots_test.dart` writes pictures (not kept in the repository).
+
+## Drawn pictures (Test schools)
+Made-up people of a Test school have drawn portraits (`ui/photo.dart`). The school sends an SVG where no photo was put; the app turns it into a PNG once and keeps that (an SVG an older app kept as the photo
+file is turned into a picture the next time it is shown). The Test tools (Generated) have **Add drawn pictures** for students who have none (all, or chosen). Tests: `portraits_test`.
 
 ## Run and check
     flutter build linux --debug --dart-define=DEMO=true --dart-define=START=sunrise/classes
