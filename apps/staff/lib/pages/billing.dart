@@ -75,7 +75,6 @@ class _Billing extends StatelessWidget {
     final head = <Widget>[
       PageHead(
         title: 'Billing',
-        sub: tab.sub,
         actions: [
           if (can(tab.perm, tab.createPerm))
             Tip(

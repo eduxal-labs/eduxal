@@ -381,9 +381,8 @@ Widget nameCell(String name, {bool waiting = false, String? tag}) => Wrap(
 /// An Office area's heading. Desktop: the main action (and others) top right. Phone: the main
 /// action goes to the page's fixed bottom button instead (see SectionPage.bottom).
 class AreaHead extends StatelessWidget {
-  const AreaHead(this.title, {super.key, this.subtitle, this.action, this.onAction, this.more = const [], this.quiet = false});
+  const AreaHead(this.title, {super.key, this.subtitle, this.action, this.onAction, this.more = const []});
   final String title;
-  final bool quiet;
   final String? subtitle;
   final String? action;
   final VoidCallback? onAction;
@@ -394,7 +393,6 @@ class AreaHead extends StatelessWidget {
     final hasTrailing = more.isNotEmpty || (wide && action != null);
     return Heading(
       title,
-      quiet: quiet,
       subtitle: subtitle,
       trailing: !hasTrailing
           ? null

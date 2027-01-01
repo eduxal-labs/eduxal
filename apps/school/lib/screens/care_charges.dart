@@ -292,7 +292,7 @@ class ChargePage extends StatelessWidget {
         final mine = sameId(d['staff'], s.meBytes);
         final canApprove = waiting && s.access.anywhere('damages', 'approve') && !mine;
         return DrillPage(
-          title: '${d['label']}',
+          title: '${d['label']}', named: true,
           subtitle: '${damageKinds[((d['kind'] as int?) ?? 4).clamp(0, 4)]} · ${d['loss'] == 1 ? 'lost' : 'damaged'} · ${s.cash((d['cost'] as int?) ?? 0)}',
           action: canApprove ? 'Approve' : null,
           onAction: () => _approve(context, d),

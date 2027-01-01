@@ -117,7 +117,6 @@ class _OpeningsState extends State<_Openings> {
             children: [
               PageHead(
                 title: 'Hiring',
-                sub: 'Openings on the careers page and the people applying to them. Screen, interview, set a marking trial, then make an offer.',
                 actions: [if (creatable.isNotEmpty) Tip(icon: LucideIcons.briefcasePlus, label: 'New', primary: true, onPressed: () => _create(creatable))],
               ),
               ..._list(items, departments, creatable),

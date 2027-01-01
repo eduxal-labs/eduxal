@@ -486,7 +486,7 @@ class StudentFeesPage extends StatelessWidget {
             ),
         ];
         return DrillPage(
-          title: name,
+          title: name, named: true,
           subtitle: owed == null ? 'Fees · nothing owed' : 'Fees · owes ${cash(s, owed.balance)}',
           actions: tools,
           fab: canCharge && invoices.isNotEmpty

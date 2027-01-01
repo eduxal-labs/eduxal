@@ -20,6 +20,8 @@ import 'package:eduxal_school/ui/kit.dart' show schoolTheme, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/page_name.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:zxing2/qrcode.dart';
 import 'package:image/image.dart' as img;
@@ -941,7 +943,7 @@ void main() {
           forgetOpenDialogs();
           await t.tap(button('ID'));
           await t.pumpAndSettle();
-          expect(find.text('Student ID'), findsWidgets);
+          expect(pageNamed('Student ID'), findsWidgets);
           // a real card on the page; with room for two, the front and the back lie side by side
           final both = size == wide;
           expect(find.byType(IdCardFlip), findsNWidgets(both ? 2 : 1));

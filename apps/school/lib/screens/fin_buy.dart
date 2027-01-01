@@ -147,7 +147,7 @@ class SupplierPage extends StatelessWidget {
         final r = d.$1;
         if (r == null) return const DrillPage(title: 'Supplier', children: [Note('This supplier is not here.')]);
         return DrillPage(
-          title: '${r['name']}',
+          title: '${r['name']}', named: true,
           subtitle: 'Supplier${r['closed'] == 1 ? ' · closed' : ''}',
           actions: [
             if (a.anywhere('suppliers', 'edit')) tipButton('Change', Icons.edit_outlined, () => openSupplierForm(context, supplier: r)),
@@ -239,7 +239,7 @@ class QuotesPage extends StatelessWidget {
         final received = quotes.where((q) => (q['status'] as int) >= 1).toList();
         final cheapest = received.isEmpty ? null : received.map(total).reduce((x, y) => x < y ? x : y);
         return DrillPage(
-          title: '${p['number']} · ${p['title']}',
+          title: '${p['number']} · ${p['title']}', named: true,
           subtitle: 'Quotations',
           children: [
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -429,7 +429,7 @@ class OrderPage extends StatelessWidget {
         }
 
         return DrillPage(
-          title: '$number · ${o['sname']}',
+          title: '$number · ${o['sname']}', named: true,
           subtitle: '${o['ptitle']} · ${['Issued', 'Sent', 'Cancelled'][(o['status'] as int).clamp(0, 2)]}',
           children: [
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -541,7 +541,7 @@ class SupplierInvoicePage extends StatelessWidget {
         final mineEntered = i['staff'] != null && hexOf(i['staff']) == a.me, mineApproved = i['approver'] != null && hexOf(i['approver']) == a.me;
         final relaxed = (s.db.value('SELECT relaxed FROM settings LIMIT 1') as int?) == 1;
         return DrillPage(
-          title: '${i['sname']} · ${c(i['total'] as int?)}',
+          title: '${i['sname']} · ${c(i['total'] as int?)}', named: true,
           subtitle: '${i['ref'] ?? 'No. ${i['number']}'} · ${reversed ? 'Reversed' : invoiceSteps[status.clamp(0, 2)]}',
           children: [
             if (reversed) const Padding(padding: EdgeInsets.only(bottom: 10), child: Note('This invoice was reversed: nothing is owed for it.', tint: Tint.muted)),

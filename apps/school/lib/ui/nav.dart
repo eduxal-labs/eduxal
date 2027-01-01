@@ -14,13 +14,17 @@ import '../screens/places.dart' show adminTabsFor, peopleTabsFor;
 import '../settings/settings_parts.dart' show SettingsPart, settingsPartsFor;
 
 class NavNode {
-  const NavNode(this.key, this.label, this.icon, [this.children = const []]);
+  const NavNode(this.key, this.label, this.icon, [this.children = const [], this.page]);
 
   /// The key a tap opens (a destination, or a place inside one: people.students).
   final String key;
   final String label;
   final IconData icon;
   final List<NavNode> children;
+
+  /// A group that is also a page of its own (Academics: the academic years): a tap on the group opens that page and opens the group, and it
+  /// has no row of its own among its children. What the page is called in the folded sidebar's small menu.
+  final String? page;
   bool get group => children.length > 1;
 
   /// The destination this belongs to: people for people.staff.teachers.
@@ -61,14 +65,11 @@ List<NavNode> navFor(
   if (people.isNotEmpty) {
     out.add(people.length == 1 ? NavNode('people', 'People', Icons.groups_outlined) : NavNode('people', 'People', Icons.groups_outlined, people));
   }
-  // Academics: Terms, and the timetable, exams and grades of the current term (the subjects are under Settings)
+  // Academics: the academic years are its own page; the timetable, exams and grades of the current term are its places (the subjects are under Settings)
   if (hasAcademics(a)) {
     final sections = onlyPublishedTimetables(a) || !hasCurrentTerm ? const [] : termSectionsFor(a);
-    final kids = <NavNode>[
-      if (sections.isNotEmpty) const NavNode('academics', 'Terms', Icons.event_outlined),
-      for (final t in sections.reversed) NavNode('academics.${t.key}', t.label, t.icon),
-    ];
-    out.add(kids.length < 2 ? const NavNode('academics', 'Academics', Icons.school_outlined) : NavNode('academics', 'Academics', Icons.school_outlined, kids));
+    final kids = <NavNode>[for (final t in sections.reversed) NavNode('academics.${t.key}', t.label, t.icon)];
+    out.add(kids.length < 2 ? const NavNode('academics', 'Academics', Icons.school_outlined) : NavNode('academics', 'Academics', Icons.school_outlined, kids, 'Academic years'));
   }
   // Finance
   if (hasFinanceMenu(a)) {

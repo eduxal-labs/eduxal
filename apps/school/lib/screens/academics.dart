@@ -116,7 +116,7 @@ class PublishedTimetables extends StatelessWidget {
       query: (db, s) => publishedTimetables(db, term: scoped?.id),
       builder: (context, tts) => SectionPage(
         children: [
-          const Heading('Timetable', quiet: true),
+          const Heading('Timetable'),
           Group(
             title: 'Published',
             count: tts.length,

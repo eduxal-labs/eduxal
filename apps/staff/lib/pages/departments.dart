@@ -100,7 +100,6 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([session, _list]),
     builder: (context, _) {
-      final all = _list.data;
       return SingleChildScrollView(
         child: PageBody(
           child: Column(
@@ -108,7 +107,6 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
             children: [
               PageHead(
                 title: 'Departments',
-                sub: all == null ? 'Loading…' : '${n(all.length)} departments',
                 actions: [
                   if (session.canAny('departments', 'create')) Tip(icon: LucideIcons.layersPlus, label: 'Add', primary: true, onPressed: () => _create()),
                 ],

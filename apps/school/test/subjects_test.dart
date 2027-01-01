@@ -7,6 +7,7 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/takes.dart';
 import 'package:eduxal_school/exams/fill_results.dart' show FillResultsPage;
 import 'package:eduxal_school/screens/subjects.dart';
+import 'package:eduxal_school/settings/subjects_grades.dart' show SubjectsGradesPage;
 import 'package:flutter/painting.dart' show Size;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
@@ -88,12 +89,12 @@ void main() {
     await startShellTests(t);
     final s = await school();
     for (final (size, text) in [(const Size(390, 844), 1.0), (const Size(320, 640), 2.0), (const Size(1280, 800), 1.0), (const Size(1024, 700), 2.0)]) {
-      await pumpPage(t, s, const SubjectsPage(), size: size, text: text);
+      await pumpPage(t, s, SubjectsGradesPage(open: hexOf(Ids.form4)), size: size, text: text);
       expect(find.text('Mathematics'), findsWidgets);
       expect(t.takeException(), isNull, reason: '$size');
     }
     final empty = await memorySchool();
-    await pumpPage(t, empty, const SubjectsPage());
+    await pumpPage(t, empty, const SubjectsGradesPage());
     expect(t.takeException(), isNull);
   });
 

@@ -40,7 +40,7 @@ class _AcademicsPartState extends State<AcademicsPart> {
     final subjects = mayManageSubjects(a) || a.anywhere('settings', 'caps');
     return SettingsPage(
       children: [
-        ...entries,
+        if (entries.isNotEmpty) Group(title: '', top: 6, children: entries),
         const LessonLimits(),
         const SubjectsEntry(),
         if (entries.isEmpty && !subjects) const Note('Nothing in Academics is yours to change yet.', tint: Tint.muted),

@@ -376,80 +376,63 @@ class FabButton extends StatelessWidget {
   );
 }
 
+/// The top of a page: its actions, and a back link on drill-downs. It shows NO title (the open tab or menu entry already names
+/// the page, Geek, Jan 1); [title] only gives screen readers the page's name. The primary action floats at the bottom right.
 class PageHead extends StatelessWidget {
-  const PageHead({super.key, required this.title, this.sub, this.actions = const [], this.back});
+  const PageHead({super.key, required this.title, this.actions = const [], this.back});
+
+  /// The page's name for screen readers only; never drawn.
   final String title;
-  final String? sub;
   final List<Widget> actions;
 
-  /// Shown as a back link above the title (drill-downs).
+  /// Shown as a back link at the top (drill-downs).
   final Widget? back;
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    // The primary action floats at the bottom right on every width (Geek, Dec 20; as the web).
     final primary = actions.whereType<Tip>().where((t) => t.primary).firstOrNull;
     final rest = [
       for (final a in actions)
         if (a != primary) a,
     ];
     final fab = primary == null ? null : FabButton(icon: primary.icon, label: primary.label, hint: primary.hint, onPressed: primary.onPressed);
+    final named = Semantics(header: true, label: title, child: const SizedBox.shrink());
     if (!wide) {
-      // Phones (Geek, Dec 20): the app bar already names the page, so no title or description here, except on
-      // drill-downs, where the title names the item. The primary action becomes the floating button.
-      // With no drill-down title, icon actions go up into the app bar rather than alone on a line.
+      // Phones: icon actions go up into the app bar rather than alone on a line.
       if (back == null && rest.isNotEmpty && rest.every((a) => a is Tip)) {
         return PageFab(
           fab: fab,
           child: PageBar(
             bar: TipGroup(tips: rest.cast<Tip>(), keep: 2, spacing: 6),
-            child: const SizedBox(height: 4),
+            child: named,
           ),
         );
       }
       return PageFab(
         fab: fab,
         child: back == null && rest.isEmpty
-            ? const SizedBox(height: 4)
+            ? named
             : Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Expanded(
-                      child: back == null
-                          ? const SizedBox.shrink()
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                back!,
-                                const SizedBox(height: 6),
-                                Text(title, style: Ex.heading(size: 24, weight: FontWeight.w800)),
-                              ],
-                            ),
-                    ),
+                    Expanded(child: Align(alignment: Alignment.centerLeft, child: back ?? named)),
                     if (rest.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: rest)],
                   ],
                 ),
               ),
       );
     }
-    // Wide screens: the title only (no description above the content, as the web).
-    final head = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (back != null) ...[back!, const SizedBox(height: 6)],
-        Text(title, style: Ex.heading(size: 28, weight: FontWeight.w800)),
-      ],
-    );
+    if (back == null && rest.isEmpty) return PageFab(fab: fab, child: named);
     return PageFab(
       fab: fab,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 18),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Expanded(child: head),
+            Expanded(child: Align(alignment: Alignment.centerLeft, child: back ?? named)),
             if (rest.isNotEmpty) ...[const SizedBox(width: 12), Wrap(spacing: 8, runSpacing: 8, children: rest)],
           ],
         ),

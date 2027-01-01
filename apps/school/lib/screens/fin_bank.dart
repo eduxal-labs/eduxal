@@ -140,7 +140,7 @@ class BankPage extends StatelessWidget {
       builder: (context, b) {
         if (b == null) return const DrillPage(title: 'Account', children: [Note('This account is not here.')]);
         return DrillPage(
-          title: '${b['name']}',
+          title: '${b['name']}', named: true,
           subtitle: 'Cashbook · ${bankKinds[((b['kind'] as int?) ?? 0).clamp(0, 3)]}',
           actions: [
             if (a.anywhere('bankaccts', 'edit')) tipButton('Change', Icons.edit_outlined, () => openBankForm(context, bank: b)),
@@ -411,7 +411,7 @@ class _ReconPageState extends State<ReconPage> {
         if (r == null) return const DrillPage(title: 'Reconciliation', children: [Note('This reconciliation is not here.')]);
         final open = r['status'] == 0;
         return DrillPage(
-          title: '${r['bname']}',
+          title: '${r['bname']}', named: true,
           subtitle: 'Reconcile · ${dayText(r['starts'] as int?)} to ${dayText(r['ends'] as int?)}',
           actions: [
             if (open && a.anywhere('recons', 'discard')) tipButton('Discard', Icons.delete_outline, () async {
@@ -547,7 +547,7 @@ class _StatementColumnsPageState extends State<StatementColumnsPage> {
     final fields = [StatementField.date, StatementField.text, if (!two) StatementField.amount else ...[StatementField.money_in, StatementField.money_out], StatementField.reference];
     final ok = _from.containsKey(StatementField.date) && (_from.containsKey(StatementField.amount) || _from.containsKey(StatementField.money_in) || _from.containsKey(StatementField.money_out));
     return Scaffold(
-      appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text('Statement lines', style: Ex.heading(size: 17))),
+      appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: pageName('Statement lines')),
       body: SectionPage(children: [
         Text('${widget.name}: ${t.rows.length} rows. Say which column holds what.', style: Ex.text(size: 14, color: kMuted, height: 1.4)),
         const SizedBox(height: 12),

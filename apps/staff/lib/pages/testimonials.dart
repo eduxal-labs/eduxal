@@ -94,7 +94,7 @@ class _TestimonialsPageState extends State<TestimonialsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const PageHead(title: 'Testimonials', sub: 'From school owners. Nothing shows on the website until approved.'),
+          const PageHead(title: 'Testimonials'),
           FilterTabs<String>(value: _status, options: _tabs, onChanged: _filter),
           const SizedBox(height: 12),
           if (_error != null)

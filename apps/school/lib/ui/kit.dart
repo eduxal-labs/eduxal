@@ -480,61 +480,48 @@ class Tiles extends StatelessWidget {
   }
 }
 
-/// Page heading inside a school section.
+/// A page's name for screen readers only, for an app bar that draws no title.
+Widget pageName(String label) => Semantics(header: true, label: label, child: const SizedBox.shrink());
+
+/// The top line of a page: a short fact (a date, a class) and the page's tools. It never draws a title: the open tab or the menu
+/// entry already names the page (Geek, Jan 1). [title] is the page's name for screen readers only, and is drawn only when it is [named]:
+/// the name of the one thing that is open (a child whose timetable it is).
 class Heading extends StatelessWidget {
-  const Heading(this.title, {super.key, this.subtitle, this.trailing, this.keepOnPhone = false, this.quiet = false});
+  const Heading(this.title, {super.key, this.named = false, this.subtitle, this.trailing});
   final String title;
-
-  /// The page is named by the sidebar (or the app bar): its title is not said again on wide screens either; a subtitle and tools stay.
-  final bool quiet;
-
-  /// Show the title on phones too (when nothing else on screen names it, e.g. a child's name).
-  final bool keepOnPhone;
+  final bool named;
   final String? subtitle;
   final Widget? trailing;
   @override
   Widget build(BuildContext context) {
-    // Phones: the app bar (or the selected tab) already names the page, so no second big title;
-    // a short fact under it (a date, a class) stays as one small line.
-    if (quiet || (!isWide(context) && !keepOnPhone)) {
-      final sub = subtitle ?? '';
-      if (sub.isEmpty && trailing == null) return const SizedBox.shrink();
-      // only icon buttons and no words: they go up into the app bar, never a line of their own
-      final bar = BarTools.maybeOf(context);
-      if (sub.isEmpty && bar != null) return _ToBar(bar: bar, child: trailing!);
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 4),
+    final sub = subtitle ?? '';
+    final silent = Semantics(header: true, label: title, child: const SizedBox.shrink());
+    if (!named && sub.isEmpty && trailing == null) return silent;
+    // on phones, only icon buttons and no words go up into the app bar, never a line of their own
+    final bar = isWide(context) ? null : BarTools.maybeOf(context);
+    if (!named && sub.isEmpty && bar != null) return _ToBar(bar: bar, child: trailing!);
+    return Semantics(
+      header: true,
+      label: title,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14, color: kMuted)),
+              child: named
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.heading(size: isWide(context) ? 24 : 22, weight: FontWeight.w700)),
+                        if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14.5, color: kMuted)),
+                      ],
+                    )
+                  : Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14.5, color: kMuted)),
             ),
             ?trailing,
           ],
         ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: Ex.heading(size: isWide(context) ? 24 : 22, weight: FontWeight.w700),
-                ),
-                if (subtitle != null && subtitle!.isNotEmpty) ...[const SizedBox(height: 4), Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14.5, color: kMuted))],
-              ],
-            ),
-          ),
-          ?trailing,
-        ],
       ),
     );
   }
@@ -623,6 +610,7 @@ class DrillPage extends StatelessWidget {
   const DrillPage({
     super.key,
     required this.title,
+    this.named = false,
     this.subtitle,
     required this.children,
     this.rail = const [],
@@ -634,7 +622,10 @@ class DrillPage extends StatelessWidget {
     this.make,
     this.root = false,
   });
+  /// What the page is, for screen readers. It is drawn only when [named]: a page names nothing but the one thing that is open (a student,
+  /// an exam, a class), once; the rest are named by the tab or the menu entry they were opened from.
   final String title;
+  final bool named;
   final String? subtitle;
 
   /// A place of the menu itself, not a page on top of another: no back button of its own on a wide screen.
@@ -668,12 +659,18 @@ class DrillPage extends StatelessWidget {
                   child: Center(child: BackSquare()),
                 )
               : null,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Ex.heading(size: 17)),
-              if (subtitle != null) Text(subtitle!, style: Ex.text(size: 12.5, color: kMuted)),
-            ],
+          title: Semantics(
+            header: true,
+            label: title,
+            child: named || (subtitle ?? '').isNotEmpty
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (named) Text(title, style: Ex.heading(size: 17), overflow: TextOverflow.ellipsis),
+                      if ((subtitle ?? '').isNotEmpty) Text(subtitle!, style: Ex.text(size: named ? 12.5 : 14, color: kMuted), overflow: TextOverflow.ellipsis),
+                    ],
+                  )
+                : const SizedBox.shrink(),
           ),
           actions: [...actions, if (make != null) MakeTool(make: make!), if (!wide && actions.isNotEmpty && actions.last is Tip && make == null) const SizedBox(width: 14)],
         ),
@@ -697,10 +694,11 @@ class DrillPage extends StatelessWidget {
       body: SectionPage(
         rail: rail,
         children: [
-          if (!root) ...[Align(alignment: Alignment.centerLeft, child: const BackSquare()), const SizedBox(height: 6)],
-          Heading(
-            title,
+          _DrillHead(
+            title: title,
+            named: named,
             subtitle: subtitle,
+            back: !root,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -717,6 +715,45 @@ class DrillPage extends StatelessWidget {
           ...children,
           if (nav != null) ...[const SizedBox(height: 20), nav!],
         ],
+      ),
+    );
+  }
+}
+
+/// The top line of a wide drill-down: the back button, the name of the open thing when there is one, and the tools at the right.
+class _DrillHead extends StatelessWidget {
+  const _DrillHead({required this.title, required this.named, required this.subtitle, required this.back, required this.trailing});
+  final String title;
+  final bool named;
+  final String? subtitle;
+  final bool back;
+  final Widget trailing;
+  @override
+  Widget build(BuildContext context) {
+    final sub = subtitle ?? '';
+    return Semantics(
+      header: true,
+      label: title,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (back) ...[const BackSquare(), const SizedBox(width: 12)],
+            Expanded(
+              child: named || sub.isNotEmpty
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (named) Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.heading(size: 24, weight: FontWeight.w700)),
+                        if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: named ? 14.5 : 15, color: kMuted)),
+                      ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            trailing,
+          ],
+        ),
       ),
     );
   }
@@ -1321,7 +1358,7 @@ class StorageBar extends StatelessWidget {
 /// A page about one thing (a student, a staff member, a class...), laid out the same way everywhere so
 /// people can skim (Geek, Dec 25; /mnt/project-files/design/detail-pages-spec.md): hero (who or what),
 /// what needs attention, labelled actions, key facts, sections by importance, and Details last.
-/// The phone app bar names the kind ("Student"), never the name the hero already shows.
+/// The phone app bar shows no title: the hero says who or what it is; the kind ("Student") is only the page's name for screen readers.
 class DetailPage extends StatelessWidget {
   const DetailPage({
     super.key,
@@ -1376,7 +1413,7 @@ class DetailPage extends StatelessWidget {
                   child: Center(child: BackSquare()),
                 )
               : null,
-          title: Text(kind, style: Ex.heading(size: 17)),
+          title: Semantics(header: true, label: kind, child: const SizedBox.shrink()),
         ),
         body: SectionPage(fab: fab, children: body),
       );

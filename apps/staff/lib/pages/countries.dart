@@ -123,7 +123,6 @@ class _CountriesPageState extends State<CountriesPage> {
         children: [
           PageHead(
             title: 'Countries',
-            sub: list == null ? 'Loading…' : '${n(list.length)} countries served',
             actions: [if (session.canAny('countries', 'add')) Tip(icon: LucideIcons.globePlus, label: 'Add', primary: true, onPressed: _add)],
           ),
           if (_error != null)

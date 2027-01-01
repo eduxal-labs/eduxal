@@ -612,7 +612,7 @@ class _TaskPageState extends State<TaskPage> {
       ],
     );
     return DrillPage(
-      title: t.name,
+      title: t.name, named: true,
       subtitle: t.subject.name,
       nav: StepNav(first: at == 0, last: last, onPrevious: () => setState(() => _at = at - 1), onNext: () => setState(() => _at = at + 1), onSave: hand, save: 'Submit'),
       children: [
@@ -950,7 +950,7 @@ class AnswerPicture extends StatelessWidget {
                   onTap: () => Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute<void>(
                       builder: (_) => Scaffold(
-                        appBar: AppBar(title: const Text('Answer')),
+                        appBar: AppBar(title: pageName('Answer')),
                         body: InteractiveViewer(maxScale: 6, child: Center(child: Image.memory(snap.data!))),
                       ),
                     ),

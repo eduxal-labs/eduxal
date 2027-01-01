@@ -112,39 +112,45 @@ List<JointRow> loadJoints(Db db, String grade) {
 
 String _lessons(int weekly, int doubles) => doubles == 0 ? '$weekly a week' : '$weekly a week, $doubles of them doubles';
 
-/// The list of a grade's joint subjects, with the way to make one.
-class JointsGroup extends StatelessWidget {
-  const JointsGroup({super.key, required this.grade, required this.joints, required this.may});
+/// The joint subjects of a grade as plain rows (inside the open grade of Settings > Academics > Subjects), with the way to make one.
+class JointRows extends StatelessWidget {
+  const JointRows({super.key, required this.grade, required this.joints, required this.may});
   final String grade;
   final List<JointRow> joints;
   final bool may;
   @override
   Widget build(BuildContext context) {
     if (joints.isEmpty && !may) return const SizedBox.shrink();
-    return Group(
-      title: 'Joint subjects',
-      top: 22,
-      children: [
-        for (final j in joints)
-          Item(
-            icon: Icons.join_outlined,
-            leading: SwatchDot(j.colour, size: 30, letter: j.name.isEmpty ? null : j.name[0].toUpperCase()),
-            title: j.name,
-            meta: '${j.classes.map((c) => c.name).join(', ')} · ${j.members.map((m) => m.subjectName).toSet().join(', ')}',
-            tag: j.missing > 0 ? '${j.missing} to choose' : null,
-            tagTint: Tint.amber,
-            chevron: true,
-            onTap: () => go(context, JointPage(id: j.id)),
-          ),
-        if (may)
-          Item(
-            icon: Icons.add,
-            title: 'Make a joint subject',
-            meta: 'One lesson for several classes and teachers at once',
-            tint: Tint.teal,
-            onTap: () => go(context, JointEditPage(grade: grade)),
-          ),
-      ],
+    final rows = <Widget>[
+      for (final j in joints)
+        Item(
+          icon: Icons.join_outlined,
+          leading: SwatchDot(j.colour, size: 30, letter: j.name.isEmpty ? null : j.name[0].toUpperCase()),
+          title: j.name,
+          meta: '${j.classes.map((c) => c.name).join(', ')} · ${j.members.map((m) => m.subjectName).toSet().join(', ')}',
+          tag: j.missing > 0 ? '${j.missing} to choose' : null,
+          tagTint: Tint.amber,
+          chevron: true,
+          onTap: () => go(context, JointPage(id: j.id)),
+        ),
+      if (may)
+        Item(
+          icon: Icons.add,
+          title: 'Make a joint subject',
+          meta: 'One lesson for several classes and teachers at once',
+          tint: Tint.teal,
+          onTap: () => go(context, JointEditPage(grade: grade)),
+        ),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 0, 8, 6), child: GroupTitle('Joint subjects · ${joints.length}')),
+          for (final r in rows) ...[const Divider(height: 1, thickness: 1, color: kLine), r],
+        ],
+      ),
     );
   }
 }
@@ -175,7 +181,7 @@ class JointPage extends StatelessWidget {
           );
         }
         return DrillPage(
-          title: j.name,
+          title: j.name, named: true,
           subtitle: 'Joint subject · ${_lessons(j.weekly, j.doubles)}',
           actions: [
             if (may)

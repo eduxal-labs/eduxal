@@ -12,6 +12,7 @@ import 'package:eduxal_school/screens/classes_data.dart' show pupils, streamSize
 import 'package:eduxal_school/exams/exam_setup.dart' show ExamSetupPage;
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/screens/subjects.dart';
+import 'package:eduxal_school/settings/subjects_grades.dart' show SubjectsGradesPage;
 import 'package:eduxal_school/screens/today.dart' show myDay;
 import 'package:eduxal_school/timetable/joint_solver.dart';
 import 'package:eduxal_school/timetable/rules_page.dart';
@@ -193,10 +194,11 @@ void main() {
   testWidgets('a subject of the school is copied to other grades and removed, from its row', (t) async {
     await startShellTests(t);
     final s = await withStudents();
-    await pumpPage(t, s, SubjectsPage(grade: hexOf(Ids.form4)), size: const Size(1280, 1400));
-    await t.tap(find.text('Swimming'));
+    await pumpPage(t, s, SubjectsGradesPage(open: hexOf(Ids.form4)), size: const Size(1280, 1400));
     await t.pumpAndSettle();
-    for (final x in ['Edit', 'Copy to other grades', 'Remove']) {
+    await t.tap(find.byTooltip('More about Swimming'));
+    await t.pumpAndSettle();
+    for (final x in ['Copy to other grades', 'Remove']) {
       expect(find.text(x), findsOneWidget, reason: x);
     }
     await t.tap(find.text('Copy to other grades'));
@@ -213,7 +215,7 @@ void main() {
     expect(there?['own'], 1);
     expect(there?['exams'], 0);
     // still taught in Blue: it says so and stays
-    await t.tap(find.text('Swimming'));
+    await t.tap(find.byTooltip('More about Swimming'));
     await t.pumpAndSettle();
     await t.tap(find.text('Remove'));
     await t.pumpAndSettle();
@@ -221,7 +223,7 @@ void main() {
     s.db.execute('DELETE FROM allocations WHERE subject = ?', [Ids.swim]);
     await t.pump(const Duration(seconds: 8));
     await t.pumpAndSettle();
-    await t.tap(find.text('Swimming'));
+    await t.tap(find.byTooltip('More about Swimming'));
     await t.pumpAndSettle();
     await t.tap(find.text('Remove'));
     await t.pumpAndSettle();

@@ -169,7 +169,7 @@ class _CoveragePageState extends State<CoveragePage> {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => DrillPage(
-        title: '${sub.name}${paper.name.isEmpty ? '' : ' · ${paper.name}'}',
+        title: '${sub.name}${paper.name.isEmpty ? '' : ' · ${paper.name}'}', named: true,
         subtitle: '$gradeName · ${paper.marks} marks',
         actions: [
           Tip(icon: Icons.copy_outlined, label: 'Copy', hint: 'Use this for the other papers of ${sub.name}', onPressed: sub.papers.length < 2 ? null : () => _copyToOthers(sub, cover)),

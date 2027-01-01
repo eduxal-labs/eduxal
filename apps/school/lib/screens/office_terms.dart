@@ -239,7 +239,7 @@ class TermsArea extends StatelessWidget {
         return NoChrome(child: SectionPage(
           rail: wide ? narrow([classes]) : const [],
           children: [
-            AreaHead('Timetable', quiet: true, subtitle: current == null ? null : '${current['name']} · ${termWhen(current).split(' · ').last}'),
+            AreaHead('Timetable', subtitle: current == null ? null : '${current['name']} · ${termWhen(current).split(' · ').last}'),
             terms,
             tts,
             if (!wide) classes,

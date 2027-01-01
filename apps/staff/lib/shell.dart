@@ -228,14 +228,13 @@ class _ShellState extends State<Shell> {
           centerTitle: sub == null,
           title: sub == null
               ? Text('Eduxal', style: Ex.heading(size: 19, weight: FontWeight.w800))
-              : Row(
-                  children: [
-                    BackSquare(onPressed: () => _back(sub.$2)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(sub.$1, style: Ex.heading(size: 18), overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    label: sub.$1,
+                    header: true,
+                    child: BackSquare(onPressed: () => _back(sub.$2)),
+                  ),
                 ),
           actions: [
             // The page's own icon actions (PageHead on phones), before the avatar.

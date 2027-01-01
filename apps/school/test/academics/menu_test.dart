@@ -7,8 +7,10 @@ import 'package:eduxal_school/settings/academic/grading_pages.dart';
 import 'package:eduxal_school/settings/academic/new_year_page.dart';
 import 'package:eduxal_school/settings/academic/promotion_page.dart';
 import 'package:eduxal_school/ui/kit.dart' show BackSquare;
+import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 
 import '../support/harness.dart' show idOf;
 import '../support/shell_kit.dart';
@@ -90,14 +92,16 @@ void main() {
       expect(find.byType(TermPage), findsNothing);
     });
 
-    shellTest('Administration, Settings: the calendar, promotion and grading, and each page below them, with Back at every step ($label)', (t) async {
+    shellTest('Settings, Academics: the calendar, promotion and grading, and each page below them, with Back at every step ($label)', (t) async {
       final s = id(), sync = makeSchool(s, owner: true, me: {'staff'});
       fill(sync.db);
       await pumpShell(t, s, size: size);
-      if (find.text('Administration').evaluate().isEmpty) await tap(t, find.text('More'));
-      await tap(t, find.text('Administration'));
-      if (find.text('School calendar').evaluate().isEmpty) await tap(t, find.text('Settings'));
-      expect(find.text('Academics'.toUpperCase()), findsOneWidget);
+      // Settings is a place of its own; Academics is one of its parts
+      School.of(t.element(find.byType(Scaffold).first)).openSection('settings.academics');
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(milliseconds: 400));
+      }
+      expect(find.text('School calendar'), findsOneWidget);
       await snap(t, 'menu-settings-$label');
       await tap(t, find.text('School calendar'));
       expect(find.byType(CalendarPage), findsOneWidget);

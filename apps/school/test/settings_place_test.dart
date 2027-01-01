@@ -150,7 +150,7 @@ void main() {
         ('settings.finance.payments', 'Currency'),
         ('settings.records', 'Boarding'),
         ('settings.idcards', 'Student ID card'),
-        ('academics.subjects', 'Choose a grade'),
+        ('academics.subjects', 'Grade 7'),
       ]) {
         _ctx(t).openSection(key);
         await _settle(t);
@@ -317,7 +317,7 @@ void main() {
         expect(find.text('THE SCHOOL\'S OWN · 1'), findsOneWidget);
         expect(find.text('Swimming'), findsOneWidget);
         expect(find.text('Own'), findsOneWidget, reason: 'the school\'s own subject is marked');
-        expect(find.text('JOINT SUBJECTS', skipOffstage: false), findsOneWidget);
+        expect(find.textContaining('JOINT SUBJECTS', skipOffstage: false), findsOneWidget);
         expect(find.text('Make a joint subject', skipOffstage: false), findsOneWidget);
         expect(t.takeException(), isNull);
       });
@@ -330,7 +330,9 @@ void main() {
       await _settle(t);
       await t.tap(find.byKey(const Key('settings-subjects')));
       await _settle(t);
-      await t.tap(find.byTooltip('Add'));
+      await t.tap(find.byKey(Key('grade-${hexOf(idOf(10))}')));
+      await _settle(t);
+      await t.tap(find.byTooltip('Add a subject to Grade 7'));
       await _settle(t);
       expect(find.text('A subject of the school'), findsOneWidget);
       expect(find.text('For these grades'), findsOneWidget);
@@ -421,7 +423,8 @@ void main() {
       await _settle(t);
       await t.tap(find.byKey(const Key('settings-subjects')));
       await _settle(t);
-      expect(find.text('40 GRADES'), findsOneWidget);
+      expect(find.byType(GradeCard, skipOffstage: false), findsNWidgets(40), reason: 'every grade is listed, all of them closed');
+      expect(find.text('Mathematics'), findsNothing, reason: 'no subject shows until a grade is opened');
       expect(t.takeException(), isNull);
     });
   });

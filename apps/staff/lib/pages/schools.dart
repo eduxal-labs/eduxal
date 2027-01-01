@@ -96,9 +96,6 @@ class _SchoolsPageState extends State<SchoolsPage> {
     final status = a.q('status') ?? '';
     final filtered = (a.q('q') ?? '').isNotEmpty || status.isNotEmpty || (a.q('country') ?? '').isNotEmpty || (a.q('kind') ?? '').isNotEmpty || (a.q('test') ?? '').isNotEmpty;
     final canRegister = session.canAny('schools', 'register');
-    final sub = _list.loading
-        ? 'Loading…'
-        : '${n(_list.items.length)}${_list.next != null ? '+' : ''} schools${status.isEmpty ? '' : ' · ${label(schoolStatus, int.tryParse(status)).$1.toLowerCase()}'}';
 
     return PageScroll(
       onRefresh: _list.load,
@@ -107,7 +104,6 @@ class _SchoolsPageState extends State<SchoolsPage> {
         children: [
           PageHead(
             title: 'Schools',
-            sub: sub,
             actions: [if (canRegister) Tip(icon: LucideIcons.buildingComplexPlus, label: 'Register', primary: true, onPressed: _register)],
           ),
           FilterTabs<String>(value: status, options: _statusTabs, onChanged: (v) => _set({'status': v})),

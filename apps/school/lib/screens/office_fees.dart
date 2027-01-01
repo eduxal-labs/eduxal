@@ -88,7 +88,7 @@ class FeesIndex extends StatelessWidget {
       tables: feesTables,
       query: (db, s) => FeesData(db, scope),
       builder: (context, d) => Group(
-        title: 'Fees',
+        title: '',
         top: 18,
         children: [
           for (final x in feesSections(d, School.of(context)))
@@ -617,7 +617,7 @@ void devFees(BuildContext c0, SchoolCtx s, String key) {
           appBar: AppBar(
             leading: const Center(child: BackSquare(size: 40)),
             leadingWidth: 62,
-            title: const Text('Fees'),
+            title: pageName('Fees'),
           ),
           body: const FeesArea(tab: 'owing'),
         ),
@@ -629,7 +629,7 @@ void devFees(BuildContext c0, SchoolCtx s, String key) {
         c,
         s,
         Scaffold(
-          appBar: AppBar(title: const Text('Fees')),
+          appBar: AppBar(title: pageName('Fees')),
           body: const FeesArea(tab: 'structures'),
         ),
       );

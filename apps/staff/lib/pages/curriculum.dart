@@ -363,13 +363,6 @@ class _CurriculumPageState extends State<CurriculumPage> {
     }
   }
 
-  String get _sub {
-    final d = _depth;
-    if (d == 0) return _rows != null ? '${n(_rows!.length)} curriculums you can see' : 'Loading…';
-    if (d == 5) return _names == null ? '' : _names!.sublist(1, 4).join(' · ');
-    return _here?.s('description') ?? '${n(_rows?.length ?? 0)} ${curriculumLevels[d]}';
-  }
-
   @override
   Widget build(BuildContext context) {
     return SessionBuilder(
@@ -403,7 +396,7 @@ class _CurriculumPageState extends State<CurriculumPage> {
                       ],
                     ),
                   const SizedBox(height: 4),
-                  PageHead(title: _title, sub: _sub.isEmpty ? null : _sub, actions: actions),
+                  PageHead(title: _title, actions: actions),
                   if (d == 0) const YourPlaces(),
                   if (d == 1 && cur != null) Offerings(codes: _offered?[cur.str('id')]),
                   if (d >= 1 && d <= 4 && cur != null) ..._nodeTabs(d, cur) else if (d == 5) _lessonDetail() else _list(),

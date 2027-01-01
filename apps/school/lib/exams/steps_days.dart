@@ -421,7 +421,7 @@ class _DatePage extends StatelessWidget {
         );
       final step = DaysStep(c);
       return DrillPage(
-        title: dateWords(date),
+        title: dateWords(date), named: true,
         subtitle: 'Its own sessions',
         children: [
           Group(

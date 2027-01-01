@@ -27,7 +27,7 @@ class SyllabusPage extends StatelessWidget {
       bytesOf(subject),
     ]);
     return DrillPage(
-      title: name,
+      title: name, named: true,
       subtitle: plural(rows.length, 'topic'),
       children: [
         Group(
@@ -139,7 +139,7 @@ class _TopicPageState extends State<TopicPage> with RetryWhenOnline {
           );
         }
         return DrillPage(
-          title: widget.name,
+          title: widget.name, named: true,
           subtitle: c == null ? null : '${plural(c.lessons.length, 'lesson')} · ${plural(c.questions.length, 'question')}',
           children: [
             const SizedBox(height: 8),
@@ -271,7 +271,7 @@ class _LessonPageState extends State<LessonPage> with RetryWhenOnline {
           ),
       ];
       if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-      return DrillPage(title: l?.title ?? widget.name, children: children);
+      return DrillPage(title: l?.title ?? widget.name, named: true, children: children);
     },
   );
 }

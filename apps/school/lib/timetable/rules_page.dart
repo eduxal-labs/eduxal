@@ -152,7 +152,7 @@ class _RulesPageState extends State<RulesPage> {
     final only = (days!.values.where((d) => d.mode == 1).toList()..sort((a, b) => a.strong == b.strong ? 0 : (a.strong ? -1 : 1))).firstOrNull;
     void set(void Function() f) => setState(f);
     return DrillPage(
-      title: who,
+      title: who, named: true,
       subtitle: widget.teacher != null ? 'Times for this teacher' : 'Times for this subject',
       action: 'Save',
       onAction: () => _save(s),

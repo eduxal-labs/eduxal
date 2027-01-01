@@ -168,7 +168,7 @@ class _ManyPageState extends State<ManyPage> {
     final ready = [for (final l in _lines) if (l.student != null && (centsFrom(l.amount.text) ?? 0) > 0 && (!needRef || l.reference.text.trim().isNotEmpty)) l];
     final total = ready.fold<int>(0, (t, l) => t + (centsFrom(l.amount.text) ?? 0));
     return Scaffold(
-      appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text('Record several payments', style: Ex.heading(size: 17))),
+      appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: pageName('Record several payments')),
       body: SectionPage(children: [
         const Explain('One way of paying, one account and one date for all of them. Each line is a student and what they paid.'),
         Field(label: 'How it was paid', child: Wrap(spacing: 8, runSpacing: 8, children: [for (final (v, w) in methodOptions()) Toggle(w, on: _method == v, onTap: () => setState(() => _method = v))])),

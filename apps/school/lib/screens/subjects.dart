@@ -17,6 +17,7 @@ import '../sync/school.dart' show SchoolSync;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import '../ui/swatches.dart';
+import '../work/widgets.dart' show IconBtn;
 import 'joints_ui.dart';
 import 'records_kit.dart' show pickAction;
 
@@ -98,11 +99,15 @@ GradeData loadGrade(Db db, String? wanted) {
   return GradeData(grades, grade, subjects, groups, loadJoints(db, grade), students);
 }
 
-/// A grade's subjects, each marked by where it comes from: the curriculum's, the school's own, or a joint subject of several classes.
-/// Opened from Settings > Academics > Subjects (subjects_grades.dart), one grade at a time.
-class SubjectsPage extends StatelessWidget {
-  const SubjectsPage({super.key, this.grade});
-  final String? grade;
+/// The tables an open grade reads.
+const subjectWatch = {'grades', 'subjects', 'subject_groups', 'takes', 'placements', 'streams', 'joints', 'joint_members', 'joint_classes', 'joint_students', 'teachers', 'users'};
+
+/// What an open grade shows, each subject marked by where it comes from: the curriculum's, the school's own (a tap changes it: name, colour,
+/// exams, optional or not), the joint subjects of several classes; then the groups of optional subjects and who takes what. It sits inside a
+/// card of Settings > Academics > Subjects, so its rows are plain.
+class GradeSubjects extends StatelessWidget {
+  const GradeSubjects({super.key, required this.grade});
+  final String grade;
 
   @override
   Widget build(BuildContext context) {
@@ -110,23 +115,9 @@ class SubjectsPage extends StatelessWidget {
     final may = s.access.anywhere('subjects', 'setup'), mayAdd = s.access.anywhere('subjects', 'add');
     final mayTake = s.access.anywhere('takes', 'choose'), mayJoin = s.access.anywhere('joints', 'make'), mayGroup = s.access.anywhere('subject_groups', 'add');
     return SchoolWatch<GradeData>(
-      tables: const {
-        'grades',
-        'subjects',
-        'subject_groups',
-        'takes',
-        'placements',
-        'streams',
-        'joints',
-        'joint_members',
-        'joint_classes',
-        'joint_students',
-        'teachers',
-        'users',
-      },
+      tables: subjectWatch,
       query: (db, s) => loadGrade(db, grade),
       builder: (context, d) {
-        final g = d.grade;
         final curriculum = [
           for (final x in d.subjects)
             if (!x.own) x,
@@ -139,98 +130,106 @@ class SubjectsPage extends StatelessWidget {
           for (final x in d.subjects)
             if (x.optional) x,
         ];
-        return DrillPage(
-          title: 'Subjects',
-          subtitle: g == null ? null : d.grades.firstWhere((x) => x.id == g).name,
-          actions: [
-            if (may && g != null && d.grades.length > 1)
-              Tip(icon: Icons.copy_outlined, label: 'Copy', hint: 'Copy compulsory and optional to other grades', onPressed: () => copyToGrades(context, d)),
-            if (mayAdd && g != null)
-              Tip(icon: Icons.add, label: 'Add', hint: 'Add a subject of the school', primary: true, onPressed: () => addOwnSubject(context, g)),
-          ],
-          children: [
-            const SizedBox(height: 12),
-            if (g == null) const Note('The school has no grades yet.', tint: Tint.muted),
-            if (g != null) ...[
-              Group(
-                title: 'From the curriculum · ${curriculum.length}',
-                top: 6,
-                empty: 'This grade has no subjects of the curriculum.',
-                children: [for (final x in curriculum) _row(context, s, d, x)],
-              ),
-              Group(
-                title: 'The school\'s own · ${own.length}',
-                top: 22,
-                empty: mayAdd ? 'None yet. Add a subject such as Swimming, Prep or Chess.' : 'None.',
-                children: [for (final x in own) _row(context, s, d, x)],
-              ),
-              JointsGroup(grade: g, joints: d.joints, may: mayJoin),
-              if (d.groups.isNotEmpty || (mayGroup && optional.isNotEmpty))
-                Group(
-                  title: 'Groups of optional subjects',
-                  top: 22,
+        final name = d.grades.where((g) => g.id == grade).firstOrNull?.name ?? 'this grade';
+        Widget part(String title, List<Widget> rows, {String? empty, Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
+                child: Row(
                   children: [
-                    for (final grp in d.groups)
-                      Item(
-                        icon: Icons.join_outlined,
-                        title: grp.name,
-                        meta: '${grp.count == 0 ? 'Any number' : 'Choose ${grp.count}'} of ${grp.subjects.isEmpty ? 'none yet' : grp.subjects.join(', ')}',
-                        chevron: mayGroup,
-                        onTap: mayGroup ? () => changeGroup(context, g, grp) : null,
-                      ),
-                    if (mayGroup) Item(icon: Icons.add, title: 'Add a group', tint: Tint.teal, onTap: () => editGroup(context, g, null)),
+                    Expanded(child: GroupTitle(title)),
+                    ?trailing,
                   ],
                 ),
-              if (mayTake && optional.isNotEmpty)
-                Group(
-                  title: 'Who takes what',
-                  top: 22,
-                  children: [
-                    for (final c in s.db.select('SELECT s.id, s.name FROM streams s WHERE s.grade = ? AND s.closed IS NULL ORDER BY s.name', [bytesOf(g)]))
-                      Item(
-                        icon: Icons.groups_outlined,
-                        title: (c['name'] as String?) ?? '',
-                        meta: 'Choose the optional subjects of each student',
-                        chevron: true,
-                        onTap: () => go(context, TakesGridPage(stream: hexOf(c['id']))),
-                      ),
-                  ],
+              ),
+              if (rows.isEmpty && empty != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(empty, style: Ex.text(size: 14, color: kMuted)),
                 ),
+              for (final r in rows) ...[const Divider(height: 1, thickness: 1, color: kLine), r],
             ],
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Divider(height: 1, thickness: 1, color: kLine),
+            part('From the curriculum · ${curriculum.length}', [for (final x in curriculum) _subjectRow(context, s, d, x)], empty: 'This grade has no subjects of the curriculum.'),
+            part(
+              'The school\'s own · ${own.length}',
+              [for (final x in own) _subjectRow(context, s, d, x)],
+              empty: mayAdd ? 'None yet. Add a subject such as Swimming, Prep or Chess.' : 'None.',
+              trailing: mayAdd ? IconBtn(icon: Icons.add, label: 'Add a subject to $name', onPressed: () => addOwnSubject(context, grade)) : null,
+            ),
+            JointRows(grade: grade, joints: d.joints, may: mayJoin),
+            if (d.groups.isNotEmpty || (mayGroup && optional.isNotEmpty))
+              part('Groups of optional subjects', [
+                for (final grp in d.groups)
+                  Item(
+                    icon: Icons.join_outlined,
+                    title: grp.name,
+                    meta: '${grp.count == 0 ? 'Any number' : 'Choose ${grp.count}'} of ${grp.subjects.isEmpty ? 'none yet' : grp.subjects.join(', ')}',
+                    chevron: mayGroup,
+                    onTap: mayGroup ? () => changeGroup(context, grade, grp) : null,
+                  ),
+                if (mayGroup) Item(icon: Icons.add, title: 'Add a group', tint: Tint.teal, onTap: () => editGroup(context, grade, null)),
+              ]),
+            if (mayTake && optional.isNotEmpty)
+              part('Who takes what', [
+                for (final c in s.db.select('SELECT s.id, s.name FROM streams s WHERE s.grade = ? AND s.closed IS NULL ORDER BY s.name', [bytesOf(grade)]))
+                  Item(
+                    icon: Icons.groups_outlined,
+                    title: (c['name'] as String?) ?? '',
+                    meta: 'Choose the optional subjects of each student',
+                    chevron: true,
+                    onTap: () => go(context, TakesGridPage(stream: hexOf(c['id']))),
+                  ),
+              ]),
+            if (may && d.grades.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(onPressed: () => copyToGrades(context, d), icon: const Icon(Icons.copy_outlined, size: 18), label: const Text('Copy compulsory and optional to other grades')),
+                ),
+              ),
+            const SizedBox(height: 8),
           ],
         );
       },
     );
   }
+}
 
-  Widget _row(BuildContext context, SchoolCtx s, GradeData d, SubjectRow x) {
-    final a = s.access;
-    final actions = [
-      if (a.anywhere('subjects', 'setup') || (x.own && a.anywhere('subjects', 'edit'))) ('edit', 'Edit'),
-      if (x.own && d.grades.length > 1 && a.anywhere('subjects', 'spread')) ('spread', 'Copy to other grades'),
-      if (x.own && a.anywhere('subjects', 'remove')) ('remove', 'Remove'),
-    ];
-    Future<void> open() async {
-      final what = actions.length == 1 ? actions.first.$1 : await pickAction(context, title: x.name, actions: actions);
-      if (what == null || !context.mounted) return;
-      return switch (what) {
-        'spread' => spreadSubject(context, d, x),
-        'remove' => removeOwnSubject(context, x),
-        _ => editSubject(context, x),
-      };
-    }
-
-    return Item(
-      icon: Icons.book_outlined,
-      leading: SwatchDot(x.colour, size: 30, letter: x.name.isEmpty ? null : x.name[0].toUpperCase()),
-      title: x.name,
-      tag: x.own ? 'Own' : null,
-      tagTint: Tint.teal,
-      meta: [if (!x.exams) 'No exams or report cards', x.optional ? 'Optional · ${x.takers} take it' : 'Everyone takes it'].join(' · '),
-      chevron: actions.isNotEmpty,
-      onTap: actions.isEmpty ? null : open,
-    );
-  }
+/// One subject of a grade: a tap changes it, the small menu at the end copies or removes one the school made.
+Widget _subjectRow(BuildContext context, SchoolCtx s, GradeData d, SubjectRow x) {
+  final a = s.access;
+  final edits = a.anywhere('subjects', 'setup') || (x.own && a.anywhere('subjects', 'edit'));
+  final more = [
+    if (x.own && d.grades.length > 1 && a.anywhere('subjects', 'spread')) ('spread', 'Copy to other grades'),
+    if (x.own && a.anywhere('subjects', 'remove')) ('remove', 'Remove'),
+  ];
+  return Item(
+    icon: Icons.book_outlined,
+    leading: SwatchDot(x.colour, size: 30, letter: x.name.isEmpty ? null : x.name[0].toUpperCase()),
+    title: x.name,
+    tag: x.own ? 'Own' : null,
+    tagTint: Tint.teal,
+    meta: [if (!x.exams) 'No exams or report cards', if (x.optional) 'Optional · ${x.takers} take it'].join(' · '),
+    chevron: edits && more.isEmpty,
+    onTap: edits ? () => editSubject(context, x) : null,
+    trailing: more.isEmpty
+        ? null
+        : ExMenu<String>(
+            tooltip: 'More about ${x.name}',
+            onSelected: (v) => v == 'spread' ? spreadSubject(context, d, x) : removeOwnSubject(context, x),
+            items: [for (final (k, label) in more) ExMenuItem(k, label, danger: k == 'remove')],
+          ),
+  );
 }
 
 // ---------- the school's own subjects ----------

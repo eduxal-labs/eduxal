@@ -130,7 +130,7 @@ class _WorkPageState extends State<WorkPage> {
           child: TabBody(id: _tab, child: _tab == 'scans' && scans ? _scans(context, s, w, st, local, rights) : _students(context, s, w, st, rights)),
         ),
     ];
-    Widget page = DrillPage(title: w.title, subtitle: '${w.streamName} · ${shortSubject(w.subjectName)}', children: body);
+    Widget page = DrillPage(title: w.title, named: true, subtitle: '${w.streamName} · ${shortSubject(w.subjectName)}', children: body);
     if (wide && canScan) {
       page = DropTarget(
         onDragEntered: (_) => setState(() => _dragging = true),

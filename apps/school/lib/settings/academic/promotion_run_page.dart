@@ -52,6 +52,7 @@ class _PromotionRunPageState extends State<PromotionRunPage> {
       final editable = run.state == sPrepared || run.state == sRunning || run.state == sDone;
       return DrillPage(
         title: 'Promotion of ${run.name}',
+        named: true,
         subtitle: switch (run.state) { sPrepared => 'Waiting for you to confirm', sRunning => 'Moving students', sDone => 'Done', sUndone => 'Undone', _ => 'Set aside' },
         action: run.state == sPrepared && may ? 'Confirm and move $up ${up == 1 ? 'student' : 'students'}' : null,
         onAction: run.state == sPrepared && may && total > 0 ? () => _confirm(context, run, up, stay, wait, leave, d.make) : null,

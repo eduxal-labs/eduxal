@@ -345,7 +345,7 @@ class AssetPage extends StatelessWidget {
       final history = s.db.select('SELECT v.*, u.name AS who FROM services v LEFT JOIN users u ON u.id = v.user WHERE v.asset = ? ORDER BY v.time DESC', [a['id']]);
       final off = a['status'] == 4;
       return DrillPage(
-        title: a['name'] as String,
+        title: a['name'] as String, named: true,
         subtitle: '${a['tag']} · ${assetStates[(a['status'] as int).clamp(0, 4)]}',
         children: [
           if (off) const Note('This equipment is written off. Nothing more can be changed.', tint: Tint.muted),

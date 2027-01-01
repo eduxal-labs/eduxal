@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/page_name.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,7 +44,7 @@ void main() {
     final s = await school();
     await t.pumpWidget(host(s, const ChargesArea()));
     await t.pumpAndSettle();
-    expect(find.text('Charges'), findsWidgets);
+    expect(pageNamed('Charges'), findsWidgets);
     expect(find.textContaining('Nothing waiting'), findsOneWidget);
     expect(find.byTooltip('Report damage'), findsOneWidget, reason: 'the + button');
 

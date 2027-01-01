@@ -135,7 +135,7 @@ class AccountPage extends StatelessWidget {
         if (acc == null) return const DrillPage(title: 'Account', children: [Note('This account is not here.')]);
         final closed = acc['closed'] == 1, kept = const {'receivable', 'payable', 'fund', 'suspense', 'unallocated', 'salaries', 'advances', 'waivers', 'cash', 'bank', 'mpesa', 'petty'}.contains(acc['tag']);
         return DrillPage(
-          title: '${acc['code']} ${acc['name']}',
+          title: '${acc['code']} ${acc['name']}', named: true,
           subtitle: accountTypes[((acc['type'] as int?) ?? 0).clamp(0, 4)],
           actions: [
             if (a.anywhere('accounts', 'edit')) tipButton('Change', Icons.edit_outlined, () => openAccount(context, account: acc)),
@@ -503,7 +503,7 @@ class _JournalEditorState extends State<JournalEditor> {
     final ready = !nameless && filled.length >= (widget.opening ? 1 : 2) && (widget.opening ? (_balance || diff == 0) : diff == 0 && debit > 0) && (widget.opening || (_memo.text.trim().isNotEmpty && _reason.text.trim().isNotEmpty));
     String? tag(String? id) => accounts.where((a) => hexOf(a['id']) == id).map((a) => a['tag'] as String?).firstOrNull;
     return Scaffold(
-      appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text(widget.opening ? 'Opening balances' : 'Make a journal', style: Ex.heading(size: 17))),
+      appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: pageName(widget.opening ? 'Opening balances' : 'Make a journal')),
       body: SectionPage(children: [
         Explain(widget.opening
             ? 'For a school that starts using these books in the middle of its life. Enter what each account held, what each student owes (an account of "Fees owed by students" with the student) and what is owed to each supplier. It is entered once. What is left over goes to "Opening balances" if you leave that on.'

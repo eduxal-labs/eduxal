@@ -251,7 +251,7 @@ class _FillResultsPageState extends State<FillResultsPage> {
             if (await _save(quiet: true) && context.mounted) Navigator.of(context).pop();
           },
           child: DrillPage(
-            title: d.exam!['name'] as String? ?? 'Results',
+            title: d.exam!['name'] as String? ?? 'Results', named: true,
             subtitle: switch (_view) {
               0 => '${cls?.name ?? ''} · every subject',
               1 => '${cls?.name ?? ''} · ${here.where((p) => p.id == paper).firstOrNull?.title ?? ''}',

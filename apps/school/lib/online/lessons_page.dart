@@ -67,7 +67,7 @@ class _LessonsPageState extends State<LessonsPage> {
       if (!learns)
         return const SectionPage(
           children: [
-            Heading('Lessons', quiet: true),
+            Heading('Lessons'),
             Group(title: '', empty: 'No lessons for you here yet.', children: []),
           ],
         );
@@ -124,7 +124,6 @@ class _Learner extends StatelessWidget {
           children: [
             Heading(
               'Lessons',
-              quiet: true,
               trailing: can && isWide(context) ? AddAction('Take a subject', add, make: Make('enrolments', context: {'student': student})).tip() : null,
             ),
             ?top,
@@ -390,7 +389,7 @@ class _Teacher extends StatelessWidget {
       return SectionPage(
         rail: ready ? setup : const [],
         children: [
-          const Heading('Lessons', quiet: true),
+          const Heading('Lessons'),
           ?top,
           Group(title: 'Offered to you', children: [for (final o in v.offers) OfferRow(o)]),
           if (!ready) ...setup,

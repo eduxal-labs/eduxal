@@ -22,6 +22,8 @@ import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/page_name.dart';
+
 import '../support/grants.dart';
 import '../support/harness.dart';
 import 'exam_school.dart';
@@ -67,7 +69,7 @@ void main() {
       await pumpPage(t, s, NewExamTypePage(term: hx(X.term), termName: 'Term 1', kind: kind));
       await t.tap(find.text(typeName(type)));
       await t.pumpAndSettle();
-      expect(find.text(title), findsWidgets, reason: '$type, kind $kind');
+      expect(pageNamed(title), findsWidgets, reason: '$type, kind $kind');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 8));
     }
@@ -76,7 +78,7 @@ void main() {
   testWidgets('a consolidated exam: pick the exams, equal weights at first, then 20, 30 and 50 percent; the marks are worked out at once', (t) async {
     final x = await typesSchool();
     await pumpPage(t, x.s, BlendSetupPage(term: hx(X.term), termName: 'Term 1'), size: const Size(390, 2400));
-    expect(find.text('New consolidated exam'), findsOneWidget);
+    expect(pageNamed('New consolidated exam'), findsOneWidget);
     expect(find.text('Nothing is sat in this exam, so it has no papers, dates or exam timetable.'), findsOneWidget);
     await t.enterText(find.byType(EditableText).first, 'Term 1 result');
     for (final n in ['Opener', 'Mid term', 'End term']) {
@@ -123,7 +125,7 @@ void main() {
     writtenExam(x.s.db, 'Later year', {0: {'maths': 7000}}, x.who, term: t3, starts: 60);
     x.s.db.touch({'terms'});
     await pumpPage(t, x.s, BlendSetupPage(term: _hex(t2), termName: 'Term 2', type: typeYear), size: const Size(390, 2400));
-    expect(find.text('New year average'), findsOneWidget);
+    expect(pageNamed('New year average'), findsOneWidget);
     expect(find.text('Later year'), findsNothing);
     expect((t.widget<EditableText>(_field('weight-${_hex(cons)}')).controller.text), '50');
     expect(_field('weight-${_hex(e2)}'), findsOneWidget);
@@ -344,7 +346,7 @@ void main() {
     insertRow(db, 'exam_entries', {'student': x.kid(4), 'paper': pm, 'absent': 1, 'staff': X.office, 'at': 1, 'changes': 1});
     db.touch({'papers', 'exam_entries'});
     await pumpPage(t, x.s, SuppSetupPage(term: hx(X.term), termName: 'Term 1', kind: kindKept), size: const Size(390, 3000));
-    expect(find.text('New supplementary exam'), findsOneWidget);
+    expect(pageNamed('New supplementary exam'), findsOneWidget);
     await t.enterText(find.byType(EditableText).first, 'End term retake');
     await t.tap(find.text('Choose the exam'));
     await t.pumpAndSettle();

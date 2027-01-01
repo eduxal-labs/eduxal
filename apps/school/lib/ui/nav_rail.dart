@@ -149,6 +149,7 @@ class NavRail extends StatelessWidget {
       label: n.label,
       items: [
         ExMenuItem.header(n.label),
+        if (n.page != null) ExMenuItem(n.key, n.page!, icon: n.icon, key: ValueKey('rail-${n.key}-page')),
         for (final c in n.children) ExMenuItem(c.key, badges[c.key] == null ? c.label : '${c.label} · ${badges[c.key]}', icon: c.icon, key: ValueKey('rail-${c.key}')),
       ],
     );
