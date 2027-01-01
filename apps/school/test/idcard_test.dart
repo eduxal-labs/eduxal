@@ -14,7 +14,7 @@ import 'package:eduxal_school/screens/student_id_national.dart';
 import 'package:eduxal_school/idcard/idcard_pdf.dart';
 import 'package:eduxal_school/idcard/idcard_settings.dart';
 import 'package:eduxal_school/idcard/idcard_view.dart';
-import 'package:eduxal_school/screens/office_a_students.dart' show StudentPage;
+import 'package:eduxal_school/screens/student_page.dart' show StudentPage;
 import 'package:eduxal_school/screens/places.dart' show adminTabKeys;
 import 'package:eduxal_school/ui/kit.dart' show schoolTheme, forgetOpenDialogs;
 import 'package:eduxal_school/ui/scope.dart';

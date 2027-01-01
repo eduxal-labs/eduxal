@@ -92,3 +92,19 @@ PDFs of `pdf_test.dart`; neither is kept in the repository).
 Exam types: a consolidated exam and a year average are lines without papers (from `exam_marks`); they are set against the one of their type before them and are never a point in a line over time beside
 the exams they are made of (`Dataset.countsAlone`). A supplementary exam is about the students on its list only (`secondChance`), with no positions and nothing to compare. By hand in `test/analytics/types_test.dart`;
 the way through the menu in `menu_test.dart`; from making an exam to its report card in `test/exams/whole_way_test.dart`.
+
+## Class pages and the student page
+A class page (Academics > grade > class, and the teacher's own class: `screens/grades.dart` `_StreamTab`, `screens/classes_stream.dart` `StreamPage`) has its class teacher as the FIRST figure of the
+strip (`class_teacher.dart` `ClassTeacherCell`, handed to `StatsStrip.lead`): picture and name ("You" for the person), a tap opens the person or, for those who may give the role, the change sheet;
+with none there is a + that chooses one, and for others only "Not chosen". Its Exams tab (`class_exams.dart`) lists this term's exams that the class sits (its grade is one of the grades of the exam, or it has
+reports for it) with dates, state, how many have marks and the mean; a tap opens `ExamGradePage(exam, grade, stream: class, only: true)`. Report cards are reached from the same tab (one row per exam,
+`ClassReportsPage`) and, for the whole grade, on the grade page's All tab (`GradeReportCards`). `exams/results/grade_page.dart` and `student_results.dart` are placeholders of the contract of the results part.
+
+ONE student page (`screens/student_page.dart`, tabs in `student_tabs.dart`, the things staff do to a student in `student_manage.dart`) for staff and teachers; the old places (`classes.openStudent`,
+`office.openStudent`, search, lists) all open it. Head: picture, name, class and admission number; actions with a word (Call, Edit, Move class, ID ... the rest under More; each only when the school's
+rules allow it). Tabs: Overview, Guardians, Subjects, Exams (`StudentExams`), Assessments, Assignments, Homework; words where they fit, else icons only (44 px each, a tooltip and a screen-reader name,
+the open tab's name under the bar). A tab is built, and reads its data, only when it is opened; the page comes back on the tab it was left on (`studentTabMemory`). The device holds only the rows the
+person may see, so Overview, Guardians and the lists show exactly that. No amounts of money are shown under People: Overview only links to the fee account (`openStudentFees`) for those who may.
+How the work is split: the app keeps assessments and homeworks. Assessments = the assessments; what the app calls an assignment is a homework, so Assignments = homeworks with one set of questions for the
+whole class (`shared`) and Homework = homeworks where each student has their own; every piece is in exactly one tab, and a piece a teacher has not accepted yet (a draft) is in none.
+Tests: `test/classpages_test.dart`; `SHOTS=/some/folder flutter test test/classpages_shots_test.dart` writes pictures (phone 390, wide 1280; not kept in the repository).

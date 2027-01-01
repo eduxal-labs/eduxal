@@ -13,7 +13,9 @@ import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_a_grant.dart';
-import 'classes_data.dart' show streamName;
+import 'classes_data.dart' show isClassTeacher, streamName;
+import '../ui/person_row.dart' show PersonPhoto, PersonKind;
+import 'office.dart' show openPerson;
 import 'office_b_common.dart' show sheet;
 
 /// The fixed identity of the Class teacher role (role number 7 of the school's defaults, as the server makes ids).
@@ -191,10 +193,35 @@ class _TeacherSearchState extends State<_TeacherSearch> {
   }
 }
 
-/// On a class's page: its class teacher, or "No class teacher"; those who may give the role change it by a tap.
-class ClassTeacherLine extends StatelessWidget {
-  const ClassTeacherLine({super.key, required this.stream});
+/// The first figure of a class page: the class teacher's picture and name, or a + to choose one. A tap opens the person (for those who
+/// may see staff) or, for those who may give the role, a sheet to open, change or take away; nothing is shown that cannot be used.
+class ClassTeacherCell extends StatelessWidget {
+  const ClassTeacherCell({super.key, required this.stream});
   final String stream;
+
+  Future<void> _open(BuildContext context, SchoolCtx s, List<Holder1> list) async {
+    final may = mayGiveClassTeacher(s);
+    final see = s.access.anywhere('staff', 'view');
+    if (list.isEmpty) return may ? chooseClassTeacher(context, stream) : null;
+    if (!may) return see ? openPerson(context, list.first.id) : null;
+    if (!see) return editClassTeacher(context, stream);
+    final pick = await openSheet<String>(
+      context,
+      title: 'Class teacher',
+      builder: (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final h in list)
+            Item(icon: Icons.person_outline, leading: PersonPhoto(kind: PersonKind.user, id: h.id, name: h.name, size: 34), title: h.name, meta: 'Open their page', chevron: true, onTap: () => Navigator.of(c).pop('open:${h.id}')),
+          Item(icon: Icons.swap_horiz, tint: Tint.teal, title: 'Change the class teacher', chevron: true, onTap: () => Navigator.of(c).pop('change')),
+        ],
+      ),
+    );
+    if (pick == null || !context.mounted) return;
+    if (pick.startsWith('open:')) return openPerson(context, pick.substring(5));
+    await editClassTeacher(context, stream);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
@@ -203,21 +230,53 @@ class ClassTeacherLine extends StatelessWidget {
       query: (db, s) => classTeachersOf(db, stream),
       builder: (context, list) {
         final may = mayGiveClassTeacher(s);
-        return Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 6),
-          child: CardList([
-            Item(
+        // the person's own class: "You", also where the school gave them the class by another way than the role
+        final me = list.any((h) => h.id == hexOf(s.meBytes)) || (list.isEmpty && isClassTeacher(s.access, stream));
+        final none = list.isEmpty && !me;
+        final usable = none ? may : (may || s.access.anywhere('staff', 'view'));
+        final name = me && list.length <= 1 ? 'You' : classTeacherWords(list);
+        // big text grows the cell a little, never past the strip it sits in
+        final grow = (MediaQuery.textScalerOf(context).scale(10) / 10).clamp(1.0, 1.3);
+        Widget face() {
+          if (none) {
+            return Container(width: 36, height: 36, decoration: BoxDecoration(shape: BoxShape.circle, color: may ? Ex.ink : Tint.muted.bg), child: Icon(may ? Icons.add : LucideIcons.user, size: 20, color: may ? Colors.white : Tint.muted.fg));
+          }
+          if (list.isEmpty) return Container(width: 36, height: 36, decoration: BoxDecoration(shape: BoxShape.circle, color: Tint.ink.bg), child: Icon(LucideIcons.user, size: 20, color: Tint.ink.fg));
+          return PersonPhoto(kind: PersonKind.user, id: list.first.id, name: list.first.name, size: 36);
+        }
+
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(grow)),
+          child: Semantics(
+            button: usable,
+            label: none ? (may ? 'No class teacher. Choose one' : 'No class teacher') : 'Class teacher: $name',
+            excludeSemantics: true,
+            child: InkWell(
               key: const Key('class-teacher'),
-              icon: Icons.person_outline,
-              tint: list.isEmpty ? Tint.muted : Tint.ink,
-              title: classTeacherWords(list),
-              meta: 'Class teacher',
-              tag: may ? (list.isEmpty ? 'Choose' : 'Change') : null,
-              tagTint: Tint.teal,
-              chevron: may,
-              onTap: may ? () => editClassTeacher(context, stream) : null,
+              borderRadius: BorderRadius.circular(14),
+              onTap: usable ? () => _open(context, s, list) : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Row(
+                  children: [
+                    face(),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(none ? (may ? 'Choose' : 'Not chosen') : name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14, weight: FontWeight.w700, height: 1.2, color: none ? kMuted : Ex.ink)),
+                          const SizedBox(height: 2),
+                          Text('Class teacher', maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 12, color: kMuted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ]),
+          ),
         );
       },
     );

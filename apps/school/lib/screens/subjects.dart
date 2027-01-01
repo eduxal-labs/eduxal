@@ -806,8 +806,11 @@ void chooseSubjects(SchoolSync sync, List<String> students, {List<String> add = 
 /// of member. A subject everybody in the grade takes can be taken off for one student by someone who sets up subjects: it then becomes
 /// optional in the grade (the others keep it, their work and marks stay) and is taken off for this student.
 class StudentSubjects extends StatelessWidget {
-  const StudentSubjects({super.key, required this.student});
+  const StudentSubjects({super.key, required this.student, this.bare = false});
   final String student;
+
+  /// Inside the student page's Subjects tab: no title of its own, and each subject names its teacher.
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
@@ -822,9 +825,11 @@ class StudentSubjects extends StatelessWidget {
         // in no class now: no subjects to show
         if (d == null) return const SizedBox.shrink();
         final mayEdit = may && (d.plain.isNotEmpty);
+        String? teacher(String subject) => s.db.value('SELECT u.name FROM allocations a JOIN users u ON u.id = a.teacher WHERE a.subject = ? AND a.stream IN (SELECT stream FROM placements WHERE student = ? AND "left" IS NULL) LIMIT 1', [bytesOf(subject), bytesOf(student)]) as String?;
+        String withTeacher(String subject, String meta) => [?teacher(subject), meta].join(' · ');
         return Group(
-          title: 'Subjects',
-          top: 22,
+          title: bare ? '' : 'Subjects',
+          top: bare ? 8 : 22,
           empty: 'No subjects in ${d.gradeName} yet.',
           trailing: mayEdit ? Tip(icon: Icons.edit_outlined, label: 'Edit subjects', onPressed: () => editStudentSubjects(context, s, student, d)) : null,
           children: [
@@ -834,7 +839,7 @@ class StudentSubjects extends StatelessWidget {
                   icon: Icons.book_outlined,
                   leading: SwatchDot(x.colour, size: 26),
                   title: x.name,
-                  meta: x.optional ? 'Chosen' : (x.own ? 'Everybody in ${d.gradeName} takes it · the school\'s own' : 'Everybody in ${d.gradeName} takes it'),
+                  meta: withTeacher(x.id, x.optional ? 'Chosen' : (x.own ? 'Everybody in ${d.gradeName} takes it · the school\'s own' : 'Everybody in ${d.gradeName} takes it')),
                 ),
             for (final j in d.joints)
               Item(

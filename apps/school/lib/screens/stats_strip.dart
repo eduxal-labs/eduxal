@@ -11,10 +11,13 @@ import '../ui/kit.dart';
 import 'home_board.dart';
 
 class StatsStrip extends StatelessWidget {
-  const StatsStrip({super.key, required this.tiles, this.minis = const [], this.title = 'Numbers'});
+  const StatsStrip({super.key, required this.tiles, this.minis = const [], this.title = 'Numbers', this.lead});
   final List<Tile> tiles;
   final List<Mini> minis;
   final String title;
+
+  /// The first figure, a cell of its own (the class teacher of a class).
+  final Widget? lead;
 
   void _charts(BuildContext context) => openSheet<void>(
     context,
@@ -49,14 +52,18 @@ class StatsStrip extends StatelessWidget {
       child: wide
           ? Row(
               children: [
-                for (final (i, c) in cells.indexed) ...[if (i > 0) const VerticalDivider(width: 1, indent: 16, endIndent: 16, color: kLine), Expanded(child: c)],
+                if (lead != null) Expanded(flex: 2, child: lead!),
+                for (final (i, c) in cells.indexed) ...[if (i > 0 || lead != null) const VerticalDivider(width: 1, indent: 16, endIndent: 16, color: kLine), Expanded(child: c)],
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: charts),
               ],
             )
           : ListView(
               scrollDirection: Axis.horizontal,
+              // a dozen small cells: all are built, so each is there for a screen reader and a search
+              cacheExtent: 2000,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               children: [
+                if (lead != null) SizedBox(width: 168 * grow, child: lead),
                 Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: charts)),
                 for (final c in cells) SizedBox(width: 118 * grow, child: c),
               ],

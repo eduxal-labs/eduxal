@@ -29,9 +29,9 @@ import 'academics.dart' show scopedTerm;
 import 'classes.dart' as classes;
 import 'classes_data.dart' show streamName, streamSize, Taught, classTables, subjectHasExams;
 import 'classes_work.dart' show NewWorkPage;
-import 'office.dart' show openStudent;
 import 'office_a_common.dart' show PlusButton;
 import 'class_board.dart';
+import 'class_exams.dart' show ClassExamsTab, GradeReportCards;
 import 'grades_class.dart';
 import 'specialties.dart' show chooseTeacher, specialtiesOf, specialtyWords, untrained;
 import 'grades_stats.dart';
@@ -278,6 +278,7 @@ class _GradePageState extends State<GradePage> {
                       onAddClass: canAddStream ? () => addStream(context, widget.grade, widget.year) : null,
                     ),
                   ),
+                  GradeReportCards(grade: widget.grade, term: scopedTerm(context)?.id),
                 ],
               )
             : _StreamTab(
@@ -371,7 +372,6 @@ class _StreamTab extends StatelessWidget {
       ),
       builder: (context, v) {
         final a = s.access;
-        final office = a.officeAreas.any((x) => x.key == 'students');
         final wide = isWide(context);
         final klass = streamName(s.db, stream);
         final classChain = _streamChain(stream, grade);
@@ -456,7 +456,7 @@ class _StreamTab extends StatelessWidget {
                             if (a.can('placements', 'move', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('move', 'Move', false),
                             if (a.can('placements', 'end', [...classChain, (scope: Scope.student, object: hexOf(p['id']))])) ('out', 'Remove', true),
                           ], (v) => v == 'move' ? moveToClass(context, stream, hexOf(p['id'])) : takeOutOfClass(context, stream, hexOf(p['id']))),
-                          onTap: () => office ? openStudent(context, hexOf(p['id'])) : classes.openStudent(context, hexOf(p['id']), stream: stream),
+                          onTap: () => classes.openStudent(context, hexOf(p['id']), stream: stream),
                         ),
                       ),
                   ],
@@ -558,6 +558,7 @@ class _StreamTab extends StatelessWidget {
                 ),
               );
         final inner = switch (tab) {
+          'exams' => ClassExamsTab(stream: stream, term: scopedTerm(context) == null ? null : hexOf(scopedTerm(context)!.id)),
           'subjects' => subjects,
           'attendance' => AttendanceTab(stream: stream),
           _ => students,
@@ -569,6 +570,7 @@ class _StreamTab extends StatelessWidget {
             const SizedBox(height: 12),
             ClassBoard(
               data: v.board,
+              stream: stream,
               extra: const BoardExtra(),
               go: BoardGo(
                 students: () => onTab('students'),
@@ -580,7 +582,7 @@ class _StreamTab extends StatelessWidget {
             ),
             const SizedBox(height: 6),
           ],
-          tabs: ClassTabs(tabs: const [('students', 'Students'), ('subjects', 'Subjects'), ('attendance', 'Attendance')], value: tab, onChanged: onTab),
+          tabs: ClassTabs(tabs: const [('students', 'Students'), ('exams', 'Exams'), ('subjects', 'Subjects'), ('attendance', 'Attendance')], value: tab, onChanged: onTab),
           body: TabBody(id: tab, child: inner),
         );
       },
@@ -1033,8 +1035,6 @@ class _Mastery extends StatelessWidget {
       return (mean: m.mean, started: m.started, mastered: m.mastered, struggling: m.struggling, size: kids.length, rows: rows);
     },
     builder: (context, v) {
-      final s = School.of(context);
-      final office = s.access.officeAreas.any((x) => x.key == 'students');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1058,7 +1058,7 @@ class _Mastery extends StatelessWidget {
                   meta: r.$3 == null ? 'Not started' : '${r.$3}% mastery',
                   tag: r.$3 == null ? null : (r.$3! >= 80 ? 'Mastered' : (r.$3! < 50 ? 'Struggling' : null)),
                   tagTint: r.$3 != null && r.$3! >= 80 ? Tint.teal : Tint.red,
-                  onTap: () => office ? openStudent(context, r.$1) : classes.openStudent(context, r.$1, stream: stream),
+                  onTap: () => classes.openStudent(context, r.$1, stream: stream),
                 ),
             ],
           ),

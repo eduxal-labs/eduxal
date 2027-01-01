@@ -27,6 +27,7 @@ import 'student_edit.dart';
 import 'office.dart';
 import 'office_a_common.dart';
 import 'office_a_students.dart';
+import 'student_page.dart' show StudentPage;
 import 'transfers.dart';
 
 const studentTables = {'students', 'placements', 'guardians', 'users', 'memberships', 'streams', 'identifiers', 'changes', 'transfers'};
@@ -362,5 +363,5 @@ void devStudents(BuildContext c, SchoolCtx s, String key) {
   }
 }
 
-/// One student (staff view).
+/// One student: the one student page.
 void openStudentPage(BuildContext context, String student) => go(context, StudentPage(student: student));

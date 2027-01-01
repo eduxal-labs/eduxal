@@ -14,6 +14,7 @@ import '../ui/charts.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'children_data.dart' show todayUtc;
+import 'class_teacher.dart' show ClassTeacherCell;
 import 'classes_data.dart';
 import 'grades_stats.dart' show gradeStats;
 import 'home_board.dart' show Mini, Tile;
@@ -179,7 +180,6 @@ class BoardExtra {
     this.registerDue = false,
     this.weekend = false,
     this.held = false,
-    this.classTeacher,
     this.coverUntil,
     this.reportsWritten,
     this.reportsTotal,
@@ -191,8 +191,6 @@ class BoardExtra {
   final int unsure, problems, scans;
   final bool registerTaken, registerDue, weekend, held;
 
-  /// 'You', or the name of the class teacher when known.
-  final String? classTeacher;
   final String? coverUntil;
   final int? reportsWritten, reportsTotal;
 }
@@ -203,8 +201,11 @@ String _pct(double? v) => '${(v ?? 0).round()}%';
 
 /// The board: picture tiles (a carousel on phones, a grid on wide screens) and the small numbers.
 class ClassBoard extends StatelessWidget {
-  const ClassBoard({super.key, required this.data, this.extra = const BoardExtra(), this.go = const BoardGo()});
+  const ClassBoard({super.key, required this.data, this.stream, this.extra = const BoardExtra(), this.go = const BoardGo()});
   final ClassBoardData data;
+
+  /// The class: its class teacher is the first figure.
+  final String? stream;
   final BoardExtra extra;
   final BoardGo go;
 
@@ -331,7 +332,6 @@ class ClassBoard extends StatelessWidget {
       Mini(LucideIcons.user, Tint.ink, '${d.boys}', 'Boys', go.students),
       if (d.other > 0) Mini(LucideIcons.user, Tint.muted, '${d.other}', 'Other', go.students),
       Mini(LucideIcons.bookOpen, Tint.ink, '${d.subjects}', d.subjects == 1 ? 'Subject' : 'Subjects', null),
-      if (x.classTeacher != null) Mini(LucideIcons.graduationCap, Tint.ink, x.classTeacher!, 'Class teacher', null),
       if (x.coverUntil != null) Mini(LucideIcons.calendarClock, Tint.amber, x.coverUntil!, 'Register cover until', null),
       if (x.reportsTotal != null) Mini(LucideIcons.fileText, Tint.ink, '${x.reportsWritten ?? 0} of ${x.reportsTotal}', 'Comments written', null),
     ];
@@ -340,7 +340,7 @@ class ClassBoard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // every number, in one low strip; the full tiles and charts open from it
-        StatsStrip(tiles: tiles, minis: minis, title: 'Numbers of this class'),
+        StatsStrip(tiles: tiles, minis: minis, title: 'Numbers of this class', lead: stream == null ? null : ClassTeacherCell(stream: stream!)),
         const SizedBox(height: 4),
       ],
     );
@@ -395,11 +395,14 @@ class NowStrip extends StatelessWidget {
 /// A page that scrolls: [top] first, then the [tabs] which stay in view, then the [body]. Phones use 16 px sides, wide
 /// screens a centred column. The round add button (phone) floats over it.
 class ClassScroll extends StatelessWidget {
-  const ClassScroll({super.key, required this.top, this.tabs, required this.body, this.fab});
+  const ClassScroll({super.key, required this.top, this.tabs, required this.body, this.fab, this.tabsExtent = 56});
   final List<Widget> top;
   final Widget? tabs;
   final Widget body;
   final Widget? fab;
+
+  /// How tall the pinned row of tabs is: 64 where the tabs are 44 tall (a phone).
+  final double tabsExtent;
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +419,7 @@ class ClassScroll extends StatelessWidget {
             if (tabs != null)
               SliverPersistentHeader(
                 pinned: true,
-                delegate: _Pinned(child: tabs!, side: side),
+                delegate: _Pinned(child: tabs!, side: side, extent: tabsExtent),
               ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(side, 0, side, fab == null || wide ? 40 : 96),
@@ -432,13 +435,14 @@ class ClassScroll extends StatelessWidget {
 }
 
 class _Pinned extends SliverPersistentHeaderDelegate {
-  _Pinned({required this.child, required this.side});
+  _Pinned({required this.child, required this.side, required this.extent});
   final Widget child;
   final double side;
+  final double extent;
   @override
-  double get minExtent => 56;
+  double get minExtent => extent;
   @override
-  double get maxExtent => 56;
+  double get maxExtent => extent;
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) => Container(
     color: kBg,
@@ -449,7 +453,7 @@ class _Pinned extends SliverPersistentHeaderDelegate {
         : child,
   );
   @override
-  bool shouldRebuild(_Pinned old) => old.child != child || old.side != side;
+  bool shouldRebuild(_Pinned old) => old.child != child || old.side != side || old.extent != extent;
 }
 
 /// The tabs: one word each; a single tab needs no bar.
