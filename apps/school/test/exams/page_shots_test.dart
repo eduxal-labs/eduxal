@@ -26,6 +26,8 @@ import '../support/shell_kit.dart' show startShellTests;
 import 'exam_school.dart';
 import 'kit.dart';
 import 'page_test.dart' show teacherOfMaths;
+import 'package:eduxal_school/exams/exam_actions.dart' show markSheetTables;
+import 'package:eduxal_school/exams/tt_pdf.dart' show examTablesPdf;
 
 Future<void> loadFont(String family, String path) async {
   final bytes = File(path).readAsBytesSync();
@@ -169,4 +171,12 @@ void main() {
       await show(t, s, ExamPage(exam: exam), size, 'page_auto_$label');
     });
   }
+
+  testWidgets('mark sheets as a PDF', (t) async {
+    await startShellTests(t);
+    final (s, exam, _) = await busy();
+    final pdf = await t.runAsync(() => examTablesPdf(school: 'Test School', tables: markSheetTables(s, exam).take(3).toList()));
+    Directory(out).createSync(recursive: true);
+    File('$out/mark_sheets.pdf').writeAsBytesSync(pdf!);
+  });
 }

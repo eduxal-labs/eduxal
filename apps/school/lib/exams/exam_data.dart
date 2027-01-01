@@ -187,9 +187,6 @@ bool mayEnter(SchoolCtx s, XmPaper p, String stream) {
       a.can('results', 'score', [(scope: Scope.stream, object: stream), (scope: Scope.subject, object: p.subject), (scope: Scope.grade, object: p.grade)]);
 }
 
-/// The classes whose results of this paper the person may enter.
-List<String> enterableStreams(SchoolCtx s, XmPaper p) => [for (final c in classesWithStudents(s.db)) if (c.grade == p.grade && mayEnter(s, p, c.id)) c.id];
-
 /// The students of a class who sit a paper: those who take the subject, and any who has a result or an absence of it already.
 List<XmStudent> sitters(Db db, Takes takes, XmPaper p, String stream, Map<String, Saved> saved) => [
   for (final st in classStudents(db, stream))
