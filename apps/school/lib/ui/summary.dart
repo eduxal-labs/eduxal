@@ -24,7 +24,7 @@ class SchoolSummary {
     try {
       // the same access the open school gets (its type and Test flag), so the number matches what its Today lists
       final a = Access.compute(db, me, Catalogue.current!, sync.ready, isOnline(sync.id, sync.ready), hasOffline(schoolKind(sync.id, sync.ready)), isTestSchool(sync.id, sync.ready));
-      return SchoolSummary(rolesLine(db, a), needsCount(db, a), sync.waiting);
+      return SchoolSummary(rolesLine(db, a), needsCount(db, a, school: sync.id), sync.waiting);
     } catch (_) {
       return SchoolSummary('', 0, sync.waiting);
     }

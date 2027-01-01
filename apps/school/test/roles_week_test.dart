@@ -70,7 +70,7 @@ const weeks = <String, List<Step>>{
     Step('send a notice', 'notices', tabs: ['Sent']),
     Step('read the notices', 'notices', tabs: ['Inbox'], see: ['Sports day']),
     Step('see the history of changes', 'admin', tabs: ['History']),
-    Step('look at the school settings', 'admin', tabs: ['Settings']),
+    Step('look at the school settings', 'settings.school', see: ['Teaching days']),
     Step('not the money', 'finance', not: ['Expenditure', 'Payroll']),
   ],
   'deputy': [
@@ -83,7 +83,7 @@ const weeks = <String, List<Step>>{
     Step('see the timetable', 'academics'),
     Step('ask for a purchase', 'finance', tabs: ['Requests']),
     Step('ask for an advance', 'finance', tabs: ['Pay'], tips: ['Ask for an advance']),
-    Step('not the school settings', 'admin', not: ['School settings']),
+    Step('not the school settings', 'settings', not: ['Teaching days', 'Currency']),
   ],
   'bursar': [
     Step('start the day on Home', 'today'),
@@ -95,7 +95,7 @@ const weeks = <String, List<Step>>{
     Step('look at my own pay', 'finance', tabs: ['Pay']),
     Step('find a student who owes', 'people', tabs: ['Students'], see: ['Student 1'], tips: ['Filter']),
     Step('read the notices', 'notices', see: ['Sports day']),
-    Step('the currency setting', 'admin', see: ['Currency']),
+    Step('the currency setting', 'settings', tabs: ['Payments'], see: ['Currency']),
     Step('not the roles or the staff', 'people', not: ['Roles', 'Departments']),
   ],
   'teacher': [

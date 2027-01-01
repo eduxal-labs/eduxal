@@ -1,5 +1,5 @@
-// Finance: a section that opens like Facilities, with fourteen children (Dashboard, Fees, Payments, Receipts, Expenditure, Budgets, Accounting, Bank,
-// Payroll, Scholarships, Procurement, Reports, Periods, Settings), each only for those who may use it, and their own Pay when they have any. Everyone else
+// Finance: a section that opens like Facilities, with thirteen children (Dashboard, Fees, Payments, Receipts, Expenditure, Budgets, Accounting, Bank,
+// Payroll, Scholarships, Procurement, Reports, Periods; its rules are under Settings), each only for those who may use it, and their own Pay when they have any. Everyone else
 // gets only their own Pay, their own Requests and the Budget of a department they head. Old keys (overview, expenses, salaries) still open the child they became.
 // Inside a child, its places are tabs with one-word names.
 // The server holds every rule (whole cents, no edits after posting, closed months, who may approve); this screen asks
@@ -35,8 +35,6 @@ import 'fin_awards.dart';
 import 'fin_buy.dart';
 import 'fin_reports.dart';
 import 'fin_periods.dart';
-import 'fin_settings.dart';
-import 'finance_settings.dart' show canSetFinanceSettings;
 import 'requests.dart';
 import 'staff_pay.dart';
 
@@ -57,7 +55,6 @@ const _financeChildren = <(String, String)>[
   ('procurement', 'Procurement'),
   ('reports', 'Reports'),
   ('periods', 'Periods'),
-  ('settings', 'Settings'),
 ];
 
 /// Old keys that still work: where each went.
@@ -77,7 +74,6 @@ bool _may(Access a, String child) => switch (child) {
   'procurement' => a.anywhere('purchases', 'list') && (hasFinance(a)),
   'reports' => a.anywhere('ledger', 'reports'),
   'periods' => a.anywhere('closings', 'list') || a.anywhere('fyears', 'list'),
-  'settings' => canSetFinanceSettings(a) || a.anywhere('mapping', 'list') || a.anywhere('counters', 'list') || a.anywhere('finrules', 'view') || a.anywhere('categories', 'add'),
   _ => false,
 };
 
@@ -161,7 +157,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 'procurement' => FinProcurement(start: sub),
                 'reports' => FinReports(start: sub),
                 'periods' => FinPeriods(start: sub),
-                'settings' => FinSettings(start: sub),
                 'pay' => const StaffPayPage(inside: true),
                 'requests' => hasFinance(a) ? const RequestsTab() : const RequestsPage(inside: true),
                 _ => const SizedBox.shrink(),

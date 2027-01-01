@@ -1,8 +1,8 @@
-// Finance settings: the small-school switch (one person may do every step), the currency and the time zone.
-// Same pattern as records_settings.dart: the change shows at once and is put back if the school refuses it.
+// Finance settings that are not rules: the M-Pesa paybill or till, the currency, the small-school switch and the time zone (the last one is
+// shown under Settings > School). Same pattern as records_settings.dart: the change shows at once and is put back if the school refuses it.
 // Each action changes only its own column, so one setting never clears another.
 
-import 'package:eduxal_core/eduxal_core.dart' show ExSwitch, LucideIcons, toast;
+import 'package:eduxal_core/eduxal_core.dart' show LucideIcons, toast;
 import 'package:eduxal_school/ui/icons.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -94,10 +94,8 @@ class FinanceSettingsTab extends StatelessWidget {
       builder: (context, d) {
         final (v, ch) = d;
         final canCur = s.access.owner || s.access.anywhere('settings', 'currency');
-        final canZone = s.access.owner || s.access.anywhere('settings', 'zone');
-        final zoneName = v.zone == null ? "From the school's country" : (africanZones.where((z) => z.$1 == v.zone).map((z) => z.$1).firstOrNull ?? v.zone!);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Group(title: 'Finance', top: 22, children: [
+          Group(title: 'Payments and currency', top: 8, children: [
             if (s.access.anywhere('channels', 'manage'))
               Item(
                 icon: LucideIcons.creditCard,
@@ -107,16 +105,7 @@ class FinanceSettingsTab extends StatelessWidget {
                 chevron: true,
                 onTap: () => openChannels(context),
               ),
-            if (s.access.owner)
-              Item(
-                icon: Icons.person_outline,
-                tint: v.relaxed ? Tint.amber : Tint.muted,
-                title: 'One person may do every step',
-                meta: 'For a small school. Normally the person who asks, the person who approves and the person who pays must be different.',
-                trailing: ExSwitch(value: v.relaxed, onChanged: (on) => switchRelax(context, on)),
-              ),
             Item(icon: Icons.payments_outlined, title: 'Currency', meta: v.currency ?? s.currency, chevron: canCur, onTap: canCur ? () => editCurrency(context, v.currency) : null),
-            Item(icon: Icons.schedule, title: 'Time zone', meta: zoneName, chevron: canZone, onTap: canZone ? () => editZone(context, v.zone) : null),
           ]),
         ]);
       },

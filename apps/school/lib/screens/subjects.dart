@@ -98,18 +98,11 @@ GradeData loadGrade(Db db, String? wanted) {
   return GradeData(grades, grade, subjects, groups, loadJoints(db, grade), students);
 }
 
-class SubjectsPage extends StatefulWidget {
-  const SubjectsPage({super.key, this.grade, this.embedded = false});
+/// A grade's subjects, each marked by where it comes from: the curriculum's, the school's own, or a joint subject of several classes.
+/// Opened from Settings > Academics > Subjects (subjects_grades.dart), one grade at a time.
+class SubjectsPage extends StatelessWidget {
+  const SubjectsPage({super.key, this.grade});
   final String? grade;
-
-  /// Opened from the menu as a place of its own (no back button), not as a page on top of another.
-  final bool embedded;
-  @override
-  State<SubjectsPage> createState() => _SubjectsPageState();
-}
-
-class _SubjectsPageState extends State<SubjectsPage> {
-  late String? grade = widget.grade;
 
   @override
   Widget build(BuildContext context) {
@@ -134,42 +127,44 @@ class _SubjectsPageState extends State<SubjectsPage> {
       query: (db, s) => loadGrade(db, grade),
       builder: (context, d) {
         final g = d.grade;
-        final compulsory = [
+        final curriculum = [
           for (final x in d.subjects)
-            if (!x.optional) x,
+            if (!x.own) x,
+        ];
+        final own = [
+          for (final x in d.subjects)
+            if (x.own) x,
         ];
         final optional = [
           for (final x in d.subjects)
             if (x.optional) x,
         ];
         return DrillPage(
-          root: widget.embedded,
           title: 'Subjects',
           subtitle: g == null ? null : d.grades.firstWhere((x) => x.id == g).name,
           actions: [
-            if (may && g != null)
+            if (may && g != null && d.grades.length > 1)
               Tip(icon: Icons.copy_outlined, label: 'Copy', hint: 'Copy compulsory and optional to other grades', onPressed: () => copyToGrades(context, d)),
             if (mayAdd && g != null)
               Tip(icon: Icons.add, label: 'Add', hint: 'Add a subject of the school', primary: true, onPressed: () => addOwnSubject(context, g)),
           ],
           children: [
             const SizedBox(height: 12),
-            if (d.grades.length > 1 && g != null)
-              Segments<String>(items: [for (final x in d.grades) (x.id, x.name)], value: g, expand: false, onChanged: (v) => setState(() => grade = v)),
             if (g == null) const Note('The school has no grades yet.', tint: Tint.muted),
             if (g != null) ...[
               Group(
-                title: 'Compulsory · every student takes them',
-                top: 18,
-                empty: 'None: every subject of this grade is optional.',
-                children: [for (final x in compulsory) _row(context, s, d, x)],
+                title: 'From the curriculum · ${curriculum.length}',
+                top: 6,
+                empty: 'This grade has no subjects of the curriculum.',
+                children: [for (final x in curriculum) _row(context, s, d, x)],
               ),
               Group(
-                title: 'Optional · students choose',
+                title: 'The school\'s own · ${own.length}',
                 top: 22,
-                empty: may ? 'None yet. Open a subject to say that students choose it.' : 'None.',
-                children: [for (final x in optional) _row(context, s, d, x)],
+                empty: mayAdd ? 'None yet. Add a subject such as Swimming, Prep or Chess.' : 'None.',
+                children: [for (final x in own) _row(context, s, d, x)],
               ),
+              JointsGroup(grade: g, joints: d.joints, may: mayJoin),
               if (d.groups.isNotEmpty || (mayGroup && optional.isNotEmpty))
                 Group(
                   title: 'Groups of optional subjects',
@@ -186,7 +181,6 @@ class _SubjectsPageState extends State<SubjectsPage> {
                     if (mayGroup) Item(icon: Icons.add, title: 'Add a group', tint: Tint.teal, onTap: () => editGroup(context, g, null)),
                   ],
                 ),
-              JointsGroup(grade: g, joints: d.joints, may: mayJoin),
               if (mayTake && optional.isNotEmpty)
                 Group(
                   title: 'Who takes what',
@@ -227,21 +221,25 @@ class _SubjectsPageState extends State<SubjectsPage> {
     }
 
     return Item(
-    icon: Icons.book_outlined,
-    leading: SwatchDot(x.colour, size: 30, letter: x.name.isEmpty ? null : x.name[0].toUpperCase()),
-    title: x.name,
-    meta: [if (x.own) 'The school\'s own', if (!x.exams) 'No exams or report cards', if (x.optional) '${x.takers} take it'].join(' · '),
-    chevron: actions.isNotEmpty,
-    onTap: actions.isEmpty ? null : open,
-  );
+      icon: Icons.book_outlined,
+      leading: SwatchDot(x.colour, size: 30, letter: x.name.isEmpty ? null : x.name[0].toUpperCase()),
+      title: x.name,
+      tag: x.own ? 'Own' : null,
+      tagTint: Tint.teal,
+      meta: [if (!x.exams) 'No exams or report cards', x.optional ? 'Optional · ${x.takers} take it' : 'Everyone takes it'].join(' · '),
+      chevron: actions.isNotEmpty,
+      onTap: actions.isEmpty ? null : open,
+    );
   }
 }
 
 // ---------- the school's own subjects ----------
 
+/// Adds the school's own subject to [grade], and to any other grades the person ticks (a subject such as Swimming is often the same in several).
 Future<void> addOwnSubject(BuildContext context, String grade) async {
   final s = School.of(context);
   var colour = freeSwatch([for (final c in Colours.of(s.db).subject.values) c]);
+  final grades = [for (final r in s.db.select('SELECT id, name FROM grades ORDER BY position, name')) (hexOf(r['id']), (r['name'] as String?) ?? '')];
   final ok = await openForm(
     context,
     title: 'A subject of the school',
@@ -260,6 +258,7 @@ Future<void> addOwnSubject(BuildContext context, String grade) async {
           },
         ),
       ),
+      if (grades.length > 1) FieldSpec('grades', 'For these grades', type: FieldType.multi, options: grades, value: grade, required: true, hint: 'Tick more grades to add it to all of them at once.'),
       const FieldSpec(
         'exams',
         'Has exams and report cards',
@@ -270,10 +269,16 @@ Future<void> addOwnSubject(BuildContext context, String grade) async {
     onSubmit: (v) async {
       final name = v.text('name') ?? '';
       if (name.isEmpty) throw 'Give the subject a name.';
-      if (s.db.count('SELECT count(*) FROM subjects WHERE grade = ? AND lower(name) = ?', [bytesOf(grade), name.toLowerCase()]) > 0) {
-        throw 'This grade already has a subject with that name.';
+      final chosen = grades.length > 1 ? v.many('grades') : [grade];
+      if (chosen.isEmpty) throw 'Choose a grade.';
+      final has = [
+        for (final g in chosen)
+          if (s.db.count('SELECT count(*) FROM subjects WHERE grade = ? AND lower(name) = ?', [bytesOf(g), name.toLowerCase()]) > 0) grades.firstWhere((x) => x.$1 == g).$2,
+      ];
+      if (has.isNotEmpty) throw has.length == 1 && chosen.length == 1 ? 'This grade already has a subject with that name.' : '${has.join(', ')} already ${has.length == 1 ? 'has' : 'have'} a subject with that name.';
+      for (final g in chosen) {
+        saveNewSubject(s.sync, grade: g, name: name, colour: colour, exams: v.flag('exams'));
       }
-      saveNewSubject(s.sync, grade: grade, name: name, colour: colour, exams: v.flag('exams'));
     },
   );
   if (ok) done('Subject added.', offline: !s.sync.online);

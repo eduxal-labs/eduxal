@@ -173,7 +173,7 @@ void main() {
 
   group('Staff', () {
     for (final (label, size) in [('phone', const Size(390, 844)), ('wide', const Size(1280, 800))]) {
-      shellTest('Subordinate and Teachers, invites waiting with their count, + adds what the open part lists ($label)', (t) async {
+      shellTest('Subordinate, Teachers and Invites with their count, + adds what the open part lists ($label)', (t) async {
         final s = ctxOf('owner');
         await pumpPage(t, s, StaffPlace(sub: 'subordinate'), size: size);
         expect(find.text('Subordinate'), findsOneWidget);
@@ -181,7 +181,7 @@ void main() {
         expect(find.text('Teacher 3'), findsOneWidget, reason: 'the cook is on the staff and not a teacher');
         expect(find.text('Test Person'), findsOneWidget, reason: 'an owner with no staff record is listed');
         expect(find.text('Teacher 1'), findsNothing);
-        expect(find.text('Invites 1'), findsOneWidget);
+        expect(find.text('Invites · 1'), findsOneWidget, reason: 'the third tab, with the number waiting');
         expect(find.byTooltip('Add someone'), findsOneWidget);
         await t.tap(find.text('Teachers'));
         await t.pumpAndSettle();
@@ -189,10 +189,16 @@ void main() {
         expect(find.text('Teacher 2'), findsOneWidget);
         expect(find.text('Teacher 3'), findsNothing);
         expect(find.byTooltip('Add a teacher'), findsOneWidget);
-        // the invites open in their own list
-        await t.tap(find.text('Invites 1'));
+        // the invites are a tab of this page, not a page of their own
+        await t.tap(find.text('Invites · 1'));
         await t.pumpAndSettle();
         expect(find.text('Invited Person'), findsOneWidget);
+        expect(find.text('Teacher 1'), findsNothing);
+        expect(find.byTooltip('Add someone'), findsOneWidget);
+        expect(find.byTooltip('Send again'), findsOneWidget);
+        expect(find.byTooltip('Cancel invite'), findsOneWidget);
+        expect(find.byKey(const Key('invites-snooze')), findsOneWidget);
+        expect(find.byType(StaffPlace), findsOneWidget);
         expect(t.takeException(), isNull);
       });
     }

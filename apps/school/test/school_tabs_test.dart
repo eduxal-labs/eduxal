@@ -55,8 +55,8 @@ const roles = <String, List<(String, String)>>{
 
 /// Administration's tabs, and People's, for each.
 const expectedAdmin = <String, List<String>>{
-  'owner': ['settings', 'health', 'discipline', 'history'],
-  'head': ['settings', 'history'],
+  'owner': ['health', 'discipline', 'history'],
+  'head': ['history'],
   'teacher': [],
   'class teacher': [],
   'librarian': [],
@@ -203,7 +203,7 @@ void main() {
     testWidgets('every Administration tab opens, the chosen tab is remembered, the system Back button leaves', (t) async {
       final s = await school('owner');
       fill(s);
-      await pump(t, s, Builder(builder: (c) => ElevatedButton(onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => School(ctx: s, child: Scaffold(body: AdminPlace(at: PlaceAt(tab: 'settings')))))), child: const Text('open'))));
+      await pump(t, s, Builder(builder: (c) => ElevatedButton(onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => School(ctx: s, child: Scaffold(body: AdminPlace(at: PlaceAt(tab: 'health')))))), child: const Text('open'))));
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
       for (final name in ['Health', 'Discipline', 'History']) {
@@ -211,16 +211,14 @@ void main() {
         await t.pump(const Duration(milliseconds: 300));
         expect(t.takeException(), isNull, reason: name);
       }
-      // Settings shows the Boarding switch; remembered on the next opening
-      await t.tap(find.text('Settings').last);
-      await t.pump(const Duration(milliseconds: 300));
-      expect(find.text('Boarding school'), findsOneWidget);
+      // the tab chosen last is remembered on the next opening
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(find.text('open'), findsOneWidget);
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
-      expect(find.text('Boarding school'), findsOneWidget, reason: 'the tab is remembered while the app is open');
+      expect(find.text('History'), findsWidgets, reason: 'Administration opens again');
+      expect(find.text('Settings'), findsNothing, reason: 'the settings are not a tab of Administration any more');
     });
 
     testWidgets('People opens its lists and a link for another tab switches the open page', (t) async {

@@ -1,4 +1,4 @@
-// Office > Terms and timetable: which days the school teaches (settings.days, a bitmask Monday = 1
+// Settings > School: which days the school teaches (settings.days, a bitmask Monday = 1
 // … Sunday = 64). Registers are due, Home counts attendance, timetables are drawn and generated on
 // these days. The engine refuses to drop a day a timetable still uses (day_in_use).
 
@@ -14,11 +14,11 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'office_b_common.dart' show Toggle;
 
-/// The row on the Terms page: what the days are, tap to change.
+/// The row on the timetable pages: what the days are. They are changed in Settings, so a tap goes there.
 Item teachingDaysItem(BuildContext context, int mask) {
   final s = School.of(context);
   final can = s.access.anywhere('settings', 'days');
-  return Item(icon: Icons.date_range_outlined, tint: Tint.ink, title: 'Teaching days', meta: daysWords(mask), onTap: can ? () => editTeachingDays(context, mask) : null);
+  return Item(icon: Icons.date_range_outlined, tint: Tint.ink, title: 'Teaching days', meta: daysWords(mask), chevron: can, onTap: can ? () => s.openSection('settings.school') : null);
 }
 
 Future<void> editTeachingDays(BuildContext context, int mask) async {

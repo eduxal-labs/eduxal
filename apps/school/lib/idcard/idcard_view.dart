@@ -520,7 +520,7 @@ class _StudentIdPageState extends State<StudentIdPage> {
                   const Padding(
                     padding: EdgeInsets.only(top: 16),
                     child: Note(
-                      'The back has no school contact yet. Add one under Administration, Settings, Student ID.',
+                      'The back has no school contact yet. Add one under Settings, ID cards.',
                       tint: Tint.muted,
                     ),
                   ),

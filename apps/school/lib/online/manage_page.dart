@@ -21,7 +21,7 @@ import 'pay.dart' show TeacherPay;
 import 'recorded.dart';
 import 'times.dart';
 
-enum _Tab { classes, lessons, prices, pay, rules }
+enum _Tab { classes, lessons, prices, pay }
 
 class ManagePage extends StatefulWidget {
   const ManagePage({super.key, this.tab = 0});
@@ -47,7 +47,6 @@ class _ManagePageState extends State<ManagePage> {
             const (_Tab.lessons, 'Lessons'),
             const (_Tab.prices, 'Prices'),
             if (a.anywhere('payouts', 'pay')) const (_Tab.pay, 'Pay'),
-            const (_Tab.rules, 'Setup'),
           ],
           value: _tab,
           onChanged: (v) => setState(() => _tab = v),
@@ -59,7 +58,6 @@ class _ManagePageState extends State<ManagePage> {
             _Tab.lessons => const _Lessons(),
             _Tab.prices => const _Prices(),
             _Tab.pay => const TeacherPay(),
-            _Tab.rules => const _Rules(),
           },
         ),
       ],
@@ -584,8 +582,9 @@ class _Prices extends StatelessWidget {
 
 // ---------- how classes are made ----------
 
-class _Rules extends StatelessWidget {
-  const _Rules();
+/// How online classes are made (class size, lessons in a subject, length, recording): a part of Settings.
+class OnlineRules extends StatelessWidget {
+  const OnlineRules({super.key});
   @override
   Widget build(BuildContext context) => SchoolWatch<Rec>(
     tables: const {'settings'},

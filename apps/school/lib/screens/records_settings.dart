@@ -27,8 +27,9 @@ Future<void> switchBoarding(BuildContext context, [bool? to]) async {
 
 /// The Boarding switch, as a row in the School settings group.
 class BoardingSwitch extends StatelessWidget {
-  const BoardingSwitch({super.key, this.top = 22});
+  const BoardingSwitch({super.key, this.top = 22, this.title = 'School settings'});
   final double top;
+  final String title;
   @override
   Widget build(BuildContext context) {
     final s = School.of(context);
@@ -36,7 +37,7 @@ class BoardingSwitch extends StatelessWidget {
     return SchoolWatch<bool>(
       tables: const {'keeping'},
       query: (db, s) => boardingOn(db),
-      builder: (context, on) => Group(title: 'School settings', top: top, children: [
+      builder: (context, on) => Group(title: title, top: top, children: [
         SwitchRow(
           icon: Icons.apartment_outlined,
           title: 'Boarding school',

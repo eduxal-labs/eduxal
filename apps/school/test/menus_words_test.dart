@@ -20,7 +20,10 @@ void main() {
       "go to School",
       "under School",
       "'School notices'",
-      "Settings > Finance",
+      "Finance > Settings",
+      "Administration > Settings",
+      "Administration, Settings",
+      "Administration, then Settings",
       "'Money'",
     ];
     final found = <String>[];
@@ -32,7 +35,8 @@ void main() {
       }
     }
     expect(found, isEmpty);
-    expect(relaxHint, contains('Administration'));
+    expect(relaxHint, allOf(contains('Settings'), contains('Finance')));
+    expect(relaxHint, isNot(contains('Administration')));
     expect(relaxHint, isNot(contains('School')));
   });
 

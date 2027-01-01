@@ -19,6 +19,7 @@ import 'package:eduxal_school/screens/records_kitchen.dart';
 import 'package:eduxal_school/screens/records_labs.dart';
 import 'package:eduxal_school/screens/records_library.dart';
 import 'package:eduxal_school/screens/records_stores.dart';
+import 'package:eduxal_school/settings/parts.dart' show RecordsPart;
 import 'package:eduxal_school/sync/school.dart';
 import 'package:eduxal_school/proto/actions.pb.dart' show StoresAdd;
 import 'package:eduxal_school/ui/kit.dart' show forgetOpenDialogs, schoolTheme;
@@ -308,7 +309,7 @@ void main() {
       await settle(t);
     }
 
-    rtest('Library: Books, Loans, Overdue, Limits; + is Add a book then Lend a book', (t) async {
+    rtest('Library: Books, Loans, Overdue; + is Add a book then Lend a book; the limits are under Settings', (t) async {
       final s = await school(roles['owner']!());
       fill(s);
       await pump(t, s, const LibraryPage());
@@ -320,11 +321,12 @@ void main() {
       await tab(t, 'Overdue');
       expect(find.text('Overdue'), findsWidgets);
       expect(find.textContaining('Atlas · Brian Bett'), findsOneWidget);
-      await tab(t, 'Limits');
+      expect(find.text('Limits'), findsNothing, reason: 'the lending rules are a setting of the school now');
+      await pump(t, s, const RecordsPart());
       expect(find.text('Books at a time'), findsOneWidget);
       expect(find.text('Days to keep a book'), findsOneWidget);
       expect(find.text('3'), findsWidgets);
-      await t.tap(find.text('Change the limits'));
+      await t.tap(find.text('Books at a time'));
       await settle(t);
       expect(find.text('Book limits'), findsOneWidget);
     });
@@ -556,7 +558,6 @@ void main() {
       ('Library: overdue', 'library', 'Overdue', 'Atlas · Brian Bett'),
       ('Library: out now', 'library', 'Loans', 'OUT NOW'),
       ('Library: books', 'library', 'Books', 'Fractions'),
-      ('Library: book limits (the Records settings)', 'library', 'Limits', 'Change the limits'),
       ('Boarding: out of school, with Back', 'boarding', 'Leave', 'Clinic'),
       ('Boarding: houses', 'boarding', 'Houses', 'Kilimanjaro'),
       ('Boarding: roll call', 'boarding', 'Roll', 'ROLL CALL'),

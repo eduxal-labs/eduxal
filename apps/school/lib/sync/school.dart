@@ -555,7 +555,7 @@ class SchoolSync extends ChangeNotifier {
 /// The refusals the switch can lift (never a damage charge you reported yourself), and the sentence that tells an owner where it is.
 const relaxHintCodes = {'own_request', 'approver_releases', 'approver_pays', 'own_salary', 'own_run'};
 final relaxHintWords = RegExp(r'your own (request|salary)|approved cannot also|someone else must approve the run|someone other than the requester|you are paid in this run|you cannot (do this for|pay) your own', caseSensitive: false);
-const relaxHint = 'To let one person do every step, go to Administration, then Settings.';
+const relaxHint = 'To let one person do every step, go to Settings, then Finance.';
 
 /// Why the school refused a change, in words for people: the school's message when it gave one,
 /// otherwise words for the code (never the code itself).
