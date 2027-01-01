@@ -1,6 +1,5 @@
 // The person page opened the way a person gets there, by tapping through the menu: People > Staff > a teacher, a member of staff, and
 // People > Guardians > a guardian; every tab opens; the page comes back on the tab it was left on; the system Back button returns.
-import 'package:eduxal_school/people/person_facts.dart';
 import 'package:eduxal_school/screens/office_a_people.dart' show PersonPage, personTabMemory;
 import 'package:eduxal_school/ui/kit.dart' show Segments;
 import 'package:eduxal_school/ui/scope.dart';

@@ -17,7 +17,7 @@ import 'children_data.dart' show currentTerm;
 import 'classes_data.dart' show streamName;
 import 'exam_marks.dart' show examStates;
 import 'office_b_common.dart' show dateRange;
-import 'office_exams.dart' show ClassReportsPage, ReportSet, reportSets;
+import 'class_reports.dart' show ClassReportsPage, ReportSet, reportSets;
 
 /// One exam as a class sees it.
 class ClassExam {

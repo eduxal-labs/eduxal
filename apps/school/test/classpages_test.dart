@@ -10,7 +10,7 @@ import 'package:eduxal_school/screens/classes.dart' as classes;
 import 'package:eduxal_school/screens/classes_stream.dart';
 import 'package:eduxal_school/screens/grades.dart';
 import 'package:eduxal_school/screens/office.dart' as office;
-import 'package:eduxal_school/screens/office_exams.dart' show ClassReportsPage;
+import 'package:eduxal_school/screens/class_reports.dart' show ClassReportsPage;
 import 'package:eduxal_school/screens/student_page.dart';
 import 'package:eduxal_school/screens/student_tabs.dart';
 import 'package:eduxal_school/ui/kit.dart' show Segments, forgetOpenDialogs;
