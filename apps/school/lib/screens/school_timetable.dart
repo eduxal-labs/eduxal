@@ -248,7 +248,7 @@ class _TimetablePageState extends State<TimetablePage> {
                     TtViewKind.teacher => whole ? book.teacherName(t ?? '') : null,
                     TtViewKind.subject => sub == null ? null : book.subjectName(sub),
                     _ => null,
-                  }, f),
+                  }, oneDay ? f.withDay(d) : f),
                   tint: Tint.muted,
                 ),
               )
@@ -466,8 +466,8 @@ class _TimetablePageState extends State<TimetablePage> {
         ? TtFilterBar(book: book, filter: filter, days: days, showGrade: false, showStream: false, onChanged: narrow)
         : switch (kind) {
             TtViewKind.teacher || TtViewKind.subject => TtFilterBar(book: book, filter: filter, days: days, lead: lead, onChanged: narrow),
-            TtViewKind.full => TtFilterBar(book: book, filter: filter, days: days, showGrade: false, showStream: false, allDays: !oneDay, onChanged: narrow),
-            TtViewKind.grades => TtFilterBar(book: book, filter: filter, days: days, showGrade: false, showStream: false, allDays: !oneDay, onChanged: narrow),
+            TtViewKind.full => TtFilterBar(book: book, filter: filter, days: days, showGrade: false, showStream: false, allDays: !oneDay, shownDay: day, onChanged: narrow),
+            TtViewKind.grades => TtFilterBar(book: book, filter: filter, days: days, showGrade: false, showStream: false, allDays: !oneDay, shownDay: day, onChanged: narrow),
             TtViewKind.classes => const SizedBox.shrink(),
           };
     final tabs = whole && kind == TtViewKind.grades

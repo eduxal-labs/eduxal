@@ -19,7 +19,7 @@ import 'package:eduxal_school/timetable/tt_views.dart';
 import 'package:eduxal_school/ui/scope.dart' show SchoolCtx;
 import 'package:eduxal_school/ui/kit.dart' show Segments;
 import 'package:eduxal_school/ui/pdf_preview.dart';
-import 'package:flutter/material.dart' hide Segments;
+import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
@@ -372,7 +372,7 @@ void main() {
       final bytes = (await t.runAsync(() => timetablePdf(b, school: 'Test School', sections: sections, colour: false, useFonts: false, compress: false, printed: DateTime(2027, 1, 1))))!;
       final dir = Directory.systemTemp.createTempSync('ttfilter');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final f = File('${dir.path}/t.pdf')..writeAsBytesSync(bytes as Uint8List);
+      final f = File('${dir.path}/t.pdf')..writeAsBytesSync(bytes);
       return Process.runSync('pdftotext', ['-layout', f.path, '-']).stdout as String;
     }
 
@@ -413,6 +413,16 @@ void main() {
       // a poster of the chosen day only
       final poster = sectionsToPrint(b, kind: TtViewKind.full, poster: true, filter: const TtFilter(day: 3));
       expect(poster.single.day, 3);
+    });
+
+    testWidgets('a sheet of one day is not stretched over the whole page; a week still fills it', (t) async {
+      await startShellTests(t);
+      final b = await _book();
+      final day = (await t.runAsync(() => planSections(b, school: 'Test School', sections: sectionsToPrint(b, kind: TtViewKind.teacher, teacher: _tom, filter: const TtFilter(day: 1)), colour: false, useFonts: false)))!;
+      final week = (await t.runAsync(() => planSections(b, school: 'Test School', sections: sectionsToPrint(b, kind: TtViewKind.teacher, teacher: _tom), colour: false, useFonts: false)))!;
+      expect(day.single.table.height, lessThan(week.single.table.height * 0.5));
+      expect(week.single.table.bottom, greaterThan(week.single.height * 0.8), reason: 'the week fills the page');
+      expect(day.single.table.top, week.single.table.top);
     });
 
     testWidgets('the whole set is still offered, and is never narrowed: all teachers, all classes of a grade, all classes', (t) async {

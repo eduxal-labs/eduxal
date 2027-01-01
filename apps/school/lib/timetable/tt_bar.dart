@@ -77,6 +77,7 @@ class TtFilterBar extends StatelessWidget {
     this.showStream = true,
     this.allDays = true,
     this.lead,
+    this.shownDay,
   });
   final TtBook book;
   final TtFilter filter;
@@ -86,6 +87,9 @@ class TtFilterBar extends StatelessWidget {
 
   /// A choice that comes first (the teacher or the subject the filters narrow).
   final Widget? lead;
+
+  /// The day the table shows when one has to be (no "All"), as the page chose it.
+  final int? shownDay;
 
   /// False where one day has to be shown (a table of every class on a phone): no "All" then.
   final bool allDays;
@@ -121,14 +125,21 @@ class TtFilterBar extends StatelessWidget {
     final dayTabs = Segments<int>(
       key: const ValueKey('tt-filter-day'),
       items: dayItems,
-      value: filter.day ?? (allDays ? 0 : (days.contains(filter.day) ? filter.day! : days.first)),
+      value: allDays ? (filter.day ?? 0) : (days.contains(shownDay) ? shownDay! : days.first),
       expand: false,
       height: wide ? 36 : 44,
       onChanged: (v) => onChanged(filter.withDay(v == 0 ? null : v)),
     );
-    final clear = filter.isEmpty
+    // only what this bar controls counts: the grade and class tabs of Grades are not filters
+    final active = (showGrade && filter.grade != null) || (showStream && filter.stream != null) || filter.day != null;
+    final clear = !active
         ? null
-        : ExChip(key: const ValueKey('tt-filter-clear'), label: 'Show everything', icon: Icons.close, onTap: () => onChanged(TtFilter.none));
+        : ExChip(
+            key: const ValueKey('tt-filter-clear'),
+            label: 'Show everything',
+            icon: Icons.close,
+            onTap: () => onChanged(TtFilter(grade: showGrade ? null : filter.grade, stream: showStream ? null : filter.stream)),
+          );
     if (!g && !c && !showDays && lead == null) return const SizedBox.shrink();
     if (!wide) {
       return Column(
@@ -149,17 +160,29 @@ class TtFilterBar extends StatelessWidget {
         ],
       );
     }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final selects = [
+      ?lead,
+      if (g) SizedBox(width: 200, child: gradeSel),
+      if (c) SizedBox(width: 200, child: streamSel),
+    ];
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final selectsW = (lead == null ? 0 : 268) + (g ? 208 : 0) + (c ? 208 : 0);
+    final daysW = showDays ? 400 * scale + (clear == null ? 0 : 190 * scale) : 0.0;
+    Widget row(List<Widget> kids) => Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        ?lead,
-        if (g) SizedBox(width: 200, child: gradeSel),
-        if (c) SizedBox(width: 200, child: streamSel),
-        if (showDays) dayTabs,
-        ?clear,
+        for (final (i, w) in kids.indexed) ...[if (i > 0) const SizedBox(width: 8), w],
       ],
+    );
+    final daysRow = [if (showDays) Flexible(child: Align(alignment: Alignment.centerLeft, child: dayTabs)), ?clear];
+    return LayoutBuilder(
+      builder: (context, box) {
+        // one line when it all fits, else the choices and under them the days
+        if (selects.isEmpty) return row(daysRow);
+        if (daysRow.isEmpty) return row(selects);
+        if (selectsW + 12 + daysW <= box.maxWidth) return row([...selects, const SizedBox(width: 4), ...daysRow]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [row(selects), const SizedBox(height: 8), row(daysRow)]);
+      },
     );
   }
 }

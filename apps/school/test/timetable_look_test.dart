@@ -1,7 +1,7 @@
 // The look of the timetable: the number of the lesson above the times (only the number, none for a break, right for classes with other bell times),
 // a band for each day with a quieter band for each grade under it in every view, the whole table shrunk as one to fit the window (never sideways, down only for
 // a very large school) and following the window, many rows built as they come into view, the views a person may see.
-import 'package:eduxal_core/eduxal_core.dart' show ExSelect, ExSwitch;
+import 'package:eduxal_core/eduxal_core.dart' show ExSwitch;
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/session.dart';

@@ -275,7 +275,13 @@ void main() {
       for (final c in ['Paper', 'Turn', 'Ink', 'Days on a page']) {
         expect(find.text(c), findsOneWidget, reason: c);
       }
-      expect(find.text('What'), findsOneWidget);
+      expect(find.text('As shown'), findsOneWidget, reason: 'what is shown is printed first');
+      expect(find.text('What'), findsNothing);
+      await t.tap(find.text('The whole set'));
+      await t.pumpAndSettle();
+      expect(find.text('What'), findsOneWidget, reason: 'the whole set has its choices');
+      await t.tap(find.text('As shown'));
+      await t.pumpAndSettle();
       await t.tap(find.text('A3'));
       for (var i = 0; i < 20; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
