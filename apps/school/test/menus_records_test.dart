@@ -38,15 +38,16 @@ void main() {
         expect(order.indexOf('Student 3'), lessThan(order.indexOf('Student 2')), reason: 'newest first');
         expect(order.indexOf('Student 2'), lessThan(order.indexOf('Student 1')));
         // the term of each visit, as a small label
-        expect(find.text('Term 2'), findsOneWidget);
-        expect(find.text('Term 1'), findsOneWidget);
-        expect(find.text('Term 3 last year'), findsOneWidget);
+        final y = DateTime.now().year;
+        expect(find.text('Term II $y'), findsOneWidget);
+        expect(find.text('Term I $y'), findsOneWidget);
+        expect(find.text('Term III ${y - 1}'), findsOneWidget);
         // the filter
         await t.tap(find.byTooltip('Filter').first);
         await t.pumpAndSettle();
         await t.tap(find.text('Term').first);
         await t.pumpAndSettle();
-        await t.tap(find.text('Term 1').last);
+        await t.tap(find.text('Term I ${DateTime.now().year}').last);
         await t.pumpAndSettle();
         if (label == 'phone') {
           await t.tap(find.text('Done'));
@@ -90,7 +91,8 @@ void main() {
         expect(find.text('Waiting for a decision'.toUpperCase()), findsOneWidget);
         expect(find.textContaining('Incident 2'), findsWidgets, reason: 'the one with no decision is on top');
         expect(find.text('INCIDENTS'), findsOneWidget);
-        for (final term in ['Term 2', 'Term 1', 'Term 3 last year']) {
+        final y = DateTime.now().year;
+        for (final term in ['Term II $y', 'Term I $y', 'Term III ${y - 1}']) {
           expect(find.textContaining(term), findsWidgets, reason: term);
         }
         await t.ensureVisible(find.byTooltip('Filter').last);
@@ -98,15 +100,15 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.text('Term').first);
         await t.pumpAndSettle();
-        await t.tap(find.text('Term 3 last year').last);
+        await t.tap(find.text('Term III ${y - 1}').last);
         await t.pumpAndSettle();
         if (label == 'phone') {
           await t.tap(find.text('Done'));
           await t.pumpAndSettle();
         }
-        expect(find.textContaining('Term 3 last year'), findsWidgets);
-        expect(find.textContaining('Term 1'), findsNothing, reason: 'the list is of that term only; Term 1 and Term 2 are not named');
-        expect(find.textContaining('Term 2'), findsNothing);
+        expect(find.textContaining('Term III ${y - 1}'), findsWidgets);
+        expect(find.textContaining('Term I $y'), findsNothing, reason: 'the list is of that term only; Term I and Term II are not named');
+        expect(find.textContaining('Term II $y'), findsNothing);
         expect(t.takeException(), isNull);
       });
     });

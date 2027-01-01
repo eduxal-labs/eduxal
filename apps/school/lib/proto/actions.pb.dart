@@ -4714,6 +4714,352 @@ class PlacementsPromote extends $pb.GeneratedMessage {
   $pb.PbList<$core.List<$core.int>> get students => $_getList(2);
 }
 
+class PlacementsPrepare extends $pb.GeneratedMessage {
+  factory PlacementsPrepare({
+    $fixnum.Int64? kind,
+    $core.List<$core.int>? period,
+  }) {
+    final result = PlacementsPrepare._();
+    if (kind != null) result.kind = kind;
+    if (period != null) result.period = period;
+    return result;
+  }
+
+  PlacementsPrepare._();
+
+  factory PlacementsPrepare.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsPrepare()..mergeFromBuffer(data, registry);
+  factory PlacementsPrepare.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsPrepare()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlacementsPrepare',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PlacementsPrepare.$_createMessage)
+    ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'period', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsPrepare clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsPrepare copyWith(void Function(PlacementsPrepare) updates) =>
+      super.copyWith((message) => updates(message as PlacementsPrepare))
+          as PlacementsPrepare;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlacementsPrepare() / PlacementsPrepare.new instead')
+  static PlacementsPrepare create() => PlacementsPrepare._();
+  static $pb.GeneratedMessage $_createMessage() => PlacementsPrepare._();
+  @$core.override
+  PlacementsPrepare createEmptyInstance() => PlacementsPrepare._();
+  @$core.pragma('dart2js:noInline')
+  static PlacementsPrepare getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlacementsPrepare>(
+          PlacementsPrepare.$_createMessage);
+  static PlacementsPrepare? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get kind => $_getI64(0);
+  @$pb.TagNumber(1)
+  set kind($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get period => $_getN(1);
+  @$pb.TagNumber(2)
+  set period($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPeriod() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPeriod() => $_clearField(2);
+}
+
+class PlacementsDecide extends $pb.GeneratedMessage {
+  factory PlacementsDecide({
+    $core.List<$core.int>? run,
+    $core.List<$core.int>? student,
+    $fixnum.Int64? kind,
+    $core.String? name,
+  }) {
+    final result = PlacementsDecide._();
+    if (run != null) result.run = run;
+    if (student != null) result.student = student;
+    if (kind != null) result.kind = kind;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  PlacementsDecide._();
+
+  factory PlacementsDecide.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsDecide()..mergeFromBuffer(data, registry);
+  factory PlacementsDecide.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsDecide()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlacementsDecide',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PlacementsDecide.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'run', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'student', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(4, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsDecide clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsDecide copyWith(void Function(PlacementsDecide) updates) =>
+      super.copyWith((message) => updates(message as PlacementsDecide))
+          as PlacementsDecide;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlacementsDecide() / PlacementsDecide.new instead')
+  static PlacementsDecide create() => PlacementsDecide._();
+  static $pb.GeneratedMessage $_createMessage() => PlacementsDecide._();
+  @$core.override
+  PlacementsDecide createEmptyInstance() => PlacementsDecide._();
+  @$core.pragma('dart2js:noInline')
+  static PlacementsDecide getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlacementsDecide>(
+          PlacementsDecide.$_createMessage);
+  static PlacementsDecide? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get run => $_getN(0);
+  @$pb.TagNumber(1)
+  set run($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRun() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRun() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get student => $_getN(1);
+  @$pb.TagNumber(2)
+  set student($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasStudent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearStudent() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get kind => $_getI64(2);
+  @$pb.TagNumber(3)
+  set kind($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasKind() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearKind() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get name => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set name($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearName() => $_clearField(4);
+}
+
+class PlacementsConfirm extends $pb.GeneratedMessage {
+  factory PlacementsConfirm({
+    $core.List<$core.int>? run,
+  }) {
+    final result = PlacementsConfirm._();
+    if (run != null) result.run = run;
+    return result;
+  }
+
+  PlacementsConfirm._();
+
+  factory PlacementsConfirm.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsConfirm()..mergeFromBuffer(data, registry);
+  factory PlacementsConfirm.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsConfirm()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlacementsConfirm',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PlacementsConfirm.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'run', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsConfirm clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsConfirm copyWith(void Function(PlacementsConfirm) updates) =>
+      super.copyWith((message) => updates(message as PlacementsConfirm))
+          as PlacementsConfirm;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlacementsConfirm() / PlacementsConfirm.new instead')
+  static PlacementsConfirm create() => PlacementsConfirm._();
+  static $pb.GeneratedMessage $_createMessage() => PlacementsConfirm._();
+  @$core.override
+  PlacementsConfirm createEmptyInstance() => PlacementsConfirm._();
+  @$core.pragma('dart2js:noInline')
+  static PlacementsConfirm getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlacementsConfirm>(
+          PlacementsConfirm.$_createMessage);
+  static PlacementsConfirm? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get run => $_getN(0);
+  @$pb.TagNumber(1)
+  set run($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRun() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRun() => $_clearField(1);
+}
+
+class PlacementsUndo extends $pb.GeneratedMessage {
+  factory PlacementsUndo({
+    $core.List<$core.int>? run,
+  }) {
+    final result = PlacementsUndo._();
+    if (run != null) result.run = run;
+    return result;
+  }
+
+  PlacementsUndo._();
+
+  factory PlacementsUndo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsUndo()..mergeFromBuffer(data, registry);
+  factory PlacementsUndo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsUndo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlacementsUndo',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PlacementsUndo.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'run', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsUndo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsUndo copyWith(void Function(PlacementsUndo) updates) =>
+      super.copyWith((message) => updates(message as PlacementsUndo))
+          as PlacementsUndo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlacementsUndo() / PlacementsUndo.new instead')
+  static PlacementsUndo create() => PlacementsUndo._();
+  static $pb.GeneratedMessage $_createMessage() => PlacementsUndo._();
+  @$core.override
+  PlacementsUndo createEmptyInstance() => PlacementsUndo._();
+  @$core.pragma('dart2js:noInline')
+  static PlacementsUndo getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlacementsUndo>(
+          PlacementsUndo.$_createMessage);
+  static PlacementsUndo? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get run => $_getN(0);
+  @$pb.TagNumber(1)
+  set run($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRun() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRun() => $_clearField(1);
+}
+
+class PlacementsAside extends $pb.GeneratedMessage {
+  factory PlacementsAside({
+    $core.List<$core.int>? run,
+  }) {
+    final result = PlacementsAside._();
+    if (run != null) result.run = run;
+    return result;
+  }
+
+  PlacementsAside._();
+
+  factory PlacementsAside.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsAside()..mergeFromBuffer(data, registry);
+  factory PlacementsAside.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlacementsAside()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlacementsAside',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: PlacementsAside.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'run', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsAside clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlacementsAside copyWith(void Function(PlacementsAside) updates) =>
+      super.copyWith((message) => updates(message as PlacementsAside))
+          as PlacementsAside;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlacementsAside() / PlacementsAside.new instead')
+  static PlacementsAside create() => PlacementsAside._();
+  static $pb.GeneratedMessage $_createMessage() => PlacementsAside._();
+  @$core.override
+  PlacementsAside createEmptyInstance() => PlacementsAside._();
+  @$core.pragma('dart2js:noInline')
+  static PlacementsAside getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlacementsAside>(
+          PlacementsAside.$_createMessage);
+  static PlacementsAside? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get run => $_getN(0);
+  @$pb.TagNumber(1)
+  set run($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRun() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRun() => $_clearField(1);
+}
+
 class TransfersRelease extends $pb.GeneratedMessage {
   factory TransfersRelease({
     $core.List<$core.int>? student,
@@ -5978,6 +6324,446 @@ class TermsDelete extends $pb.GeneratedMessage {
   $core.bool hasId() => $_has(0);
   @$pb.TagNumber(1)
   void clearId() => $_clearField(1);
+}
+
+class TermsYear_TermsItem extends $pb.GeneratedMessage {
+  factory TermsYear_TermsItem({
+    $core.List<$core.int>? id,
+    $fixnum.Int64? number,
+    $fixnum.Int64? starts,
+    $fixnum.Int64? ends,
+  }) {
+    final result = TermsYear_TermsItem._();
+    if (id != null) result.id = id;
+    if (number != null) result.number = number;
+    if (starts != null) result.starts = starts;
+    if (ends != null) result.ends = ends;
+    return result;
+  }
+
+  TermsYear_TermsItem._();
+
+  factory TermsYear_TermsItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsYear_TermsItem()..mergeFromBuffer(data, registry);
+  factory TermsYear_TermsItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsYear_TermsItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TermsYear.TermsItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: TermsYear_TermsItem.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'number', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'starts', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'ends', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsYear_TermsItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsYear_TermsItem copyWith(void Function(TermsYear_TermsItem) updates) =>
+      super.copyWith((message) => updates(message as TermsYear_TermsItem))
+          as TermsYear_TermsItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use TermsYear_TermsItem() / TermsYear_TermsItem.new instead')
+  static TermsYear_TermsItem create() => TermsYear_TermsItem._();
+  static $pb.GeneratedMessage $_createMessage() => TermsYear_TermsItem._();
+  @$core.override
+  TermsYear_TermsItem createEmptyInstance() => TermsYear_TermsItem._();
+  @$core.pragma('dart2js:noInline')
+  static TermsYear_TermsItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TermsYear_TermsItem>(
+          TermsYear_TermsItem.$_createMessage);
+  static TermsYear_TermsItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get number => $_getI64(1);
+  @$pb.TagNumber(2)
+  set number($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNumber() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNumber() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get starts => $_getI64(2);
+  @$pb.TagNumber(3)
+  set starts($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStarts() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStarts() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get ends => $_getI64(3);
+  @$pb.TagNumber(4)
+  set ends($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEnds() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEnds() => $_clearField(4);
+}
+
+class TermsYear extends $pb.GeneratedMessage {
+  factory TermsYear({
+    $core.List<$core.int>? id,
+    $core.String? name,
+    $fixnum.Int64? number,
+    $fixnum.Int64? starts,
+    $core.Iterable<TermsYear_TermsItem>? terms,
+  }) {
+    final result = TermsYear._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (number != null) result.number = number;
+    if (starts != null) result.starts = starts;
+    if (terms != null) result.terms.addAll(terms);
+    return result;
+  }
+
+  TermsYear._();
+
+  factory TermsYear.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsYear()..mergeFromBuffer(data, registry);
+  factory TermsYear.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsYear()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TermsYear',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: TermsYear.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'number', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'starts', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..pPM<TermsYear_TermsItem>(5, _omitFieldNames ? '' : 'terms',
+        subBuilder: TermsYear_TermsItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsYear clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsYear copyWith(void Function(TermsYear) updates) =>
+      super.copyWith((message) => updates(message as TermsYear)) as TermsYear;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TermsYear() / TermsYear.new instead')
+  static TermsYear create() => TermsYear._();
+  static $pb.GeneratedMessage $_createMessage() => TermsYear._();
+  @$core.override
+  TermsYear createEmptyInstance() => TermsYear._();
+  @$core.pragma('dart2js:noInline')
+  static TermsYear getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TermsYear>(TermsYear.$_createMessage);
+  static TermsYear? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get number => $_getI64(2);
+  @$pb.TagNumber(3)
+  set number($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNumber() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNumber() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get starts => $_getI64(3);
+  @$pb.TagNumber(4)
+  set starts($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasStarts() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearStarts() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<TermsYear_TermsItem> get terms => $_getList(4);
+}
+
+class TermsYearEdit extends $pb.GeneratedMessage {
+  factory TermsYearEdit({
+    $core.List<$core.int>? id,
+    $core.String? name,
+  }) {
+    final result = TermsYearEdit._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  TermsYearEdit._();
+
+  factory TermsYearEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsYearEdit()..mergeFromBuffer(data, registry);
+  factory TermsYearEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsYearEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TermsYearEdit',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: TermsYearEdit.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsYearEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsYearEdit copyWith(void Function(TermsYearEdit) updates) =>
+      super.copyWith((message) => updates(message as TermsYearEdit))
+          as TermsYearEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TermsYearEdit() / TermsYearEdit.new instead')
+  static TermsYearEdit create() => TermsYearEdit._();
+  static $pb.GeneratedMessage $_createMessage() => TermsYearEdit._();
+  @$core.override
+  TermsYearEdit createEmptyInstance() => TermsYearEdit._();
+  @$core.pragma('dart2js:noInline')
+  static TermsYearEdit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TermsYearEdit>(
+          TermsYearEdit.$_createMessage);
+  static TermsYearEdit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+}
+
+class TermsYearDelete extends $pb.GeneratedMessage {
+  factory TermsYearDelete({
+    $core.List<$core.int>? id,
+  }) {
+    final result = TermsYearDelete._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  TermsYearDelete._();
+
+  factory TermsYearDelete.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsYearDelete()..mergeFromBuffer(data, registry);
+  factory TermsYearDelete.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsYearDelete()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TermsYearDelete',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: TermsYearDelete.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsYearDelete clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsYearDelete copyWith(void Function(TermsYearDelete) updates) =>
+      super.copyWith((message) => updates(message as TermsYearDelete))
+          as TermsYearDelete;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TermsYearDelete() / TermsYearDelete.new instead')
+  static TermsYearDelete create() => TermsYearDelete._();
+  static $pb.GeneratedMessage $_createMessage() => TermsYearDelete._();
+  @$core.override
+  TermsYearDelete createEmptyInstance() => TermsYearDelete._();
+  @$core.pragma('dart2js:noInline')
+  static TermsYearDelete getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TermsYearDelete>(
+          TermsYearDelete.$_createMessage);
+  static TermsYearDelete? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class TermsAdd extends $pb.GeneratedMessage {
+  factory TermsAdd({
+    $core.List<$core.int>? id,
+    $core.List<$core.int>? year,
+    $fixnum.Int64? number,
+    $fixnum.Int64? starts,
+    $fixnum.Int64? ends,
+  }) {
+    final result = TermsAdd._();
+    if (id != null) result.id = id;
+    if (year != null) result.year = year;
+    if (number != null) result.number = number;
+    if (starts != null) result.starts = starts;
+    if (ends != null) result.ends = ends;
+    return result;
+  }
+
+  TermsAdd._();
+
+  factory TermsAdd.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsAdd()..mergeFromBuffer(data, registry);
+  factory TermsAdd.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TermsAdd()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TermsAdd',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: TermsAdd.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'id', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'year', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'number', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'starts', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'ends', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsAdd clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TermsAdd copyWith(void Function(TermsAdd) updates) =>
+      super.copyWith((message) => updates(message as TermsAdd)) as TermsAdd;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TermsAdd() / TermsAdd.new instead')
+  static TermsAdd create() => TermsAdd._();
+  static $pb.GeneratedMessage $_createMessage() => TermsAdd._();
+  @$core.override
+  TermsAdd createEmptyInstance() => TermsAdd._();
+  @$core.pragma('dart2js:noInline')
+  static TermsAdd getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TermsAdd>(TermsAdd.$_createMessage);
+  static TermsAdd? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get id => $_getN(0);
+  @$pb.TagNumber(1)
+  set id($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get year => $_getN(1);
+  @$pb.TagNumber(2)
+  set year($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasYear() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearYear() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get number => $_getI64(2);
+  @$pb.TagNumber(3)
+  set number($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNumber() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNumber() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get starts => $_getI64(3);
+  @$pb.TagNumber(4)
+  set starts($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasStarts() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearStarts() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get ends => $_getI64(4);
+  @$pb.TagNumber(5)
+  set ends($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasEnds() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearEnds() => $_clearField(5);
 }
 
 class StreamsCreate extends $pb.GeneratedMessage {
@@ -18894,6 +19680,906 @@ class SettingsZone extends $pb.GeneratedMessage {
   $core.bool hasZone() => $_has(0);
   @$pb.TagNumber(1)
   void clearZone() => $_clearField(1);
+}
+
+class SettingsCalendar_PlanItem extends $pb.GeneratedMessage {
+  factory SettingsCalendar_PlanItem({
+    $fixnum.Int64? number,
+    $fixnum.Int64? length,
+    $fixnum.Int64? unit,
+    $fixnum.Int64? gap,
+    $fixnum.Int64? gapunit,
+  }) {
+    final result = SettingsCalendar_PlanItem._();
+    if (number != null) result.number = number;
+    if (length != null) result.length = length;
+    if (unit != null) result.unit = unit;
+    if (gap != null) result.gap = gap;
+    if (gapunit != null) result.gapunit = gapunit;
+    return result;
+  }
+
+  SettingsCalendar_PlanItem._();
+
+  factory SettingsCalendar_PlanItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsCalendar_PlanItem()..mergeFromBuffer(data, registry);
+  factory SettingsCalendar_PlanItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsCalendar_PlanItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsCalendar.PlanItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsCalendar_PlanItem.$_createMessage)
+    ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'number', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'length', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'unit', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'gap', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'gapunit', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsCalendar_PlanItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsCalendar_PlanItem copyWith(
+          void Function(SettingsCalendar_PlanItem) updates) =>
+      super.copyWith((message) => updates(message as SettingsCalendar_PlanItem))
+          as SettingsCalendar_PlanItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SettingsCalendar_PlanItem() / SettingsCalendar_PlanItem.new instead')
+  static SettingsCalendar_PlanItem create() => SettingsCalendar_PlanItem._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SettingsCalendar_PlanItem._();
+  @$core.override
+  SettingsCalendar_PlanItem createEmptyInstance() =>
+      SettingsCalendar_PlanItem._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsCalendar_PlanItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SettingsCalendar_PlanItem>(
+          SettingsCalendar_PlanItem.$_createMessage);
+  static SettingsCalendar_PlanItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get number => $_getI64(0);
+  @$pb.TagNumber(1)
+  set number($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNumber() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNumber() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get length => $_getI64(1);
+  @$pb.TagNumber(2)
+  set length($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLength() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLength() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get unit => $_getI64(2);
+  @$pb.TagNumber(3)
+  set unit($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUnit() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUnit() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get gap => $_getI64(3);
+  @$pb.TagNumber(4)
+  set gap($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasGap() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearGap() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get gapunit => $_getI64(4);
+  @$pb.TagNumber(5)
+  set gapunit($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasGapunit() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearGapunit() => $_clearField(5);
+}
+
+class SettingsCalendar extends $pb.GeneratedMessage {
+  factory SettingsCalendar({
+    $fixnum.Int64? terms,
+    $fixnum.Int64? month,
+    $fixnum.Int64? day,
+    $core.Iterable<SettingsCalendar_PlanItem>? plan,
+  }) {
+    final result = SettingsCalendar._();
+    if (terms != null) result.terms = terms;
+    if (month != null) result.month = month;
+    if (day != null) result.day = day;
+    if (plan != null) result.plan.addAll(plan);
+    return result;
+  }
+
+  SettingsCalendar._();
+
+  factory SettingsCalendar.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsCalendar()..mergeFromBuffer(data, registry);
+  factory SettingsCalendar.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsCalendar()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsCalendar',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsCalendar.$_createMessage)
+    ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'terms', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'month', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'day', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..pPM<SettingsCalendar_PlanItem>(4, _omitFieldNames ? '' : 'plan',
+        subBuilder: SettingsCalendar_PlanItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsCalendar clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsCalendar copyWith(void Function(SettingsCalendar) updates) =>
+      super.copyWith((message) => updates(message as SettingsCalendar))
+          as SettingsCalendar;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsCalendar() / SettingsCalendar.new instead')
+  static SettingsCalendar create() => SettingsCalendar._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsCalendar._();
+  @$core.override
+  SettingsCalendar createEmptyInstance() => SettingsCalendar._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsCalendar getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsCalendar>(
+          SettingsCalendar.$_createMessage);
+  static SettingsCalendar? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get terms => $_getI64(0);
+  @$pb.TagNumber(1)
+  set terms($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTerms() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTerms() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get month => $_getI64(1);
+  @$pb.TagNumber(2)
+  set month($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMonth() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMonth() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get day => $_getI64(2);
+  @$pb.TagNumber(3)
+  set day($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDay() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDay() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<SettingsCalendar_PlanItem> get plan => $_getList(3);
+}
+
+class SettingsPromotion extends $pb.GeneratedMessage {
+  factory SettingsPromotion({
+    $core.bool? enabled,
+    $fixnum.Int64? each,
+    $fixnum.Int64? timing,
+    $fixnum.Int64? after,
+    $fixnum.Int64? month,
+    $fixnum.Int64? day,
+    $fixnum.Int64? basis,
+    $fixnum.Int64? etype,
+    $fixnum.Int64? rule,
+    $fixnum.Int64? pass,
+    $fixnum.Int64? points,
+    $fixnum.Int64? enough,
+    $core.bool? auto,
+  }) {
+    final result = SettingsPromotion._();
+    if (enabled != null) result.enabled = enabled;
+    if (each != null) result.each = each;
+    if (timing != null) result.timing = timing;
+    if (after != null) result.after = after;
+    if (month != null) result.month = month;
+    if (day != null) result.day = day;
+    if (basis != null) result.basis = basis;
+    if (etype != null) result.etype = etype;
+    if (rule != null) result.rule = rule;
+    if (pass != null) result.pass = pass;
+    if (points != null) result.points = points;
+    if (enough != null) result.enough = enough;
+    if (auto != null) result.auto = auto;
+    return result;
+  }
+
+  SettingsPromotion._();
+
+  factory SettingsPromotion.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsPromotion()..mergeFromBuffer(data, registry);
+  factory SettingsPromotion.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsPromotion()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsPromotion',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsPromotion.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'each', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'timing', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'after', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'month', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'day', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'basis', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'etype', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(9, _omitFieldNames ? '' : 'rule', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(10, _omitFieldNames ? '' : 'pass', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(11, _omitFieldNames ? '' : 'points', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(12, _omitFieldNames ? '' : 'enough', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(13, _omitFieldNames ? '' : 'auto')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsPromotion clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsPromotion copyWith(void Function(SettingsPromotion) updates) =>
+      super.copyWith((message) => updates(message as SettingsPromotion))
+          as SettingsPromotion;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsPromotion() / SettingsPromotion.new instead')
+  static SettingsPromotion create() => SettingsPromotion._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsPromotion._();
+  @$core.override
+  SettingsPromotion createEmptyInstance() => SettingsPromotion._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsPromotion getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsPromotion>(
+          SettingsPromotion.$_createMessage);
+  static SettingsPromotion? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get each => $_getI64(1);
+  @$pb.TagNumber(2)
+  set each($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEach() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEach() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get timing => $_getI64(2);
+  @$pb.TagNumber(3)
+  set timing($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTiming() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTiming() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get after => $_getI64(3);
+  @$pb.TagNumber(4)
+  set after($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAfter() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAfter() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get month => $_getI64(4);
+  @$pb.TagNumber(5)
+  set month($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMonth() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMonth() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get day => $_getI64(5);
+  @$pb.TagNumber(6)
+  set day($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDay() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDay() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get basis => $_getI64(6);
+  @$pb.TagNumber(7)
+  set basis($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBasis() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBasis() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get etype => $_getI64(7);
+  @$pb.TagNumber(8)
+  set etype($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasEtype() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearEtype() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get rule => $_getI64(8);
+  @$pb.TagNumber(9)
+  set rule($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasRule() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearRule() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get pass => $_getI64(9);
+  @$pb.TagNumber(10)
+  set pass($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasPass() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearPass() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get points => $_getI64(10);
+  @$pb.TagNumber(11)
+  set points($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasPoints() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearPoints() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get enough => $_getI64(11);
+  @$pb.TagNumber(12)
+  set enough($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasEnough() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearEnough() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.bool get auto => $_getBF(12);
+  @$pb.TagNumber(13)
+  set auto($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasAuto() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearAuto() => $_clearField(13);
+}
+
+class SettingsPromotionGrade extends $pb.GeneratedMessage {
+  factory SettingsPromotionGrade({
+    $core.List<$core.int>? grade,
+    $fixnum.Int64? rule,
+    $fixnum.Int64? pass,
+    $fixnum.Int64? points,
+    $core.bool? skip,
+    $core.bool? clear_6,
+  }) {
+    final result = SettingsPromotionGrade._();
+    if (grade != null) result.grade = grade;
+    if (rule != null) result.rule = rule;
+    if (pass != null) result.pass = pass;
+    if (points != null) result.points = points;
+    if (skip != null) result.skip = skip;
+    if (clear_6 != null) result.clear_6 = clear_6;
+    return result;
+  }
+
+  SettingsPromotionGrade._();
+
+  factory SettingsPromotionGrade.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsPromotionGrade()..mergeFromBuffer(data, registry);
+  factory SettingsPromotionGrade.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsPromotionGrade()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsPromotionGrade',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsPromotionGrade.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'grade', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'rule', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'pass', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'points', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(5, _omitFieldNames ? '' : 'skip')
+    ..aOB(6, _omitFieldNames ? '' : 'clear')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsPromotionGrade clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsPromotionGrade copyWith(
+          void Function(SettingsPromotionGrade) updates) =>
+      super.copyWith((message) => updates(message as SettingsPromotionGrade))
+          as SettingsPromotionGrade;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SettingsPromotionGrade() / SettingsPromotionGrade.new instead')
+  static SettingsPromotionGrade create() => SettingsPromotionGrade._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsPromotionGrade._();
+  @$core.override
+  SettingsPromotionGrade createEmptyInstance() => SettingsPromotionGrade._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsPromotionGrade getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SettingsPromotionGrade>(
+          SettingsPromotionGrade.$_createMessage);
+  static SettingsPromotionGrade? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get grade => $_getN(0);
+  @$pb.TagNumber(1)
+  set grade($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGrade() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGrade() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get rule => $_getI64(1);
+  @$pb.TagNumber(2)
+  set rule($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRule() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRule() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get pass => $_getI64(2);
+  @$pb.TagNumber(3)
+  set pass($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPass() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPass() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get points => $_getI64(3);
+  @$pb.TagNumber(4)
+  set points($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPoints() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPoints() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get skip => $_getBF(4);
+  @$pb.TagNumber(5)
+  set skip($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSkip() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSkip() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get clear_6 => $_getBF(5);
+  @$pb.TagNumber(6)
+  set clear_6($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasClear_6() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearClear_6() => $_clearField(6);
+}
+
+class SettingsGrading_RowsItem extends $pb.GeneratedMessage {
+  factory SettingsGrading_RowsItem({
+    $core.String? label,
+    $fixnum.Int64? min,
+    $fixnum.Int64? max,
+    $fixnum.Int64? points,
+  }) {
+    final result = SettingsGrading_RowsItem._();
+    if (label != null) result.label = label;
+    if (min != null) result.min = min;
+    if (max != null) result.max = max;
+    if (points != null) result.points = points;
+    return result;
+  }
+
+  SettingsGrading_RowsItem._();
+
+  factory SettingsGrading_RowsItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsGrading_RowsItem()..mergeFromBuffer(data, registry);
+  factory SettingsGrading_RowsItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsGrading_RowsItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsGrading.RowsItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsGrading_RowsItem.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'label')
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'min', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'max', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'points', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsGrading_RowsItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsGrading_RowsItem copyWith(
+          void Function(SettingsGrading_RowsItem) updates) =>
+      super.copyWith((message) => updates(message as SettingsGrading_RowsItem))
+          as SettingsGrading_RowsItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SettingsGrading_RowsItem() / SettingsGrading_RowsItem.new instead')
+  static SettingsGrading_RowsItem create() => SettingsGrading_RowsItem._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsGrading_RowsItem._();
+  @$core.override
+  SettingsGrading_RowsItem createEmptyInstance() =>
+      SettingsGrading_RowsItem._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsGrading_RowsItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SettingsGrading_RowsItem>(
+          SettingsGrading_RowsItem.$_createMessage);
+  static SettingsGrading_RowsItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get label => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set label($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLabel() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLabel() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get min => $_getI64(1);
+  @$pb.TagNumber(2)
+  set min($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMin() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMin() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get max => $_getI64(2);
+  @$pb.TagNumber(3)
+  set max($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMax() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMax() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get points => $_getI64(3);
+  @$pb.TagNumber(4)
+  set points($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPoints() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPoints() => $_clearField(4);
+}
+
+class SettingsGrading extends $pb.GeneratedMessage {
+  factory SettingsGrading({
+    $core.List<$core.int>? grade,
+    $core.List<$core.int>? subject,
+    $core.Iterable<SettingsGrading_RowsItem>? rows,
+  }) {
+    final result = SettingsGrading._();
+    if (grade != null) result.grade = grade;
+    if (subject != null) result.subject = subject;
+    if (rows != null) result.rows.addAll(rows);
+    return result;
+  }
+
+  SettingsGrading._();
+
+  factory SettingsGrading.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsGrading()..mergeFromBuffer(data, registry);
+  factory SettingsGrading.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsGrading()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsGrading',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsGrading.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'grade', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..pPM<SettingsGrading_RowsItem>(3, _omitFieldNames ? '' : 'rows',
+        subBuilder: SettingsGrading_RowsItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsGrading clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsGrading copyWith(void Function(SettingsGrading) updates) =>
+      super.copyWith((message) => updates(message as SettingsGrading))
+          as SettingsGrading;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsGrading() / SettingsGrading.new instead')
+  static SettingsGrading create() => SettingsGrading._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsGrading._();
+  @$core.override
+  SettingsGrading createEmptyInstance() => SettingsGrading._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsGrading getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsGrading>(
+          SettingsGrading.$_createMessage);
+  static SettingsGrading? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get grade => $_getN(0);
+  @$pb.TagNumber(1)
+  set grade($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGrade() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGrade() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get subject => $_getN(1);
+  @$pb.TagNumber(2)
+  set subject($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSubject() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSubject() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<SettingsGrading_RowsItem> get rows => $_getList(2);
+}
+
+class SettingsGradingCopy extends $pb.GeneratedMessage {
+  factory SettingsGradingCopy({
+    $core.List<$core.int>? grade,
+    $core.List<$core.int>? subject,
+    $core.Iterable<$core.List<$core.int>>? to,
+    $core.bool? all,
+  }) {
+    final result = SettingsGradingCopy._();
+    if (grade != null) result.grade = grade;
+    if (subject != null) result.subject = subject;
+    if (to != null) result.to.addAll(to);
+    if (all != null) result.all = all;
+    return result;
+  }
+
+  SettingsGradingCopy._();
+
+  factory SettingsGradingCopy.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsGradingCopy()..mergeFromBuffer(data, registry);
+  factory SettingsGradingCopy.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsGradingCopy()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsGradingCopy',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsGradingCopy.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'grade', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..p<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'to', $pb.PbFieldType.PY)
+    ..aOB(4, _omitFieldNames ? '' : 'all')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsGradingCopy clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsGradingCopy copyWith(void Function(SettingsGradingCopy) updates) =>
+      super.copyWith((message) => updates(message as SettingsGradingCopy))
+          as SettingsGradingCopy;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SettingsGradingCopy() / SettingsGradingCopy.new instead')
+  static SettingsGradingCopy create() => SettingsGradingCopy._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsGradingCopy._();
+  @$core.override
+  SettingsGradingCopy createEmptyInstance() => SettingsGradingCopy._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsGradingCopy getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SettingsGradingCopy>(
+          SettingsGradingCopy.$_createMessage);
+  static SettingsGradingCopy? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get grade => $_getN(0);
+  @$pb.TagNumber(1)
+  set grade($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGrade() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGrade() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get subject => $_getN(1);
+  @$pb.TagNumber(2)
+  set subject($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSubject() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSubject() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.List<$core.int>> get to => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $core.bool get all => $_getBF(3);
+  @$pb.TagNumber(4)
+  set all($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAll() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAll() => $_clearField(4);
+}
+
+class SettingsGradingReset extends $pb.GeneratedMessage {
+  factory SettingsGradingReset({
+    $core.List<$core.int>? grade,
+    $core.List<$core.int>? subject,
+    $core.bool? all,
+  }) {
+    final result = SettingsGradingReset._();
+    if (grade != null) result.grade = grade;
+    if (subject != null) result.subject = subject;
+    if (all != null) result.all = all;
+    return result;
+  }
+
+  SettingsGradingReset._();
+
+  factory SettingsGradingReset.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsGradingReset()..mergeFromBuffer(data, registry);
+  factory SettingsGradingReset.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsGradingReset()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsGradingReset',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'eduxal.school.v1'),
+      createEmptyInstance: SettingsGradingReset.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'grade', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'subject', $pb.PbFieldType.OY)
+    ..aOB(3, _omitFieldNames ? '' : 'all')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsGradingReset clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsGradingReset copyWith(void Function(SettingsGradingReset) updates) =>
+      super.copyWith((message) => updates(message as SettingsGradingReset))
+          as SettingsGradingReset;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SettingsGradingReset() / SettingsGradingReset.new instead')
+  static SettingsGradingReset create() => SettingsGradingReset._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsGradingReset._();
+  @$core.override
+  SettingsGradingReset createEmptyInstance() => SettingsGradingReset._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsGradingReset getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SettingsGradingReset>(
+          SettingsGradingReset.$_createMessage);
+  static SettingsGradingReset? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get grade => $_getN(0);
+  @$pb.TagNumber(1)
+  set grade($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGrade() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGrade() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get subject => $_getN(1);
+  @$pb.TagNumber(2)
+  set subject($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSubject() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSubject() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get all => $_getBF(2);
+  @$pb.TagNumber(3)
+  set all($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAll() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAll() => $_clearField(3);
 }
 
 class HoursSet_RowsItem extends $pb.GeneratedMessage {

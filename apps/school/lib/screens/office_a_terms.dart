@@ -1,4 +1,4 @@
-// Terms and timetable: create and edit a term, timetable drafts (new, publish; generating one
+// Timetable drafts (new, publish; generating one
 // automatically is in lib/timetable/generate_page.dart; the page of one timetable is
 // school_timetable.dart) and classes (add, rename). Bell times are made in the first step of making a timetable.
 
@@ -6,97 +6,20 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
-import '../data/db.dart';
 import '../data/ids.dart';
 import '../proto/actions.pb.dart';
 import '../timetable/bell_store.dart' show bellsForNewClass;
 import '../timetable/setup_page.dart' show startGenerate;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../settings/academic/new_year_page.dart';
 import '../ui/summary.dart';
 import '../ui/swatches.dart';
 import 'records_kit.dart' show pickAction;
 import 'school_timetable.dart' show TimetablePage;
 
-const _day = 86400000;
-
-/// The term after the latest one: (year, number), and suggested dates.
-({int year, int number, int starts, int ends}) nextTermNumbers(Db db) {
-  final last = db.first('SELECT year, number, ends FROM terms ORDER BY starts DESC LIMIT 1');
-  final now = DateTime.now();
-  if (last == null) {
-    final st = DateTime(now.year, now.month, now.day).add(const Duration(days: 14));
-    return (year: now.year, number: 1, starts: st.millisecondsSinceEpoch, ends: st.add(const Duration(days: 88)).millisecondsSinceEpoch);
-  }
-  final n = (last['number'] as int?) ?? 1;
-  final y = (last['year'] as int?) ?? now.year;
-  // three weeks' break, starting on a Monday; thirteen weeks long, ending on a Friday
-  var st = DateTime.fromMillisecondsSinceEpoch(((last['ends'] as int?) ?? now.millisecondsSinceEpoch) + 21 * _day);
-  st = DateTime(st.year, st.month, st.day).add(Duration(days: (8 - st.weekday) % 7));
-  return (year: n >= 3 ? y + 1 : y, number: n >= 3 ? 1 : n + 1, starts: st.millisecondsSinceEpoch, ends: st.add(const Duration(days: 88)).millisecondsSinceEpoch);
-}
-
-Future<void> createTerm(BuildContext context, [SchoolCtx? ctx]) async {
-  final s = ctx ?? School.of(context);
-  final n = nextTermNumbers(s.db);
-  var name = '';
-  final ok = await openForm(
-    context,
-    title: 'Create Term ${n.number}',
-    intro: 'Dates can be edited until the term is used by fees or a timetable.',
-    submit: 'Create',
-    fields: [
-      FieldSpec('name', 'Name', required: true, value: 'Term ${n.number} ${n.year}', max: 40),
-      FieldSpec('starts', 'Starts', type: FieldType.date, required: true, value: n.starts),
-      FieldSpec('ends', 'Ends', type: FieldType.date, required: true, value: n.ends),
-    ],
-    onSubmit: (v) async {
-      final starts = v.ms('starts')!, ends = v.ms('ends')! + _day - 1;
-      if (ends <= starts) throw ApiError(0, 'bad_args', 'The term must end after it starts.');
-      name = v.text('name')!;
-      final id = newId();
-      s.sync.act(
-        'terms',
-        'create',
-        TermsCreate(id: id, year: Int64(n.year), number: Int64(n.number), name: name, starts: Int64(starts), ends: Int64(ends)),
-        what: 'Create $name',
-        local: (l) =>
-            l.put('terms', {'id': id, 'year': n.year, 'number': n.number, 'name': name, 'starts': starts, 'ends': ends, 'created': DateTime.now().millisecondsSinceEpoch}),
-      );
-    },
-  );
-  if (ok) done('$name created.', offline: !s.sync.online);
-}
-
-Future<void> editTerm(BuildContext context, Map<String, Object?> t) async {
-  final s = School.of(context);
-  final id = t['id'] as List<int>;
-  await openForm(
-    context,
-    title: 'Edit ${t['name']}',
-    intro: 'Dates can be changed until the term is used by fees or a timetable.',
-    submit: 'Save',
-    fields: [
-      FieldSpec('name', 'Name', required: true, value: t['name'] as String, max: 40),
-      FieldSpec('starts', 'Starts', type: FieldType.date, required: true, value: t['starts'] as int?),
-      FieldSpec('ends', 'Ends', type: FieldType.date, required: true, value: t['ends'] as int?),
-    ],
-    onSubmit: (v) async {
-      final starts = v.ms('starts')!;
-      var ends = v.ms('ends')!;
-      if (ends != t['ends']) ends += _day - 1;
-      if (ends <= starts) throw ApiError(0, 'bad_args', 'The term must end after it starts.');
-      s.sync.act(
-        'terms',
-        'edit',
-        TermsEdit(id: id, name: v.text('name'), starts: Int64(starts), ends: Int64(ends)),
-        what: 'Edit ${t['name']}',
-        local: (l) => l.put('terms', {'id': id, 'name': v.text('name'), 'starts': starts, 'ends': ends}),
-      );
-      done('${v.text('name')} saved.', offline: !s.sync.online);
-    },
-  );
-}
+/// Makes an academic year with its terms (the school calendar gives them; every date can be changed before saving). Terms are made only with a year.
+Future<void> createAcademicYear(BuildContext context) => go<String>(context, const NewYearPage());
 
 /// An empty draft for a term, to fill by hand.
 Future<void> newDraft(BuildContext context) async {

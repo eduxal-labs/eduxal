@@ -38,6 +38,7 @@ const kidTables = {
   'reports',
   'lines',
   'bands',
+  'school_bands',
   'subjects',
   'invoices',
   'items',
@@ -340,7 +341,7 @@ List<Report> reportsOf(Db db, Kid k) => [
   for (final r in db.select(
     '''
     SELECT r.*, e.name AS ename, e.type AS etype, t.name AS tname, b.label AS blabel
-    FROM reports r LEFT JOIN exams e ON e.id = r.exam LEFT JOIN terms t ON t.id = r.term LEFT JOIN bands b ON b.id = r.band
+    FROM reports r LEFT JOIN exams e ON e.id = r.exam LEFT JOIN terms t ON t.id = r.term LEFT JOIN (SELECT id, label FROM bands UNION ALL SELECT id, label FROM school_bands) b ON b.id = r.band
     WHERE r.student = ? AND r.status = 1
     ORDER BY coalesce(r.published, r.updated) DESC''',
     [k.bytes],
@@ -381,7 +382,7 @@ List<ReportLine> linesOf(Db db, String report) => [
   for (final r in db.select(
     '''
     SELECT sub.name AS subject, l.subject AS sid, l.score, b.label AS band, l.comment, u.name AS teacher
-    FROM lines l LEFT JOIN subjects sub ON sub.id = l.subject LEFT JOIN bands b ON b.id = l.band LEFT JOIN users u ON u.id = l.teacher
+    FROM lines l LEFT JOIN subjects sub ON sub.id = l.subject LEFT JOIN (SELECT id, label FROM bands UNION ALL SELECT id, label FROM school_bands) b ON b.id = l.band LEFT JOIN users u ON u.id = l.teacher
     WHERE l.report = ? ORDER BY sub.position, sub.name''',
     [bytesOf(report)],
   ))

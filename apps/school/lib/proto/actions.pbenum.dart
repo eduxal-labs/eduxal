@@ -389,6 +389,22 @@ class Resource extends $pb.ProtobufEnum {
       Resource._(278, _omitEnumNames ? '' : 'RESOURCE_EXAM_MARKS');
   static const Resource RESOURCE_EXAM_MARK_LOG =
       Resource._(279, _omitEnumNames ? '' : 'RESOURCE_EXAM_MARK_LOG');
+  static const Resource RESOURCE_YEARS =
+      Resource._(290, _omitEnumNames ? '' : 'RESOURCE_YEARS');
+  static const Resource RESOURCE_CALENDAR =
+      Resource._(291, _omitEnumNames ? '' : 'RESOURCE_CALENDAR');
+  static const Resource RESOURCE_TERM_PLANS =
+      Resource._(292, _omitEnumNames ? '' : 'RESOURCE_TERM_PLANS');
+  static const Resource RESOURCE_PROMOTION =
+      Resource._(293, _omitEnumNames ? '' : 'RESOURCE_PROMOTION');
+  static const Resource RESOURCE_PROMOTION_RULES =
+      Resource._(294, _omitEnumNames ? '' : 'RESOURCE_PROMOTION_RULES');
+  static const Resource RESOURCE_PROMOTIONS =
+      Resource._(295, _omitEnumNames ? '' : 'RESOURCE_PROMOTIONS');
+  static const Resource RESOURCE_PROMOTION_ITEMS =
+      Resource._(296, _omitEnumNames ? '' : 'RESOURCE_PROMOTION_ITEMS');
+  static const Resource RESOURCE_SCHOOL_BANDS =
+      Resource._(297, _omitEnumNames ? '' : 'RESOURCE_SCHOOL_BANDS');
 
   static const $core.List<Resource> values = <Resource>[
     RESOURCE_USERS,
@@ -578,6 +594,14 @@ class Resource extends $pb.ProtobufEnum {
     RESOURCE_EXAM_TAKERS,
     RESOURCE_EXAM_MARKS,
     RESOURCE_EXAM_MARK_LOG,
+    RESOURCE_YEARS,
+    RESOURCE_CALENDAR,
+    RESOURCE_TERM_PLANS,
+    RESOURCE_PROMOTION,
+    RESOURCE_PROMOTION_RULES,
+    RESOURCE_PROMOTIONS,
+    RESOURCE_PROMOTION_ITEMS,
+    RESOURCE_SCHOOL_BANDS,
   ];
 
   static final $core.Map<$core.int, Resource> _byValue =
@@ -977,6 +1001,16 @@ class PlacementsAction extends $pb.ProtobufEnum {
       PlacementsAction._(3, _omitEnumNames ? '' : 'PLACEMENTS_END');
   static const PlacementsAction PLACEMENTS_PROMOTE =
       PlacementsAction._(4, _omitEnumNames ? '' : 'PLACEMENTS_PROMOTE');
+  static const PlacementsAction PLACEMENTS_PREPARE =
+      PlacementsAction._(5, _omitEnumNames ? '' : 'PLACEMENTS_PREPARE');
+  static const PlacementsAction PLACEMENTS_DECIDE =
+      PlacementsAction._(6, _omitEnumNames ? '' : 'PLACEMENTS_DECIDE');
+  static const PlacementsAction PLACEMENTS_CONFIRM =
+      PlacementsAction._(7, _omitEnumNames ? '' : 'PLACEMENTS_CONFIRM');
+  static const PlacementsAction PLACEMENTS_UNDO =
+      PlacementsAction._(8, _omitEnumNames ? '' : 'PLACEMENTS_UNDO');
+  static const PlacementsAction PLACEMENTS_ASIDE =
+      PlacementsAction._(9, _omitEnumNames ? '' : 'PLACEMENTS_ASIDE');
 
   static const $core.List<PlacementsAction> values = <PlacementsAction>[
     PLACEMENTS_VIEW,
@@ -984,10 +1018,15 @@ class PlacementsAction extends $pb.ProtobufEnum {
     PLACEMENTS_MOVE,
     PLACEMENTS_END,
     PLACEMENTS_PROMOTE,
+    PLACEMENTS_PREPARE,
+    PLACEMENTS_DECIDE,
+    PLACEMENTS_CONFIRM,
+    PLACEMENTS_UNDO,
+    PLACEMENTS_ASIDE,
   ];
 
   static final $core.List<PlacementsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
+      $pb.ProtobufEnum.$_initByValueList(values, 9);
   static PlacementsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -1199,16 +1238,28 @@ class TermsAction extends $pb.ProtobufEnum {
       TermsAction._(2, _omitEnumNames ? '' : 'TERMS_EDIT');
   static const TermsAction TERMS_DELETE =
       TermsAction._(3, _omitEnumNames ? '' : 'TERMS_DELETE');
+  static const TermsAction TERMS_YEAR =
+      TermsAction._(4, _omitEnumNames ? '' : 'TERMS_YEAR');
+  static const TermsAction TERMS_YEAR_EDIT =
+      TermsAction._(5, _omitEnumNames ? '' : 'TERMS_YEAR_EDIT');
+  static const TermsAction TERMS_YEAR_DELETE =
+      TermsAction._(6, _omitEnumNames ? '' : 'TERMS_YEAR_DELETE');
+  static const TermsAction TERMS_ADD =
+      TermsAction._(7, _omitEnumNames ? '' : 'TERMS_ADD');
 
   static const $core.List<TermsAction> values = <TermsAction>[
     TERMS_LIST,
     TERMS_CREATE,
     TERMS_EDIT,
     TERMS_DELETE,
+    TERMS_YEAR,
+    TERMS_YEAR_EDIT,
+    TERMS_YEAR_DELETE,
+    TERMS_ADD,
   ];
 
   static final $core.List<TermsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static TermsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -2249,6 +2300,18 @@ class SettingsAction extends $pb.ProtobufEnum {
       SettingsAction._(5, _omitEnumNames ? '' : 'SETTINGS_RELAX');
   static const SettingsAction SETTINGS_ZONE =
       SettingsAction._(6, _omitEnumNames ? '' : 'SETTINGS_ZONE');
+  static const SettingsAction SETTINGS_CALENDAR =
+      SettingsAction._(7, _omitEnumNames ? '' : 'SETTINGS_CALENDAR');
+  static const SettingsAction SETTINGS_PROMOTION =
+      SettingsAction._(8, _omitEnumNames ? '' : 'SETTINGS_PROMOTION');
+  static const SettingsAction SETTINGS_PROMOTION_GRADE =
+      SettingsAction._(9, _omitEnumNames ? '' : 'SETTINGS_PROMOTION_GRADE');
+  static const SettingsAction SETTINGS_GRADING =
+      SettingsAction._(10, _omitEnumNames ? '' : 'SETTINGS_GRADING');
+  static const SettingsAction SETTINGS_GRADING_COPY =
+      SettingsAction._(11, _omitEnumNames ? '' : 'SETTINGS_GRADING_COPY');
+  static const SettingsAction SETTINGS_GRADING_RESET =
+      SettingsAction._(12, _omitEnumNames ? '' : 'SETTINGS_GRADING_RESET');
 
   static const $core.List<SettingsAction> values = <SettingsAction>[
     SETTINGS_VIEW,
@@ -2258,10 +2321,16 @@ class SettingsAction extends $pb.ProtobufEnum {
     SETTINGS_CURRENCY,
     SETTINGS_RELAX,
     SETTINGS_ZONE,
+    SETTINGS_CALENDAR,
+    SETTINGS_PROMOTION,
+    SETTINGS_PROMOTION_GRADE,
+    SETTINGS_GRADING,
+    SETTINGS_GRADING_COPY,
+    SETTINGS_GRADING_RESET,
   ];
 
   static final $core.List<SettingsAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 12);
   static SettingsAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -5252,6 +5321,142 @@ class ExamMarkLogAction extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ExamMarkLogAction._(super.value, super.name);
+}
+
+/// ---- years (290) ----
+class YearsAction extends $pb.ProtobufEnum {
+  static const YearsAction YEARS_LIST =
+      YearsAction._(0, _omitEnumNames ? '' : 'YEARS_LIST');
+
+  static const $core.List<YearsAction> values = <YearsAction>[
+    YEARS_LIST,
+  ];
+
+  static final $core.List<YearsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static YearsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const YearsAction._(super.value, super.name);
+}
+
+/// ---- calendar (291) ----
+class CalendarAction extends $pb.ProtobufEnum {
+  static const CalendarAction CALENDAR_VIEW =
+      CalendarAction._(0, _omitEnumNames ? '' : 'CALENDAR_VIEW');
+
+  static const $core.List<CalendarAction> values = <CalendarAction>[
+    CALENDAR_VIEW,
+  ];
+
+  static final $core.List<CalendarAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static CalendarAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CalendarAction._(super.value, super.name);
+}
+
+/// ---- term_plans (292) ----
+class TermPlansAction extends $pb.ProtobufEnum {
+  static const TermPlansAction TERM_PLANS_VIEW =
+      TermPlansAction._(0, _omitEnumNames ? '' : 'TERM_PLANS_VIEW');
+
+  static const $core.List<TermPlansAction> values = <TermPlansAction>[
+    TERM_PLANS_VIEW,
+  ];
+
+  static final $core.List<TermPlansAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static TermPlansAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const TermPlansAction._(super.value, super.name);
+}
+
+/// ---- promotion (293) ----
+class PromotionAction extends $pb.ProtobufEnum {
+  static const PromotionAction PROMOTION_VIEW =
+      PromotionAction._(0, _omitEnumNames ? '' : 'PROMOTION_VIEW');
+
+  static const $core.List<PromotionAction> values = <PromotionAction>[
+    PROMOTION_VIEW,
+  ];
+
+  static final $core.List<PromotionAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static PromotionAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PromotionAction._(super.value, super.name);
+}
+
+/// ---- promotion_rules (294) ----
+class PromotionRulesAction extends $pb.ProtobufEnum {
+  static const PromotionRulesAction PROMOTION_RULES_VIEW =
+      PromotionRulesAction._(0, _omitEnumNames ? '' : 'PROMOTION_RULES_VIEW');
+
+  static const $core.List<PromotionRulesAction> values = <PromotionRulesAction>[
+    PROMOTION_RULES_VIEW,
+  ];
+
+  static final $core.List<PromotionRulesAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static PromotionRulesAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PromotionRulesAction._(super.value, super.name);
+}
+
+/// ---- promotions (295) ----
+class PromotionsAction extends $pb.ProtobufEnum {
+  static const PromotionsAction PROMOTIONS_LIST =
+      PromotionsAction._(0, _omitEnumNames ? '' : 'PROMOTIONS_LIST');
+
+  static const $core.List<PromotionsAction> values = <PromotionsAction>[
+    PROMOTIONS_LIST,
+  ];
+
+  static final $core.List<PromotionsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static PromotionsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PromotionsAction._(super.value, super.name);
+}
+
+/// ---- promotion_items (296) ----
+class PromotionItemsAction extends $pb.ProtobufEnum {
+  static const PromotionItemsAction PROMOTION_ITEMS_LIST =
+      PromotionItemsAction._(0, _omitEnumNames ? '' : 'PROMOTION_ITEMS_LIST');
+
+  static const $core.List<PromotionItemsAction> values = <PromotionItemsAction>[
+    PROMOTION_ITEMS_LIST,
+  ];
+
+  static final $core.List<PromotionItemsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static PromotionItemsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PromotionItemsAction._(super.value, super.name);
+}
+
+/// ---- school_bands (297) ----
+class SchoolBandsAction extends $pb.ProtobufEnum {
+  static const SchoolBandsAction SCHOOL_BANDS_LIST =
+      SchoolBandsAction._(0, _omitEnumNames ? '' : 'SCHOOL_BANDS_LIST');
+
+  static const $core.List<SchoolBandsAction> values = <SchoolBandsAction>[
+    SCHOOL_BANDS_LIST,
+  ];
+
+  static final $core.List<SchoolBandsAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 0);
+  static SchoolBandsAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SchoolBandsAction._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

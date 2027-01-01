@@ -750,6 +750,13 @@
    "of": 279,
    "of_name": "exam_mark_log",
    "label": "I am author of an exam_mark_log"
+  },
+  {
+   "key": "promotions.staff.id",
+   "name": "author",
+   "of": 295,
+   "of_name": "promotions",
+   "label": "I am author of a promotion"
   }
  ],
  "wheres": "GET /schools/catalogue/wheres/{resource name}",
@@ -2011,6 +2018,41 @@
      "label": "Promote at year end",
      "kind": "write",
      "message": "PlacementsPromote"
+    },
+    {
+     "n": 5,
+     "key": "prepare",
+     "label": "Prepare promotion",
+     "kind": "write",
+     "message": "PlacementsPrepare"
+    },
+    {
+     "n": 6,
+     "key": "decide",
+     "label": "Decide for a student",
+     "kind": "write",
+     "message": "PlacementsDecide"
+    },
+    {
+     "n": 7,
+     "key": "confirm",
+     "label": "Confirm promotion",
+     "kind": "write",
+     "message": "PlacementsConfirm"
+    },
+    {
+     "n": 8,
+     "key": "undo",
+     "label": "Undo promotion",
+     "kind": "write",
+     "message": "PlacementsUndo"
+    },
+    {
+     "n": 9,
+     "key": "aside",
+     "label": "Set a promotion aside",
+     "kind": "write",
+     "message": "PlacementsAside"
     }
    ]
   },
@@ -2749,6 +2791,12 @@
       "name": "created",
       "type": "time",
       "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "academic",
+      "type": "id",
+      "nullable": true
      }
     ]
    },
@@ -2779,6 +2827,34 @@
      "label": "Delete",
      "kind": "write",
      "message": "TermsDelete"
+    },
+    {
+     "n": 4,
+     "key": "year",
+     "label": "Make an academic year",
+     "kind": "write",
+     "message": "TermsYear"
+    },
+    {
+     "n": 5,
+     "key": "year_edit",
+     "label": "Rename an academic year",
+     "kind": "write",
+     "message": "TermsYearEdit"
+    },
+    {
+     "n": 6,
+     "key": "year_delete",
+     "label": "Delete an academic year",
+     "kind": "write",
+     "message": "TermsYearDelete"
+    },
+    {
+     "n": 7,
+     "key": "add",
+     "label": "Add a term to a year",
+     "kind": "write",
+     "message": "TermsAdd"
     }
    ]
   },
@@ -7079,6 +7155,48 @@
      "label": "Set time zone",
      "kind": "write",
      "message": "SettingsZone"
+    },
+    {
+     "n": 7,
+     "key": "calendar",
+     "label": "Set the school calendar",
+     "kind": "write",
+     "message": "SettingsCalendar"
+    },
+    {
+     "n": 8,
+     "key": "promotion",
+     "label": "Set promotion",
+     "kind": "write",
+     "message": "SettingsPromotion"
+    },
+    {
+     "n": 9,
+     "key": "promotion_grade",
+     "label": "Set promotion for a grade",
+     "kind": "write",
+     "message": "SettingsPromotionGrade"
+    },
+    {
+     "n": 10,
+     "key": "grading",
+     "label": "Set a grading",
+     "kind": "write",
+     "message": "SettingsGrading"
+    },
+    {
+     "n": 11,
+     "key": "grading_copy",
+     "label": "Copy a grading",
+     "kind": "write",
+     "message": "SettingsGradingCopy"
+    },
+    {
+     "n": 12,
+     "key": "grading_reset",
+     "label": "Use the curriculum grading",
+     "kind": "write",
+     "message": "SettingsGradingReset"
     }
    ]
   },
@@ -19538,6 +19656,671 @@
      "kind": "read"
     }
    ]
+  },
+  {
+   "n": 290,
+   "name": "years",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "number"
+     ],
+     [
+      "name"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "name",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "number",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "starts",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "ends",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 291,
+   "name": "calendar",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "terms",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "month",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "day",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 292,
+   "name": "term_plans",
+   "table": {
+    "synced": true,
+    "pk": [
+     "number"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "number",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "length",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "unit",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "gap",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "gapunit",
+      "type": "int",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 293,
+   "name": "promotion",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "enabled",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "since",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "each",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "timing",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "after",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "month",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "day",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "basis",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "etype",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "rule",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "pass",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "points",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 13,
+      "name": "enough",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 14,
+      "name": "auto",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 15,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 294,
+   "name": "promotion_rules",
+   "table": {
+    "synced": true,
+    "pk": [
+     "grade"
+    ],
+    "unique": [],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "grade",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "rule",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 2,
+      "name": "pass",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "points",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 4,
+      "name": "skip",
+      "type": "bool",
+      "nullable": true
+     },
+     {
+      "n": 5,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "view",
+     "label": "View",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 295,
+   "name": "promotions",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [
+     [
+      "key"
+     ]
+    ],
+    "index": [],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "key",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "period",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "state",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "due",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "made",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "staff",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "ran",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "undone",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "auto",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "updated",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "streams",
+      "type": "text",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 296,
+   "name": "promotion_items",
+   "table": {
+    "synced": true,
+    "pk": [
+     "run",
+     "student"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "run"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "run",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "student",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "kind",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 3,
+      "name": "why",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "was",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "grade",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 6,
+      "name": "name",
+      "type": "text",
+      "nullable": true
+     },
+     {
+      "n": 7,
+      "name": "year",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 8,
+      "name": "to",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 9,
+      "name": "mean",
+      "type": "int",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "marks",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 11,
+      "name": "of",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 12,
+      "name": "hand",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 13,
+      "name": "done",
+      "type": "bool",
+      "nullable": false
+     },
+     {
+      "n": 14,
+      "name": "made",
+      "type": "bool",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
+  },
+  {
+   "n": 297,
+   "name": "school_bands",
+   "table": {
+    "synced": true,
+    "pk": [
+     "id"
+    ],
+    "unique": [],
+    "index": [
+     [
+      "grade",
+      "subject"
+     ]
+    ],
+    "columns": [
+     {
+      "n": 0,
+      "name": "id",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 1,
+      "name": "grade",
+      "type": "id",
+      "nullable": false
+     },
+     {
+      "n": 2,
+      "name": "subject",
+      "type": "id",
+      "nullable": true
+     },
+     {
+      "n": 3,
+      "name": "label",
+      "type": "text",
+      "nullable": false
+     },
+     {
+      "n": 4,
+      "name": "min",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 5,
+      "name": "max",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 6,
+      "name": "points",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 7,
+      "name": "position",
+      "type": "int",
+      "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "created",
+      "type": "time",
+      "nullable": false
+     },
+     {
+      "n": 9,
+      "name": "retired",
+      "type": "time",
+      "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "colour",
+      "type": "int",
+      "nullable": true
+     }
+    ]
+   },
+   "actions": [
+    {
+     "n": 0,
+     "key": "list",
+     "label": "List",
+     "kind": "read"
+    }
+   ]
   }
  ],
  "internal": [],
@@ -19568,7 +20351,7 @@
   "CREATE TABLE IF NOT EXISTS \"lessons\" (\"id\" BLOB NOT NULL, \"topic\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"minutes\" INTEGER, \"position\" INTEGER NOT NULL, \"content\" BLOB, \"unreviewed\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"formats\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"weight\" INTEGER NOT NULL, \"term\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"bands\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"colour\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"terms\" (\"id\" BLOB NOT NULL, \"year\" INTEGER NOT NULL, \"number\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"year\", \"number\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"terms\" (\"id\" BLOB NOT NULL, \"year\" INTEGER NOT NULL, \"number\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"academic\" BLOB, PRIMARY KEY (\"id\"), UNIQUE (\"year\", \"number\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, \"subject\" BLOB, \"kind\" INTEGER, \"adult\" INTEGER, \"colour\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"allocations\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"weekly\" INTEGER NOT NULL, \"doubles\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"member\" BLOB, PRIMARY KEY (\"id\"), UNIQUE (\"stream\", \"subject\", \"teacher\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"allocations_teacher\" ON \"allocations\" (\"teacher\")",
@@ -19903,6 +20686,16 @@
   "CREATE INDEX IF NOT EXISTS \"exam_marks_student\" ON \"exam_marks\" (\"student\")",
   "CREATE TABLE IF NOT EXISTS \"exam_mark_log\" (\"id\" BLOB NOT NULL, \"exam\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"before\" INTEGER, \"after\" INTEGER, \"why\" INTEGER NOT NULL, \"staff\" BLOB NOT NULL, \"at\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"exam_mark_log_exam\" ON \"exam_mark_log\" (\"exam\")",
-  "CREATE INDEX IF NOT EXISTS \"exam_mark_log_student\" ON \"exam_mark_log\" (\"student\")"
+  "CREATE INDEX IF NOT EXISTS \"exam_mark_log_student\" ON \"exam_mark_log\" (\"student\")",
+  "CREATE TABLE IF NOT EXISTS \"years\" (\"id\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"number\" INTEGER NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"number\"), UNIQUE (\"name\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"calendar\" (\"id\" BLOB NOT NULL, \"terms\" INTEGER NOT NULL, \"month\" INTEGER NOT NULL, \"day\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"term_plans\" (\"number\" INTEGER NOT NULL, \"length\" INTEGER NOT NULL, \"unit\" INTEGER NOT NULL, \"gap\" INTEGER NOT NULL, \"gapunit\" INTEGER NOT NULL, PRIMARY KEY (\"number\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"promotion\" (\"id\" BLOB NOT NULL, \"enabled\" INTEGER NOT NULL, \"since\" INTEGER, \"each\" INTEGER NOT NULL, \"timing\" INTEGER NOT NULL, \"after\" INTEGER NOT NULL, \"month\" INTEGER NOT NULL, \"day\" INTEGER NOT NULL, \"basis\" INTEGER NOT NULL, \"etype\" INTEGER, \"rule\" INTEGER NOT NULL, \"pass\" INTEGER NOT NULL, \"points\" INTEGER, \"enough\" INTEGER NOT NULL, \"auto\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"promotion_rules\" (\"grade\" BLOB NOT NULL, \"rule\" INTEGER, \"pass\" INTEGER, \"points\" INTEGER, \"skip\" INTEGER, \"updated\" INTEGER NOT NULL, PRIMARY KEY (\"grade\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"promotions\" (\"id\" BLOB NOT NULL, \"key\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"period\" BLOB NOT NULL, \"state\" INTEGER NOT NULL, \"due\" INTEGER NOT NULL, \"made\" INTEGER NOT NULL, \"staff\" BLOB, \"ran\" INTEGER, \"undone\" INTEGER, \"auto\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"streams\" TEXT, PRIMARY KEY (\"id\"), UNIQUE (\"key\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"promotion_items\" (\"run\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"why\" INTEGER NOT NULL, \"was\" BLOB NOT NULL, \"grade\" BLOB, \"name\" TEXT, \"year\" INTEGER, \"to\" BLOB, \"mean\" INTEGER, \"marks\" INTEGER NOT NULL, \"of\" INTEGER NOT NULL, \"hand\" INTEGER NOT NULL, \"done\" INTEGER NOT NULL, \"made\" INTEGER, PRIMARY KEY (\"run\", \"student\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"promotion_items_run\" ON \"promotion_items\" (\"run\")",
+  "CREATE TABLE IF NOT EXISTS \"school_bands\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"retired\" INTEGER, \"colour\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS \"school_bands_grade_subject\" ON \"school_bands\" (\"grade\", \"subject\")"
  ]
 }

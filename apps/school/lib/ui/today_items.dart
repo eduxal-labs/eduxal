@@ -702,12 +702,12 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
   if (areaKeys.contains('terms') && a.offline) {
     final next = db.count('SELECT count(*) FROM terms WHERE starts > ?', [now]);
     final current = db.count('SELECT count(*) FROM terms WHERE starts <= ? AND ends >= ?', [now, now]);
-    if (next == 0 && current > 0 && a.anywhere('terms', 'create'))
+    if (next == 0 && current > 0 && a.anywhere('terms', 'year'))
       needs.add(
         TodayItem(
           icon: Icons.event_outlined,
           tint: Tint.amber,
-          title: 'Create next term',
+          title: 'Create the next academic year',
           meta: 'Fee structures and the timetable need it',
           tag: 'Terms',
           action: 'Create',
