@@ -10,7 +10,7 @@ import 'package:http/testing.dart';
 import 'dart:typed_data';
 import 'package:eduxal_school/proto/sync.pb.dart' as pb;
 import 'package:eduxal_school/screens/file_queue.dart' show pendingFor;
-import 'package:eduxal_school/screens/office_a_students.dart' show StudentPage;
+import 'package:eduxal_school/screens/student_page.dart' show StudentPage;
 import 'package:eduxal_school/screens/office_students.dart' show StudentRow, studentBulk, studentRows;
 import 'package:eduxal_school/screens/student_edit.dart';
 import 'package:eduxal_school/session.dart';

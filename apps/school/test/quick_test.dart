@@ -7,8 +7,8 @@ import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/takes.dart';
 import 'package:eduxal_school/screens/class_teacher.dart';
-import 'package:eduxal_school/screens/office_a_students.dart';
 import 'package:eduxal_school/screens/office_students.dart';
+import 'package:eduxal_school/screens/student_page.dart' show StudentPage;
 import 'package:eduxal_school/screens/office_terms.dart' show TermsArea;
 import 'package:eduxal_school/screens/school_timetable.dart';
 import 'package:eduxal_school/screens/subjects.dart';
@@ -59,12 +59,13 @@ void main() {
       await pumpPage(t, s, StudentSubjects(student: amina), size: size);
       expect(find.text('SUBJECTS'), findsOneWidget);
       expect(find.text('Mathematics'), findsOneWidget);
-      expect(find.text('Everybody in Form 4 takes it'), findsWidgets);
+      expect(find.textContaining('Everybody in Form 4 takes it'), findsWidgets);
       expect(find.byTooltip('Edit subjects'), findsOneWidget);
       expect(find.textContaining('No choice yet in ABC'), findsOneWidget, reason: 'a joint subject offers its choice');
       // the student's own page has it too
-      await pumpPage(t, s, StudentPage(student: amina), size: size);
-      expect(find.text('SUBJECTS'), findsOneWidget);
+      await pumpPage(t, s, StudentPage(student: amina, tab: 'subjects'), size: size);
+      expect(find.text('Mathematics'), findsOneWidget);
+      expect(find.byTooltip('Edit subjects'), findsOneWidget);
       // someone who may not change subjects has no Edit
       await pumpPage(t, holding(s, [('students', 'view')]), StudentSubjects(student: amina), size: size);
       expect(find.text('Mathematics'), findsOneWidget);
@@ -292,7 +293,7 @@ void main() {
       final s = await school();
       insertRow(s.db, 'roles', {'id': bytesOf(classTeacherRoleId), 'name': 'Class teacher', 'locked': 0, 'enabled': 1, 'source': 0, 'created': now0});
       s.db.touch({'roles'});
-      await pumpPage(t, s, SingleChildScrollView(child: Column(children: [StudentSubjects(student: hexOf(idOf(301))), ClassTeacherLine(stream: hexOf(Ids.blue))])), size: size, text: text);
+      await pumpPage(t, s, SingleChildScrollView(child: Column(children: [StudentSubjects(student: hexOf(idOf(301))), SizedBox(height: 84, child: ClassTeacherCell(stream: hexOf(Ids.blue)))])), size: size, text: text);
       for (final tip in ['Edit subjects']) {
         expect(t.getSize(find.byTooltip(tip)).height, greaterThanOrEqualTo(44), reason: tip);
       }
@@ -300,7 +301,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('class-teacher')));
       await t.pumpAndSettle();
-      expect(find.text('Choose a class teacher'), findsOneWidget);
+      expect(find.text('Search teachers'), findsOneWidget, reason: 'with none yet, one tap goes straight to choosing');
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 10));

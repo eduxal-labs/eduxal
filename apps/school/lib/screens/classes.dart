@@ -25,6 +25,7 @@ import 'classes_register.dart';
 import 'classes_review.dart';
 import 'classes_scan.dart';
 import 'classes_stream.dart';
+import 'student_page.dart' show StudentPage;
 import 'classes_ui.dart';
 import 'classes_work.dart';
 import '../work/work_page.dart';
@@ -316,7 +317,7 @@ void openComments(BuildContext context, String stream) => go(context, CommentsPa
 /// One stream's page.
 void openStream(BuildContext context, String stream) => go(context, StreamPage(stream: stream));
 
-/// One student, as their teacher sees them.
+/// One student: the one student page, with what this person's rights allow.
 void openStudent(BuildContext context, String student, {String? stream}) => go(context, StudentPage(student: student, stream: stream));
 
 /// Enter scores by hand for an assessment or homework.
