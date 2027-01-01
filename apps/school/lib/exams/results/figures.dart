@@ -29,8 +29,8 @@ class _Cell extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.heading(size: 22, color: v.ink)),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: v.muted)),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, maxLines: 1, style: Ex.heading(size: 22, color: v.ink))),
+          Text(label, maxLines: 2, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: v.muted)),
           if (note != null) Text(note!, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 11.5, color: v.muted, height: 1.3)),
         ],
       ),
@@ -91,7 +91,8 @@ class FigureStrip extends StatelessWidget {
         children: [
           LayoutBuilder(
             builder: (context, box) {
-              final per = box.maxWidth >= 560 ? 5 : 3;
+              final sc = MediaQuery.textScalerOf(context).scale(1);
+              final per = box.maxWidth >= 560 * (sc > 1.3 ? 1.5 : 1) ? 5 : (box.maxWidth / sc >= 300 ? 3 : 2);
               final w = box.maxWidth / per;
               return Wrap(children: [for (final c in cells) SizedBox(width: w, child: c)]);
             },
@@ -136,8 +137,7 @@ class SpreadBlock extends StatelessWidget {
     final c = cohort;
     final subs = subjectMeans(ds, c);
     final x = extremes(subs);
-    Widget side(String title, List<SubjectMean> list, Color tone) => Expanded(
-      child: Column(
+    Widget side(String title, List<SubjectMean> list, Color tone, bool stack) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: Ex.text(size: 12.5, weight: FontWeight.w700, color: v.muted)),
@@ -156,8 +156,7 @@ class SpreadBlock extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
+      );
 
     return Block(
       title: 'How it went',
@@ -168,12 +167,13 @@ class SpreadBlock extends StatelessWidget {
           StackRow(label: 'Grades of the students', parts: bandParts(v, c.g.scale, c.bands)),
           if (subs.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                side('Strongest', x.strongest, v.good),
-                if (x.weakest.isNotEmpty) ...[const SizedBox(width: 16), side('Weakest', x.weakest, v.bad)],
-              ],
+            LayoutBuilder(
+              builder: (context, box) {
+                final stack = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 330;
+                final a = side('Strongest', x.strongest, v.good, stack), b = side('Weakest', x.weakest, v.bad, stack);
+                if (stack) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, if (x.weakest.isNotEmpty) ...[const SizedBox(height: 10), b]]);
+                return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), if (x.weakest.isNotEmpty) ...[const SizedBox(width: 16), Expanded(child: b)]]);
+              },
             ),
           ],
         ],
@@ -279,7 +279,7 @@ class _MeanBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        SizedBox(width: 54, child: Text(mean == null ? '—' : pc(mean, digits: 1), textAlign: TextAlign.right, style: Ex.text(size: 14, weight: FontWeight.w700, color: v.ink))),
+        SizedBox(width: 54 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6), child: Text(mean == null ? '—' : pc(mean, digits: 1), textAlign: TextAlign.right, style: Ex.text(size: 14, weight: FontWeight.w700, color: v.ink))),
       ],
     );
   }

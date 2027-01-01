@@ -91,8 +91,12 @@ Future<SchoolCtx> classSchool({
       ins(db, 'exams', {'id': cid(e.$1), 'name': e.$2, 'term': cid(2), 'starts': now - e.$3 * day, 'ends': now - (e.$3 - 3) * day, 'status': 1, 'staff': bytesOf(me), 'created': now, 'updated': now});
       for (final i in kids) {
         final g = i < girls ? 1 : 0;
-        ins(db, 'reports', {'id': cid(1000 + e.$1 * 100 + i), 'student': cid(100 + i), 'term': cid(2), 'exam': cid(e.$1), 'stream': cid(20), 'mean': (e.$1 == 50 ? 5200 : 5800) + (g == 1 ? 600 : 0), 'status': 1, 'updated': now + e.$1});
+        final mean = (e.$1 == 50 ? 5200 : 5800) + (g == 1 ? 600 : 0);
+        ins(db, 'reports', {'id': cid(1000 + e.$1 * 100 + i), 'student': cid(100 + i), 'term': cid(2), 'exam': cid(e.$1), 'stream': cid(20), 'mean': mean, 'status': 1, 'updated': now + e.$1});
+        // the marks the report comes from: one paper of 100 in Mathematics (the class page's means are worked out from marks by the analysis engine)
+        ins(db, 'results', {'student': cid(100 + i), 'item': cid(800 + e.$1), 'kind': 2, 'score': mean ~/ 100, 'marker': bytesOf(me), 'status': 1, 'updated': now});
       }
+      ins(db, 'papers', {'id': cid(800 + e.$1), 'exam': cid(e.$1), 'grade': cid(10), 'subject': cid(30), 'marks': 100});
     }
   } else if (reports) {
     // no exam: nothing to comment on
@@ -112,6 +116,6 @@ Future<SchoolCtx> classSchool({
   // a guardian's lines count for their own child only (rule 1), as the school sends them
   final can = role == 'owner' ? <Object>[] : role == 'guardian' ? [for (final x in grants) {...g(x.$1, x.$2), 'u': 1}] : [g('registers', 'take'), for (final x in grants) g(x.$1, x.$2)];
   final access = Access.compute(db, me, cat, {'owner': role == 'owner', 'can': can});
-  db.touch({for (final t in ['users', 'grades', 'terms', 'streams', 'subjects', 'allocations', 'students', 'placements', 'registers', 'attendance', 'exams', 'reports', 'progress', 'assessments', 'answers']) t});
+  db.touch({for (final t in ['users', 'grades', 'terms', 'streams', 'subjects', 'allocations', 'students', 'placements', 'registers', 'attendance', 'exams', 'reports', 'papers', 'results', 'progress', 'assessments', 'answers']) t});
   return SchoolCtx(id: 'aa' * 12, name: 'Test', sync: sync, access: access, currency: 'KES', openSection: (_) {});
 }

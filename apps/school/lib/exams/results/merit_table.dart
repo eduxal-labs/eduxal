@@ -162,13 +162,13 @@ class _MeritTableState extends State<MeritTable> {
       ),
     );
     final tip = c.full == c.code ? c.full : '${c.code}: ${c.full}';
-    if (order0 == null) return Tooltip(message: tip, child: cell);
+    if (order0 == null) return ExHint(message: tip, child: cell);
     return Semantics(
       button: true,
       selected: on,
       label: 'Order by ${c.full}',
       excludeSemantics: true,
-      child: Tooltip(
+      child: ExHint(
         message: tip,
         child: InkWell(onTap: () => widget.onOrder(order0), child: cell),
       ),
@@ -307,7 +307,7 @@ class _Frozen extends StatelessWidget {
         return Transform.translate(
           offset: Offset(at, 0),
           child: DecoratedBox(
-            decoration: BoxDecoration(color: v.surface, boxShadow: at > 1 ? const [BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(2, 0))] : null),
+            decoration: BoxDecoration(color: v.surface, border: at > 1 ? Border(right: BorderSide(color: v.grid)) : null),
             child: child,
           ),
         );

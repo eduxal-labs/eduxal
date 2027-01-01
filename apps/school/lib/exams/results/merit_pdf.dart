@@ -105,6 +105,7 @@ Future<Uint8List> meritPdf(MeritPrint p) async {
 
   final head = pw.TableRow(
     repeat: true,
+    verticalAlignment: pw.TableCellVerticalAlignment.full,
     children: [
       if (showPos) headCell('Pos'),
       headCell('Student', align: pw.Alignment.centerLeft),

@@ -443,7 +443,7 @@ class _LegendState extends State<_Legend> {
                   children: [
                     Icon(_open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 18, color: v.muted),
                     const SizedBox(width: 6),
-                    Text('What the codes and marks mean', style: Ex.text(size: 13.5, weight: FontWeight.w600, color: v.muted)),
+                    Flexible(child: Text('What the codes and marks mean', style: Ex.text(size: 13.5, weight: FontWeight.w600, color: v.muted))),
                   ],
                 ),
               ),

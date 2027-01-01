@@ -25,4 +25,10 @@ void main() {
       }, timeout: const Timeout(Duration(minutes: 3)));
     }
   }
+
+  testWidgets('results page, text size 2, at 390', (t) async {
+    await loadFonts(t);
+    final s = await examSchool(spec, role: 'owner', id: 'f9');
+    await shoot(t, s.ctx, ExamGradePage(exam: hex(s.data.exams.last), grade: hex(s.data.grades.first)), const Size(390, 4200), 'results_all_390_x2', text: 2);
+  });
 }
