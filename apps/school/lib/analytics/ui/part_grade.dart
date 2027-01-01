@@ -5,7 +5,9 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare, Sta
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../../ui/charts.dart';
+import '../../exams/results/grade_page.dart';
 import '../../ui/kit.dart';
+import '../../ui/scope.dart' show go;
 import '../engine.dart';
 import '../model.dart';
 import '../series.dart';
@@ -42,6 +44,19 @@ class GradePart extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 14),
+        if (c.reach.seesGrade(gid) || c.reach.everything)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                onPressed: () => go<void>(context, ExamGradePage(exam: e, grade: gid)),
+                icon: const Icon(LucideIcons.listOrdered, size: 18),
+                label: const Text('Merit list'),
+              ),
+            ),
+          ),
         FigureGrid([
           Figure(
             label: 'Mean',

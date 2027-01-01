@@ -10,6 +10,10 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Stat, Group, BackSquar
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
+import '../analytics/dataset.dart' show AExam;
+import '../analytics/engine.dart' show GradeResult;
+import '../analytics/load.dart' show Analytics;
+import '../analytics/model.dart' show Stat;
 import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/charts.dart';
@@ -86,12 +90,17 @@ GradeStats gradeStats(Db db, String grade, List<(String, String)> streams) {
     bad.add(away);
   }
 
+  // the exams' means come from the analysis engine (lib/analytics), the one place that works marks out, not from a second sum here
+  final gid = grade.isNotEmpty ? grade : (streams.isEmpty ? '' : (db.value('SELECT lower(hex(grade)) FROM streams WHERE id = ?', [bytesOf(streams.first.$1)]) as String? ?? ''));
+  final lens = Analytics.of(db).lens;
+  final mine = {for (final st in streams) st.$1};
+  final results = <(AExam, GradeResult)>[
+    if (gid.isNotEmpty)
+      for (final e in lens.examsOfGrade(gid))
+        if (lens.grade(e.id, gid) case final r? when r.students.any((x) => x.mean != null && mine.contains(x.cls))) (e, r),
+  ];
   final exams = [
-    for (final r in db.select(
-      'SELECT e.name, avg(r.mean) AS m FROM reports r JOIN exams e ON e.id = r.exam WHERE r.stream IN ($inList) AND r.mean IS NOT NULL GROUP BY r.exam ORDER BY min(e.starts)',
-      ids,
-    ))
-      ((r['name'] as String?) ?? 'Exam', ((r['m'] as num?) ?? 0) / 100),
+    for (final (e, r) in results) (e.name, Stat.of([for (final x in r.students) if (x.mean != null && mine.contains(x.cls)) x.mean!]).mean / 100),
   ];
 
   // mastery of topics and lessons by the grade's students
@@ -102,7 +111,7 @@ GradeStats gradeStats(Db db, String grade, List<(String, String)> streams) {
   final teachers = db.count('SELECT count(DISTINCT teacher) FROM allocations WHERE stream IN ($inList) AND teacher IS NOT NULL', ids);
   final untaught = db.count('SELECT count(*) FROM allocations WHERE stream IN ($inList) AND teacher IS NULL', ids);
 
-  final last2 = [for (final r in db.select('SELECT r.exam FROM reports r JOIN exams e ON e.id = r.exam WHERE r.stream IN ($inList) GROUP BY r.exam ORDER BY min(e.starts) DESC LIMIT 2', ids)) r['exam']];
+  final last2 = [for (final r in results.reversed.take(2)) r.$2];
   final classes = <ClassStat>[];
   for (final st in streams) {
     final sid = bytesOf(st.$1);
@@ -115,7 +124,11 @@ GradeStats gradeStats(Db db, String grade, List<(String, String)> streams) {
       awaySum += db.count('SELECT count(*) FROM attendance a JOIN placements p ON p.student = a.student AND p."left" IS NULL AND p.stream = ? WHERE a.day = ? AND a.status IN (0, 2, 3)', [sid, d]);
     }
     if (inSum > 0) att = ((inSum - awaySum) * 100 / inSum).round();
-    double? avgOf(Object? exam) => exam == null ? null : ((db.value('SELECT avg(mean) FROM reports WHERE stream = ? AND exam = ? AND mean IS NOT NULL', [sid, exam]) as num?)?.toDouble()).let((v) => v == null ? null : v / 100);
+    double? avgOf(GradeResult? r) {
+      final c = r?.classes[st.$1];
+      return c == null || c.stat.n == 0 ? null : c.stat.mean / 100;
+    }
+
     final ms = (db.value('SELECT avg(mastery) FROM progress WHERE student IN (SELECT student FROM placements WHERE stream = ? AND "left" IS NULL)', [sid]) as num?)?.toDouble();
     classes.add(ClassStat(st.$1, st.$2, n, att, avgOf(last2.firstOrNull), avgOf(last2.length > 1 ? last2[1] : null), ms));
   }
@@ -134,10 +147,6 @@ GradeStats gradeStats(Db db, String grade, List<(String, String)> streams) {
     untaught: untaught,
     classes: classes,
   );
-}
-
-extension _Let<T> on T {
-  R let<R>(R Function(T) f) => f(this);
 }
 
 String _pct(double? v) => v == null ? '—' : '${v.round()}%';
@@ -164,7 +173,7 @@ class GradeStatsView extends StatelessWidget {
       );
     }
     return SchoolWatch<GradeStats>(
-      tables: const {'placements', 'students', 'registers', 'attendance', 'reports', 'exams', 'progress', 'allocations', 'streams'},
+      tables: const {'placements', 'students', 'registers', 'attendance', 'reports', 'exams', 'progress', 'allocations', 'streams', 'results', 'papers', 'grades', 'subjects', 'bands'},
       query: (db, s) => gradeStats(db, grade, streams),
       builder: (context, g) {
         final students = g.girls + g.boys;
