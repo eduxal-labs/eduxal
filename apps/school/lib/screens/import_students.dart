@@ -1,6 +1,7 @@
 // Adding a whole class from a file (CSV, Excel, Word or JSON): choose the file, say which column holds each field, look at the
 // students as they were read, add them. Every student is an ordinary admission (admitStudent), so it works offline, asks for
-// the same permission, and a guardian with a phone is invited as when one is added by hand.
+// the same permission. Each guardian in the file is made (or linked, when the school has the person already) and linked to the
+// student, and invited as when one is added by hand, except in a Test school.
 
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -77,13 +78,49 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
   /// The fields this class has: the official number only when its curriculum asks for one, guardians only for who may add them.
   List<StudentField> _fields(SchoolCtx s, CurriculumNumber? cn) => [
     for (final f in StudentField.values)
-      if (f == StudentField.subjects ? s.access.can('takes', 'choose', [(scope: Scope.stream, object: widget.stream)]) && _optionalOf(s).isNotEmpty : f == StudentField.learner ? cn != null : (f == StudentField.lodging ? boardingOn(s.db) : (!_guardians.contains(f) || s.access.anywhere('guardians', 'link')))) f,
+      if (f == StudentField.subjects
+          ? s.access.can('takes', 'choose', [(scope: Scope.stream, object: widget.stream)]) && _optionalOf(s).isNotEmpty
+          : f == StudentField.learner
+          ? cn != null
+          : (f == StudentField.lodging ? boardingOn(s.db) : (!_guardians.contains(f) || s.access.anywhere('guardians', 'link'))))
+        f,
   ];
+
   /// The optional subjects of this class's grade: id and name.
   List<(String, String)> _optionalOf(SchoolCtx s) => [
-    for (final r in s.db.select('SELECT id, name FROM subjects WHERE optional = 1 AND grade = (SELECT grade FROM streams WHERE id = ?) ORDER BY position, name', [bytesOf(widget.stream)])) (hexOf(r['id']), (r['name'] as String?) ?? ''),
+    for (final r in s.db.select('SELECT id, name FROM subjects WHERE optional = 1 AND grade = (SELECT grade FROM streams WHERE id = ?) ORDER BY position, name', [bytesOf(widget.stream)]))
+      (hexOf(r['id']), (r['name'] as String?) ?? ''),
   ];
-  static const _guardians = {StudentField.guardian, StudentField.guardianPhone, StudentField.kind};
+
+  static const _guardians = {
+    StudentField.guardian,
+    StudentField.guardianPhone,
+    StudentField.guardianPhone2,
+    StudentField.kind,
+    StudentField.motherName,
+    StudentField.motherPhone,
+    StudentField.fatherName,
+    StudentField.fatherPhone,
+  };
+
+  /// The students the school has: their numbers, names, whether they are in this class, and the phones of their guardians.
+  List<KnownStudent> _known(SchoolCtx s) {
+    final here = {for (final r in s.db.select('SELECT student FROM placements WHERE stream = ? AND "left" IS NULL', [bytesOf(widget.stream)])) hexOf(r['student'])};
+    final phones = <String, Set<String>>{};
+    for (final r in s.db.select('SELECT g.student AS student, u.phone AS phone FROM guardians g JOIN users u ON u.id = g.user WHERE u.phone IS NOT NULL')) {
+      (phones[hexOf(r['student'])] ??= {}).add('${r['phone']}');
+    }
+    return [
+      for (final r in s.db.select('SELECT id, name, number FROM students'))
+        KnownStudent(
+          id: hexOf(r['id']),
+          name: '${r['name']}',
+          number: r['number'] as int?,
+          inClass: here.contains(hexOf(r['id'])),
+          guardianPhones: phones[hexOf(r['id'])] ?? const {},
+        ),
+    ];
+  }
 
   List<ImportRow> _read(SchoolCtx s, CurriculumNumber? cn, List<StudentField> fields) => readStudents(
     _file!,
@@ -98,6 +135,8 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
     },
     learners: cn == null ? const {} : {for (final r in s.db.select('SELECT value FROM identifiers WHERE scheme = ?', [cn.scheme])) '${r['value']}'},
     checkLearner: cn?.check,
+    known: _known(s),
+    people: {for (final r in s.db.select('SELECT phone, name FROM users WHERE phone IS NOT NULL')) '${r['phone']}': '${r['name']}'},
   );
 
   @override
@@ -135,9 +174,21 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
     final missing = [for (final f in fields) if (f.required && !_from.containsKey(f)) f];
     final rows = missing.isEmpty ? _read(s, cn, fields) : const <ImportRow>[];
     final ready = [for (final r in rows) if (r.ready) r];
+    final newOnes = [for (final r in ready) if (!r.addsOnly) r];
+    final onlyGuardians = [for (final r in ready) if (r.addsOnly) r];
     final left = [for (final r in rows) if (!r.ready) r];
+    final unread = [for (final r in rows) for (final u in r.unread) (r, u)];
     final wide = isWide(context);
     final add = missing.isNotEmpty || ready.isEmpty || _busy ? null : () => _add(s, ready, klass, cn);
+
+    // Each guardian once, however many students of the file share the number.
+    final guardians = <String, GuardianOf>{};
+    for (final r in ready) {
+      for (final g in r.guardians) {
+        guardians.putIfAbsent(g.phone, () => g);
+      }
+    }
+    final known = guardians.values.where((g) => g.known).length;
 
     final mapping = FormCard(
       title: 'Which column is which',
@@ -171,12 +222,13 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
               }
             }),
           ),
+        // What was taken as a guardian's number, and why, so that the person can change it.
+        for (final n in guessing(file).notes) Padding(padding: const EdgeInsets.only(top: 10), child: Note(n, tint: Tint.amber)),
         Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: _busy ? null : _choose, child: const Text('Another file'))),
         if (_error != null) Note(_error!, tint: Tint.red, icon: Icons.error_outline),
       ],
     );
 
-    final invited = ready.where((r) => r.guardianPhone != null || r.phone != null).length;
     final preview = [
       if (missing.isNotEmpty)
         Padding(
@@ -184,10 +236,45 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
           child: Note('Choose the column for ${missing.map((f) => f.label.toLowerCase()).join(' and ')} to see the students.', tint: Tint.amber),
         )
       else ...[
-        if (invited > 0)
+        if (guardians.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 18),
-            child: Note('The phones in ${plural(invited, 'row')} get an invitation to Eduxal when you add these students.', tint: Tint.amber),
+            child: Note(
+              '${plural(guardians.length, 'guardian')}: ${guardians.length - known} new${known > 0 ? ', $known already here' : ''}. '
+              '${s.access.test ? 'A Test school invites nobody.' : 'Each of them gets an invitation to Eduxal when you add these students.'}',
+              tint: Tint.amber,
+            ),
+          ),
+        if (newOnes.isNotEmpty || onlyGuardians.isEmpty)
+          Group(
+            title: 'To add to $klass',
+            count: newOnes.length,
+            top: 18,
+            empty: 'No student can be added yet. Check the columns above.',
+            children: [
+              for (final r in newOnes.take(_shown)) Item(icon: Icons.person_outline, leading: Face(r.name), title: r.name, meta: _about(r)),
+              if (newOnes.length > _shown) Item(icon: Icons.more_horiz, tint: Tint.muted, title: '${newOnes.length - _shown} more'),
+            ],
+          ),
+        if (onlyGuardians.isNotEmpty)
+          Group(
+            title: 'Guardians to add to students already here',
+            count: onlyGuardians.length,
+            top: 18,
+            children: [
+              for (final r in onlyGuardians.take(_shown)) Item(icon: Icons.family_restroom_outlined, title: r.name, meta: _about(r)),
+              if (onlyGuardians.length > _shown) Item(icon: Icons.more_horiz, tint: Tint.muted, title: '${onlyGuardians.length - _shown} more'),
+            ],
+          ),
+        if (unread.isNotEmpty)
+          Group(
+            title: 'Numbers that could not be read',
+            count: unread.length,
+            top: 18,
+            children: [
+              for (final (r, u) in unread.take(_shown)) Item(icon: Icons.warning_amber_rounded, tint: Tint.amber, title: r.name.isEmpty ? 'Line ${r.line}' : r.name, meta: 'Line ${r.line} · $u'),
+              if (unread.length > _shown) Item(icon: Icons.more_horiz, tint: Tint.muted, title: '${unread.length - _shown} more'),
+            ],
           ),
         if (left.isNotEmpty)
           Group(
@@ -199,23 +286,14 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
               if (left.length > _shown) Item(icon: Icons.more_horiz, tint: Tint.muted, title: '${left.length - _shown} more'),
             ],
           ),
-        Group(
-          title: 'To add to $klass',
-          count: ready.length,
-          top: 18,
-          empty: 'No row can be added yet. Check the columns above.',
-          children: [
-            for (final r in ready.take(_shown)) Item(icon: Icons.person_outline, leading: Face(r.name), title: r.name, meta: _about(r)),
-            if (ready.length > _shown) Item(icon: Icons.more_horiz, tint: Tint.muted, title: '${ready.length - _shown} more'),
-          ],
-        ),
       ],
     ];
 
+    final adds = newOnes.length;
     return DrillPage(
       title: 'Students from a file',
       subtitle: klass,
-      action: ready.isEmpty ? 'Add' : 'Add ${plural(ready.length, 'student')}',
+      action: ready.isEmpty ? 'Add' : adds > 0 ? 'Add ${plural(adds, 'student')}' : 'Add guardians',
       onAction: add,
       children: [mapping, ...preview],
     );
@@ -232,22 +310,37 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
   ];
 
   String _about(ImportRow r) => [
-    'Admission ${r.number}',
-    genders[r.gender]!,
+    if (!r.addsOnly) 'Admission ${r.number}',
+    if (!r.addsOnly) genders[r.gender]!,
     if (r.born != null) date(r.born!),
     if (r.lodging != null) lodgingWords[r.lodging!],
     if (r.learner.isNotEmpty) r.learner,
     if (r.phone != null) r.phone!,
     if (r.subjects.isNotEmpty) r.subjects.join(', '),
-    if (r.guardianPhone != null) 'Guardian ${[r.guardian, r.guardianPhone!].where((x) => x.isNotEmpty).join(' ')}',
+    for (final g in r.guardians) _guardian(g),
     ...r.notes,
   ].join(' · ');
 
+  /// One guardian as the check page shows it: who, the number, and whether they are new, already here or of other students too.
+  String _guardian(GuardianOf g) {
+    final tags = [
+      if (g.known) 'already here' else 'new',
+      if (g.madeUp) 'no name in the file',
+      if (g.also.isNotEmpty) 'also of ${g.also.join(', ')}',
+    ];
+    return 'Guardian ${g.name} ${g.phone} (${tags.join(', ')})';
+  }
+
   Future<void> _add(SchoolCtx s, List<ImportRow> rows, String klass, CurriculumNumber? cn) async {
+    final adds = rows.where((r) => !r.addsOnly).length;
+    final links = rows.fold<int>(0, (n, r) => n + r.guardians.length);
     final ok = await confirm(
       context,
-      title: 'Add ${plural(rows.length, 'student')} to $klass?',
-      body: 'They are admitted into this class.${rows.any((r) => r.guardianPhone != null || r.phone != null) ? ' The phones in the file are invited to Eduxal.' : ''}',
+      title: adds > 0 ? 'Add ${plural(adds, 'student')} to $klass?' : 'Add the guardians?',
+      body: [
+        if (adds > 0) 'They are admitted into this class.',
+        if (links > 0) (s.access.test ? 'No invitation is sent in a Test school.' : 'The guardians are linked, and each is invited to Eduxal.'),
+      ].join(' '),
       yes: 'Add',
     );
     if (!ok || !mounted) return;
@@ -255,22 +348,33 @@ class _ImportStudentsPageState extends State<ImportStudentsPage> {
     final optional = _optionalOf(s);
     final missed = <String>{};
     for (final (i, r) in rows.indexed) {
-      final id = admitStudent(s, name: r.name, number: r.number, gender: r.gender, born: r.born, stream: widget.stream, phone: r.phone, learner: r.learner, cn: cn, lodging: boardingOn(s.db) ? r.lodging : null);
-      if (r.subjects.isNotEmpty) {
-        final ids = <String>{};
-        for (final n in r.subjects) {
-          final hit = optional.where((o) => o.$2.toLowerCase() == n.toLowerCase()).firstOrNull;
-          hit == null ? missed.add(n) : ids.add(hit.$1);
+      final String id;
+      if (r.existing != null) {
+        id = r.existing!;
+      } else {
+        id = hexOf(admitStudent(s, name: r.name, number: r.number, gender: r.gender, born: r.born, stream: widget.stream, phone: r.phone, learner: r.learner, cn: cn, lodging: boardingOn(s.db) ? r.lodging : null));
+        if (r.subjects.isNotEmpty) {
+          final ids = <String>{};
+          for (final n in r.subjects) {
+            final hit = optional.where((o) => o.$2.toLowerCase() == n.toLowerCase()).firstOrNull;
+            hit == null ? missed.add(n) : ids.add(hit.$1);
+          }
+          if (ids.isNotEmpty) chooseSubjects(s.sync, [id], add: ids.toList());
         }
-        if (ids.isNotEmpty) chooseSubjects(s.sync, [hexOf(id)], add: ids.toList());
       }
-      if (r.guardianPhone != null) {
-        linkGuardian(s, student: hexOf(id), studentName: r.name, phone: r.guardianPhone!, name: r.guardian, kind: r.kind, primary: true, fees: true, pickup: true);
+      // The first guardian of a row is the main contact and pays; every guardian may collect the child.
+      for (final (k, g) in r.guardians.indexed) {
+        linkGuardian(s, student: id, studentName: r.name, phone: g.phone, name: g.name, kind: g.kind, primary: k == 0, fees: k == 0, pickup: true);
       }
       // A long list leaves the screen room to draw.
       if (i % 20 == 19) await Future<void>.delayed(Duration.zero);
     }
-    done('${plural(rows.length, 'student')} added to $klass.${missed.isEmpty ? '' : ' No optional subject is called ${missed.join(', ')}, so they were left out.'}', offline: !s.sync.online);
+    final parts = [
+      if (adds > 0) '${plural(adds, 'student')} added to $klass.',
+      if (links > 0) '${plural(links, 'guardian link')} sent.',
+      if (missed.isNotEmpty) 'No optional subject is called ${missed.join(', ')}, so they were left out.',
+    ];
+    done(parts.join(' '), offline: !s.sync.online);
     if (mounted) Navigator.of(context).pop(true);
   }
 }
