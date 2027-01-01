@@ -210,6 +210,8 @@ class _TimetablePageState extends State<TimetablePage> {
         final arr = _arrangement(s, gridKind);
         final move = canEdit && editing && whole && full.status == 0 && mayMoveLessons(s) && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades || shownKind == TtViewKind.classes);
         final mover = move ? (_moves = TtMoves(s, book, widget.id)) : null;
+        // a filter that leaves nothing: one line says so, and there is nothing to print
+        final nothing = layout != null && !f.isEmpty && layout.isEmpty;
         final controls = _controls(
           context,
           s,
@@ -228,11 +230,11 @@ class _TimetablePageState extends State<TimetablePage> {
           days: weekdays,
           day: d,
           layout: layout,
+          nothing: nothing,
           canEdit: canEdit,
           canMove: move,
           arrangement: arr,
         );
-        final nothing = layout != null && !f.isEmpty && layout.isEmpty;
         final body = layout == null || layout.rows.isEmpty
             ? const Padding(
                 padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -404,6 +406,7 @@ class _TimetablePageState extends State<TimetablePage> {
     required List<int> days,
     required int? day,
     required TtLayout? layout,
+    required bool nothing,
     required bool canEdit,
     required bool canMove,
     required TtArrange arrangement,
@@ -414,7 +417,7 @@ class _TimetablePageState extends State<TimetablePage> {
     final printing = Tip(
       icon: Icons.print_outlined,
       label: 'Print',
-      onPressed: layout == null || layout.rows.isEmpty
+      onPressed: layout == null || layout.rows.isEmpty || nothing
           ? null
           : () => printTimetable(
               context,
